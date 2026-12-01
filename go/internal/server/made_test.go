@@ -2,9 +2,11 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -526,5 +528,68 @@ func TestMadeDelete_NoClearAnswerSaysTheOutcomeIsUnknown(t *testing.T) {
 	code, res := madePost(t, d, map[string]any{"kind": "custom_list", "id": "42", "dry": false, "confirm": pre["confirm"]})
 	if code != 502 || res["error"] != want {
 		t.Fatalf("delete = %d %v, want 502 with %q", code, res["error"], want)
+	}
+}
+
+// The delete check on an item Bloxsmith made follows the same rule as Remove:
+// on another account it is not there, and a 404 must not mark it gone.
+func TestMadeDelete_OnlyOnTheAccountItWasMadeOn(t *testing.T) {
+	for _, tc := range []struct{ name, tenant, want string }{
+		{"another account", "other/-", "another Infoblox account"},
+		{"account not recorded", "", "did not record"},
+	} {
+		for _, dry := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s dry=%v", tc.name, dry), func(t *testing.T) {
+				d, f := newMadeDeps(t)
+				calls := countUpstream(t, d, f.handler)
+				before := runs.Run{ID: "r-1", Source: "address", Tenant: tc.tenant, Created: "2026-11-20T00:00:00Z", Status: runs.Built,
+					Objects: []runs.Object{{ID: "dns/record/r-1", Kind: "dns_record", Label: "web", State: runs.Created}}}
+				if err := d.ledger().Add(before); err != nil {
+					t.Fatal(err)
+				}
+				code, res := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": dry})
+				if code != 409 || res["ok"] != false || !strings.Contains(anyStr(res["error"]), tc.want) {
+					t.Errorf("delete = %d %v, want 409 saying %q", code, res, tc.want)
+				}
+				if n := calls.Load(); n != 0 {
+					t.Errorf("%d calls reached Infoblox, want 0", n)
+				}
+				if got := onlyRun(t, d); !reflect.DeepEqual(got, before) {
+					t.Errorf("run = %+v, want it unchanged", got)
+				}
+			})
+		}
+	}
+}
+
+// A site's id starts with a list number, and list numbers repeat across
+// accounts. So the same id made on another account says nothing about the site
+// here: that account's record stays as it was, and this account's is used.
+func TestMadeDelete_ASiteMadeOnAnotherAccountIsNotThisOne(t *testing.T) {
+	d, f := newMadeDeps(t)
+	f.lists["42"] = listWithSites()
+	theirs := runs.Run{ID: "r-theirs", Source: "lists", Tenant: "other/-", Created: "2026-11-20T00:00:00Z", Status: runs.Built,
+		Objects: []runs.Object{{ID: "42/a.com", Kind: "list_item", Label: "a.com", State: runs.Created}}}
+	if err := d.ledger().Add(theirs); err != nil {
+		t.Fatal(err)
+	}
+	_, pre := madePost(t, d, map[string]any{"kind": "list_item", "id": "42/a.com", "dry": true})
+	if pre["made"] != false {
+		t.Errorf("preview = %v, want not made by Bloxsmith here", pre)
+	}
+	if err := d.ledger().Add(runs.Run{ID: "r-ours", Source: "lists", Tenant: accountNow(t, d), Created: "2026-11-19T00:00:00Z", Status: runs.Built,
+		Objects: theirs.Objects}); err != nil {
+		t.Fatal(err)
+	}
+	_, pre = madePost(t, d, map[string]any{"kind": "list_item", "id": "42/a.com", "dry": true})
+	code, _ := madePost(t, d, map[string]any{"kind": "list_item", "id": "42/a.com", "dry": false, "confirm": pre["confirm"]})
+	if code != 200 || pre["made"] != true {
+		t.Fatalf("delete = %d, preview %v", code, pre)
+	}
+	if got, _, _ := d.ledger().Get("r-theirs"); !reflect.DeepEqual(got, theirs) {
+		t.Errorf("the other account's record changed: %+v", got)
+	}
+	if got, _, _ := d.ledger().Get("r-ours"); got.Objects[0].State != runs.Deleted {
+		t.Errorf("this account's record = %+v, want removed", got)
 	}
 }

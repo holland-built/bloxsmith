@@ -47,11 +47,12 @@ test('lists every change newest first, and a made item deletes after one check',
   await expect(runs).toHaveCount(4);
   await expect(runs.nth(0)).toContainText('Deleted web.example.com');
   await expect(runs.nth(0)).toContainText('Not made by Bloxsmith');
-  // Made on another tenant: listed, but no Delete, since its id means nothing here.
-  await expect(runs.nth(2)).toContainText('another tenant');
+  // Made on another account: listed, but no Delete, since its id means nothing here.
+  await expect(runs.nth(2)).toContainText('another account');
   await expect(runs.nth(2).getByRole('button', { name: 'Delete' })).toHaveCount(0);
-  // An older Automate run (no tenant recorded) keeps its Delete.
-  await expect(runs.nth(3).getByRole('button', { name: 'Delete' })).toHaveCount(1);
+  // An older run (no account recorded) could be from any account: no Delete.
+  await expect(runs.nth(3)).toContainText('account not recorded');
+  await expect(runs.nth(3).getByRole('button', { name: 'Delete' })).toHaveCount(0);
 
   const rule = page.locator('[data-delete-check="7/bloxsmith-test/action_log"]');
   await rule.getByRole('button', { name: 'Delete' }).click();
@@ -116,4 +117,14 @@ test('on a read-only tenant the check still runs, and only the final Delete is o
   await list.getByRole('button', { name: 'Delete' }).click();
   await expect(list).toContainText('Safe to delete.');
   await expect(list.getByRole('button', { name: 'Delete it' })).toBeDisabled();
+});
+
+test('no Delete on anything while the account in use is unknown', async ({ page }) => {
+  await stub(page, {});
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, tenant: '' })));
+  await page.goto('/#made');
+  const runs = page.locator('[data-made-run]');
+  await expect(runs).toHaveCount(4);
+  await expect(runs.nth(1)).toContainText('cannot tell which account this is');
+  await expect(runs.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 });

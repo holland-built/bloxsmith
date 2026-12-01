@@ -313,7 +313,7 @@ Everything built here can be removed from **Made here**. The full Provision, Get
 
 **IP space suggestions.** The three buttons above the IP space list are the best places to build. Spaces you have built in before come first, then spaces named for the person signed in, then the spaces with the most free addresses. Each button says why it is suggested. You can still pick any space from the list.
 
-**Made here** lists everything built on this page, newest first. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left.
+**Made here** lists everything built on this page, newest first. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left. Remove works only on the Infoblox account the change was made on. On any other account, when the account was not recorded (changes before 13 November 2026), or when Bloxsmith cannot tell which account is in use, Remove is off and the row says why. A demo server made on the Demo server page does not record its account, so its Remove is off only when Bloxsmith cannot tell which account is in use.
 
 Deleting a network or a DNS zone in Infoblox also deletes everything inside it. So Remove keeps a network that now holds addresses or DHCP ranges this change did not make, and a zone that holds records this change did not make, and says so. Remove those first, then press Remove again. A DNS zone that was already there before a branch office or demo was built is never removed.
 
@@ -464,7 +464,10 @@ If someone changes the policy between your Preview and **Add to policy**, nothin
 
 Every **Delete** asks once before it deletes. The question says either **Made by Bloxsmith on (date). Safe to delete.**, **Made by Bloxsmith, but it has changed since. Are you sure?**, or **Not made by Bloxsmith. Are you sure?** Only **Delete it** deletes.
 
+In the list, **Delete** shows only on items recorded on the account in use now.
+
 Some deletes are refused, and the page says why:
+- a DNS or IP item Bloxsmith made on another Infoblox account, or before it recorded the account (13 November 2026)
 - a custom list a policy still uses (delete its rule first)
 - a network or zone that holds things Bloxsmith did not make
 - a policy changed by someone else since you pressed Delete (press Delete again to check it afresh)

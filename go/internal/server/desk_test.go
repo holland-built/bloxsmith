@@ -9,11 +9,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"bloxsmith/internal/demo"
+	"bloxsmith/internal/edit"
+	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
 )
 
@@ -526,7 +530,7 @@ func TestDeskRemove_BranchOfficeOrderAndZoneCheck(t *testing.T) {
 	for _, o := range objs {
 		f.exists[o.ID] = true
 	}
-	run := runs.Run{ID: "r-branch", Job: "branch", Status: runs.Built, Created: "2026-11-05T00:00:00Z", Objects: objs}
+	run := runs.Run{ID: "r-branch", Job: "branch", Tenant: accountNow(t, d), Status: runs.Built, Created: "2026-11-05T00:00:00Z", Objects: objs}
 	if err := d.ledger().Add(run); err != nil {
 		t.Fatal(err)
 	}
@@ -801,5 +805,118 @@ func TestDeskRun_AWSRefusesSlash29(t *testing.T) {
 	}
 	if rs, _ := d.ledger().List(); len(rs) != 0 {
 		t.Fatalf("recorded %v", rs)
+	}
+}
+
+// accountNow is the account a run made now would be recorded on.
+func accountNow(t *testing.T, d *Deps) string {
+	t.Helper()
+	id, unknown := d.writeIdentity()
+	if unknown != "" {
+		t.Fatal(unknown)
+	}
+	return id
+}
+
+// countUpstream counts every call that reaches Infoblox, reads included.
+func countUpstream(t *testing.T, d *Deps, f http.HandlerFunc) *atomic.Int32 {
+	t.Helper()
+	n := &atomic.Int32{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n.Add(1)
+		f(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	d.Auth = rest.NewAuth("test-key", nil)
+	d.Rest = rest.New(srv.URL, d.Auth)
+	d.Edit = edit.New(d.Rest)
+	return n
+}
+
+// Remove acts only on the account the run was made on. On any other account
+// the object is not there, so a 404 would wrongly mark the original gone.
+func TestDeskRemove_OnlyOnTheAccountItWasMadeOn(t *testing.T) {
+	for _, tc := range []struct {
+		name, tenant string
+		unknown      bool // which account this is cannot be told
+		want         string
+	}{
+		{"another account", "other/-", false, "another Infoblox account"},
+		{"account not recorded", "", false, "did not record"},
+		{"current account unknown", "env/-", true, "cannot tell"},
+	} {
+		for _, body := range []string{`{"run":"r-1","dry":true}`, `{"run":"r-1","dry":false}`, `{"run":"r-1"}`,
+			`{"demo_change":"c-20261101-100000","dry":true}`, `{"demo_change":"c-20261101-100000","dry":false}`} {
+			t.Run(tc.name+" "+body, func(t *testing.T) {
+				d, f, _ := newDeskDeps(t)
+				calls := countUpstream(t, d, f.handler)
+				if err := d.demoStore().Save(&demo.Run{Change: "c-20261101-100000", Status: "ready"}); err != nil {
+					t.Fatal(err)
+				}
+				obj := runs.Object{ID: "ipam/address/a-1", Kind: "address", Label: "10.7.0.4", State: runs.Created}
+				if strings.Contains(body, "demo_change") {
+					obj = runs.Object{ID: "c-20261101-100000", Kind: "demo_server", Label: "demo server", State: runs.Created}
+				}
+				before := runs.Run{ID: "r-1", Tenant: tc.tenant, Status: runs.Built, Created: "2026-11-20T00:00:00Z", Objects: []runs.Object{obj}}
+				if err := d.ledger().Add(before); err != nil {
+					t.Fatal(err)
+				}
+				if tc.unknown {
+					d.Auth.SetOverride("Bearer switched")
+				}
+				code, res := deskPost(t, d, d.deskRemove, "/api/desk/remove", body)
+				if code != 409 || res["ok"] != false || !strings.Contains(anyStr(res["error"]), tc.want) {
+					t.Errorf("remove = %d %v, want 409 saying %q", code, res, tc.want)
+				}
+				if n := calls.Load(); n != 0 {
+					t.Errorf("%d calls reached Infoblox, want 0", n)
+				}
+				if got := onlyRun(t, d); !reflect.DeepEqual(got, before) {
+					t.Errorf("run = %+v, want it unchanged", got)
+				}
+				if got, _ := d.demoStore().Load("c-20261101-100000"); got.Status != "ready" {
+					t.Errorf("demo server = %+v, want it unchanged", got)
+				}
+			})
+		}
+	}
+}
+
+// A demo server from the Demo server page has no recorded account, so it is
+// not tied to one, but an unknown current account is still refused.
+func TestDeskRemove_OlderDemoNeedsAKnownAccount(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	calls := countUpstream(t, d, f.handler)
+	if err := d.demoStore().Save(&demo.Run{Change: "c-20261101-100000", Status: "ready"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, res := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"demo_change":"c-20261101-100000","dry":true}`); code != 200 {
+		t.Fatalf("known account preview = %d %v, want 200", code, res)
+	}
+	d.Auth.SetOverride("Bearer switched")
+	for _, dry := range []string{"true", "false"} {
+		if code, res := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"demo_change":"c-20261101-100000","dry":`+dry+`}`); code != 409 {
+			t.Errorf("dry %s = %d %v, want 409", dry, code, res)
+		}
+	}
+	if got, _ := d.demoStore().Load("c-20261101-100000"); got.Status != "ready" || calls.Load() != 0 {
+		t.Errorf("demo server = %+v after %d calls, want it unchanged and none", got, calls.Load())
+	}
+}
+
+func TestDeskRemove_SameAccountStillRemoves(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	f.exists["ipam/address/a-1"] = true
+	if err := d.ledger().Add(runs.Run{ID: "r-1", Tenant: accountNow(t, d), Status: runs.Built, Created: "2026-11-20T00:00:00Z",
+		Objects: []runs.Object{{ID: "ipam/address/a-1", Kind: "address", Label: "10.7.0.4", State: runs.Created}}}); err != nil {
+		t.Fatal(err)
+	}
+	code, plan := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"r-1","dry":true}`)
+	if code != 200 || len(asList(plan["would_remove"])) != 1 {
+		t.Fatalf("preview = %d %v", code, plan)
+	}
+	code, _ = deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"r-1","dry":false}`)
+	if got := onlyRun(t, d); code != 200 || got.Status != runs.Removed || len(f.deletes) != 1 {
+		t.Fatalf("remove = %d %+v deletes %v", code, got, f.deletes)
 	}
 }

@@ -361,6 +361,40 @@ var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp
 var removeKinds = map[string]string{"dns_record": "dns/record", "address": "ipam/address", "subnet": "ipam/subnet",
 	"host": "ipam/host", "dhcp_range": "ipam/range", "dns_zone": "dns/auth_zone"}
 
+// accountRefusal says why something recorded on one account must not be removed
+// by this request, or "" when it was made on the account in use now. On any
+// other account the object is not there, and a 404 would wrongly mark it gone.
+func (d *Deps) accountRefusal(recorded string) string {
+	now, unknown := d.writeIdentity()
+	switch {
+	case unknown != "":
+		return "Bloxsmith cannot tell which Infoblox account this is, so nothing was removed: " + unknown
+	case recorded == "":
+		return "Bloxsmith did not record which Infoblox account this was made on, so nothing was removed. Remove it in the Infoblox Portal."
+	case recorded != now:
+		return "This was made on another Infoblox account, so nothing was removed. Switch to that account to remove it."
+	}
+	return ""
+}
+
+// demoAccountRefusal is accountRefusal for a demo server named by its change
+// ID. One built on the Demo server page is in no run and records no account, so
+// only an unknown current account refuses it.
+func (d *Deps) demoAccountRefusal(rs []runs.Run, change string) string {
+	for _, run := range rs {
+		for _, o := range run.Objects {
+			if o.Kind == "demo_server" && o.ID == change {
+				return d.accountRefusal(run.Tenant)
+			}
+		}
+	}
+	now, _ := d.writeIdentity()
+	if now == "" {
+		return d.accountRefusal("")
+	}
+	return ""
+}
+
 // deskRemove previews (dry) or deletes everything a run made that is still
 // there. Running it again retries only what is left.
 func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]any) {
@@ -375,6 +409,15 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	if ch := anyStr(b["demo_change"]); ch != "" {
+		rs, err := l.List()
+		if err != nil {
+			d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the list of changes: " + err.Error()})
+			return
+		}
+		if why := d.demoAccountRefusal(rs, ch); why != "" {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
+			return
+		}
 		d.removeOlderDemo(w, r, ch, b)
 		return
 	}
@@ -382,6 +425,10 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 	run, found, err := l.Get(id)
 	if err != nil || !found {
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "run not found"})
+		return
+	}
+	if why := d.accountRefusal(run.Tenant); why != "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 		return
 	}
 	if run.Status == runs.Building || run.Status == runs.Removing {
