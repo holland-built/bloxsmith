@@ -278,10 +278,10 @@ There are two logs on purpose: one records what this app did, the other what eve
 
 What changed in the Portal in the last 24 hours. It reads the same Portal audit log as the Audit tab's Portal panel, limited to one day and grouped by what was changed.
 
-- **Worth a look**: four questions about the day: anything deleted, any failed changes, changes made out of hours, and anyone new making changes. Each question gets an answer, None, or Unknown when the data can't tell. Someone counts as new if they made changes in the later half of the 24 hours and none in the earlier half. There is no history before that to check.
-- **Changed objects**: the changes grouped by the object they touched, newest group first. Deletions and failures are red.
+- **Worth a look**: four questions about the changes people made that day: anything deleted, any failed changes, changes made out of hours, and anyone new making changes. Automated accounts, meaning services and devices, are left out, and these four counts come from their own read, so they cover the whole 24 hours even when the list below does not. Each question gets an answer, None, or Unknown when the data can't tell. Someone counts as new if they made changes in the later half of the 24 hours and none in the earlier half. There is no history before that to check.
+- **Changed objects**: the changes grouped by the object they touched, newest group first, by people and automated accounts alike. Deletions and failures are red. A line above the list says how many of the changes shown are automated, such as "434 of these 500 are automated".
 
-It shows at most the 500 latest events from the last 24 hours. The Portal returns no more than that in one request, so on a busy day the oldest changes are left out. When that happens the page says so, and the box at the top shows how far back the list really reaches instead of "Last 24 hours".
+The list shows at most the 500 latest changes from the last 24 hours, so on a busy day the oldest are left out. When that happens the list says so, and the box at the top shows how far back the list really reaches instead of "Last 24 hours". The four counts look through up to 10,000 changes, leaving out known automated account names first, and count at most the 500 newest by people. When that was not enough to reach the start of the 24 hours, a note under them says so, a count reads "6+", and a count that would be 0 reads Unknown.
 
 ---
 

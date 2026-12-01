@@ -26,8 +26,10 @@
   .chg-tile:nth-child(-n + 2) { border-bottom: 1px solid var(--ov-line) }
 }
 
-/* The row limit: a grey note under the tiles, never a warning colour. */
+/* The row limit: a grey note, never a warning colour. */
 .chg-cap { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--ov-ink2) }
+/* Above the list, it lines up with the list's own lines. */
+[data-changes-cap-region] .chg-cap { margin: 0 8px 8px }
 .chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ov-line2); font-size: 11px; font-style: italic; color: var(--ov-muted) }
 
 .chg-do { color: var(--ov-muted) }

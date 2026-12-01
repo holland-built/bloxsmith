@@ -9,11 +9,13 @@ package dashboard
 // shapers, so there is one implementation of each pattern, no duplication.
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"bloxsmith/internal/rest"
 )
@@ -1096,8 +1098,9 @@ func isoAllowed(v string) string {
 	return v
 }
 
-// auditKindClauses is the people/machines filter, shared by CSPAudit (the
-// Changes tab) and CSPAuditCount (the Overview), so the two count people alike.
+// auditKindClauses is the people/machines username filter, shared by CSPAudit
+// (the Changes tab) and CSPAuditCount (the Overview). The Changes tab then also
+// drops service and device subjects (auditPeople); the Overview does not.
 func auditKindClauses(kind string) []string {
 	switch kind {
 	case "people":
@@ -1129,8 +1132,17 @@ func (s *Service) CSPAudit(q, kind, since, until string) map[string]any {
 	if v := isoAllowed(since); v != "" {
 		clauses = append(clauses, "created_at>="+rest.Lit(v))
 	}
-	if v := isoAllowed(until); v != "" {
-		clauses = append(clauses, "created_at<="+rest.Lit(v))
+	until = isoAllowed(until)
+	if until == "" && kind == "people" {
+		// Pages are read one after another, so the window's end is fixed first:
+		// rows written meanwhile cannot shift them.
+		until = time.Now().UTC().Format(time.RFC3339)
+	}
+	if until != "" {
+		clauses = append(clauses, "created_at<="+rest.Lit(until))
+	}
+	if kind == "people" {
+		return s.auditPeople(strings.Join(clauses, " and "))
 	}
 	params := map[string]string{"_limit": "500", "_order_by": "created_at desc"}
 	if len(clauses) > 0 {
@@ -1138,13 +1150,60 @@ func (s *Service) CSPAudit(q, kind, since, until string) map[string]any {
 	}
 	body, st, err := s.Rest.GetEx("/api/auditlog/v1/logs", params)
 	if errored(st, err) {
-		out := map[string]any{"rows": []any{}, "count": 0, "truncated": false, "status": "error"}
-		if st == 401 || st == 403 {
-			out["permission_denied"] = true
-		}
-		return out
+		return auditReadFailed(st)
 	}
 	rows := normAudit(rest.Unwrap(body))
 	return map[string]any{"rows": rows, "count": len(rows),
 		"truncated": len(rows) >= 500, "status": "ok"}
+}
+
+func auditReadFailed(st int) map[string]any {
+	out := map[string]any{"rows": []any{}, "count": 0, "truncated": false, "status": "error"}
+	if st == 401 || st == 403 {
+		out["permission_denied"] = true
+	}
+	return out
+}
+
+// auditPeoplePages bounds how far auditPeople looks for people.
+const auditPeoplePages = 10
+
+// auditPeople is CSPAudit's kind=people read: the newest 500 changes by people.
+// The username filter goes upstream (auditKindClauses), but an automated
+// account can have any name and is then known only by its subject type. The
+// audit log has never been seen to filter on subject_type, so those rows are
+// dropped here, before the 500 are counted, over at most auditPeoplePages pages
+// and auditCountBudget. "truncated" is true whenever an older change by a
+// person may not have been read. A failed page is an error, never fewer rows.
+func (s *Service) auditPeople(filter string) map[string]any {
+	ctx, cancel := context.WithTimeout(context.Background(), auditCountBudget)
+	defer cancel()
+	rows := []map[string]any{}
+	truncated := true
+	for page := 0; page < auditPeoplePages && len(rows) <= 500; page++ {
+		body, st, err := s.Rest.GetExCtx(ctx, "/api/auditlog/v1/logs", map[string]string{
+			"_filter": filter, "_limit": strconv.Itoa(auditCountPage),
+			"_offset": strconv.Itoa(page * auditCountPage), "_order_by": "created_at desc",
+		})
+		if page > 0 && st == 0 && ctx.Err() != nil {
+			break // out of time: what was read still stands
+		}
+		raw, ok := auditResults(body)
+		if errored(st, err) || !ok {
+			return auditReadFailed(st)
+		}
+		for _, r := range normAudit(raw) {
+			if kind := r["who_kind"]; kind != "service" && kind != "device" {
+				rows = append(rows, r)
+			}
+		}
+		if len(raw) < auditCountPage {
+			truncated = false
+			break
+		}
+	}
+	if len(rows) > 500 {
+		rows, truncated = rows[:500], true
+	}
+	return map[string]any{"rows": rows, "count": len(rows), "truncated": truncated, "status": "ok"}
 }
