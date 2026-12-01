@@ -14,6 +14,9 @@ const SEARCH_FROM = 9
 const LIST_MAX = 320
 const GAP = 4
 const EDGE = 8
+// A box under this has no room for a name and its note on one line, so its list
+// is as wide as the form it is in.
+const NARROW = 300
 
 // The label inside a sentence: lower case, except words written in capitals
 // (acronyms such as IP or DNS), so "IP space" stays "IP space".
@@ -100,8 +103,10 @@ export default function FilterSelect({ label, value, onChange, options, placehol
     const below = view.offsetTop + view.height - box.bottom - GAP - EDGE
     const above = box.top - view.offsetTop - GAP - EDGE
     const { style } = panel
-    style.width = `${box.width}px`
-    style.left = `${box.left}px`
+    const form = box.width < NARROW && panel.dataset.notes && inputRef.current.closest('section')
+    const { left, width } = form ? form.getBoundingClientRect() : box
+    style.width = `${width}px`
+    style.left = `${left}px`
     style.maxHeight = `${LIST_MAX}px`
     const up = panel.offsetHeight > below && above > below
     style.maxHeight = `${Math.min(LIST_MAX, Math.max(0, up ? above : below))}px`
@@ -183,6 +188,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
               ref={panelRef}
               popover="manual"
               data-filter-list=""
+              data-notes={options.some((o) => o.note) || undefined}
               // Keeps the cursor in the box while a row is pressed or the list scrolled.
               onMouseDown={(e) => e.preventDefault()}
               className="fixed inset-auto m-0 p-0 flex flex-col overflow-hidden rounded-control border border-border bg-line text-copy text-field-txt"

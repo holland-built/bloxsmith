@@ -231,6 +231,34 @@ test('it is off until the question before it is answered, and closes when that i
   await expect(card.getByRole('listbox', { name: 'Subnet' })).toHaveCount(0);
 });
 
+for (const width of [1440, 390]) {
+  test(`Get an address at ${width}: the reason is on the right, and a narrow box's list is as wide as the form`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await world(page);
+    await page.goto('/#selfservice');
+    const card = await openTask(page, 'address');
+    const box = card.getByRole('combobox', { name: 'IP space', exact: true });
+    await expect(box).toHaveJSProperty('tagName', 'INPUT');
+    await box.click();
+    const row = rows(page).filter({ hasText: 'lab-IP-Space' });
+    await expect(row).toHaveText('lab-IP-SpaceMatches your name');
+    const name = (await row.getByText('lab-IP-Space').boundingBox())!;
+    const note = (await row.getByText('Matches your name').boundingBox())!;
+    expect(note.x).toBeGreaterThan(name.x + name.width);
+    expect(Math.abs(note.y - name.y)).toBeLessThan(2);
+    // One line each: no row wraps.
+    const line = (await row.boundingBox())!.height;
+    expect(line).toBeLessThan(45);
+    const form = (await card.locator('section').first().boundingBox())!;
+    const l = (await page.locator('[data-filter-list]').boundingBox())!;
+    expect(Math.abs(l.x - form.x)).toBeLessThan(1);
+    expect(Math.abs(l.width - form.width)).toBeLessThan(1);
+    // The box shows the name alone once picked.
+    await row.click();
+    await expect(box).toHaveValue('lab-IP-Space');
+  });
+}
+
 test('disabled: the box looks off and does not open', async ({ page }) => {
   await world(page, 9);
   // A DHCP range keeps its space, so an existing one's is switched off.
