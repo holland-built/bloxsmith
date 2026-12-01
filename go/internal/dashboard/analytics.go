@@ -27,10 +27,8 @@ import (
 // or an unrecognised response shape — actionsAsync's ok=false, or a non-map
 // result) from a genuinely empty tenant (a real, successful zero-action
 // response), the same way FetchDNSAnalytics/FetchHostMetrics/FetchHubSecurity
-// already do. sourceFetch's "incidents" case (sources.go) reads this field to
-// decide whether to propagate an error, rather than trusting the mere
-// presence of "unavailable" — which, before this field existed, was also set
-// on a genuine empty tenant and so could not tell the two apart.
+// already do. The mere presence of "unavailable" cannot tell the two apart:
+// before this field existed, it was also set on a genuine empty tenant.
 func (s *Service) FetchActions(ctx context.Context) map[string]any {
 	raw, ok, err := s.actionsAsync(ctx)
 	if !ok {

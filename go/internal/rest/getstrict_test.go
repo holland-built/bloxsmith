@@ -205,8 +205,8 @@ func TestGetStrictOversizedErrorBodyTruncates(t *testing.T) {
 }
 
 // TestGetStrictSuccessOverCapReadsInFull is the regression this fix exists
-// for: real list payloads (drift.go, decommission.go, dashboard/sources.go
-// all page at _limit=1000+) routinely exceed 8KiB. A SUCCESSFUL response well
+// for: real list payloads (drift.go, decommission.go
+// both page at _limit=1000+) routinely exceed 8KiB. A SUCCESSFUL response well
 // over the snippet cap must return every row, not be truncated mid-JSON and
 // misreported as a decode failure.
 func TestGetStrictSuccessOverCapReadsInFull(t *testing.T) {

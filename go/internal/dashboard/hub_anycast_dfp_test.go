@@ -6,10 +6,9 @@ import (
 	"testing"
 )
 
-// The hub's anycast_ha and dfp_services rows are the Sources page's normAnycast
-// and normSourceDFP rows (anycast_ha adds a severity). Pinned as JSON so the
-// hub cannot drift from them again, including a member with no runtime_status
-// at all, which both used to handle in their own way.
+// The hub's anycast_ha and dfp_services rows are normAnycast and normSourceDFP
+// rows (anycast_ha adds a severity). Pinned as JSON so the shape cannot drift,
+// including a member with no runtime_status at all.
 func TestFetchHubDomains_AnycastAndDFPRows(t *testing.T) {
 	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

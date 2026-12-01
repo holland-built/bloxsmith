@@ -2,8 +2,8 @@ package dashboard
 
 // Canonical feed-health vocabulary. Every status-shaped value this package
 // emits — the per-feed "_meta" map (dashboard.go/signals.go/server/noc.go),
-// the per-section "availability" scalar (hub.go, analytics.go, csp.go,
-// sources.go), and the per-tile "status" scalar (assetcounts.go, csp.go) —
+// the per-section "availability" scalar (hub.go, analytics.go, csp.go),
+// and the per-tile "status" scalar (assetcounts.go, csp.go) —
 // is spelled from the same three words, never a fourth:
 //
 //   - "ok": the read succeeded, whether or not it returned rows.
