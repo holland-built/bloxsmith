@@ -30,6 +30,18 @@ test('a question that mentions an address but asks nothing of it goes to the AI'
   assert.equal(oneBoxTarget('which address is 10.0.0.1 in').hash.startsWith('ai?'), true)
 })
 
+test('an invalid network is not looked up and not sent to the AI', () => {
+  for (const q of ['10.0.0.0/33', '300.0.0.0/24', '10.0.0/24', '10.0.0.0/', '10.0.0.0/2x', 'fd00::/129', '2001:db8::/999']) {
+    assert.deepEqual(oneBoxTarget(q), { hash: null, says: 'Not a valid network' }, q)
+  }
+})
+
+test('a question that mentions a network, or only looks like one, still goes to the AI', () => {
+  for (const q of ['what is 10.0.0.0/33', '10.0.0.0/33 is what?', 'is support 24/7', '24/7', 'abc/24']) {
+    assert.equal(oneBoxTarget(q).says, 'Ask the AI', q)
+  }
+})
+
 test('nothing typed goes nowhere', () => {
   assert.equal(oneBoxTarget('   '), null)
   assert.equal(questionFromHash('#ai'), '')

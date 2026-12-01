@@ -103,6 +103,7 @@ test('classifyIndicator recognises a network written as address/size', () => {
   assert.equal(isCIDR('10.0.0.0/0'), true)
   assert.equal(isCIDR('10.0.0.0/32'), true)
   assert.equal(isCIDR('10.0.0.0/33'), false)
+  assert.equal(isCIDR('300.0.0.0/24'), false)
   assert.equal(isCIDR('fd00::/129'), false)
   assert.equal(isCIDR('10.0.0.0/'), false)
   assert.equal(isCIDR('10.0.0.0/24/8'), false)
