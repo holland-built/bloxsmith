@@ -922,7 +922,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
 export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">AI Assistant</PageTitle>
+      <PageTitle className="mb-1">Ask AI</PageTitle>
       <TabIntro>Ask about your network in plain words, or look up a domain, IP or host.</TabIntro>
       {/* panelId sits on the wrapper component, not only on the Card inside it:
           CardGrid reads it off its own direct children to work out the saved

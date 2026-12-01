@@ -11,7 +11,7 @@ const TABS = readFileSync(new URL('../../../docs/TABS.md', import.meta.url), 'ut
 // Every anchor a `Docs →` link can be written with today. If a tab is added,
 // add it here — a missing section is silently rendered as the whole document,
 // which is a fine fallback for a reader and a terrible one for a test.
-const ANCHORS = ['overview', 'provision', 'ai', 'get-an-address', 'compare-to-template', 'assets', 'editor']
+const ANCHORS = ['overview', 'provision', 'ask-ai', 'get-an-address', 'compare-to-template', 'assets', 'editor']
 
 test('slugify matches the anchors the docs links are already written against', () => {
   assert.equal(slugify('Overview'), 'overview')
@@ -116,4 +116,10 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(b[0].text.includes('<script>'), 'the text was altered rather than left to React')
   const keys = new Set(Object.keys(b[0]))
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
+})
+
+test('the everyday jobs in the docs carry the menu names', () => {
+  const line = TABS.split('\n').find((l) => l.startsWith('The app opens on **Overview**'))
+  assert.match(line, /\*\*Daily report\*\* and \*\*Build a chart\*\*, are on top/)
+  assert.doesNotMatch(line, /\*\*Charts\*\*/)
 })

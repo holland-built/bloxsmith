@@ -5,7 +5,7 @@ What each tab in Bloxsmith does, what it reads, and what it can change.
 Tabs fall into two groups:
 
 - **Read-only**: Overview, Daily, Value, Network, DNS, Security, Infra, Assets, Incidents, Audit, Changes. They refresh on a timer and only show data. They never write to Infoblox. Assets is the exception to the timer: it reads again only when you ask, for the reason given in its own section. The refresh times on this page are the normal ones. The list at the top of the screen can slow them to 1, 5 or 15 minutes or turn them off, and the round arrow beside it reloads the page now. Connection status and job progress keep updating whatever the list says.
-- **Can make changes**: Provision, Get an address, Editor and Demo server. These create, change or delete real objects in your tenant. Compare to template and AI sit in between. Compare to template only reads. AI reads, and has one action that writes: blocking a domain.
+- **Can make changes**: Provision, Get an address, Editor and Demo server. These create, change or delete real objects in your tenant. Compare to template and Ask AI sit in between. Compare to template only reads. Ask AI reads, and has one action that writes: blocking a domain.
 
 Almost every panel follows one rule: information that failed to load never looks like information that loaded and came back empty. When a request fails, times out, or returns something the panel can't trust, the panel says so. You see "feed unavailable", a warning, or a line naming the error, never the blank state of a healthy, empty tenant. So a panel with no rows means there are no rows.
 
@@ -15,7 +15,7 @@ After the first Infoblox key is saved, the dashboard opens with a **Finish setti
 
 | Item | What it sets up |
 |---|---|
-| AI answers | The provider for the AI tab. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
+| AI answers | The provider for the Ask AI page. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
 | Demo server | The Demo server page's settings: the Proxmox login, demo network, NIOS-X image and join token. The Docker version of Bloxsmith cannot run the demo server, so there it says so instead. |
 | Logo and company name | Opens the logo and name window, the same one the logo at the top left opens. |
 
@@ -59,7 +59,7 @@ If the tenant you are using is read-only, the buttons that would write are greye
 | [Editor](#editor) | **yes** | Create, update or delete one object directly |
 | [Compare to template](#compare-to-template) | no | Your template compared with what is really there |
 | [Demo server](#demo-server) | **yes** | Build a NIOS-X server on Proxmox for a demo, then remove it |
-| [AI](#ai) | one action | Ask questions, look up threats |
+| [Ask AI](#ask-ai) | one action | Ask questions, look up threats |
 | [Build a chart](#build-a-chart) | no | Make a DNS or security chart by picking from menus |
 
 ## Rearranging panels
@@ -82,7 +82,7 @@ You can't add or delete panels. Each tab has a fixed set that comes with the app
 
 ## Moving around
 
-The app opens on **Overview**. Every page is in the menu down the left side. The everyday jobs, **Overview**, **Get an address**, **Automate**, **Daily report** and **Charts**, are on top. Below them, the other pages sit in five groups: **Status**, **Inventory**, **Risk**, **Change** and **Ask**. Click a group's name to open or close it, and the app remembers which ones you left open. On a phone the everyday jobs are a bar along the bottom, and every other page is under **All pages** at the top left.
+The app opens on **Overview**. Every page is in the menu down the left side. The everyday jobs, **Overview**, **Get an address**, **Automate**, **Daily report** and **Build a chart**, are on top. Below them, the other pages sit in five groups: **Status**, **Inventory**, **Risk**, **Change** and **Ask**. Click a group's name to open or close it, and the app remembers which ones you left open. On a phone the everyday jobs are a bar along the bottom, and every other page is under **All pages** at the top left.
 
 The box at the top takes two kinds of input:
 
@@ -147,7 +147,7 @@ The rules come from a colleague's Infoblox CSP tool for Claude, used with his pe
 Results from Infoblox and Bloxsmith over the last 30 days, on one screen. This page is read-only.
 
 - **Security results — 30 days**: lookups Infoblox blocked (known threats, and lookups stopped by your policy and content rules), with a chart of each day you can read by pointer, tap or arrow keys, domains it caught as zero-day threats before other feeds listed them, and domains it rated suspicious that were later confirmed malicious.
-- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned show **Not available** for now.
+- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned are left out, here and on the printed report, while Infoblox does not offer them.
 - **Bloxsmith activity — 30 days**: the jobs Bloxsmith finished on this tenant, by page (Automate, Get an address, Site lists and the Editor), and the items they made in Infoblox. Deletes, and jobs later undone with Remove, are not counted. **Time saved** is an estimate: 10 minutes for each job done by hand in the Infoblox Portal. Jobs are counted in the whole days (UTC) the page names, so this panel and the printed report always match. Jobs recorded before 13 November 2026 have no account on record; they are left out, and the panel says how many. Jobs made on another tenant are not counted, and the panel says how many of those there are too.
 
 A number that could not be read says "not checked", never 0.
@@ -265,7 +265,7 @@ The IQ for Threat Defense action queue. Refreshes every 20 seconds.
 
 Who changed what. The Audit Log comes first, with the Activity Summary beside it on wide screens.
 
-- **Audit Log**: actions taken *through Bloxsmith*, from this app's own log. Each entry carries a hash of the one before it and an HMAC signature made with a key kept outside the log's folder, and a separately sealed count says how many entries there should be. The box at the top of the page shows the result of checking all this. It says the log is intact, or tampered with (naming the entry where it broke **and why**: a forged entry, missing entries at the end, or a changed seal), or that it could not be verified (**with the reason**: a file that can't be read, or a key this copy of the app doesn't have). A check that fails to run says "Not verified", never "Intact", because a broken check must not look like a clean result. A lost or replaced key also gives "Not verified", never "Tampered". The log may be fine, the app just can't check it, and saying otherwise would accuse someone with no evidence. What the key does and doesn't protect against is in [DEPLOYMENT.md](DEPLOYMENT.md#the-audit-chains-key). The panel loads the newest 2,000 entries. If the log is longer, a line says how many are shown, and **Load older** fetches the ones before. The filter box only searches what has loaded.
+- **Audit Log**: actions taken *through Bloxsmith*, from this app's own log. Each entry carries a hash of the one before it and an HMAC signature made with a key kept outside the log's folder, and a separately sealed count says how many entries there should be. The box at the top of the page shows the result of checking all this. It says the log is intact, or tampered with (naming the entry where it broke **and why**: a forged entry, missing entries at the end, or a changed seal), or that it could not be verified (**with the reason**: a file that can't be read, or a key this copy of the app doesn't have). A check that fails to run says "Not verified", never "Intact", because a broken check must not look like a clean result. A lost or replaced key also gives "Not verified", never "Tampered". The log may be fine, the app just can't check it, and saying otherwise would accuse someone with no evidence. What the key does and doesn't protect against is in [DEPLOYMENT.md](DEPLOYMENT.md#the-audit-chains-key). The panel loads the newest 2,000 entries. If the log is longer, a line says how many are shown, and **Load older** fetches the ones before. The filter box only searches what has loaded. Nightly update checks that found nothing to install share one line, such as "30 nightly checks, nothing new"; click it to list them. Failed checks and real updates keep their own rows, filtering lists every match, and the counts still include every entry.
 - **Activity Summary**: recent event counts.
 - **CSP Portal Audit**: activity in the Infoblox Portal itself, from the Portal's audit log. Changes made outside Bloxsmith show up here, not in the Bloxsmith log. It loads the latest activity as soon as you open the tab, and the search box filters that list. You don't have to search before anything appears.
 
@@ -308,7 +308,7 @@ Everything built here can be removed from **Made here**. The full Provision, Get
 
 **Find** at the top looks up an address, network or name across IPAM, DNS and the logs, and opens the search page. It changes nothing.
 
-**Plan it** takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the AI page.
+**Plan it** takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the Ask AI page.
 
 **IP space suggestions.** The three buttons above the IP space list are the best places to build. Spaces you have built in before come first, then spaces named for the person signed in, then the spaces with the most free addresses. Each button says why it is suggested. You can still pick any space from the list.
 
@@ -488,7 +488,7 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 
 **Tear down** lists what it would remove first, and removes nothing until you confirm. Before deleting each item it checks that the item still belongs to the run: the VM's name, bridge, seed disk and description, and that the Portal host is still at the run's address. Anything that fails a check is left alone and named. The demo network stays for the next run.
 
-## AI
+## Ask AI
 
 **Reads, plus one action that writes.** Two separate panels, side by side on wide screens: Ask AI on the left and Threat lookup beside it. On a phone one sits above the other.
 
@@ -518,10 +518,10 @@ These features need your Infoblox Portal user to be in the `ib-mcp-server-user` 
 | Read one action in full | Click its row in **IQ Actions** | `iq-actions_get_action` |
 | Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Infra** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
-| Look up a domain, IP or host in threat records | **AI** > **Threat lookup**. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
+| Look up a domain, IP or host in threat records | **Ask AI** > **Threat lookup**. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
 | Block a bad domain | **Block domain** in **Threat lookup**. This changes your block list | `infoblox-portal_make_patch_request` |
 | Unblock it again | **Unblock** in **Threat lookup** | `infoblox-portal_make_delete_request` |
-| Ask a question in plain words | **AI** > **Ask AI**, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
+| Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Count assets when Infoblox's direct data source fails | **Assets**, automatically, as a backup | `infoblox-portal_query_cube` |
 | Read a large backup answer in pieces | **Assets**, with the action above | `infoblox-portal_query_stored_data` |
 
@@ -664,8 +664,8 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Demo server | Build | Proxmox and the Infoblox API | No | it is a live log, not a chart |
 | Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
 | Demo server | Runs | the app's own run records | No | it is a list, not a chart |
-| AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
-| AI | Threat lookup | Infoblox's threat intelligence | No | it looks up one name at a time, not a chart |
+| Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
+| Ask AI | Threat lookup | Infoblox's threat intelligence | No | it looks up one name at a time, not a chart |
 <!-- panel-sources:end -->
 
 ---

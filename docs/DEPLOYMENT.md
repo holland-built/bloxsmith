@@ -635,7 +635,7 @@ eleven tools the same path sends:
 | `dossier_lookup` / `lookalike_domains` / `asset_insights` | indicators, domains, device names |
 | `api_get` | up to 25 records from any of the read-only list paths in `go/internal/dashboard/ai_catalog.json` (zones, records, subnets, policies...); fields named like secret, password or token are hidden |
 
-The AI tab now names the destination host before you type anything, read from your
+The Ask AI page now names the destination host before you type anything, read from your
 configured `LLM_BASE_URL` rather than hardcoded — so a self-hosted or proxied endpoint
 reports itself honestly instead of being described as Groq. **The whole feature is
 off unless an LLM key is configured**, which is the only complete way to stop this.
