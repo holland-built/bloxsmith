@@ -560,6 +560,8 @@ The picks decide the chart type, and the sentence above the chart says what it s
 
 **Add to a page** puts the chart on Overview, DNS, Security, Network or Infra under a name you choose. There it becomes a normal panel. Arrange panels moves or hides it, and **Remove from this page** in its About (ⓘ) takes it off. Only the picks are saved, so the chart is drawn again from your Infoblox account each time the page opens, using whichever account is active. Saved charts are stored on this computer with the panel layouts, and every account sees the same ones.
 
+**Chart other Infoblox data** lets you chart any data set Infoblox lists. Those charts can't be saved, so it isn't offered while you change a saved chart or replace a panel.
+
 **Show technical names** swaps the plain names for the technical data and field names, for anyone who wants to copy them. This browser remembers the setting.
 
 If Infoblox doesn't answer, the chart says so in red. That is different from "no activity", which means Infoblox answered and there was nothing to count.
