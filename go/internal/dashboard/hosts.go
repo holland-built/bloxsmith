@@ -25,12 +25,15 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"bloxsmith/internal/mcp"
 )
 
 // hostsListLimit is the row limit every host reader in this package sends.
@@ -290,6 +293,16 @@ func skipToSemicolon(s string, i int) int {
 	return len(s)
 }
 
+// parseHostConfigRefusal is a reply that holds no settings.
+func parseHostConfigRefusal(text string) map[string]any {
+	if strings.HasPrefix(strings.TrimSpace(text), "none of [") {
+		return map[string]any{"status": "empty", "files": []any{}}
+	}
+	log.Printf("dashboard: host config: unexpected reply (%d bytes)", len(text))
+	return map[string]any{"status": "error", "files": []any{},
+		"reason": "Infoblox did not send this host's settings."}
+}
+
 // parseHostConfig turns the tool's text reply into what the browser gets.
 // Only named fields pass through, every file is redacted, and an upstream
 // error is never echoed (it carries internal storage paths).
@@ -306,12 +319,7 @@ func parseHostConfig(text string) map[string]any {
 		Files       map[string]string `json:"files"`
 	}
 	if json.Unmarshal([]byte(text), &v) != nil || v.Files == nil {
-		if strings.HasPrefix(strings.TrimSpace(text), "none of [") {
-			return map[string]any{"status": "empty", "files": []any{}}
-		}
-		log.Printf("dashboard: host config: unexpected reply (%d bytes)", len(text))
-		return map[string]any{"status": "error", "files": []any{},
-			"reason": "Infoblox did not send this host's settings."}
+		return parseHostConfigRefusal(text)
 	}
 	names := make([]string, 0, len(v.Files))
 	for name := range v.Files {
@@ -373,6 +381,12 @@ func (s *Service) FetchHostConfig(ctx context.Context, ophid, configType string)
 	text, err := s.Mcp.CallTool(ctx, hostConfigTool, map[string]any{
 		"ophid": ophid, "config_type": configType,
 	})
+	// The tool answered, marked as failed: "none of [...] present" is still the
+	// empty state, and anything else still reads as a reply without settings.
+	var te *mcp.ToolError
+	if errors.As(err, &te) {
+		return parseHostConfigRefusal(te.Text)
+	}
 	if err != nil {
 		return fail(failReason(err, unavailable))
 	}
