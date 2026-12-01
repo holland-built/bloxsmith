@@ -131,7 +131,7 @@ test('every write failure goes through the shared helper', () => {
     '../tabs/SiteLists.jsx': "'save the watch setting'",
     '../tabs/Ai.jsx': "'apply this action'",
     '../tabs/Incidents.jsx': "'update this action'",
-    '../tabs/Automate.jsx': "'remove these items'",
+    '../components/RunRow.jsx': "'remove these items'",
     '../tabs/Editor.jsx': "'complete this change'",
   }
   for (const [file, what] of Object.entries(uses)) {

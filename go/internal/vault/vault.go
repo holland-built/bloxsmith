@@ -116,9 +116,9 @@ type Vault struct {
 	// transition's. It is taken before mu and released after rotateAuth has run,
 	// and it is the only lock in this package held across the callback.
 	//
-	// Nothing outside this file takes it, and the callback cannot reach it, so it
-	// adds no edge to the lock graph — which is the whole point of it being a
-	// second lock rather than a wider scope for mu.
+	// Nothing the callback reaches can take it, so it adds no cycle to the lock
+	// graph — which is the whole point of it being a second lock rather than a
+	// wider scope for mu. Outside this package only WhileSettled takes it.
 	switchMu sync.Mutex
 	mu       sync.Mutex
 	path     string

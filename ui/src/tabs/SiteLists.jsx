@@ -18,7 +18,7 @@ import { ColumnHeading, FormColumns, PageTitle, ReadOnlyNote } from '../componen
 import { COLORS, FetchError, FIELD_CLS, PreviewApply, TabIntro } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
-import MadeList from '../components/MadeList.jsx'
+import MadeRecent from '../components/MadeRecent.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 
 // The six actions a policy takes for a list, in the order people reach for
@@ -654,11 +654,7 @@ export default function SiteLists() {
       } />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.readOnly} />}
       <DailyProposals setup={dailySetup} why={dailyWhy} />
-      <section className="mt-8" aria-labelledby="lists-made-h">
-        <ColumnHeading id="lists-made-h">Lists and rules made here</ColumnHeading>
-        <p className="text-note text-muted mb-2">Newest first. Delete a rule before its list. Each delete asks first.</p>
-        <MadeList sources={['lists']} ro={ro.readOnly} empty="Nothing made here yet." />
-      </section>
+      <MadeRecent id="lists-made-h" sources={['lists']} ro={ro.readOnly} />
     </div>
   )
 }

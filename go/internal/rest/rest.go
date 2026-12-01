@@ -190,6 +190,12 @@ func NewAuth(fallback string, active func() string) *Auth {
 // The three fields are copied, not read live, so the resolved answer is built
 // from one coherent observation rather than three reads racing a writer.
 func (a *Auth) Value() string {
+	v, _ := a.resolve()
+	return v
+}
+
+// resolve is Value, plus whether that value is a portal account switch's.
+func (a *Auth) resolve() (string, bool) {
 	a.mu.RLock()
 	override, active, fallback := a.override, a.active, a.fallback
 	a.mu.RUnlock()
@@ -199,14 +205,14 @@ func (a *Auth) Value() string {
 	// leak). The override is set by account.SwitchAccount and cleared when
 	// switching back to the home account.
 	if override != "" {
-		return override
+		return override, true
 	}
 	if active != nil {
 		if k := active(); k != "" {
-			return k
+			return k, false
 		}
 	}
-	return fallback
+	return fallback, false
 }
 
 // IdentityValue resolves the credential that identifies the PERSON, not the
@@ -374,6 +380,15 @@ func (c *Client) Pin() *Client {
 	cp := *c
 	cp.pinned = c.auth.Value()
 	return &cp
+}
+
+// PinSwitched is Pin, plus whether the credential it froze is a portal account
+// switch's, from one look at the slot.
+func (c *Client) PinSwitched() (*Client, bool) {
+	cp := *c
+	var switched bool
+	cp.pinned, switched = c.auth.resolve()
+	return &cp, switched
 }
 
 // Pinned reports whether this Client is request-scoped.

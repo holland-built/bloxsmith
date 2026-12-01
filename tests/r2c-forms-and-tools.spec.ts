@@ -80,12 +80,12 @@ test('R2-D4: Get an address and Provision label the box "IP space"', async ({ pa
   await expect(page.getByText('— template default —')).toHaveCount(0);
 });
 
-// R2-D5: Automate's Made here panel.
-test('R2-D5: Automate "Made here" uses the same words as the other pages', async ({ page }) => {
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
+// R2-D5: Automate's list of what was made.
+test('R2-D5: Automate\'s made list uses the same words as the other pages', async ({ page }) => {
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: 't/-', runs: [] })));
   await page.goto('/#automate');
-  await expect(page.getByText('Nothing made here yet.')).toBeVisible();
-  await expect(page.getByText('Changes made on this page. Each one can be removed.')).toBeVisible();
+  await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
 });
 
 // R2-D6: an account with no IP spaces says so in a sentence.

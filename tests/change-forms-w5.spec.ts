@@ -184,9 +184,9 @@ test('codex D11: the IP space suggestion is labelled a suggestion and says what 
   await expect(page.locator('[data-space-suggestions] button').first()).toHaveAccessibleDescription(/Press to use this IP space/);
 });
 
-test('D10: Automate\'s own list is called Made here, like the other pages', async ({ page }) => {
+test('D10: Automate\'s own list is called Made with Bloxsmith on this page, like the other pages', async ({ page }) => {
   await page.goto('/#automate');
-  await expect(page.getByRole('heading', { name: 'Made here' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Your recent changes')).toHaveCount(0);
 });
 

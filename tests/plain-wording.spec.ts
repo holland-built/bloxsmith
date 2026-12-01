@@ -403,7 +403,7 @@ test('an Automate remove with no answer says the outcome is unknown', async ({ p
   await page.route('**/api/desk/remove', (r) => (r.request().postDataJSON().dry
     ? r.fulfill({ json: { dry_run: true, run, would_remove: [{ id: 'ipam/address/a1', label: '10.2.1.7', exists: true }] } })
     : r.fulfill({ status: 504, json: {} })));
-  await page.goto('/#automate');
+  await page.goto('/#made');
   const row = page.locator('[data-run="r-1"]');
   await row.getByRole('button', { name: 'Remove' }).click();
   await row.locator('[data-remove-plan]').getByRole('button').first().click();
