@@ -12,13 +12,21 @@ import { vpost } from '../lib/authFetch.js'
 const inCls = `${FIELD_CLS} w-full`
 const miniBtn = 'px-2 py-1 rounded-control border border-border text-note text-muted hover:text-txt hover:border-border-hover'
 
+const OPENAI_BASE = 'https://api.openai.com/v1'
+// OpenAI shuts this model down on January 14, 2027 (developers.openai.com
+// deprecations, read 2026-12-01). Its other names are not chat models.
+const STOPPING = ['gpt-4o-mini', 'gpt-4o-mini-2024-07-18']
+const hostOf = (base) => { try { return new URL(base).hostname } catch { return '' } }
+
+// A preset's effort is set only where the model needs one: gpt-6-luna takes
+// lookups over this kind of request only with effort None.
 // Ollama runs on this computer. From inside a container, "localhost" is the
 // container itself, so the preset points at the host instead.
 const presets = (inContainer) => [
   { label: 'Groq (free, default)', base: '', model: '' },
   { label: 'Claude', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5' },
   { label: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite' },
-  { label: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  { label: 'OpenAI', base: OPENAI_BASE, model: 'gpt-6-luna', effort: 'none' },
   { label: 'Ollama (on this computer)', base: inContainer ? 'http://host.docker.internal:11434/v1' : 'http://localhost:11434/v1', model: 'llama3.1' },
 ]
 
@@ -34,7 +42,7 @@ const EFFORTS = [
   ['high', 'High'],
   ['xhigh', 'Extra high'],
 ]
-const isClaude = (base) => /(^|\.)anthropic\.com/i.test((() => { try { return new URL(base).hostname } catch { return '' } })())
+const isClaude = (base) => /(^|\.)anthropic\.com/i.test(hostOf(base))
 
 export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) {
   // Address and model are settings, shown as stored; the key is a secret,
@@ -44,10 +52,14 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
   // empty the server uses the saved key, and only at the saved address.
   const [models, setModels] = useState([])
   const [hasKey, setHasKey] = useState(false)
+  // The saved model when it is one OpenAI is about to shut down.
+  const [stopping, setStopping] = useState('')
+  const noteSaved = (base, model) => setStopping(hostOf(base) === hostOf(OPENAI_BASE) && STOPPING.includes(model) ? model : '')
   // Filled once, so a status reload cannot overwrite what is being typed.
   useEffect(() => {
     if (!llm) return
     setHasKey(!!llm.hasKey)
+    noteSaved(llm.base_url || '', llm.model || '')
     setAi((a) => (a.loaded ? a : { ...a, base: llm.base_url || '', model: llm.model || '', effort: llm.effort || '', loaded: true }))
   }, [llm])
 
@@ -80,6 +92,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
     const { ok, data } = await vpost('/api/vault/llm', body())
     if (ok && data.ok !== false) {
       setHasKey(true)
+      noteSaved(ai.base.trim(), ai.model.trim())
       setAi((a) => ({ ...a, key: '', busy: false, msg: 'Saved. The AI tab uses it from the next question.' }))
       onSaved?.()
       return
@@ -94,9 +107,10 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
       <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Pick a provider">
         {presets(inContainer).map((p) => (
           <button key={p.label} type="button" className={miniBtn}
-            onClick={() => { setModels([]); setAi((a) => ({ ...a, base: p.base, model: p.model, msg: '', err: '' })) }}>{p.label}</button>
+            onClick={() => { setModels([]); setAi((a) => ({ ...a, base: p.base, model: p.model, effort: p.effort ?? a.effort, msg: '', err: '' })) }}>{p.label}</button>
         ))}
       </div>
+      {stopping && <p className="m-0 mb-2 text-note text-warn">{stopping} stops working on January 14, 2027. Press OpenAI, then Save.</p>}
       <label htmlFor={`${idPrefix}-base`} className="block text-note text-dim mb-1">Provider address</label>
       <input id={`${idPrefix}-base`} {...MACHINE_TEXT} className={inCls} value={ai.base} placeholder="empty = Groq"
         onChange={(e) => { setModels([]); setAi((a) => ({ ...a, base: e.target.value, msg: '', err: '' })) }} />

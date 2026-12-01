@@ -747,7 +747,7 @@ const (
 		"hiccup, and asking again normally works. As much of its reply as could be " +
 		"read is in the server log."
 	providerFailureAuth  = "the AI provider refused the key (auth failed). Check the LLM key in Settings."
-	providerFailure404   = "the AI provider does not recognise the configured model. Check the model in " + aiSettings + "."
+	providerFailure404   = "the AI provider does not recognise the configured model. It may have been shut down. Pick another in " + aiSettings + "."
 	providerFailure5xx   = "the AI provider had a server error. Try again shortly."
 	providerFailureOther = "the AI provider returned an error. The status is in the server log."
 )
