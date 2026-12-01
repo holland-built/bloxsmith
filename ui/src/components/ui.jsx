@@ -1848,6 +1848,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     }
   }
   useLayoutEffect(placeButtons)
+  const hasTitle = !!title
   // The grid can widen a panel, or a late font reflow its header, with no new
   // render: the header's own size changing is what says to place them again.
   useEffect(() => {
@@ -1856,7 +1857,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     const ro = new ResizeObserver(placeButtons)
     ro.observe(head)
     return () => ro.disconnect()
-  }, [isHidden, !!title])
+  }, [isHidden, hasTitle])
 
   const evictRef = useRef(null)
   useLayoutEffect(() => {
