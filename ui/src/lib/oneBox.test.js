@@ -36,6 +36,16 @@ test('an invalid network is not looked up and not sent to the AI', () => {
   }
 })
 
+test('an IPv6 network with a broken address is not valid', () => {
+  assert.deepEqual(oneBoxTarget('2001:::db8/64'), { hash: null, says: 'Not a valid network' })
+})
+
+test('a network written with a mask says to use a size', () => {
+  for (const q of ['10.0.0.0/255.255.255.0', '10.1.0.0/255.255.0.0']) {
+    assert.deepEqual(oneBoxTarget(q), { hash: null, says: 'Use a size such as /24' }, q)
+  }
+})
+
 test('a question that mentions a network, or only looks like one, still goes to the AI', () => {
   for (const q of ['what is 10.0.0.0/33', '10.0.0.0/33 is what?', 'is support 24/7', '24/7', 'abc/24']) {
     assert.equal(oneBoxTarget(q).says, 'Ask the AI', q)

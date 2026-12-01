@@ -1,4 +1,4 @@
-import { classifyIndicator, isBadNetwork } from './indicator.js'
+import { classifyIndicator, isBadNetwork, isIPv4 } from './indicator.js'
 
 const WANTS_ADDRESS = /\b(give|get|need|allocate|reserve|assign)\b.*\baddress(es)?\b/i
 const WANTS_CHART = /\b(chart|graph|plot)\b/i
@@ -14,7 +14,7 @@ export function oneBoxTarget(input) {
   const q = String(input ?? '').trim()
   if (!q) return null
   if (classifyIndicator(q)) return { hash: `dossier?q=${encodeURIComponent(q)}`, says: 'Look it up' }
-  if (isBadNetwork(q)) return { hash: null, says: 'Not a valid network' }
+  if (isBadNetwork(q)) return { hash: null, says: isIPv4(q.split('/')[1]) ? 'Use a size such as /24' : 'Not a valid network' }
   if (WANTS_ADDRESS.test(q)) return { hash: 'selfservice', says: 'Open Get an address' }
   if (WANTS_CHART.test(q)) return { hash: 'chart', says: 'Open Build a chart' }
   return { hash: `ai?q=${encodeURIComponent(q)}`, says: 'Ask the AI' }
