@@ -57,7 +57,7 @@ func (d *Deps) demoFor(r *http.Request) (*demo.Demo, string) {
 	case strings.TrimSpace(d.StateDir) == "":
 		why = "This install has no state folder to keep demo runs in."
 	}
-	account, _ := d.writeIdentity()
+	account, _ := d.requestIdentity(r)
 	return &demo.Demo{
 		Account: account,
 		Store:   d.demoStore(), Run: demo.ExecRunner{}, API: c, Key: key, BaseURL: c.BaseURL(),
@@ -69,7 +69,7 @@ func (d *Deps) demoStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := d.demoConfig()
 	tf := demo.TerraformBin()
 	// tenant, and each run's, let the page turn Tear down off with the reason.
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	var rs []runs.Run
 	if l := d.ledger(); l != nil {
 		rs, _ = l.List()
@@ -186,7 +186,7 @@ func (d *Deps) demoTeardownStream(w http.ResponseWriter, r *http.Request) {
 			emit(map[string]any{"error": "No demo run " + change})
 			return
 		}
-		if refused := d.demoAccountRefusal(change); refused != "" {
+		if refused := d.demoAccountRefusal(r, change); refused != "" {
 			emit(map[string]any{"error": refused})
 			return
 		}

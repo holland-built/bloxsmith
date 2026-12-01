@@ -111,7 +111,7 @@ func (d *Deps) recordMade(r *http.Request, source, title string, objs []runs.Obj
 	if l == nil {
 		return
 	}
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	status := runs.Built
 	if !ok {
 		status = runs.Failed
@@ -368,7 +368,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick something to delete"})
 		return
 	}
-	tenant, unknown := d.writeIdentity()
+	tenant, unknown := d.requestIdentity(r)
 	if unknown != "" {
 		d.json(w, r, 409, map[string]any{"ok": false, "error": "cannot tell which tenant this is: " + unknown})
 		return
@@ -382,7 +382,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	// A DNS or IP item with no recorded account is judged by the read below.
 	unrecorded := found && run.Tenant == "" && madeKinds[kind] != ""
 	if found && !unrecorded {
-		if why := d.accountRefusal(run.Tenant, removeInPortal); why != "" {
+		if why := d.accountRefusal(r, run.Tenant, removeInPortal); why != "" {
 			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 			return
 		}
@@ -394,7 +394,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	}
 	// Not here may mean it is on another account, so it is not called gone.
 	if unrecorded && st.gone {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": d.accountRefusal(run.Tenant, removeInPortal)})
+		d.json(w, r, 409, map[string]any{"ok": false, "error": d.accountRefusal(r, run.Tenant, removeInPortal)})
 		return
 	}
 	// A rule's look is its policy's fingerprint, which other rules change, so
@@ -498,7 +498,7 @@ func (d *Deps) madeFind(w http.ResponseWriter, r *http.Request) {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick a kind and type a name or address"})
 		return
 	}
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	rows, err := d.findObjects(r, kind, q)
 	if err != nil {
 		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})

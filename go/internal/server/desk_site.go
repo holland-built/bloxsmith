@@ -539,9 +539,9 @@ func demoAccount(dr demo.Run, rs []runs.Run) string {
 // demoAccountRefusal says why a demo server must not be removed by this
 // request, or "". One with no recorded account stays removable on any known
 // account, because refusing it would strand a running server.
-func (d *Deps) demoAccountRefusal(change string) string {
-	if _, unknown := d.writeIdentity(); unknown != "" {
-		return d.accountRefusal("", "")
+func (d *Deps) demoAccountRefusal(r *http.Request, change string) string {
+	if _, unknown := d.requestIdentity(r); unknown != "" {
+		return d.accountRefusal(r, "", "")
 	}
 	dr, err := d.demoStore().Load(change)
 	if err != nil {
@@ -554,7 +554,7 @@ func (d *Deps) demoAccountRefusal(change string) string {
 		}
 	}
 	if recorded := demoAccount(*dr, rs); recorded != "" {
-		return d.accountRefusal(recorded, "")
+		return d.accountRefusal(r, recorded, "")
 	}
 	return ""
 }
@@ -565,7 +565,7 @@ func (d *Deps) removeDemoServer(r *http.Request, change string) string {
 	if dr, err := d.demoStore().Load(change); err == nil && dr.Status == "building" {
 		return "This demo server is still being built. Remove it once the build has finished."
 	}
-	if why := d.demoAccountRefusal(change); why != "" {
+	if why := d.demoAccountRefusal(r, change); why != "" {
 		return why
 	}
 	dm, why := d.demoFor(r)

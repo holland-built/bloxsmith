@@ -70,7 +70,7 @@ func (d *Deps) listsApply(w http.ResponseWriter, r *http.Request, b map[string]a
 	// so it holds whatever the page sent. The fingerprint covers the sites
 	// that are left, so if a change to the list after the preview changes
 	// which sites go in, Apply refuses.
-	never, err := d.neverAdd()
+	never, err := d.neverAdd(r)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list, so nothing was sent"})
 		return
@@ -130,18 +130,18 @@ func (d *Deps) siteState() *sitelists.State {
 }
 
 // neverAdd is the never-add list of the tenant in use.
-func (d *Deps) neverAdd() ([]string, error) {
+func (d *Deps) neverAdd(r *http.Request) ([]string, error) {
 	st := d.siteState()
 	if st == nil {
 		return nil, nil
 	}
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	return st.NeverAdd(tenant)
 }
 
 // listsNeverAddGet is GET /api/lists/never-add.
 func (d *Deps) listsNeverAddGet(w http.ResponseWriter, r *http.Request) {
-	never, err := d.neverAdd()
+	never, err := d.neverAdd(r)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list"})
 		return
