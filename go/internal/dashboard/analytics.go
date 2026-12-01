@@ -358,14 +358,19 @@ func (s *Service) fetchInsights() map[string]any {
 	}
 	g := s.Cache.Gen()
 	_, body, err := s.Rest.GetPageStrict("/api/v1/insights", nil)
-	if err != nil {
+	// Only an insightList that is really there can say there are none.
+	rows, ok := body["insightList"].([]any)
+	for _, r := range rows {
+		_, isObject := r.(map[string]any)
+		ok = ok && isObject
+	}
+	if err != nil || !ok {
 		return map[string]any{
 			"data":         []any{},
 			"unavailable":  "IQ for Threat Defense insights unavailable.",
 			"availability": "error",
 		}
 	}
-	rows := asSlice(body["insightList"])
 	var result map[string]any
 	if len(rows) > 0 {
 		result = map[string]any{"data": normInsights(rows), "availability": "ok"}

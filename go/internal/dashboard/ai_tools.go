@@ -176,13 +176,20 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		// instance of the same truncation-as-total bug (500 fetched vs a real
 		// 548 — the model was reporting the _limit, not the tenant total).
 		body, status, err := s.Rest.GetEx("/api/infra/v1/detail_hosts",
-			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type", "_limit": "500",
+			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type", "_limit": strconv.Itoa(aiHostLimit),
 				"_is_total_size_needed": "true"})
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("hosts", aiExDetail(status, err))
 		}
 		data := normHosts(rest.Unwrap(body))
-		total := pageTotalSize(body, len(data))
+		total := pageTotalSize(body, -1)
+		// Part of the tenant only: more hosts exist than were read, or the page is
+		// full and no total came back to say whether more exist.
+		checked := len(data)
+		partial := total > checked || (total < 0 && checked >= aiHostLimit)
+		if total < 0 {
+			total = checked
+		}
 		noun := "hosts"
 		// A FILTER IS NOT A TRUNCATION. total came from page.total_size, i.e. every
 		// host in the tenant; filtering by status then leaves fewer rows, and
@@ -197,6 +204,9 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 				if getStr(h["status"]) == st {
 					filtered = append(filtered, h)
 				}
+			}
+			if partial {
+				return jstr(partialHosts(filtered, st, checked, total))
 			}
 			data = filtered
 			total = len(filtered)
@@ -604,6 +614,33 @@ func pageTotalSize(body any, fallback int) int {
 		return fallback
 	}
 	return n
+}
+
+// aiHostLimit is how many hosts one get_hosts read asks for.
+const aiHostLimit = 500
+
+// partialHosts is get_hosts' answer when a status filter ran over part of the
+// host list. It has no total_count, which the model takes as exact.
+func partialHosts(matched []map[string]any, status string, checked, total int) any {
+	sample := capMaps(matched, aiSampleCap)
+	noun := countedNoun(len(matched), "hosts with status "+status)
+	summary := fmt.Sprintf("%d %s among the %d checked; Infoblox did not report how many hosts there are.", len(matched), noun, checked)
+	if total > checked {
+		summary = fmt.Sprintf("%d %s among the %d checked of %d; the other %d were not checked.",
+			len(matched), noun, checked, total, total-checked)
+	}
+	if len(sample) < len(matched) {
+		summary += fmt.Sprintf(" The %d below are a sample, not the full list.", len(sample))
+	}
+	return struct {
+		Summary   string           `json:"summary"`
+		Untrusted string           `json:"UNTRUSTED_DATA_NOTICE"`
+		Matched   int              `json:"matched_among_checked"`
+		Checked   int              `json:"hosts_checked"`
+		Returned  int              `json:"returned"`
+		Truncated bool             `json:"truncated"`
+		Sample    []map[string]any `json:"sample"`
+	}{summary, untrustedNotice, len(matched), checked, len(sample), true, sample}
 }
 
 // countedNoun keeps "1 hosts exist" from reaching either the model or the

@@ -473,12 +473,9 @@ const CLAIMS = [
   },
   {
     panel: 'changes-notability',
-    says: /when the 500-event limit was reached/,
+    says: /when older changes by people were not checked/,
     file: CHANGES_LIB,
-    proofs: [
-      { re: /export const ROW_CAP = 500/, expect: 'ROW_CAP = 500' },
-      { re: /cap: ROW_CAP,/, expect: 'the notability summary reports ROW_CAP as its cap' },
-    ],
+    proofs: [{ re: /const capped = payload\?\.truncated === true/, expect: 'the note follows the people read\'s own truncated flag' }],
   },
   {
     panel: 'changes-notability',

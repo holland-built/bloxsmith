@@ -1,0 +1,195 @@
+package dashboard
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"bloxsmith/internal/rest"
+)
+
+// auditLog is a fake audit log holding rows newest first. It answers the way
+// the live one did when probed: the username filter is honoured, _offset and
+// _limit page it, and a _limit over 1000 is refused. Like the live one as far
+// as anyone has checked, it does not filter on subject_type.
+func auditLog(t *testing.T, rows []map[string]any, failFrom int) (*Service, *int32) {
+	t.Helper()
+	var calls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		q := r.URL.Query()
+		limit, _ := strconv.Atoi(q.Get("_limit"))
+		off, _ := strconv.Atoi(q.Get("_offset"))
+		if limit > 1000 || (failFrom >= 0 && off >= failFrom) {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		people := strings.Contains(q.Get("_filter"), "not user_name~")
+		kept := []map[string]any{}
+		for _, row := range rows {
+			machine := false
+			for _, p := range cspAuditMachine {
+				machine = machine || strings.Contains(getStr(row["user_name"]), p)
+			}
+			if !people || !machine {
+				kept = append(kept, row)
+			}
+		}
+		kept = kept[min(off, len(kept)):]
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": kept[:min(limit, len(kept))]})
+	}))
+	t.Cleanup(srv.Close)
+	return &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}, &calls
+}
+
+func auditRow(user, subject, action string, code int) map[string]any {
+	return map[string]any{"user_name": user, "subject_type": subject, "action": action, "http_code": code,
+		"created_at": "2026-12-01T10:00:00Z", "resource_type": "subnet"}
+}
+
+func auditRows(out map[string]any) []map[string]any {
+	rows, _ := out["rows"].([]map[string]any)
+	return rows
+}
+
+// 434 of the newest 500 rows are one automated account, and the only deletion
+// by a person is row 501: the list cannot see it, the people read must.
+func TestCSPAuditPeopleReachesPastTheNewest500(t *testing.T) {
+	var rows []map[string]any
+	for i := 0; i < 500; i++ {
+		if i < 434 {
+			rows = append(rows, auditRow("provider_id.abc", "Service", "CREATE", 200))
+		} else {
+			rows = append(rows, auditRow("someone@example.com", "User", "UPDATE", 200))
+		}
+	}
+	rows = append(rows, auditRow("someone@example.com", "User", "DELETE", 200))
+	s, _ := auditLog(t, rows, -1)
+
+	automated := 0
+	for _, r := range auditRows(s.CSPAudit("", "", "", "")) {
+		if r["who_kind"] == "service" || r["who_kind"] == "device" {
+			automated++
+		}
+	}
+	if automated != 434 {
+		t.Fatalf("automated rows in the list = %d, want 434", automated)
+	}
+	out := s.CSPAudit("", "people", "", "")
+	deletes := 0
+	for _, r := range auditRows(out) {
+		if r["action"] == "DELETE" {
+			deletes++
+		}
+	}
+	if deletes != 1 || len(auditRows(out)) != 67 || out["truncated"] != false {
+		t.Fatalf("deletes=%d rows=%d truncated=%v, want 1, 67, false", deletes, len(auditRows(out)), out["truncated"])
+	}
+}
+
+// An account whose name looks like a person's but whose subject is Service or
+// Device is not a person, and it must go before the 500 limit, not after.
+func TestCSPAuditPeopleLeavesOutServiceAndDeviceSubjects(t *testing.T) {
+	rows := []map[string]any{auditRow("nightly-runner", "Service", "UPDATE", 500)}
+	for i := 0; i < 1400; i++ {
+		rows = append(rows, auditRow("nightly-runner", []string{"Service", "Device"}[i%2], "UPDATE", 200))
+	}
+	rows = append(rows, auditRow("someone@example.com", "User", "DELETE", 200))
+	s, _ := auditLog(t, rows, -1)
+	out := s.CSPAudit("", "people", "", "")
+	got := auditRows(out)
+	if len(got) != 1 || got[0]["user"] != "someone@example.com" || out["truncated"] != false || out["status"] != "ok" {
+		t.Fatalf("want only the person's row, complete: %d rows, %v %v", len(got), out["truncated"], out["status"])
+	}
+}
+
+// Stopping early says so: at 500 people, or at the last page it may read.
+func TestCSPAuditPeopleSaysWhenItIsCutOff(t *testing.T) {
+	var many, machines []map[string]any
+	for i := 0; i < 501; i++ {
+		many = append(many, auditRow("someone@example.com", "User", "UPDATE", 200))
+	}
+	for i := 0; i < auditPeoplePages*auditCountPage+1; i++ {
+		machines = append(machines, auditRow("nightly-runner", "Service", "UPDATE", 200))
+	}
+	s, _ := auditLog(t, many, -1)
+	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || len(auditRows(out)) != 500 {
+		t.Errorf("501 people: truncated=%v rows=%d, want true and 500", out["truncated"], len(auditRows(out)))
+	}
+	s, _ = auditLog(t, many[:500], -1)
+	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != false || len(auditRows(out)) != 500 {
+		t.Errorf("500 people: truncated=%v rows=%d, want false and 500", out["truncated"], len(auditRows(out)))
+	}
+	s, calls := auditLog(t, machines, -1)
+	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || out["status"] != "ok" || atomic.LoadInt32(calls) != auditPeoplePages {
+		t.Errorf("page limit: %v %v after %d pages", out["truncated"], out["status"], *calls)
+	}
+}
+
+// Out of time after a first page is cut off; before one, it is a failed read.
+func TestCSPAuditPeopleOutOfTime(t *testing.T) {
+	old := auditCountBudget
+	auditCountBudget = 250 * time.Millisecond
+	defer func() { auditCountBudget = old }()
+	for _, slowFrom := range []int{0, 1000} {
+		done := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if off, _ := strconv.Atoi(r.URL.Query().Get("_offset")); off >= slowFrom {
+				select {
+				case <-r.Context().Done():
+				case <-done:
+				}
+				return
+			}
+			page := make([]any, 1000)
+			for i := range page {
+				page[i] = auditRow("nightly-runner", "Service", "UPDATE", 200)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": page})
+		}))
+		out := (&Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}).CSPAudit("", "people", "", "")
+		close(done)
+		srv.Close()
+		if slowFrom == 0 && out["status"] != "error" {
+			t.Errorf("no page arrived: %v, want error", out)
+		}
+		if slowFrom > 0 && (out["status"] != "ok" || out["truncated"] != true) {
+			t.Errorf("out of time after a page: %v, want ok and truncated", out)
+		}
+	}
+}
+
+// A page that fails, or an answer with no results list, is an error, never a 0.
+func TestCSPAuditPeopleNeverTurnsAFailureIntoZero(t *testing.T) {
+	var rows []map[string]any
+	for i := 0; i < 1500; i++ {
+		rows = append(rows, auditRow("nightly-runner", "Service", "UPDATE", 200))
+	}
+	for _, from := range []int{0, 1000} {
+		s, _ := auditLog(t, rows, from)
+		if out := s.CSPAudit("", "people", "", ""); out["status"] != "error" {
+			t.Errorf("page at %d failed: %v, want error", from, out["status"])
+		}
+	}
+	for _, body := range []string{`{}`, `{"results":null}`, ``} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
+		out := (&Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}).CSPAudit("", "people", "", "")
+		srv.Close()
+		if out["status"] != "error" {
+			t.Errorf("body %q: %v, want error", body, out["status"])
+		}
+	}
+	for _, code := range []int{401, 403} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) }))
+		out := (&Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}).CSPAudit("", "people", "", "")
+		srv.Close()
+		if out["status"] != "error" || out["permission_denied"] != true {
+			t.Errorf("%d: %v, want a refusal", code, out)
+		}
+	}
+}
