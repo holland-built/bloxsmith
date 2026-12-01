@@ -24,10 +24,11 @@ export function MadeRecentItems({ api, sources, ro, skip }) {
       {items.length > 0 && (
         <ul data-made-recent="">
           {items.map((x) => (
-            <li key={x.run.id + x.o.kind + x.o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 border-b border-border text-copy">
-              <span className="basis-full md:basis-0 md:grow-[2] min-w-0 break-words font-semibold text-txt">{nameOf(x)}</span>
-              <span className="grow basis-0">{formatDay(x.run.created)}</span>
-              <div className="grow basis-0 flex justify-end md:justify-start">
+            <li key={x.run.id + x.o.kind + x.o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 md:px-2.5 py-3 border-b border-border text-copy">
+              <span className="basis-[40%] md:basis-0 grow-[2] min-w-0 break-words font-semibold text-txt">{nameOf(x)}</span>
+              <span className="basis-[20%] md:basis-0 grow">{formatDay(x.run.created)}</span>
+              {/* On a phone the question Delete asks is wide, so it wraps to its own line. */}
+              <div className="md:grow md:basis-0 flex">
                 <DeleteCheck kind={x.o.kind} id={x.o.id} what={x.o.label} ro={ro} onDone={api.refetch} asLink />
               </div>
             </li>
@@ -40,7 +41,7 @@ export function MadeRecentItems({ api, sources, ro, skip }) {
         </p>
       )}
       <FetchError error={api.error} stale={!!api.data} what="what was made here" />
-      <p className="mt-3"><a href="#made" className="text-copy underline underline-offset-2" style={{ color: COLORS.link }}>See everything made</a></p>
+      <p className="mt-1"><a href="#made" className="text-copy underline underline-offset-2" style={{ color: COLORS.link }}>See everything made</a></p>
     </>
   )
 }
