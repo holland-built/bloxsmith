@@ -1818,7 +1818,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // class: a touch screen makes each button 44px (index.css, pointer: coarse),
   // and a panel can carry one button or two. The buttons stay inside the row,
   // after the title, so the header's reading order and its tests are as before.
-  useLayoutEffect(() => {
+  const placeButtons = () => {
     const head = headRef.current
     if (!head) return
     const btns = headButtonsRef.current
@@ -1846,7 +1846,17 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       const clear = `${Math.max(0, topPx + btns.offsetHeight - (y0 + lineH) - rowGap)}px`
       if (head.style.getPropertyValue('--hbt') !== clear) head.style.setProperty('--hbt', clear)
     }
-  })
+  }
+  useLayoutEffect(placeButtons)
+  // The grid can widen a panel, or a late font reflow its header, with no new
+  // render: the header's own size changing is what says to place them again.
+  useEffect(() => {
+    const head = headRef.current
+    if (!head || typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(placeButtons)
+    ro.observe(head)
+    return () => ro.disconnect()
+  }, [isHidden, !!title])
 
   const evictRef = useRef(null)
   useLayoutEffect(() => {
