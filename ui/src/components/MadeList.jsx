@@ -14,7 +14,7 @@ import { canDelete, KIND_WORDS, when } from '../lib/madeDelete.js'
 import { WRITE_UNKNOWN } from '../lib/writeFailure.js'
 
 const STATE_WORDS = { created: '', removed: 'deleted', gone: 'was already gone', failed: 'could not be deleted' }
-const PAGE_WORDS = { address: 'Get an address', dns: 'Get an address', lists: 'Site lists', editor: 'Editor', delete: 'Delete' }
+const PAGE_WORDS = { address: 'Automate', dns: 'Automate', lists: 'Site lists', editor: 'Automate', delete: 'Delete' }
 
 export default function MadeList({ ro, empty }) {
   // Every 10 seconds, so something just made on the page shows without a reload.

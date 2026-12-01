@@ -15,7 +15,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 // The event the top bar's Search button sends to open this, the same as Cmd+K.
 export const OPEN_SEARCH = 'bloxsmith:open-search'
 
-export default function Palette({ tabs, onPick }) {
+export default function Palette({ tabs, jobs = [], onPick }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState(0)
@@ -65,10 +65,12 @@ export default function Palette({ tabs, onPick }) {
     const raw = q.trim()
     const s = raw.toLowerCase()
     const tabHits = tabs.filter((t) => !s || t.label.toLowerCase().includes(s) || t.id.includes(s))
+    const jobHits = s ? jobs.filter((j) => j.label.toLowerCase().includes(s) || j.words.includes(s)) : []
     const to = oneBoxTarget(raw)
-    if (!to?.hash) return tabHits
+    if (!to?.hash) return [...tabHits, ...jobHits]
     return [
       ...tabHits,
+      ...jobHits,
       {
         id: 'search-everything',
         label: to.hash.startsWith('dossier?') ? `Search everything for ${raw}` : raw,
@@ -76,7 +78,7 @@ export default function Palette({ tabs, onPick }) {
         hash: to.hash,
       },
     ]
-  }, [tabs, q])
+  }, [tabs, jobs, q])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {

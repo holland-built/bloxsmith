@@ -104,7 +104,9 @@ export function PageTitle({ children, className = '' }) {
 // off with Arrange panels, with nothing to keep in step by hand. The panel in
 // view is marked. Below lg there is no room beside the forms, so it is not
 // shown and the page is exactly what it was.
-export function PageRail({ children }) {
+// narrow: the page already has a list beside the form (Automate), so this one
+// waits for a much wider screen.
+export function PageRail({ children, narrow = false }) {
   const ref = useRef(null)
   const [items, setItems] = useState([])
   const [active, setActive] = useState(null)
@@ -146,8 +148,8 @@ export function PageRail({ children }) {
   }, [items])
 
   return (
-    <div ref={ref} className="lg:flex lg:items-start lg:gap-6">
-      <nav aria-label="On this page" className="hidden lg:block sticky top-16 w-[200px] flex-none pt-5 pl-6">
+    <div ref={ref} className={narrow ? '2xl:flex 2xl:items-start 2xl:gap-6' : 'lg:flex lg:items-start lg:gap-6'}>
+      <nav aria-label="On this page" className={`hidden sticky top-16 w-[200px] flex-none pt-5 ${narrow ? '2xl:block' : 'lg:block pl-6'}`}>
         <p className="text-copy font-semibold text-txt mb-2">On this page</p>
         <ul>
           {items.map((it) => (

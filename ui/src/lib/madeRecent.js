@@ -20,7 +20,8 @@ export function newestLive(runs, sources, tenant, n, skip = []) {
 export function needsAttention(run, demo) {
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   if (left.some((o) => o.kind === 'demo_server' && GOING_OR_FAILED.includes(demo[o.id]?.status))) return true
-  // A failed job whose items were all removed since has nothing left to do.
-  if (run.status === 'failed' && run.objects.length > 0 && left.length === 0) return false
+  // A failed job that made nothing, or whose items were all removed since, has
+  // nothing left to do here. It is still on Made with Bloxsmith.
+  if (run.status === 'failed' && left.length === 0) return false
   return GOING_OR_FAILED.includes(run.status)
 }

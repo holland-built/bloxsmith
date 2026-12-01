@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { ThemeProvider } from './lib/theme.jsx'
+import { followMovedAddress } from './lib/automateJobs.js'
+
+// Before any page reads the address, here and on every later change of it.
+followMovedAddress()
+window.addEventListener('hashchange', followMovedAddress)
 
 // Wait for Inter before the first draw. Tables and panel headers size their
 // columns by measuring text on a canvas, once, when they first render; if that

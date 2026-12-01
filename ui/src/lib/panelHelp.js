@@ -302,7 +302,7 @@ export const PANEL_HELP = {
     look: 'The dot at the start of a row is red for a deletion or a failure, amber for out of hours, grey for routine. Each group heading counts its own rows, not the whole day.',
   },
 
-  // ---- Provision ----
+  // ---- Automate, under More options ----
   'provision-subnet-request': {
     what: 'The details for one new subnet: which space and address block it is carved out of, how big it is, and what to call it.',
     look: 'Preview runs the whole job without creating anything; the blue Provision button appears only after that, and disappears again the moment you edit a field.',
@@ -372,11 +372,7 @@ export const PANEL_HELP = {
     what: 'The count of templates the teardown got through and failed on. Skipped stays at zero — a teardown never skips one.',
   },
 
-  // ---- SelfService ----
-  'automate-job': {
-    what: 'The questions for the job picked on the left, and a plain list of what it will make.',
-    look: 'Preview checks with Infoblox and changes nothing. Build it then makes the change at once, and records exactly what it made so it can be removed later.',
-  },
+  // ---- Automate ----
   'automate-recent': {
     what: 'Jobs still going or that failed, then the newest three items made on this page that are still in this account.',
     look: 'Delete removes one item and asks first. See everything made has every item, and Remove for a whole job.',

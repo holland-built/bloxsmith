@@ -5,11 +5,11 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useI
 // answers 500 — and `data?.spaces ?? []` collapses every one of those into the
 // empty array a tenant that genuinely owns nothing produces. Unread, the select
 // falls back to its placeholder and Apply sits disabled with no reason given.
-import { Card, CardGrid, COLORS, Empty, FetchError, FIELD_CLS, PreviewApply, TabIntro } from '../components/ui.jsx'
+import { Card, CardGrid, COLORS, Empty, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
-import { DevicesInput, PageRail, PageTitle } from '../components/kit.jsx'
+import { DevicesInput, PageRail } from '../components/kit.jsx'
 import { dhcpSkips } from '../lib/dhcpSkips.js'
 import { authFetch, withToken } from '../lib/authFetch.js'
 import { templateScanErrors } from '../lib/templateScanErrors.js'
@@ -123,18 +123,19 @@ function useRole() {
   return role
 }
 
-export default function Provision() {
-  const [mode, setMode] = useState('subnet') // 'subnet' | 'site' | 'seed'
+// The full form under More options on Automate: mode is 'subnet' (Make a new
+// network), 'site' (Set up a branch office) or 'seed' (Get a demo ready). seed
+// is what was typed on the short form.
+export default function Provision({ mode, seed }) {
   const role = useRole()
   const isAdmin = role === 'admin'
   const writeTarget = useWriteTarget()
 
   return (
     <WriteTarget.Provider value={writeTarget}>
-    <PageRail>
-    <div data-provision-page="" className="p-5">
-      <div className="flex items-center justify-between mb-1">
-        <PageTitle>Provision</PageTitle>
+    <PageRail narrow>
+    <div data-provision-page="" className="pt-3">
+      <div className="flex justify-end mb-1">
         {role && (
           <span
             data-role-badge=""
@@ -149,30 +150,9 @@ export default function Provision() {
         )}
       </div>
 
-      <TabIntro>Creates real objects in Infoblox: one subnet, a whole site, or a multi-region demo network.</TabIntro>
-
       <WriteAccessBanner isAdmin={isAdmin} />
 
-      <div className="flex gap-1 mb-4 p-1 rounded-control bg-field border border-border w-fit">
-        {[
-          ['subnet', 'Subnet'],
-          ['site', 'Full site'],
-          ['seed', 'Demo data'],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setMode(key)}
-            aria-pressed={mode === key}
-            className={`px-3 py-1.5 rounded-control text-copy font-medium ${
-              mode === key ? 'bg-accent text-on-accent' : 'text-muted'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {mode === 'subnet' ? <SubnetMode /> : mode === 'site' ? <SiteMode isAdmin={isAdmin} /> : <SeedMode isAdmin={isAdmin} />}
+      {mode === 'subnet' ? <SubnetMode seed={seed} /> : mode === 'site' ? <SiteMode isAdmin={isAdmin} seed={seed} /> : <SeedMode isAdmin={isAdmin} />}
     </div>
     </PageRail>
     </WriteTarget.Provider>
@@ -395,17 +375,17 @@ function runOutcome(result) {
 
 // ---------- subnet mode ----------
 
-function SubnetMode() {
+function SubnetMode({ seed }) {
   const spaceOpts = useSpaceOptions()
   const spaces = spaceOpts.options
-  const [space, setSpace] = useState('')
+  const [space, setSpace] = useState(seed.space || '')
   // Start on your space when the ranked list names one, never over a choice.
   useEffect(() => { if (!space && spaceOpts.top) setSpace(spaceOpts.top) }, [space, spaceOpts.top])
   const blocksApi = useApi(space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
   const blocks = blocksApi.data?.blocks ?? []
-  const [block, setBlock] = useState('')
-  const [cidr, setCidr] = useState(24)
-  const [name, setName] = useState('')
+  const [block, setBlock] = useState(seed.block || '')
+  const [cidr, setCidr] = useState(seed.cidr || 24)
+  const [name, setName] = useState(seed.name || '')
   const [comment, setComment] = useState('')
   const [makeZone, setMakeZone] = useState(false)
 
@@ -521,14 +501,14 @@ function templateTitle(t) {
   return what ? `${what} (${t.site || t.name})` : (t.site || t.name)
 }
 
-function SiteMode({ isAdmin }) {
+function SiteMode({ isAdmin, seed }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const spaces = spacesApi.data?.spaces ?? []
   const templatesApi = useApi('/api/templates', SHARE_PICKER)
   const templates = Array.isArray(templatesApi.data) ? templatesApi.data : []
 
   const [siteSpace, setSiteSpace] = useState('')
-  const [siteTemplate, setSiteTemplate] = useState('')
+  const [siteTemplate, setSiteTemplate] = useState(seed.template || '')
   const [tdConfirm, setTdConfirm] = useState('')
 
   const build = useStreamFlow('/api/provision/site/stream')

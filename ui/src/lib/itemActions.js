@@ -59,11 +59,11 @@ export function itemActions({ kind, q, id, space } = {}) {
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id, space }) },
       { key: 'ip', label: 'Get a free address', href: hashFor('automate', { job: 'ip', ...where }) },
-      { key: 'reserve', label: 'Reserve an address', href: hashFor('selfservice', { ...where, reserve: '1' }) },
+      { key: 'reserve', label: 'Reserve an address', href: hashFor('automate', { job: 'ip', ...where, reserve: '1' }) },
       // The Editor sends its IP space box to Infoblox as typed, which needs an
       // id. Without one, the network goes instead and the Editor looks it up.
-      { key: 'range', label: 'Add a DHCP range', href: hashFor('editor', { type: 'dhcp_range', space: isSpaceId(space) ? space : '', subnet: id, network: value }) },
-      { key: 'edit', label: 'Edit', href: hashFor('editor', { type: 'subnet', id, q: bareAddress(value) }) },
+      { key: 'range', label: 'Add a DHCP range', href: hashFor('automate', { job: 'edit', type: 'dhcp_range', space: isSpaceId(space) ? space : '', subnet: id, network: value }) },
+      { key: 'edit', label: 'Edit', href: hashFor('automate', { job: 'edit', type: 'subnet', id, q: bareAddress(value) }) },
       copy,
     ]
   }
@@ -71,7 +71,7 @@ export function itemActions({ kind, q, id, space } = {}) {
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value }) },
       // A host record with this address reserves it in IPAM. A host name has no address to reserve.
-      ...(isIP(value) ? [{ key: 'reserve', label: 'Reserve it', href: hashFor('editor', { type: 'host', addresses: value }) }] : []),
+      ...(isIP(value) ? [{ key: 'reserve', label: 'Reserve it', href: hashFor('automate', { job: 'edit', type: 'host', addresses: value }) }] : []),
       copy,
     ]
   }
@@ -79,7 +79,7 @@ export function itemActions({ kind, q, id, space } = {}) {
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id }) },
       { key: 'record', label: 'Add a record', href: hashFor('automate', { job: 'dns', zone: bareZone(value), zone_id: id }) },
-      { key: 'edit', label: 'Edit', href: hashFor('editor', { type: 'dns_zone', id, q: bareZone(value) }) },
+      { key: 'edit', label: 'Edit', href: hashFor('automate', { job: 'edit', type: 'dns_zone', id, q: bareZone(value) }) },
       copy,
     ]
   }
