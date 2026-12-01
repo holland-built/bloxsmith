@@ -204,6 +204,38 @@ test('after a save whose refresh fails, the box shows the saved sites, not the o
   await expect(box).toHaveValue('google.com\nexample.org');
 });
 
+test('Save sends the account the sites were typed for, and a refusal is shown', async ({ page }) => {
+  await open(page, []);
+  const sent: Record<string, any>[] = [];
+  let tenant = 'acct-a';
+  const refusal = "You switched accounts, so nothing was changed. Reload this page to see this account's list.";
+  await page.route('**/api/lists/never-add', (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill(json({ ok: true, sites: [`${tenant}.example.com`], tenant }));
+    const b = r.request().postDataJSON();
+    sent.push(b);
+    return r.fulfill(b.tenant === tenant ? json({ ok: true, sites: b.sites }) : json({ ok: false, outcome: 'not-sent', error: refusal }, 409));
+  });
+  await page.reload();
+  const box = page.getByRole('textbox', { name: /Sites never to add/ });
+  const save = page.getByRole('button', { name: 'Save never-add list' });
+  await expect(box).toHaveValue('acct-a.example.com');
+  await box.fill('acct-a.example.com\nexample.org');
+  await save.click();
+  await expect(page.getByText('Saved: 2 sites never to add.')).toBeVisible();
+  expect(sent.at(-1)).toEqual({ sites: ['acct-a.example.com', 'example.org'], tenant: 'acct-a' });
+
+  // Typed for A, then another browser tab switches to B and this page reads B.
+  await box.fill('typed-for-a.example.com');
+  tenant = 'acct-b';
+  const reread = page.waitForResponse((r) => r.url().includes('/api/lists/never-add') && r.request().method() === 'GET');
+  await page.getByRole('button', { name: /Refresh now/ }).click();
+  await reread;
+  await save.click();
+  await expect(page.getByRole('alert').filter({ hasText: refusal })).toBeVisible();
+  expect(sent.at(-1)?.tenant).toBe('acct-a');
+  await expect(box).toHaveValue('typed-for-a.example.com');
+});
+
 test('a CSV file is read from its first column', async ({ page }) => {
   await open(page, []);
   await page.getByRole('radio', { name: 'A CSV file' }).check();
