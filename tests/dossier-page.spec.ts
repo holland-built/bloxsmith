@@ -451,38 +451,6 @@ test.describe('availability states', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 5. The AI tab keeps its inline panel and gains a way out
-// ---------------------------------------------------------------------------
-
-test('the AI tab lookup still renders inline and links to the full page', async ({ page }) => {
-  await page.route('**/api/dossier?*', (route) => fulfillJson(route, FAKE.threat));
-  await page.route('**/api/threat-lookup?*', (route) => fulfillJson(route, { entities: [], query: '172.16.128.1' }));
-  await page.goto('/#ai');
-  // Scoped by the lookup box's own placeholder, not by walking up from the card
-  // title: `text=Threat lookup` + two `..` hops resolves to an ancestor that
-  // holds an earlier card's input too, and filling THAT left the Lookup button
-  // disabled (it is disabled until this specific input has a value).
-  const input = page.getByPlaceholder('domain, IP, or host…');
-  await input.fill('172.16.128.1');
-  // `exact: true` for the same reason the other five call sites in this suite
-  // already have it (failure-not-absence, failure-not-absence-2,
-  // dossier-empty-sources): an accessible name matches as a SUBSTRING by
-  // default, and this panel's About button is named "About: Threat lookup", which
-  // contains "Lookup". Exact is the stricter assertion, not a looser one.
-  await page.getByRole('button', { name: 'Look up', exact: true }).click();
-
-  // Page-scoped: the AI tab has exactly one of each of these, and walking up
-  // from the input lands on whichever ancestor `.first()`/`.last()` happens to
-  // pick — an inner flex row that holds the input but not the link.
-  const link = page.getByRole('link', { name: /open full dossier/i });
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute('href', '#dossier?q=172.16.128.1');
-  // Nothing was removed: the inline panel is still on screen, with the verdict
-  // it has always rendered.
-  await expect(page.getByText('CLEAN', { exact: true }).first()).toBeVisible();
-});
-
-// ---------------------------------------------------------------------------
 // 6. The page speaks: one polite live region, paced
 // ---------------------------------------------------------------------------
 //

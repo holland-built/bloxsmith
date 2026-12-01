@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-// AI → Threat lookup → Dossier panel.
+// Search result → threat details (the Dossier panel).
 //
 // DossierPanel's guard was `data.summary && typeof data.summary === 'object'
 // && Array.isArray(data.sources)`. An EMPTY array is an array, so a dossier
@@ -62,14 +62,11 @@ const THREAT_LOOKUP_OK = { entities: [], query: 'benign.example.com', availabili
 async function lookup(page: import('@playwright/test').Page, dossierBody: unknown, query: string) {
   await page.route('**/api/dossier*', (route) => fulfillJson(route, dossierBody));
   await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, THREAT_LOOKUP_OK));
-  await page.goto('/#ai');
-  const card = page.locator('text=Threat lookup').locator('..').locator('..');
-  await card.getByPlaceholder('domain, IP, or host…').fill(query);
-  await card.getByRole('button', { name: 'Look up', exact: true }).click();
-  return card;
+  await page.goto(`/#dossier?q=${query}`);
+  return page.locator('[data-dossier-panel]');
 }
 
-test.describe('AI → Dossier panel (a lookup that examined no source)', () => {
+test.describe('Dossier panel (a lookup that examined no source)', () => {
   test('sources:[] with a zeroed summary never renders CLEAN', async ({ page }) => {
     const card = await lookup(page, NO_SOURCES_EXAMINED, 'nothing-checked.example.com');
     // The assertion with teeth, asserted FIRST so it is the one that speaks

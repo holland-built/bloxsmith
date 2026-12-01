@@ -30,7 +30,8 @@ const ask = async (page: Page, q: string) => {
   await box.fill(q);
   await box.press('Enter');
 };
-const empty = (page: Page) => page.getByText('What do you want to know about your network?');
+// Only an empty chat offers the first ideas.
+const empty = (page: Page) => page.getByRole('button', { name: 'Which hosts are offline?' });
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 

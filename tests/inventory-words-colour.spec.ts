@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w5b (2026-11-25): Inventory pages' words and colours,
-// Overview's button blue, and Threat lookup's ghost edge. Each test here failed
+// Overview's button blue. Each test here failed
 // on the code before the change it covers.
 
 type Page = import('@playwright/test').Page;
@@ -97,13 +97,6 @@ for (const theme of ['dark', 'light']) {
 test.describe('ok state', () => {
   test.beforeEach(async ({ page }) => {
     await installBaselineWorld(page);
-  });
-
-  test('E13: Threat lookup draws no shadow edge', async ({ page }) => {
-    await page.goto('/#ai');
-    const lookup = panel(page, 'ai-threat-lookup');
-    await expect(lookup).toBeVisible({ timeout: 20_000 });
-    expect(await lookup.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
   });
 
   test('B9: Network and DNS headline numbers use the shared strip, with no card inside a card', async ({ page }) => {

@@ -12,7 +12,7 @@ test('Enter sends, Shift+Enter adds a line, New chat starts over', async ({ page
   const asked: string[] = [];
   await page.route('**/api/query', (r) => { asked.push(r.request().postDataJSON().question); return r.fulfill({ json: { answer: 'ok' } }); });
   await page.goto('/#ai');
-  await expect(page.getByText('What do you want to know about your network?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Which hosts are offline?' })).toBeVisible();
   const box = page.getByRole('textbox', { name: 'Ask about your network' });
   await box.fill('first line');
   await box.press('Shift+Enter');
@@ -24,9 +24,9 @@ test('Enter sends, Shift+Enter adds a line, New chat starts over', async ({ page
   await expect(box).toHaveValue('');
 
   await page.getByRole('button', { name: 'New chat' }).click();
-  await expect(page.getByText('What do you want to know about your network?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Which hosts are offline?' })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('What do you want to know about your network?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Which hosts are offline?' })).toBeVisible();
 });
 
 test('a suggestion is asked with one click', async ({ page }) => {

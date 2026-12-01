@@ -969,6 +969,8 @@ const SHELL_EXEMPT: Record<string, string[]> = {
   editor: ['GET /api/views'],
   drift: ['GET /api/views'],
   chart: ['GET /api/views'],
+  // One chat, no panel grid to arrange.
+  ai: ['GET /api/views'],
   // Site lists is a form page too: no panel grid to arrange.
   lists: ['GET /api/views'],
 };

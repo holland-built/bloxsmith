@@ -141,11 +141,9 @@ test('R2-E7: AI hides "Shift+Enter" on a phone', async ({ page }) => {
   await expect(page.getByText('Enter to send, Shift+Enter for a new line.')).toBeHidden();
 });
 
-// R2-E8, R2-E9: verb button, plain suggestions.
-test('R2-E8/E9: AI says "Look up" and asks plain questions', async ({ page }) => {
+// R2-E9: plain suggestions.
+test('R2-E9: AI asks plain questions', async ({ page }) => {
   await page.goto('/#ai');
-  await expect(page.getByRole('button', { name: 'Look up', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lookup', exact: true })).toHaveCount(0);
   await expect(page.getByText('Which address ranges are nearly full?')).toBeVisible();
   await expect(page.getByText(/threat feeds|misconfigured/)).toHaveCount(0);
 });

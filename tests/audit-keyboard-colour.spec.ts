@@ -148,10 +148,10 @@ test.describe('Ask', () => {
     await expect(box).toHaveAttribute('placeholder', 'Ask a question…');
   });
 
-  test('Lookup stays inside its card at 320px', async ({ page }) => {
+  test('Ask stays inside its card at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await open(page, 'ai');
-    const button = page.getByRole('button', { name: 'Look up', exact: true });
+    const button = page.getByRole('button', { name: 'Ask', exact: true });
     const card = button.locator('xpath=ancestor::*[@data-panel-id or contains(@class,"rounded-surface")][1]');
     const b = (await button.boundingBox())!;
     const c = (await card.boundingBox())!;
@@ -159,10 +159,8 @@ test.describe('Ask', () => {
   });
 
   test('a failed lookup is announced', async ({ page }) => {
-    await open(page, 'ai');
     await page.route('**/api/threat-lookup*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"lookup failed"}' }));
-    await page.getByRole('textbox', { name: 'Look up a domain, IP, or host' }).fill('bad.example');
-    await page.getByRole('button', { name: 'Look up', exact: true }).click();
+    await page.goto('/#dossier?q=bad.example');
     await expect(page.getByRole('alert').filter({ hasText: 'lookup failed' })).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -826,14 +826,5 @@
     "source": "the AI model, reading the Infoblox API",
     "builder": "no",
     "why": "the AI writes the answer, and Build a chart uses no AI"
-  },
-  {
-    "id": "ai-threat-lookup",
-    "page": "AI",
-    "name": "Threat lookup",
-    "kind": "rest",
-    "source": "Infoblox's threat intelligence",
-    "builder": "no",
-    "why": "it looks up one name at a time, not a chart"
   }
 ]
