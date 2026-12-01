@@ -241,12 +241,17 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 	// told nothing about why no answer followed. Caught in a screenshot on
 	// 2026-08-24.
 	//
+	// A reply cut off partway has the same cause, so it gets the same retry.
+	//
 	// More room is the only thing that rescues that specific failure, so it is
 	// tried once. Once, not repeatedly: if triple the budget still yields
 	// nothing, the budget was not the fault, and a loop that keeps buying bigger
 	// calls spends real money learning that.
 	maxTokens := answerTokens
 	retriedForLength := false
+	// The most readable text so far from a reply that was cut off, kept in case
+	// the retry does no better (cut_short.go).
+	var best cutText
 	retriedForMinute := false
 	// seen holds each tool call already run in this question, by name and
 	// arguments, with the fact line it produced. The 2026-10-20 failure: the
@@ -258,6 +263,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		resp, err := s.chat(ctx, key, base, model, messages, maxTokens)
 		if err != nil {
 			if ctx.Err() == context.DeadlineExceeded {
+				if best.text != "" {
+					return best.json()
+				}
 				return timeoutJSON
 			}
 			log.Printf("_generate_ai_answer: %v", err)
@@ -279,6 +287,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 						i-- // the same round, asked again; not a new tool round
 						continue
 					case <-ctx.Done():
+						if best.text != "" {
+							return best.json()
+						}
 						return timeoutJSON
 					}
 				}
@@ -290,6 +301,11 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			if limit, ok := dailyTokenLimit(err.Error()); ok {
 				s.budget.RecordLimit(limit)
 			}
+			// The retry for more room failed. The text it was meant to finish is
+			// better than an error.
+			if best.text != "" {
+				return best.json()
+			}
 			return providerErrJSON(providerFailure(err))
 		}
 		spentTokens += resp.Usage.TotalTokens
@@ -299,18 +315,24 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		ch := resp.Choices[0]
 		sawChoice = true
 		if ch.FinishReason != "tool_calls" {
-			if ch.content == "" {
-				// Ran out of room before saying anything. Buy more room, once.
-				// The messages are unchanged, so this is the same turn asked
+			if ch.FinishReason == "length" {
+				// Ran out of room, with part of an answer or none. Buy more room,
+				// once. The messages are unchanged, so this is the same turn asked
 				// again with a budget that can hold an answer.
-				if ch.FinishReason == "length" && !retriedForLength {
+				best = best.longer(readCut(ch.content))
+				if !retriedForLength {
 					retriedForLength = true
 					maxTokens = answerTokens * 3
-					log.Printf("_generate_ai_answer: empty answer truncated at %d tokens, retrying with %d",
+					log.Printf("_generate_ai_answer: answer truncated at %d tokens, retrying with %d",
 						answerTokens, maxTokens)
 					continue
 				}
-				log.Printf("_generate_ai_answer: empty content, finish_reason=%q reasoning=%d bytes",
+			}
+			if ch.content == "" || ch.FinishReason == "length" {
+				if best.text != "" {
+					return best.json()
+				}
+				log.Printf("_generate_ai_answer: no answer text, finish_reason=%q reasoning=%d bytes",
 					ch.FinishReason, len(ch.reasoning))
 				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != "")
 			}
@@ -367,14 +389,32 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			"role":    "user",
 			"content": "You have used every lookup this question allows. Answer now from the tool results above, in the same format as before, and say plainly anything you could not check.",
 		})
-		if resp, err := s.chatWith(ctx, key, base, model, final, maxTokens, false); err == nil {
-			spentTokens += resp.Usage.TotalTokens
-			if len(resp.Choices) > 0 && resp.Choices[0].content != "" {
-				return resp.Choices[0].content
+		for {
+			resp, err := s.chatWith(ctx, key, base, model, final, maxTokens, false)
+			if err != nil {
+				log.Printf("_generate_ai_answer: final answer without tools: %v", err)
+				break
 			}
-		} else {
-			log.Printf("_generate_ai_answer: final answer without tools: %v", err)
+			spentTokens += resp.Usage.TotalTokens
+			if len(resp.Choices) == 0 {
+				break
+			}
+			ch := resp.Choices[0]
+			if ch.FinishReason == "length" {
+				best = best.longer(readCut(ch.content))
+				if !retriedForLength {
+					retriedForLength = true
+					maxTokens = answerTokens * 3
+					continue
+				}
+			} else if ch.content != "" {
+				return ch.content
+			}
+			break
 		}
+	}
+	if best.text != "" {
+		return best.json()
 	}
 	// Any text that came with the last lookup round ("Let me check the
 	// subnets…") is not an answer, so it is not passed off as one.
