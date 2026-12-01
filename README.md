@@ -33,9 +33,9 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ![Changes page listing recent changes grouped by IP address, subnet, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
 
-**AI** (under **Ask** in the menu). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
+**Ask AI** (under **Ask** in the menu). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
 
-![AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
+![Ask AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
 
 **On a phone.** The same pages work on a phone, with the menu along the bottom.
 

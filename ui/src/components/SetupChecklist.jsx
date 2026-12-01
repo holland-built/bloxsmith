@@ -78,7 +78,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
         </p>
 
         <ul>
-          <Item id="ai" title="AI answers" why="Ask questions about your network in plain words on the AI tab."
+          <Item id="ai" title="AI answers" why="Ask questions about your network in plain words on the Ask AI page."
             checking={!vault.data} done={!!vault.data?.llm?.hasKey} doneText="An AI provider is saved" open={open === 'ai'} onToggle={() => toggle('ai')}>
             {/* Wait for the status: in a container the Ollama button points elsewhere. */}
             {vault.data ? <AiProviderForm llm={vault.data.llm} inContainer={inContainer} idPrefix="setup-ai" onSaved={vault.refetch} />

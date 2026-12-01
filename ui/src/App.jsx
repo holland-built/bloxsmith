@@ -84,13 +84,13 @@ const TABS = [
   { id: 'lists', label: 'Site lists', el: SiteLists },
   { id: 'made', label: 'Made with Bloxsmith', el: Made },
   { id: 'demo', label: 'Demo server', el: DemoServer },
-  { id: 'ai', label: 'AI', el: Ai },
+  { id: 'ai', label: 'Ask AI', el: Ai },
   { id: 'chart', label: 'Build a chart', el: ChartBuilder },
 ]
 
 // Pages that are routable but are NOT in the nav and NOT in the palette's
 // tab-jump list. `#dossier?q=…` is reached from the palette's indicator row and
-// from the AI tab's lookup card; it is a view of one thing you searched for, so
+// from the Ask AI tab's lookup card; it is a view of one thing you searched for, so
 // there is nothing for a nav entry to point at until you have searched.
 //
 // The split matters, and it is the reason this is a second array rather than a

@@ -218,7 +218,7 @@ const SOURCES = [
     label: 'Threat intel',
     short: 'Threat',
     tab: 'ai',
-    tabLabel: 'AI',
+    tabLabel: 'Ask AI',
     url: (q) => `/api/dossier?q=${encodeURIComponent(q)}`,
     noneText: 'no threat intelligence source returned anything about this',
     unknownText: 'whether any threat source knows it',

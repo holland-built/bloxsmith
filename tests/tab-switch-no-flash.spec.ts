@@ -100,7 +100,7 @@ const MIN_REAL_SWITCHES = 4;
 const SWITCHES: [string, string, string][] = [
   ['#overview', '#provision', 'Provision'],
   ['#provision', '#security', 'Security'],
-  ['#security', '#ai', 'AI Assistant'],
+  ['#security', '#ai', 'Ask AI'],
   ['#ai', '#network', 'Network'],
   ['#network', '#editor', 'Editor'],
   ['#editor', '#overview', 'Overview'],

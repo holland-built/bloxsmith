@@ -1,7 +1,7 @@
 import { test, expect, type Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 
-// Settings > Integrations > AI provider: the AI tab's address, model and key.
+// Settings > Integrations > AI provider: Ask AI's address, model and key.
 // The "Claude" provider button fills Claude's OpenAI-style address; Test and Save send what
 // was typed, and the key is never prefilled.
 
@@ -44,7 +44,7 @@ test('the Claude button, Test, then Save send the typed provider, model and key'
   expect(sent.test).toEqual({ key: 'test-key-not-real', base_url: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', effort: 'low' });
 
   await sheet.getByRole('button', { name: 'Save AI provider' }).click();
-  await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+  await expect(sheet.getByText('Saved. Ask AI uses it from the next question.')).toBeVisible();
   expect(sent.save).toEqual({ key: 'test-key-not-real', base_url: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', effort: 'low' });
   await expect(sheet.getByLabel('API key', { exact: true })).toHaveValue('');
 });
@@ -87,7 +87,7 @@ test('Find models lists the models the provider offers, and the chosen effort is
   await expect(sheet.getByText('It answered (model gemini-b). Save to use it.')).toBeVisible();
   expect(sent.test).toEqual({ key: 'test-key-not-real', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-b', effort: 'high' });
   await sheet.getByRole('button', { name: 'Save AI provider' }).click();
-  await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+  await expect(sheet.getByText('Saved. Ask AI uses it from the next question.')).toBeVisible();
   expect(sent.save).toEqual({ key: 'test-key-not-real', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-b', effort: 'high' });
 });
 
@@ -128,7 +128,7 @@ test('with a key saved, changing the effort saves without typing the key again',
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByLabel('Effort').selectOption('medium');
   await sheet.getByRole('button', { name: 'Save AI provider' }).click();
-  await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+  await expect(sheet.getByText('Saved. Ask AI uses it from the next question.')).toBeVisible();
   expect(saved).toEqual({ key: '', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-x', effort: 'medium' });
 });
 

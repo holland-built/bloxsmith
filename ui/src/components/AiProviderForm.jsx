@@ -80,7 +80,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
     const { ok, data } = await vpost('/api/vault/llm', body())
     if (ok && data.ok !== false) {
       setHasKey(true)
-      setAi((a) => ({ ...a, key: '', busy: false, msg: 'Saved. The AI tab uses it from the next question.' }))
+      setAi((a) => ({ ...a, key: '', busy: false, msg: 'Saved. Ask AI uses it from the next question.' }))
       onSaved?.()
       return
     }

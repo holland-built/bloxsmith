@@ -820,7 +820,7 @@
   },
   {
     "id": "ai-ask",
-    "page": "AI",
+    "page": "Ask AI",
     "name": "Ask AI",
     "kind": "local",
     "source": "the AI model, reading the Infoblox API",
@@ -829,7 +829,7 @@
   },
   {
     "id": "ai-threat-lookup",
-    "page": "AI",
+    "page": "Ask AI",
     "name": "Threat lookup",
     "kind": "rest",
     "source": "Infoblox's threat intelligence",
