@@ -112,7 +112,7 @@ func TestProviderBody_SplitAcrossReadsStillPersistsTheLimit(t *testing.T) {
 	s := New(fakeCreds{base: "https://provider.example"}, fakeToolRunner{}, fb)
 	s.http = &http.Client{Transport: &fakeTransport{status: 429, body: &chunkedBody{chunks: tpdChunks}}}
 
-	out := s.HandleQuery("q", "")
+	out := s.HandleQuery(context.Background(), "q", "")
 	b := out["budget"].(map[string]any)
 	lt, ok := b["limit_tokens"]
 	if !ok {

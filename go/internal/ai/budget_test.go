@@ -108,7 +108,7 @@ func TestBudgetAccumulatesAcrossToolLoop(t *testing.T) {
 	fb := newFakeBudget(func() string { return "2026-07-30" })
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb)
 
-	out := svc.HandleQuery("how many hosts are offline?", "")
+	out := svc.HandleQuery(context.Background(), "how many hosts are offline?", "")
 
 	b, ok := out["budget"].(map[string]any)
 	if !ok {
@@ -138,14 +138,14 @@ func TestBudgetDayRolloverResetsCount(t *testing.T) {
 	fb := newFakeBudget(func() string { return day })
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb)
 
-	out := svc.HandleQuery("q1", "")
+	out := svc.HandleQuery(context.Background(), "q1", "")
 	b := out["budget"].(map[string]any)
 	if b["day"] != "2026-07-30" || b["tokens_today"] != 100 {
 		t.Fatalf("day 1 budget = %#v, want day 2026-07-30 tokens_today 100", b)
 	}
 
 	day = "2026-07-31" // simulate the UTC calendar day turning over
-	out = svc.HandleQuery("q2", "")
+	out = svc.HandleQuery(context.Background(), "q2", "")
 	b = out["budget"].(map[string]any)
 	if b["day"] != "2026-07-31" {
 		t.Fatalf("day did not roll over: %#v", b)
@@ -184,7 +184,7 @@ func TestBudgetLimitAppearsOnlyAfterRateLimitBodyRevealsIt(t *testing.T) {
 
 	okSrv := singleTurnChatServer(t, 10)
 	defer okSrv.Close()
-	out := New(fakeCreds{base: okSrv.URL}, fakeToolRunner{}, fb).HandleQuery("q1", "")
+	out := New(fakeCreds{base: okSrv.URL}, fakeToolRunner{}, fb).HandleQuery(context.Background(), "q1", "")
 	b := out["budget"].(map[string]any)
 	if _, ok := b["limit_tokens"]; ok {
 		t.Fatalf("limit_tokens present before any 429: %#v", b)
@@ -200,7 +200,7 @@ func TestBudgetLimitAppearsOnlyAfterRateLimitBodyRevealsIt(t *testing.T) {
 	}))
 	defer rlSrv.Close()
 
-	out = New(fakeCreds{base: rlSrv.URL}, fakeToolRunner{}, fb).HandleQuery("q2", "")
+	out = New(fakeCreds{base: rlSrv.URL}, fakeToolRunner{}, fb).HandleQuery(context.Background(), "q2", "")
 	b = out["budget"].(map[string]any)
 	lt, ok := b["limit_tokens"]
 	if !ok {

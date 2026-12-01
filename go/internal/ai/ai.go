@@ -94,7 +94,8 @@ type outcome struct{ failed, retry bool }
 var (
 	answered = outcome{}
 	askAgain = outcome{failed: true, retry: true}
-	// A daily limit is used up, so asking again cannot work yet.
+	// A daily limit is used up, so asking again cannot work yet. Also a stopped
+	// question, where there is no one to offer it to.
 	notToday = outcome{failed: true}
 )
 
@@ -108,9 +109,9 @@ const maxToolChars = 3000 // _MAX_TOOL_CHARS (server.py:3938)
 // "failed" is set when there is no answer, only a reason, so the page shows it
 // as an error; "retry" when asking the same question again can work. Both come
 // from runLoop and never from the model's text.
-func (s *Service) HandleQuery(question, contextStr string) map[string]any {
+func (s *Service) HandleQuery(ctx context.Context, question, contextStr string) map[string]any {
 	trace := []map[string]any{}
-	raw, how := s.runLoop(question, contextStr, &trace)
+	raw, how := s.runLoop(ctx, question, contextStr, &trace)
 	out := parseAIResponse(raw)
 	if how.failed {
 		out["failed"] = true
@@ -141,6 +142,10 @@ func (s *Service) budgetField() map[string]any {
 	}
 	return out
 }
+
+// stoppedJSON is the answer to a question the reader stopped. Nobody is left
+// to read it: the page closed the request.
+const stoppedJSON = `{"answer": "Stopped.", "suggestions": []}`
 
 const timeoutJSON = `{"answer": "AI query timed out — the request took too long. Try a narrower question.", "suggestions": []}`
 
@@ -224,13 +229,14 @@ const noKeyMsg = "Ask AI needs an AI provider and its API key. Add them in " + a
 // runLoop is _handle_query_async (server.py:4044): the bounded tool-calling
 // loop. Returns the model's final raw text (or a canned JSON string on the
 // no-key / timeout / error paths), which the caller feeds to parseAIResponse.
-func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) (raw string, how outcome) {
+func (s *Service) runLoop(reqCtx context.Context, question, contextStr string, trace *[]map[string]any) (raw string, how outcome) {
 	key, base, model := s.creds.LLM()
 	if key == "" {
 		return noKeyMsg, askAgain
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	// Tied to the request: Stop closes it, and that ends the provider call too.
+	ctx, cancel := context.WithTimeout(reqCtx, queryTimeout)
 	defer cancel()
 
 	// The tool loop below can call chat() several times for ONE query (a
@@ -287,6 +293,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 	for i := 0; i < 6; i++ {
 		resp, err := s.chat(ctx, key, base, model, messages, maxTokens)
 		if err != nil {
+			if reqCtx.Err() != nil {
+				return stoppedJSON, notToday
+			}
 			if ctx.Err() == context.DeadlineExceeded {
 				if best.text != "" {
 					return best.json(), answered
@@ -312,6 +321,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 						i-- // the same round, asked again; not a new tool round
 						continue
 					case <-ctx.Done():
+						if reqCtx.Err() != nil {
+							return stoppedJSON, notToday
+						}
 						if best.text != "" {
 							return best.json(), answered
 						}
@@ -371,6 +383,10 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		// Append the assistant message verbatim, then each tool result.
 		messages = append(messages, ch.Message)
 		for _, tc := range ch.toolCalls {
+			// Stopped while an earlier lookup ran: start no more.
+			if reqCtx.Err() != nil {
+				return stoppedJSON, notToday
+			}
 			var argMap map[string]any
 			_ = json.Unmarshal([]byte(cmp.Or(tc.Function.Arguments, "{}")), &argMap)
 			// json.Marshal sorts map keys, so equal arguments give the same key

@@ -48,7 +48,7 @@ func TestRepeatedIdenticalToolCallIsNotRunOrResentAgain(t *testing.T) {
 	tools := countingTools{calls: map[string]int{}}
 	svc := New(fakeCreds{base: srv.URL}, tools, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	svc.runLoop("how many top level zones do I have", "", &trace)
+	svc.runLoop(context.Background(), "how many top level zones do I have", "", &trace)
 
 	if tools.calls["get_dns"] != 1 {
 		t.Fatalf("get_dns ran %d times, want 1", tools.calls["get_dns"])
@@ -93,7 +93,7 @@ func TestToolCallWithDifferentArgumentsStillRuns(t *testing.T) {
 	tools := countingTools{calls: map[string]int{}}
 	svc := New(fakeCreds{base: srv.URL}, tools, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	svc.runLoop("q", "", &trace)
+	svc.runLoop(context.Background(), "q", "", &trace)
 	if tools.calls["get_hosts"] != 2 {
 		t.Fatalf("get_hosts ran %d times, want 2", tools.calls["get_hosts"])
 	}
@@ -122,7 +122,7 @@ func TestFailedToolCallIsRunAgainWhenRepeated(t *testing.T) {
 	calls := 0
 	svc := New(fakeCreds{base: srv.URL}, failingTools{&calls}, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	svc.runLoop("q", "", &trace)
+	svc.runLoop(context.Background(), "q", "", &trace)
 	if calls != 2 {
 		t.Fatalf("a failed get_dns ran %d times, want 2 (the retry must run)", calls)
 	}
