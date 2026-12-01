@@ -56,7 +56,27 @@ func parseItemID(id string) (int, string, bool) {
 	if err != nil || n <= 0 || !dashboard.IsDomain(id[i+1:]) {
 		return 0, "", false
 	}
-	return n, strings.ToLower(id[i+1:]), true
+	return n, dashboard.CanonDomain(id[i+1:]), true
+}
+
+// canonicalID is the one form of an item's id that a delete sends, for every
+// form the parsers accept. ok is false when the id has no such form.
+func canonicalID(kind, id string) (string, bool) {
+	id = strings.TrimSpace(id)
+	switch kind {
+	case "custom_list":
+		n, err := strconv.Atoi(id)
+		return strconv.Itoa(n), err == nil && n > 0
+	case "list_item":
+		n, site, ok := parseItemID(id)
+		return strconv.Itoa(n) + "/" + site, ok
+	case "policy_rule":
+		pid, list, action, ok := parseRuleID(id)
+		return ruleID(pid, list, action), ok
+	}
+	const base = "/api/ddi/v1/"
+	p, err := edit.ObjectPath(madeKinds[kind], id)
+	return strings.TrimPrefix(p, base), err == nil
 }
 
 // lookOf is a short description of an Infoblox object: what a person would
@@ -111,7 +131,7 @@ func (d *Deps) recordMade(r *http.Request, source, title string, objs []runs.Obj
 	if l == nil {
 		return
 	}
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	status := runs.Built
 	if !ok {
 		status = runs.Failed
@@ -327,6 +347,41 @@ func confirmCode(tenant, kind, id, look string, made bool) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+// findMade is the run that made kind/id, the one on this account first. DNS and
+// IP ids are the same nowhere else, so a run on another account is returned too
+// and the caller refuses it. List, rule and site ids repeat across accounts, so
+// for those another account's run says nothing about the one here. A site in a
+// run with no account recorded could be this one or not; the caller refuses it.
+// id is in its canonicalID form.
+func findMade(l *runs.Ledger, kind, id, tenant string) (runs.Run, runs.Object, bool) {
+	var run runs.Run
+	var obj runs.Object
+	found := false
+	rs, _ := l.List()
+	for _, r := range rs {
+		if r.Source == "delete" || (r.Tenant != tenant && madeKinds[kind] == "" && !(kind == "list_item" && r.Tenant == "")) {
+			continue
+		}
+		for _, o := range r.Objects {
+			if o.Kind != kind {
+				continue
+			}
+			// Infoblox may read its own ids without regard to case, so case never
+			// makes a DNS or IP id a different item here.
+			if c, ok := canonicalID(kind, o.ID); !ok || (c != id && !(madeKinds[kind] != "" && strings.EqualFold(c, id))) {
+				continue
+			}
+			if r.Tenant == tenant {
+				return r, o, true
+			}
+			if !found || run.Tenant == "" {
+				run, obj, found = r, o, true
+			}
+		}
+	}
+	return run, obj, found
+}
+
 // madeDelete is POST /api/made/delete {kind, id, dry, confirm}.
 func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	if !d.roleGate(r, "operator") {
@@ -339,21 +394,43 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick something to delete"})
 		return
 	}
-	tenant, unknown := d.writeIdentity()
-	if unknown != "" {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": "cannot tell which tenant this is: " + unknown})
+	id, valid := canonicalID(kind, id)
+	if !valid {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "that is not a valid ID for this kind of item"})
 		return
 	}
-	st, code, err := d.inspect(r, kind, id)
-	if err != nil {
-		d.json(w, r, code, map[string]any{"ok": false, "error": err.Error()})
+	tenant, unknown := d.requestIdentity(r)
+	if unknown != "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "cannot tell which tenant this is: " + unknown})
 		return
 	}
 	var run runs.Run
 	var obj runs.Object
 	found := false
 	if l := d.ledger(); l != nil {
-		run, obj, found = l.Find(kind, id, tenant)
+		run, obj, found = findMade(l, kind, id, tenant)
+	}
+	if found {
+		// The recorded item is the one read and deleted, in its recorded case.
+		id, _ = canonicalID(kind, obj.ID)
+	}
+	// A DNS or IP item with no recorded account is judged by the read below.
+	unrecorded := found && run.Tenant == "" && madeKinds[kind] != ""
+	if found && !unrecorded {
+		if why := d.accountRefusal(r, run.Tenant, removeInPortal); why != "" {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
+			return
+		}
+	}
+	st, code, err := d.inspect(r, kind, id)
+	if err != nil {
+		d.json(w, r, code, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	// Not here may mean it is on another account, so it is not called gone.
+	if unrecorded && st.gone {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": d.accountRefusal(r, run.Tenant, removeInPortal)})
+		return
 	}
 	// A rule's look is its policy's fingerprint, which other rules change, so
 	// for a rule the ledger match alone decides.
@@ -384,7 +461,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	case st.gone:
 		out["ok"], out["already_gone"] = true, true
 		if found {
-			_ = d.ledger().MarkObject(run.ID, kind, id, runs.Gone)
+			_ = d.ledger().MarkObject(run.ID, kind, obj.ID, runs.Gone)
 		}
 		d.json(w, r, 200, out)
 		return
@@ -402,7 +479,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	ok := resultOK(res)
 	if ok {
 		if found {
-			_ = d.ledger().MarkObject(run.ID, kind, id, runs.Deleted)
+			_ = d.ledger().MarkObject(run.ID, kind, obj.ID, runs.Deleted)
 		}
 		who := "Not made by Bloxsmith"
 		if made {
@@ -456,7 +533,7 @@ func (d *Deps) madeFind(w http.ResponseWriter, r *http.Request) {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick a kind and type a name or address"})
 		return
 	}
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	rows, err := d.findObjects(r, kind, q)
 	if err != nil {
 		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})

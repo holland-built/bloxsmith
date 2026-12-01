@@ -167,7 +167,7 @@ test('the OpenAI button picks its model and effort None, over a saved High', asy
   await expect(sheet.getByLabel('Model', { exact: true })).toHaveValue('gpt-6-luna');
   await expect(sheet.getByLabel('Effort')).toHaveValue('none');
   await sheet.getByRole('button', { name: 'Save AI provider' }).click();
-  await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+  await expect(sheet.getByText('Saved. Ask AI uses it from the next question.')).toBeVisible();
   expect(saved).toEqual({ key: '', base_url: OPENAI, model: 'gpt-6-luna', effort: 'none' });
 });
 
@@ -186,7 +186,7 @@ for (const model of ['gpt-4o-mini', 'gpt-4o-mini-2024-07-18']) {
     await sheet.getByRole('button', { name: 'OpenAI', exact: true }).click();
     await expect(sheet.getByText(/stops working on January 14, 2027/)).toBeVisible();
     await sheet.getByRole('button', { name: 'Save AI provider' }).click();
-    await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+    await expect(sheet.getByText('Saved. Ask AI uses it from the next question.')).toBeVisible();
     await expect(sheet.getByText(/stops working/)).toHaveCount(0);
   });
 }

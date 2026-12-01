@@ -2,8 +2,9 @@
 // (go/internal/runs). The caller wraps it in its own <Card> with a literal
 // title, so "Arrange this page" can name the panel (arrangeNames.test.js).
 // Each item still there gets Delete with its one check.
-// Delete is offered only on items made on the tenant in use now: a list id
-// from another tenant could name a different list here.
+// Delete is offered only on items recorded on the tenant in use now: a list id
+// from another tenant could name a different list here, and a run with no
+// tenant recorded (before 2026-11-13) could be from any of them.
 import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
@@ -19,7 +20,11 @@ export default function MadeList({ sources, ro, empty = 'Nothing made here yet.'
   const tenant = api.data?.tenant
   const all = api.data?.runs ?? []
   const list = sources ? all.filter((r) => sources.includes(r.source || '')) : all
-  const here = (r) => !r.tenant || r.tenant === tenant
+  const here = (r) => !!tenant && r.tenant === tenant
+  const elsewhere = (r) => {
+    if (!tenant) return 'cannot tell which account this is'
+    return r.tenant ? 'another account' : 'account not recorded'
+  }
 
   return (
     <>
@@ -31,7 +36,7 @@ export default function MadeList({ sources, ro, empty = 'Nothing made here yet.'
               <li key={r.id} data-made-run={r.id} className="flex flex-col gap-1 px-3 py-2 border-b border-border last:border-b-0">
                 <p className="text-copy font-medium text-txt">{r.title}</p>
                 <p className="text-note text-muted">
-                  {[when(r.created), !sources && PAGE_WORDS[r.source || ''], r.source === 'delete' && r.note, !here(r) && 'another tenant']
+                  {[when(r.created), !sources && PAGE_WORDS[r.source || ''], r.source === 'delete' && r.note, !here(r) && elsewhere(r)]
                     .filter(Boolean).join(', ')}
                 </p>
                 {r.error && <p className="text-note" style={{ color: COLORS.warn }}>{r.error}</p>}

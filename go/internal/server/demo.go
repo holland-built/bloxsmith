@@ -12,6 +12,7 @@ import (
 	"bloxsmith/internal/demo"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/provision"
+	"bloxsmith/internal/runs"
 	"bloxsmith/internal/sse"
 )
 
@@ -56,8 +57,10 @@ func (d *Deps) demoFor(r *http.Request) (*demo.Demo, string) {
 	case strings.TrimSpace(d.StateDir) == "":
 		why = "This install has no state folder to keep demo runs in."
 	}
+	account, _ := d.requestIdentity(r)
 	return &demo.Demo{
-		Store: d.demoStore(), Run: demo.ExecRunner{}, API: c, Key: key, BaseURL: c.BaseURL(),
+		Account: account,
+		Store:   d.demoStore(), Run: demo.ExecRunner{}, API: c, Key: key, BaseURL: c.BaseURL(),
 		Cfg: d.demoConfig(), Now: time.Now, Sleep: time.Sleep, Timeout: 12 * time.Minute,
 	}, why
 }
@@ -65,13 +68,24 @@ func (d *Deps) demoFor(r *http.Request) (*demo.Demo, string) {
 func (d *Deps) demoStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := d.demoConfig()
 	tf := demo.TerraformBin()
+	// tenant, and each run's, let the page turn Tear down off with the reason.
+	tenant, _ := d.requestIdentity(r)
+	var rs []runs.Run
+	if l := d.ledger(); l != nil {
+		rs, _ = l.List()
+	}
+	demos := d.demoStore().List()
+	for i := range demos {
+		demos[i].Tenant = demoAccount(demos[i], rs)
+	}
 	d.json(w, r, 200, map[string]any{
 		"settings":  cfg.Public(),
 		"problems":  cfg.Problems(),
 		"terraform": filepath.Base(tf),
 		"unlocked":  d.Vault.IsUnlocked(),
 		"steps":     demo.Steps,
-		"runs":      d.demoStore().List(),
+		"runs":      demos,
+		"tenant":    tenant,
 	})
 }
 
@@ -170,6 +184,10 @@ func (d *Deps) demoTeardownStream(w http.ResponseWriter, r *http.Request) {
 		run, err := dm.Store.Load(change)
 		if err != nil {
 			emit(map[string]any{"error": "No demo run " + change})
+			return
+		}
+		if refused := d.demoAccountRefusal(r, change); refused != "" {
+			emit(map[string]any{"error": refused})
 			return
 		}
 		if dry {

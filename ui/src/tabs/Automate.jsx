@@ -4,7 +4,7 @@
 //
 // The older pages (Provision, Self-Service, Demo server) stay as they are.
 // Changes made there are not recorded here and cannot be removed from here.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -749,12 +749,26 @@ function DemoServerLine({ o, info }) {
   )
 }
 
-function RunRow({ run, onChanged, ro, demo = {}, removeBody }) {
+// Why Remove is off, or ''. Only the account a change was made on has its items.
+function removeOff(run, tenant, olderDemo, demoLeft) {
+  if (!tenant) return 'Cannot tell which account this is.'
+  if (!run.tenant) {
+    // A demo server with no recorded account stays removable, never stranded.
+    if (olderDemo) return ''
+    return demoLeft ? 'Account not recorded. Tear down its demo server on the Demo server page.' : 'Account not recorded. Remove it in the Infoblox Portal.'
+  }
+  return run.tenant === tenant ? '' : 'Made on another account'
+}
+
+function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody }) {
   const [plan, setPlan] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
+  const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) : ''
+  const offId = useId()
 
   async function call(dry) {
     setBusy(true)
@@ -782,12 +796,13 @@ function RunRow({ run, onChanged, ro, demo = {}, removeBody }) {
           </p>
         </div>
         {canRemove && !plan && (
-          <button type="button" disabled={busy} onClick={() => call(true)}
-            className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover">
+          <button type="button" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
+            className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover disabled:opacity-50 disabled:cursor-not-allowed">
             {busy ? 'Checking…' : 'Remove'}
           </button>
         )}
       </div>
+      {off && <p id={offId} className="text-note text-muted">{off}</p>}
       {run.error && <p className="text-note" style={{ color: COLORS.warn }}>{run.error}</p>}
       {run.note && <p className="text-note text-muted">{run.note}</p>}
       {run.objects.some((o) => OBJECT_WORDS[o.state] || o.kind === 'demo_server') && (
@@ -815,7 +830,7 @@ function RunRow({ run, onChanged, ro, demo = {}, removeBody }) {
               </>}
           <div className="flex gap-2">
             {plan.length > 0 && (
-              <button type="button" disabled={busy || ro} onClick={() => call(false)}
+              <button type="button" disabled={busy || ro || !!off} onClick={() => call(false)}
                 className="text-note font-medium px-3 py-1 rounded-control"
                 style={{ background: COLORS.crit, color: COLORS.onCrit }}>
                 {busy ? 'Removing…' : 'Delete these'}
@@ -833,7 +848,7 @@ function RunRow({ run, onChanged, ro, demo = {}, removeBody }) {
 
 // A demo server made on the Demo server page, shown as a change of its own.
 const olderDemoRun = (d) => ({
-  id: d.change, title: d.ip ? `Demo server ${d.ip}` : 'Demo server', created: d.created, status: d.status, error: d.error,
+  id: d.change, tenant: d.tenant, title: d.ip ? `Demo server ${d.ip}` : 'Demo server', created: d.created, status: d.status, error: d.error,
   objects: [{ id: d.change, kind: 'demo_server', label: 'demo server', state: d.status === 'removed' ? 'removed' : 'created' }],
 })
 
@@ -856,14 +871,14 @@ function RecentChanges({ api, ro }) {
       note="Changes made on this page. Each one can be removed.">
       {list.length === 0
         ? (!api.loading && !api.error && <Empty>Nothing made here yet.</Empty>)
-        : <ul data-recent-changes="">{list.map((r) => <RunRow key={r.id} run={r} ro={ro} demo={demo} onChanged={refetch} />)}</ul>}
+        : <ul data-recent-changes="">{list.map((r) => <RunRow key={r.id} run={r} ro={ro} tenant={api.data?.tenant} demo={demo} onChanged={refetch} />)}</ul>}
       {older.length > 0 && (
         <div data-older-demos="" className="mt-3">
           <h3 className="text-copy font-medium px-3">Demo servers made on the Demo server page</h3>
           <p className="text-note text-muted px-3">Still running. Each is removed only when you press Remove.</p>
           <ul>
             {older.map((d) => (
-              <RunRow key={d.change} run={olderDemoRun(d)} ro={ro} demo={{ [d.change]: d }}
+              <RunRow key={d.change} run={olderDemoRun(d)} ro={ro} tenant={api.data?.tenant} demo={{ [d.change]: d }}
                 removeBody={{ demo_change: d.change }} onChanged={refetch} />
             ))}
           </ul>

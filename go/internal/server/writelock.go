@@ -321,12 +321,8 @@ func requestChangesTenant(method, path string) bool {
 // answer is genuinely unknown, which is a refusal reason and never an empty
 // identity treated as "fine".
 //
-// Resolved fresh per request rather than carried on the pinned context: the
-// pinned rest.Client holds the credential VALUE, not which tenant it belongs to,
-// and adding the identity to it would mean two places that have to agree about
-// the same thing. The window this leaves is the same one Pin() already accepts —
-// a switch landing mid-request — and the lock is checked before any outbound
-// call, so a request that passes the lock is pinned to the tenant it passed for.
+// This is the account in use NOW. A request asks requestIdentity instead, which
+// is the account its pinned credential belongs to (tenant.go).
 func (d *Deps) writeIdentity() (id string, unknown string) {
 	tenant := ""
 	if d.Vault != nil {
@@ -407,7 +403,7 @@ func (d *Deps) withWriteLock(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		id, unknown := d.writeIdentity()
+		id, unknown := d.requestIdentity(r)
 		if unknown == "" && d.Vault != nil && d.Vault.WriteAllowed(id) {
 			// The short-lived tile reads (dashboard.CachedRead) would show the
 			// pre-write state for up to their TTL. Drop them once the write has
