@@ -378,14 +378,14 @@ export const PANEL_HELP = {
     look: 'Preview checks with Infoblox and changes nothing. Build it then makes the change at once, and records exactly what it made so it can be removed later.',
   },
   'automate-recent': {
-    what: 'Everything built on this page, newest first, with what became of each item.',
-    look: 'Remove lists what is still there first. Delete these then deletes exactly those items, and nothing Bloxsmith did not make here. If something cannot be deleted, Remove again retries only that.',
+    what: 'Jobs still going or that failed, then the newest three items made on this page that are still in this account.',
+    look: 'Delete removes one item and asks first. See everything made has every item, and Remove for a whole job.',
   },
 
   // ---- Made with Bloxsmith ----
   'made-all': {
-    what: 'Everything Bloxsmith made and deleted on any page, newest first.',
-    look: 'Delete asks once first and says whether Bloxsmith made the item. "Safe to delete" means Bloxsmith made it and it has not changed since.',
+    what: 'Everything Bloxsmith made and deleted on any page, newest first, and the demo servers still there.',
+    look: 'Delete asks once first and says whether Bloxsmith made the item. "Safe to delete" means Bloxsmith made it and it has not changed since. Remove on an Automate job or a demo server lists what is still there, then deletes exactly that.',
   },
   'made-find': {
     what: 'Find any item of these kinds by name or address, whoever made it.',
