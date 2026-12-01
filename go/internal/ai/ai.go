@@ -98,6 +98,9 @@ var (
 	notToday = outcome{failed: true}
 )
 
+// queryTimeout bounds one question. A var so a test can shorten it.
+var queryTimeout = 55 * time.Second
+
 const maxToolChars = 3000 // _MAX_TOOL_CHARS (server.py:3938)
 
 // HandleQuery is handle_query (server.py:4136): run the tool loop under a 55s
@@ -227,7 +230,7 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		return noKeyMsg, askAgain
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
 	defer cancel()
 
 	// The tool loop below can call chat() several times for ONE query (a

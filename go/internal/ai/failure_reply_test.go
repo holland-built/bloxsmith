@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 type noKeyCreds struct{}
@@ -117,5 +118,20 @@ func TestDailyLimitQuotesOnlyTheProvidersNumber(t *testing.T) {
 	}
 	if strings.Contains(providerFailure400, "free tier") {
 		t.Errorf("%q names a plan the provider never stated", providerFailure400)
+	}
+}
+
+// A question that runs out of time is a failure the same question can follow.
+func TestTimeoutOffersTryAgain(t *testing.T) {
+	old := queryTimeout
+	queryTimeout = 50 * time.Millisecond
+	defer func() { queryTimeout = old }()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+	}))
+	defer srv.Close()
+	out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+	if !strings.Contains(out["answer"].(string), "timed out") || out["failed"] != true || out["retry"] != true {
+		t.Errorf("out = %v, want a timed-out failure with retry", out)
 	}
 }

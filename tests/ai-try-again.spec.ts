@@ -33,6 +33,25 @@ test('a provider failure offers Try again, which asks the original question', as
   expect(bodies[1].context).toBe('');
 });
 
+test('a timeout offers Try again, which asks the original question', async ({ page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/query', (r) => {
+    asked.push(r.request().postDataJSON().question);
+    return r.fulfill({ json: asked.length === 1
+      ? { answer: 'AI query timed out — the request took too long. Try a narrower question.', failed: true, retry: true, suggestions: [] }
+      : { answer: 'Two hosts are offline.' } });
+  });
+  await page.goto('/#ai');
+  const box = page.getByPlaceholder('Ask a question…');
+  await box.fill('Which hosts are offline?');
+  await box.press('Enter');
+  const log = page.getByRole('log');
+  await expect(log.getByText(/AI query timed out/)).toBeVisible();
+  await log.getByRole('button', { name: 'Try again' }).click();
+  await expect(log.getByText('Two hosts are offline.')).toBeVisible();
+  expect(asked).toEqual(['Which hosts are offline?', 'Which hosts are offline?']);
+});
+
 test('a used-up daily limit shows in the error box with no Try again', async ({ page }) => {
   await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'AI error: the daily token limit is used up.', failed: true, suggestions: ['show offline hosts'] } }));
   await page.goto('/#ai');
