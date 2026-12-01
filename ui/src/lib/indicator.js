@@ -45,8 +45,8 @@ export function isIPv6(q) {
 
 /**
  * A network written as an address and a size: 10.0.0.0/24, 2001:db8::/32.
- * The address half uses the rules above, with each IPv4 part at most 255; the
- * size must be a whole number the address family allows (0-32, or 0-128 for
+ * The address half uses the rules above, with each IPv4 part at most 255 and
+ * IPv6 read by the platform's parser; the size must be a whole number the address family allows (0-32, or 0-128 for
  * IPv6). There is no Go original to match here.
  */
 export function isCIDR(q) {
@@ -58,7 +58,11 @@ export function isCIDR(q) {
   if (bits === '' || bits.length > 3 || !isDigits(bits)) return false
   const n = Number(bits)
   if (isIPv4(addr)) return n <= 32 && addr.split('.').every((p) => Number(p) <= 255)
-  if (isIPv6(addr)) return n <= 128
+  if (isIPv6(addr)) {
+    // Stricter than isIPv6, which must match the Go: the platform's own parser.
+    try { new URL(`http://[${addr}]/`) } catch { return false }
+    return n <= 128
+  }
   return false
 }
 

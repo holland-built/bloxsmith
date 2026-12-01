@@ -104,6 +104,8 @@ test('classifyIndicator recognises a network written as address/size', () => {
   assert.equal(isCIDR('10.0.0.0/32'), true)
   assert.equal(isCIDR('10.0.0.0/33'), false)
   assert.equal(isCIDR('300.0.0.0/24'), false)
+  for (const bad of ['2001:::db8/64', 'abc:/24', '1:2:3/64', '1::2::3/64', '12345::/32', ':::/0']) assert.equal(isCIDR(bad), false, bad)
+  for (const ok of ['::/0', 'fe80::/10', '2001:db8:0:0:0:0:0:0/64', 'FD00::A/128']) assert.equal(isCIDR(ok), true, ok)
   assert.equal(isCIDR('fd00::/129'), false)
   assert.equal(isCIDR('10.0.0.0/'), false)
   assert.equal(isCIDR('10.0.0.0/24/8'), false)
