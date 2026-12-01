@@ -579,15 +579,19 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       sortable: true,
       render: (v, row) =>
         row._fold ? (
-          <button
-            type="button"
-            aria-expanded={nightlyOpen}
-            onClick={() => setNightlyOpen((o) => !o)}
-            className="flex items-center gap-2 max-w-full text-note text-left rounded-control cursor-pointer hover:bg-line"
-          >
-            <span aria-hidden="true" className="w-3 text-muted">{nightlyOpen ? '−' : '+'}</span>
-            <span>{v}</span>
-          </button>
+          // The div keeps the phone's "Detail:" label, which a cell holding a
+          // bare button drops (.dt-stack in index.css).
+          <div>
+            <button
+              type="button"
+              aria-expanded={nightlyOpen}
+              onClick={() => setNightlyOpen((o) => !o)}
+              className="flex items-center gap-2 max-w-full max-md:min-h-11 text-note text-left rounded-control cursor-pointer hover:bg-line"
+            >
+              <span aria-hidden="true" className="w-3 text-muted">{nightlyOpen ? '−' : '+'}</span>
+              <span>{v}</span>
+            </button>
+          </div>
         ) : row._record ? (
           <span className="block truncate text-note" title={row._record}>{v}</span>
         ) : (

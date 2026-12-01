@@ -104,3 +104,32 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
     expect(await line(page, 2).evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+// On a phone the line looked unlike its neighbours: no "Detail:" label, tight
+// under the event pill, and too small to tap.
+for (const w of [390, 320]) {
+  test.describe(`touch at ${w}px`, () => {
+    test.use({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
+    test('the line is labelled, spaced like other rows and tall enough to tap', async ({ page }) => {
+      await open(page, NEWEST);
+      const parts = (row: ReturnType<typeof rows>) => row.evaluate((tr) => {
+        const [event, detail] = [...tr.querySelectorAll('td')].slice(-2).map((td) => td.getBoundingClientRect());
+        const label = [...tr.querySelectorAll('.dt-label')].find((l) => l.textContent === 'Detail');
+        return { gap: Math.round(detail.top - event.bottom), left: Math.round(label!.getBoundingClientRect().left), shown: label!.getBoundingClientRect().width > 0 };
+      });
+      const fold = rows(page).filter({ hasText: 'nightly checks' });
+      const plain = rows(page).filter({ hasText: 'failed' });
+      const a = await parts(fold);
+      expect(a.shown, 'the Detail label is drawn').toBe(true);
+      expect(a).toEqual(await parts(plain));
+      for (const open of [false, true]) {
+        await expect(line(page, 2)).toHaveAttribute('aria-expanded', String(open));
+        const box = (await line(page, 2).boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        if (!open) await line(page, 2).tap();
+      }
+    });
+  });
+}
