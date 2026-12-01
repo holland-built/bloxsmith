@@ -88,14 +88,36 @@ func (s *Service) With(tools ToolRunner) *Service {
 	return &cp
 }
 
+// outcome is how a question ended, beside its text.
+type outcome struct{ failed, retry bool }
+
+var (
+	answered = outcome{}
+	askAgain = outcome{failed: true, retry: true}
+	// A daily limit is used up, so asking again cannot work yet.
+	notToday = outcome{failed: true}
+)
+
+// queryTimeout bounds one question. A var so a test can shorten it.
+var queryTimeout = 55 * time.Second
+
 const maxToolChars = 3000 // _MAX_TOOL_CHARS (server.py:3938)
 
 // HandleQuery is handle_query (server.py:4136): run the tool loop under a 55s
 // deadline, parse the raw model output, and attach the tool trace when present.
+// "failed" is set when there is no answer, only a reason, so the page shows it
+// as an error; "retry" when asking the same question again can work. Both come
+// from runLoop and never from the model's text.
 func (s *Service) HandleQuery(question, contextStr string) map[string]any {
 	trace := []map[string]any{}
-	raw := s.runLoop(question, contextStr, &trace)
+	raw, how := s.runLoop(question, contextStr, &trace)
 	out := parseAIResponse(raw)
+	if how.failed {
+		out["failed"] = true
+	}
+	if how.retry {
+		out["retry"] = true
+	}
 	if len(trace) > 0 {
 		out["trace"] = trace
 	}
@@ -120,7 +142,7 @@ func (s *Service) budgetField() map[string]any {
 	return out
 }
 
-const timeoutJSON = `{"answer": "AI query timed out — the request took too long. Try a narrower question.", "suggestions": ["show network summary", "show offline hosts", "list threat feeds", "show audit logs"]}`
+const timeoutJSON = `{"answer": "AI query timed out — the request took too long. Try a narrower question.", "suggestions": []}`
 
 // answerTokens is the per-call answer budget. On a reasoning model the chain of
 // thought is spent out of this same allowance, which is why runLoop can raise
@@ -184,9 +206,8 @@ func emptyAnswerJSON(finishReason string, hadReasoning bool) string {
 // the operator can use.
 func providerErrJSON(detail string) string {
 	b, err := json.Marshal(map[string]any{
-		"answer": "AI error: " + detail,
-		"suggestions": []string{"try again in a moment", "show network summary",
-			"show offline hosts", "list threat feeds", "show audit logs"},
+		"answer":      "AI error: " + detail,
+		"suggestions": []string{},
 	})
 	if err != nil {
 		return `{"answer": "AI error: request failed", "suggestions": []}`
@@ -194,18 +215,22 @@ func providerErrJSON(detail string) string {
 	return string(b)
 }
 
-const noKeyMsg = "AI query requires LLM_API_KEY (or GROQ_API_KEY) in .env — add it and restart the server."
+// aiSettings is where the AI provider is set, by the labels on screen
+// (ui/src/components/TenantManager.jsx).
+const aiSettings = "Settings, Integrations, AI provider"
+
+const noKeyMsg = "Ask AI needs an AI provider and its API key. Add them in " + aiSettings + "."
 
 // runLoop is _handle_query_async (server.py:4044): the bounded tool-calling
 // loop. Returns the model's final raw text (or a canned JSON string on the
 // no-key / timeout / error paths), which the caller feeds to parseAIResponse.
-func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) string {
+func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) (raw string, how outcome) {
 	key, base, model := s.creds.LLM()
 	if key == "" {
-		return noKeyMsg
+		return noKeyMsg, askAgain
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
 	defer cancel()
 
 	// The tool loop below can call chat() several times for ONE query (a
@@ -241,12 +266,17 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 	// told nothing about why no answer followed. Caught in a screenshot on
 	// 2026-08-24.
 	//
+	// A reply cut off partway has the same cause, so it gets the same retry.
+	//
 	// More room is the only thing that rescues that specific failure, so it is
 	// tried once. Once, not repeatedly: if triple the budget still yields
 	// nothing, the budget was not the fault, and a loop that keeps buying bigger
 	// calls spends real money learning that.
 	maxTokens := answerTokens
 	retriedForLength := false
+	// The most readable text so far from a reply that was cut off, kept in case
+	// the retry does no better (cut_short.go).
+	var best cutText
 	retriedForMinute := false
 	// seen holds each tool call already run in this question, by name and
 	// arguments, with the fact line it produced. The 2026-10-20 failure: the
@@ -258,12 +288,15 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		resp, err := s.chat(ctx, key, base, model, messages, maxTokens)
 		if err != nil {
 			if ctx.Err() == context.DeadlineExceeded {
-				return timeoutJSON
+				if best.text != "" {
+					return best.json(), answered
+				}
+				return timeoutJSON, askAgain
 			}
 			log.Printf("_generate_ai_answer: %v", err)
 			if pe, ok := err.(*providerError); ok && pe.Answer != "" {
 				log.Printf("_generate_ai_answer: answer recovered from a call to a tool that does not exist")
-				return pe.Answer
+				return pe.Answer, answered
 			}
 			// A per-minute limit is the one 429 that waiting clears, and the
 			// provider says how long. One question re-sends its whole history on
@@ -279,7 +312,10 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 						i-- // the same round, asked again; not a new tool round
 						continue
 					case <-ctx.Done():
-						return timeoutJSON
+						if best.text != "" {
+							return best.json(), answered
+						}
+						return timeoutJSON, askAgain
 					}
 				}
 			}
@@ -290,7 +326,17 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			if limit, ok := dailyTokenLimit(err.Error()); ok {
 				s.budget.RecordLimit(limit)
 			}
-			return providerErrJSON(providerFailure(err))
+			// The retry for more room failed. The text it was meant to finish is
+			// better than an error.
+			if best.text != "" {
+				return best.json(), answered
+			}
+			how := askAgain
+			var pe *providerError
+			if errors.As(err, &pe) && pe.Status == http.StatusTooManyRequests && strings.HasPrefix(limitKind(pe.Body), "daily") {
+				how = notToday
+			}
+			return providerErrJSON(providerFailure(err)), how
 		}
 		spentTokens += resp.Usage.TotalTokens
 		if len(resp.Choices) == 0 {
@@ -299,22 +345,28 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		ch := resp.Choices[0]
 		sawChoice = true
 		if ch.FinishReason != "tool_calls" {
-			if ch.content == "" {
-				// Ran out of room before saying anything. Buy more room, once.
-				// The messages are unchanged, so this is the same turn asked
+			if ch.FinishReason == "length" {
+				// Ran out of room, with part of an answer or none. Buy more room,
+				// once. The messages are unchanged, so this is the same turn asked
 				// again with a budget that can hold an answer.
-				if ch.FinishReason == "length" && !retriedForLength {
+				best = best.longer(readCut(ch.content))
+				if !retriedForLength {
 					retriedForLength = true
 					maxTokens = answerTokens * 3
-					log.Printf("_generate_ai_answer: empty answer truncated at %d tokens, retrying with %d",
+					log.Printf("_generate_ai_answer: answer truncated at %d tokens, retrying with %d",
 						answerTokens, maxTokens)
 					continue
 				}
-				log.Printf("_generate_ai_answer: empty content, finish_reason=%q reasoning=%d bytes",
-					ch.FinishReason, len(ch.reasoning))
-				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != "")
 			}
-			return ch.content
+			if ch.content == "" || ch.FinishReason == "length" {
+				if best.text != "" {
+					return best.json(), answered
+				}
+				log.Printf("_generate_ai_answer: no answer text, finish_reason=%q reasoning=%d bytes",
+					ch.FinishReason, len(ch.reasoning))
+				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != ""), answered
+			}
+			return ch.content, answered
 		}
 		// Append the assistant message verbatim, then each tool result.
 		messages = append(messages, ch.Message)
@@ -367,18 +419,36 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			"role":    "user",
 			"content": "You have used every lookup this question allows. Answer now from the tool results above, in the same format as before, and say plainly anything you could not check.",
 		})
-		if resp, err := s.chatWith(ctx, key, base, model, final, maxTokens, false); err == nil {
-			spentTokens += resp.Usage.TotalTokens
-			if len(resp.Choices) > 0 && resp.Choices[0].content != "" {
-				return resp.Choices[0].content
+		for {
+			resp, err := s.chatWith(ctx, key, base, model, final, maxTokens, false)
+			if err != nil {
+				log.Printf("_generate_ai_answer: final answer without tools: %v", err)
+				break
 			}
-		} else {
-			log.Printf("_generate_ai_answer: final answer without tools: %v", err)
+			spentTokens += resp.Usage.TotalTokens
+			if len(resp.Choices) == 0 {
+				break
+			}
+			ch := resp.Choices[0]
+			if ch.FinishReason == "length" {
+				best = best.longer(readCut(ch.content))
+				if !retriedForLength {
+					retriedForLength = true
+					maxTokens = answerTokens * 3
+					continue
+				}
+			} else if ch.content != "" {
+				return ch.content, answered
+			}
+			break
 		}
+	}
+	if best.text != "" {
+		return best.json(), answered
 	}
 	// Any text that came with the last lookup round ("Let me check the
 	// subnets…") is not an answer, so it is not passed off as one.
-	return ranOutJSON
+	return ranOutJSON, answered
 }
 
 // ranOutJSON is the answer when the lookups ran and no answer came of them,
@@ -414,19 +484,7 @@ const ranOutJSON = `{"answer": "I looked things up but couldn't put an answer to
 // details could not be read, because a fabricated "try again in 5 minutes" is
 // worse than no figure at all.
 func rateLimitDetail(msg string) string {
-	// Groq's phrasing: "...on tokens per day (TPD): Limit 100000, Used 98902,
-	// Requested 1779. Please try again in 9m48.384s."
-	kind := ""
-	switch {
-	case isDailyTokenLimit(msg):
-		kind = "daily token"
-	case strings.Contains(msg, "tokens per minute"), strings.Contains(msg, "(TPM)"):
-		kind = "per-minute token"
-	case strings.Contains(msg, "requests per day"), strings.Contains(msg, "(RPD)"):
-		kind = "daily request"
-	case strings.Contains(msg, "requests per minute"), strings.Contains(msg, "(RPM)"):
-		kind = "per-minute request"
-	}
+	kind := limitKind(msg)
 
 	wait := ""
 	if m := retryAfterRe.FindStringSubmatch(msg); len(m) == 2 {
@@ -436,15 +494,19 @@ func rateLimitDetail(msg string) string {
 	// A daily cap and a per-minute throttle need OPPOSITE advice, so they must not
 	// share a sentence.
 	daily := strings.HasPrefix(kind, "daily")
+	// The provider's own number, or none. "About 100,000 tokens" and "free tier"
+	// stood here for every provider, true of one Groq plan only.
+	size := ""
+	if limit, ok := dailyTokenLimit(msg); ok {
+		size = " (" + commas(limit) + " tokens)"
+	}
 	switch {
 	case daily && wait != "":
-		return "the AI provider's " + kind + " limit for this key is used up — it says to try again in " +
-			wait + ". Asking again before then will not work. This is the free tier's daily budget " +
-			"(about 100,000 tokens, roughly 50 questions); a paid tier or a different LLM key raises it."
+		return "the AI provider's " + kind + " limit for this key" + size + " is used up. It says to try again in " +
+			wait + ". Asking again before then will not work. A higher plan or a different API key may raise it."
 	case daily:
-		return "the AI provider's " + kind + " limit for this key is used up, and it did not say for how " +
-			"long. Asking again will not work until it resets. This is the free tier's daily budget; a " +
-			"paid tier or a different LLM key raises it."
+		return "the AI provider's " + kind + " limit for this key" + size + " is used up, and it did not say for how " +
+			"long. Asking again will not work until it resets. A higher plan or a different API key may raise it."
 	case kind != "" && wait != "":
 		return "the AI provider hit its " + kind + " limit for this key. It says to try again in " +
 			wait + "."
@@ -459,6 +521,32 @@ func rateLimitDetail(msg string) string {
 		return "the AI provider rate-limited this request. Which limit was hit, and for how long, " +
 			"could not be read from its reply — as much of its reply as could be read is in the server log."
 	}
+}
+
+// limitKind names the limit a 429 body says was hit, or "" when it does not say.
+// Groq's phrasing: "...on tokens per day (TPD): Limit 100000, Used 98902,
+// Requested 1779. Please try again in 9m48.384s."
+func limitKind(msg string) string {
+	switch {
+	case isDailyTokenLimit(msg):
+		return "daily token"
+	case strings.Contains(msg, "tokens per minute"), strings.Contains(msg, "(TPM)"):
+		return "per-minute token"
+	case strings.Contains(msg, "requests per day"), strings.Contains(msg, "(RPD)"):
+		return "daily request"
+	case strings.Contains(msg, "requests per minute"), strings.Contains(msg, "(RPM)"):
+		return "per-minute request"
+	}
+	return ""
+}
+
+// commas writes 250000 as 250,000.
+func commas(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // retryAfterRe pulls Groq's own figure. Deliberately loose about the number's
@@ -656,10 +744,10 @@ func providerFailure(err error) string {
 // reason" is a claim this code cannot always keep.
 const (
 	providerFailure400 = "the AI provider rejected the request (400). This is usually a tool-calling " +
-		"hiccup on the free tier — asking again normally works. As much of its reply as could be " +
+		"hiccup, and asking again normally works. As much of its reply as could be " +
 		"read is in the server log."
 	providerFailureAuth  = "the AI provider refused the key (auth failed). Check the LLM key in Settings."
-	providerFailure404   = "the AI provider does not recognise the configured model. Check LLM_MODEL."
+	providerFailure404   = "the AI provider does not recognise the configured model. Check the model in " + aiSettings + "."
 	providerFailure5xx   = "the AI provider had a server error. Try again shortly."
 	providerFailureOther = "the AI provider returned an error. The status is in the server log."
 )
