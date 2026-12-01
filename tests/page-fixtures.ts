@@ -924,8 +924,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/audit/log', body: AUDIT_LOG, required: true },
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
   ],
-  // The AI tab calls nothing of its own on load — /api/query, /api/dossier and
-  // /api/threat-lookup are all on submit. Measured by probe, and the opposite of
+  // The AI tab calls nothing of its own on load: /api/query is on submit. Measured by probe, and the opposite of
   // what a grep of Ai.jsx suggests.
   ai: [],
   // Build a chart: the menus on load, then one /api/chart per set of picks.
@@ -937,6 +936,7 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
   dossier: [
     { method: 'GET', path: '/api/dossier', body: DOSSIER, required: true },
+    { method: 'GET', path: '/api/threat-lookup', body: { entities: [], availability: 'ok' }, required: true },
     { method: 'GET', path: '/api/search/dns', body: SEARCH_DNS, required: true },
     { method: 'GET', path: '/api/csp/assets', body: ASSETS, required: true },
     // Not required: the baseline query is a hostname, so the Kentik row is not

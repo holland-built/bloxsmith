@@ -499,11 +499,11 @@ Asked what Bloxsmith made, or whether a site matches its template, it names the 
 
 If the vault is locked, questions get "Vault locked — unlock to query."
 
-### Threat lookup
+### Look up a domain, IP or host
 
-Enter a domain, IP address or host. It returns the matching threat records and a summary page for what you looked up.
+Type it in the search box at the top of any page and press Enter. The result page shows **Threat record matches** and the threat details, beside what your assets, DNS and IP addresses say about the same name. **Look up again** asks once more. If that fails, the earlier answer stays, marked with its time. To look up a name the search box takes as a question, such as `printer02`, type it in the result page's own box. A network's page has a link to look for that network in the threat records.
 
-**Block domain** adds the domain you looked up to your blocking policy, which is a real change to your tenant. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
+**Block domain** adds the domain you looked up to your blocking policy, which is a real change to your account. It is off on a read-only account, and while an earlier answer is shown. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
 
 ### Infoblox AI connection (MCP)
 
@@ -517,9 +517,9 @@ These features need your Infoblox Portal user to be in the `ib-mcp-server-user` 
 | Read one action in full | Click its row in **IQ Actions** | `iq-actions_get_action` |
 | Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Infra** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
-| Look up a domain, IP or host in threat records | **AI** > **Threat lookup**. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
-| Block a bad domain | **Block domain** in **Threat lookup**. This changes your block list | `infoblox-portal_make_patch_request` |
-| Unblock it again | **Unblock** in **Threat lookup** | `infoblox-portal_make_delete_request` |
+| Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
+| Block a bad domain | **Block domain** on that search result. This changes your block list | `infoblox-portal_make_patch_request` |
+| Unblock it again | **Unblock** on that search result | `infoblox-portal_make_delete_request` |
 | Ask a question in plain words | **AI** > **Ask AI**, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Count assets when Infoblox's direct data source fails | **Assets**, automatically, as a backup | `infoblox-portal_query_cube` |
 | Read a large backup answer in pieces | **Assets**, with the action above | `infoblox-portal_query_stored_data` |

@@ -4,16 +4,19 @@ import DossierPanel from './DossierPanel.jsx'
 import ItemLink from './ItemLink.jsx'
 import ItemPage from './ItemPage.jsx'
 import { itemActions } from '../lib/itemActions.js'
-import { parseItem } from '../lib/itemHref.js'
-import { Empty, Skeleton } from './ui.jsx'
+import { itemHref, parseItem } from '../lib/itemHref.js'
+import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
 import { abortAfter, failureText, useApi } from '../lib/api.js'
 import { dossierSummary } from '../lib/dossierSummary.js'
 import { useHashParams } from '../lib/hash.js'
 import { dossierMoreLine } from '../lib/dossierMore.js'
-import { announceResolved, canAuditAnswer, classifyIndicator, isIPQuery } from '../lib/indicator.js'
+import { announceResolved, canAuditAnswer, classifyIndicator, isCIDR, isIPQuery } from '../lib/indicator.js'
 import { DASH } from '../lib/measured.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { formatWhen } from '../lib/dates.js'
+import { authFetch } from '../lib/authFetch.js'
+import { writeFailureText } from '../lib/writeFailure.js'
+import { useReadOnly } from '../lib/writeTarget.js'
 
 // Everything about one thing — the page a palette search lands on.
 //
@@ -217,8 +220,6 @@ const SOURCES = [
     key: 'threat',
     label: 'Threat intel',
     short: 'Threat',
-    tab: 'ai',
-    tabLabel: 'AI',
     url: (q) => `/api/dossier?q=${encodeURIComponent(q)}`,
     noneText: 'no threat intelligence source returned anything about this',
     unknownText: 'whether any threat source knows it',
@@ -382,7 +383,7 @@ function settledBefore(src, q) {
 // in 45 seconds instead of showing a skeleton for ever.
 const DOSSIER_TIMEOUT_MS = 45000
 
-function useSource(src, q) {
+function useSource(src, q, run) {
   const [res, setRes] = useState(() => settledBefore(src, q) ?? WAITING)
 
   useEffect(() => {
@@ -410,18 +411,19 @@ function useSource(src, q) {
         // for THIS section the answer is genuinely unknown.
         if (r.status === 503 && body && (body.locked === true || body.error === 'vault locked')) {
           window.dispatchEvent(new Event('bx:vault-locked'))
-          setRes({ state: 'error', rows: [], reason: 'vault locked', body: null })
+          setRes({ q, state: 'error', rows: [], reason: 'vault locked', body: null })
           return
         }
         // A non-200 has no availability body to read (that is the whole reason
         // these routes answer 200), so it can only be an error — and it must
         // never fall through to a "none" reading.
         if (!r.ok) {
-          setRes({ state: 'error', rows: [], reason: (body && (body.error || body.reason)) || failureText(r.status, 'run this lookup'), body: null })
+          setRes({ q, state: 'error', rows: [], reason: (body && (body.error || body.reason)) || failureText(r.status, 'run this lookup'), body: null })
           return
         }
         const state = src.state ? src.state(body) : stateOf(body, rowsOf(body))
         setRes({
+          q,
           state,
           rows: state === 'ok' ? src.shape(body) : [],
           reason: body?.reason ?? body?.upstream ?? body?.unavailable ?? null,
@@ -436,6 +438,7 @@ function useSource(src, q) {
         // this sentence verbatim.
         const gaveUp = e?.name === 'AbortError'
         setRes({
+          q,
           state: 'error',
           rows: [],
           reason: gaveUp
@@ -449,9 +452,225 @@ function useSource(src, q) {
       live = false
       cancel()
     }
-  }, [src, q])
+    // `run` goes up when the same search is asked again.
+  }, [src, q, run])
 
   return res
+}
+
+// ---------------------------------------------------------------------------
+// threat lookup: the matches, and Block
+// ---------------------------------------------------------------------------
+//
+// Moved here from the AI page (2026-12-01). It asks one thing of its own, the
+// entity search. The dossier beside it is the ledger's one request, handed in.
+
+function EntitiesTable({ entities }) {
+  if (entities == null) return null
+  if (Array.isArray(entities)) {
+    if (!entities.length) return <div className="text-copy text-muted">No matches</div>
+    if (typeof entities[0] === 'object' && entities[0]) {
+      const cols = Object.keys(entities[0])
+      return (
+        // Scrolls sideways rather than clipping: on a narrow screen a column
+        // cut off at the edge could not be reached at all.
+        // Focusable so the keyboard can scroll it too.
+        <div tabIndex={0} aria-label="Lookup matches" className="overflow-x-auto overflow-y-auto max-h-[280px]">
+          <table className="w-full text-note font-mono">
+            <thead>
+              <tr className="text-muted text-left">
+                {cols.map((c) => (
+                  <th key={c} className="pr-3 pb-1 font-medium">{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {entities.map((row, i) => (
+                <tr key={i} className="border-t border-border">
+                  {cols.map((c) => {
+                    const v = typeof row[c] === 'object' && row[c] != null ? JSON.stringify(row[c]) : String(row[c] ?? '—')
+                    return (
+                      <td key={c} className="pr-3 py-1 text-field-txt align-top">
+                        <span className="block overflow-hidden whitespace-nowrap" style={{ maxWidth: 180 }} title={v}>
+                          {v}
+                        </span>
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  }
+  return (
+    <pre className="font-mono text-note text-muted whitespace-pre-wrap p-2 rounded-control border border-border bg-field max-h-[300px] overflow-auto">
+      {JSON.stringify(entities, null, 2)}
+    </pre>
+  )
+}
+
+function BlockDomainButton({ domain, disabled }) {
+  const { readOnly } = useReadOnly()
+  const { COLORS } = useChartTheme()
+  const [state, setState] = useState('idle') // idle | busy | blocked | tokenRequired | error
+  const [msg, setMsg] = useState('')
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const lastActionRef = useRef('block')
+  const aliveRef = useRef(true)
+  useEffect(() => {
+    return () => { aliveRef.current = false }
+  }, [])
+
+  const looksLikeDomain = !!domain && domain.includes('.') && !domain.includes(' ')
+  if (!looksLikeDomain) return null
+  // Showing a kept result from an earlier lookup: no write to the tenant, not
+  // even Unblock, on evidence this lookup did not return.
+  if (disabled) {
+    return (
+      <div className="flex items-center gap-1.5 mt-2">
+        <button disabled className="px-2 py-1 rounded-control text-note border border-border text-muted opacity-50">Block domain</button>
+        <span className="text-note text-muted">off while an earlier result is shown</span>
+      </div>
+    )
+  }
+
+  async function run(action) {
+    lastActionRef.current = action
+    setState('busy')
+    const res = await authFetch(`/api/${action}-domain`, {
+      method: 'POST',
+      body: JSON.stringify({ domain }),
+    })
+    if (!aliveRef.current) return
+    if (res.ok) {
+      setState(action === 'block' ? 'blocked' : 'idle')
+    } else if (res.tokenRequired) {
+      setState('tokenRequired')
+    } else {
+      setState('error')
+      setUnconfirmed(res.data?.outcome === 'unverified')
+      setMsg(writeFailureText(res.status, res.data, 'apply this action'))
+    }
+  }
+
+  // The server refuses every write to a read-only account, so the buttons say so first.
+  const off = { disabled: readOnly, title: readOnly ? 'Off: this account is read-only' : undefined }
+  const readOnlyNote = readOnly ? <span className="text-note text-muted">off: this account is read-only</span> : null
+
+  if (state === 'busy') return <span className="text-note text-muted">…</span>
+  if (state === 'blocked') {
+    return (
+      <div className="flex items-center gap-1.5 mt-2">
+        <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
+        <button {...off} onClick={() => run('unblock')} className="px-2 py-1 rounded-control text-note border border-border text-muted">Unblock</button>
+        {readOnlyNote}
+      </div>
+    )
+  }
+  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>token required — set in ⋯ Settings</div>
+  if (state === 'error') {
+    // Only a click runs it again, never a timer: an unconfirmed change may
+    // already have applied, so its button says it sends the change again.
+    return (
+      <div className="mt-2 flex items-center gap-1.5">
+        <span className="text-note" style={{ color: COLORS.crit }}>{msg}</span>
+        <button {...off} onClick={() => run(lastActionRef.current)} className="px-2 py-1 rounded-control text-note border border-border text-muted">
+          {unconfirmed ? `Send the ${lastActionRef.current} again` : 'Retry'}
+        </button>
+        {readOnlyNote}
+      </div>
+    )
+  }
+  return (
+    <div className="flex items-center gap-1.5 mt-2">
+      <button {...off} onClick={() => run('block')} className="px-2 py-1 rounded-control text-note border border-border text-muted hover:text-field-txt disabled:opacity-50">Block domain</button>
+      {readOnlyNote}
+    </div>
+  )
+}
+
+// "from your earlier lookup of X, at HH:MM": a result kept from the last good
+// lookup of the same search, shown under that part's failure.
+function KeptResult({ kept, children }) {
+  const t = new Date(kept.at)
+  const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+  return (
+    <div data-kept-result="" className="mt-2 pl-3 border-l border-border">
+      <div className="text-note text-muted mb-1">from your earlier lookup of {kept.q}, at {hhmm}</div>
+      {children}
+    </div>
+  )
+}
+
+const ENTITIES = {
+  url: (q) => `/api/threat-lookup?q=${encodeURIComponent(q)}`,
+  // A body that is not readable JSON is a failure, not "No matches".
+  state: (body) => (!body || body.error || body.availability === 'error' ? 'error' : 'ok'),
+  shape: () => [],
+}
+
+function ThreatLookup({ q, run, threat, onResult, onAgain }) {
+  const { COLORS } = useChartTheme()
+  const res = useSource(ENTITIES, q, run)
+  useEffect(() => { onResult('entities', res) }, [onResult, res])
+  // Right after the query changes both results are still the previous query's.
+  const entities = res.q === q ? res : WAITING
+  const dossier = threat?.q === q ? threat : WAITING
+  // The last good answer of each part, with the search that produced it. Shown
+  // only when a retry of that SAME search fails; a different search shows only
+  // its own result or error.
+  const [kept, setKept] = useState({ entities: null, dossier: null })
+  useEffect(() => {
+    if (res.state === 'ok') setKept((k) => ({ ...k, entities: { q: res.q, at: Date.now(), data: res.body } }))
+  }, [res])
+  useEffect(() => {
+    if (threat?.state === 'ok') setKept((k) => ({ ...k, dossier: { q: threat.q, at: Date.now(), data: threat.body } }))
+  }, [threat])
+
+  const failed = entities.state === 'error'
+  const keptEntities = failed && kept.entities?.q === q ? kept.entities : null
+  const keptDossier = dossier.state === 'error' && kept.dossier?.q === q ? kept.dossier : null
+  // The search answered, and said it could not be done.
+  const unavailable = failed && entities.body?.availability === 'error'
+
+  return (
+    <>
+    <div data-threat-lookup className="ledger-cell px-[var(--sp-ledger-inset)] py-3 border-b border-line bg-card">
+      <div className="flex flex-wrap items-baseline gap-x-4 mb-2">
+        <h2 className="text-copy font-semibold">Threat record matches</h2>
+        <button type="button" className="text-note text-link underline underline-offset-2 disabled:opacity-50" disabled={entities.state === 'loading'} onClick={onAgain}>
+          {entities.state === 'loading' ? 'Looking up…' : 'Look up again'}
+        </button>
+      </div>
+      {entities.state === 'loading' && <Skeleton h={60} />}
+      {unavailable && <FeedUnavailable reason={entities.body.reason} label="Threat lookup unavailable" onRetry={onAgain} />}
+      {failed && !unavailable && (
+        <div role="alert" className="text-copy mb-2" style={{ color: COLORS.sevHigh }}>{entities.body?.error || entities.reason || 'unreadable response'}</div>
+      )}
+      {entities.state === 'ok' && <EntitiesTable entities={entities.body.entities} />}
+      {keptEntities && (
+        <KeptResult kept={keptEntities}><EntitiesTable entities={keptEntities.data.entities} /></KeptResult>
+      )}
+      {entities.state !== 'loading' && (
+        <BlockDomainButton key={`${run}:${q}`} domain={q} disabled={!!(keptEntities || keptDossier)} />
+      )}
+    </div>
+    <div data-dossier-panel className="ledger-cell px-[var(--sp-ledger-inset)] py-3 border-b border-line bg-card">
+      <h2 className="text-note uppercase tracking-[0.1em] text-dim font-semibold mb-2">
+        Threat intel — full detail
+      </h2>
+      {dossier.state === 'loading'
+        ? <Skeleton h={140} />
+        : <DossierPanel data={dossier.body ?? { unavailable: dossier.reason || 'unreadable response' }} />}
+      {keptDossier && (
+        <KeptResult kept={keptDossier}><DossierPanel data={keptDossier.data} /></KeptResult>
+      )}
+    </div>
+    </>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -631,8 +850,8 @@ function Why({ src, q, state, reason }) {
 // no real row is silently dropped.
 const MAX_ROWS = 6
 
-function SourceSection({ src, q, onResult }) {
-  const res = useSource(src, q)
+function SourceSection({ src, q, run, onResult }) {
+  const res = useSource(src, q, run)
   const { state, rows, reason } = res
 
   // Reported UP, never fetched twice: the ribbon needs this section's state,
@@ -778,7 +997,7 @@ function Ribbon({ results }) {
 const ANNOUNCE_COLLECT_MS = 400
 const ANNOUNCE_HOLD_MS = 1600
 
-function useAnnouncer(q, results) {
+function useAnnouncer(q, run, results) {
   const [message, setMessage] = useState('')
   // Bumped by a flush so this effect re-runs and drains whatever settled while
   // the previous message was holding.
@@ -793,8 +1012,8 @@ function useAnnouncer(q, results) {
     // reading `results`, which still describes the PREVIOUS query at this point
     // — the sections have not re-reported yet, and treating their old resolved
     // states as this query's answers would announce results nothing has fetched.
-    if (lastQ.current !== q) {
-      lastQ.current = q
+    if (lastQ.current !== `${run}:${q}`) {
+      lastQ.current = `${run}:${q}`
       announced.current = new Set()
       pending.current = new Set()
       holdUntil.current = Date.now() + ANNOUNCE_HOLD_MS
@@ -826,7 +1045,7 @@ function useAnnouncer(q, results) {
     // Cleared and rescheduled whenever another section lands inside the collect
     // window — that is what merges the burst into one sentence.
     return () => clearTimeout(t)
-  }, [q, results, flushes])
+  }, [q, run, results, flushes])
 
   return message
 }
@@ -841,7 +1060,18 @@ function useAnnouncer(q, results) {
 export default function DossierPage() {
   const params = useHashParams()
   const item = parseItem(params)
-  if (item.kind !== 'address') return <ItemPage key={`${item.kind}|${item.q}|${item.space}|${item.view}|${item.id}`} {...item} />
+  if (item.kind !== 'address') {
+    return (
+      <>
+        <ItemPage key={`${item.kind}|${item.q}|${item.space}|${item.view}|${item.id}`} {...item} />
+        {item.kind === 'network' && isCIDR(item.q) && (
+          <a href={itemHref({ kind: 'address', value: item.q })} className="inline-block px-6 pb-5 text-copy text-link underline underline-offset-2">
+            Look for {item.q} in threat records
+          </a>
+        )}
+      </>
+    )
+  }
   return <SearchPage params={params} />
 }
 
@@ -877,6 +1107,8 @@ function SearchPage({ params }) {
 
   const submit = () => {
     const v = draft.trim()
+    // The address is already this search, so it would not ask again by itself.
+    if (v && v === q) { again(); return }
     window.location.hash = v ? `dossier?q=${encodeURIComponent(v)}` : 'dossier'
   }
 
@@ -893,7 +1125,11 @@ function SearchPage({ params }) {
     [],
   )
 
-  const announcement = useAnnouncer(q, results)
+  // Ask the same search again. Never while its lookup is still running.
+  const [run, setRun] = useState(0)
+  const again = () => { if (results.entities?.state !== 'loading') setRun((n) => n + 1) }
+
+  const announcement = useAnnouncer(q, run, results)
   // The subnet an IPv4 address sits in. A free address has no IPAM record, so
   // without this the page said "none" and never named where the address lives.
   const subnetApi = useApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
@@ -970,26 +1206,16 @@ function SearchPage({ params }) {
       </div>
 
       {SOURCES.map((src) => (
-        <SourceSection key={src.key} src={src} q={q} onResult={report} />
+        <SourceSection key={src.key} src={src} q={q} run={run} onResult={report} />
       ))}
       </div>
 
       {/* Threat intel is the one source with more than three fields worth
-          reading, so its ledger row is the summary and the existing panel is
-          the detail — embedded unedited, verdict guard and all. It sits BELOW
-          the whole ledger rather than inside it: dropping a 300px panel between
-          rows 4 and 5 breaks the single vertical scan of five jacks that is the
-          point of the ledger. */}
-      {q && (
-        <div data-dossier-panel className="ledger-cell px-[var(--sp-ledger-inset)] py-3 border-b border-line bg-card">
-          <h2 className="text-note uppercase tracking-[0.1em] text-dim font-semibold mb-2">
-            Threat intel — full detail
-          </h2>
-          {(results.threat?.state ?? 'loading') === 'loading'
-            ? <Skeleton h={140} />
-            : <DossierPanel data={results.threat?.body} />}
-        </div>
-      )}
+          reading, so its ledger row is the summary and this is the detail. It
+          sits BELOW the whole ledger rather than inside it: a 300px panel
+          between rows 4 and 5 breaks the single vertical scan of five jacks
+          that is the point of the ledger. */}
+      {q && <ThreatLookup q={q} run={run} threat={results.threat} onResult={report} onAgain={again} />}
 
       {!q && (
         <Empty>Type an IP or a hostname above and press Enter to search everything.</Empty>

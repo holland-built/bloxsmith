@@ -129,7 +129,7 @@ test('every write failure goes through the shared helper', () => {
     '../components/TenantManager.jsx': "'switch account'",
     '../tabs/Security.jsx': "'apply this change'",
     '../tabs/SiteLists.jsx': "'save the watch setting'",
-    '../tabs/Ai.jsx': "'apply this action'",
+    '../components/DossierPage.jsx': "'apply this action'",
     '../tabs/Incidents.jsx': "'update this action'",
     '../tabs/Automate.jsx': "'remove these items'",
     '../tabs/Editor.jsx': "'complete this change'",
