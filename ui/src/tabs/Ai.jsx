@@ -1,6 +1,7 @@
 import { questionFromHash } from '../lib/oneBox.js'
 import { useEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
+import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
 import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, TabIntro } from '../components/ui.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import DossierPanel from '../components/DossierPanel.jsx'
@@ -259,19 +260,69 @@ function BudgetLine({ budget }) {
   )
 }
 
-const CHAT_KEY = 'bx:ai-chat'
+const NO_ACCOUNT = "Couldn't tell which Infoblox account is in use, so this was not asked."
+const ACCOUNT_MOVED = 'The account changed, so that question was not asked. Ask it again here.'
+const NOT_KEPT = "Couldn't confirm this answer came from this account, so it was not kept."
 
 function ChatCard({ panelId }) {
   const { COLORS } = useChartTheme()
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  // Kept for this browser tab, so going to another page and back keeps the chat.
-  const [items, setItems] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(CHAT_KEY) || '[]') } catch { return [] }
-  })
+  // The chat of one account (lib/aiChat.js). account is '' until the server has
+  // said which one is in use, and the chat is empty until then. The ref is the
+  // same value, for code that runs after a wait and must not act on an old one.
+  const [chat, setChat] = useState(() => ({ account: '', items: readChat('') }))
+  const { items } = chat
+  const chatRef = useRef(chat)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const put = (next) => {
+    // A question can come back after the reader left this page. Saving then
+    // would write over the chat of the page they came back to.
+    if (!alive.current) return
+    chatRef.current = next
+    setChat(next)
+    saveChat(next.account, next.items)
+  }
+  // Adds to one account's chat, on screen or not.
+  const append = (account, item) => {
+    const now = chatRef.current
+    if (now.account === account) put({ account, items: [...now.items, item] })
+    else saveChat(account, [...readChat(account), item])
+  }
+  // Reads which account is in use and shows that account's chat. When two reads
+  // overlap, both wait for the newer one. Another tab can switch the account
+  // without reloading this one, so this runs before every question, after every
+  // answer, and whenever the reader comes back to the window.
+  const asking = useRef(null)
+  const lastAccount = useRef('')
+  const check = async () => {
+    let read = asking.current = readAccount()
+    let account = await read
+    while (read !== asking.current) {
+      read = asking.current
+      account = await read
+    }
+    // What was typed for one account does not carry into the next.
+    if (account && lastAccount.current && account !== lastAccount.current) setInput('')
+    if (account) lastAccount.current = account
+    if (account !== chatRef.current.account) put({ account, items: readChat(account) })
+    return account
+  }
+  const checkRef = useRef(check)
+  checkRef.current = check
   useEffect(() => {
-    try { sessionStorage.setItem(CHAT_KEY, JSON.stringify(items.slice(-40))) } catch { /* storage full or off */ }
-  }, [items])
+    const look = () => { if (!document.hidden) checkRef.current() }
+    look()
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    window.addEventListener('bx:write-target', look)
+    return () => {
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+      window.removeEventListener('bx:write-target', look)
+    }
+  }, [])
   const [budget, setBudget] = useState(null)
   const [egress, setEgress] = useState({ loaded: false, host: '', key: null })
   // Understood also holds for this visit when the browser will not store it.
@@ -311,16 +362,31 @@ function ChatCard({ panelId }) {
     // One question at a time. One that arrives mid-answer waits in the box.
     if (busy || checking.current) { if (qArg != null) setInput(q); return }
     checking.current = true
-    readEgress().then((e) => {
+    // The account this question was written for.
+    const from = lastAccount.current
+    // The account is read last, so nothing is waited on between it and sending.
+    readEgress().then(async (e) => {
+      const account = await check()
       checking.current = false
       setEgress(e)
+      if (account && from && account !== from) {
+        append(account, { role: 'assistant', error: ACCOUNT_MOVED })
+        return
+      }
       if (!accepted(e)) { setInput(q); return }
-      send(q)
+      if (!account) {
+        // Kept in the box, and nothing is sent or stored.
+        setInput(q)
+        put({ account: '', items: [{ role: 'assistant', error: NO_ACCOUNT, question: q }] })
+        return
+      }
+      send(q, account)
     })
   }
 
-  const send = (q) => {
-    setItems((list) => [...list, { role: 'user', text: q }])
+  const send = (q, account) => {
+    const context = chatContext(chatRef.current.items)
+    append(account, { role: 'user', text: q })
     setInput('')
     if (inRef.current) inRef.current.style.height = 'auto'
     // The first question swaps the empty view for the chat, which remounts
@@ -335,47 +401,49 @@ function ChatCard({ panelId }) {
     tokenFetch('/api/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, context: chatContext(items) }),
+      body: JSON.stringify({ question: q, context }),
     })
       .then(async (r) => {
         const j = await r.json().catch(() => null)
         return { r, j }
       })
-      .then(({ r, j }) => {
+      .then(async ({ r, j }) => {
         // Budget can ride along on a rate-limit error response too — that IS the
         // near_limit warning this feature exists for, so read it before branching
         // on outcome. Only ever set from a real "budget" object; never inferred.
         if (j && j.budget) setBudget(j.budget)
         if (r.status === 503 || (j && j.locked)) {
-          setItems((list) => [...list, { role: 'assistant', error: 'Vault locked — unlock to query.' }])
+          append(account, { role: 'assistant', error: 'Vault locked — unlock to query.' })
+          return
+        }
+        // Switched while it ran: the lookups may have read the other account.
+        if (await check() !== account) {
+          append(account, { role: 'assistant', error: NOT_KEPT, question: q })
           return
         }
         if (j && j.error) {
-          setItems((list) => [...list, { role: 'assistant', error: String(j.error), question: q }])
+          append(account, { role: 'assistant', error: String(j.error), question: q })
           return
         }
         if (!r.ok && !(j && typeof j.answer === 'string')) {
-          setItems((list) => [...list, { role: 'assistant', error: failureText(r.status, 'answer that question'), question: q }])
+          append(account, { role: 'assistant', error: failureText(r.status, 'answer that question'), question: q })
           return
         }
-        setItems((list) => [
-          ...list,
-          {
-            role: 'assistant',
-            text: j && typeof j.answer === 'string' ? j.answer : 'Query returned an unexpected response.',
-            suggestions: j && Array.isArray(j.suggestions) ? j.suggestions : [],
-            trace: j && Array.isArray(j.trace) ? j.trace : null,
-            question: q,
-            // The provider call failed (the server's own field, never the model's).
-            retry: !!(j && j.retry === true),
-            // The server's words when its lookups ran and no answer came of
-            // them (go/internal/ai/ai.go ranOutJSON): offer the same question again.
-            ranOut: j && typeof j.answer === 'string' && j.answer.includes("couldn't put an answer together"),
-          },
-        ])
+        append(account, {
+          role: 'assistant',
+          text: j && typeof j.answer === 'string' ? j.answer : 'Query returned an unexpected response.',
+          suggestions: j && Array.isArray(j.suggestions) ? j.suggestions : [],
+          trace: j && Array.isArray(j.trace) ? j.trace : null,
+          question: q,
+          // The provider call failed (the server's own field, never the model's).
+          retry: !!(j && j.retry === true),
+          // The server's words when its lookups ran and no answer came of
+          // them (go/internal/ai/ai.go ranOutJSON): offer the same question again.
+          ranOut: j && typeof j.answer === 'string' && j.answer.includes("couldn't put an answer together"),
+        })
       })
       .catch(() => {
-        setItems((list) => [...list, { role: 'assistant', error: 'Query failed — server unreachable', question: q }])
+        append(account, { role: 'assistant', error: 'Query failed — server unreachable', question: q })
       })
       .finally(() => setBusy(false))
   }
@@ -472,7 +540,7 @@ function ChatCard({ panelId }) {
             <button
               type="button"
               className="text-note text-muted hover:text-field-txt underline-offset-2 hover:underline disabled:opacity-40"
-              onClick={() => { setItems([]); setInput('') }}
+              onClick={() => { put({ ...chatRef.current, items: [] }); setInput('') }}
               disabled={busy}
             >
               New chat
