@@ -95,6 +95,25 @@ test('the account changes while the provider check is still running: not sent', 
   expect(bodies).toHaveLength(1);
 });
 
+test('the server refuses a question for another account: the page empties', async ({ page }) => {
+  const acct = await account(page, 't1/-');
+  const sent: { account?: string; context?: string }[] = [];
+  await page.route('**/api/query', (r) => {
+    sent.push(r.request().postDataJSON());
+    if (sent.length === 1) return r.fulfill({ json: { answer: 'secret answer in A' } });
+    acct.id = 't2/-'; // switched after the page's own check, before the request arrives
+    return r.fulfill({ status: 409, json: { account_changed: true, error: 'The account changed.' } });
+  });
+  await page.goto('/#ai');
+  await ask(page, 'secret question in A');
+  await expect(page.getByRole('log')).toContainText('secret answer in A');
+  await ask(page, 'follow-up in A');
+  await expect(page.getByText('The account changed, so that question was not asked. Ask it again here.')).toBeVisible();
+  for (const t of ['secret question in A', 'secret answer in A', 'follow-up in A']) await expect(page.getByText(t)).toHaveCount(0);
+  expect(sent.map((b) => b.account)).toEqual(['t1/-', 't1/-']);
+  expect(sent[1].context).toContain('secret answer in A');
+});
+
 test('coming back to the window after a switch empties the chat and the box', async ({ page }) => {
   const acct = await account(page, 't1/-');
   await answers(page);

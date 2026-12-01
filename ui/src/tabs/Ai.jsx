@@ -401,7 +401,8 @@ function ChatCard({ panelId }) {
     tokenFetch('/api/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, context }),
+      // The server refuses when this is not the account in use by then.
+      body: JSON.stringify({ question: q, context, account }),
     })
       .then(async (r) => {
         const j = await r.json().catch(() => null)
@@ -414,6 +415,12 @@ function ChatCard({ panelId }) {
         if (j && j.budget) setBudget(j.budget)
         if (r.status === 503 || (j && j.locked)) {
           append(account, { role: 'assistant', error: 'Vault locked — unlock to query.' })
+          return
+        }
+        if (j && j.account_changed === true) {
+          const now = await check()
+          append(account, { role: 'assistant', error: ACCOUNT_MOVED, question: q })
+          if (now !== account) append(now, { role: 'assistant', error: ACCOUNT_MOVED })
           return
         }
         // Switched while it ran: the lookups may have read the other account.
