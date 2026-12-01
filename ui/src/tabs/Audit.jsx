@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
-import { chainRows, eventTally, joinPages, olderPages, pageOf, readShortfall, truncationNote } from '../lib/auditChain.js'
+import { chainRows, eventTally, foldNightly, joinPages, olderPages, pageOf, readShortfall, truncationNote } from '../lib/auditChain.js'
 import { sampleCountLabel } from '../lib/sampleCount.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme, TabIntro } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
@@ -521,6 +521,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
   const [filter, setFilter] = useState('')
   const [event, setEvent] = useState('')
   const [sort, setSort] = useState({ key: 'ts', dir: 'desc' })
+  const [nightlyOpen, setNightlyOpen] = useState(false)
 
   // The kinds actually present, so the selector cannot offer a filter that
   // matches nothing. The old one listed CREATE/UPDATE/DELETE, which are portal
@@ -552,6 +553,13 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
     return arr
   }, [filtered, sort])
 
+  // Either filter lists every match on its own row, so a search finds the
+  // checks the line would hide.
+  const drawn = useMemo(
+    () => (filter.trim() || event ? sorted : foldNightly(sorted, nightlyOpen)),
+    [sorted, filter, event, nightlyOpen],
+  )
+
   const columns = [
     // A header click on Time starts newest first: ascending would show the
     // oldest 50 entries of the log (Codex review of r3y).
@@ -570,7 +578,17 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       label: 'Detail',
       sortable: true,
       render: (v, row) =>
-        row._record ? (
+        row._fold ? (
+          <button
+            type="button"
+            aria-expanded={nightlyOpen}
+            onClick={() => setNightlyOpen((o) => !o)}
+            className="flex items-center gap-2 max-w-full text-note text-left rounded-control cursor-pointer hover:bg-line"
+          >
+            <span aria-hidden="true" className="w-3 text-muted">{nightlyOpen ? '−' : '+'}</span>
+            <span>{v}</span>
+          </button>
+        ) : row._record ? (
           <span className="block truncate text-note" title={row._record}>{v}</span>
         ) : (
           <span className="block truncate font-mono text-note" title={v}>{v || '—'}</span>
@@ -641,10 +659,11 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
         <Empty>{noMatchText(chain.data, entries.length)}</Empty>
       ) : (
         <DataTable
-          rows={sorted}
+          rows={drawn}
           columns={columns}
           rowKey={(r) => r._key}
-          rowCap={50}
+          // Opening the nightly line adds its rows without pushing others out.
+          rowCap={50 + (nightlyOpen && drawn !== sorted ? drawn.length - foldNightly(sorted, false).length : 0)}
           maxHeight={420}
           stickyHeader
           sort={sort}
