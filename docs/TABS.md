@@ -148,7 +148,7 @@ The rules come from a colleague's Infoblox CSP tool for Claude, used with his pe
 Results from Infoblox and Bloxsmith over the last 30 days, on one screen. This page is read-only.
 
 - **Security results — 30 days**: lookups Infoblox blocked (known threats, and lookups stopped by your policy and content rules), with a chart of each day you can read by pointer, tap or arrow keys, domains it caught as zero-day threats before other feeds listed them, and domains it rated suspicious that were later confirmed malicious.
-- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned show **Not available** for now.
+- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned are left out, here and on the printed report, while Infoblox does not offer them.
 - **Bloxsmith activity — 30 days**: the jobs Bloxsmith finished on this tenant, by page (Automate, Get an address, Site lists and the Editor), and the items they made in Infoblox. Deletes, and jobs later undone with Remove, are not counted. **Time saved** is an estimate: 10 minutes for each job done by hand in the Infoblox Portal. Jobs are counted in the whole days (UTC) the page names, so this panel and the printed report always match. Jobs recorded before 13 November 2026 have no account on record; they are left out, and the panel says how many. Jobs made on another tenant are not counted, and the panel says how many of those there are too.
 
 A number that could not be read says "not checked", never 0.

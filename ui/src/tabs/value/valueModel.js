@@ -42,6 +42,16 @@ function stat(key, x) {
   return { ...base, text, note: reason }
 }
 
+/**
+ * Whether a figure is drawn at all. Uptime and DHCP addresses can't be read on
+ * any account today, so each is left out while it says 'unavailable'. A zero,
+ * a failed read or an empty one is a result and still shows, and roaming can be
+ * missing for one account only, so it always shows.
+ */
+export function isShown(s) {
+  return !(s.state === 'unavailable' && (s.key === 'uptime' || s.key === 'dhcp_assigned'))
+}
+
 /** The panel's one failure sentence, when any of its figures failed to read. */
 export function missedNote(stats) {
   return stats.some((s) => s?.state === 'error') ? NOT_RESPONDING : null
