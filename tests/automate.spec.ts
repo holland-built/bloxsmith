@@ -151,7 +151,7 @@ test('the rail and the Change menu both lead to Automate', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Automate', level: 1 })).toBeVisible();
 });
 
-test('your IP space is suggested first and picked for you, with the reason shown', async ({ page }) => {
+test('your IP space is first and picked for you, with the reason shown', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.route('**/api/desk/spaces', (route) => json(route, { spaces: [
     { id: 'ipam/ip_space/mine', name: 'team-lab', yours: true, reason: 'Named for you' },
@@ -159,13 +159,16 @@ test('your IP space is suggested first and picked for you, with the reason shown
   ] }));
   await page.goto('/#automate');
   const job = page.locator('[data-panel-id="automate-job"]');
-  const tips = job.locator('[data-space-suggestions]');
-  await expect(tips.getByRole('button', { name: /team-lab/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(tips).toContainText('Named for you');
-  await expect(tips).toContainText('5,000 of 6,000 addresses free');
-  await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/mine');
-  await tips.getByRole('button', { name: /Big Lab/ }).click();
-  await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/big');
+  // A short list keeps the reason in brackets; a long one shows it on the right.
+  const space = job.getByRole('combobox', { name: 'IP space' });
+  await expect(space).toHaveValue('ipam/ip_space/mine');
+  await expect(space.locator('option')).toHaveText([
+    'Pick an IP space', 'team-lab (Named for you)', 'Big Lab (5,000 of 6,000 addresses free)']);
+  await space.selectOption('ipam/ip_space/big');
+  await expect(space).toHaveValue('ipam/ip_space/big');
+  // The buttons above the list are gone.
+  await expect(job.getByText('Suggested:')).toHaveCount(0);
+  await expect(job.getByRole('button', { name: /team-lab|Big Lab/ })).toHaveCount(0);
 });
 
 test('add a DNS name: preview says the full name, build sends the answers', async ({ page }) => {

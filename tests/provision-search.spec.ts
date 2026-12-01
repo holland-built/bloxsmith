@@ -1,9 +1,10 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// Provision's space and block lists carry a search box. A tenant can have
-// hundreds of IP spaces (801 on the live one), and the plain dropdown was a long
-// scroll. Typing narrows the list; the list stays a native select.
+// Provision's space and block lists are one box each. A tenant can have hundreds
+// of IP spaces (801 on the live one), and the plain dropdown was a long scroll.
+// Typing in the box narrows the list under it. The box itself is covered in
+// tests/one-box.spec.ts; these tests are about the forms that use it.
 
 const SPACES = {
   spaces: [
@@ -11,7 +12,7 @@ const SPACES = {
     { id: 'ipam/ip_space/b', name: 'Berlin Office' },
     { id: 'ipam/ip_space/c', name: 'jbriante-IP-Space' },
     { id: 'ipam/ip_space/d', name: 'Brussels Office' },
-    // Nine in all: a list of eight or fewer has no search box.
+    // Nine in all: a list of eight or fewer is a plain dropdown.
     ...['Cairo DC', 'Dublin DC', 'Lisbon DC', 'Madrid DC', 'Oslo DC'].map((name, i) => ({ id: `ipam/ip_space/x${i}`, name })),
   ],
 };
@@ -27,105 +28,71 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (route) => json(route, SPACES));
 });
 
-const options = (page: import('@playwright/test').Page, label: string) =>
-  page.getByRole('combobox', { name: label, exact: true }).locator('option');
+type Page = import('@playwright/test').Page;
+const box = (page: Page, label: string) => page.getByRole('combobox', { name: label, exact: true });
+const rows = (page: Page, label: string) => page.getByRole('listbox', { name: label, exact: true }).getByRole('option');
+const count = (page: Page) => page.locator('[data-filter-count]');
+// Picks a row of the open box by typing its whole name and clicking it.
+async function pick(page: Page, label: string, name: string) {
+  await box(page, label).fill(name);
+  await rows(page, label).filter({ hasText: name }).first().click();
+  await expect(box(page, label)).toHaveValue(name);
+}
 
 test('typing narrows the space list, ignoring case, and says how many match', async ({ page }) => {
   await page.goto('/#provision');
-  await expect(options(page, 'IP space')).toHaveCount(10); // placeholder + 9
+  await box(page, 'IP space').click();
+  await expect(rows(page, 'IP space')).toHaveCount(9);
 
-  await page.getByRole('searchbox', { name: 'Search IP space' }).fill('OFFICE');
-  await expect(options(page, 'IP space')).toHaveText(['Pick an IP space (2 of 9 match)', 'Berlin Office', 'Brussels Office']);
+  await box(page, 'IP space').fill('OFFICE');
+  await expect(rows(page, 'IP space')).toHaveText(['Berlin Office', 'Brussels Office']);
+  await expect(count(page)).toHaveText('2 of 9 match');
+  await expect(page.getByRole('status').filter({ hasText: '2 of 9 match' })).toBeAttached();
 
-  await page.getByRole('combobox', { name: 'IP space', exact: true }).selectOption({ label: 'Brussels Office' });
-  await expect(page.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/d');
+  // The block list is asked for by the space's id, so the id is what was picked.
+  const asked = page.waitForRequest((req) => req.url().includes('/api/ipam/blocks'));
+  await rows(page, 'IP space').filter({ hasText: 'Brussels Office' }).click();
+  await expect(box(page, 'IP space')).toHaveValue('Brussels Office');
+  expect(new URL((await asked).url()).searchParams.get('space')).toBe('ipam/ip_space/d');
+  await expect(box(page, 'IP space')).toBeFocused();
 });
 
 test('a chosen space stays chosen when the search no longer matches it', async ({ page }) => {
   await page.goto('/#provision');
-  await page.getByRole('combobox', { name: 'IP space', exact: true }).selectOption({ label: 'jbriante-IP-Space' });
+  await pick(page, 'IP space', 'jbriante-IP-Space');
 
-  await page.getByRole('searchbox', { name: 'Search IP space' }).fill('berlin');
-  await expect(page.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/c');
-  await expect(options(page, 'IP space')).toContainText(['jbriante-IP-Space', 'Berlin Office']);
+  await box(page, 'IP space').fill('berlin');
+  await expect(rows(page, 'IP space')).toHaveText(['Berlin Office']);
+  await page.keyboard.press('Tab');
+  await expect(box(page, 'IP space')).toHaveValue('jbriante-IP-Space');
+  await box(page, 'IP space').click();
+  await expect(rows(page, 'IP space').filter({ hasText: 'jbriante-IP-Space' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a search with no match says so', async ({ page }) => {
   await page.goto('/#provision');
-  await page.getByRole('searchbox', { name: 'Search IP space' }).fill('tokyo');
-  await expect(page.getByText("No IP space matches “tokyo”.", { exact: true })).toBeVisible();
-  await expect(options(page, 'IP space')).toHaveText(['Pick an IP space (0 of 9 match)']);
+  await box(page, 'IP space').fill('tokyo');
+  await expect(count(page)).toHaveText('No IP space matches “tokyo”.');
+  await expect(rows(page, 'IP space')).toHaveCount(0);
 });
 
 test('the Full site and Seed demo space lists search the same way', async ({ page }) => {
   await page.goto('/#provision');
   for (const mode of ['Full site', 'Demo data']) {
     await page.getByRole('button', { name: mode, exact: true }).click();
-    await page.getByRole('searchbox', { name: 'Search IP space (optional)' }).first().fill('amster');
-    await expect(page.getByRole('combobox', { name: 'IP space (optional)', exact: true }).first().locator('option')).toHaveText([
-      "The template's own IP space (1 of 9 match)", 'Amsterdam Lab',
-    ]);
+    const b = box(page, 'IP space (optional)').first();
+    await expect(b).toHaveAttribute('placeholder', "The template's own IP space");
+    await b.fill('amster');
+    await expect(rows(page, 'IP space (optional)')).toHaveText(['Amsterdam Lab']);
+    await expect(count(page)).toHaveText('1 of 9 match');
+    await page.keyboard.press('Escape');
   }
-});
-
-// Typing shows the matches straight away, as buttons under the search box, so
-// nobody has to open the dropdown to see them. The dropdown stays, holding
-// every match, for anyone who prefers it.
-
-const results = (page: import('@playwright/test').Page, label = 'ip space') =>
-  page.getByRole('list', { name: `Matching ${label}` }).getByRole('button');
-
-test('typing shows the matches as buttons, and a click picks one without opening the dropdown', async ({ page }) => {
-  await page.goto('/#provision');
-  const box = page.getByRole('searchbox', { name: 'Search IP space' });
-  await box.fill('office');
-  await expect(results(page)).toHaveText(['Berlin Office', 'Brussels Office']);
-  await expect(page.getByRole('status').filter({ hasText: '2 matches.' })).toBeVisible();
-
-  await results(page).filter({ hasText: 'Brussels Office' }).click();
-  await expect(page.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/d');
-  // The search clears, the list goes, and focus returns to the box.
-  await expect(box).toHaveValue('');
-  await expect(results(page)).toHaveCount(0);
-  await expect(box).toBeFocused();
-});
-
-test('the keyboard reaches the matches: Down into them, Up back out, Enter picks, Escape clears', async ({ page }) => {
-  await page.goto('/#provision');
-  const box = page.getByRole('searchbox', { name: 'Search IP space' });
-  await box.fill('b');
-  await box.press('ArrowDown');
-  await expect(results(page).first()).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(box).toBeFocused();
-
-  await box.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await expect(results(page).nth(1)).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(box).toHaveValue('');
-  await expect(box).toBeFocused();
-
-  // Enter in the box picks the first match.
-  await box.fill('amster');
-  await box.press('Enter');
-  await expect(page.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/a');
-});
-
-test('more than 50 matches: 50 buttons, a line saying how many more, and the dropdown still holds all of them', async ({ page }) => {
-  const many = { spaces: Array.from({ length: 120 }, (_, i) => ({ id: `ipam/ip_space/s${i}`, name: `Site ${i}` })) };
-  await page.route('**/api/ipam/spaces*', (route) => json(route, many));
-  await page.goto('/#provision');
-  await page.getByRole('searchbox', { name: 'Search IP space' }).fill('site');
-  await expect(results(page)).toHaveCount(50);
-  await expect(page.getByRole('status').filter({ hasText: 'Showing 50 of 120 matches.' })).toBeVisible();
-  await expect(options(page, 'IP space')).toHaveCount(121); // placeholder + all 120
 });
 
 test('on a wide screen the caption sits beside its field; on a phone it sits above', async ({ page }) => {
   const geometry = async () => {
     const cap = await page.locator('[data-panel-id="provision-subnet-request"] [data-field]').first().locator(':scope > span').first().boundingBox();
-    const ctl = await page.getByRole('searchbox', { name: 'Search IP space' }).boundingBox();
+    const ctl = await box(page, 'IP space').boundingBox();
     return { cap: cap!, ctl: ctl! };
   };
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -166,23 +133,28 @@ test('a block search belongs to its space: changing the space clears it, and no 
     return json(route, { blocks });
   });
   await page.goto('/#provision');
-  const space = page.getByRole('combobox', { name: 'IP space', exact: true });
-  const blockBox = page.getByRole('searchbox', { name: 'Search Address block' });
-  await space.selectOption({ label: 'Amsterdam Lab' });
-  await blockBox.fill('block');
-  await expect(results(page, 'address block')).toHaveText(['Amsterdam Block']);
+  const blocks = box(page, 'Address block');
+  await pick(page, 'IP space', 'Amsterdam Lab');
+  await blocks.fill('block');
+  await expect(rows(page, 'Address block')).toHaveText(['Amsterdam Block']);
   // A label with no acronym reads in sentence case.
-  await blockBox.fill('zzz');
-  await expect(page.getByText('No address block matches “zzz”.', { exact: true })).toBeVisible();
-  await blockBox.fill('block');
+  await blocks.fill('zzz');
+  await expect(count(page)).toHaveText('No address block matches “zzz”.');
+  await blocks.fill('block');
 
-  await space.selectOption({ label: 'Berlin Office' });
-  await expect(blockBox).toHaveValue('');
-  await expect(results(page, 'address block')).toHaveCount(0);
+  await pick(page, 'IP space', 'Berlin Office');
+  await expect(blocks).toHaveValue('');
+  await expect(rows(page, 'Address block')).toHaveCount(0);
+  await blocks.click();
+  await expect(rows(page, 'Address block').first()).toHaveText('Berlin Block');
+  await expect(rows(page, 'Address block').filter({ hasText: 'Amsterdam' })).toHaveCount(0);
 
-  await space.selectOption({ label: 'Pick an IP space' });
-  await expect(page.getByRole('combobox', { name: 'Address block', exact: true })).toBeDisabled();
-  await expect(results(page, 'address block')).toHaveCount(0);
+  // The first row takes the space back out.
+  await box(page, 'IP space').click();
+  await rows(page, 'IP space').filter({ hasText: 'Pick an IP space' }).click();
+  await expect(box(page, 'IP space')).toHaveValue('');
+  await expect(box(page, 'Address block')).toBeDisabled();
+  await expect(rows(page, 'Address block')).toHaveCount(0);
 });
 
 test('a form panel resized narrower stacks its rows instead of spilling out', async ({ page }) => {
@@ -191,10 +163,10 @@ test('a form panel resized narrower stacks its rows instead of spilling out', as
   const form = page.locator('[data-panel-id="provision-subnet-request"] [data-form-cols]');
   await form.evaluate((el) => { (el as HTMLElement).style.width = '420px'; });
   const cap = await page.locator('[data-panel-id="provision-subnet-request"] [data-field]').first().locator(':scope > span').first().boundingBox();
-  const ctl = await page.getByRole('searchbox', { name: 'Search IP space' }).boundingBox();
-  const box = await form.boundingBox();
+  const ctl = await box(page, 'IP space').boundingBox();
+  const edge = await form.boundingBox();
   expect(ctl!.y).toBeGreaterThan(cap!.y + cap!.height - 1);
-  expect(ctl!.x + ctl!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  expect(ctl!.x + ctl!.width).toBeLessThanOrEqual(edge!.x + edge!.width + 1);
 });
 
 test('when the new space\'s blocks fail to load, the old space\'s blocks cannot be picked', async ({ page }) => {
@@ -205,15 +177,13 @@ test('when the new space\'s blocks fail to load, the old space\'s blocks cannot 
       : route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"upstream"}' });
   });
   await page.goto('/#provision');
-  const space = page.getByRole('combobox', { name: 'IP space', exact: true });
-  await space.selectOption({ label: 'Amsterdam Lab' });
+  await pick(page, 'IP space', 'Amsterdam Lab');
   await expect(page.getByRole('combobox', { name: 'Address block', exact: true })).toBeEnabled();
 
-  await space.selectOption({ label: 'Berlin Office' });
+  await pick(page, 'IP space', 'Berlin Office');
   await expect(page.getByText('Could not load address blocks. upstream.')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Address block', exact: true })).toBeDisabled();
-  // Nothing loaded for this space, so the list is too short for a search box.
-  await expect(page.getByRole('searchbox', { name: 'Search Address block' })).toHaveCount(0);
+  await expect(box(page, 'Address block').locator('option', { hasText: 'Amsterdam Block' })).toHaveCount(0);
 });
 
 test('a late answer for the previous space never fills the new space\'s block picker', async ({ page }) => {
@@ -227,10 +197,9 @@ test('a late answer for the previous space never fills the new space\'s block pi
     return json(route, { blocks: [{ id: isA ? 'ipam/address_block/a1' : 'ipam/address_block/b1', name: isA ? 'Amsterdam Block' : 'Berlin Block' }] });
   });
   await page.goto('/#provision');
-  const space = page.getByRole('combobox', { name: 'IP space', exact: true });
   const block = page.getByRole('combobox', { name: 'Address block', exact: true });
-  await space.selectOption({ label: 'Amsterdam Lab' });
-  await space.selectOption({ label: 'Berlin Office' });
+  await pick(page, 'IP space', 'Amsterdam Lab');
+  await pick(page, 'IP space', 'Berlin Office');
 
   // Past A's answer, before B's.
   await page.waitForTimeout(2200);
@@ -258,11 +227,10 @@ test('switching A, B, then back to A: the first A request answering late does no
     return json(route, { blocks: [{ id: first ? 'ipam/address_block/old' : 'ipam/address_block/a1', name: first ? 'Old Amsterdam Block' : 'Amsterdam Block' }] });
   });
   await page.goto('/#provision');
-  const space = page.getByRole('combobox', { name: 'IP space', exact: true });
   const block = page.getByRole('combobox', { name: 'Address block', exact: true });
-  await space.selectOption({ label: 'Amsterdam Lab' });
-  await space.selectOption({ label: 'Berlin Office' });
-  await space.selectOption({ label: 'Amsterdam Lab' });
+  await pick(page, 'IP space', 'Amsterdam Lab');
+  await pick(page, 'IP space', 'Berlin Office');
+  await pick(page, 'IP space', 'Amsterdam Lab');
 
   await expect(block.locator('option', { hasText: /^Amsterdam Block$/ })).toHaveCount(1, { timeout: 2000 });
   // Past the first A request's late answer.
@@ -280,6 +248,6 @@ test('before a space is picked, the Block list asks for one instead of claiming 
   await expect(block.locator('option').first()).toHaveText('Pick an IP space first');
   await expect(page.getByText('Loading address blocks…')).toHaveCount(0);
 
-  await page.getByRole('combobox', { name: 'IP space', exact: true }).selectOption({ label: 'Amsterdam Lab' });
+  await pick(page, 'IP space', 'Amsterdam Lab');
   await expect(block.locator('option').first()).not.toHaveText('Pick an IP space first');
 });

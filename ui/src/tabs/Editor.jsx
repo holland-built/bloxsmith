@@ -109,14 +109,15 @@ function PickField({ f, value, onChange, api, options, error, disabled, title, o
   const opts = value && !options.some((o) => o.value === value) ? [...options, { value, label: value }] : options
   // An empty required pick is marked on the list itself, as a typed box is:
   // aria-invalid (which also draws the red outline) and a link to the reason.
-  // FilterSelect takes no such props, so they are set on its list here.
+  // FilterSelect takes no such props, so they are set on its control here, again
+  // when the list's length changes, since a longer list is a different control.
   const ref = useRef(null)
   useEffect(() => {
-    const sel = ref.current?.querySelector('select')
+    const sel = ref.current?.querySelector('select, [role="combobox"]')
     if (!sel) return
     if (error) { sel.setAttribute('aria-invalid', 'true'); sel.setAttribute('aria-describedby', eid) }
     else { sel.removeAttribute('aria-invalid'); sel.removeAttribute('aria-describedby') }
-  }, [error, eid])
+  }, [error, eid, opts.length])
   return (
     <div ref={ref} data-field="" data-field-key={f.key} role="group" aria-labelledby={lid} title={title}
       className="text-note text-muted flex flex-col gap-1">
