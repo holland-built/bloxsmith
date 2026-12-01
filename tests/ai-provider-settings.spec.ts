@@ -177,6 +177,36 @@ test('the other provider buttons leave the effort as it was', async ({ page }) =
   await expect(sheet.getByLabel('Effort')).toHaveValue('high');
 });
 
+// Leaving OpenAI's preset puts back the effort from before it. None is there
+// for OpenAI's model only; Groq refuses it for openai/gpt-oss-20b.
+for (const { name, saved, pick, want, twice } of [
+  { name: 'OpenAI then Groq', saved: { base_url: '', model: '', effort: '' }, want: '' },
+  { name: 'saved High, OpenAI then Groq', saved: { base_url: '', model: '', effort: 'high' }, want: 'high' },
+  { name: 'saved High, OpenAI twice then Groq', saved: { base_url: '', model: '', effort: 'high' }, want: 'high', twice: true },
+  { name: 'OpenAI, the user picks Low, then Groq', saved: { base_url: '', model: '', effort: 'high' }, pick: 'low', want: 'low' },
+  { name: 'OpenAI, the user picks None themselves, then Groq', saved: { base_url: '', model: '', effort: 'high' }, pick: 'none', want: 'none' },
+  { name: 'OpenAI saved earlier, then Groq', saved: { base_url: OPENAI, model: 'gpt-6-luna', effort: 'none' }, want: '' },
+] as { name: string; saved: Record<string, string>; pick?: string; want: string; twice?: boolean }[]) {
+  test(`effort after ${name}`, async ({ page }) => {
+    let sent: any = null;
+    await page.route('**/api/vault/llm', async (route) => { sent = route.request().postDataJSON(); return json(route, { ok: true }); });
+    const sheet = await openProvider(page, { ...saved, hasKey: true });
+    if (saved.base_url !== OPENAI) await sheet.getByRole('button', { name: 'OpenAI', exact: true }).click();
+    if (twice) await sheet.getByRole('button', { name: 'OpenAI', exact: true }).click();
+    await expect(sheet.getByLabel('Effort')).toHaveValue('none');
+    if (pick) {
+      // Choosing the value already shown fires no change, so go by way of another.
+      await sheet.getByLabel('Effort').selectOption('medium');
+      await sheet.getByLabel('Effort').selectOption(pick);
+    }
+    await sheet.getByRole('button', { name: 'Groq (free, default)' }).click();
+    await expect(sheet.getByLabel('Effort')).toHaveValue(want);
+    await sheet.getByLabel('Model', { exact: true }).fill('openai/gpt-oss-20b');
+    await sheet.getByRole('button', { name: 'Save AI provider' }).click();
+    await expect.poll(() => sent?.effort).toBe(want);
+  });
+}
+
 for (const model of ['gpt-4o-mini', 'gpt-4o-mini-2024-07-18']) {
   test(`a saved ${model} says when it stops working, until a new model is saved`, async ({ page }) => {
     await page.route('**/api/vault/llm', (route) => json(route, { ok: true }));
