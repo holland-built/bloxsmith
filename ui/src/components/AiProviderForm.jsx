@@ -45,9 +45,11 @@ const EFFORTS = [
 const isClaude = (base) => /(^|\.)anthropic\.com/i.test(hostOf(base))
 
 export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) {
+  // before: the effort to put back when a preset that set its own is left; null
+  // once the person picks one themselves.
   // Address and model are settings, shown as stored; the key is a secret,
   // never returned by the server and never prefilled.
-  const [ai, setAi] = useState({ base: '', model: '', effort: '', key: '', busy: false, msg: '', err: '', loaded: false })
+  const [ai, setAi] = useState({ base: '', model: '', effort: '', before: null, key: '', busy: false, msg: '', err: '', loaded: false })
   // The provider's own model names, filled by "Find models". With the key box
   // empty the server uses the saved key, and only at the saved address.
   const [models, setModels] = useState([])
@@ -60,8 +62,11 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
     if (!llm) return
     setHasKey(!!llm.hasKey)
     noteSaved(llm.base_url || '', llm.model || '')
-    setAi((a) => (a.loaded ? a : { ...a, base: llm.base_url || '', model: llm.model || '', effort: llm.effort || '', loaded: true }))
-  }, [llm])
+    // Saved as a preset left it: that effort was the preset's, so leaving goes
+    // back to Default.
+    const preset = presets(inContainer).find((p) => p.effort && p.base === llm.base_url && p.model === llm.model && p.effort === llm.effort)
+    setAi((a) => (a.loaded ? a : { ...a, base: llm.base_url || '', model: llm.model || '', effort: llm.effort || '', before: preset ? '' : null, loaded: true }))
+  }, [llm, inContainer])
 
   // With the key box empty, Test and Save use the saved key, and the server
   // keeps it at its own address: a different provider needs its own key
@@ -107,7 +112,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
       <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Pick a provider">
         {presets(inContainer).map((p) => (
           <button key={p.label} type="button" className={miniBtn}
-            onClick={() => { setModels([]); setAi((a) => ({ ...a, base: p.base, model: p.model, effort: p.effort ?? a.effort, msg: '', err: '' })) }}>{p.label}</button>
+            onClick={() => { setModels([]); setAi((a) => ({ ...a, base: p.base, model: p.model, effort: p.effort ?? a.before ?? a.effort, before: p.effort ? a.before ?? a.effort : null, msg: '', err: '' })) }}>{p.label}</button>
         ))}
       </div>
       {stopping && <p className="m-0 mb-2 text-note text-warn">{stopping} stops working on January 14, 2027. Press OpenAI, then Save.</p>}
@@ -130,7 +135,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
         onChange={(e) => setAi((a) => ({ ...a, model: e.target.value, msg: '', err: '' }))} />
       <label htmlFor={`${idPrefix}-effort`} className="block text-note text-dim mt-2 mb-1">Effort</label>
       <select id={`${idPrefix}-effort`} className={inCls} value={ai.effort}
-        onChange={(e) => setAi((a) => ({ ...a, effort: e.target.value, msg: '', err: '' }))}>
+        onChange={(e) => setAi((a) => ({ ...a, effort: e.target.value, before: null, msg: '', err: '' }))}>
         {EFFORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
       </select>
       <div className="text-note text-dim mt-1">How long the model thinks before answering. Higher is slower and uses more of the daily allowance. Not every model takes every level, so Test before saving. Claude ignores it.</div>
