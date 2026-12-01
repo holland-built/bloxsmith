@@ -423,6 +423,8 @@ Other tabs can open Editor with the form filled in, using a link such as `#edito
 1. Pick a **template**. You can choose a different **IP space** from the one the template uses.
 2. Press **Compare**.
 
+Changing the template or the IP space clears the last result.
+
 The result is either `✓ Matches the template` or a count of differences, grouped by kind, worst first. Each difference is marked:
 
 - **missing**: the template has it and Infoblox doesn't.
