@@ -24,6 +24,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	fernet "github.com/fernet/fernet-go"
 	"golang.org/x/crypto/scrypt"
@@ -116,10 +117,13 @@ type Vault struct {
 	// transition's. It is taken before mu and released after rotateAuth has run,
 	// and it is the only lock in this package held across the callback.
 	//
-	// Nothing the callback reaches can take it, so it adds no cycle to the lock
-	// graph — which is the whole point of it being a second lock rather than a
-	// wider scope for mu. Outside this package only WhileSettled takes it.
+	// Nothing outside this file takes it, and the callback cannot reach it, so it
+	// adds no edge to the lock graph — which is the whole point of it being a
+	// second lock rather than a wider scope for mu.
 	switchMu sync.Mutex
+	// switches counts the starts and ends of tenant transitions, so it is odd
+	// while one is under way. See Switches.
+	switches atomic.Uint64
 	mu       sync.Mutex
 	path     string
 	BaseURL  string // Infoblox base URL for portal name/key lookups (INFOBLOX_URL)

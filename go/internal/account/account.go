@@ -226,7 +226,7 @@ func (m *Manager) SwitchAccount(accountID string) (map[string]any, error) {
 		// tenant the operator just left — and clearing it afterwards is too late,
 		// because a request can pin it in between. Not retried with a fresh
 		// epoch either: the credential is wrong, not merely late.
-		if !m.auth.SetOverrideAt("Bearer "+jwt, epoch) {
+		if !m.auth.SetOverrideAt("Bearer "+jwt, accountID, epoch) {
 			return map[string]any{
 				"ok":    false,
 				"error": "the active tenant changed during the account switch; nothing was applied — switch again",
@@ -290,15 +290,6 @@ func (m *Manager) ResetActive() {
 	// Authoritative clear: mutually exclusive with SwitchAccount's own
 	// SetOverride, which is what the caller's early clear cannot be.
 	m.auth.SetOverride("")
-}
-
-// WhileSettled runs fn with no account switch in progress and none able to
-// start: active and the auth override read inside it belong together. fn must
-// not call back into m, which would wait for itself.
-func (m *Manager) WhileSettled(fn func(active string)) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	fn(m.active)
 }
 
 // Active returns the currently active account id (lock-guarded).

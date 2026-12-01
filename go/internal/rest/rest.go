@@ -158,9 +158,12 @@ func newTransport() http.RoundTripper {
 // (plans/README.md session-2) without changing behavior.
 type Auth struct {
 	mu       sync.RWMutex
-	override string        // portal account-switch key; consulted FIRST when set
-	fallback string        // API_KEY from the environment (server.py:41)
-	active   func() string // active tenant key, e.g. vault.ActiveKey
+	override string // portal account-switch key; consulted FIRST when set
+	// overrideAccount is the account override belongs to, set in the same write
+	// so the two can be read together. "" when the writer did not say.
+	overrideAccount string
+	fallback        string        // API_KEY from the environment (server.py:41)
+	active          func() string // active tenant key, e.g. vault.ActiveKey
 	// overrideEpoch fences a stale account-switch JWT against a tenant
 	// transition that happened while the switch was in flight. See
 	// OverrideEpoch / InvalidateOverride / SetOverrideAt below.
@@ -190,14 +193,15 @@ func NewAuth(fallback string, active func() string) *Auth {
 // The three fields are copied, not read live, so the resolved answer is built
 // from one coherent observation rather than three reads racing a writer.
 func (a *Auth) Value() string {
-	v, _ := a.resolve()
+	v, _, _ := a.resolve()
 	return v
 }
 
-// resolve is Value, plus whether that value is a portal account switch's.
-func (a *Auth) resolve() (string, bool) {
+// resolve is Value, plus whether that value is a portal account switch's and
+// which account it is for.
+func (a *Auth) resolve() (value, account string, switched bool) {
 	a.mu.RLock()
-	override, active, fallback := a.override, a.active, a.fallback
+	override, account, active, fallback := a.override, a.overrideAccount, a.active, a.fallback
 	a.mu.RUnlock()
 	// A portal account switch takes precedence over everything: in vault mode
 	// active() is non-empty, so without this the switched-in JWT would be
@@ -205,14 +209,14 @@ func (a *Auth) resolve() (string, bool) {
 	// leak). The override is set by account.SwitchAccount and cleared when
 	// switching back to the home account.
 	if override != "" {
-		return override, true
+		return override, account, true
 	}
 	if active != nil {
 		if k := active(); k != "" {
-			return k, false
+			return k, "", false
 		}
 	}
-	return fallback, false
+	return fallback, "", false
 }
 
 // IdentityValue resolves the credential that identifies the PERSON, not the
@@ -274,7 +278,7 @@ func (a *Auth) OverrideActive() bool {
 func (a *Auth) SetOverride(k string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.override = k
+	a.override, a.overrideAccount = k, ""
 }
 
 // THE OVERRIDE EPOCH, and why clearing the override is not enough on its own.
@@ -310,21 +314,21 @@ func (a *Auth) OverrideEpoch() uint64 {
 func (a *Auth) InvalidateOverride() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.override = ""
+	a.override, a.overrideAccount = "", ""
 	a.overrideEpoch++
 }
 
-// SetOverrideAt publishes k only if no tenant transition has happened since the
+// SetOverrideAt publishes k, the credential for account, only if no tenant transition has happened since the
 // caller read epoch. It reports whether the value was published; false means the
 // credential is stale by construction and must be discarded, not retried with a
 // fresh epoch — the account it was minted for belongs to the previous tenant.
-func (a *Auth) SetOverrideAt(k string, epoch uint64) bool {
+func (a *Auth) SetOverrideAt(k, account string, epoch uint64) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.overrideEpoch != epoch {
 		return false
 	}
-	a.override = k
+	a.override, a.overrideAccount = k, account
 	return true
 }
 
@@ -383,12 +387,11 @@ func (c *Client) Pin() *Client {
 }
 
 // PinSwitched is Pin, plus whether the credential it froze is a portal account
-// switch's, from one look at the slot.
-func (c *Client) PinSwitched() (*Client, bool) {
+// switch's and for which account, from one look at the slot.
+func (c *Client) PinSwitched() (pin *Client, account string, switched bool) {
 	cp := *c
-	var switched bool
-	cp.pinned, switched = c.auth.resolve()
-	return &cp, switched
+	cp.pinned, account, switched = c.auth.resolve()
+	return &cp, account, switched
 }
 
 // Pinned reports whether this Client is request-scoped.
