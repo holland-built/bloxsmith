@@ -94,6 +94,8 @@ type outcome struct{ failed, retry bool }
 var (
 	answered = outcome{}
 	askAgain = outcome{failed: true, retry: true}
+	// A daily limit is used up, so asking again cannot work yet.
+	notToday = outcome{failed: true}
 )
 
 const maxToolChars = 3000 // _MAX_TOOL_CHARS (server.py:3938)
@@ -326,7 +328,12 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			if best.text != "" {
 				return best.json(), answered
 			}
-			return providerErrJSON(providerFailure(err)), askAgain
+			how := askAgain
+			var pe *providerError
+			if errors.As(err, &pe) && pe.Status == http.StatusTooManyRequests && strings.HasPrefix(limitKind(pe.Body), "daily") {
+				how = notToday
+			}
+			return providerErrJSON(providerFailure(err)), how
 		}
 		spentTokens += resp.Usage.TotalTokens
 		if len(resp.Choices) == 0 {
@@ -474,19 +481,7 @@ const ranOutJSON = `{"answer": "I looked things up but couldn't put an answer to
 // details could not be read, because a fabricated "try again in 5 minutes" is
 // worse than no figure at all.
 func rateLimitDetail(msg string) string {
-	// Groq's phrasing: "...on tokens per day (TPD): Limit 100000, Used 98902,
-	// Requested 1779. Please try again in 9m48.384s."
-	kind := ""
-	switch {
-	case isDailyTokenLimit(msg):
-		kind = "daily token"
-	case strings.Contains(msg, "tokens per minute"), strings.Contains(msg, "(TPM)"):
-		kind = "per-minute token"
-	case strings.Contains(msg, "requests per day"), strings.Contains(msg, "(RPD)"):
-		kind = "daily request"
-	case strings.Contains(msg, "requests per minute"), strings.Contains(msg, "(RPM)"):
-		kind = "per-minute request"
-	}
+	kind := limitKind(msg)
 
 	wait := ""
 	if m := retryAfterRe.FindStringSubmatch(msg); len(m) == 2 {
@@ -523,6 +518,23 @@ func rateLimitDetail(msg string) string {
 		return "the AI provider rate-limited this request. Which limit was hit, and for how long, " +
 			"could not be read from its reply — as much of its reply as could be read is in the server log."
 	}
+}
+
+// limitKind names the limit a 429 body says was hit, or "" when it does not say.
+// Groq's phrasing: "...on tokens per day (TPD): Limit 100000, Used 98902,
+// Requested 1779. Please try again in 9m48.384s."
+func limitKind(msg string) string {
+	switch {
+	case isDailyTokenLimit(msg):
+		return "daily token"
+	case strings.Contains(msg, "tokens per minute"), strings.Contains(msg, "(TPM)"):
+		return "per-minute token"
+	case strings.Contains(msg, "requests per day"), strings.Contains(msg, "(RPD)"):
+		return "daily request"
+	case strings.Contains(msg, "requests per minute"), strings.Contains(msg, "(RPM)"):
+		return "per-minute request"
+	}
+	return ""
 }
 
 // commas writes 250000 as 250,000.

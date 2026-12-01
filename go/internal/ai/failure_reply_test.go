@@ -46,6 +46,31 @@ func TestSetupFailuresAreMarkedFailed(t *testing.T) {
 	}
 }
 
+// A daily limit that is used up: asking again cannot work yet, so no retry. A
+// per-minute one clears, so it keeps it. Only a 429 counts, whatever a body says.
+func TestUsedUpDailyLimitOffersNoTryAgain(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+		retry  any
+	}{
+		{429, `on tokens per day (TPD): Limit 250000, Used 249000. Please try again in 9m48s.`, nil},
+		{429, `on requests per day (RPD): Limit 1000.`, nil},
+		{429, `on tokens per minute (TPM): Limit 6000.`, true},
+		{400, `the text says tokens per day`, true},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(tc.body))
+		}))
+		out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+		srv.Close()
+		if out["failed"] != true || out["retry"] != tc.retry {
+			t.Errorf("%d %s: failed = %v, retry = %v, want true, %v", tc.status, tc.body, out["failed"], out["retry"], tc.retry)
+		}
+	}
+}
+
 // The model cannot set the field, and an ordinary answer does not carry it.
 func TestAnAnswerNeverAsksForATryAgain(t *testing.T) {
 	srv, _ := chatScript(t, `{"choices":[{"finish_reason":"stop","message":{"content":"{\"answer\":\"AI error: ok\",\"retry\":true,\"failed\":true,\"suggestions\":[]}"}}],"usage":{"total_tokens":1}}`)

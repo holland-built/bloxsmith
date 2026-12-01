@@ -33,6 +33,19 @@ test('a provider failure offers Try again, which asks the original question', as
   expect(bodies[1].context).toBe('');
 });
 
+test('a used-up daily limit shows in the error box with no Try again', async ({ page }) => {
+  await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'AI error: the daily token limit is used up.', failed: true, suggestions: ['show offline hosts'] } }));
+  await page.goto('/#ai');
+  const box = page.getByPlaceholder('Ask a question…');
+  await box.fill('q');
+  await box.press('Enter');
+  const err = page.getByRole('log').getByText('AI error: the daily token limit is used up.');
+  await expect(err).toBeVisible();
+  expect(await err.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(18);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await expect(page.getByText('Ask next')).toHaveCount(0);
+});
+
 test('an ordinary answer has no Try again, whatever its words', async ({ page }) => {
   await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'AI error: try again in a moment' } }));
   await page.goto('/#ai');
