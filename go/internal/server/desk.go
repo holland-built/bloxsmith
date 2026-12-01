@@ -55,7 +55,7 @@ func (d *Deps) deskRuns(w http.ResponseWriter, r *http.Request) {
 	demos, older := d.deskDemoRuns(rs)
 	// tenant lets a page offer Delete only on what was made on the tenant in
 	// use now; a list id from another tenant could name a different list here.
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	d.json(w, r, 200, map[string]any{"runs": rs, "demo": demos, "older_demos": older, "tenant": tenant})
 }
 
@@ -186,7 +186,7 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 		return
 	}
 	title := job.title(in)
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	run := runs.Run{ID: runs.NewID(time.Now()), Job: jobID, Title: title, Space: inStr(in, "space"), Tenant: tenant,
 		Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Building, Objects: []runs.Object{}}
 	if err := l.Add(run); err != nil {
@@ -365,8 +365,8 @@ var removeKinds = map[string]string{"dns_record": "dns/record", "address": "ipam
 // by this request, or "" when it was made on the account in use now. On any
 // other account the object is not there, and a 404 would wrongly mark it gone.
 // elsewhere says where to remove it when no account was recorded.
-func (d *Deps) accountRefusal(recorded, elsewhere string) string {
-	now, unknown := d.writeIdentity()
+func (d *Deps) accountRefusal(r *http.Request, recorded, elsewhere string) string {
+	now, unknown := d.requestIdentity(r)
 	switch {
 	case unknown != "":
 		return "Bloxsmith cannot tell which Infoblox account this is, so nothing was removed: " + unknown
@@ -408,7 +408,7 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	if ch := anyStr(b["demo_change"]); ch != "" {
-		if why := d.demoAccountRefusal(ch); why != "" {
+		if why := d.demoAccountRefusal(r, ch); why != "" {
 			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 			return
 		}
@@ -421,7 +421,7 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "run not found"})
 		return
 	}
-	if why := d.accountRefusal(run.Tenant, d.removeElsewhere(run)); why != "" {
+	if why := d.accountRefusal(r, run.Tenant, d.removeElsewhere(run)); why != "" {
 		d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 		return
 	}

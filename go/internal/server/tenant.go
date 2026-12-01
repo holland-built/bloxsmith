@@ -40,7 +40,54 @@ import (
 
 type ctxKey int
 
-const pinnedRestKey ctxKey = iota
+const (
+	pinnedRestKey ctxKey = iota
+	pinnedIDKey
+)
+
+// pinnedID is the account a pinned credential belongs to.
+type pinnedID struct{ id, unknown string }
+
+// accountSwitching is why a pinned credential's account could not be told.
+const accountSwitching = "the Infoblox account was being switched when this request arrived"
+
+// pinTenant pins the credential together with the account it belongs to. The
+// credential carries no id, so the id is read on both sides of it and the pair
+// is kept only when nothing moved in between; a switch landing exactly then is
+// tried again, and after that the account is unknown, never guessed.
+func (d *Deps) pinTenant() (*rest.Client, pinnedID) {
+	var c *rest.Client
+	for range 3 {
+		id, unknown := d.writeIdentity()
+		c = d.Rest.Pin()
+		if !c.Pinned() {
+			// No key to pin, so a call would use whichever key arrives next.
+			return c, pinnedID{"", "no Infoblox API key was active when this request arrived"}
+		}
+		again, unknownAgain := d.writeIdentity()
+		if id == again && unknown == unknownAgain && c.TenantTag() == d.Rest.TenantTag() {
+			return c, pinnedID{id, unknown}
+		}
+	}
+	return c, pinnedID{"", accountSwitching}
+}
+
+// requestIdentity is writeIdentity for one request: the account its own calls
+// go to. Every check or record of an account made while serving a request uses
+// this, because the account in use can change after the request was pinned.
+func (d *Deps) requestIdentity(r *http.Request) (id string, unknown string) {
+	if p, ok := r.Context().Value(pinnedIDKey).(pinnedID); ok {
+		return p.id, p.unknown
+	}
+	// A read, or a handler called with no pin: the account in use now, if that
+	// is still the one this request is pinned to.
+	pin := pinFrom(r)
+	id, unknown = d.writeIdentity()
+	if pin != nil && pin.TenantTag() != d.Rest.TenantTag() {
+		return "", accountSwitching
+	}
+	return id, unknown
+}
 
 // withPinnedTenant resolves the outbound credential once and puts the resulting
 // request-scoped rest.Client on the context. It runs before routing, so every
@@ -52,7 +99,15 @@ func (d *Deps) withPinnedTenant(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ctx := context.WithValue(r.Context(), pinnedRestKey, d.Rest.Pin())
+		// Only a request that can change the tenant resolves its account here:
+		// that can wait for a switch in progress, and a page read must not.
+		if !requestChangesTenant(r.Method, r.URL.Path) {
+			ctx := context.WithValue(r.Context(), pinnedRestKey, d.Rest.Pin())
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+		c, id := d.pinTenant()
+		ctx := context.WithValue(context.WithValue(r.Context(), pinnedRestKey, c), pinnedIDKey, id)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -109,7 +164,7 @@ func (d *Deps) prov(r *http.Request) *provision.Engine {
 	if c := pinFrom(r); c != nil {
 		e = e.With(c)
 	}
-	return e.WithExport(d.exportWriter())
+	return e.WithExport(d.exportWriter(r))
 }
 
 // exportDirName is the subdirectory of StateDir that holds teardown exports. A
@@ -126,7 +181,7 @@ const exportDirName = "teardown-exports"
 // REFUSE (provision/export.go) rather than run unrecorded. That is the intended
 // behaviour for a misconfigured install, not a gap: the alternative is deleting a
 // live tenant's zones with no record because a path was empty.
-func (d *Deps) exportWriter() *provision.ExportWriter {
+func (d *Deps) exportWriter(r *http.Request) *provision.ExportWriter {
 	dir := ""
 	if strings.TrimSpace(d.StateDir) != "" {
 		dir = filepath.Join(d.StateDir, exportDirName)
@@ -135,7 +190,7 @@ func (d *Deps) exportWriter() *provision.ExportWriter {
 	// The SAME identity the write lock checked, resolved the same way. An export
 	// that named a different tenant than the one approved would be worse than
 	// none: it would send a rebuild at the wrong tenant.
-	id, unknown := d.writeIdentity()
+	id, unknown := d.requestIdentity(r)
 	label := ""
 	if unknown != "" {
 		// Cannot happen through a gated route — the lock refuses "unknown" before

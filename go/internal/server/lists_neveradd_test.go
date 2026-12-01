@@ -59,7 +59,7 @@ func TestListsNeverAdd_RefusesWhatIsNotADomain(t *testing.T) {
 	if code, _ := neverAddPost(t, d, "google.com", "not a site"); code != 400 {
 		t.Fatalf("code %d, want 400", code)
 	}
-	if never, _ := d.neverAdd(); len(never) != 0 {
+	if never, _ := d.neverAdd(httptest.NewRequest("GET", "/", nil)); len(never) != 0 {
 		t.Fatalf("a refused save must not change the list: %v", never)
 	}
 }
