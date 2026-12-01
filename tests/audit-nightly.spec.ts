@@ -124,7 +124,8 @@ for (const w of [390, 320]) {
       expect(a).toEqual(await parts(plain));
       for (const open of [false, true]) {
         await expect(line(page, 2)).toHaveAttribute('aria-expanded', String(open));
-        const box = (await line(page, 2).boundingBox())!;
+        // Layout size: a press shrinks a button to 0.96 for a moment (index.css).
+        const box = await line(page, 2).evaluate((el) => ({ width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight }));
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
