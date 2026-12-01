@@ -777,6 +777,15 @@ func chatURL(base string) string {
 	return strings.TrimRight(base, "/") + "/openai/v1/chat/completions"
 }
 
+// tokenField is the name the answer budget goes by. OpenAI's newer models
+// refuse max_tokens; other providers know only that one.
+func tokenField(chat string) string {
+	if u, err := url.Parse(chat); err == nil && strings.EqualFold(u.Hostname(), "api.openai.com") {
+		return "max_completion_tokens"
+	}
+	return "max_tokens"
+}
+
 // chatResp is the subset of the chat-completions response the loop reads.
 type chatResp struct {
 	Choices []struct {
@@ -813,9 +822,9 @@ func (s *Service) chat(ctx context.Context, key, base, model string, messages []
 // only answer, which is what runLoop's last call needs.
 func (s *Service) chatWith(ctx context.Context, key, base, model string, messages []any, maxTokens int, tools bool) (*chatResp, error) {
 	reqBody := map[string]any{
-		"model":      model,
-		"max_tokens": maxTokens,
-		"messages":   messages,
+		"model":                   model,
+		tokenField(chatURL(base)): maxTokens,
+		"messages":                messages,
 	}
 	if tools {
 		reqBody["tools"] = aiTools

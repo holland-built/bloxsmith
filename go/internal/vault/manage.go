@@ -815,10 +815,16 @@ func (v *Vault) LLMTestEffort(key string, baseURL, model *string, effort, defaul
 	}
 	v.mu.Unlock()
 	body := map[string]any{
-		"model":      mdl,
-		"max_tokens": 4,
-		"messages":   []map[string]string{{"role": "user", "content": "ping"}},
+		"model":    mdl,
+		"messages": []map[string]string{{"role": "user", "content": "ping"}},
 	}
+	// The same field Ask sends (ai.tokenField): OpenAI's newer models refuse
+	// max_tokens, and other providers know only that one.
+	tokens := "max_tokens"
+	if strings.EqualFold(llmHost(base), "api.openai.com") {
+		tokens = "max_completion_tokens"
+	}
+	body[tokens] = 4
 	if effort != "" {
 		body["reasoning_effort"] = effort
 	}
