@@ -292,6 +292,15 @@ func (m *Manager) ResetActive() {
 	m.auth.SetOverride("")
 }
 
+// WhileSettled runs fn with no account switch in progress and none able to
+// start: active and the auth override read inside it belong together. fn must
+// not call back into m, which would wait for itself.
+func (m *Manager) WhileSettled(fn func(active string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	fn(m.active)
+}
+
 // Active returns the currently active account id (lock-guarded).
 func (m *Manager) Active() string {
 	m.mu.Lock()

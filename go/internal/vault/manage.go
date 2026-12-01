@@ -406,6 +406,15 @@ func (v *Vault) updateTenantLocked(tid, key string, label *string, portalLabel s
 	return map[string]any{"ok": true, "id": tid, "label": v.tenants[idx].Label}, activeKeyChanged
 }
 
+// WhileSettled runs fn with no tenant transition in progress and none able to
+// start, so the active tenant's id and key read inside it belong together. fn
+// must not call anything that switches tenant, which would wait for itself.
+func (v *Vault) WhileSettled(fn func()) {
+	v.switchMu.Lock()
+	defer v.switchMu.Unlock()
+	fn()
+}
+
 // SetActive is vault_set_active (server.py:2933).
 // SetActive takes switchMu for the whole transition, then does the mutation
 // under mu and runs rotateAuth with mu RELEASED. rotateAuth's comment carries
