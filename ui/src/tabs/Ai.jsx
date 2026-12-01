@@ -53,6 +53,11 @@ function Message({ item, onRetry, onAsk }) {
   return (
     <div className="max-w-[560px] mx-auto w-full text-field-txt text-copy leading-relaxed">
       <AnswerText text={item.text} />
+      {madeVisibilityFile(item.trace) && (
+        <p className="mt-2.5 text-note text-center">
+          <a className="underline underline-offset-2" href="/api/visibility-counts" download>Download the assessment file</a>
+        </p>
+      )}
       {!!(item.trace && item.trace.length) && <Lookups trace={item.trace} />}
       {(item.retry || item.ranOut) && onRetry && item.question ? <RetryButton onClick={() => onRetry(item.question)} /> : null}
       {suggestions.length > 0 && (
@@ -77,6 +82,11 @@ function Message({ item, onRetry, onAsk }) {
     </div>
   )
 }
+
+// The server ran the Visibility Assessment tool and it worked: only then does
+// its trace entry carry a fact. The link's address is fixed here and never read
+// from the answer (see AnswerInline).
+const madeVisibilityFile = (trace) => (trace || []).some((t) => t.tool === 'visibility_counts' && t.fact)
 
 // How the answer was found, folded away. The facts stay in view on one line:
 // `fact` is counted by the server from the rows themselves, not written by the

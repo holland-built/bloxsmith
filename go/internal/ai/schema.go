@@ -208,7 +208,7 @@ const toolsJSON = `[
   }},
   {"type": "function", "function": {
     "name": "visibility_counts",
-    "description": "Builds the 18-count IT Visibility Assessment file for the Glean agent. Returns how many counts were read and a download link to give the user.",
+    "description": "Builds the 18-count IT Visibility Assessment file for the Glean agent. Returns how many were read. The page shows the Download link; never write a link.",
     "parameters": {"type": "object", "properties": {}}
   }},
   {"type": "function", "function": {

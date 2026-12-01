@@ -287,10 +287,11 @@ func TestVisibilityCounts_LimitedConcurrency(t *testing.T) {
 	}
 }
 
-func TestVisibilityCountsTool_SummaryAndLinkOnly(t *testing.T) {
+func TestVisibilityCountsTool_SummaryOnly(t *testing.T) {
 	out := visDecode(t, visTenantFull().service(t).RunAITool(context.Background(), "visibility_counts", nil))
-	if out["download"] != "/api/visibility-counts" {
-		t.Fatalf("download link: %v", out)
+	// The page shows the link; the model is given no address to copy.
+	if _, ok := out["download"]; ok || !strings.Contains(out["how_to_use"].(string), "never write a link") {
+		t.Fatalf("the tool still hands the model a link: %v", out)
 	}
 	sum := out["summary"].(string)
 	if !strings.HasPrefix(sum, "Read 14 of 18") || !strings.Contains(sum, "5 Public access assets") {
