@@ -346,7 +346,7 @@ Build a whole site from a template in your template library in one run: address 
 
 **Tear down this site** deletes what that template built, for good. Preview it first like anything else. The live run needs admin and the site name typed in to confirm.
 
-If the template list is empty, no templates are installed. Run `scripts/fetch_templates.py`, or use the release download or container image, which include them.
+If the template list is empty, no templates are installed. The release download and the container image include them.
 
 ### Demo data
 

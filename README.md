@@ -115,7 +115,7 @@ Every page is in the menu down the left side: the everyday ones on top, the rest
 
 You only add the key once. It is kept encrypted and survives restarts and updates.
 
-The dashboard then opens with a short **Finish setting up** checklist: AI answers, the demo server, your logo and name, and site templates. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
+The dashboard then opens with a short **Finish setting up** checklist: AI answers, the demo server, and your logo and name. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
 
 <details>
 <summary><b>What you need</b></summary>
