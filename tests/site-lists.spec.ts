@@ -135,6 +135,75 @@ test('sites on the never-add list are left out, and saving it sends the cleaned 
   expect(saved).toEqual({ sites: ['google.com', 'example.org'] });
 });
 
+/** The never-add list as `get` answers it; POST echoes what was sent. */
+async function neverRoute(page: import('@playwright/test').Page, get: () => ReturnType<typeof json> | Promise<ReturnType<typeof json>>, beforePost?: Promise<void>) {
+  await page.route('**/api/lists/never-add', async (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill(await get());
+    await beforePost;
+    return r.fulfill(json({ ok: true, sites: r.request().postDataJSON().sites }));
+  });
+  await page.reload();
+  return {
+    box: page.getByRole('textbox', { name: /Sites never to add/ }),
+    save: page.getByRole('button', { name: 'Save never-add list' }),
+  };
+}
+// A 400 is final, so the page offers Try again at once instead of retrying.
+const unread = () => json({ ok: false, error: 'could not read the never-add list' }, 400);
+
+test('the never-add box and Save wait for the saved list', async ({ page }) => {
+  await open(page, []);
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  const { box, save } = await neverRoute(page, async () => { await held; return json({ ok: true, sites: ['google.com'] }); });
+  await expect(box).toBeDisabled();
+  await expect(save).toBeDisabled();
+  release();
+  await expect(box).toBeEnabled();
+  await expect(box).toHaveValue('google.com');
+});
+
+test('a failed first read of the never-add list keeps the box shut and offers Try again', async ({ page }) => {
+  await open(page, []);
+  let up = false;
+  const { box, save } = await neverRoute(page, () => (up ? json({ ok: true, sites: ['google.com'] }) : unread()));
+  await expect(page.getByText('Could not load the never-add list.')).toBeVisible();
+  await expect(box).toBeDisabled();
+  await expect(save).toBeDisabled();
+  up = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(box).toBeEnabled();
+  await expect(box).toHaveValue('google.com');
+});
+
+test('a refresh that fails after Save keeps what was typed while it was saving', async ({ page }) => {
+  await open(page, []);
+  let gets = 0;
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  const { box, save } = await neverRoute(page, () => (++gets === 1 ? json({ ok: true, sites: ['google.com'] }) : unread()), held);
+  await expect(box).toHaveValue('google.com');
+  await box.fill('google.com\nexample.org');
+  await save.click();
+  await box.fill('google.com\nexample.org\nexample.net');
+  release();
+  await expect(page.getByText('Saved: 2 sites never to add.')).toBeVisible();
+  await expect(page.getByText('Could not load the never-add list.')).toBeVisible();
+  await expect(box).toBeEnabled();
+  await expect(box).toHaveValue('google.com\nexample.org\nexample.net');
+});
+
+test('after a save whose refresh fails, the box shows the saved sites, not the old ones', async ({ page }) => {
+  await open(page, []);
+  let gets = 0;
+  const { box, save } = await neverRoute(page, () => (++gets === 1 ? json({ ok: true, sites: ['google.com'] }) : unread()));
+  await expect(box).toHaveValue('google.com');
+  await box.fill('google.com\nexample.org');
+  await save.click();
+  await expect(page.getByText('Could not load the never-add list.')).toBeVisible();
+  await expect(box).toHaveValue('google.com\nexample.org');
+});
+
 test('a CSV file is read from its first column', async ({ page }) => {
   await open(page, []);
   await page.getByRole('radio', { name: 'A CSV file' }).check();

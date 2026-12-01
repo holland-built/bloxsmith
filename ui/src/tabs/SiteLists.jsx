@@ -393,7 +393,12 @@ export default function SiteLists() {
   // The never-add list: saved per tenant by the server, which leaves those
   // sites out again whatever is sent.
   const neverApi = useApi('/api/lists/never-add')
-  const savedNever = neverApi.data?.sites ?? []
+  // What a save stored, shown until the next read lands, so a read that fails
+  // after a save never puts the old list back in the box.
+  const [neverSaved, setNeverSaved] = useState(null) // { over, sites }: over is the read it replaced
+  const savedNever = (neverSaved && neverSaved.over === neverApi.data ? neverSaved.sites : neverApi.data?.sites) ?? []
+  // Save replaces the whole list, so nothing is editable until it has loaded once.
+  const neverReady = Array.isArray(neverApi.data?.sites)
   const [neverText, setNeverText] = useState(null) // null until edited
   const [neverMsg, setNeverMsg] = useState(null)
   const [neverBusy, setNeverBusy] = useState(false)
@@ -401,13 +406,15 @@ export default function SiteLists() {
   const domains = split.keep
 
   async function saveNever() {
+    if (!neverReady) return
     const parsed = parsePasted(neverText ?? savedNever.join('\n'))
     if (parsed.bad.length) { setNeverMsg({ err: true, text: `Not a site: ${parsed.bad.slice(0, 5).join(', ')}` }); return }
     setNeverBusy(true)
     const r = await authFetch('/api/lists/never-add', { method: 'POST', body: JSON.stringify({ sites: parsed.domains }) })
     setNeverBusy(false)
     if (!r.ok || !r.data) { setNeverMsg({ err: true, text: writeFailureText(r.status, r.data, 'save the never-add list') }); return }
-    setNeverText(null)
+    setNeverSaved({ over: neverApi.data, sites: r.data.sites })
+    setNeverText((t) => (t === neverText ? null : t)) // typed since: keep it
     setNeverMsg({ err: false, text: `Saved: ${plural(r.data.sites.length, 'site')} never to add.` })
     neverApi.refetch()
     flow.markStale()
@@ -558,12 +565,13 @@ export default function SiteLists() {
 
           <div className="flex flex-col gap-2">
             <Field label="Sites never to add, one per line (kept for this account)">
-              <textarea {...MACHINE_TEXT} className={FIELD_CLS} rows={3} value={neverText ?? savedNever.join('\n')}
-                onChange={(e) => { setNeverText(e.target.value); setNeverMsg(null) }} placeholder="e.g. example.com" />
+              <textarea {...MACHINE_TEXT} className={FIELD_CLS} rows={3} value={neverText ?? savedNever.join('\n')} disabled={!neverReady}
+                onChange={(e) => { setNeverText(e.target.value); setNeverMsg(null) }}
+                placeholder={neverReady ? 'e.g. example.com' : neverApi.loading ? 'Loading…' : ''} />
             </Field>
             <div className="flex items-center gap-3">
-              <button type="button" onClick={saveNever} disabled={neverBusy || neverText === null}
-                className={QUIET_BTN} style={quietStyle(neverBusy || neverText === null)}>
+              <button type="button" onClick={saveNever} disabled={!neverReady || neverBusy || neverText === null}
+                className={QUIET_BTN} style={quietStyle(!neverReady || neverBusy || neverText === null)}>
                 {neverBusy ? 'Saving…' : 'Save never-add list'}
               </button>
               {neverMsg && <span role={neverMsg.err ? 'alert' : 'status'} className="text-note" style={{ color: neverMsg.err ? COLORS.crit : undefined }}>{neverMsg.text}</span>}
