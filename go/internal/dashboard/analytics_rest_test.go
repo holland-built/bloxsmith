@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sort"
@@ -396,4 +397,32 @@ func contains(ss []string, v string) bool {
 		}
 	}
 	return false
+}
+
+// Only an explicit empty list says the tenant has no insights. A reply without
+// a usable list is unavailable and is not cached, so the next read tries again.
+func TestFetchInsights_UnusableListIsUnavailableAndNotCached(t *testing.T) {
+	for _, first := range []string{`{}`, `{"insightList":null}`, `{"insightList":{}}`, `{"insightList":"x"}`, `{"insightList":[null]}`, `[]`, `null`} {
+		t.Run(first, func(t *testing.T) {
+			calls := 0
+			s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				w.Header().Set("Content-Type", "application/json")
+				if calls == 1 {
+					_, _ = w.Write([]byte(first))
+					return
+				}
+				_, _ = w.Write([]byte(`{"insightList":[{"insightId":"i1"}]}`))
+			})
+			got := s.FetchInsights()
+			msg, _ := got["unavailable"].(string)
+			if got["availability"] != "error" || msg == "" || strings.Contains(msg, "last 30 days") {
+				t.Errorf("availability/unavailable = %v/%q, want error and no claim about the tenant", got["availability"], msg)
+			}
+			got = s.FetchInsights()
+			if got["availability"] != "ok" || !strings.Contains(fmt.Sprint(got["data"]), "i1") {
+				t.Errorf("second read = %v, want its one insight at once", got)
+			}
+		})
+	}
 }
