@@ -330,14 +330,15 @@ func confirmCode(tenant, kind, id, look string, made bool) string {
 // findMade is the run that made kind/id, the one on this account first. DNS and
 // IP ids are the same nowhere else, so a run on another account is returned too
 // and the caller refuses it. List, rule and site ids repeat across accounts, so
-// for those another account's run says nothing about the one here.
+// for those another account's run says nothing about the one here. A site in a
+// run with no account recorded could be this one or not; the caller refuses it.
 func findMade(l *runs.Ledger, kind, id, tenant string) (runs.Run, runs.Object, bool) {
 	var run runs.Run
 	var obj runs.Object
 	found := false
 	rs, _ := l.List()
 	for _, r := range rs {
-		if r.Source == "delete" || (r.Tenant != tenant && madeKinds[kind] == "") {
+		if r.Source == "delete" || (r.Tenant != tenant && madeKinds[kind] == "" && !(kind == "list_item" && r.Tenant == "")) {
 			continue
 		}
 		for _, o := range r.Objects {
@@ -347,7 +348,7 @@ func findMade(l *runs.Ledger, kind, id, tenant string) (runs.Run, runs.Object, b
 			if r.Tenant == tenant {
 				return r, o, true
 			}
-			if !found {
+			if !found || run.Tenant == "" {
 				run, obj, found = r, o, true
 			}
 		}
@@ -378,7 +379,9 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	if l := d.ledger(); l != nil {
 		run, obj, found = findMade(l, kind, id, tenant)
 	}
-	if found {
+	// A DNS or IP item with no recorded account is judged by the read below.
+	unrecorded := found && run.Tenant == "" && madeKinds[kind] != ""
+	if found && !unrecorded {
 		if why := d.accountRefusal(run.Tenant); why != "" {
 			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 			return
@@ -387,6 +390,11 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	st, code, err := d.inspect(r, kind, id)
 	if err != nil {
 		d.json(w, r, code, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	// Not here may mean it is on another account, so it is not called gone.
+	if unrecorded && st.gone {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": d.accountRefusal(run.Tenant)})
 		return
 	}
 	// A rule's look is its policy's fingerprint, which other rules change, so

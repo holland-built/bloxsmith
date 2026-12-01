@@ -467,7 +467,9 @@ Every **Delete** asks once before it deletes. The question says either **Made by
 In the list, **Delete** shows only on items recorded on the account in use now.
 
 Some deletes are refused, and the page says why:
-- a DNS or IP item Bloxsmith made on another Infoblox account, or before it recorded the account (13 November 2026)
+- a DNS or IP item Bloxsmith made on another Infoblox account
+- a DNS or IP item from before Bloxsmith recorded the account (13 November 2026), when it is not found on the account in use now
+- a site in a list, when Bloxsmith made it but did not record the account
 - a custom list a policy still uses (delete its rule first)
 - a network or zone that holds things Bloxsmith did not make
 - a policy changed by someone else since you pressed Delete (press Delete again to check it afresh)

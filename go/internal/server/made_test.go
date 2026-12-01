@@ -536,7 +536,6 @@ func TestMadeDelete_NoClearAnswerSaysTheOutcomeIsUnknown(t *testing.T) {
 func TestMadeDelete_OnlyOnTheAccountItWasMadeOn(t *testing.T) {
 	for _, tc := range []struct{ name, tenant, want string }{
 		{"another account", "other/-", "another Infoblox account"},
-		{"account not recorded", "", "did not record"},
 	} {
 		for _, dry := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s dry=%v", tc.name, dry), func(t *testing.T) {
@@ -592,4 +591,84 @@ func TestMadeDelete_ASiteMadeOnAnotherAccountIsNotThisOne(t *testing.T) {
 	if got, _, _ := d.ledger().Get("r-ours"); got.Objects[0].State != runs.Deleted {
 		t.Errorf("this account's record = %+v, want removed", got)
 	}
+}
+
+// An item made before the account was recorded: a DNS or IP item that can be
+// read here is here, and takes the usual check and delete.
+func TestMadeDelete_UnrecordedAccountItemFoundHereCanBeDeleted(t *testing.T) {
+	d, f := newMadeDeps(t)
+	f.objs["dns/record/r-1"] = recA
+	unrecordedRun(t, d, "dns_record", "dns/record/r-1")
+	code, pre := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": true})
+	if code != 200 || pre["made"] != true || pre["gone"] != false {
+		t.Fatalf("preview = %d %v, want made by Bloxsmith", code, pre)
+	}
+	if code, _ := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": false}); code != 409 {
+		t.Fatalf("delete without the confirm = %d, want 409", code)
+	}
+	code, res := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": false, "confirm": pre["confirm"]})
+	if code != 200 || res["ok"] != true {
+		t.Fatalf("delete = %d %v", code, res)
+	}
+	if got, _, _ := d.ledger().Get("r-1"); got.Objects[0].State != runs.Deleted {
+		t.Errorf("run = %+v, want removed", got)
+	}
+}
+
+// Not here may mean it is on another account, so it is not called gone.
+func TestMadeDelete_UnrecordedAccountItemNotHereIsRefusedNotGone(t *testing.T) {
+	for _, dry := range []bool{true, false} {
+		d, f := newMadeDeps(t)
+		before := unrecordedRun(t, d, "dns_record", "dns/record/r-1")
+		code, res := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": dry})
+		if code != 409 || res["ok"] != false || !strings.Contains(anyStr(res["error"]), "did not record") {
+			t.Errorf("dry %v: %d %v, want 409", dry, code, res)
+		}
+		if got := onlyRun(t, d); !reflect.DeepEqual(got, before) || len(f.wrote()) != 0 {
+			t.Errorf("dry %v: run = %+v writes %v, want nothing changed", dry, got, f.wrote())
+		}
+	}
+}
+
+// A site's id repeats across accounts, so being found here proves nothing.
+func TestMadeDelete_UnrecordedAccountSiteIsRefused(t *testing.T) {
+	for _, dry := range []bool{true, false} {
+		d, f := newMadeDeps(t)
+		calls := countUpstream(t, d, f.handler)
+		f.lists["42"] = listWithSites()
+		before := unrecordedRun(t, d, "list_item", "42/a.com")
+		code, res := madePost(t, d, map[string]any{"kind": "list_item", "id": "42/a.com", "dry": dry})
+		if code != 409 || res["ok"] != false || !strings.Contains(anyStr(res["error"]), "did not record") || calls.Load() != 0 {
+			t.Errorf("dry %v: %d %v after %d calls, want 409 and none", dry, code, res, calls.Load())
+		}
+		if got := onlyRun(t, d); !reflect.DeepEqual(got, before) {
+			t.Errorf("dry %v: run = %+v, want it unchanged", dry, got)
+		}
+	}
+}
+
+// One id in an unrecorded run and in another account's: that account is known.
+func TestMadeDelete_ARecordedOtherAccountBeatsAnUnrecordedOne(t *testing.T) {
+	d, f := newMadeDeps(t)
+	f.objs["dns/record/r-1"] = recA
+	calls := countUpstream(t, d, f.handler)
+	run := unrecordedRun(t, d, "dns_record", "dns/record/r-1")
+	run.ID, run.Tenant, run.Created = "r-2", "other/-", "2026-11-01T00:00:00Z"
+	if err := d.ledger().Add(run); err != nil {
+		t.Fatal(err)
+	}
+	if code, res := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": true}); code != 409 || calls.Load() != 0 {
+		t.Errorf("preview = %d %v after %d calls, want 409 and none", code, res, calls.Load())
+	}
+}
+
+// unrecordedRun records one made object with no account.
+func unrecordedRun(t *testing.T, d *Deps, kind, id string) runs.Run {
+	t.Helper()
+	run := runs.Run{ID: "r-1", Source: "address", Created: "2026-11-12T10:00:00Z", Status: runs.Built,
+		Objects: []runs.Object{{ID: id, Kind: kind, Label: id, State: runs.Created}}}
+	if err := d.ledger().Add(run); err != nil {
+		t.Fatal(err)
+	}
+	return run
 }
