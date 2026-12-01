@@ -474,3 +474,22 @@ test('Remove is off, with the reason, when the change is not known to be on this
   }
   expect(posts).toBe(0);
 });
+
+test('an older demo server is removed only on its own account, and an unrecorded demo points to the Demo server page', async ({ page }) => {
+  const { tenant: _recorded, ...unrecorded } = RUN;
+  const kit = { ...unrecorded, id: 'r-kit', objects: [{ id: 'c-kit', kind: 'demo_server', label: 'demo server', state: 'created' }] };
+  let status = 'ready';
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [kit], demo: { 'c-kit': { change: 'c-kit', status } }, older_demos: [
+    { change: 'c-here', status: 'ready', tenant: HERE }, { change: 'c-other', status: 'ready', tenant: 'tenant-b/-' }, { change: 'c-old', status: 'ready', tenant: '' }] }));
+  await page.goto('/#automate');
+  const remove = (id: string) => page.locator(`[data-run="${id}"]`).getByRole('button', { name: 'Remove' });
+  await expect(remove('c-here')).toBeEnabled();
+  await expect(remove('c-old')).toBeEnabled();
+  await expect(remove('c-other')).toBeDisabled();
+  await expect(remove('c-other')).toHaveAccessibleDescription('Made on another account');
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on the Demo server page.');
+  // Once that server is gone, what is left is in the Portal.
+  status = 'removed';
+  await page.reload();
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Remove it in the Infoblox Portal.');
+});

@@ -1077,3 +1077,26 @@ func TestLiveSkipsPlainFilesButNotAnUnreadableRun(t *testing.T) {
 		t.Fatal("an unreadable run folder was ignored")
 	}
 }
+
+// The account is in the record before anything is built, and a record from
+// before accounts were kept still loads.
+func TestBuildRecordsTheAccountAndOldRecordsLoad(t *testing.T) {
+	d := newDemo(t, &fakeRun{}, &fakeAPI{})
+	d.Account = "tenant-a/-"
+	d.Started = func(r *Run) error { return errors.New("stop here") }
+	r, _ := d.Build(context.Background(), func(Event) {})
+	saved, err := d.Store.Load(r.Change)
+	if err != nil || saved.Tenant != "tenant-a/-" {
+		t.Fatalf("saved = %+v (%v), want the account recorded", saved, err)
+	}
+	old := d.Store.runDir("c-20261030-140000")
+	if err := os.MkdirAll(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "run.json"), []byte(`{"change":"c-20261030-140000","status":"ready"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := d.Store.Load("c-20261030-140000"); err != nil || got.Tenant != "" || got.Status != "ready" {
+		t.Fatalf("old record = %+v (%v)", got, err)
+	}
+}

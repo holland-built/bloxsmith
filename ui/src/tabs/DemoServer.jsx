@@ -17,6 +17,12 @@ const greyed = { background: 'var(--color-field)', color: 'var(--color-dim)', bo
 const danger = { background: COLORS.crit, color: COLORS.onCrit }
 
 
+// Why Tear down is off, or ''. A run with no recorded account stays removable.
+function tearDownOff(run, tenant) {
+  if (!tenant) return 'Cannot tell which account this is.'
+  return run.tenant && run.tenant !== tenant ? 'Made on another account' : ''
+}
+
 // stream opens one server-sent-event run and hands each frame to onFrame.
 // It resolves with the last frame (done or error).
 function stream(url, onFrame) {
@@ -222,7 +228,11 @@ export default function DemoServer() {
                         <td className="py-2 pr-3 text-note">{r.vmid ? `${r.vmid} ${r.vmName || ''}` : '—'}</td>
                         <td className="py-2">
                           {r.status !== 'removed' && removing?.change !== r.change && (
-                            <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!removing} onClick={() => removePreview(r.change)}>Tear down</button>
+                            <>
+                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!removing || !!tearDownOff(r, st.tenant)}
+                                aria-describedby={tearDownOff(r, st.tenant) ? `off-${r.change}` : undefined} onClick={() => removePreview(r.change)}>Tear down</button>
+                              {tearDownOff(r, st.tenant) && <div id={`off-${r.change}`} className="text-note text-muted">{tearDownOff(r, st.tenant)}</div>}
+                            </>
                           )}
                           {removing?.change === r.change && removing.phase === 'confirm' && (
                             <div className="flex flex-col gap-2">

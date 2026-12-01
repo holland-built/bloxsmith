@@ -750,11 +750,13 @@ function DemoServerLine({ o, info }) {
 }
 
 // Why Remove is off, or ''. Only the account a change was made on has its items.
-function removeOff(run, tenant, olderDemo) {
+function removeOff(run, tenant, olderDemo, demoLeft) {
   if (!tenant) return 'Cannot tell which account this is.'
-  // A demo server from the Demo server page does not record its account.
-  if (olderDemo) return ''
-  if (!run.tenant) return 'Account not recorded. Remove it in the Infoblox Portal.'
+  if (!run.tenant) {
+    // A demo server with no recorded account stays removable, never stranded.
+    if (olderDemo) return ''
+    return demoLeft ? 'Account not recorded. Tear down its demo server on the Demo server page.' : 'Account not recorded. Remove it in the Infoblox Portal.'
+  }
   return run.tenant === tenant ? '' : 'Made on another account'
 }
 
@@ -764,7 +766,8 @@ function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody }) {
   const [error, setError] = useState(null)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
-  const off = canRemove ? removeOff(run, tenant, !!removeBody) : ''
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
+  const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) : ''
   const offId = useId()
 
   async function call(dry) {
@@ -845,7 +848,7 @@ function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody }) {
 
 // A demo server made on the Demo server page, shown as a change of its own.
 const olderDemoRun = (d) => ({
-  id: d.change, title: d.ip ? `Demo server ${d.ip}` : 'Demo server', created: d.created, status: d.status, error: d.error,
+  id: d.change, tenant: d.tenant, title: d.ip ? `Demo server ${d.ip}` : 'Demo server', created: d.created, status: d.status, error: d.error,
   objects: [{ id: d.change, kind: 'demo_server', label: 'demo server', state: d.status === 'removed' ? 'removed' : 'created' }],
 })
 

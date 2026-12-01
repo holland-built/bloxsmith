@@ -847,6 +847,9 @@ func TestDeskRemove_OnlyOnTheAccountItWasMadeOn(t *testing.T) {
 	} {
 		for _, body := range []string{`{"run":"r-1","dry":true}`, `{"run":"r-1","dry":false}`, `{"run":"r-1"}`,
 			`{"demo_change":"c-20261101-100000","dry":true}`, `{"demo_change":"c-20261101-100000","dry":false}`} {
+			if tc.tenant == "" && strings.Contains(body, "demo_change") {
+				continue // a demo server is not stranded: TestDemoAccount_NotRecordedIsStillRemovable
+			}
 			t.Run(tc.name+" "+body, func(t *testing.T) {
 				d, f, _ := newDeskDeps(t)
 				calls := countUpstream(t, d, f.handler)

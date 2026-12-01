@@ -6,6 +6,7 @@ import { installBaselineWorld } from './page-fixtures';
 // the page never starts a build or a teardown without that preview step.
 
 const STATUS = {
+  tenant: 'tenant-a/-',
   settings: {
     pve: 'root@10.0.0.2', pveName: 'pve1', pveIp: '10.0.0.2', pool: 'local-zfs', bridge: 'vmbr9',
     subnet: '10.99.0.0/24', gateway: '10.99.0.1', image: '/tmp/NIOS-X.qcow2', owner: 'jsmith',
@@ -97,4 +98,29 @@ test('on a 320px phone the Runs table scrolls inside its panel, not the page', a
   expect(pageScroll, 'the page does not scroll sideways').toBeLessThanOrEqual(0);
   const box = await runs.boundingBox();
   expect(Math.round(box!.x + box!.width), 'the Runs panel ends inside the screen').toBeLessThanOrEqual(320);
+});
+
+test('Tear down is off, with the reason, on another or an unknown account', async ({ page }) => {
+  const run = STATUS.runs[0];
+  const status = { ...STATUS, runs: [
+    { ...run, change: 'c-here', tenant: 'tenant-a/-' }, { ...run, change: 'c-other', tenant: 'tenant-b/-' }, { ...run, change: 'c-old' },
+    { ...run, change: 'c-gone', tenant: 'tenant-b/-', status: 'removed' }] };
+  await page.route('**/api/demo/status', (r) => r.fulfill({ json: status }));
+  await page.goto('/#demo');
+  const row = (id: string) => page.locator('[data-panel-id="demo-runs"] tr').filter({ hasText: id });
+  const tear = (id: string) => row(id).getByRole('button', { name: 'Tear down' });
+  await expect(tear('c-here')).toBeEnabled();
+  await expect(tear('c-other')).toBeDisabled();
+  await expect(tear('c-other')).toHaveAccessibleDescription('Made on another account');
+  // No recorded account: still removable, so no server is stranded.
+  await expect(tear('c-old')).toBeEnabled();
+  await expect(tear('c-gone')).toHaveCount(0);
+  await expect(row('c-gone')).not.toContainText('another account');
+
+  status.tenant = '';
+  await page.reload();
+  for (const id of ['c-here', 'c-other', 'c-old']) {
+    await expect(tear(id)).toBeDisabled();
+    await expect(tear(id)).toHaveAccessibleDescription('Cannot tell which account this is.');
+  }
 });

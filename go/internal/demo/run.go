@@ -21,6 +21,9 @@ type Run struct {
 	Engine  string    `json:"engine"`
 	Status  string    `json:"status"` // building, ready, failed, removing, removed, remove-failed
 	Error   string    `json:"error,omitempty"`
+	// Tenant is the account it was built on (vault.WriteID). Empty on runs
+	// recorded before accounts were kept.
+	Tenant string `json:"tenant,omitempty"`
 
 	IP     string `json:"ip,omitempty"`
 	VMID   int    `json:"vmid,omitempty"`
