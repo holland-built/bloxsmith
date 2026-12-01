@@ -284,59 +284,66 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 	// pushed the next chat call over the 7,000-a-minute input cap. A repeat gets
 	// a one-line pointer instead, so it costs neither a fetch nor the tokens.
 	seen := map[string]string{}
-	for i := 0; i < 6; i++ {
-		resp, err := s.chat(ctx, key, base, model, messages, maxTokens)
-		if err != nil {
-			if ctx.Err() == context.DeadlineExceeded {
-				if best.text != "" {
-					return best.json(), answered
-				}
-				return timeoutJSON, askAgain
-			}
-			log.Printf("_generate_ai_answer: %v", err)
-			if pe, ok := err.(*providerError); ok && pe.Answer != "" {
-				log.Printf("_generate_ai_answer: answer recovered from a call to a tool that does not exist")
-				return pe.Answer, answered
-			}
-			// A per-minute limit is the one 429 that waiting clears, and the
-			// provider says how long. One question re-sends its whole history on
-			// every tool round, so the third call of a single question can cross
-			// a 7,000-a-minute input cap on its own (2026-10-20: "try again in
-			// 16.62s" with ~50s of this query's deadline left). Wait it out once,
-			// when the wait fits; a daily cap never qualifies.
-			if wait, ok := perMinuteWait(err.Error()); ok && !retriedForMinute {
-				if dl, _ := ctx.Deadline(); time.Until(dl) > wait+10*time.Second {
-					retriedForMinute = true
-					select {
-					case <-time.After(wait):
-						i-- // the same round, asked again; not a new tool round
-						continue
-					case <-ctx.Done():
-						if best.text != "" {
-							return best.json(), answered
-						}
-						return timeoutJSON, askAgain
-					}
-				}
-			}
-			// The daily cap NEVER appears anywhere except this error text
-			// (Groq's rate-limit response headers only carry per-minute /
-			// per-request limits). This is the one and only place it can be
-			// learned, so it is the one and only place it gets persisted.
-			if limit, ok := dailyTokenLimit(err.Error()); ok {
-				s.budget.RecordLimit(limit)
-			}
-			// The retry for more room failed. The text it was meant to finish is
-			// better than an error.
+	// waitOut waits out a per-minute limit, once, when the wait fits, and says
+	// whether it did. A per-minute limit is the one 429 that waiting clears, and
+	// the provider says how long. One question re-sends its whole history on
+	// every tool round, so the third call of a single question can cross a
+	// 7,000-a-minute input cap on its own (2026-10-20: "try again in 16.62s" with
+	// ~50s of this query's deadline left). A daily cap never qualifies.
+	waitOut := func(err error) bool {
+		wait, ok := perMinuteWait(err.Error())
+		if dl, _ := ctx.Deadline(); !ok || retriedForMinute || time.Until(dl) <= wait+10*time.Second {
+			return false
+		}
+		log.Printf("_generate_ai_answer: %v", err)
+		retriedForMinute = true
+		select {
+		case <-time.After(wait):
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	// failure is how a failed call ends the question, whichever call it was.
+	failure := func(err error) (string, outcome) {
+		if ctx.Err() == context.DeadlineExceeded {
 			if best.text != "" {
 				return best.json(), answered
 			}
-			how := askAgain
-			var pe *providerError
-			if errors.As(err, &pe) && pe.Status == http.StatusTooManyRequests && strings.HasPrefix(limitKind(pe.Body), "daily") {
-				how = notToday
+			return timeoutJSON, askAgain
+		}
+		log.Printf("_generate_ai_answer: %v", err)
+		var pe *providerError
+		if errors.As(err, &pe) && pe.Answer != "" {
+			log.Printf("_generate_ai_answer: answer recovered from a call to a tool that does not exist")
+			return pe.Answer, answered
+		}
+		// The daily cap NEVER appears anywhere except this error text
+		// (Groq's rate-limit response headers only carry per-minute /
+		// per-request limits). This is the one and only place it can be
+		// learned, so it is the one and only place it gets persisted.
+		if limit, ok := dailyTokenLimit(err.Error()); ok {
+			s.budget.RecordLimit(limit)
+		}
+		// The retry for more room failed. The text it was meant to finish is
+		// better than an error.
+		if best.text != "" {
+			return best.json(), answered
+		}
+		how := askAgain
+		if pe != nil && pe.Status == http.StatusTooManyRequests && strings.HasPrefix(limitKind(pe.Body), "daily") {
+			how = notToday
+		}
+		return providerErrJSON(providerFailure(err)), how
+	}
+	for i := 0; i < 6; i++ {
+		resp, err := s.chat(ctx, key, base, model, messages, maxTokens)
+		if err != nil {
+			if waitOut(err) {
+				i-- // the same round, asked again; not a new tool round
+				continue
 			}
-			return providerErrJSON(providerFailure(err)), how
+			return failure(err)
 		}
 		spentTokens += resp.Usage.TotalTokens
 		if len(resp.Choices) == 0 {
@@ -422,8 +429,10 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		for {
 			resp, err := s.chatWith(ctx, key, base, model, final, maxTokens, false)
 			if err != nil {
-				log.Printf("_generate_ai_answer: final answer without tools: %v", err)
-				break
+				if waitOut(err) {
+					continue
+				}
+				return failure(err)
 			}
 			spentTokens += resp.Usage.TotalTokens
 			if len(resp.Choices) == 0 {
@@ -747,7 +756,7 @@ const (
 		"hiccup, and asking again normally works. As much of its reply as could be " +
 		"read is in the server log."
 	providerFailureAuth  = "the AI provider refused the key (auth failed). Check the LLM key in Settings."
-	providerFailure404   = "the AI provider does not recognise the configured model. Check the model in " + aiSettings + "."
+	providerFailure404   = "the AI provider does not recognise the configured model. It may have been shut down. Pick another in " + aiSettings + "."
 	providerFailure5xx   = "the AI provider had a server error. Try again shortly."
 	providerFailureOther = "the AI provider returned an error. The status is in the server log."
 )
@@ -775,6 +784,15 @@ func chatURL(base string) string {
 		return u.Scheme + "://" + u.Host + "/openai/v1/chat/completions"
 	}
 	return strings.TrimRight(base, "/") + "/openai/v1/chat/completions"
+}
+
+// tokenField is the name the answer budget goes by. OpenAI's newer models
+// refuse max_tokens; other providers know only that one.
+func tokenField(chat string) string {
+	if u, err := url.Parse(chat); err == nil && strings.EqualFold(u.Hostname(), "api.openai.com") {
+		return "max_completion_tokens"
+	}
+	return "max_tokens"
 }
 
 // chatResp is the subset of the chat-completions response the loop reads.
@@ -813,9 +831,9 @@ func (s *Service) chat(ctx context.Context, key, base, model string, messages []
 // only answer, which is what runLoop's last call needs.
 func (s *Service) chatWith(ctx context.Context, key, base, model string, messages []any, maxTokens int, tools bool) (*chatResp, error) {
 	reqBody := map[string]any{
-		"model":      model,
-		"max_tokens": maxTokens,
-		"messages":   messages,
+		"model":                   model,
+		tokenField(chatURL(base)): maxTokens,
+		"messages":                messages,
 	}
 	if tools {
 		reqBody["tools"] = aiTools

@@ -771,8 +771,9 @@ func llmHost(raw string) string {
 	return u.Hostname()
 }
 
-// LLMTest is vault_llm_test (server.py:3005): send a tiny completion to the
-// OpenAI-compatible provider (plain HTTP, no SDK — per plan). defaultModel is
+// LLMTest is vault_llm_test (server.py:3005): ask the OpenAI-compatible
+// provider for one call to a made-up tool, because Ask AI answers only through
+// tools (plain HTTP, no SDK — per plan). defaultModel is
 // the process LLM_MODEL fallback; defaultBase is the process LLM_BASE_URL
 // fallback (empty when unconfigured).
 //
@@ -790,6 +791,14 @@ func llmHost(raw string) string {
 func (v *Vault) LLMTest(key string, baseURL, model *string, defaultModel, defaultBase string) map[string]any {
 	return v.LLMTestEffort(key, baseURL, model, "", defaultModel, defaultBase)
 }
+
+// testToolName is the one tool Test offers. It exists nowhere else: a call to
+// it is only looked at, never run.
+const testToolName = "bloxsmith_test"
+
+// testTokens leaves a model that thinks first room to call the tool. It is the
+// same budget a question gets (ai.answerTokens).
+const testTokens = 1024
 
 // LLMTestEffort is LLMTest with a reasoning effort sent along, so Test fails
 // when the provider or model refuses that value.
@@ -815,10 +824,21 @@ func (v *Vault) LLMTestEffort(key string, baseURL, model *string, effort, defaul
 	}
 	v.mu.Unlock()
 	body := map[string]any{
-		"model":      mdl,
-		"max_tokens": 4,
-		"messages":   []map[string]string{{"role": "user", "content": "ping"}},
+		"model":    mdl,
+		"messages": []map[string]string{{"role": "user", "content": "Call the " + testToolName + " tool now. Do not write anything else."}},
+		"tools": []map[string]any{{"type": "function", "function": map[string]any{
+			"name": testToolName, "description": "Checks that tools can be called. Changes nothing.",
+			"parameters": map[string]any{"type": "object", "properties": map[string]any{}},
+		}}},
+		"tool_choice": "auto",
 	}
+	// The same field Ask sends (ai.tokenField): OpenAI's newer models refuse
+	// max_tokens, and other providers know only that one.
+	tokens := "max_tokens"
+	if strings.EqualFold(llmHost(base), "api.openai.com") {
+		tokens = "max_completion_tokens"
+	}
+	body[tokens] = testTokens
 	if effort != "" {
 		body["reasoning_effort"] = effort
 	}
@@ -834,7 +854,31 @@ func (v *Vault) LLMTestEffort(key string, baseURL, model *string, effort, defaul
 	if resp.StatusCode >= 400 {
 		return fail("LLM test failed")
 	}
-	return map[string]any{"ok": true, "model": mdl}
+	var out struct {
+		Choices []struct {
+			FinishReason string `json:"finish_reason"`
+			Message      struct {
+				ToolCalls []struct {
+					Function struct {
+						Name string `json:"name"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || len(out.Choices) == 0 {
+		return fail("LLM test failed")
+	}
+	for _, tc := range out.Choices[0].Message.ToolCalls {
+		if tc.Function.Name == testToolName {
+			return map[string]any{"ok": true, "model": mdl}
+		}
+	}
+	// Cut off before it could call anything says nothing about whether it can.
+	if out.Choices[0].FinishReason == "length" {
+		return fail("The model ran out of room before it did the test lookup. Pick a lower effort, or another model.")
+	}
+	return fail("The model answered but can't do lookups, so Ask AI would not work with it. Pick another model.")
 }
 
 // LLMModels lists the model names the provider offers, for the AI provider

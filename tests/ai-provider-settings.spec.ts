@@ -142,3 +142,67 @@ test('switching provider with the key box empty asks for that provider key', asy
   await sheet.getByRole('button', { name: 'Save AI provider' }).click();
   await expect(sheet.getByRole('alert')).toHaveText('This is a different provider than the saved one. Paste its API key to save.');
 });
+
+async function openProvider(page: import('@playwright/test').Page, llm: Record<string, unknown>) {
+  await page.route('**/api/vault/status*', (route) => json(route, {
+    active: 'sales', exists: true, ready: true, unlocked: true, vaultMode: true, hasGroq: true, hasAxur: false, llm,
+    tenants: [{ id: 'sales', label: 'Example Sales' }], version: 'v3.104.0', writeAllowed: [],
+  }));
+  await page.goto('/#overview');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Settings' });
+  await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
+  return sheet;
+}
+const OPENAI = 'https://api.openai.com/v1';
+const STOPS = 'gpt-4o-mini stops working on January 14, 2027. Press OpenAI, then Save.';
+
+test('the OpenAI button picks its model and effort None, over a saved High', async ({ page }) => {
+  let saved: any = null;
+  await page.route('**/api/vault/llm', async (route) => { saved = route.request().postDataJSON(); return json(route, { ok: true }); });
+  const sheet = await openProvider(page, { base_url: OPENAI, hasKey: true, model: 'gpt-4o', effort: 'high' });
+  await expect(sheet.getByLabel('Effort')).toHaveValue('high');
+  await sheet.getByRole('button', { name: 'OpenAI', exact: true }).click();
+  await expect(sheet.getByLabel('Provider address')).toHaveValue(OPENAI);
+  await expect(sheet.getByLabel('Model', { exact: true })).toHaveValue('gpt-6-luna');
+  await expect(sheet.getByLabel('Effort')).toHaveValue('none');
+  await sheet.getByRole('button', { name: 'Save AI provider' }).click();
+  await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+  expect(saved).toEqual({ key: '', base_url: OPENAI, model: 'gpt-6-luna', effort: 'none' });
+});
+
+test('the other provider buttons leave the effort as it was', async ({ page }) => {
+  const sheet = await openProvider(page, { base_url: '', hasKey: true, model: '', effort: 'high' });
+  await sheet.getByRole('button', { name: 'Gemini', exact: true }).click();
+  await expect(sheet.getByLabel('Effort')).toHaveValue('high');
+});
+
+for (const model of ['gpt-4o-mini', 'gpt-4o-mini-2024-07-18']) {
+  test(`a saved ${model} says when it stops working, until a new model is saved`, async ({ page }) => {
+    await page.route('**/api/vault/llm', (route) => json(route, { ok: true }));
+    const sheet = await openProvider(page, { base_url: OPENAI, hasKey: true, model, effort: '' });
+    await expect(sheet.getByText(STOPS.replace('gpt-4o-mini', model))).toBeVisible();
+    // Still there after pressing OpenAI: it says to Save too.
+    await sheet.getByRole('button', { name: 'OpenAI', exact: true }).click();
+    await expect(sheet.getByText(/stops working on January 14, 2027/)).toBeVisible();
+    await sheet.getByRole('button', { name: 'Save AI provider' }).click();
+    await expect(sheet.getByText('Saved. The AI tab uses it from the next question.')).toBeVisible();
+    await expect(sheet.getByText(/stops working/)).toHaveCount(0);
+  });
+}
+
+for (const [base_url, model] of [[OPENAI, 'gpt-6-luna'], ['https://gateway.example/v1', 'gpt-4o-mini']]) {
+  test(`no such warning for ${model} at ${base_url}`, async ({ page }) => {
+    const sheet = await openProvider(page, { base_url, hasKey: true, model, effort: '' });
+    await expect(sheet.getByLabel('Model', { exact: true })).toHaveValue(model);
+    await expect(sheet.getByText(/stops working/)).toHaveCount(0);
+  });
+}
+
+test('a model that cannot do lookups fails Test with the reason', async ({ page }) => {
+  const why = "The model answered but can't do lookups, so Ask AI would not work with it. Pick another model.";
+  await page.route('**/api/vault/llm-test', (route) => json(route, { ok: false, error: why }));
+  const sheet = await openProvider(page, { base_url: '', hasKey: true, model: 'talker', effort: '' });
+  await sheet.getByRole('button', { name: 'Test' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText(why);
+});

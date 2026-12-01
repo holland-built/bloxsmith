@@ -209,9 +209,10 @@ Any **OpenAI-compatible** provider works via three env vars (`LLM_API_KEY` overr
 GROQ_API_KEY=gsk_...
 LLM_MODEL=qwen/qwen3.8-27b
 
-# OpenAI
+# OpenAI (gpt-6-luna does lookups only with Effort set to None, which only Settings can set,
+# so set OpenAI up in Settings; gpt-4o-mini stops working on January 14, 2027)
 LLM_API_KEY=sk-...
-LLM_MODEL=gpt-4o-mini
+LLM_MODEL=gpt-6-luna
 LLM_BASE_URL=https://api.openai.com/v1
 
 # Google Gemini (free plan: Google may use what is sent to improve its products)
