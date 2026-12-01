@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// A failed provider call arrives as an answer with retry: true. The page offers
-// Try again with the question that failed, as it does for other failures.
+// A failed reply arrives with failed: true. It shows in the chat's error box,
+// and retry: true puts Try again in it with the question that failed.
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
@@ -11,7 +11,7 @@ test('a provider failure offers Try again, which asks the original question', as
   await page.route('**/api/query', (r) => {
     bodies.push(r.request().postDataJSON());
     return r.fulfill({ json: bodies.length === 1
-      ? { answer: 'AI error: the AI provider had a server error. Try again shortly.', retry: true, suggestions: ['show offline hosts'] }
+      ? { answer: 'AI error: the AI provider had a server error. Try again shortly.', failed: true, retry: true, suggestions: ['show offline hosts'] }
       : { answer: 'Two subnets are over 80%.' } });
   });
   await page.goto('/#ai');
@@ -19,6 +19,13 @@ test('a provider failure offers Try again, which asks the original question', as
   await box.fill('Which subnets are nearly full?');
   await box.press('Enter');
   const log = page.getByRole('log');
+  // The error box, at body size, with the button inside it and nothing to ask next.
+  const box2 = log.locator('div', { hasText: 'AI error' }).filter({ has: page.getByRole('button', { name: 'Try again' }) }).last();
+  const st = await box2.evaluate((el) => { const c = getComputedStyle(el); return { size: parseFloat(c.fontSize), align: c.textAlign, border: parseFloat(c.borderTopWidth) }; });
+  expect(st.size).toBeLessThan(18);
+  expect(st.align).not.toBe('center');
+  expect(st.border).toBeGreaterThan(0);
+  await expect(log.getByText('Ask next')).toHaveCount(0);
   await log.getByRole('button', { name: 'Try again' }).click();
   await expect(log.getByText('Two subnets are over 80%.')).toBeVisible();
   expect(bodies.map((b) => b.question)).toEqual(['Which subnets are nearly full?', 'Which subnets are nearly full?']);

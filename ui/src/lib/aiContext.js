@@ -4,7 +4,7 @@
 export function chatContext(items) {
   const turns = []
   for (const a of items) {
-    if (a.role === 'assistant' && a.text && a.question && !a.retry) turns.push(`Q: ${a.question}\nA: ${a.text.slice(0, 1500)}`)
+    if (a.role === 'assistant' && a.text && a.question) turns.push(`Q: ${a.question}\nA: ${a.text.slice(0, 1500)}`)
   }
   const kept = []
   let size = 0

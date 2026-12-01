@@ -24,19 +24,34 @@ func TestProviderFailureAsksForATryAgain(t *testing.T) {
 	if out["retry"] != true {
 		t.Errorf("retry = %v, want true on a provider failure", out["retry"])
 	}
-	for _, s := range out["suggestions"].([]string) {
-		if strings.Contains(strings.ToLower(s), "try again") {
-			t.Errorf("suggestion %q would be sent to the model as a question", s)
+	if out["failed"] != true {
+		t.Errorf("failed = %v, want true so the page uses its error box", out["failed"])
+	}
+	if s := out["suggestions"].([]string); len(s) != 0 {
+		t.Errorf("suggestions = %q, want none beside a failure", s)
+	}
+}
+
+// No key, and a model the provider does not know, are failures too.
+func TestSetupFailuresAreMarkedFailed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(404)
+	}))
+	defer srv.Close()
+	for name, c := range map[string]Creds{"no key": noKeyCreds{}, "unknown model": fakeCreds{base: srv.URL}} {
+		out := New(c, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+		if out["failed"] != true || out["retry"] != true {
+			t.Errorf("%s: failed = %v, retry = %v, want both", name, out["failed"], out["retry"])
 		}
 	}
 }
 
 // The model cannot set the field, and an ordinary answer does not carry it.
 func TestAnAnswerNeverAsksForATryAgain(t *testing.T) {
-	srv, _ := chatScript(t, `{"choices":[{"finish_reason":"stop","message":{"content":"{\"answer\":\"AI error: ok\",\"retry\":true,\"suggestions\":[]}"}}],"usage":{"total_tokens":1}}`)
+	srv, _ := chatScript(t, `{"choices":[{"finish_reason":"stop","message":{"content":"{\"answer\":\"AI error: ok\",\"retry\":true,\"failed\":true,\"suggestions\":[]}"}}],"usage":{"total_tokens":1}}`)
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" }))
-	if out := svc.HandleQuery("q", ""); out["retry"] != nil {
-		t.Errorf("retry = %v on a normal answer", out["retry"])
+	if out := svc.HandleQuery("q", ""); out["retry"] != nil || out["failed"] != nil {
+		t.Errorf("retry = %v, failed = %v on a normal answer", out["retry"], out["failed"])
 	}
 }
 

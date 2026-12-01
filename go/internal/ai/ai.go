@@ -88,17 +88,29 @@ func (s *Service) With(tools ToolRunner) *Service {
 	return &cp
 }
 
+// outcome is how a question ended, beside its text.
+type outcome struct{ failed, retry bool }
+
+var (
+	answered = outcome{}
+	askAgain = outcome{failed: true, retry: true}
+)
+
 const maxToolChars = 3000 // _MAX_TOOL_CHARS (server.py:3938)
 
 // HandleQuery is handle_query (server.py:4136): run the tool loop under a 55s
 // deadline, parse the raw model output, and attach the tool trace when present.
-// "retry" is set when the provider call failed, so the page offers the same
-// question again. It comes from runLoop and never from the model's text.
+// "failed" is set when there is no answer, only a reason, so the page shows it
+// as an error; "retry" when asking the same question again can work. Both come
+// from runLoop and never from the model's text.
 func (s *Service) HandleQuery(question, contextStr string) map[string]any {
 	trace := []map[string]any{}
-	raw, retry := s.runLoop(question, contextStr, &trace)
+	raw, how := s.runLoop(question, contextStr, &trace)
 	out := parseAIResponse(raw)
-	if retry {
+	if how.failed {
+		out["failed"] = true
+	}
+	if how.retry {
 		out["retry"] = true
 	}
 	if len(trace) > 0 {
@@ -125,7 +137,7 @@ func (s *Service) budgetField() map[string]any {
 	return out
 }
 
-const timeoutJSON = `{"answer": "AI query timed out — the request took too long. Try a narrower question.", "suggestions": ["show network summary", "show offline hosts", "list threat feeds", "show audit logs"]}`
+const timeoutJSON = `{"answer": "AI query timed out — the request took too long. Try a narrower question.", "suggestions": []}`
 
 // answerTokens is the per-call answer budget. On a reasoning model the chain of
 // thought is spent out of this same allowance, which is why runLoop can raise
@@ -189,9 +201,8 @@ func emptyAnswerJSON(finishReason string, hadReasoning bool) string {
 // the operator can use.
 func providerErrJSON(detail string) string {
 	b, err := json.Marshal(map[string]any{
-		"answer": "AI error: " + detail,
-		"suggestions": []string{"show network summary", "show offline hosts",
-			"list threat feeds", "show audit logs"},
+		"answer":      "AI error: " + detail,
+		"suggestions": []string{},
 	})
 	if err != nil {
 		return `{"answer": "AI error: request failed", "suggestions": []}`
@@ -208,11 +219,10 @@ const noKeyMsg = "Ask AI needs an AI provider and its API key. Add them in " + a
 // runLoop is _handle_query_async (server.py:4044): the bounded tool-calling
 // loop. Returns the model's final raw text (or a canned JSON string on the
 // no-key / timeout / error paths), which the caller feeds to parseAIResponse.
-// retry is true only when the provider call failed or timed out.
-func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) (raw string, retry bool) {
+func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) (raw string, how outcome) {
 	key, base, model := s.creds.LLM()
 	if key == "" {
-		return noKeyMsg, false
+		return noKeyMsg, askAgain
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
@@ -274,14 +284,14 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		if err != nil {
 			if ctx.Err() == context.DeadlineExceeded {
 				if best.text != "" {
-					return best.json(), false
+					return best.json(), answered
 				}
-				return timeoutJSON, true
+				return timeoutJSON, askAgain
 			}
 			log.Printf("_generate_ai_answer: %v", err)
 			if pe, ok := err.(*providerError); ok && pe.Answer != "" {
 				log.Printf("_generate_ai_answer: answer recovered from a call to a tool that does not exist")
-				return pe.Answer, false
+				return pe.Answer, answered
 			}
 			// A per-minute limit is the one 429 that waiting clears, and the
 			// provider says how long. One question re-sends its whole history on
@@ -298,9 +308,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 						continue
 					case <-ctx.Done():
 						if best.text != "" {
-							return best.json(), false
+							return best.json(), answered
 						}
-						return timeoutJSON, true
+						return timeoutJSON, askAgain
 					}
 				}
 			}
@@ -314,9 +324,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			// The retry for more room failed. The text it was meant to finish is
 			// better than an error.
 			if best.text != "" {
-				return best.json(), false
+				return best.json(), answered
 			}
-			return providerErrJSON(providerFailure(err)), true
+			return providerErrJSON(providerFailure(err)), askAgain
 		}
 		spentTokens += resp.Usage.TotalTokens
 		if len(resp.Choices) == 0 {
@@ -340,13 +350,13 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			}
 			if ch.content == "" || ch.FinishReason == "length" {
 				if best.text != "" {
-					return best.json(), false
+					return best.json(), answered
 				}
 				log.Printf("_generate_ai_answer: no answer text, finish_reason=%q reasoning=%d bytes",
 					ch.FinishReason, len(ch.reasoning))
-				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != ""), false
+				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != ""), answered
 			}
-			return ch.content, false
+			return ch.content, answered
 		}
 		// Append the assistant message verbatim, then each tool result.
 		messages = append(messages, ch.Message)
@@ -418,17 +428,17 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 					continue
 				}
 			} else if ch.content != "" {
-				return ch.content, false
+				return ch.content, answered
 			}
 			break
 		}
 	}
 	if best.text != "" {
-		return best.json(), false
+		return best.json(), answered
 	}
 	// Any text that came with the last lookup round ("Let me check the
 	// subnets…") is not an answer, so it is not passed off as one.
-	return ranOutJSON, false
+	return ranOutJSON, answered
 }
 
 // ranOutJSON is the answer when the lookups ran and no answer came of them,
