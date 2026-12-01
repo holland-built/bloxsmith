@@ -332,6 +332,21 @@ test('the list is not cut off by its card, and opens upward near the bottom of t
   }).toBeLessThan(6);
 });
 
+test('the open list follows its box when the window changes size, with no page error', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const box = await automate(page);
+  await box.click();
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect.poll(async () => {
+    const l = (await page.locator('[data-filter-list]').boundingBox())!;
+    const b = (await box.boundingBox())!;
+    return Math.abs(l.width - b.width) + Math.abs(l.x - b.x);
+  }).toBeLessThan(2);
+  expect(errors).toEqual([]);
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

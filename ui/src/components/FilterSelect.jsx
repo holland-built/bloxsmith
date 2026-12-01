@@ -123,7 +123,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
   }, [at, open])
   useEffect(() => {
     if (!open) return
-    const move = (e) => { if (!panelRef.current?.contains(e.target)) place() }
+    const move = (e) => { if (e.target !== listRef.current) place() }
     const each = (does) => [window, window.visualViewport].forEach((target) => {
       for (const name of ['scroll', 'resize']) target[does](name, move, true)
     })
