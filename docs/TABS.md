@@ -18,7 +18,6 @@ After the first Infoblox key is saved, the dashboard opens with a **Finish setti
 | AI answers | The provider for the AI tab. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
 | Demo server | The Demo server page's settings: the Proxmox login, demo network, NIOS-X image and join token. The Docker version of Bloxsmith cannot run the demo server, so there it says so instead. |
 | Logo and company name | Opens the logo and name window, the same one the logo at the top left opens. |
-| Site templates | Read-only: which site templates are installed. They come with each release. |
 
 Each item shows whether it is already set. **Do this later** closes an item, and **Finish** closes the list with items left. **Setup checklist** at the top of **Settings** > **Connections** opens it again any time.
 
