@@ -136,31 +136,6 @@ func TestCSPHostHealth_FailureShapeUnchanged(t *testing.T) {
 	}
 }
 
-// TestSourceRowsHosts_Truncation: the /api/source/hosts payload carries the
-// same fact. count and total_available answer different questions — count is
-// rows in THIS response after the local filter and limit, total_available is
-// what upstream holds — and the payload must not collapse them.
-func TestSourceRowsHosts_Truncation(t *testing.T) {
-	s := newDashboardTestService(t, hostsFake(t, 2000, 2000))
-	got := s.SourceRows(t.Context(), "hosts", map[string]string{"limit": "10"})
-
-	if got["count"] != 10 {
-		t.Errorf("count = %v, want 10 (the caller's own limit, applied locally)", got["count"])
-	}
-	if got["truncated"] != true {
-		t.Errorf("truncated = %v, want true", got["truncated"])
-	}
-	if got["total_available"] != 2000 {
-		t.Errorf("total_available = %v, want 2000 (what upstream holds, not what this response carries)", got["total_available"])
-	}
-
-	s2 := newDashboardTestService(t, hostsFake(t, 40, 40))
-	clean := s2.SourceRows(t.Context(), "hosts", nil)
-	if _, has := clean["truncated"]; has {
-		t.Errorf("a complete read must make no truncation claim, got %v", clean["truncated"])
-	}
-}
-
 // TestFetchHubDomains_HostInventoryTotal: "total" now means the tenant total,
 // which is what the key has always said and never meant. Each case gets its own
 // Service because FetchHubDomains caches its result under one key — a shared

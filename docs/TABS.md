@@ -18,7 +18,6 @@ After the first Infoblox key is saved, the dashboard opens with a **Finish setti
 | AI answers | The provider for the AI tab. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
 | Demo server | The Demo server page's settings: the Proxmox login, demo network, NIOS-X image and join token. The Docker version of Bloxsmith cannot run the demo server, so there it says so instead. |
 | Logo and company name | Opens the logo and name window, the same one the logo at the top left opens. |
-| Site templates | Read-only: which site templates are installed. They come with each release. |
 
 Each item shows whether it is already set. **Do this later** closes an item, and **Finish** closes the list with items left. **Setup checklist** at the top of **Settings** > **Connections** opens it again any time.
 
@@ -346,7 +345,7 @@ Build a whole site from a template in your template library in one run: address 
 
 **Tear down this site** deletes what that template built, for good. Preview it first like anything else. The live run needs admin and the site name typed in to confirm.
 
-If the template list is empty, no templates are installed. Run `scripts/fetch_templates.py`, or use the release download or container image, which include them.
+If the template list is empty, no templates are installed. The release download and the container image include them.
 
 ### Demo data
 

@@ -11,7 +11,7 @@ import { dialogKeyDown } from '../lib/focusTrap.js'
 
 const linkBtn = 'text-note font-medium text-link underline underline-offset-2'
 
-function Item({ id, title, why, checking, done, doneText, open, onToggle, info, children }) {
+function Item({ id, title, why, checking, done, doneText, open, onToggle, children }) {
   return (
     <li className="py-3 border-t border-line-2" data-setup-item={id}>
       <div className="flex items-start gap-3">
@@ -23,7 +23,7 @@ function Item({ id, title, why, checking, done, doneText, open, onToggle, info, 
           </p>
         </div>
         <button type="button" className={linkBtn} aria-expanded={open} aria-controls={`setup-${id}`} onClick={onToggle}>
-          {info ? (open ? 'Hide' : 'Details') : open ? 'Do this later' : done ? 'Change' : 'Set up'}
+          {open ? 'Do this later' : done ? 'Change' : 'Set up'}
         </button>
       </div>
       {open && <div id={`setup-${id}`} className="mt-3">{children}</div>}
@@ -37,7 +37,6 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const vault = useApi('/api/vault/status')
   const demo = useApi('/api/demo/status')
   const brand = useApi('/api/brand')
-  const templates = useApi('/api/templates')
 
   useEffect(() => { panelRef.current?.focus() }, [])
   // The logo dialog is App's; read the brand again once it closes.
@@ -51,8 +50,6 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const inContainer = !!vault.data?.inContainer
   const demoReady = !!demo.data?.settings?.hasJoinToken && (demo.data?.problems || []).length === 0
   const brandName = brand.data?.name || brand.data?.domain || ''
-  const sites = (Array.isArray(templates.data) ? templates.data : []).filter((t) => !t.type || t.type === 'site')
-  const regions = [...new Set(sites.map((t) => String(t.name || '').split('/')[0]).filter(Boolean))]
 
   const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
 
@@ -102,16 +99,6 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
             <button type="button" className="px-3 py-2 rounded-control bg-accent text-on-accent text-copy font-medium" onClick={onOpenBrand}>
               Open logo and company name
             </button>
-          </Item>
-
-          <Item id="templates" title="Site templates" why="Used to build branch offices, demo labs and whole sites."
-            checking={!templates.data} done={sites.length > 0} doneText={`${sites.length} site templates installed${regions.length ? `: ${regions.join(', ')}` : ''}`}
-            open={open === 'templates'} onToggle={() => toggle('templates')} info>
-            <p className="text-note text-txt">
-              {sites.length > 0
-                ? 'Templates come with each release, so there is nothing to set up. Updating Bloxsmith brings new ones.'
-                : 'None are installed. The release download and the container image include them; for a copy built from source, run scripts/fetch_templates.py.'}
-            </p>
           </Item>
         </ul>
 

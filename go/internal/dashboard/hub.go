@@ -664,7 +664,6 @@ func (s *Service) fetchHubDomains() map[string]any {
 		"top_countries": countries.mostCommon(5),
 	}
 
-	// The Sources page's rows, plus a severity.
 	anycastHA := normAnycast(anycast)
 	for _, row := range anycastHA {
 		a := row.(map[string]any)

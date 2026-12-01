@@ -2,7 +2,7 @@ package dashboard
 
 // One place that knows how this package reads /api/infra/v1/detail_hosts.
 //
-// WHY THIS FILE EXISTS. Five readers ask that endpoint for the host estate, and
+// WHY THIS FILE EXISTS. Its readers ask that endpoint for the host estate, and
 // they used to disagree about how much of it to ask for: 1000 (dashboard.go),
 // 500 (csp.go, analytics.go, sources.go), 200 (hub.go). The repo has measured
 // the live tenant TWICE and both numbers are above 500 — page.total_size 532
@@ -351,7 +351,7 @@ func parseHostConfig(text string) map[string]any {
 // withHostConfigKeys adds what the Infra host table needs to open a host's
 // config: its ophid, and host_type so a NIOS grid member ("6"), which keeps
 // no config here, shows a plain note instead of a call. Only /api/data gets
-// these; normHosts' other readers (sources, the AI tool) keep their shape.
+// these; normHosts' other reader, the AI tool, keeps its shape.
 // normHosts returns one row per raw item, in order.
 func withHostConfigKeys(rows []map[string]any, raw []any) []map[string]any {
 	for i, row := range rows {
