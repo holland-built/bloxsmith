@@ -27,7 +27,8 @@ func runAgainst400(t *testing.T, body string) string {
 	defer srv.Close()
 	svc := New(fakeCreds{base: srv.URL}, countingTools{calls: map[string]int{}}, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	return svc.runLoop("what domains do we host", "", &trace)
+	raw, _ := svc.runLoop("what domains do we host", "", &trace)
+	return raw
 }
 
 func TestAnswerSentAsAToolCallIsShown(t *testing.T) {

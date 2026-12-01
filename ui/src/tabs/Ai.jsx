@@ -54,7 +54,7 @@ function Message({ item, onRetry, onAsk }) {
     <div className="max-w-[560px] mx-auto w-full text-field-txt text-copy leading-relaxed">
       <AnswerText text={item.text} />
       {!!(item.trace && item.trace.length) && <Lookups trace={item.trace} />}
-      {item.ranOut && onRetry && item.question ? <RetryButton onClick={() => onRetry(item.question)} /> : null}
+      {(item.retry || item.ranOut) && onRetry && item.question ? <RetryButton onClick={() => onRetry(item.question)} /> : null}
       {suggestions.length > 0 && (
         <div className="mt-9 pt-4 border-t border-line">
           <p className="text-note text-muted mb-1">Ask next</p>
@@ -356,6 +356,8 @@ function ChatCard({ panelId }) {
             suggestions: j && Array.isArray(j.suggestions) ? j.suggestions : [],
             trace: j && Array.isArray(j.trace) ? j.trace : null,
             question: q,
+            // The provider call failed (the server's own field, never the model's).
+            retry: !!(j && j.retry === true),
             // The server's words when its lookups ran and no answer came of
             // them (go/internal/ai/ai.go ranOutJSON): offer the same question again.
             ranOut: j && typeof j.answer === 'string' && j.answer.includes("couldn't put an answer together"),

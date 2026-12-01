@@ -61,7 +61,7 @@ func TestLengthTruncationRetriesWithMoreRoom(t *testing.T) {
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb)
 
 	var trace []map[string]any
-	got := svc.runLoop("Which subnets are nearly full?", "", &trace)
+	got, _ := svc.runLoop("Which subnets are nearly full?", "", &trace)
 	if !strings.Contains(got, "42 subnets are over 90%") {
 		t.Fatalf("runLoop = %q, want the answer the retry produced", got)
 	}
@@ -88,7 +88,7 @@ func TestLengthTruncationTwiceExplainsItself(t *testing.T) {
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb)
 
 	var trace []map[string]any
-	got := svc.runLoop("q", "", &trace)
+	got, _ := svc.runLoop("q", "", &trace)
 	var parsed struct {
 		Answer string `json:"answer"`
 	}
@@ -116,7 +116,7 @@ func TestEmptyStopNamesTheReason(t *testing.T) {
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb)
 
 	var trace []map[string]any
-	got := svc.runLoop("q", "", &trace)
+	got, _ := svc.runLoop("q", "", &trace)
 	var parsed struct {
 		Answer string `json:"answer"`
 	}
@@ -146,7 +146,7 @@ func TestSuggestionsSurviveAnEmptyAnswer(t *testing.T) {
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb)
 
 	var trace []map[string]any
-	got := svc.runLoop("q", "", &trace)
+	got, _ := svc.runLoop("q", "", &trace)
 	var parsed struct {
 		Suggestions []string `json:"suggestions"`
 	}

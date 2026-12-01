@@ -32,7 +32,7 @@ func TestPerMinuteLimitWithShortWaitIsWaitedOutOnce(t *testing.T) {
 
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	got := svc.runLoop("how many top level zones do I have", "", &trace)
+	got, _ := svc.runLoop("how many top level zones do I have", "", &trace)
 	if strings.Contains(got, "AI error") {
 		t.Fatalf("a per-minute limit with a 0.05s wait was reported as final: %s", got)
 	}
@@ -54,7 +54,7 @@ func TestPerMinuteLimitIsRetriedOnlyOnce(t *testing.T) {
 
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	got := svc.runLoop("q", "", &trace)
+	got, _ := svc.runLoop("q", "", &trace)
 	if !strings.Contains(got, "per-minute token") {
 		t.Fatalf("second refusal not reported with its limit: %s", got)
 	}
@@ -94,7 +94,7 @@ func TestPerMinuteRetryDoesNotSpendAToolRound(t *testing.T) {
 
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	got := svc.runLoop("q", "", &trace)
+	got, _ := svc.runLoop("q", "", &trace)
 	if calls != 7 || !strings.Contains(got, `"ok"`) {
 		t.Fatalf("calls = %d, answer = %s; want 7 calls ending in the answer", calls, got)
 	}
@@ -113,7 +113,7 @@ func TestDailyLimitIsNotRetried(t *testing.T) {
 
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-10-20" }))
 	var trace []map[string]any
-	_ = svc.runLoop("q", "", &trace)
+	_, _ = svc.runLoop("q", "", &trace)
 	if calls != 1 {
 		t.Fatalf("chat calls = %d, want 1: a daily cap must not be retried", calls)
 	}

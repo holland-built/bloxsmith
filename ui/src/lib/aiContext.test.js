@@ -20,6 +20,10 @@ test('errors are left out and the last three answers are kept, oldest first', ()
   assert.ok(c.indexOf('Q: q2') < c.indexOf('Q: q3') && c.indexOf('Q: q3') < c.indexOf('Q: q4'))
 })
 
+test('a failed provider call is not sent along as an answer', () => {
+  assert.equal(chatContext([{ role: 'assistant', text: 'AI error: no', question: 'q1', retry: true }]), '')
+})
+
 test('stays under the server cut-off however long the answers are', () => {
   const long = 'x'.repeat(5000)
   const c = chatContext([...turn('a', long), ...turn('b', long), ...turn('c', long)])

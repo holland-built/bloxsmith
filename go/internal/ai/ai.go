@@ -92,10 +92,15 @@ const maxToolChars = 3000 // _MAX_TOOL_CHARS (server.py:3938)
 
 // HandleQuery is handle_query (server.py:4136): run the tool loop under a 55s
 // deadline, parse the raw model output, and attach the tool trace when present.
+// "retry" is set when the provider call failed, so the page offers the same
+// question again. It comes from runLoop and never from the model's text.
 func (s *Service) HandleQuery(question, contextStr string) map[string]any {
 	trace := []map[string]any{}
-	raw := s.runLoop(question, contextStr, &trace)
+	raw, retry := s.runLoop(question, contextStr, &trace)
 	out := parseAIResponse(raw)
+	if retry {
+		out["retry"] = true
+	}
 	if len(trace) > 0 {
 		out["trace"] = trace
 	}
@@ -185,8 +190,8 @@ func emptyAnswerJSON(finishReason string, hadReasoning bool) string {
 func providerErrJSON(detail string) string {
 	b, err := json.Marshal(map[string]any{
 		"answer": "AI error: " + detail,
-		"suggestions": []string{"try again in a moment", "show network summary",
-			"show offline hosts", "list threat feeds", "show audit logs"},
+		"suggestions": []string{"show network summary", "show offline hosts",
+			"list threat feeds", "show audit logs"},
 	})
 	if err != nil {
 		return `{"answer": "AI error: request failed", "suggestions": []}`
@@ -194,15 +199,20 @@ func providerErrJSON(detail string) string {
 	return string(b)
 }
 
-const noKeyMsg = "AI query requires LLM_API_KEY (or GROQ_API_KEY) in .env — add it and restart the server."
+// aiSettings is where the AI provider is set, by the labels on screen
+// (ui/src/components/TenantManager.jsx).
+const aiSettings = "Settings, Integrations, AI provider"
+
+const noKeyMsg = "Ask AI needs an AI provider and its API key. Add them in " + aiSettings + "."
 
 // runLoop is _handle_query_async (server.py:4044): the bounded tool-calling
 // loop. Returns the model's final raw text (or a canned JSON string on the
 // no-key / timeout / error paths), which the caller feeds to parseAIResponse.
-func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) string {
+// retry is true only when the provider call failed or timed out.
+func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) (raw string, retry bool) {
 	key, base, model := s.creds.LLM()
 	if key == "" {
-		return noKeyMsg
+		return noKeyMsg, false
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
@@ -264,14 +274,14 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 		if err != nil {
 			if ctx.Err() == context.DeadlineExceeded {
 				if best.text != "" {
-					return best.json()
+					return best.json(), false
 				}
-				return timeoutJSON
+				return timeoutJSON, true
 			}
 			log.Printf("_generate_ai_answer: %v", err)
 			if pe, ok := err.(*providerError); ok && pe.Answer != "" {
 				log.Printf("_generate_ai_answer: answer recovered from a call to a tool that does not exist")
-				return pe.Answer
+				return pe.Answer, false
 			}
 			// A per-minute limit is the one 429 that waiting clears, and the
 			// provider says how long. One question re-sends its whole history on
@@ -288,9 +298,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 						continue
 					case <-ctx.Done():
 						if best.text != "" {
-							return best.json()
+							return best.json(), false
 						}
-						return timeoutJSON
+						return timeoutJSON, true
 					}
 				}
 			}
@@ -304,9 +314,9 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			// The retry for more room failed. The text it was meant to finish is
 			// better than an error.
 			if best.text != "" {
-				return best.json()
+				return best.json(), false
 			}
-			return providerErrJSON(providerFailure(err))
+			return providerErrJSON(providerFailure(err)), true
 		}
 		spentTokens += resp.Usage.TotalTokens
 		if len(resp.Choices) == 0 {
@@ -330,13 +340,13 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 			}
 			if ch.content == "" || ch.FinishReason == "length" {
 				if best.text != "" {
-					return best.json()
+					return best.json(), false
 				}
 				log.Printf("_generate_ai_answer: no answer text, finish_reason=%q reasoning=%d bytes",
 					ch.FinishReason, len(ch.reasoning))
-				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != "")
+				return emptyAnswerJSON(ch.FinishReason, ch.reasoning != ""), false
 			}
-			return ch.content
+			return ch.content, false
 		}
 		// Append the assistant message verbatim, then each tool result.
 		messages = append(messages, ch.Message)
@@ -408,17 +418,17 @@ func (s *Service) runLoop(question, contextStr string, trace *[]map[string]any) 
 					continue
 				}
 			} else if ch.content != "" {
-				return ch.content
+				return ch.content, false
 			}
 			break
 		}
 	}
 	if best.text != "" {
-		return best.json()
+		return best.json(), false
 	}
 	// Any text that came with the last lookup round ("Let me check the
 	// subnets…") is not an answer, so it is not passed off as one.
-	return ranOutJSON
+	return ranOutJSON, false
 }
 
 // ranOutJSON is the answer when the lookups ran and no answer came of them,
@@ -476,15 +486,19 @@ func rateLimitDetail(msg string) string {
 	// A daily cap and a per-minute throttle need OPPOSITE advice, so they must not
 	// share a sentence.
 	daily := strings.HasPrefix(kind, "daily")
+	// The provider's own number, or none. "About 100,000 tokens" and "free tier"
+	// stood here for every provider, true of one Groq plan only.
+	size := ""
+	if limit, ok := dailyTokenLimit(msg); ok {
+		size = " (" + commas(limit) + " tokens)"
+	}
 	switch {
 	case daily && wait != "":
-		return "the AI provider's " + kind + " limit for this key is used up — it says to try again in " +
-			wait + ". Asking again before then will not work. This is the free tier's daily budget " +
-			"(about 100,000 tokens, roughly 50 questions); a paid tier or a different LLM key raises it."
+		return "the AI provider's " + kind + " limit for this key" + size + " is used up. It says to try again in " +
+			wait + ". Asking again before then will not work. A higher plan or a different API key may raise it."
 	case daily:
-		return "the AI provider's " + kind + " limit for this key is used up, and it did not say for how " +
-			"long. Asking again will not work until it resets. This is the free tier's daily budget; a " +
-			"paid tier or a different LLM key raises it."
+		return "the AI provider's " + kind + " limit for this key" + size + " is used up, and it did not say for how " +
+			"long. Asking again will not work until it resets. A higher plan or a different API key may raise it."
 	case kind != "" && wait != "":
 		return "the AI provider hit its " + kind + " limit for this key. It says to try again in " +
 			wait + "."
@@ -499,6 +513,15 @@ func rateLimitDetail(msg string) string {
 		return "the AI provider rate-limited this request. Which limit was hit, and for how long, " +
 			"could not be read from its reply — as much of its reply as could be read is in the server log."
 	}
+}
+
+// commas writes 250000 as 250,000.
+func commas(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // retryAfterRe pulls Groq's own figure. Deliberately loose about the number's
@@ -696,10 +719,10 @@ func providerFailure(err error) string {
 // reason" is a claim this code cannot always keep.
 const (
 	providerFailure400 = "the AI provider rejected the request (400). This is usually a tool-calling " +
-		"hiccup on the free tier — asking again normally works. As much of its reply as could be " +
+		"hiccup, and asking again normally works. As much of its reply as could be " +
 		"read is in the server log."
 	providerFailureAuth  = "the AI provider refused the key (auth failed). Check the LLM key in Settings."
-	providerFailure404   = "the AI provider does not recognise the configured model. Check LLM_MODEL."
+	providerFailure404   = "the AI provider does not recognise the configured model. Check the model in " + aiSettings + "."
 	providerFailure5xx   = "the AI provider had a server error. Try again shortly."
 	providerFailureOther = "the AI provider returned an error. The status is in the server log."
 )
