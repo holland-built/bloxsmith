@@ -28,36 +28,41 @@ test('changing the template or the IP space clears the result', async ({ page })
   await expect(result(page)).toContainText('Pick a template and press Compare.');
 });
 
-test('changing the template clears an error', async ({ page }) => {
+const SWITCHES = [
+  { what: 'template', box: 'Template', to: 'site-b' },
+  { what: 'IP space', box: 'IP space (optional)', to: 'Default' },
+];
+
+for (const s of SWITCHES) test(`changing the ${s.what} clears an error`, async ({ page }) => {
   await open(page, async () => ({ status: 500, json: { error: 'the template could not be read' } }));
   await compare(page).click();
   await expect(result(page).getByRole('alert')).toHaveText('the template could not be read');
-  await page.getByRole('combobox', { name: 'Template', exact: true }).selectOption('site-b');
+  await page.getByRole('combobox', { name: s.box, exact: true }).selectOption(s.to);
   await expect(result(page).getByRole('alert')).toHaveCount(0);
 });
 
-for (const late of ['an answer', 'an error'] as const) {
-  test(`${late} for the old template is dropped, and Compare works at once`, async ({ page }) => {
+for (const s of SWITCHES) for (const late of ['an answer', 'an error'] as const) {
+  test(`${late} for the old ${s.what} is dropped, and Compare works at once`, async ({ page }) => {
     let release: () => void = () => {};
     const held = new Promise<void>((r) => { release = r; });
     await open(page, async (b) => {
-      if (b.template === 'site-a') {
+      if (b.template === 'site-a' && !b.ip_space) {
         await held;
-        return late === 'an answer' ? { json: answer('site-a') } : { status: 500, json: { error: 'late failure' } };
+        return late === 'an answer' ? { json: answer('the old choice') } : { status: 500, json: { error: 'late failure' } };
       }
-      return { json: answer(b.template) };
+      return { json: answer('the new choice') };
     });
     await compare(page).click();
     await expect(compare(page)).toHaveText('Comparing…');
-    await page.getByRole('combobox', { name: 'Template', exact: true }).selectOption('site-b');
+    await page.getByRole('combobox', { name: s.box, exact: true }).selectOption(s.to);
     await expect(compare(page)).toHaveText('Compare');
     await compare(page).click();
-    await expect(result(page)).toContainText('missing subnet for site-b');
+    await expect(result(page)).toContainText('missing subnet for the new choice');
     const landed = page.waitForResponse((r) => r.url().includes('/api/drift/check'));
     release();
     await (await landed).finished();
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await expect(result(page)).toContainText('missing subnet for site-b');
-    await expect(result(page)).not.toContainText(/site-a|late failure/);
+    await expect(result(page)).toContainText('missing subnet for the new choice');
+    await expect(result(page)).not.toContainText(/the old choice|late failure/);
   });
 }
