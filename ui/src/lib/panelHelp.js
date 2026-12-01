@@ -385,7 +385,7 @@ export const PANEL_HELP = {
   // ---- Made with Bloxsmith ----
   'made-all': {
     what: 'Everything Bloxsmith made and deleted on any page, newest first, and the demo servers still there.',
-    look: 'Delete asks once first and says whether Bloxsmith made the item. "Safe to delete" means Bloxsmith made it and it has not changed since. Remove on an Automate job or a demo server lists what is still there, then deletes exactly that.',
+    look: '"Safe to delete" means Bloxsmith made the item and it has not changed since. Remove, on an Automate job or a demo server, lists what is still there, then deletes exactly that.',
   },
   'made-find': {
     what: 'Find any item of these kinds by name or address, whoever made it.',
