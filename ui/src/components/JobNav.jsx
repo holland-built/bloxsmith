@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 // The everyday jobs, always one click away: at the top of the side rail from
 // md up, a bar along the bottom on a phone. Their names come from the page list
@@ -55,8 +56,9 @@ function readFull() {
 // THE SIDE BAR (owner, 2026-11-23: "this constantly popping is terrible"). It
 // never widens on hover or focus. Narrow, it shows each icon with its word: a job
 // goes to its page. Hovering, tapping or tabbing to a group shows one small list
-// of that group's pages beside the bar, and clicking the group opens its first
-// page (owner, 2026-12-02: "one click"). The caret
+// of that group's pages beside the bar. Clicking or tapping the group opens that
+// list without changing the page, and clicking it again closes it (owner,
+// 2026-12-02). The caret
 // opens the full menu, which moves the page over and stays open across a refresh.
 // In the full menu the groups fold in place, the open groups are remembered, and
 // the group holding the current page opens. On a phone the header's All pages
@@ -128,8 +130,14 @@ export function JobRail({ tab, groups, tabs, logo }) {
     const a = document.activeElement
     return !!a?.matches(':focus-visible') && !!railRef.current?.querySelector(`[data-nav-group="${id}"]`)?.contains(a)
   }
-  // How the last press began, so a tap can show the list instead of moving.
+  // How the last press began, so Enter or Space can move into the list.
   const pressedBy = useRef('mouse')
+  // The group whose list a click opened. A second click on that icon closes the
+  // list; a click on a list the hover or Tab already opened keeps it open.
+  const clicked = useRef(null)
+  useEffect(() => {
+    if (panel !== clicked.current) clicked.current = null
+  }, [panel])
   // The panel is fixed to the screen so the bar's scrolling cannot clip it. It
   // lines up with its icon and stays on screen.
   useLayoutEffect(() => {
@@ -165,13 +173,20 @@ export function JobRail({ tab, groups, tabs, logo }) {
       // Storage off or full: the choice just lasts until the next refresh.
     }
   }
-  // Narrow bar (owner, 2026-12-02): hovering, tapping or reaching a group icon
-  // by keyboard shows its pages beside it; clicking the icon opens its first page.
+  // Narrow bar (owner, 2026-12-02): hovering, clicking, tapping or reaching a
+  // group icon by keyboard shows its pages beside it, and never changes the page.
   const toggle = (g) => {
     if (!full) {
       clearTimeout(hoverTimer.current)
-      if (pressedBy.current === 'touch' && panel !== g.id) setPanel(g.id)
-      else window.location.hash = g.tabIds[0]
+      if (pressedBy.current !== 'keyboard' && panel === g.id && clicked.current === g.id) {
+        clicked.current = null
+        setPanel(null)
+        return
+      }
+      clicked.current = g.id
+      flushSync(() => setPanel(g.id))
+      // Enter or Space goes on into the list, to its first page.
+      if (pressedBy.current === 'keyboard') document.querySelector(`#nav-${g.id} a`)?.focus()
       return
     }
     const id = g.id

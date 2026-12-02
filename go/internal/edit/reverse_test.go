@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"bloxsmith/internal/demo"
 )
 
 // reverseFake is Infoblox for the reverse-zone check: zones maps a zone fqdn
@@ -103,6 +105,17 @@ func TestReverseZone_LookupError(t *testing.T) {
 	c := newTestClient(f.server(t, nil))
 	if got, err := c.reverseZone("dns/view/v1", netip.MustParseAddr("172.16.5.9")); err == nil {
 		t.Fatalf("reverseZone = %q, nil; want an error when the lookup fails", got)
+	}
+}
+
+// Set up demo data makes demo.ReverseZone in the person's demo view; the PTR
+// check must find it for an address in the demo network.
+func TestReverseZone_FindsTheDemoReverseZone(t *testing.T) {
+	f := &reverseFake{zones: map[string]string{demo.ReverseZone: "dns/view/v1"}}
+	c := newTestClient(f.server(t, nil))
+	got, err := c.reverseZone("dns/view/v1", netip.MustParseAddr("10.250.1.5"))
+	if err != nil || got != demo.ReverseZone {
+		t.Fatalf("reverseZone(10.250.1.5) = %q, %v; want %q", got, err, demo.ReverseZone)
 	}
 }
 
