@@ -1,11 +1,11 @@
 - main "Automate tab":
   - heading "Automate" [level=1]
   - paragraph: Pick a job, answer a few questions, and check what will happen before anything changes.
-  - text: Describe the job
-  - textbox "Describe the job":
-    - /placeholder: e.g. a demo for acme-bank in Europe
-  - button "Plan it" [disabled]
   - navigation "Automate jobs":
+    - list:
+      - listitem:
+        - link "Describe a job":
+          - /url: "#automate?job=describe"
     - group "Make":
       - list:
         - listitem:

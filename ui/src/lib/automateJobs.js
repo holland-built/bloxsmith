@@ -16,7 +16,10 @@ export const JOB_GROUPS = [
     ['edit', 'Edit anything else'],
   ]],
 ]
-export const JOB_TITLES = Object.fromEntries(JOB_GROUPS.flatMap(([, jobs]) => jobs))
+// The first row, above the groups: one sentence, and the AI suggests which
+// jobs match (owner's pick, 2026-12-01: one list, no bar above it).
+export const DESCRIBE = ['describe', 'Describe a job']
+export const JOB_TITLES = Object.fromEntries([DESCRIBE, ...JOB_GROUPS.flatMap(([, jobs]) => jobs)])
 
 const OLD_JOB = { selfservice: 'ip', provision: 'network', editor: 'edit' }
 const OLD_TASK = { record: 'dns', records: 'records', addresses: 'giveback' }

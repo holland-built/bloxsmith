@@ -207,12 +207,13 @@ test('Automate has no Find box, and no bar above the list: Describe a job is its
   await fakeLists(page);
   await page.goto('/#automate');
   await expect(page.getByRole('textbox', { name: /^Find/ })).toHaveCount(0);
-  // The describe box is not above the list any more; it is a job like the others.
-  await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   const row = nav.getByRole('link').first();
   await expect(row).toHaveText('Describe a job');
   await expect(row).toHaveAttribute('href', '#automate?job=describe');
+  // The describe box is not above the list any more; it is a job like the others.
+  await expect(page.getByRole('heading', { level: 2, name: 'Get an IP address' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
   // Styled like any other row.
   const look = (l: import('@playwright/test').Locator) => l.evaluate((el) => {
     const c = getComputedStyle(el);

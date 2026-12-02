@@ -8,7 +8,7 @@ import { failureText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useHashParams } from '../lib/hash.js'
-import { JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
+import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED, TabIntro } from '../components/ui.jsx'
 
@@ -197,7 +197,6 @@ export default function AutomatePage() {
         <PageTitle className="mb-1">Automate</PageTitle>
         <TabIntro>Pick a job, answer a few questions, and check what will happen before anything changes.</TabIntro>
       </div>
-      <PlanBox onOpen={openPlanned} />
       {!full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
       <div className="grid gap-7 md:grid-cols-[minmax(230px,1fr)_minmax(0,2.2fr)]">
         <div className="md:hidden text-copy">
@@ -206,6 +205,12 @@ export default function AutomatePage() {
             className="ml-2 underline underline-offset-2" style={{ color: COLORS.link }}>Pick another job</button>
         </div>
         <nav id="automate-jobs" aria-label="Automate jobs" className={`${listOpen ? '' : 'hidden'} md:block self-start md:border-r md:border-border md:pr-3`}>
+          <ul>
+            <li>
+              <JobLink href={hrefOf(DESCRIBE[0])} current={job === DESCRIBE[0]}
+                onClick={() => { setListOpen(false); if (job === DESCRIBE[0]) focusJob(job) }}>{DESCRIBE[1]}</JobLink>
+            </li>
+          </ul>
           {JOB_GROUPS.map(([group, jobs]) => (
             <div key={group} role="group" aria-label={group}>
               <p aria-hidden="true" className="text-copy text-muted mt-4 mb-1">{group}</p>
@@ -232,7 +237,9 @@ export default function AutomatePage() {
               <section key={id} data-automate-job={id} hidden={id !== job} aria-labelledby={`automate-job-${id}`}>
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
                 <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
-                {FULL[id]
+                {id === DESCRIBE[0]
+                  ? <><PlanBox onOpen={openPlanned} /><Shown on={formShown} /></>
+                  : FULL[id]
                   ? <ShortOrFull key={slot.n} job={id} onShown={formShown} onFull={fullOpen} {...props} />
                   : <Suspense fallback={Wait}><Form key={slot.n} {...props} /><Shown on={formShown} /></Suspense>}
               </section>
