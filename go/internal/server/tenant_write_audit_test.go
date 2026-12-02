@@ -96,6 +96,8 @@ var tenantWriteAuditEvents = map[string][]string{
 	"POST /api/lists/apply":          {"site-list-apply"},
 	"POST /api/lists/proposal/apply": {"site-list-sync"},
 	"POST /api/made/delete":          {"made-delete"},
+	"POST /api/demo-data":            {"demo-data-setup"},
+	"POST /api/demo-data/remove":     {"demo-data-remove"},
 	"POST /api/selfservice/allocate": {"selfservice-allocate", "selfservice-allocate-unknown", "selfservice-allocate-orphaned", "selfservice-allocate-record-unreadable", "selfservice-reserve-record-failed"},
 	"POST /api/dns/records":          {"dns-record-create", "dns-record-create-unreadable"},
 	"POST /api/desk/run":             {"desk-build", "demo-build", "demo-build-error"},

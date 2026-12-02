@@ -108,4 +108,5 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 | Proxmox answers over SSH (and sudo runs) without a password | Copy your key with `ssh-copy-id jsmith@<proxmox-host>`. Then `ssh jsmith@<proxmox-host> sudo -n bash -c true` should return with no prompt |
 | Proxmox has qm, genisoimage, dig and flock | On Proxmox: `apt install -y genisoimage dnsutils` |
 | The demo bridge is up | Do **Set up Proxmox once** above, with the bridge and gateway from your Settings |
-| The bloxsmith-demo IP space is free to create | Another copy of Bloxsmith made it. Delete it in the Infoblox Portal when no demo is running |
+| Bloxsmith knows who is signed in | Infoblox did not say whose API key this is. The demo IP space is named after that person (`bloxsmith-demo-<login>`), so check the key in Settings |
+| The bloxsmith-demo-&lt;login&gt; IP space can be checked | Infoblox did not answer the IP space list. Try again in a moment. A space with that name that is already there (made by Set up demo data on Automate) is used, not made twice |

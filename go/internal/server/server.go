@@ -77,6 +77,13 @@ type Deps struct {
 	// under one (workgate.go). New supplies one when nil.
 	Work     *WorkGate
 	workOnce sync.Once
+	// logins caches who each API key belongs to (demo_data.go signedInEmail),
+	// keyed by the pinned credential's TenantTag so one key never gets
+	// another's answer.
+	logins sync.Map
+	// demoDataMu lets one Set up or Remove demo data run at a time, so two
+	// presses cannot make the same space twice.
+	demoDataMu sync.Mutex
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -184,6 +191,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerListRoutes(mux)
 	d.registerSyncRoutes(mux)
 	d.registerDemoRoutes(mux)
+	d.registerDemoDataRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and
 	// deliberately NOT under /api/, so no gate in this file — the vault lock, the
 	// write guard, the write lock — has any opinion about it. See healthz.
