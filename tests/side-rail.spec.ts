@@ -14,7 +14,7 @@ const GROUPS = ['Status', 'Inventory', 'Risk', 'Change', 'Ask'];
 // What each group's small list holds: its pages, minus the ones the bar already
 // shows as their own icon.
 const PAGES: Record<string, string[]> = {
-  Status: ['Best practices', 'Value'],
+  Status: ['Best practices', 'Value', 'Visibility'],
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
   Change: ['Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],

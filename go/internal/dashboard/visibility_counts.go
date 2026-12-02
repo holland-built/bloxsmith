@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"bloxsmith/internal/cache"
+	"bloxsmith/internal/via"
 )
 
 // visBudget bounds the whole assessment, well inside the AI loop's 55-second
@@ -73,7 +74,33 @@ type VisFile struct {
 	Charts        VisCharts  `json:"charts"`
 	DNSPanelTotal *string    `json:"dnsPanelTotal"`
 	Notes         []VisNote  `json:"notes"`
+	// ReadVia says which way each finding group's reads went (the MCP or
+	// the API, and why), keyed by visGroups, for the line under each panel on
+	// the Visibility page. Not part of data.json: the page reads it from
+	// VisPage, and it is cached with the counts it describes.
+	ReadVia map[string]*via.Summary `json:"-"`
 }
+
+// VisPage is what the Visibility page reads (GET
+// /api/visibility-counts?view=page): data.json plus ReadVia, and the
+// Infoblox Portal's address for the "Open the Portal" link beside a count
+// that was not read.
+type VisPage struct {
+	VisFile
+	Via    map[string]*via.Summary `json:"via"`
+	Portal string                  `json:"portal"`
+}
+
+// The finding groups on the Visibility page, as the Glean report groups the
+// 18 counts. Each group's reads keep their own via record.
+const (
+	visZombie       = "zombie"       // counts 1 to 4
+	visNoncompliant = "noncompliant" // 5 and 6
+	visCmdb         = "cmdb"         // 7 and 8
+	visDNSMissing   = "dnsMissing"   // 9 and 10
+	visSubnets      = "subnets"      // 11 to 13
+	visDNSRisk      = "dnsRisk"      // 14 to 18
+)
 
 // visFindings names the 18 rows and the Portal screen each is read from
 // (visibility-collect skill), so a null count can say where to look.
@@ -119,6 +146,7 @@ type visInputs struct {
 	Types         []chartItem
 	TypesComplete bool
 	TypesM        Metric
+	Via           map[string]*via.Summary
 }
 
 // readVisibility makes every read, visConcurrency at a time, inside ctx.
@@ -126,33 +154,59 @@ func (s *Service) readVisibility(ctx context.Context) visInputs {
 	in := visInputs{NonIndicators: map[string]Metric{}, DNS: map[string]Metric{}}
 	nonInd := make([]Metric, len(noncomplyIndicators))
 	dns := make([]Metric, len(dnsKnownFlags))
+	// Each finding group reads through its own via trace, so its panel can
+	// say which way its reads went; every call still counts on the request's.
+	parent := s.Rest.Trace()
+	if parent == nil {
+		parent = via.From(ctx)
+	}
+	traces := map[string]*via.Trace{}
+	part := func(group string) (*Service, context.Context) {
+		t := parent.Sub()
+		traces[group] = t
+		return s.With(s.Rest.WithTrace(t)), via.With(ctx, t)
+	}
+	zs, zctx := part(visZombie)
+	ns, nctx := part(visNoncompliant)
+	cs, cctx := part(visCmdb)
+	ms, mctx := part(visDNSMissing)
+	ss, sctx := part(visSubnets)
+	rs, rctx := part(visDNSRisk)
+
 	var tasks []func()
 	for i, t := range zombieTypes {
-		tasks = append(tasks, func() { in.Zombie[i] = s.assetCount(ctx, classIs("Zombie"), assetTypeIs(t)) })
+		tasks = append(tasks, func() { in.Zombie[i] = zs.assetCount(zctx, classIs("Zombie"), assetTypeIs(t)) })
 	}
 	for i, f := range dnsKnownFlags {
-		tasks = append(tasks, func() { dns[i] = s.readDNSFlag(ctx, f, 0).Count })
+		tasks = append(tasks, func() { dns[i] = rs.readDNSFlag(rctx, f, 0).Count })
 	}
 	tasks = append(tasks,
-		func() { in.Combos, in.CombosM = s.readCombos(ctx) },
-		func() { in.Connectors = s.FetchConnectorHealth(ctx) },
-		func() { in.MissFwd = s.assetCount(ctx, indicatorIs("DNS Forward Record")) },
-		func() { in.MissPtr = s.assetCount(ctx, indicatorIs("DNS Pointer Record")) },
-		func() { in.Under = s.restCountCtx(ctx, subnetPath, subnetFilter(subnetUnderFilter)) },
-		func() { in.Over = s.restCountCtx(ctx, subnetPath, subnetFilter(subnetOverFilter)) },
+		func() { in.Combos, in.CombosM = cs.readCombos(cctx) },
+		func() { in.Connectors = cs.FetchConnectorHealth(cctx) },
+		func() { in.MissFwd = ms.assetCount(mctx, indicatorIs("DNS Forward Record")) },
+		func() { in.MissPtr = ms.assetCount(mctx, indicatorIs("DNS Pointer Record")) },
+		func() { in.Under = ss.restCountCtx(sctx, subnetPath, subnetFilter(subnetUnderFilter)) },
+		func() { in.Over = ss.restCountCtx(sctx, subnetPath, subnetFilter(subnetOverFilter)) },
 		func() {
-			in.OverSmall = s.restCountCtx(ctx, subnetPath, subnetFilter(subnetOverFilter, subnetSmallFilter))
+			in.OverSmall = ss.restCountCtx(sctx, subnetPath, subnetFilter(subnetOverFilter, subnetSmallFilter))
 		},
-		func() { in.OtherFlags, in.OtherM = s.readDNSOtherFlags(ctx) },
+		func() { in.OtherFlags, in.OtherM = rs.readDNSOtherFlags(rctx) },
+		// The asset-type chart belongs to no group: the request's trace only.
 		func() {
 			in.Types, in.TypesComplete, in.TypesM = s.assetSplit(ctx, "taxonomy_type_label", visTypesTop)
 		},
-		func() { in.Noncompliant = s.assetCount(ctx, classIs("Noncompliant")) },
+		func() { in.Noncompliant = ns.assetCount(nctx, classIs("Noncompliant")) },
 	)
 	for i, ind := range noncomplyIndicators {
-		tasks = append(tasks, func() { nonInd[i] = s.assetCount(ctx, indicatorIs(ind)) })
+		tasks = append(tasks, func() { nonInd[i] = ns.assetCount(nctx, indicatorIs(ind)) })
 	}
 	runBounded(tasks...)
+	in.Via = map[string]*via.Summary{}
+	for g, t := range traces {
+		if sum := t.Summary(); sum != nil {
+			in.Via[g] = sum
+		}
+	}
 	for i, f := range dnsKnownFlags {
 		in.DNS[f] = dns[i]
 	}
@@ -187,7 +241,8 @@ func assembleVisibility(in visInputs, date string) (f VisFile, whole bool) {
 		Source:     VisSource{Kind: "bloxsmith", Name: "Bloxsmith, read from the Infoblox Portal API", Link: ""},
 		Charts: VisCharts{AssetTypes: []chartItem{}, CmdbMissingBySource: []chartItem{},
 			CmdbOrphanedByType: []chartItem{}, CloudProviders: []chartItem{}},
-		Notes: []VisNote{},
+		Notes:   []VisNote{},
+		ReadVia: in.Via,
 	}
 	set := func(n int, m Metric, how string) {
 		row := VisCount{N: n, From: "portal", Ref: visFindings[n-1].Ref}

@@ -101,3 +101,47 @@ func TestVisibilityCountsRoute_CSV(t *testing.T) {
 		t.Fatal("expected at least one unread count left blank (CMDB rows have no source here)")
 	}
 }
+
+// ?view=page is what the Visibility page reads: the same 18 counts, as JSON to
+// show rather than a file to save, with which way each finding group's reads
+// went. The download stays the Glean file and carries no "via".
+func TestVisibilityCountsRoute_Page(t *testing.T) {
+	up := &countingUpstream{calls: map[string]int{}, respond: func(w http.ResponseWriter, r *http.Request) bool {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/cubejs/v1/query":
+			_, _ = io.WriteString(w, `{"result":{"data":[]}}`)
+		case "/api/ddi/v1/ipam/subnet":
+			_, _ = io.WriteString(w, `{"results":[],"page":{"total_size":"0"}}`)
+		default:
+			_, _ = io.WriteString(w, `{"results":[]}`)
+		}
+		return true
+	}}
+	h, _ := newCachedChassis(t, up)
+	rr := get(h, "/api/visibility-counts?view=page")
+	if rr.Code != 200 {
+		t.Fatalf("HTTP %d %s", rr.Code, rr.Body.String())
+	}
+	if cd := rr.Header().Get("Content-Disposition"); cd != "" {
+		t.Fatalf("the page view is not a download: Content-Disposition = %q", cd)
+	}
+	var p map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	counts, _ := p["counts"].([]any)
+	if len(counts) != 18 {
+		t.Fatalf("got %d counts", len(counts))
+	}
+	if portal, _ := p["portal"].(string); !strings.HasPrefix(portal, "http") {
+		t.Fatalf("portal = %v, want the Infoblox address", p["portal"])
+	}
+	if _, ok := p["via"].(map[string]any); !ok {
+		t.Fatalf("no via object: %v", p["via"])
+	}
+	file := get(h, "/api/visibility-counts")
+	if strings.Contains(file.Body.String(), `"via"`) || strings.Contains(file.Body.String(), "ReadVia") {
+		t.Fatal("the Glean file must not carry the page's via record")
+	}
+}

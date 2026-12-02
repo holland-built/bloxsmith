@@ -408,6 +408,32 @@ export const PANEL_HELP = {
     look: 'Time saved is an estimate: 10 minutes for each job done by hand in the Infoblox Portal. "Not checked" means the job history could not be read.',
   },
 
+  // ---- Visibility ----
+  'vis-dns-risk': {
+    what: 'DNS records Infoblox flags as dangling, abandoned, untrusted, stale or otherwise high-risk, from the Visibility Assessment.',
+    look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
+  },
+  'vis-noncompliant': {
+    what: 'Assets open to the internet and assets left unencrypted, from the Visibility Assessment.',
+    look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
+  },
+  'vis-zombie': {
+    what: 'Cloud assets left behind: detached storage volumes, orphan public IPs and load balancers, and underutilized virtual machines.',
+    look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
+  },
+  'vis-cmdb': {
+    what: 'Assets on the network that the CMDB has no record of, and CMDB records for assets the network no longer sees.',
+    look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
+  },
+  'vis-subnets': {
+    what: 'Subnets that are nearly empty, nearly full, or overlapping, from the Visibility Assessment.',
+    look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
+  },
+  'vis-dns-missing': {
+    what: 'Assets with no DNS forward record or no DNS pointer record, so alerts show only an address.',
+    look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
+  },
+
   // ---- Demo server ----
   'demo-settings': {
     what: 'The Proxmox host, demo network, NIOS-X image and join token, set once and kept in the encrypted vault.',

@@ -15,7 +15,7 @@ const BANNED: [string, RegExp][] = [
   ['a bare HTTP code', /\bHTTP \d{3}\b/],
 ];
 
-const PAGES = ['overview', 'daily', 'best-practices', 'value', 'network', 'dns', 'security', 'infra', 'assets',
+const PAGES = ['overview', 'daily', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets',
   'incidents', 'audit', 'changes', 'automate', 'provision', 'selfservice', 'editor', 'drift', 'lists', 'made',
   'demo', 'ai', 'chart'];
 
