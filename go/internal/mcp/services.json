@@ -1,0 +1,539 @@
+[
+ {
+  "service": "Anycast",
+  "base": "/api/anycast/v1",
+  "endpoints": [
+   "/accm/ac_configs",
+   "/accm/ac_configs/{id}",
+   "/accm/ac_runtime_statuses",
+   "/accm/ac_runtime_statuses/{id}",
+   "/accm/op_hosts/{id}",
+   "/accm/oph_config_statuses/{ophid}/latest",
+   "/accm/oph_configs/{ophid}/{version}",
+   "/onprem_config/{ophid}/{version}",
+   "/onprem_config_statuses/{ophid}/latest"
+  ]
+ },
+ {
+  "service": "Atcdfp",
+  "base": "/api/atcdfp/v1",
+  "endpoints": [
+   "/config/check",
+   "/dfp_services",
+   "/dfp_services/{payload.service_id}",
+   "/dfp_services/{service_id}",
+   "/report_view"
+  ]
+ },
+ {
+  "service": "Atcep",
+  "base": "/api/endpoints/atcep/v1",
+  "endpoints": [
+   "/adminupdate",
+   "/authn_defaults",
+   "/authn_profiles",
+   "/config/check",
+   "/join_token",
+   "/mdm_configs",
+   "/rc_download_bundle",
+   "/rc_download_urls",
+   "/roaming_device/os_versions",
+   "/roaming_device/status",
+   "/roaming_device/vpn_vendor_count",
+   "/roaming_device_groups",
+   "/roaming_device_groups/{id}",
+   "/roaming_device_groups/{id}/upload_logs",
+   "/roaming_devices",
+   "/roaming_devices/{client_id}",
+   "/roaming_devices/{payload.client_id}",
+   "/roaming_devices/{payload.client_id}/upload_logs",
+   "/roaming_devices_download",
+   "/roaming_devices_metadata"
+  ]
+ },
+ {
+  "service": "Atcfw",
+  "base": "/api/atcfw/v1",
+  "endpoints": [
+   "/access_codes",
+   "/access_codes/{access_key}",
+   "/access_codes/{payload.access_key}",
+   "/app_approvals",
+   "/application_filters",
+   "/application_filters/{id}",
+   "/block_approvals",
+   "/category_filters",
+   "/category_filters/{id}",
+   "/content_categories",
+   "/db_conn_statistics",
+   "/doh_fqdns",
+   "/endpoint_config_data",
+   "/internal_domain_lists",
+   "/internal_domain_lists/{id}",
+   "/internal_domain_lists/{id}/items",
+   "/named_lists",
+   "/named_lists/{id}",
+   "/named_lists/{id}/items",
+   "/named_lists_download",
+   "/network_lists",
+   "/network_lists/{id}",
+   "/pop_regions",
+   "/pop_regions/{id}",
+   "/rc_group_bypass_lists",
+   "/security_policies",
+   "/security_policies/{id}",
+   "/security_policy_migrations/{policy_id}",
+   "/security_policy_rules",
+   "/threat_feeds",
+   "/ti/list",
+   "/ti/lists"
+  ]
+ },
+ {
+  "service": "AuditLog",
+  "base": "/api/auditlog/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Authnapi",
+  "base": "/api/authn/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Authz",
+  "base": "/authz/v1",
+  "endpoints": []
+ },
+ {
+  "service": "BootstrapApp",
+  "base": "/bootstrap-app/v1",
+  "endpoints": []
+ },
+ {
+  "service": "BulkService",
+  "base": "/bulk/v1",
+  "endpoints": []
+ },
+ {
+  "service": "CDC",
+  "base": "/api/cdc-flow",
+  "endpoints": [
+   "/v1/applications",
+   "/v1/applications/{id}",
+   "/v1/cdcs/hosts",
+   "/v1/cdcs/hosts/{id}",
+   "/v1/data_sources",
+   "/v1/data_sources/{name}",
+   "/v1/destinations/application",
+   "/v1/destinations/application/{id}",
+   "/v1/destinations/bloxone",
+   "/v1/destinations/bloxone/{id}",
+   "/v1/destinations/http",
+   "/v1/destinations/http/{id}",
+   "/v1/destinations/reporting",
+   "/v1/destinations/reporting/{id}",
+   "/v1/destinations/splunk",
+   "/v1/destinations/splunk/{id}",
+   "/v1/destinations/splunkcloud",
+   "/v1/destinations/splunkcloud/{id}",
+   "/v1/destinations/syslog",
+   "/v1/destinations/syslog/{id}",
+   "/v1/display/applications",
+   "/v1/display/destinations",
+   "/v1/display/etls/filters",
+   "/v1/display/etls/ingress_filters",
+   "/v1/display/sources",
+   "/v1/etls/filters/fqdn",
+   "/v1/etls/filters/fqdn/{id}",
+   "/v1/etls/filters/hostname",
+   "/v1/etls/filters/hostname/{id}",
+   "/v1/etls/filters/ip_network",
+   "/v1/etls/filters/ip_network/{id}",
+   "/v1/etls/filters/local_zones",
+   "/v1/etls/filters/local_zones/{id}",
+   "/v1/etls/filters/ophid",
+   "/v1/etls/filters/ophid/{id}",
+   "/v1/etls/filters/record_type",
+   "/v1/etls/filters/record_type/{id}",
+   "/v1/etls/filters/regex",
+   "/v1/etls/filters/regex/{id}",
+   "/v1/etls/filters/threat_class_property",
+   "/v1/etls/filters/threat_class_property/{id}",
+   "/v1/notification",
+   "/v1/product_applications",
+   "/v1/product_applications/{product_id}",
+   "/v1/scripts",
+   "/v1/scripts/{file_id}",
+   "/v1/sources/bloxone",
+   "/v1/sources/bloxone/{id}",
+   "/v1/sources/nios",
+   "/v1/sources/nios/{id}",
+   "/v1/sources/schedule",
+   "/v1/sources/schedule/{id}",
+   "/v1/subscriptions",
+   "/v1/subscriptions/{id}",
+   "/v2/config/check",
+   "/v2/display/flows",
+   "/v2/display/flows/{id}",
+   "/v2/flows/data",
+   "/v2/flows/data/{id}",
+   "/v2/flows/test-event",
+   "/v2/flows/test-event-parameters",
+   "/v2/services",
+   "/v2/services/{id}"
+  ]
+ },
+ {
+  "service": "CloudDiscoveryProviders",
+  "base": "/api/cloud_discovery/v2",
+  "endpoints": []
+ },
+ {
+  "service": "CloudForwarders",
+  "base": "/api/dns/v1/cloud_forwarder",
+  "endpoints": []
+ },
+ {
+  "service": "CustomerMetrics",
+  "base": "/api/monitoring/v1",
+  "endpoints": []
+ },
+ {
+  "service": "DTC",
+  "base": "/api/ddi/v1",
+  "endpoints": []
+ },
+ {
+  "service": "DhcpLeases",
+  "base": "/api/ddi/v1",
+  "endpoints": [
+   "/dhcp/fingerprint",
+   "/dhcp/fingerprint/{id}",
+   "/dhcp/fingerprint_class",
+   "/dhcp/fingerprint_class/{id}",
+   "/dhcp/global_lease",
+   "/dhcp/global_lease/{id}",
+   "/dhcp/lease",
+   "/dhcp/lease_command",
+   "/dhcp/system_fingerprint",
+   "/dhcp/system_fingerprint/{id}"
+  ]
+ },
+ {
+  "service": "DiagnosticService",
+  "base": "/diagnostic-service/v1",
+  "endpoints": []
+ },
+ {
+  "service": "DnsConfig",
+  "base": "/api/ddi/v1",
+  "endpoints": [
+   "/dns/acl",
+   "/dns/acl/{id}",
+   "/dns/auth_nsg",
+   "/dns/auth_nsg/{id}",
+   "/dns/auth_zone",
+   "/dns/auth_zone/copy",
+   "/dns/auth_zone/export_trust_anchors",
+   "/dns/auth_zone/sign",
+   "/dns/auth_zone/unsign",
+   "/dns/auth_zone/{id}",
+   "/dns/auth_zone/{id}/dnssec_key_status",
+   "/dns/auth_zone/{zone.resource_id}/dnssec_key/{key_id}",
+   "/dns/cache_flush",
+   "/dns/convert_domain_name/{domain_name}",
+   "/dns/convert_rname/{email_address}",
+   "/dns/delegation",
+   "/dns/delegation/{id}",
+   "/dns/forward_nsg",
+   "/dns/forward_nsg/{id}",
+   "/dns/forward_zone",
+   "/dns/forward_zone/copy",
+   "/dns/forward_zone/{id}",
+   "/dns/global",
+   "/dns/global/{id}",
+   "/dns/host",
+   "/dns/host/{id}",
+   "/dns/rpz",
+   "/dns/rpz/reorder",
+   "/dns/rpz/{id}",
+   "/dns/server",
+   "/dns/server/{id}",
+   "/dns/service",
+   "/dns/service/{id}",
+   "/dns/stub_zone",
+   "/dns/stub_zone/copy",
+   "/dns/stub_zone/{id}",
+   "/dns/universal_service/{universal_service_id}/associations",
+   "/dns/universal_service/{universal_service_id}/associations/count",
+   "/dns/view",
+   "/dns/view/bulk_copy",
+   "/dns/view/{id}",
+   "/dtc/lbdn",
+   "/dtc/lbdn/{id}"
+  ]
+ },
+ {
+  "service": "DnsData",
+  "base": "/api/ddi/v1",
+  "endpoints": [
+   "/dns/auth_zone/{id}/import_keyset",
+   "/dns/configure_record_protection",
+   "/dns/record",
+   "/dns/record/{id}",
+   "/dns/record/{id}/serial_increment",
+   "/dns/rpz_rule",
+   "/dns/rpz_rule/{id}",
+   "/dns/shared_record",
+   "/dns/shared_record/{id}",
+   "/dns/shared_record_group",
+   "/dns/shared_record_group/{id}",
+   "/dns/shared_record_group/{id}/zone_associations"
+  ]
+ },
+ {
+  "service": "HostActivation",
+  "base": "/host-activation/v1",
+  "endpoints": [
+   "/cert/{cert_serial}/revoke",
+   "/csr",
+   "/csr/{activation_code}/approve",
+   "/csr/{activation_code}/deny",
+   "/host/{ophid}/revoke",
+   "/jointoken",
+   "/jointoken/{id}",
+   "/jointokens",
+   "/registration/verify"
+  ]
+ },
+ {
+  "service": "Identity",
+  "base": "/v2",
+  "endpoints": []
+ },
+ {
+  "service": "Infrastructure",
+  "base": "/api/infra/v1",
+  "endpoints": [
+   "/applications",
+   "/detail_hosts",
+   "/detail_services",
+   "/hosts",
+   "/hosts/assign_tags",
+   "/hosts/unassign_tags",
+   "/hosts/{from.resource_id}/replace/{to.resource_id}",
+   "/hosts/{id}",
+   "/hosts/{id}/disconnect",
+   "/hosts/{id}/toggle_state",
+   "/services",
+   "/services/{id}"
+  ]
+ },
+ {
+  "service": "IpamFederation",
+  "base": "/api/ddi/v1",
+  "endpoints": [
+   "/federation/aws/scope/management",
+   "/federation/aws/scope/token",
+   "/federation/create_next_available_fld",
+   "/federation/delegation",
+   "/federation/delegation/{id}",
+   "/federation/federated_block",
+   "/federation/federated_block/{id}",
+   "/federation/federated_block/{id}/create_next_available_fld",
+   "/federation/federated_block/{id}/next_available_federated_block",
+   "/federation/federated_block/{id}/next_available_overlapping_block",
+   "/federation/federated_block/{id}/next_available_reserved_block",
+   "/federation/federated_pool",
+   "/federation/federated_pool/{id}",
+   "/federation/federated_pool/{id}/create_next_available_fld",
+   "/federation/federated_pool/{id}/next_available_federated_block",
+   "/federation/federated_realm",
+   "/federation/federated_realm/{id}",
+   "/federation/forward_looking_delegation",
+   "/federation/forward_looking_delegation/{id}",
+   "/federation/list_next_available_fld",
+   "/federation/next_appropriate_delegation",
+   "/federation/overlapping_block",
+   "/federation/overlapping_block/{id}",
+   "/federation/reserved_block",
+   "/federation/reserved_block/{id}"
+  ]
+ },
+ {
+  "service": "Ipamsvc",
+  "base": "/api/ddi/v1",
+  "endpoints": [
+   "/dhcp/config_profile/delink_object",
+   "/dhcp/config_profile/delink_profile",
+   "/dhcp/config_profile/link_object",
+   "/dhcp/config_profile/link_profile",
+   "/dhcp/config_profile/profiles",
+   "/dhcp/config_profile/subnets",
+   "/dhcp/filter",
+   "/dhcp/fixed_address",
+   "/dhcp/fixed_address/{id}",
+   "/dhcp/global",
+   "/dhcp/global/{id}",
+   "/dhcp/ha_group",
+   "/dhcp/ha_group/linked_ha_groups",
+   "/dhcp/ha_group/{id}",
+   "/dhcp/hardware_filter",
+   "/dhcp/hardware_filter/{id}",
+   "/dhcp/host",
+   "/dhcp/host/{id}",
+   "/dhcp/host/{id}/associations",
+   "/dhcp/leases_command",
+   "/dhcp/mac_address_item",
+   "/dhcp/mac_address_item/bulk_create",
+   "/dhcp/mac_address_item/upload",
+   "/dhcp/mac_address_item/{id}",
+   "/dhcp/option_code",
+   "/dhcp/option_code/{id}",
+   "/dhcp/option_filter",
+   "/dhcp/option_filter/{id}",
+   "/dhcp/option_group",
+   "/dhcp/option_group/{id}",
+   "/dhcp/option_space",
+   "/dhcp/option_space/{id}",
+   "/dhcp/server",
+   "/dhcp/server/{id}",
+   "/dhcp/service",
+   "/dhcp/service/{id}",
+   "/dhcp/universal_service/{id}/associations",
+   "/dhcp/universal_service/{id}/associations/count",
+   "/ipam/address",
+   "/ipam/address/{id}",
+   "/ipam/address_block",
+   "/ipam/address_block/{id}",
+   "/ipam/address_block/{id}/ancestor",
+   "/ipam/address_block/{id}/copy",
+   "/ipam/address_block/{id}/nextavailableaddressblock",
+   "/ipam/address_block/{id}/nextavailableip",
+   "/ipam/address_block/{id}/nextavailablesubnet",
+   "/ipam/asm",
+   "/ipam/asm/{id}",
+   "/ipam/dns_usage",
+   "/ipam/dns_usage/{id}",
+   "/ipam/export/table",
+   "/ipam/host",
+   "/ipam/host/{id}",
+   "/ipam/ip_space",
+   "/ipam/ip_space/bulk_copy",
+   "/ipam/ip_space/{id}",
+   "/ipam/ip_space/{id}/conflicts",
+   "/ipam/ip_space/{id}/copy",
+   "/ipam/range",
+   "/ipam/range/{id}",
+   "/ipam/range/{id}/nextavailableip",
+   "/ipam/shared_network",
+   "/ipam/shared_network/{id}",
+   "/ipam/shared_network/{id}/set_host_or_ha_group",
+   "/ipam/shared_network/{id}/subnets",
+   "/ipam/subnet",
+   "/ipam/subnet/{id}",
+   "/ipam/subnet/{id}/ancestor",
+   "/ipam/subnet/{id}/copy",
+   "/ipam/subnet/{id}/nextavailableip"
+  ]
+ },
+ {
+  "service": "Licensing",
+  "base": "/licensing/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Locations",
+  "base": "/api/infra/v1",
+  "endpoints": []
+ },
+ {
+  "service": "NIOSXasaService",
+  "base": "/api/universalinfra/v1",
+  "endpoints": []
+ },
+ {
+  "service": "NTPService",
+  "base": "/api/ntp/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Notifications-Config",
+  "base": "/atlas-notifications-config/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Notifications-Mailbox",
+  "base": "/atlas-notifications-mailbox/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Notifications-Thresholding",
+  "base": "/atlas-notifications-thresholding/v1",
+  "endpoints": []
+ },
+ {
+  "service": "OnpremCustomerMetricsController",
+  "base": "/api/hostmonitoring/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Redirect",
+  "base": "/api/atcfw/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Scheduler",
+  "base": "",
+  "endpoints": []
+ },
+ {
+  "service": "TIDEBulkExport",
+  "base": "",
+  "endpoints": []
+ },
+ {
+  "service": "TIDEData",
+  "base": "",
+  "endpoints": []
+ },
+ {
+  "service": "TIDEDossier",
+  "base": "",
+  "endpoints": [
+   "/tide/api/services/intel/lookup/feedback",
+   "/tide/api/services/intel/lookup/feedback/types",
+   "/tide/api/services/intel/lookup/indicator/{indicator_type}",
+   "/tide/api/services/intel/lookup/jobs",
+   "/tide/api/services/intel/lookup/jobs/{job_id}",
+   "/tide/api/services/intel/lookup/jobs/{job_id}/pending",
+   "/tide/api/services/intel/lookup/jobs/{job_id}/results",
+   "/tide/api/services/intel/lookup/jobs/{job_id}/tasks/{task_id}",
+   "/tide/api/services/intel/lookup/jobs/{job_id}/tasks/{task_id}/results",
+   "/tide/api/services/intel/lookup/source/{source_id}/targets",
+   "/tide/api/services/intel/lookup/sources",
+   "/tide/api/services/intel/lookup/sources/target/{type}",
+   "/tide/api/services/intel/lookup/targets"
+  ]
+ },
+ {
+  "service": "Tdlad",
+  "base": "/api/tdlad/v1",
+  "endpoints": []
+ },
+ {
+  "service": "Templating",
+  "base": "/api/templating/infra/v1",
+  "endpoints": []
+ },
+ {
+  "service": "UpgradePolicy",
+  "base": "/api/upgrade_policy",
+  "endpoints": []
+ },
+ {
+  "service": "cfl",
+  "base": "/atlas-logs/v2",
+  "endpoints": []
+ }
+]

@@ -30,6 +30,10 @@ type Service struct {
 	Rest  *rest.Client
 	Cache *cache.Cache
 	Mcp   *mcp.Client
+	// McpFor is the MCP client that sends exactly the given key
+	// (mcp.Router.ClientFor). With uses it so a request's MCP calls carry the
+	// key its REST calls are pinned to. Nil keeps Mcp as it is.
+	McpFor func(auth string) *mcp.Client
 	// Axur is the brand-protection vendor's API, on its own credential and its
 	// own base URL. It is a SEPARATE field rather than a base-URL swap on Rest,
 	// and With() deliberately leaves it alone: Rest follows the Infoblox account
@@ -85,6 +89,12 @@ func New(r *rest.Client, c *cache.Cache) *Service {
 func (s *Service) With(r *rest.Client) *Service {
 	cp := *s
 	cp.Rest = r
+	// The MCP is pinned with the REST client: never another account's key.
+	if s.McpFor != nil && r != nil && r.Pinned() {
+		if _, key := r.PinResolved(); key != "" {
+			cp.Mcp = s.McpFor(key)
+		}
+	}
 	return &cp
 }
 

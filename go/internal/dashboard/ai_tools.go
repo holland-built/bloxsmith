@@ -721,6 +721,5 @@ func aiInt(v any) (int, bool) {
 // restRows is GetStrict tied to the question's context: once Ask AI's Stop
 // ends it, no further Infoblox call starts, and one on its way is dropped.
 func (s *Service) restRows(ctx context.Context, path string, params map[string]string) ([]any, error) {
-	rows, _, err := s.Rest.GetPageStrictCtx(ctx, path, params)
-	return rows, err
+	return s.Rest.GetStrictCtx(ctx, path, params)
 }

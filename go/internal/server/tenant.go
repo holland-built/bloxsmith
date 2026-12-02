@@ -13,6 +13,7 @@ import (
 	"bloxsmith/internal/provision"
 	"bloxsmith/internal/rest"
 	"bloxsmith/internal/vault"
+	"bloxsmith/internal/via"
 )
 
 // Request-scoped tenant binding.
@@ -120,13 +121,16 @@ func (d *Deps) withPinnedTenant(next http.Handler) http.Handler {
 		}
 		// Only a request that can change the tenant resolves its account here:
 		// that can wait for a switch in progress, and a page read must not.
+		// One trace per request, on the pinned client (REST calls) and on the
+		// context (MCP calls), so d.json can say which way the data came.
+		t := via.New()
 		if !requestChangesTenant(r.Method, r.URL.Path) {
-			ctx := context.WithValue(r.Context(), pinnedRestKey, d.Rest.Pin())
+			ctx := context.WithValue(via.With(r.Context(), t), pinnedRestKey, d.Rest.Pin().WithTrace(t))
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
 		c, id := d.pinTenant()
-		ctx := context.WithValue(context.WithValue(r.Context(), pinnedRestKey, c), pinnedIDKey, id)
+		ctx := context.WithValue(context.WithValue(via.With(r.Context(), t), pinnedRestKey, c.WithTrace(t)), pinnedIDKey, id)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

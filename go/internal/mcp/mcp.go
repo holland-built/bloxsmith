@@ -13,6 +13,7 @@
 package mcp
 
 import (
+	"bloxsmith/internal/via"
 	"bytes"
 	"cmp"
 	"context"
@@ -305,6 +306,7 @@ func (c *Client) post(ctx context.Context, method string, params any, notify boo
 	}
 
 	auth := c.auth()
+	countCall(credTag(c.url, auth))
 	c.mu.Lock()
 	c.nextID++
 	id := c.nextID
@@ -751,6 +753,7 @@ func SuccessFieldTrue(text string, payload map[string]any) bool {
 // out-of-band (e.g. a read-back of the mutated resource).
 func (c *Client) CallToolChecked(ctx context.Context, name string, args map[string]any, ok SuccessPredicate) (string, error) {
 	text, err := c.CallTool(ctx, name, args)
+	via.From(ctx).MCP()
 	// The tool answered, so this is a rejection, never a transport error, and
 	// the success predicate is not asked: isError outranks the text.
 	var te *ToolError
@@ -1223,17 +1226,44 @@ func (c *Client) QueryCube(ctx context.Context, cube string, measures []string, 
 
 // QueryCubeErr is QueryCube that also says why a nil slice is nil. The error is
 // what failed; Reason turns it into a sentence for the panel.
+//
+// MCP FIRST. It used to ask the Cube.js endpoint first and the MCP only when
+// that could not answer. Bloxsmith is built to show off the MCP, so the MCP now
+// answers first (under ReadDeadline, with the per-key memory in health.go),
+// and the Cube.js endpoint answers when the MCP cannot or did not: a range that
+// starts more than 30 days back (the MCP cuts it, see cubeWhy), no MCP
+// permission, a timeout, or the gateway's limit. Which way it went, and why,
+// is recorded on the request's via trace for the line under the panel.
 func (c *Client) QueryCubeErr(ctx context.Context, cube string, measures []string, opts map[string]any) ([]map[string]any, error) {
+	t := via.From(ctx)
+	why := cubeWhy(opts)
+	if why == "" {
+		why = c.Skip(3)
+	}
+	if why == "" {
+		var rows []map[string]any
+		err := c.tryRead(ctx, func(ctx context.Context) error {
+			var err error
+			rows, err = c.queryCubeMCP(ctx, cube, measures, opts)
+			return err
+		})
+		if why = c.Note(err); why == "" {
+			t.MCP()
+			return rows, nil
+		}
+		log.Printf("mcp: QueryCube %s: the MCP did not answer (%s), asking Cube.js directly", cube, why)
+	}
+	t.API(why)
 	rows, fallback, err := c.queryCubeDirect(ctx, measures, opts)
 	if err != nil {
 		log.Printf("mcp: QueryCube %s: direct query: %v", cube, err)
 		return nil, err
 	}
-	if fallback == "" {
-		return rows, nil
+	if fallback != "" {
+		log.Printf("mcp: QueryCube %s: direct query could not answer (%s)", cube, fallback)
+		return nil, errors.New("cube query: " + fallback)
 	}
-	log.Printf("mcp: QueryCube %s: direct query not used (%s), asking the MCP", cube, fallback)
-	return c.queryCubeMCP(ctx, cube, measures, opts)
+	return rows, nil
 }
 
 // QueryCubeDirectOnly is QueryCube without the MCP fallback, for a query the
