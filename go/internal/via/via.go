@@ -46,6 +46,11 @@ const (
 	// The MCP could not prepare the change (it answered with an error), so
 	// nothing was written.
 	WriteFailed = "the MCP couldn't prepare this change"
+	// Several items at once: the MCP's approval confirms only one of them.
+	WriteMany = "this makes several items at once, and the MCP can confirm only one"
+	// The change has options (query params) the MCP's approval form doesn't
+	// show, so Bloxsmith could not check them before approving.
+	WriteOptions = "the MCP's approval form doesn't show this change's options"
 
 	// Reads the MCP cannot do yet, decided before asking it.
 	NoService   = "the MCP has no way to read this yet"
@@ -71,6 +76,31 @@ type Call struct {
 type Trace struct {
 	mu    sync.Mutex
 	calls []Call
+	// problem is how an MCP write of this request ended without the change
+	// confirmed, in words for the screen (rest.ErrWriteUnclear and the like).
+	problem string
+}
+
+// SetWriteProblem keeps the first unconfirmed MCP write's words.
+func (t *Trace) SetWriteProblem(msg string) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.problem == "" {
+		t.problem = msg
+	}
+}
+
+// WriteProblem is the words SetWriteProblem kept, or "".
+func (t *Trace) WriteProblem() string {
+	if t == nil {
+		return ""
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.problem
 }
 
 // New starts an empty trace for one request.

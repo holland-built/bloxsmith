@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -157,6 +158,40 @@ func TestMCPTestButtonClearsTheMemory(t *testing.T) {
 	if v := viaOf(t, rr); v["mcp"] != float64(1) {
 		t.Fatalf("after the test the MCP must be used again, got %v", v)
 	}
+}
+
+// A builder that drops Write's error says "outcome unknown" for every failed
+// write. A turned-down approval form and an unclear one each reach the screen
+// in their own words instead.
+func TestMCPWriteEndingsReachTheScreenInTheirOwnWords(t *testing.T) {
+	for _, err := range []error{rest.ErrFormDiffers, rest.ErrWriteUnclear, rest.ErrApprovalMayWait} {
+		var refuse atomic.Bool
+		d := viaDeps(viaUpstream(t, &refuse))
+		h := d.withPinnedTenant(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c := d.restFor(r).WithRouter(endedWrites{err}).WithMCPWrites(r.Context())
+			_, st, _ := c.Write("POST", "/api/ddi/v1/dns/record", map[string]any{"type": "A"}, nil)
+			d.json(w, r, 502, map[string]any{"ok": false, "error": rest.OutcomeUnknown, "status": st})
+		}))
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("POST", "/api/dns/records", nil))
+		var got map[string]any
+		_ = json.Unmarshal(rr.Body.Bytes(), &got)
+		if got["error"] != err.Error() {
+			t.Fatalf("want %q on screen, got %v", err.Error(), got["error"])
+		}
+	}
+}
+
+// endedWrites is an MCP whose every write ends with err.
+type endedWrites struct{ err error }
+
+func (e endedWrites) Read(context.Context, string, string, map[string]string, string) (any, bool, string) {
+	return nil, false, "not used"
+}
+
+func (e endedWrites) Write(context.Context, string, string, string, any, map[string]string,
+	func(string) (any, int, error)) (any, int, error, bool, string) {
+	return nil, 0, e.err, true, ""
 }
 
 // The line beside each write button asks which way a write would go before it

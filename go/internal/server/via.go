@@ -124,5 +124,11 @@ func withVia(w http.ResponseWriter, r *http.Request, data any) any {
 		out[k] = v
 	}
 	out["_via"] = s
+	// A failed reply after an MCP write that ended unconfirmed says how it
+	// ended, in its own words: the builders drop Write's error, and would
+	// otherwise say "outcome unknown" for a form that was turned down too.
+	if p := via.From(r.Context()).WriteProblem(); p != "" && m["ok"] == false {
+		out["error"] = p
+	}
 	return out
 }

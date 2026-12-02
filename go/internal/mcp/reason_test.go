@@ -26,9 +26,10 @@ func TestReasonNamesTheMissingGroupOn403(t *testing.T) {
 		t.Fatalf("want the group and the ticket named, got %q (error: %v)", got, err)
 	}
 
-	_, qerr := c.QueryCubeErr(t.Context(), "Assets", []string{"Assets.n"}, map[string]any{})
-	if Reason(qerr) != got {
-		t.Errorf("QueryCubeErr must carry the same refusal, got %q (error: %v)", Reason(qerr), qerr)
+	// QueryCubeErr asks Cube.js directly after a refusal; when that fails too,
+	// its own error is the answer (TestQueryCubeBothFailingReturnsTheDirectError).
+	if _, qerr := c.QueryCubeErr(t.Context(), "Assets", []string{"Assets.n"}, map[string]any{}); qerr == nil {
+		t.Error("QueryCubeErr must fail when both ways fail")
 	}
 	if rows := c.QueryCube(t.Context(), "Assets", []string{"Assets.n"}, map[string]any{}); rows != nil {
 		t.Errorf("QueryCube keeps returning nil on failure, got %v", rows)

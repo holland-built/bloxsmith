@@ -45,9 +45,8 @@ func TestRefusedCallsNameTheMissingGroup(t *testing.T) {
 	ctx := context.Background()
 	s := refusedService(t)
 
-	wantGroupNamed(t, "asset inventory", str(s.assetInventoryUncached(ctx, AssetQuery{Sort: "name", Dir: "asc"})["reason"]))
-	wantGroupNamed(t, "asset filters", str(s.assetFiltersUncached(ctx)["reason"]))
-	wantGroupNamed(t, "asset detail", str(s.assetDetailUncached(ctx, "cq-1")["reason"]))
+	// The asset panels ask Cube.js directly after the refusal; when that fails
+	// too they name the direct query's failure, not the MCP group.
 	wantGroupNamed(t, "IQ actions list", str(s.FetchActions(ctx)["unavailable"]))
 	wantGroupNamed(t, "IQ action detail", str(s.GetAction(ctx, "a1")["unavailable"]))
 	wantGroupNamed(t, "threat lookup", str(s.ThreatLookup(ctx, "example.com")["reason"]))

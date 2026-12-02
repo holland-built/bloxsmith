@@ -369,6 +369,18 @@ type WriteRouter interface {
 		readBack func(path string) (any, int, error)) (respBody any, status int, err error, done bool, why string)
 }
 
+// How an MCP write (mcp/write.go) can end without the change confirmed. Each
+// has its own words on screen (via.Trace.WriteProblem); none is ever sent
+// again by the API.
+var (
+	// ErrWriteUnclear: approved, or perhaps approved, and not confirmed.
+	ErrWriteUnclear = errors.New("The Infoblox MCP was asked to make this change, but Bloxsmith could not confirm it was made, so it did not send it again. Refresh and check before trying again.")
+	// ErrFormDiffers: the approval form was not what was previewed; turned down.
+	ErrFormDiffers = errors.New("The Infoblox MCP's approval form did not match the preview, so Bloxsmith turned it down. Nothing was changed.")
+	// ErrApprovalMayWait: the MCP did not answer the request for a form.
+	ErrApprovalMayWait = errors.New("The Infoblox MCP did not answer in time. Nothing was changed, but a request to approve this change may be waiting in the Infoblox Portal: turn it down there before trying again.")
+)
+
 // WithMCPWrites returns a copy whose writes go to the MCP first, bounded by
 // ctx (the request's, so a person who gives up does not leave a write waiting).
 func (c *Client) WithMCPWrites(ctx context.Context) *Client {
@@ -784,6 +796,9 @@ func (c *Client) WriteIfMatch(method, path string, body any, params map[string]s
 		out, status, err, done, why := wr.Write(ctx, c.authValue(), strings.ToUpper(method), path, body, params, readBack)
 		if done {
 			c.trace.MCPAt(path)
+			if err != nil {
+				c.trace.SetWriteProblem(err.Error())
+			}
 			return out, status, err
 		}
 		c.trace.APIAt(path, why)

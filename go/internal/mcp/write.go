@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"bloxsmith/internal/rest"
 	"bloxsmith/internal/via"
 )
 
@@ -51,12 +53,14 @@ type WriteResult struct {
 	Err    error
 }
 
-// ErrUnclear is a write whose outcome Bloxsmith could not confirm. It is not
-// sent again by the API.
-var ErrUnclear = errors.New("the Infoblox MCP was asked to make this change, but Bloxsmith could not confirm whether it was made, so it did not send it again. Check the item before trying again")
-
-// ErrFormDiffers is an approval form that does not match the preview.
-var ErrFormDiffers = errors.New("the Infoblox MCP's approval form did not match what Bloxsmith previewed, so the change was not approved and nothing was written")
+// The three ways an MCP write ends without the change confirmed. They live in
+// rest so the builders that make changes (internal/edit) can tell them apart
+// without importing this package.
+var (
+	ErrUnclear         = rest.ErrWriteUnclear
+	ErrFormDiffers     = rest.ErrFormDiffers
+	ErrApprovalMayWait = rest.ErrApprovalMayWait
+)
 
 func refusedText(s string) bool {
 	l := strings.ToLower(s)
@@ -117,6 +121,12 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 	if w := c.WriteSkip(); w != "" {
 		return res, false, w
 	}
+	// Several items at once (nextavailableip with count > 1): the approval
+	// result names one item, so the read-back could confirm only one and the
+	// rest would be made without Bloxsmith knowing them.
+	if n, err := strconv.Atoi(params["count"]); err == nil && n > 1 {
+		return res, false, via.WriteMany
+	}
 	verb := strings.ToLower(method)
 	args := map[string]any{
 		"task_description": "Bloxsmith: " + method + " " + path,
@@ -142,7 +152,14 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 			c.Note(nil)
 			return res, false, via.WriteFailed
 		}
-		return res, false, c.Note(err)
+		why := c.Note(err)
+		if isTimeout(err) {
+			// The MCP may have made a form whose id never arrived, so it cannot
+			// be turned down. If the API made the change too, approving that
+			// form later in the Portal would make it twice.
+			return WriteResult{Err: ErrApprovalMayWait}, true, ""
+		}
+		return res, false, why
 	}
 	c.Note(nil)
 	id, _ := form["instance_id"].(string)
@@ -154,9 +171,15 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 		return WriteResult{Err: ErrUnclear}, true, ""
 	}
 
-	// 2. The form must be exactly what was previewed.
-	if !formMatches(form, method, svc, endpoint, body) {
-		_, _ = c.callForm(ctx, "infoblox-portal_deny_approval", map[string]any{"instance_id": id})
+	// 2. The form must be exactly what was previewed. Options (query_params)
+	// the form does not show cannot be checked: turned down, and the API
+	// makes the change.
+	if _, shown := formParams(form); len(params) > 0 && !shown {
+		c.deny(ctx, id)
+		return res, false, via.WriteOptions
+	}
+	if !formMatches(form, method, svc, endpoint, body, params) {
+		c.deny(ctx, id)
 		return WriteResult{Err: ErrFormDiffers}, true, ""
 	}
 
@@ -171,11 +194,11 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 			c.noteWriteRefused()
 			return res, false, via.WriteDenied
 		}
-		if state == "" {
-			return WriteResult{Err: ErrUnclear}, true, ""
-		}
 	}
 	if state != "success" {
+		// Still pending, or unreadable: turn it down, so it cannot be approved
+		// later in the Portal, then say the outcome is unclear.
+		c.deny(ctx, id)
 		return WriteResult{Err: ErrUnclear}, true, ""
 	}
 
@@ -203,6 +226,12 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 		return WriteResult{Status: http.StatusOK, Body: got}, true, ""
 	}
 	return WriteResult{Err: ErrUnclear}, true, ""
+}
+
+// deny turns a form down, best effort, even when the request's own time ran
+// out: a form left pending could be approved later and make the change.
+func (c *Client) deny(ctx context.Context, id string) {
+	_, _ = c.callForm(context.WithoutCancel(ctx), "infoblox-portal_deny_approval", map[string]any{"instance_id": id})
 }
 
 // callText is CallTool under WriteDeadline.
@@ -262,12 +291,31 @@ var metaLabels = map[string]bool{
 	"http_method": true, "method": true, "query_params": true, "path": true,
 }
 
+// formParams is the query_params the form shows, as text, and whether it
+// shows them at all.
+func formParams(form map[string]any) (string, bool) {
+	if v, ok := form["query_params"]; ok && v != nil {
+		if s, ok := v.(string); ok {
+			return s, true
+		}
+		return jsonText(v), true
+	}
+	list, _ := form["fields"].([]any)
+	for _, f := range list {
+		fm, _ := f.(map[string]any)
+		if labelKey(fmt.Sprint(fm["label"])) == "query_params" {
+			return fmt.Sprint(fm["value"]), true
+		}
+	}
+	return "", false
+}
+
 // formMatches checks the approval form against what Bloxsmith previewed: the
-// same method, service and endpoint, and every body field present with the
-// same value. The form gives values as text, objects in Python's notation, so
-// both sides are compared with quotes and spaces taken out and true/false/none
-// in one case.
-func formMatches(form map[string]any, method, svc, endpoint string, body any) bool {
+// same method, service and endpoint, every body field present with the same
+// value and nothing more, and the same query params when the form shows them.
+// The form gives values as text, objects in Python's notation (seen live
+// 2026-12-02: "{'address': '10.250.1.250'}").
+func formMatches(form map[string]any, method, svc, endpoint string, body any, params map[string]string) bool {
 	if m, ok := form["http_method"].(string); ok && !strings.EqualFold(m, method) {
 		return false
 	}
@@ -276,6 +324,15 @@ func formMatches(form map[string]any, method, svc, endpoint string, body any) bo
 	}
 	if e, ok := form["endpoint"].(string); ok && strings.Trim(e, "/") != strings.Trim(endpoint, "/") {
 		return false
+	}
+	if shown, ok := formParams(form); ok {
+		want := map[string]any{}
+		for k, v := range params {
+			want[k] = v
+		}
+		if !sameParams(shown, want) {
+			return false
+		}
 	}
 	want, _ := body.(map[string]any)
 	if body != nil && want == nil {
@@ -292,7 +349,7 @@ func formMatches(form map[string]any, method, svc, endpoint string, body any) bo
 		if label == "" || metaLabels[label] {
 			continue
 		}
-		got[label] = flat(fmt.Sprint(fm["value"]))
+		got[label] = fmt.Sprint(fm["value"])
 	}
 	if len(want) > 0 && len(got) == 0 {
 		return false // nothing to check against
@@ -305,13 +362,108 @@ func formMatches(form map[string]any, method, svc, endpoint string, body any) bo
 			}
 			return false
 		}
-		if gv != flat(jsonText(v)) {
+		if !sameValue(gv, v) {
 			return false
 		}
 		delete(got, labelKey(k))
 	}
 	// Anything the form would send that Bloxsmith did not preview.
 	return len(got) == 0
+}
+
+// sameValue compares a form's text with a body value. Text is compared as
+// text; anything else is read back from Python's notation and compared as
+// data, so key order and quoting do not matter.
+func sameValue(shown string, want any) bool {
+	if s, ok := want.(string); ok {
+		return strings.TrimSpace(shown) == strings.TrimSpace(s)
+	}
+	var w any
+	if b, err := json.Marshal(want); err != nil || json.Unmarshal(b, &w) != nil {
+		return false
+	}
+	var g any
+	if err := json.Unmarshal([]byte(pyToJSON(shown)), &g); err != nil {
+		return false
+	}
+	return reflect.DeepEqual(g, w)
+}
+
+// sameParams compares query params, whose values may be shown as numbers or
+// text ({'count': 1} or {'count': '1'}).
+func sameParams(shown string, want map[string]any) bool {
+	var g map[string]any
+	if strings.TrimSpace(shown) == "" || strings.TrimSpace(shown) == "None" {
+		g = map[string]any{}
+	} else if err := json.Unmarshal([]byte(pyToJSON(shown)), &g); err != nil {
+		return false
+	}
+	if len(g) != len(want) {
+		return false
+	}
+	for k, v := range want {
+		gv, ok := g[k]
+		if !ok || fmt.Sprint(gv) != fmt.Sprint(v) {
+			return false
+		}
+	}
+	return true
+}
+
+// pyToJSON turns a Python literal (single-quoted strings, True, False, None,
+// tuples) into JSON text. Text that is already JSON passes through.
+func pyToJSON(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		switch {
+		case ch == '\'' || ch == '"':
+			// A string: copy it out as a JSON string.
+			quote := ch
+			var str strings.Builder
+			i++
+			for ; i < len(s) && s[i] != quote; i++ {
+				if s[i] == '\\' && i+1 < len(s) {
+					i++
+					switch s[i] {
+					case 'n':
+						str.WriteByte('\n')
+					case 't':
+						str.WriteByte('\t')
+					default:
+						str.WriteByte(s[i])
+					}
+					continue
+				}
+				str.WriteByte(s[i])
+			}
+			out, _ := json.Marshal(str.String())
+			b.Write(out)
+		case ch == '(':
+			b.WriteByte('[')
+		case ch == ')':
+			b.WriteByte(']')
+		case isWordByte(ch) && (i == 0 || !isWordByte(s[i-1])):
+			j := i
+			for j < len(s) && isWordByte(s[j]) {
+				j++
+			}
+			switch w := s[i:j]; w {
+			case "True":
+				b.WriteString("true")
+			case "False":
+				b.WriteString("false")
+			case "None":
+				b.WriteString("null")
+			default:
+				b.WriteString(w)
+			}
+			i = j - 1
+		default:
+			b.WriteByte(ch)
+		}
+	}
+	return b.String()
 }
 
 func labelKey(s string) string {
@@ -327,38 +479,6 @@ func jsonText(v any) string {
 	// prints them back.
 	b, _ := json.Marshal(v)
 	return string(b)
-}
-
-// flat takes out quotes and spaces and puts true/false/none/null in one case.
-func flat(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if r == '\'' || r == '"' || r == ' ' || r == '\n' || r == '\t' {
-			continue
-		}
-		b.WriteRune(r)
-	}
-	out := b.String()
-	for _, w := range [][2]string{{"True", "true"}, {"False", "false"}, {"None", "null"}} {
-		out = replaceWord(out, w[0], w[1])
-	}
-	return out
-}
-
-// replaceWord replaces old where it is not part of a longer word.
-func replaceWord(s, old, new string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		if strings.HasPrefix(s[i:], old) && (i == 0 || !isWordByte(s[i-1])) &&
-			(i+len(old) == len(s) || !isWordByte(s[i+len(old)])) {
-			b.WriteString(new)
-			i += len(old)
-			continue
-		}
-		b.WriteByte(s[i])
-		i++
-	}
-	return b.String()
 }
 
 func isWordByte(c byte) bool {

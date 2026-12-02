@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -171,6 +172,24 @@ func TestQueryCubeFallsBackToTheAPIWhenTheMCPRefuses(t *testing.T) {
 	}
 	if atomic.LoadInt32(&s.mcpCalls) != before {
 		t.Fatalf("a refusal must be remembered: the MCP was asked again (%d calls before, %d after)", before, s.mcpCalls)
+	}
+}
+
+// The MCP refused and the direct query failed for its own reason: the error
+// is the direct query's (that is what failed last), and the trace still says
+// the MCP was refused.
+func TestQueryCubeBothFailingReturnsTheDirectError(t *testing.T) {
+	s := &cubeServer{mcpStatus: http.StatusForbidden}
+	srv := s.start(t, http.StatusInternalServerError, `{"error":"boom"}`)
+	c := New(srv.URL+"/mcp", func() string { return "Token both-fail" })
+	tr := via.New()
+	_, err := c.QueryCubeErr(via.With(t.Context(), tr), "Assets", []string{"Assets.n"}, nil)
+	var se *StatusError
+	if err == nil || (errors.As(err, &se) && se.Code == http.StatusForbidden) {
+		t.Fatalf("want the direct query's error, got %v", err)
+	}
+	if got := tr.Summary(); got == nil || got.Why != via.Denied {
+		t.Fatalf("the trace must still name the refusal, got %+v", got)
 	}
 }
 

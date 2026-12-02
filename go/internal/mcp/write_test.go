@@ -19,7 +19,9 @@ import (
 // 2026-12-02 (make_*_request answers isError:false with an approval form;
 // submit_approval decides), and the Infoblox API beside it.
 type approvalFake struct {
-	mode string // "ok", "refused", "differs", "unclear", "make500"
+	// "ok", "refused", "differs", "unclear", "make500", "makeslow",
+	// "submitslow", "qpshown" (the form lists query_params), "qpdiffers"
+	mode string
 
 	mu       sync.Mutex
 	tools    []string
@@ -80,8 +82,12 @@ func (f *approvalFake) start(t *testing.T) *httptest.Server {
 		case name == "infoblox-portal_always_allow_approval":
 			t.Errorf("always_allow_approval must never be called")
 		case strings.HasPrefix(name, "infoblox-portal_make_"):
-			if f.mode == "make500" {
+			switch f.mode {
+			case "make500":
 				w.WriteHeader(http.StatusInternalServerError)
+				return
+			case "makeslow":
+				<-r.Context().Done()
 				return
 			}
 			// The form lists the body's fields as text, objects in Python's notation.
@@ -102,6 +108,14 @@ func (f *approvalFake) start(t *testing.T) *httptest.Server {
 				fields = append(fields, map[string]any{"label": k, "value": val})
 			}
 			fields = append(fields, map[string]any{"label": "Endpoint", "value": req.Params.Args["endpoint"]})
+			if qp, ok := req.Params.Args["query_params"].(map[string]any); ok && strings.HasPrefix(f.mode, "qp") {
+				b, _ := json.Marshal(qp)
+				val := strings.ReplaceAll(string(b), `"`, `'`)
+				if f.mode == "qpdiffers" {
+					val = "{'count': '9'}"
+				}
+				fields = append(fields, map[string]any{"label": "Query Params", "value": val})
+			}
 			form := map[string]any{
 				"message":      "No change has been made yet: this action requires the user's approval.",
 				"form_type":    "approval/decide",
@@ -122,6 +136,9 @@ func (f *approvalFake) start(t *testing.T) *httptest.Server {
 				reply(text("Request forbidden: not authorized"))
 			case "unclear":
 				reply(text("Something happened"))
+			case "submitslow":
+				<-r.Context().Done()
+				return
 			default:
 				f.mu.Lock()
 				f.stored = true
@@ -133,7 +150,7 @@ func (f *approvalFake) start(t *testing.T) *httptest.Server {
 			switch f.mode {
 			case "refused":
 				result = map[string]any{"status": "error", "message": "Request forbidden: not authorized"}
-			case "unclear":
+			case "unclear", "submitslow":
 				result = map[string]any{"status": "pending"}
 			}
 			reply(text(mustJSON(map[string]any{"component": "form-group", "fields": []any{}, "result": result, "submitted": true})))
@@ -317,11 +334,158 @@ func TestFormMatchesReadsPythonNotation(t *testing.T) {
 			map[string]any{"label": "Endpoint", "value": "/dns/record"},
 		},
 	}
-	if !formMatches(form, "POST", "DnsData", "/dns/record", recordBody) {
+	if !formMatches(form, "POST", "DnsData", "/dns/record", recordBody, nil) {
 		t.Fatal("the same change in Python notation must match")
 	}
 	form["fields"] = append(form["fields"].([]any), map[string]any{"label": "ttl", "value": "5"})
-	if formMatches(form, "POST", "DnsData", "/dns/record", recordBody) {
+	if formMatches(form, "POST", "DnsData", "/dns/record", recordBody, nil) {
 		t.Fatal("a field Bloxsmith did not preview must not match")
+	}
+}
+
+func countOf(list []string, name string) int {
+	n := 0
+	for _, x := range list {
+		if x == name {
+			n++
+		}
+	}
+	return n
+}
+
+func shortWrites(t *testing.T) {
+	t.Helper()
+	was := WriteDeadline
+	WriteDeadline = 300 * time.Millisecond
+	t.Cleanup(func() { WriteDeadline = was })
+}
+
+const ipPath = "/api/ddi/v1/ipam/subnet/abc/nextavailableip"
+
+// Several items at once: the MCP's read-back can confirm only one, so the
+// API makes them all, and the MCP is not asked.
+func TestAWriteOfSeveralItemsGoesByTheAPI(t *testing.T) {
+	f := &approvalFake{mode: "qpshown"}
+	srv := f.start(t)
+	c, tr := writeClient(srv, "Token w-count")
+	_, _, _ = c.Write("POST", ipPath, nil, map[string]string{"count": "3"})
+	tools, api := f.calls()
+	if len(tools) != 0 || len(api) != 1 {
+		t.Fatalf("want the API only, got tools %v api %v", tools, api)
+	}
+	if s := tr.Summary(); s == nil || s.Why != via.WriteMany {
+		t.Fatalf("want %q, got %+v", via.WriteMany, s)
+	}
+}
+
+// Options the approval form does not show cannot be checked: the form is
+// turned down and the API makes the change, with the reason.
+func TestOptionsTheFormDoesNotShowGoByTheAPI(t *testing.T) {
+	f := &approvalFake{mode: "ok"}
+	srv := f.start(t)
+	c, tr := writeClient(srv, "Token w-qp-hidden")
+	_, _, _ = c.Write("POST", ipPath, nil, map[string]string{"count": "1"})
+	tools, api := f.calls()
+	if countOf(tools, "infoblox-portal_submit_approval") != 0 || countOf(tools, "infoblox-portal_deny_approval") != 1 {
+		t.Fatalf("want the form turned down, not approved: %v", tools)
+	}
+	if len(api) != 1 {
+		t.Fatalf("want the API to make it, got %v", api)
+	}
+	if s := tr.Summary(); s == nil || s.Why != via.WriteOptions {
+		t.Fatalf("want %q, got %+v", via.WriteOptions, s)
+	}
+}
+
+// Options the form shows must match what was previewed.
+func TestOptionsTheFormShowsAreChecked(t *testing.T) {
+	f := &approvalFake{mode: "qpdiffers"}
+	srv := f.start(t)
+	c, _ := writeClient(srv, "Token w-qp-differs")
+	_, _, err := c.Write("POST", ipPath, nil, map[string]string{"count": "1"})
+	if !errors.Is(err, ErrFormDiffers) {
+		t.Fatalf("want ErrFormDiffers, got %v", err)
+	}
+	tools, api := f.calls()
+	if countOf(tools, "infoblox-portal_submit_approval") != 0 || len(api) != 0 {
+		t.Fatalf("nothing may be approved or sent: tools %v api %v", tools, api)
+	}
+
+	f2 := &approvalFake{mode: "qpshown"}
+	srv2 := f2.start(t)
+	c2, _ := writeClient(srv2, "Token w-qp-same")
+	if _, st, err := c2.Write("POST", ipPath, nil, map[string]string{"count": "1"}); err != nil || st != 200 {
+		t.Fatalf("the same options must be approved: %d %v", st, err)
+	}
+}
+
+// make_*_request did not answer: a form may be waiting with an id Bloxsmith
+// never saw, so it cannot be turned down. The API must not make the change
+// too (a later approval in the Portal would make it twice).
+func TestAFormRequestThatTimesOutIsNotSentByTheAPI(t *testing.T) {
+	shortWrites(t)
+	f := &approvalFake{mode: "makeslow"}
+	srv := f.start(t)
+	c, _ := writeClient(srv, "Token w-makeslow")
+	_, _, err := c.Write("POST", recordPath, recordBody, nil)
+	if !errors.Is(err, ErrApprovalMayWait) {
+		t.Fatalf("want ErrApprovalMayWait, got %v", err)
+	}
+	if _, api := f.calls(); len(api) != 0 {
+		t.Fatalf("no API write, got %v", api)
+	}
+}
+
+// submit_approval did not answer and the form is still pending: it is turned
+// down, so a later approval in the Portal cannot make the change, and the
+// outcome is reported as unclear, never re-sent.
+func TestASubmitThatTimesOutIsTurnedDown(t *testing.T) {
+	shortWrites(t)
+	f := &approvalFake{mode: "submitslow"}
+	srv := f.start(t)
+	c, _ := writeClient(srv, "Token w-submitslow")
+	_, _, err := c.Write("POST", recordPath, recordBody, nil)
+	if !errors.Is(err, ErrUnclear) {
+		t.Fatalf("want ErrUnclear, got %v", err)
+	}
+	tools, api := f.calls()
+	if countOf(tools, "infoblox-portal_deny_approval") != 1 || len(api) != 0 {
+		t.Fatalf("want the pending form turned down and no API write: tools %v api %v", tools, api)
+	}
+}
+
+// The form exactly as the live test on 2026-12-02 showed it: one field per
+// top-level body key, values as text, objects in Python's notation.
+func TestFormMatchesTheLiveShape(t *testing.T) {
+	body := map[string]any{
+		"zone": "dns/auth_zone/z1", "name_in_zone": "bloxsmith-test", "type": "A",
+		"rdata":   map[string]any{"address": "10.250.1.250"},
+		"comment": "Bloxsmith MCP write test",
+		"tags":    map[string]any{"managed_by": "bloxsmith", "bloxsmith_demo_owner": "x"},
+	}
+	form := map[string]any{
+		"http_method": "POST", "service_name": "DnsData", "endpoint": "/dns/record",
+		"fields": []any{
+			map[string]any{"label": "zone", "value": "dns/auth_zone/z1"},
+			map[string]any{"label": "name_in_zone", "value": "bloxsmith-test"},
+			map[string]any{"label": "type", "value": "A"},
+			map[string]any{"label": "rdata", "value": "{'address': '10.250.1.250'}"},
+			map[string]any{"label": "comment", "value": "Bloxsmith MCP write test"},
+			map[string]any{"label": "tags", "value": "{'managed_by': 'bloxsmith', 'bloxsmith_demo_owner': 'x'}"},
+		},
+	}
+	if !formMatches(form, "POST", "DnsData", "/dns/record", body, nil) {
+		t.Fatal("the live form must match its own body")
+	}
+	// Python prints True/False/None; the body has true/false/null.
+	form["fields"] = append(form["fields"].([]any), map[string]any{"label": "disabled", "value": "False"},
+		map[string]any{"label": "ttl", "value": "None"}, map[string]any{"label": "opts", "value": "{'a': True}"})
+	body["disabled"], body["ttl"], body["opts"] = false, nil, map[string]any{"a": true}
+	if !formMatches(form, "POST", "DnsData", "/dns/record", body, nil) {
+		t.Fatal("True/False/None must match true/false/null")
+	}
+	body["comment"] = "something else"
+	if formMatches(form, "POST", "DnsData", "/dns/record", body, nil) {
+		t.Fatal("a different value must not match")
 	}
 }

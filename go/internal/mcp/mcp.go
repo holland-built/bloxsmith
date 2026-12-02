@@ -1261,18 +1261,8 @@ func (c *Client) QueryCubeErr(ctx context.Context, cube string, measures []strin
 		err = errors.New("cube query: " + fallback)
 	}
 	if err != nil {
-		// Both ways failed. The MCP's failure is the one worth naming when it
-		// has words for the panel (a refusal names the missing group), and a
-		// refusal remembered from earlier counts as one.
-		if Reason(mcpErr) != "" {
-			return nil, mcpErr
-		}
-		switch why {
-		case via.Denied:
-			return nil, &StatusError{Method: "tools/call", Code: http.StatusForbidden}
-		case via.BadKey:
-			return nil, &StatusError{Method: "tools/call", Code: http.StatusUnauthorized}
-		}
+		// Both ways failed. The direct query failed last, so its error is the
+		// answer; the MCP's reason stays on the trace (APIAt above) as the note.
 		log.Printf("mcp: QueryCube %s: direct query: %v", cube, err)
 		return nil, err
 	}

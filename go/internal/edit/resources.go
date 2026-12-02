@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"strconv"
@@ -325,10 +326,15 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 	// destructive DELETE at the exact moment the tenant is already failing is
 	// the wrong reflex — and the same compensating-delete pattern in
 	// SelfserviceAllocate was broken for its entire life before being fixed.
-	presp, pstatus, _ := c.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
+	presp, pstatus, perr := c.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
 	// A refused retry does not undo a first write that may have landed.
 	tagUnclear := false
-	if pstatus != 200 && pstatus != 201 {
+	// An MCP approval that ended unclear or turned down is never sent again
+	// (mcp/write.go): a second PATCH could make it twice.
+	mcpEnded := errors.Is(perr, rest.ErrWriteUnclear) || errors.Is(perr, rest.ErrFormDiffers) || errors.Is(perr, rest.ErrApprovalMayWait)
+	if mcpEnded {
+		tagUnclear = !errors.Is(perr, rest.ErrFormDiffers)
+	} else if pstatus != 200 && pstatus != 201 {
 		tagUnclear = rest.UnclearFailure(pstatus)
 		presp, pstatus, _ = c.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
 	}
