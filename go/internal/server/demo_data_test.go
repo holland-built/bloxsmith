@@ -295,6 +295,11 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 	zn := f.add("dns/auth_zone", map[string]any{"fqdn": "jsmith.bloxsmith-demo.test.", "view": vw})
 	sn := f.add("ipam/subnet", map[string]any{"space": sp, "address": "10.250.1.0", "cidr": float64(24)})
 	_, body = ddCall(t, d, "GET", "/api/demo-data", "")
+	if body["ready"] != false || body["partial"] != true || body["block"] != nil {
+		t.Fatalf("no address block yet = %v", body)
+	}
+	bl := f.add("ipam/address_block", map[string]any{"space": sp, "address": "10.250.0.0", "cidr": float64(16)})
+	_, body = ddCall(t, d, "GET", "/api/demo-data", "")
 	if body["ready"] != true || body["partial"] != false {
 		t.Fatalf("full setup = %v", body)
 	}
@@ -303,6 +308,9 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 	}
 	if z, _ := body["zone"].(map[string]any); z["fqdn"] != "jsmith.bloxsmith-demo.test." {
 		t.Fatalf("zone = %v", body["zone"])
+	}
+	if b, _ := body["block"].(map[string]any); b["id"] != bl || b["cidr"] != "10.250.0.0/16" {
+		t.Fatalf("block = %v, want %s 10.250.0.0/16", body["block"], bl)
 	}
 	if s, _ := body["subnet"].(map[string]any); s["cidr"] != "10.250.1.0/24" {
 		t.Fatalf("subnet = %v", body["subnet"])
@@ -322,7 +330,7 @@ func TestDemoData_PreviewNamesItAndChangesNothing(t *testing.T) {
 		got[anyStr(m["kind"])] = anyStr(m["name"])
 	}
 	want := map[string]string{"ip_space": "bloxsmith-demo-jsmith", "dns_view": "bloxsmith-demo-jsmith",
-		"dns_zone": "jsmith.bloxsmith-demo.test.", "subnet": "10.250.1.0/24"}
+		"dns_zone": "jsmith.bloxsmith-demo.test.", "subnet": "10.250.1.0/24", "address_block": "10.250.0.0/16"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("would make %s %q, want %q (all: %v)", k, got[k], v, got)
@@ -345,6 +353,13 @@ func TestDemoData_SetupMakesThemOnceAndRecordsARun(t *testing.T) {
 	vw := f.find("dns/view", "name", "bloxsmith-demo-jsmith")
 	zn := f.find("dns/auth_zone", "fqdn", "jsmith.bloxsmith-demo.test.")
 	sn := f.find("ipam/subnet", "address", "10.250.1.0")
+	bl := f.find("ipam/address_block", "address", "10.250.0.0")
+	if bl == nil || bl["space"] != sp["id"] || fakeStr(bl["cidr"]) != "16" || ownerTag(bl) != "jsmith@example.com" {
+		t.Fatalf("address block = %v, want 10.250.0.0/16 in %v tagged for jsmith", bl, sp["id"])
+	}
+	if idOf(body["block"]) != bl["id"] {
+		t.Fatalf("reported block %v, made %v", body["block"], bl["id"])
+	}
 	if sp == nil || vw == nil || zn == nil || sn == nil {
 		t.Fatalf("made %v %v %v %v", sp, vw, zn, sn)
 	}
@@ -355,14 +370,14 @@ func TestDemoData_SetupMakesThemOnceAndRecordsARun(t *testing.T) {
 		t.Fatalf("reported ids %v do not match what was made", body)
 	}
 	rs := demoDataRuns(t, d)
-	if len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 4 || rs[0].Tenant == "" {
+	if len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 5 || rs[0].Tenant == "" {
 		t.Fatalf("runs = %+v, want one built run with 4 objects", rs)
 	}
 	kinds := map[string]string{}
 	for _, o := range rs[0].Objects {
 		kinds[o.Kind] = o.ID
 	}
-	if kinds["ip_space"] != sp["id"] || kinds["dns_view"] != vw["id"] || kinds["dns_zone"] != zn["id"] || kinds["subnet"] != sn["id"] {
+	if kinds["ip_space"] != sp["id"] || kinds["dns_view"] != vw["id"] || kinds["dns_zone"] != zn["id"] || kinds["subnet"] != sn["id"] || kinds["address_block"] != bl["id"] {
 		t.Fatalf("recorded %v", kinds)
 	}
 
@@ -371,7 +386,7 @@ func TestDemoData_SetupMakesThemOnceAndRecordsARun(t *testing.T) {
 	if w := f.writeLog(); len(w) != before {
 		t.Fatalf("a second setup wrote %v", w[before:])
 	}
-	for _, c := range []string{"ipam/ip_space", "dns/view", "dns/auth_zone", "ipam/subnet"} {
+	for _, c := range []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"} {
 		if n := f.count(c); n != 1 {
 			t.Fatalf("%d of %s after two setups, want 1", n, c)
 		}
@@ -574,7 +589,7 @@ func TestDemoData_LocksAndAccountChecksRefuseFirst(t *testing.T) {
 // IDs it made in Made, finishes on retry without duplicates, and what it made
 // can be removed.
 func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
-	steps := []string{"ipam/ip_space", "dns/view", "dns/auth_zone", "ipam/subnet"}
+	steps := []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"}
 	for i, failing := range steps[1:] {
 		made := steps[:i+1]
 		t.Run("fails at "+failing, func(t *testing.T) {
@@ -605,7 +620,7 @@ func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
 					t.Fatalf("%d of %s after retry, want 1", n, c)
 				}
 			}
-			if rs := demoDataRuns(t, d); len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 4 {
+			if rs := demoDataRuns(t, d); len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 5 {
 				t.Fatalf("after retry runs = %+v", rs)
 			}
 		})
@@ -633,12 +648,13 @@ func TestDemoData_RemovalListsOnlyItsOwnAndDeletesInOrder(t *testing.T) {
 	if removeKinds["ip_space"] != "ipam/ip_space" || removeKinds["dns_view"] != "dns/view" {
 		t.Fatalf("Remove kinds = %v", removeKinds)
 	}
-	if n := len(removeOrder); removeOrder[n-2] != "dns_view" || removeOrder[n-1] != "ip_space" {
+	if n := len(removeOrder); removeOrder[n-3] != "address_block" || removeOrder[n-2] != "dns_view" || removeOrder[n-1] != "ip_space" {
 		t.Fatalf("Remove order = %v, want the view then the space last", removeOrder)
 	}
 	d, f := demoDataDeps(t)
 	body := setUp(t, d)
 	sp, vw, zn, sn := idOf(body["space"]), idOf(body["view"]), idOf(body["zone"]), idOf(body["subnet"])
+	bl := idOf(body["block"])
 	rec := f.add("dns/record", map[string]any{"zone": zn, "type": "A", "name_in_zone": "www"})
 	soa := f.add("dns/record", map[string]any{"zone": zn, "type": "SOA", "name_in_zone": ""})
 	addr := f.add("ipam/address", map[string]any{"parent": sn, "address": "10.250.1.5", "space": sp})
@@ -655,7 +671,7 @@ func TestDemoData_RemovalListsOnlyItsOwnAndDeletesInOrder(t *testing.T) {
 	for _, x := range asList(prev["would_remove"]) {
 		listed[idOf(x)] = true
 	}
-	for _, id := range []string{sp, vw, zn, sn, rec, addr} {
+	for _, id := range []string{sp, vw, zn, sn, bl, rec, addr} {
 		if !listed[id] {
 			t.Errorf("preview does not list %s: %v", id, prev["would_remove"])
 		}
@@ -683,7 +699,7 @@ func TestDemoData_RemovalListsOnlyItsOwnAndDeletesInOrder(t *testing.T) {
 	for i, id := range deletes {
 		pos[id] = i + 1
 	}
-	order := []string{rec, zn, sn, vw, sp}
+	order := []string{rec, zn, sn, bl, vw, sp}
 	for i := 1; i < len(order); i++ {
 		if pos[order[i-1]] == 0 || pos[order[i]] == 0 || pos[order[i-1]] > pos[order[i]] {
 			t.Fatalf("deletes = %v, want records, zone, subnet, view, space in that order", deletes)
@@ -791,7 +807,7 @@ func TestDemoData_RemoveFindsAnUnrecordedLeftover(t *testing.T) {
 	if code != 200 || body["ok"] != true {
 		t.Fatalf("remove = %d %v", code, body)
 	}
-	for _, c := range []string{"ipam/ip_space", "dns/view", "dns/auth_zone", "ipam/subnet"} {
+	for _, c := range []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"} {
 		if n := f.count(c); n != 0 {
 			t.Fatalf("%d of %s left after Remove reported success (preview %v)", n, c, prev["would_remove"])
 		}
