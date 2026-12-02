@@ -26,12 +26,12 @@ function answers(page: Page) {
 }
 
 const ask = async (page: Page, q: string) => {
-  const box = page.getByRole('textbox', { name: 'Ask about your network' });
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.fill(q);
   await box.press('Enter');
 };
 // Only an empty chat offers the first ideas.
-const empty = (page: Page) => page.getByRole('button', { name: 'Which hosts are offline?' });
+const empty = (page: Page) => page.getByRole('button', { name: 'Which sites are on known-bad lists?' });
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
@@ -121,11 +121,11 @@ test('coming back to the window after a switch empties the chat and the box', as
   await page.goto('/#ai');
   await ask(page, 'secret question in A');
   await expect(page.getByRole('log')).toContainText('answer 1');
-  await page.getByRole('textbox', { name: 'Ask about your network' }).fill('half typed about A');
+  await page.getByRole('textbox', { name: 'Ask a question or describe a job' }).fill('half typed about A');
   acct.id = 't2/-';
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(empty(page)).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Ask about your network' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toHaveValue('');
 });
 
 test('an answer that lands after the account changed is not kept', async ({ page }) => {
@@ -149,7 +149,7 @@ test('while the account is unknown the chat is empty and nothing is sent', async
   await expect(empty(page)).toBeVisible();
   await ask(page, 'asked blind');
   await expect(page.getByText("Couldn't tell which Infoblox account is in use, so this was not asked.")).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Ask about your network' })).toHaveValue('asked blind');
+  await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toHaveValue('asked blind');
   expect(bodies).toHaveLength(1);
   // Known again: the same button asks it, in the account's own chat.
   acct.id = 't1/-';

@@ -15,7 +15,7 @@ test('a provider failure offers Try again, which asks the original question', as
       : { answer: 'Two subnets are over 80%.' } });
   });
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('Which subnets are nearly full?');
   await box.press('Enter');
   const log = page.getByRole('log');
@@ -42,7 +42,7 @@ test('a timeout offers Try again, which asks the original question', async ({ pa
       : { answer: 'Two hosts are offline.' } });
   });
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('Which hosts are offline?');
   await box.press('Enter');
   const log = page.getByRole('log');
@@ -55,7 +55,7 @@ test('a timeout offers Try again, which asks the original question', async ({ pa
 test('a used-up daily limit shows in the error box with no Try again', async ({ page }) => {
   await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'AI error: the daily token limit is used up.', failed: true, suggestions: ['show offline hosts'] } }));
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('q');
   await box.press('Enter');
   const err = page.getByRole('log').getByText('AI error: the daily token limit is used up.');
@@ -68,7 +68,7 @@ test('a used-up daily limit shows in the error box with no Try again', async ({ 
 test('an ordinary answer has no Try again, whatever its words', async ({ page }) => {
   await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'AI error: try again in a moment' } }));
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('q');
   await box.press('Enter');
   await expect(page.getByRole('log').getByText('AI error: try again in a moment')).toBeVisible();

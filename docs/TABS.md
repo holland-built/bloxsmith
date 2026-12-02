@@ -532,6 +532,8 @@ Asked what Bloxsmith made, or whether a site matches its template, it names the 
 
 If the vault is locked, questions get "Vault locked — unlock to query."
 
+You can also ask for a job, such as "add www pointing to 10.250.1.20". The AI never makes the change. Its reply is that job's Automate form, filled in, right in the chat: check it, press **Preview**, then the job's own button, exactly as on Automate. If the AI fills in something a job cannot take, the chat says so and no form opens. Under the box, **Do a job** has example jobs and **Ask about your network** has example questions. A job example opens its filled form without asking the AI, so it works with no AI key; in Demos and practice mode the job examples use your demo data. Typing your own ask, and the example questions, need an AI key, and the page says so when there is none.
+
 ### Look up a domain, IP or host
 
 Type it in the search box at the top of any page and press Enter. The result page shows **Threat record matches** and the threat details, beside what your assets, DNS and IP addresses say about the same name. **Look up again** asks once more. If that fails, the earlier answer stays, marked with its time. To look up a name the search box takes as a question, such as `printer02`, type it in the result page's own box. A network's page has a link to look for that network in the threat records.

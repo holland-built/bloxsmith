@@ -15,10 +15,10 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#ai');
     const card = (await page.locator('[data-panel-id="ai-ask"]').boundingBox())!;
-    const heading = (await page.getByText('What do you want to know about your network?').boundingBox())!;
-    const box = (await page.getByPlaceholder('Ask a question…').boundingBox())!;
+    const heading = (await page.getByText('What do you want to know or do?').boundingBox())!;
+    const box = (await page.getByPlaceholder('Ask a question or describe a job').boundingBox())!;
     const button = (await page.getByRole('button', { name: 'Ask', exact: true }).boundingBox())!;
-    const idea = (await page.getByRole('button', { name: 'Which address ranges are nearly full?' }).boundingBox())!;
+    const idea = (await page.getByRole('button', { name: 'Which subnets are over 80% full?' }).boundingBox())!;
     expect(box.y).toBeGreaterThan(heading.y + heading.height - 1);
     expect(idea.y).toBeGreaterThan(box.y + box.height - 1);
     // Beside the box, outside it.
@@ -45,7 +45,7 @@ test('the answer reads under the box, centered, with See the hosts beside How I 
     ],
   } }));
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('Which hosts are offline?');
   await box.press('Enter');
   const log = page.getByRole('log');
@@ -70,12 +70,12 @@ for (const [what, layout] of [
     page.on('console', (m) => { if (m.type() === 'error' && /layout|panel/i.test(m.text())) errors.push(m.text()); });
     await page.route('**/api/views/__layout_ai', (r) => r.fulfill({ json: { name: '__layout_ai', widgets: [], folder: '', saved_at: 'x', order: ['ai-threat-lookup', 'ai-ask'], layout } }));
     await page.goto('/#ai');
-    const box = page.getByPlaceholder('Ask a question…');
+    const box = page.getByPlaceholder('Ask a question or describe a job');
     await expect(box).toBeVisible();
     await page.waitForTimeout(800);
     const card = (await page.locator('[data-panel-id="ai-ask"]').boundingBox())!;
     const main = (await page.locator('main').boundingBox())!;
-    const heading = (await page.getByText('What do you want to know about your network?').boundingBox())!;
+    const heading = (await page.getByText('What do you want to know or do?').boundingBox())!;
     expect(card.width).toBeGreaterThan(main.width - 120);
     expect(Math.abs(heading.x + heading.width / 2 - (card.x + card.width / 2))).toBeLessThan(2);
     await expect(page.getByText(/off the page/)).toHaveCount(0);
@@ -93,7 +93,7 @@ test('an answer keeps its tool facts and has no AI-generated label; an error sho
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('Which hosts are offline?');
   await box.press('Enter');
   const log = page.getByRole('log');
@@ -108,7 +108,7 @@ test('an answer keeps its tool facts and has no AI-generated label; an error sho
 
 test('suggestions are square-cornered buttons, not pills', async ({ page }) => {
   await page.goto('/#ai');
-  const sg = page.getByRole('button', { name: 'Which hosts are offline?' });
+  const sg = page.getByRole('button', { name: 'Which sites are on known-bad lists?' });
   const radius = await sg.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
   expect(radius).toBeLessThan(12);
 });

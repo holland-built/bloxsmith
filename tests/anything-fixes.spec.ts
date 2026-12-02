@@ -88,7 +88,7 @@ test('a follow-up question carries the earlier answer, and the chat survives a p
   const bodies: { question: string; context?: string }[] = [];
   await page.route('**/api/query', (r) => { bodies.push(r.request().postDataJSON()); return r.fulfill({ json: { answer: `answer ${bodies.length}` } }); });
   await page.goto('/#ai');
-  const input = page.getByRole('textbox', { name: 'Ask about your network' });
+  const input = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await input.fill('which subnets are full?');
   await input.press('Enter');
   await expect(page.getByRole('log')).toContainText('answer 1');

@@ -19,7 +19,7 @@ test('an answer is short: three suggestions, one fact line, lookups folded', asy
     ],
   } }));
   await page.goto('/#ai');
-  const box = page.getByRole('textbox', { name: 'Ask about your network' });
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.fill("how many /32's do I have");
   await box.press('Enter');
   const log = page.getByRole('log');
@@ -38,7 +38,7 @@ test('a fact with two counts keeps both on the visible line', async ({ page }) =
     trace: [{ tool: 'get_dns', args: {}, fact: '3 DNS views; 12 zones exist in total; the 10 below are a sample, not the full list.' }],
   } }));
   await page.goto('/#ai');
-  const box = page.getByRole('textbox', { name: 'Ask about your network' });
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.fill('how many zones');
   await box.press('Enter');
   await expect(page.getByRole('log').getByText('Counted by Bloxsmith: 3 DNS views; 12 zones exist in total.', { exact: true })).toBeVisible();
@@ -53,7 +53,7 @@ test('the answer is bold and centred, and a suggestion asks with one tap', async
     return r.fulfill({ json: { answer: '**You have 620 /32 subnets.**', suggestions: ['How many /30 subnets do I have?'] } });
   });
   await page.goto('/#ai');
-  const box = page.getByRole('textbox', { name: 'Ask about your network' });
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.fill('how many /32s');
   await box.press('Enter');
   const log = page.getByRole('log');

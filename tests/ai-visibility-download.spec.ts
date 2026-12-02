@@ -9,7 +9,7 @@ const FACT = 'Read 14 of 18 Visibility Assessment counts.';
 async function answer(page: import('@playwright/test').Page, body: unknown) {
   await page.route('**/api/query', (r) => r.fulfill({ json: body }));
   await page.goto('/#ai');
-  const box = page.getByPlaceholder('Ask a question…');
+  const box = page.getByPlaceholder('Ask a question or describe a job');
   await box.fill('make my visibility assessment');
   await box.press('Enter');
 }

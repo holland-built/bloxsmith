@@ -3,17 +3,21 @@
   - paragraph: Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.
   - heading "Ask AI" [level=2]
   - 'button "About: Ask AI"': "About: ⓘ"
-  - paragraph: What do you want to know about your network?
-  - textbox "Ask about your network":
-    - /placeholder: Ask a question…
+  - paragraph: What do you want to know or do?
+  - textbox "Ask a question or describe a job":
+    - /placeholder: Ask a question or describe a job
   - button "Ask" [disabled]
   - status
-  - button "Which address ranges are nearly full?"
-  - button "Which sites are on known-bad lists?"
-  - button "Any lookalike domains of my brand?"
-  - button "Are any of my DNS zones set up wrong?"
-  - button "Which hosts are offline?"
-  - button /What changed in the last \d+ hours\?/
+  - group "Do a job":
+    - paragraph: Do a job
+    - button "Get an IP address for printer-02"
+    - button "Make a network for 14 devices called lab-cameras"
+  - group "Ask about your network":
+    - paragraph: Ask about your network
+    - button "Which subnets are over 80% full?"
+    - button "Which sites are on known-bad lists?"
+    - button "Any lookalike domains of my brand?"
+    - button "Are any of my DNS zones set up wrong?"
   - paragraph:
     - text: Questions send details from this account to Groq.
     - button "Details"
