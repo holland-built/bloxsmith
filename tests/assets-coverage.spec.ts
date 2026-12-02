@@ -93,3 +93,18 @@ test('different gaps keep one tile each, and "an asset register" reads right', a
   await expect(panel(page).getByRole('link')).toHaveCount(2);
   await expect(panel(page)).toContainText('Seen on the network, not by an asset register');
 });
+
+for (const [why, networkSeen] of [['the network total is unknown', null], ['some network devices were seen by a tool', 900]] as const) {
+  test(`equal gaps stay separate tiles when ${why}`, async ({ page }) => {
+    await installFixtures(page, 'assets');
+    await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: {
+      ...ASSET_COVERAGE, networkSeen,
+      gaps: [
+        { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
+        { source: 'ServiceNow', role: 'asset register', count: 827 },
+      ],
+    } }));
+    await page.goto('/#assets');
+    await expect(panel(page).getByRole('link')).toHaveCount(2);
+  });
+}
