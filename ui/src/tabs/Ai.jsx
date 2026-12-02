@@ -102,6 +102,7 @@ const SEE = {
 }
 
 function Lookups({ trace }) {
+  const [open, setOpen] = useState(false)
   const see = [...new Set(trace.filter((t) => t.fact).map((t) => SEE[t.tool]))].filter(Boolean)
   const facts = trace.map((t) => t.fact).filter(Boolean)
   // "72535 subnets exist in total; the 25 below are a sample, not the full
@@ -113,11 +114,14 @@ function Lookups({ trace }) {
     .map((f) => f.trim().replace(/\.$/, '').replace(/(^|[\s(])(\d{4,})(?=\s+[A-Za-z])/g, (_, pre, n) => pre + Number(n).toLocaleString('en-US')))
     .filter(Boolean)
   return (
-    <div className="mt-2.5 text-note text-muted text-center">
+    <div className="mt-2.5 text-copy text-muted text-center">
       {short.length > 0 && <span title={facts.join('\n')}>Counted by Bloxsmith: {short.join(' · ')}. </span>}
-      <details className="inline">
-        <summary className="inline cursor-pointer underline underline-offset-2">How I got this</summary>
-        <div className="mt-2 font-mono space-y-1 text-left">
+      <button type="button" aria-expanded={open} className="underline underline-offset-2 text-link" onClick={() => setOpen(!open)}>How I got this</button>
+      {see.map(([label, href]) => (
+        <span key={href}>{' '}<a href={href} className="underline underline-offset-2 text-link whitespace-nowrap">{label}</a></span>
+      ))}
+      {open && (
+        <div className="mt-2 text-note font-mono space-y-1 text-left">
           {trace.map((t, i) => (
             <div key={i}>
               <div>{t.tool} <span className="opacity-70 break-all">{JSON.stringify(t.args)}</span></div>
@@ -125,10 +129,7 @@ function Lookups({ trace }) {
             </div>
           ))}
         </div>
-      </details>
-      {see.map(([label, href]) => (
-        <a key={href} href={href} className="ml-2 underline underline-offset-2 text-link">{label}</a>
-      ))}
+      )}
     </div>
   )
 }
@@ -533,7 +534,9 @@ function ChatCard({ panelId }) {
   submitRef.current = submit
   useEffect(() => {
     const take = () => {
-      const q = questionFromHash(location.hash)
+      // Only this page's own links: a search from the header is leaving for
+      // #dossier?q=, and that name must not be sent to the AI as a question.
+      const q = /^#ai\?/.test(location.hash) ? questionFromHash(location.hash) : ''
       if (!q) return
       history.replaceState(null, '', location.pathname + location.search + '#ai')
       submitRef.current(q)
@@ -577,7 +580,7 @@ function ChatCard({ panelId }) {
       <button
         ref={askRef}
         type="button"
-        className="shrink-0 min-w-16 px-4.5 py-2 rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
+        className="shrink-0 min-w-16 px-4.5 py-2 border border-transparent bg-clip-border rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
         style={{ background: busy ? '#a12b3a' : COLORS.accent }}
         // The second press of a double-click on Ask must not stop it.
         onClick={(e) => { if (!busy) submit(); else if (e.detail < 2) stop() }}
@@ -698,7 +701,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
   const { host, loaded } = egress
   if (accepted && !open) {
     return (
-      <p className="text-note text-muted mt-1 text-center">
+      <p className="text-note text-muted mt-3 text-center">
         Questions send details from this account to {host ? aiCompany(host) : 'your AI provider'}.{' '}
         <button type="button" className="underline underline-offset-2" onClick={() => setOpen(true)}>Details</button>
       </p>
@@ -739,7 +742,7 @@ export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
       <PageTitle className="mb-1">AI Assistant</PageTitle>
-      <TabIntro>Ask about your network in plain words. To look up a domain, IP or host, use the search box at the top.</TabIntro>
+      <TabIntro>Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.</TabIntro>
       <CardGrid>
         <ChatCard panelId="ai-ask" />
       </CardGrid>

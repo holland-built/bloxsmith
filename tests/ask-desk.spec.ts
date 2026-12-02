@@ -29,6 +29,8 @@ for (const width of [1440, 390]) {
     expect(heading.width).toBeLessThanOrEqual(760);
     expect(await page.locator('[data-panel-id="ai-threat-lookup"]').count()).toBe(0);
     expect(await page.getByRole('heading', { name: 'Threat lookup' }).count()).toBe(0);
+    // Nothing to arrange, so no layout buttons.
+    expect(await page.locator('[data-layout-handle], [data-layout-resize], [data-layout-hide], [data-layout-arrange]').count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }

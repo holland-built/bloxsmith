@@ -46,6 +46,20 @@ test('a domain searched from the header shows its match and Block and Unblock, w
   expect(lookups).toBe(1);
 });
 
+test('a domain searched while on the AI page opens its result and is never sent to the AI', async ({ page }) => {
+  let sent = 0;
+  await page.route('**/api/query', (r) => { sent += 1; return r.fulfill(json({ answer: 'x' })); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#ai');
+  await expect(page.getByRole('textbox', { name: 'Ask about your network' })).toBeVisible();
+  const box = page.locator('header [data-onebox]');
+  await box.fill(Q);
+  await box.press('Enter');
+  await expect(page.locator('[data-threat-lookup]').getByText('match.example')).toBeVisible();
+  await expect(page).toHaveURL(/#dossier\?q=bad\.example\.com/);
+  expect(sent).toBe(0);
+});
+
 test('Look up again asks for both parts again', async ({ page }) => {
   let dossiers = 0;
   let lookups = 0;

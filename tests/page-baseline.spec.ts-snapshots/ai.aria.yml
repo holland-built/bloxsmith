@@ -1,6 +1,6 @@
 - main "AI tab":
   - heading "AI Assistant" [level=1]
-  - paragraph: Ask about your network in plain words. To look up a domain, IP or host, use the search box at the top.
+  - paragraph: Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.
   - heading "Ask AI" [level=2]
   - 'button "About: Ask AI"': "About: ⓘ"
   - paragraph: What do you want to know about your network?
