@@ -1,7 +1,7 @@
-import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
+import { lazy, Suspense, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
 import { createPortal } from 'react-dom'
 import { useFontsLoaded } from '../lib/fonts.js'
-import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, usePageVias } from '../lib/api.js'
+import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, useViaScope, ViaScope } from '../lib/api.js'
 import ViaLine from './ViaLine.jsx'
 import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
@@ -507,6 +507,25 @@ const SAVE_PILL_FAIL_TEXT = 'Could not save — your change is only on this scre
 // common case and the one that has to be pixel-identical: measured at 1920 and
 // 390 with the feature wired vs. removed, every card's left/top/width and
 // computed grid-column were identical.
+// The line under each panel says what that panel's own feeds said. A grid item
+// gets them three ways, and its Card puts them together:
+//   - `via` on the grid item, for a panel fed from part of a page-wide read
+//     (/api/data): pickVia(data.via, [its Infoblox lists]) in lib/via.js;
+//   - every useApi result handed to it as a prop (`dnssec={dnssec}`);
+//   - every useApi read inside it, before or inside its Card (the scope).
+const GivenVia = createContext(null)
+const isFeed = (v) => !!v && typeof v === 'object' && 'via' in v && 'loading' in v && 'data' in v
+function GridItemVia({ children }) {
+  const [scope] = useState(() => ({ urls: new Map(), version: 0 }))
+  const props = children.props || {}
+  const given = { explicit: props.via, feeds: Object.values(props).filter(isFeed).map((f) => f.via) }
+  return (
+    <GivenVia.Provider value={given}>
+      <ViaScope.Provider value={scope}>{children}</ViaScope.Provider>
+    </GivenVia.Provider>
+  )
+}
+
 export function CardGrid({ className = '', layoutKey, children }) {
   const ref = useRef(null)
   const itemsRef = useRef(new Map())
@@ -1147,7 +1166,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
         </div>
       )}
       <div ref={ref} data-card-grid="" className={`grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-[var(--sp-grid-gap)] ${className}`}>
-        {ordered}
+        {Children.map(ordered, (child) => (isValidElement(child) ? <GridItemVia key={child.key}>{child}</GridItemVia> : child))}
       </div>
       {/* The popup, also outside the grid element and for the same reason. It
           is position:fixed, so where it sits in this tree costs no layout. */}
@@ -1705,11 +1724,16 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // one-panel grid.
   const reorderable = managed && !!grid.reorderable
   const isHidden = managed && !!grid.hidden?.includes(panelId)
-  // The line under the panel saying which way its data came. A panel that
-  // knows its own feed passes `via`; otherwise it is what the page's feeds
-  // said, and nothing for a panel whose data is not Infoblox's.
-  const pageVias = usePageVias()
-  const shownVia = via !== undefined ? via : NOT_INFOBLOX.has(panelId) ? null : mergeVia(pageVias)
+  // The line under the panel saying which way its data came. A panel fed from
+  // a page-wide read passes `via` (pickVia picks its own lists); otherwise it
+  // is what the feeds read inside this panel said, and nothing for a panel
+  // whose data is not Infoblox's.
+  const [viaScope, ownVias] = useViaScope()
+  const given = useContext(GivenVia)
+  const shownVia = via !== undefined ? via
+    : given?.explicit !== undefined ? given.explicit
+      : NOT_INFOBLOX.has(panelId) ? null
+        : mergeVia([...(given?.feeds ?? []), ...ownVias])
 
   // The grid item is this Card, unless a caller wrapped it in a div that
   // carries the span class — then it is that wrapper. Resolved from the DOM so
@@ -2793,7 +2817,9 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         </span>
       )}
       {helpBody}
-      <PanelFitContext.Provider value={fit}>{children}</PanelFitContext.Provider>
+      <ViaScope.Provider value={viaScope}>
+        <PanelFitContext.Provider value={fit}>{children}</PanelFitContext.Provider>
+      </ViaScope.Provider>
       <ViaLine via={shownVia} />
     </div>
   )

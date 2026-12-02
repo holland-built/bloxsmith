@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { mergeVia, NOT_INFOBLOX, viaSentence, WRITE_BEFORE } from './via.js'
+import { mergeVia, NOT_INFOBLOX, pickVia, viaSentence, WRITE_BEFORE } from './via.js'
 
 const DENIED = "this account doesn't have MCP permission"
 const QUIET = "the MCP didn't answer"
@@ -14,12 +14,39 @@ const NOT_CHECKED = "the MCP's answer here hasn't been checked against the API y
 
 test('the words for each way a read went', () => {
   assert.equal(viaSentence({ mcp: 3, api: 0 }), 'From the Infoblox MCP')
-  assert.equal(viaSentence({ mcp: 0, api: 2, why: DENIED }), "Used the Infoblox API: this account doesn't have MCP permission")
+  // Mockup B1's words: the refusal says what Infoblox answered.
+  assert.equal(viaSentence({ mcp: 0, api: 2, why: DENIED }),
+    "Used the Infoblox API: this account doesn't have MCP permission. Infoblox refused the call (HTTP 403).")
   assert.equal(viaSentence({ mcp: 0, api: 1, why: QUIET }), "Used the Infoblox API: the MCP didn't answer")
   assert.equal(viaSentence({ mcp: 2, api: 1, why: NOT_CHECKED }),
     "Partly from the Infoblox MCP. Used the Infoblox API for the rest: the MCP's answer here hasn't been checked against the API yet")
   assert.equal(viaSentence(null), '')
   assert.equal(viaSentence({ mcp: 0, api: 0 }), '')
+})
+
+// A page-wide reply (/api/data) reads a dozen lists; each panel says only what
+// its own lists did, and names a list that went the other way.
+const PAGE = {
+  mcp: 3, api: 2, why: DENIED,
+  by: [
+    { path: '/api/ddi/v1/ipam/subnet', what: 'subnets', mcp: 3, api: 0 },
+    { path: '/api/ddi/v1/dns/auth_zone', what: 'zones', mcp: 0, api: 1, why: NOT_CHECKED },
+    { path: '/api/atcfw/v1/named_lists', what: 'custom lists', mcp: 0, api: 1, why: DENIED },
+  ],
+}
+
+test('a panel says only what its own lists did', () => {
+  assert.equal(viaSentence(pickVia(PAGE, ['/api/ddi/v1/ipam/subnet'])), 'From the Infoblox MCP')
+  assert.equal(viaSentence(pickVia(PAGE, ['/api/ddi/v1/dns/auth_zone'])),
+    "Used the Infoblox API: the MCP's answer here hasn't been checked against the API yet")
+  assert.equal(viaSentence(pickVia(PAGE, ['/api/ddi/v1/ipam/subnet', '/api/ddi/v1/dns/auth_zone'])),
+    "From the Infoblox MCP, and the Infoblox API for zones: the MCP's answer here hasn't been checked against the API yet")
+  assert.equal(pickVia(PAGE, ['/api/ddi/v1/dhcp/lease']), null)
+})
+
+test('lists that went to the API for different reasons each say theirs', () => {
+  assert.equal(viaSentence(PAGE),
+    "From the Infoblox MCP, and the Infoblox API for custom lists: this account doesn't have MCP permission. Infoblox refused the call (HTTP 403); for zones: the MCP's answer here hasn't been checked against the API yet")
 })
 
 test('a write says before it runs that it goes through the API, and why', () => {

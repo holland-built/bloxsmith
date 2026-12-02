@@ -393,10 +393,10 @@ func (c *Client) routeRead(ctx context.Context, path string, params map[string]s
 	}
 	body, ok, why := c.router.Read(ctx, c.authValue(), path, params, needs)
 	if ok {
-		c.trace.MCP()
+		c.trace.MCPAt(path)
 		return body, true
 	}
-	c.trace.API(why)
+	c.trace.APIAt(path, why)
 	return nil, false
 }
 
@@ -742,7 +742,7 @@ func (c *Client) Write(method, path string, body any, params map[string]string) 
 func (c *Client) WriteIfMatch(method, path string, body any, params map[string]string, etag string) (any, int, error) {
 	// Writes stay on the API until the MCP's approval step has been seen to
 	// work (its write tools stop at an approval form whose reply is unconfirmed).
-	c.trace.API(via.Write)
+	c.trace.APIAt(path, via.Write)
 	var rdr io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)

@@ -3,6 +3,7 @@ import { itemCell } from '../components/itemCell.jsx'
 import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { useApi } from '../lib/api.js'
+import { dataVia } from '../lib/via.js'
 import { sliceState } from '../lib/data.js'
 import { sampleCountLabel, sampleScopeNote, sampleSince } from '../lib/sampleCount.js'
 import { cmpMaybe, DASH, freeOf, num } from '../lib/measured.js'
@@ -83,11 +84,11 @@ export default function Daily() {
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
       <CardGrid layoutKey="daily">
-        <IssueKpis panelId="daily-open-issues" subnets={subnets} hosts={hosts} zones={zones} totals={totals} meta={meta} loading={data.loading} />
+        <IssueKpis panelId="daily-open-issues" via={dataVia(data.via, 'subnets', 'hosts', 'zones')} subnets={subnets} hosts={hosts} zones={zones} totals={totals} meta={meta} loading={data.loading} />
         <SecurityToday panelId="daily-security-today" sec={sec} />
-        <TopCapacityRisks panelId="daily-top-capacity-risks" subnets={subnets} loading={data.loading} subnetsStatus={meta.subnets} stale={stale} />
-        <HostsAttention panelId="daily-hosts-attention" hosts={hosts} loading={data.loading} hostsStatus={meta.hosts} stale={stale} />
-        <DnsZoneIssues panelId="daily-dns-zone-issues" zones={zones} loading={data.loading} zonesStatus={meta.zones} stale={stale} />
+        <TopCapacityRisks panelId="daily-top-capacity-risks" via={dataVia(data.via, 'subnets')} subnets={subnets} loading={data.loading} subnetsStatus={meta.subnets} stale={stale} />
+        <HostsAttention panelId="daily-hosts-attention" via={dataVia(data.via, 'hosts')} hosts={hosts} loading={data.loading} hostsStatus={meta.hosts} stale={stale} />
+        <DnsZoneIssues panelId="daily-dns-zone-issues" via={dataVia(data.via, 'zones')} zones={zones} loading={data.loading} zonesStatus={meta.zones} stale={stale} />
       </CardGrid>
     </div>
   )

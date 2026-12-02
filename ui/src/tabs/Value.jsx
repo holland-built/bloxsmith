@@ -2,6 +2,7 @@
 // on one screen for a manager, with a one-page report to print. It only reads.
 import { useMemo } from 'react'
 import { useApi } from '../lib/api.js'
+import { mergeVia } from '../lib/via.js'
 import { CardGrid, TabIntro } from '../components/ui.jsx'
 import ValueSecurity from './value/ValueSecurity.jsx'
 import ValuePlatform from './value/ValuePlatform.jsx'
@@ -47,8 +48,8 @@ export default function Value() {
       <CardGrid layoutKey="value">
         {/* refetch, not the page-wide retry: a 200 reply with an error inside
             is not a failed fetch, so the page-wide retry would skip it. */}
-        <ValueSecurity key="value-security" panelId="value-security" m={m} loading={securityLoading} onRetry={() => { security.refetch(); daily.refetch() }} />
-        <ValuePlatform key="value-platform" panelId="value-platform" m={m} loading={platformLoading} onRetry={platform.refetch} />
+        <ValueSecurity key="value-security" panelId="value-security" via={mergeVia([security.via, daily.via])} m={m} loading={securityLoading} onRetry={() => { security.refetch(); daily.refetch() }} />
+        <ValuePlatform key="value-platform" panelId="value-platform" via={platform.via} m={m} loading={platformLoading} onRetry={platform.refetch} />
         <ValueWork key="value-work" panelId="value-work" runs={runs} w={m.workCount} loading={securityLoading || (runs.loading && !runs.data)} />
       </CardGrid>
       <ValueReport m={m} />

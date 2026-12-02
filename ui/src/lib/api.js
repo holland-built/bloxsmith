@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { feedIntervalMs, getRefreshMs, isFeedDue } from './refresh.js'
 
 // Why there is a timeout at all (unchanged): some feeds (e.g. /api/dns-analytics)
@@ -185,8 +185,11 @@ function notifyWatchers() {
 }
 // Which way each feed's data came: the Infoblox MCP or the API. The server
 // adds `_via` to every reply that called Infoblox (go/internal/server/via.go);
-// this keeps the latest per url, and usePageVia merges it across the feeds
-// mounted now, for the line under each panel (components/ViaLine.jsx).
+// this keeps the latest per url. Each panel (Card) has a scope, and every
+// useApi inside it adds its url there, so the line under the panel
+// (components/ViaLine.jsx) says what that panel's own feeds said and nothing
+// about the rest of the page. A panel fed from a page-wide read instead passes
+// its own `via` (lib/via.js pickVia).
 const viaByUrl = new Map()
 let viaVersion = 0
 function noteVia(url, via) {
@@ -198,18 +201,38 @@ function noteVia(url, via) {
   viaVersion += 1
   notifyWatchers()
 }
-/** The `_via` summaries of every feed on the page now. */
-export function usePageVias() {
-  const key = useSyncExternalStore(
-    subscribeFeeds,
-    () => `${viaVersion}|${[...feeds].map((f) => f.url || '').join(' ')}`,
-    () => '',
-  )
-  return useMemo(() => {
+export const ViaScope = createContext(null)
+/** A panel's scope, and the `_via` summaries of the feeds read inside it. */
+// A panel's scope comes from the grid when the panel is a grid item
+// (components/ui.jsx CardGrid gives each item one), so a panel component that
+// reads its feed before it draws its Card is covered too; else the Card's own.
+export function useViaScope() {
+  const outer = useContext(ViaScope)
+  const [own] = useState(() => ({ urls: new Map(), version: 0 }))
+  const scope = outer || own
+  const key = useSyncExternalStore(subscribeFeeds, () => `${viaVersion}|${scope.version}`, () => '')
+  const vias = useMemo(() => {
     void key
-    const urls = new Set([...feeds].map((f) => f.url).filter(Boolean))
-    return [...urls].map((u) => viaByUrl.get(u)).filter(Boolean)
-  }, [key])
+    return [...scope.urls.keys()].map((u) => viaByUrl.get(u)).filter(Boolean)
+  }, [key, scope])
+  return [scope, vias]
+}
+// Adds url to the panel scope this hook runs in, while it is mounted.
+function useViaScopeUrl(url) {
+  const scope = useContext(ViaScope)
+  useEffect(() => {
+    if (!scope || !url) return undefined
+    scope.urls.set(url, (scope.urls.get(url) || 0) + 1)
+    scope.version += 1
+    notifyWatchers()
+    return () => {
+      const n = (scope.urls.get(url) || 1) - 1
+      if (n > 0) scope.urls.set(url, n)
+      else scope.urls.delete(url)
+      scope.version += 1
+      notifyWatchers()
+    }
+  }, [scope, url])
 }
 export function useWatcherCount(url) {
   return useSyncExternalStore(
@@ -601,6 +624,7 @@ export function noteTenant(active) {
  * It keeps its own poll whatever the header's refresh choice says, including Off.
  */
 export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false } = {}) {
+  useViaScopeUrl(url)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -779,7 +803,17 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
             status: res.status,
           })
         }
-        return res.json()
+        // A reply that is a list cannot carry `_via`; the server sends it as a
+        // header on every reply (go/internal/server/via.go), kept out of sight.
+        const viaHeader = res.headers.get('X-Bloxsmith-Via')
+        return res.json().then((j) => {
+          if (viaHeader && Array.isArray(j)) {
+            try {
+              Object.defineProperty(j, '_via', { value: JSON.parse(viaHeader), enumerable: false })
+            } catch { /* a header that is not JSON says nothing */ }
+          }
+          return j
+        })
       })
       .then((json) => {
         if (json === null) return

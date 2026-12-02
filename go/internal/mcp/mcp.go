@@ -1249,12 +1249,12 @@ func (c *Client) QueryCubeErr(ctx context.Context, cube string, measures []strin
 			return err
 		})
 		if why = c.Note(mcpErr); why == "" {
-			t.MCP()
+			t.MCPAt(cubeQueryPath)
 			return rows, nil
 		}
 		log.Printf("mcp: QueryCube %s: the MCP did not answer (%s), asking Cube.js directly", cube, why)
 	}
-	t.API(why)
+	t.APIAt(cubeQueryPath, why)
 	rows, fallback, err := c.queryCubeDirect(ctx, measures, opts)
 	if err == nil && fallback != "" {
 		log.Printf("mcp: QueryCube %s: direct query could not answer (%s)", cube, fallback)

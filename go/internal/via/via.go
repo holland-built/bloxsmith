@@ -13,6 +13,8 @@ package via
 
 import (
 	"context"
+	"regexp"
+	"strings"
 	"sync"
 )
 
@@ -51,8 +53,9 @@ const (
 
 // Call is one Infoblox call: MCP true when the MCP answered it.
 type Call struct {
-	MCP bool
-	Why string // empty when MCP is true
+	MCP  bool
+	Why  string // empty when MCP is true
+	Path string // the Infoblox API path, without ids; empty when not known
 }
 
 // Trace collects the calls one request made. Nil-safe: a nil Trace records
@@ -76,6 +79,14 @@ func (t *Trace) MCP() { t.add(Call{MCP: true}) }
 // API records a call that went to the API, and why.
 func (t *Trace) API(why string) { t.add(Call{Why: why}) }
 
+// MCPAt is MCP for a read of one Infoblox API path, so a panel that shows only
+// part of a reply (one list out of /api/data's dozen) can say which way that
+// part came.
+func (t *Trace) MCPAt(path string) { t.add(Call{MCP: true, Path: Resource(path)}) }
+
+// APIAt is API for one Infoblox API path.
+func (t *Trace) APIAt(path, why string) { t.add(Call{Why: why, Path: Resource(path)}) }
+
 func (t *Trace) add(c Call) {
 	if t == nil {
 		return
@@ -94,7 +105,24 @@ type Summary struct {
 	MCP int    `json:"mcp"`
 	API int    `json:"api"`
 	Why string `json:"why,omitempty"`
+	// By is the same, one entry per Infoblox API path, in the order first
+	// called. A panel that uses only some of a reply's lists picks its own
+	// paths, and names the list ("the Infoblox API for zones") when its lists
+	// went different ways.
+	By []Part `json:"by,omitempty"`
 }
+
+// Part is the summary for one Infoblox API path.
+type Part struct {
+	Path string `json:"path"`
+	What string `json:"what"` // plain name of the list, such as "zones"
+	MCP  int    `json:"mcp"`
+	API  int    `json:"api"`
+	Why  string `json:"why,omitempty"`
+}
+
+// maxParts bounds By; past it, calls still count in the totals.
+const maxParts = 64
 
 // rank orders the reasons: what the person can act on first (permission),
 // then what went wrong just now, then what the MCP cannot do yet.
@@ -112,21 +140,107 @@ func (t *Trace) Summary() *Summary {
 	}
 	s := &Summary{}
 	best := 1 << 30
+	at := map[string]int{}
+	partBest := map[string]int{}
 	for _, c := range t.calls {
+		var p *Part
+		if c.Path != "" {
+			i, ok := at[c.Path]
+			if !ok && len(s.By) < maxParts {
+				i, ok = len(s.By), true
+				at[c.Path] = i
+				s.By = append(s.By, Part{Path: c.Path, What: Plain(c.Path)})
+				partBest[c.Path] = 1 << 30
+			}
+			if ok {
+				p = &s.By[i]
+			}
+		}
 		if c.MCP {
 			s.MCP++
+			if p != nil {
+				p.MCP++
+			}
 			continue
 		}
 		s.API++
-		r, ok := rank[c.Why]
-		if !ok {
-			r = 10
-		}
+		r := rankOf(c.Why)
 		if r < best {
 			best, s.Why = r, c.Why
 		}
+		if p != nil {
+			p.API++
+			if r < partBest[c.Path] {
+				partBest[c.Path], p.Why = r, c.Why
+			}
+		}
 	}
 	return s
+}
+
+func rankOf(why string) int {
+	if r, ok := rank[why]; ok {
+		return r
+	}
+	return 10
+}
+
+// idPart is a path segment that is an id, not a word: it has a digit in it.
+var idPart = regexp.MustCompile(`[0-9]`)
+
+// Resource is an Infoblox API path without its ids and query, so
+// /api/atcfw/v1/named_lists/901 and /api/atcfw/v1/named_lists group together.
+func Resource(path string) string {
+	path, _, _ = strings.Cut(path, "?")
+	segs := strings.Split(strings.Trim(path, "/"), "/")
+	// Keep api/<service>/<version>, then the words up to the first id.
+	keep := len(segs)
+	for i := 3; i < len(segs); i++ {
+		if segs[i] == "" || idPart.MatchString(segs[i]) {
+			keep = i
+			break
+		}
+	}
+	return "/" + strings.Join(segs[:keep], "/")
+}
+
+// plainNames are the lists people know by another name than the API's.
+var plainNames = map[string]string{
+	"/api/ddi/v1/ipam/subnet":         "subnets",
+	"/api/infra/v1/detail_hosts":      "hosts",
+	"/api/infra/v1/detail_services":   "services",
+	"/api/ddi/v1/dns/auth_zone":       "zones",
+	"/api/atcfw/v1/named_lists":       "custom lists",
+	"/api/ddi/v1/dhcp/lease":          "leases",
+	"/api/ddi/v1/dns/view":            "DNS views",
+	"/api/ddi/v1/dns/record":          "DNS records",
+	"/api/atcfw/v1/security_policies": "security policies",
+	"/api/auditlog/v1/logs":           "the audit log",
+	"/api/cubejs/v1/query":            "activity counts",
+	"/api/cubejs-security/v1/query":   "security activity",
+	"/api/ddi/v1/ipam/ip_space":       "IP spaces",
+	"/api/ddi/v1/ipam/address_block":  "address blocks",
+	"/api/ddi/v1/dhcp/fixed_address":  "reservations",
+	"/api/ddi/v1/dhcp/ha_group":       "DHCP failover groups",
+	"/api/ddi/v1/dtc/lbdn":            "load-balanced names",
+	"/api/host_app/v1/on_prem_hosts":  "on-prem hosts",
+	"/api/dnsdata/v2/dns_event":       "DNS security events",
+	"/api/ddi/v1/dns/acl":             "access lists",
+}
+
+// Plain is the everyday name of the list at path, such as "zones".
+func Plain(path string) string {
+	path = Resource(path)
+	if n, ok := plainNames[path]; ok {
+		return n
+	}
+	segs := strings.Split(path, "/")
+	w := strings.TrimPrefix(segs[len(segs)-1], "detail_")
+	w = strings.ReplaceAll(w, "_", " ")
+	if w != "" && !strings.HasSuffix(w, "s") {
+		w += "s"
+	}
+	return w
 }
 
 type ctxKey struct{}

@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
-import { dataPayload, FIXED_NOW, installBaselineWorld, installFixtures, shownJob } from './page-fixtures';
+import { dataPayload, FIXED_NOW, HAS_FIXTURES, installBaselineWorld, installFixtures, shownJob } from './page-fixtures';
+import SOURCES from '../ui/src/lib/panelSources.json';
 
 // MCP first, and the screen says which way each panel and write went: a small
 // line under the panel or the write button (owner's pick B1, mockups/actions.html).
@@ -25,7 +26,8 @@ async function dailyWith(page: import('@playwright/test').Page, via: unknown) {
   await page.goto('/#daily');
 }
 
-const PANELS = ['daily-open-issues', 'daily-security-today', 'daily-top-capacity-risks', 'daily-hosts-attention', 'daily-dns-zone-issues'];
+// The Daily panels fed from /api/data. Security Today reads /api/hub/security.
+const PANELS = ['daily-open-issues', 'daily-top-capacity-risks', 'daily-hosts-attention', 'daily-dns-zone-issues'];
 
 test('every panel says its data came from the Infoblox MCP', async ({ page }) => {
   await dailyWith(page, MCP);
@@ -38,7 +40,7 @@ test('no MCP permission: every panel says it used the API, and why', async ({ pa
   await dailyWith(page, DENIED);
   for (const id of PANELS) {
     await expect(page.locator(`[data-panel-id="${id}"] [data-via]`))
-      .toHaveText("Used the Infoblox API: this account doesn't have MCP permission");
+      .toHaveText("Used the Infoblox API: this account doesn't have MCP permission. Infoblox refused the call (HTTP 403).");
   }
 });
 
@@ -79,6 +81,45 @@ test('a write says before and after that it went through the Infoblox API, and w
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText("Used the Infoblox API: the MCP's approval step isn't confirmed yet");
 });
+
+// Each panel says what ITS lists did, not what the page's other lists did.
+// /api/data reads a dozen lists in one reply; `by` says which way each went.
+test('each Daily panel says only what its own lists did', async ({ page }) => {
+  const BY = {
+    mcp: 2, api: 2, why: "the MCP didn't answer",
+    by: [
+      { path: '/api/ddi/v1/ipam/subnet', what: 'subnets', mcp: 2, api: 0 },
+      { path: '/api/infra/v1/detail_hosts', what: 'hosts', mcp: 0, api: 1, why: "the MCP's answer here hasn't been checked against the API yet" },
+      { path: '/api/ddi/v1/dns/auth_zone', what: 'zones', mcp: 0, api: 1, why: "the MCP didn't answer" },
+    ],
+  };
+  await dailyWith(page, BY);
+  const line = (id: string) => page.locator(`[data-panel-id="${id}"] [data-via]`);
+  await expect(line('daily-top-capacity-risks')).toHaveText('From the Infoblox MCP');
+  await expect(line('daily-hosts-attention')).toHaveText("Used the Infoblox API: the MCP's answer here hasn't been checked against the API yet");
+  await expect(line('daily-dns-zone-issues')).toHaveText("Used the Infoblox API: the MCP didn't answer");
+  await expect(line('daily-open-issues')).toHaveText(
+    "From the Infoblox MCP, and the Infoblox API for zones: the MCP didn't answer; for hosts: the MCP's answer here hasn't been checked against the API yet");
+  // Security Today reads /api/hub/security, whose reply said nothing here.
+  await expect(line('daily-security-today')).toHaveCount(0);
+});
+
+// Every panel showing Infoblox data has its line, on every page, so a panel fed
+// from a page-wide read cannot be left without one.
+const INFOBLOX = (SOURCES as { id: string; kind: string }[]).filter((p) => p.kind === 'rest' || p.kind === 'cube').map((p) => p.id);
+for (const id of HAS_FIXTURES) {
+  test(`every Infoblox panel on "${id}" says which way its data came`, async ({ page }) => {
+    await page.clock.setFixedTime(FIXED_NOW);
+    await installFixtures(page, id, { via: MCP });
+    await page.goto(id === 'dossier' ? '/#dossier?q=baseline.example' : `/#${id}`);
+    await expect(page.locator('h1').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.$$eval('[data-panel-id]', (els, ids) => els
+      .filter((e) => ids.includes(e.getAttribute('data-panel-id') || '') && !e.querySelector('[data-via]'))
+      .map((e) => e.getAttribute('data-panel-id')), INFOBLOX), { timeout: 4000 }).toEqual([]);
+  });
+}
 
 test('Test MCP in Settings asks the MCP again and says how it went', async ({ page }) => {
   await installBaselineWorld(page);

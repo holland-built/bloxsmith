@@ -177,10 +177,11 @@ export default function Incidents() {
             whole Triage table, so the page's answer was the last thing on it.
             panelId sits on the wrapper, not on the Card: SeverityKpis renders a
             different Card on its error branch, and both are the same panel. */}
-        <SeverityKpis panelId="incidents-severity" signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.error} severity={severity} onSeverity={setSeverity} />
-        <CategoryChips panelId="incidents-categories" categories={categories} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.error} category={category} onCategory={setCategory} degraded={signalsDegraded} meta={incidentsMeta} />
+        <SeverityKpis panelId="incidents-severity" via={incApi.via} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.error} severity={severity} onSeverity={setSeverity} />
+        <CategoryChips panelId="incidents-categories" via={incApi.via} categories={categories} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.error} category={category} onCategory={setCategory} degraded={signalsDegraded} meta={incidentsMeta} />
         <IncidentsTable
           panelId="incidents-triage"
+          via={incApi.via}
           signals={signals}
           signalsTotal={signalsTotal}
           signalsTruncated={signalsTruncated}
@@ -198,6 +199,7 @@ export default function Incidents() {
         />
         <SocQueue
           panelId="incidents-soc-queue"
+          via={actionsApi.via}
           rows={actionsRows}
           loading={actionsApi.loading}
           error={actionsApi.error}
@@ -209,7 +211,7 @@ export default function Incidents() {
           openActionId={openActionId}
           onOpenAction={setOpenActionId}
         />
-        <ActionTrendStrip panelId="incidents-action-volume" rows={actionsRows} loading={actionsApi.loading} error={actionsApi.error} unavailable={actionsUnavailable} reason={actionsReason} onRetry={retryActions} />
+        <ActionTrendStrip panelId="incidents-action-volume" via={actionsApi.via} rows={actionsRows} loading={actionsApi.loading} error={actionsApi.error} unavailable={actionsUnavailable} reason={actionsReason} onRetry={retryActions} />
       </CardGrid>
     </div>
   )

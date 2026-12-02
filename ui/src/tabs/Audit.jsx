@@ -758,6 +758,7 @@ function CspAuditTable({ panelId }) {
   return (
     <Card
       panelId={panelId}
+      via={result?._via ?? null}
       span={6}
       title="Infoblox Portal audit"
       note="From the Infoblox Portal"

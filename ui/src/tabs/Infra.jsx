@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { itemCell } from '../components/itemCell.jsx'
 import { bucketWord, COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
 import { sliceState } from '../lib/data.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, useChartTheme, useGridLayout, TabIntro } from '../components/ui.jsx'
@@ -168,8 +169,8 @@ export default function Infra() {
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
       <CardGrid layoutKey="infra">
-        <HostTable panelId="infra-host-inventory" hosts={hosts} status={downService ? undefined : hp.status} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} />
-        <HostStatus panelId="infra-host-status" hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
+        <HostTable panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} hosts={hosts} status={downService ? undefined : hp.status} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} />
+        <HostStatus panelId="infra-host-status" via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
         <ServiceHealth panelId="infra-service-health" feed={svcHealth} />
         {/* Host Health listed the same machines as Host Inventory, with a
             Version column the feed leaves empty, so it was merged away. */}
