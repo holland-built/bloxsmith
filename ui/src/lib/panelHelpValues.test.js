@@ -1137,7 +1137,7 @@ const CLAIMS = [
     says: /the newest three items made on this page that are still in this account/,
     file: 'ui/src/components/MadeRecent.jsx',
     proofs: [
-      { re: /newestLive\(api\.data\?\.runs \?\? \[\], sources, tenant, 3, skip\)/, expect: 'at most 3 items, on this page and account' },
+      { re: /newestLive\(api\.data\?\.runs \?\? \[\], sources, tenant, 3, skip, demo\)/, expect: 'at most 3 items, on this page and account' },
     ],
   },
 

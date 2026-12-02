@@ -1,27 +1,87 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The Ask tab's "B · Desk" layout: asking leads, wide and filled; Threat
-// lookup sits beside it, open, so both are usable at once and the lookup never
-// reads as the model's evidence. Every answer says it is AI-generated, next to
-// the server-counted facts; an error does not.
+// The Ask AI page: one centered chat, with the question box first and the
+// answer under it (the owner's pick C 1). An answer keeps its server-counted
+// facts; an error shows plainly.
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test('at desktop width Threat lookup sits beside Ask AI, open, not below it', async ({ page }) => {
+for (const width of [1440, 390]) {
+  test(`one centered chat at ${width}px: the heading, then the box, then the ideas, and no Threat lookup`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#ai');
+    const card = (await page.locator('[data-panel-id="ai-ask"]').boundingBox())!;
+    const heading = (await page.getByText('What do you want to know about your network?').boundingBox())!;
+    const box = (await page.getByPlaceholder('Ask a question…').boundingBox())!;
+    const button = (await page.getByRole('button', { name: 'Ask', exact: true }).boundingBox())!;
+    const idea = (await page.getByRole('button', { name: 'Which address ranges are nearly full?' }).boundingBox())!;
+    expect(box.y).toBeGreaterThan(heading.y + heading.height - 1);
+    expect(idea.y).toBeGreaterThan(box.y + box.height - 1);
+    // Beside the box, outside it.
+    expect(button.x).toBeGreaterThan(box.x + box.width);
+    // Centered in the page, 760px at most.
+    const left = heading.x + heading.width / 2;
+    expect(Math.abs(left - (card.x + card.width / 2))).toBeLessThan(2);
+    expect(heading.width).toBeLessThanOrEqual(760);
+    expect(await page.locator('[data-panel-id="ai-threat-lookup"]').count()).toBe(0);
+    expect(await page.getByRole('heading', { name: 'Threat lookup' }).count()).toBe(0);
+    // Nothing to arrange, so no layout buttons.
+    expect(await page.locator('[data-layout-handle], [data-layout-resize], [data-layout-hide], [data-layout-arrange]').count()).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the answer reads under the box, centered, with See the hosts beside How I got this', async ({ page }) => {
+  await page.route('**/api/query', (r) => r.fulfill({ json: {
+    answer: '**338 of 544 hosts are not online.**',
+    trace: [
+      { tool: 'get_hosts', args: {}, fact: '544 hosts: 206 online, 338 not online' },
+      { tool: 'get_hosts', args: { status: 'offline' }, fact: '338 hosts' },
+      { tool: 'get_dns', args: {}, fact: '' },
+    ],
+  } }));
   await page.goto('/#ai');
-  const ask = await page.locator('[data-panel-id="ai-ask"]').boundingBox();
-  const lookup = page.locator('[data-panel-id="ai-threat-lookup"]');
-  const lb = await lookup.boundingBox();
-  expect(ask && lb).toBeTruthy();
-  expect(lb!.x).toBeGreaterThan(ask!.x + ask!.width - 1);
-  expect(Math.abs(lb!.y - ask!.y)).toBeLessThan(2);
-  expect(ask!.width).toBeGreaterThan(lb!.width);
-  expect(await lookup.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  const box = page.getByPlaceholder('Ask a question…');
+  await box.fill('Which hosts are offline?');
+  await box.press('Enter');
+  const log = page.getByRole('log');
+  const answer = log.getByText('338 of 544 hosts are not online.');
+  await expect(answer).toBeVisible();
+  expect((await answer.boundingBox())!.y).toBeGreaterThan((await box.boundingBox())!.y);
+  // One link per page, and none for a lookup that returned no count.
+  await expect(log.getByRole('link')).toHaveCount(1);
+  await expect(log.getByRole('link', { name: 'See the hosts' })).toHaveAttribute('href', '#infra');
 });
+
+// A layout saved while Threat lookup was beside the chat, every way it could
+// have been saved: the chat squeezed, moved, or taken off the page.
+for (const [what, layout] of [
+  ['Threat lookup first and the chat narrow', { version: 1, spans: { 'ai-threat-lookup': 4, 'ai-ask': 2 } }],
+  ['Threat lookup taken off', { version: 1, spans: {}, hidden: ['ai-threat-lookup'] }],
+  ['the chat taken off', { version: 1, spans: {}, hidden: ['ai-ask'] }],
+] as const) {
+  test(`a saved layout with ${what} still shows the one centered chat`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error' && /layout|panel/i.test(m.text())) errors.push(m.text()); });
+    await page.route('**/api/views/__layout_ai', (r) => r.fulfill({ json: { name: '__layout_ai', widgets: [], folder: '', saved_at: 'x', order: ['ai-threat-lookup', 'ai-ask'], layout } }));
+    await page.goto('/#ai');
+    const box = page.getByPlaceholder('Ask a question…');
+    await expect(box).toBeVisible();
+    await page.waitForTimeout(800);
+    const card = (await page.locator('[data-panel-id="ai-ask"]').boundingBox())!;
+    const main = (await page.locator('main').boundingBox())!;
+    const heading = (await page.getByText('What do you want to know about your network?').boundingBox())!;
+    expect(card.width).toBeGreaterThan(main.width - 120);
+    expect(Math.abs(heading.x + heading.width / 2 - (card.x + card.width / 2))).toBeLessThan(2);
+    await expect(page.getByText(/off the page/)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('an answer keeps its tool facts and has no AI-generated label; an error shows plainly', async ({ page }) => {
   let n = 0;
@@ -51,39 +111,6 @@ test('suggestions are square-cornered buttons, not pills', async ({ page }) => {
   const sg = page.getByRole('button', { name: 'Which hosts are offline?' });
   const radius = await sg.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
   expect(radius).toBeLessThan(12);
-});
-
-test('on a phone the two panels stack, lookup under the chat', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#ai');
-  const ask = await page.locator('[data-panel-id="ai-ask"]').boundingBox();
-  const lb = await page.locator('[data-panel-id="ai-threat-lookup"]').boundingBox();
-  expect(lb!.y).toBeGreaterThan(ask!.y + ask!.height - 1);
-});
-
-test('a wide lookup result can be scrolled to its last column, not clipped', async ({ page }) => {
-  // Long values, as real feeds return: each cell caps at 180px, so eight of
-  // them are far wider than the lookup panel beside the chat.
-  const long = 'Infoblox_High_Risk,Infoblox_Base,Suspicious_Lookalike';
-  const row = { name: 'tbcloud-alibaba.com.example-lookalike.net', type: long, threat_level: long, class: long, property: long, feed: long, first_seen: long, last_seen: long, last_column: 'reach me' };
-  await page.route('**/api/threat-lookup*', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entities: [row], availability: 'ok' }) }),
-  );
-  await page.goto('/#ai');
-  await page.getByPlaceholder('domain, IP, or host…').fill('tbcloud-alibaba.com');
-  await page.getByRole('button', { name: 'Look up', exact: true }).click();
-  // The table's own wrapper, found without relying on anything this change added.
-  const region = page.locator('[data-panel-id="ai-threat-lookup"] table').first().locator('..');
-  await expect(region).toBeVisible();
-  expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth), 'the table was not wider than the panel, so this proves nothing').toBe(true);
-  // What a user does: a sideways wheel over the table. A clipped box ignores
-  // it (a script could still scroll it, which is why this is not scrollIntoView).
-  const r = await region.boundingBox();
-  await page.mouse.move(r!.x + r!.width / 2, r!.y + 20);
-  await page.mouse.wheel(2000, 0);
-  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-  const c = await region.getByRole('columnheader', { name: 'last_column' }).boundingBox();
-  expect(c!.x + c!.width).toBeLessThanOrEqual(r!.x + r!.width + 1);
 });
 
 // One name (2026-12-01): the menu said "AI", the title "AI Assistant" and the

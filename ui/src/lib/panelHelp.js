@@ -431,10 +431,6 @@ export const PANEL_HELP = {
     what: 'Ask about your own network in ordinary words. Answers are built by running real lookups against your data, not from what the model remembers.',
     look: 'Each answer lists the lookups behind it and the count each returned, so the wording can be checked against the figures. The token line counts this server only.',
   },
-  'ai-threat-lookup': {
-    what: 'Type one domain, IP address or host name and see what is known about it on the threat feeds.',
-    look: 'A link under the result opens the full dossier — the same name seen through your assets, DNS, IPAM and recent changes. Blocking needs a dashboard token.',
-  },
 }
 
 // ---------------------------------------------------------------------------

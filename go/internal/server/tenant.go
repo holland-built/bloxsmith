@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"bloxsmith/internal/ai"
 	"bloxsmith/internal/dashboard"
@@ -52,42 +53,40 @@ type pinnedID struct{ id, unknown string }
 // accountSwitching is why a pinned credential's account could not be told.
 const accountSwitching = "the Infoblox account was being switched when this request arrived"
 
-// pinTenant pins the credential together with the account it belongs to. Both
-// are read while no tenant or account switch can move either, so they are always
-// a pair. The account manager's lock can be held across a call to Infoblox, so it
-// is taken only when a portal account switch is in force.
-func (d *Deps) pinTenant() (c *rest.Client, id pinnedID) {
-	pin := func() {
-		tenant := vault.EnvTenant
-		if d.Vault != nil {
-			if t := d.Vault.ActiveTenantID(); t != "" {
-				tenant = t
-			}
+// pinTenant pins the credential together with the account it belongs to. No
+// lock is held while it looks: the override carries its own account, and a
+// tenant switch under way or landing in between is seen by its counter. That is
+// tried again a few times, and then the account is unknown, never guessed.
+func (d *Deps) pinTenant() (*rest.Client, pinnedID) {
+	var c *rest.Client
+	for try := 0; try < 5; try++ {
+		if try > 0 {
+			time.Sleep(20 * time.Millisecond)
 		}
-		var switched bool
-		if c, switched = d.Rest.PinSwitched(); switched && d.Account != nil {
-			d.Account.WhileSettled(func(active string) {
-				if c, switched = d.Rest.PinSwitched(); switched && strings.TrimSpace(active) != "" {
-					id.id = vault.WriteID(tenant, active)
-				}
-			})
+		before, tenant := uint64(0), ""
+		if d.Vault != nil {
+			before, tenant = d.Vault.Switches(), d.Vault.ActiveTenantID()
+		}
+		if tenant == "" {
+			tenant = vault.EnvTenant
+		}
+		pin, account, switched := d.Rest.PinSwitched()
+		c = pin
+		if d.Vault != nil && (before%2 == 1 || d.Vault.Switches() != before) {
+			continue
 		}
 		switch {
 		case !c.Pinned():
 			// No key to pin, so a call would use whichever key arrives next.
-			id = pinnedID{"", "no Infoblox API key was active when this request arrived"}
+			return c, pinnedID{"", "no Infoblox API key was active when this request arrived"}
 		case !switched:
-			id.id = vault.WriteID(tenant, vault.NoSwitch)
-		case id.id == "":
-			id.unknown = "a portal account switch is in force but which CSP account it switched to could not be determined"
+			account = vault.NoSwitch
+		case account == "":
+			return c, pinnedID{"", "a portal account switch is in force but which CSP account it switched to could not be determined"}
 		}
+		return c, pinnedID{vault.WriteID(tenant, account), ""}
 	}
-	if d.Vault == nil {
-		pin()
-		return c, id
-	}
-	d.Vault.WhileSettled(pin)
-	return c, id
+	return c, pinnedID{"", accountSwitching}
 }
 
 // requestIdentity is writeIdentity for one request: the account its own calls

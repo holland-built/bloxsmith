@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// Ask tab, threat lookup: when a retry of the SAME search fails, the last good
+// Header search result, threat lookup: when a retry of the SAME search fails, the last good
 // answer of the part that failed stays on screen under its failure, labelled
 // "from your earlier lookup of X, at HH:MM". A different search shows only its
 // own answer or error. Block domain (and Unblock) are off while a kept answer
@@ -12,8 +12,8 @@ import { installBaselineWorld } from './page-fixtures';
 // to replace old.
 
 const Q = 'bad.example.com';
-const LOOKUP = '[data-panel-id="ai-threat-lookup"]';
-const KEPT = `${LOOKUP} [data-kept-result]`;
+const LOOKUP = '[data-threat-lookup], [data-dossier-panel]';
+const KEPT = '[data-kept-result]';
 
 const goodEntities = (name: string) => ({ entities: [{ name, threat_level: 'high' }], availability: 'ok' });
 const goodDossier = (country: string) => ({
@@ -34,9 +34,12 @@ function sequence(page, pattern: string, answers: Array<{ status?: number; body:
 }
 
 async function lookUp(page, text: string) {
-  await page.getByPlaceholder('domain, IP, or host…').fill(text);
-  await page.getByRole('button', { name: 'Look up', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Look up', exact: true })).toBeEnabled();
+  const box = page.getByRole('textbox', { name: 'Search everything' });
+  await box.fill(text);
+  const answered = page.waitForResponse((r) => r.url().includes('/api/threat-lookup'));
+  await box.press('Enter');
+  await answered;
+  await expect(page.getByRole('button', { name: 'Look up again' })).toBeEnabled();
 }
 
 async function hhmm(page) {
@@ -59,7 +62,7 @@ for (const [name, failure, failText] of [
   test(`a retry of the same search whose entity search fails (${name}) keeps the last good matches, labelled`, async ({ page }) => {
     await sequence(page, '**/api/threat-lookup*', [{ body: goodEntities('first-answer.example') }, failure]);
     await sequence(page, '**/api/dossier*', [{ body: goodDossier('ZZ') }]);
-    await page.goto('/#ai');
+    await page.goto('/#dossier');
     await lookUp(page, Q);
     await expect(page.locator(LOOKUP).getByText('first-answer.example')).toBeVisible();
     await lookUp(page, Q);
@@ -80,7 +83,7 @@ for (const [name, failure] of [
   test(`a retry of the same search whose dossier fails (${name}) keeps the last good dossier, labelled, and shows the fresh matches`, async ({ page }) => {
     await sequence(page, '**/api/threat-lookup*', [{ body: goodEntities('first-answer.example') }, { body: goodEntities('second-answer.example') }]);
     await sequence(page, '**/api/dossier*', [{ body: goodDossier('KEPTLAND') }, failure]);
-    await page.goto('/#ai');
+    await page.goto('/#dossier');
     await lookUp(page, Q);
     await expect(page.locator(LOOKUP).getByText('KEPTLAND').first()).toBeVisible();
     await lookUp(page, Q);
@@ -100,7 +103,7 @@ for (const [name, failure] of [
 test('a different search that fails shows only its own error, never the earlier answer', async ({ page }) => {
   await sequence(page, '**/api/threat-lookup*', [{ body: goodEntities('first-answer.example') }, { status: 500, body: { error: 'upstream exploded' } }]);
   await sequence(page, '**/api/dossier*', [{ body: goodDossier('KEPTLAND') }, { status: 503, body: { error: 'vault locked' } }]);
-  await page.goto('/#ai');
+  await page.goto('/#dossier');
   await lookUp(page, Q);
   await expect(page.locator(LOOKUP).getByText('KEPTLAND').first()).toBeVisible();
   await lookUp(page, 'other.example.com');
@@ -122,7 +125,7 @@ test('Block domain and Unblock are off while a kept answer is shown, and back on
     { body: goodEntities('third-answer.example') },
   ]);
   await sequence(page, '**/api/dossier*', [{ body: goodDossier('ZZ') }]);
-  await page.goto('/#ai');
+  await page.goto('/#dossier');
   await lookUp(page, Q);
   // Blocked on the fresh answer, so the next state to guard is Unblock.
   await page.getByRole('button', { name: 'Block domain' }).click();
@@ -150,7 +153,7 @@ test('a late dossier from an earlier search does not land under a newer one', as
     }
     return route.fulfill(json(goodDossier('FASTLAND')));
   });
-  await page.goto('/#ai');
+  await page.goto('/#dossier');
   await lookUp(page, 'slow.example.com');
   await lookUp(page, 'fast.example.com');
   await expect(page.locator(LOOKUP).getByText('FASTLAND').first()).toBeVisible();

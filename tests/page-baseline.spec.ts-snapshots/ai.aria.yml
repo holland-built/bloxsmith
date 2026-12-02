@@ -1,26 +1,19 @@
 - main "Ask AI tab":
   - heading "Ask AI" [level=1]
-  - paragraph: Ask about your network in plain words, or look up a domain, IP or host.
-  - button "Arrange panels"
+  - paragraph: Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.
   - heading "Ask AI" [level=2]
   - 'button "About: Ask AI"': "About: ⓘ"
-  - 'button "Options: Ask AI"'
   - paragraph: What do you want to know about your network?
-  - paragraph: Ask in plain words. Each answer shows the lookups behind it.
   - textbox "Ask about your network":
     - /placeholder: Ask a question…
   - button "Ask" [disabled]
-  - paragraph: Enter to send, Shift+Enter for a new line.
+  - status
   - button "Which address ranges are nearly full?"
   - button "Which sites are on known-bad lists?"
   - button "Any lookalike domains of my brand?"
   - button "Are any of my DNS zones set up wrong?"
   - button "Which hosts are offline?"
   - button /What changed in the last \d+ hours\?/
-  - heading "Threat lookup" [level=2]
-  - 'button "About: Threat lookup"': "About: ⓘ"
-  - 'button "Options: Threat lookup"'
-  - textbox "Look up a domain, IP, or host":
-    - /placeholder: domain, IP, or host…
-  - button "Look up" [disabled]
-  - text: Look up a domain, IP, or host
+  - paragraph:
+    - text: Questions send details from this account to Groq.
+    - button "Details"

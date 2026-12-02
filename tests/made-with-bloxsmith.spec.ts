@@ -217,3 +217,36 @@ test('Made with Bloxsmith removes a whole Automate job and an older demo server,
   // Each item of the job still has its own Delete.
   await expect(job.getByRole('button', { name: 'Delete four' })).toBeVisible();
 });
+
+test('a ready demo server counts as one of the newest three, with its removal preview', async ({ page }) => {
+  await stub(page, {});
+  const posts: Record<string, unknown>[] = [];
+  const server = (id: string) => ({ id, kind: 'demo_server', label: 'demo server', state: 'created' });
+  const row = (id: string, status: string) => ({ change: id, status, ip: '10.99.0.5', created: '2026-11-22T10:00:00Z', tenant: HERE });
+  let status = 'ready';
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [
+    { id: 'r-gone', title: 'Old demo', created: '2026-11-23T10:00:00Z', tenant: HERE, status: 'built', objects: [server('c-gone')] },
+    { id: 'r-kit', title: 'Demo for Example', created: '2026-11-22T10:00:00Z', tenant: HERE, status: 'built', objects: [server('c-1')] },
+    ...four().runs,
+  ], demo: { 'c-gone': row('c-gone', 'removed'), 'c-1': row('c-1', status) } })));
+  await page.route('**/api/desk/remove', (r) => {
+    const b = r.request().postDataJSON();
+    posts.push(b);
+    if (b.dry === false) { status = 'removed'; return r.fulfill(json({ ok: true })); }
+    return r.fulfill(json({ dry_run: true, would_remove: [{ id: 'c-1', label: 'demo server 10.99.0.5', exists: true, parts: ['VM 211 (nios-demo) with its disk and seed', 'Reserved address 10.99.0.5'] }] }));
+  });
+  await page.goto('/#automate');
+  const items = page.locator('[data-made-recent] > li');
+  await expect(items).toHaveCount(3);
+  const demo = items.first();
+  await expect(demo).toContainText('Demo server 10.99.0.5');
+  await expect(demo).toContainText('Nov 22, 2026');
+  await demo.getByRole('button', { name: 'Delete Demo server 10.99.0.5' }).click();
+  await expect(demo.locator('[data-remove-plan]')).toContainText('VM 211 (nios-demo) with its disk and seed');
+  expect(posts).toEqual([{ demo_change: 'c-1', dry: true }]);
+  await demo.getByRole('button', { name: 'Delete these' }).click();
+  await expect.poll(() => posts.at(-1)).toEqual({ demo_change: 'c-1', dry: false });
+  // Removed, it leaves the list and the next item takes its place.
+  await expect(items.first()).toContainText('DNS name: one');
+  await expect(items).toHaveCount(3);
+});

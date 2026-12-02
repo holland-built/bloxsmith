@@ -713,7 +713,8 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   // selfservice, editor and drift left this table on 2026-11-11, when those
   // pages became two-column forms with no panels. The one-panel shape they
   // used to prove is now made below by hiding one of #changes' two panels.
-  ai: 2,
+  // ai left this table on 2026-12-01: one chat, with nothing to arrange.
+  // tests/ask-desk.spec.ts checks that it grows no layout buttons.
 };
 
 // Panels that are not in the page's arrangeable grid: Automate's made list.

@@ -160,3 +160,56 @@ test('a failed site-list read stops "None" being claimed', async ({ page }) => {
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues').locator('> span:last-child')).toHaveText('Not yet available. Some sources could not be read.');
 });
+
+// On a phone each issue's action was a full button on a line of its own under
+// the issue. Now it is a plain link on the issue's line. Sizes are layout sizes
+// (offsetHeight), which a press animation's scale cannot shrink.
+const LONG = 'Windows Wireless guest network in the Frankfurt head office building at 80% utilization';
+for (const w of [390, 320]) {
+  test.describe(`touch at ${w}px`, () => {
+    test.use({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
+    test('an issue and its action share a line, long issues wrap, and the link opens its issue', async ({ page }) => {
+      await healthyWorld(page, []);
+      await page.route('**/api/incidents', (r) => json(r, {
+        incidents: [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY), { ...incident('subnet-utilization', 'warn', nowS - 3 * DAY), count: 1 }],
+        signals: [{ category: 'subnet-utilization', message: LONG, severity: 'warn' }],
+      }));
+      await page.route('**/api/data', (r) => json(r, {
+        _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 1 },
+        hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
+      }));
+      await page.goto('/#overview');
+      const row = (key: string) => page.locator(`[data-problem="${key}"]`);
+      await expect(row('hosts-offline')).toBeVisible({ timeout: 20_000 });
+      await expect(row('subnet-utilization')).toContainText('Frankfurt');
+      for (const key of ['hosts-offline', 'dns-ttl-anomaly', 'subnet-utilization']) {
+        const m = await row(key).evaluate((li) => {
+          const title = li.querySelector<HTMLElement>('.br-title')!;
+          const link = li.querySelector<HTMLElement>('a')!;
+          const [t, l] = [title.getBoundingClientRect(), link.getBoundingClientRect()];
+          const s = getComputedStyle(link);
+          return {
+            beside: l.left >= t.right && l.right <= innerWidth,
+            offCentre: Math.abs((t.top + t.bottom) / 2 - (l.top + l.bottom) / 2),
+            lines: Math.round((title.offsetHeight - 2 * parseFloat(getComputedStyle(title).paddingTop)) / parseFloat(getComputedStyle(title).lineHeight)),
+            h: link.offsetHeight, w: link.offsetWidth,
+            look: [s.borderTopWidth, s.backgroundColor, s.textDecorationLine],
+          };
+        });
+        expect(m.beside, `${key}: the link is beside its issue`).toBe(true);
+        expect(m.offCentre, key).toBeLessThanOrEqual(2);
+        expect(m.h, key).toBeGreaterThanOrEqual(44);
+        expect(m.w, key).toBeGreaterThanOrEqual(44);
+        expect(m.look, key).toEqual(['0px', 'rgba(0, 0, 0, 0)', 'underline']);
+        if (key === 'hosts-offline' && w === 390) expect(m.lines, 'a short issue is one line').toBe(1);
+        if (key === 'subnet-utilization') expect(m.lines, 'a long issue wraps').toBeGreaterThan(1);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      const link = row('subnet-utilization').getByRole('link');
+      await expect(link).toHaveAccessibleName(/Frankfurt/);
+      const href = (await link.getAttribute('href'))!;
+      await link.tap();
+      await expect(page).toHaveURL((u) => u.hash === href);
+    });
+  });
+}

@@ -30,14 +30,16 @@ test('the tool ran: a Download link at the fixed address, which saves the file',
   expect(dl.suggestedFilename()).toMatch(/^visibility-\d{4}-\d\d-\d\d\.json$/);
 });
 
-for (const [name, trace] of [
-  ['the tool failed', [{ tool: 'visibility_counts', args: {}, fact: '' }]],
-  ['another tool ran', [{ tool: 'get_subnets', args: {}, fact: '3 subnets exist in total.' }]],
-  ['no tool ran', undefined],
+// Every link the answer may hold: only the page's own link to what it counted.
+for (const [name, trace, links] of [
+  ['the tool failed', [{ tool: 'visibility_counts', args: {}, fact: '' }], []],
+  ['another tool ran', [{ tool: 'get_subnets', args: {}, fact: '3 subnets exist in total.' }], ['#network']],
+  ['no tool ran', undefined, []],
 ] as const) {
   test(`no Download link when ${name}, even if the answer writes the address`, async ({ page }) => {
     await answer(page, { answer: '**Ready.** [Download](/api/visibility-counts)', trace });
     await expect(page.getByRole('log').getByText('Ready.')).toBeVisible();
-    await expect(page.getByRole('log').getByRole('link')).toHaveCount(0);
+    const hrefs = () => page.getByRole('log').getByRole('link').evaluateAll((els) => els.map((a) => a.getAttribute('href')));
+    await expect.poll(hrefs).toEqual(links);
   });
 }

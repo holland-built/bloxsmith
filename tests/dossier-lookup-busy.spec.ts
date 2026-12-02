@@ -1,9 +1,8 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// Ask tab, threat lookup: while a lookup is running the Lookup button is
-// disabled, and Enter in the search box must be too. Enter used to start a
-// second lookup regardless, sending the same pair of requests again.
+// Header search result, threat lookup: while a lookup is running, neither Enter
+// in the search box nor Look up again may send the same requests a second time.
 
 test('Enter does not start a second lookup while one is running', async ({ page }) => {
   await installBaselineWorld(page);
@@ -16,10 +15,8 @@ test('Enter does not start a second lookup while one is running', async ({ page 
     await held;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entities: [], availability: 'ok' }) });
   });
-  await page.goto('/#ai');
-  const box = page.getByPlaceholder('domain, IP, or host…');
-  await box.fill('slow.example.com');
-  await box.press('Enter');
+  await page.goto('/#dossier?q=slow.example.com');
+  const box = page.getByRole('textbox', { name: 'Search everything' });
   await expect(page.getByRole('button', { name: 'Looking up…' })).toBeDisabled();
   await expect.poll(() => lookups).toBe(1);
 
@@ -29,7 +26,7 @@ test('Enter does not start a second lookup while one is running', async ({ page 
   await page.waitForTimeout(500);
   const whileBusy = lookups;
   release();
-  await expect(page.getByRole('button', { name: 'Look up', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Look up again' })).toBeEnabled();
   expect(whileBusy).toBe(1);
 
   // Once it has finished, Enter works again.

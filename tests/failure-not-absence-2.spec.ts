@@ -12,7 +12,7 @@ function fulfillJson(route: import('@playwright/test').Route, body: unknown, sta
 
 // ---------- 1. AI → Dossier (a 503 must never paint a false CLEAN verdict) ----------
 
-test.describe('AI → Threat lookup dossier (DossierPanel + Ai.jsx fetch)', () => {
+test.describe('Search result → threat details (DossierPanel)', () => {
   const VAULT_LOCKED_503 = { error: 'vault locked', locked: true };
   // A genuine clean lookup has at least one EXAMINED source that found nothing.
   // This fixture used to be `sources: []`, which is a lookup that examined
@@ -33,10 +33,8 @@ test.describe('AI → Threat lookup dossier (DossierPanel + Ai.jsx fetch)', () =
   test('a 503 vault-locked body never shows a CLEAN pill', async ({ page }) => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, VAULT_LOCKED_503, 503));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
-    await page.goto('/#ai');
-    const card = page.locator('text=Threat lookup').locator('..').locator('..');
-    await card.getByPlaceholder('domain, IP, or host…').fill('evil.example.com');
-    await card.getByRole('button', { name: 'Look up', exact: true }).click();
+    await page.goto('/#dossier?q=evil.example.com');
+    const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText('Dossier unavailable', { exact: true })).toBeVisible();
     await expect(card.getByText('CLEAN', { exact: true })).toHaveCount(0);
     await expect(card.getByText('MALICIOUS', { exact: true })).toHaveCount(0);
@@ -45,10 +43,8 @@ test.describe('AI → Threat lookup dossier (DossierPanel + Ai.jsx fetch)', () =
   test('a genuine clean lookup still renders the CLEAN pill', async ({ page }) => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, GENUINE_CLEAN));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
-    await page.goto('/#ai');
-    const card = page.locator('text=Threat lookup').locator('..').locator('..');
-    await card.getByPlaceholder('domain, IP, or host…').fill('benign.example.com');
-    await card.getByRole('button', { name: 'Look up', exact: true }).click();
+    await page.goto('/#dossier?q=benign.example.com');
+    const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText('CLEAN', { exact: true })).toBeVisible();
     await expect(card.getByText('Dossier unavailable', { exact: true })).toHaveCount(0);
   });

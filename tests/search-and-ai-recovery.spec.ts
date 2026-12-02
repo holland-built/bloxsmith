@@ -58,7 +58,7 @@ test('while a question runs, the chat says it is working and counts the seconds'
   const box = page.getByPlaceholder('Ask a question…');
   await box.fill('Which hosts are offline?');
   await box.press('Enter');
-  await expect(page.getByText(/Looking this up in your Infoblox account… \d+ s/)).toBeVisible();
+  await expect(page.getByText(/Looking this up in your Infoblox account, \d+ s/)).toBeVisible();
   release();
   await expect(page.getByRole('log').getByText('Done.')).toBeVisible();
   await expect(page.getByText(/Looking this up/)).toHaveCount(0);

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -34,7 +35,7 @@ func TestFinalCallFailureIsHandledLikeAnyOther(t *testing.T) {
 			_, _ = w.Write([]byte(tc.body))
 		}))
 		fb := newFakeBudget(func() string { return "2026-12-01" })
-		out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb).HandleQuery("q", "")
+		out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, fb).HandleQuery(context.Background(), "q", "")
 		srv.Close()
 		if a := out["answer"].(string); !strings.Contains(a, tc.says) || strings.Contains(a, "couldn't put an answer together") {
 			t.Errorf("%s: answer = %q, want it to say %q", tc.name, a, tc.says)
@@ -64,7 +65,7 @@ func TestFinalCallWaitsOutAPerMinuteLimit(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+	out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery(context.Background(), "q", "")
 	if out["answer"] != "Two subnets." {
 		t.Errorf("answer = %q after %d calls, want the one after the wait", out["answer"], calls)
 	}

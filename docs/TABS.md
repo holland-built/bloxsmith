@@ -5,7 +5,7 @@ What each tab in Bloxsmith does, what it reads, and what it can change.
 Tabs fall into two groups:
 
 - **Read-only**: Overview, Daily, Value, Network, DNS, Security, Infra, Assets, Incidents, Audit, Changes. They refresh on a timer and only show data. They never write to Infoblox. Assets is the exception to the timer: it reads again only when you ask, for the reason given in its own section. The refresh times on this page are the normal ones. The list at the top of the screen can slow them to 1, 5 or 15 minutes or turn them off, and the round arrow beside it reloads the page now. Connection status and job progress keep updating whatever the list says.
-- **Can make changes**: Automate and Demo server. These create, change or delete real objects in your tenant. Compare to template and Ask AI sit in between. Compare to template only reads. Ask AI reads, and has one action that writes: blocking a domain.
+- **Can make changes**: Automate and Demo server. These create, change or delete real objects in your tenant. Compare to template and Ask AI sit in between. Both only read. Blocking a domain is on the search result you get from the search box at the top.
 
 Almost every panel follows one rule: information that failed to load never looks like information that loaded and came back empty. When a request fails, times out, or returns something the panel can't trust, the panel says so. You see "feed unavailable", a warning, or a line naming the error, never the blank state of a healthy, empty tenant. So a panel with no rows means there are no rows.
 
@@ -498,21 +498,21 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 
 ## Ask AI
 
-**Reads, plus one action that writes.** Two separate panels, side by side on wide screens: Ask AI on the left and Threat lookup beside it. On a phone one sits above the other.
+**Reads only.** One chat in the middle of the page. Looking up one name, and blocking a domain, is on the search result: see [Look up a domain, IP or host](#look-up-a-domain-ip-or-host).
 
 ### Ask AI
 
-Ask questions about your own data in plain words, such as "which subnets are nearly full?" or "what changed in the last 24 hours?". It works like the chat boxes in Claude or ChatGPT: type in the box at the bottom, press Enter to send, and Shift+Enter for a new line. Suggested questions take one click. **New chat** clears the conversation. The AI sees your last three questions and answers, so a follow-up like "which of those is fullest?" works. The chat stays put when you visit another page and clears when you close the browser tab. Each Infoblox account has its own chat: switch accounts and you see only that account's chat, and nothing from one account is sent while you ask in another.
+Ask questions about your own data in plain words, such as "which subnets are nearly full?" or "what changed in the last 24 hours?". It works like the chat boxes in Claude or ChatGPT: type in the box at the top, press Enter to send, and Shift+Enter for a new line. Suggested questions take one click. While an answer is on its way, **Ask** becomes **Stop**: it ends the question, starts no more lookups, and puts your words back in the box. **New chat** clears the conversation. The AI sees your last three questions and answers, so a follow-up like "which of those is fullest?" works. The chat stays put when you visit another page and clears when you close the browser tab. Each Infoblox account has its own chat: switch accounts and you see only that account's chat, and nothing from one account is sent while you ask in another.
 
-Asked what Bloxsmith made, or whether a site matches its template, it names the page that shows it: Made with Bloxsmith or Compare to template. Each answer is one short sentence in the middle of the chat. Under it, a small line shows the numbers Bloxsmith counted itself, so you can check the answer against them; **How I got this** opens the lookups the AI made. Ask for a Visibility Assessment and **Download the assessment file** appears under the answer. Under **Ask next**, tap a question to ask it. It needs a key for an AI model that can use tools. See the AI query box section in the [README](../README.md). Without one, an error box says to add it in **Settings** > **Integrations** > **AI provider**, and the rest of the dashboard still works. If the AI provider fails or takes too long, **Try again** asks the same question once more. It is not offered when the provider says your limit for the day is used up. An answer too long for the AI to finish ends by saying it was cut short.
+Asked what Bloxsmith made, or whether a site matches its template, it names the page that shows it: Made with Bloxsmith or Compare to template. Each answer is one short sentence in the middle of the chat. Under it, a small line shows the numbers Bloxsmith counted itself, so you can check the answer against them; **How I got this** opens the lookups the AI made, and a link such as **See the hosts** opens the page that lists them. Ask for a Visibility Assessment and **Download the assessment file** appears under the answer. Under **Ask next**, tap a question to ask it. It needs a key for an AI model that can use tools. See the AI query box section in the [README](../README.md). Without one, an error box says to add it in **Settings** > **Integrations** > **AI provider**, and the rest of the dashboard still works. If the AI provider fails or takes too long, **Try again** asks the same question once more. It is not offered when the provider says your limit for the day is used up. An answer too long for the AI to finish ends by saying it was cut short.
 
 If the vault is locked, questions get "Vault locked — unlock to query."
 
-### Threat lookup
+### Look up a domain, IP or host
 
-Enter a domain, IP address or host. It returns the matching threat records and a summary page for what you looked up.
+Type it in the search box at the top of any page and press Enter. The result page shows **Threat record matches** and the threat details, beside what your assets, DNS and IP addresses say about the same name. **Look up again** asks once more. If that fails, the earlier answer stays, marked with its time. To look up a name the search box takes as a question, such as `printer02`, type it in the result page's own box. A network's page has a link to look for that network in the threat records.
 
-**Block domain** adds the domain you looked up to your blocking policy, which is a real change to your tenant. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
+**Block domain** adds the domain you looked up to your blocking policy, which is a real change to your account. It is off on a read-only account, and while an earlier answer is shown. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
 
 ### Infoblox AI connection (MCP)
 
@@ -526,9 +526,9 @@ These features need your Infoblox Portal user to be in the `ib-mcp-server-user` 
 | Read one action in full | Click its row in **IQ Actions** | `iq-actions_get_action` |
 | Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Infra** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
-| Look up a domain, IP or host in threat records | **Ask AI** > **Threat lookup**. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
-| Block a bad domain | **Block domain** in **Threat lookup**. This changes your block list | `infoblox-portal_make_patch_request` |
-| Unblock it again | **Unblock** in **Threat lookup** | `infoblox-portal_make_delete_request` |
+| Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
+| Block a bad domain | **Block domain** on that search result. This changes your block list | `infoblox-portal_make_patch_request` |
+| Unblock it again | **Unblock** on that search result | `infoblox-portal_make_delete_request` |
 | Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Count assets when Infoblox's direct data source fails | **Assets**, automatically, as a backup | `infoblox-portal_query_cube` |
 | Read a large backup answer in pieces | **Assets**, with the action above | `infoblox-portal_query_stored_data` |
@@ -672,7 +672,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
 | Demo server | Runs | the app's own run records | No | it is a list, not a chart |
 | Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
-| Ask AI | Threat lookup | Infoblox's threat intelligence | No | it looks up one name at a time, not a chart |
 <!-- panel-sources:end -->
 
 ---

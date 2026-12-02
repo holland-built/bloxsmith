@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -41,7 +42,7 @@ func TestAskSendsTheTokenFieldTheHostTakes(t *testing.T) {
 		c := &capture{}
 		svc := New(modelCreds{tc.base, "gpt-6-luna", "none"}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" }))
 		svc.http = &http.Client{Transport: c}
-		svc.HandleQuery("q", "")
+		svc.HandleQuery(context.Background(), "q", "")
 		if c.host != tc.host {
 			t.Fatalf("%q went to %q, want %q", tc.base, c.host, tc.host)
 		}

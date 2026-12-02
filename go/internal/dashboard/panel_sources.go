@@ -204,7 +204,6 @@ var panelSources = []PanelSource{
 	// ---- AI ----
 	{ID: "ai-ask", Page: "Ask AI", Name: "Ask AI", Kind: "local", Source: "the AI model, reading the Infoblox API",
 		Builder: "no", Why: "the AI writes the answer, and Build a chart uses no AI"},
-	restPanel("ai-threat-lookup", "Ask AI", "Threat lookup", "Infoblox's threat intelligence", "it looks up one name at a time, not a chart"),
 }
 
 // PanelSources is every panel, in page order.

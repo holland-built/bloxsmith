@@ -28,7 +28,7 @@ func TestFailedToolLeavesNoFactInTheTrace(t *testing.T) {
 		strings.Replace(toolCallRound, "get_subnets", "visibility_counts", 1),
 		`{"choices":[{"finish_reason":"stop","message":{"content":"{\"answer\":\"No.\",\"suggestions\":[]}"}}],"usage":{"total_tokens":1}}`)
 	svc := New(fakeCreds{base: srv.URL}, failingVisTool{}, newFakeBudget(func() string { return "2026-12-01" }))
-	tr := svc.HandleQuery("q", "")["trace"].([]map[string]any)
+	tr := svc.HandleQuery(context.Background(), "q", "")["trace"].([]map[string]any)
 	if tr[0]["tool"] != "visibility_counts" || tr[0]["fact"] != "" {
 		t.Fatalf("trace = %v", tr)
 	}

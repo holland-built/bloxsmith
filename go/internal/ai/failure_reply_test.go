@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -21,7 +22,7 @@ func TestProviderFailureAsksForATryAgain(t *testing.T) {
 	}))
 	defer srv.Close()
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" }))
-	out := svc.HandleQuery("which hosts are offline?", "")
+	out := svc.HandleQuery(context.Background(), "which hosts are offline?", "")
 	if out["retry"] != true {
 		t.Errorf("retry = %v, want true on a provider failure", out["retry"])
 	}
@@ -40,7 +41,7 @@ func TestSetupFailuresAreMarkedFailed(t *testing.T) {
 	}))
 	defer srv.Close()
 	for name, c := range map[string]Creds{"no key": noKeyCreds{}, "unknown model": fakeCreds{base: srv.URL}} {
-		out := New(c, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+		out := New(c, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery(context.Background(), "q", "")
 		if out["failed"] != true || out["retry"] != true {
 			t.Errorf("%s: failed = %v, retry = %v, want both", name, out["failed"], out["retry"])
 		}
@@ -64,7 +65,7 @@ func TestUsedUpDailyLimitOffersNoTryAgain(t *testing.T) {
 			w.WriteHeader(tc.status)
 			_, _ = w.Write([]byte(tc.body))
 		}))
-		out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+		out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery(context.Background(), "q", "")
 		srv.Close()
 		if out["failed"] != true || out["retry"] != tc.retry {
 			t.Errorf("%d %s: failed = %v, retry = %v, want true, %v", tc.status, tc.body, out["failed"], out["retry"], tc.retry)
@@ -76,7 +77,7 @@ func TestUsedUpDailyLimitOffersNoTryAgain(t *testing.T) {
 func TestAnAnswerNeverAsksForATryAgain(t *testing.T) {
 	srv, _ := chatScript(t, `{"choices":[{"finish_reason":"stop","message":{"content":"{\"answer\":\"AI error: ok\",\"retry\":true,\"failed\":true,\"suggestions\":[]}"}}],"usage":{"total_tokens":1}}`)
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" }))
-	if out := svc.HandleQuery("q", ""); out["retry"] != nil || out["failed"] != nil {
+	if out := svc.HandleQuery(context.Background(), "q", ""); out["retry"] != nil || out["failed"] != nil {
 		t.Errorf("retry = %v, failed = %v on a normal answer", out["retry"], out["failed"])
 	}
 }
@@ -84,7 +85,7 @@ func TestAnAnswerNeverAsksForATryAgain(t *testing.T) {
 // Both point at the place in the app where this is set, by its real labels.
 func TestSetupFailuresPointToSettings(t *testing.T) {
 	const place = "Settings, Integrations, AI provider"
-	noKey := New(noKeyCreds{}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")["answer"].(string)
+	noKey := New(noKeyCreds{}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery(context.Background(), "q", "")["answer"].(string)
 	for name, got := range map[string]string{"no key": noKey, "unknown model": providerFailure(&providerError{Status: 404})} {
 		if !strings.Contains(got, place) {
 			t.Errorf("%s: %q does not name %q", name, got, place)
@@ -130,7 +131,7 @@ func TestTimeoutOffersTryAgain(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 	}))
 	defer srv.Close()
-	out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery("q", "")
+	out := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" })).HandleQuery(context.Background(), "q", "")
 	if !strings.Contains(out["answer"].(string), "timed out") || out["failed"] != true || out["retry"] != true {
 		t.Errorf("out = %v, want a timed-out failure with retry", out)
 	}

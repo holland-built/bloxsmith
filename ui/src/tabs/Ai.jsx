@@ -1,19 +1,13 @@
 import { questionFromHash } from '../lib/oneBox.js'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
 import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
-import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, TabIntro } from '../components/ui.jsx'
-import { authFetch, tokenFetch } from '../lib/authFetch.js'
-import DossierPanel from '../components/DossierPanel.jsx'
-import { dossierHasVerdict } from '../lib/dossierVerdict.js'
-import { MACHINE_TEXT } from '../lib/machineText.js'
+import { useChartTheme, Card, CardGrid, TabIntro } from '../components/ui.jsx'
+import { tokenFetch } from '../lib/authFetch.js'
 import { parseInline } from '../lib/markdown.js'
 import { answerBlocks } from '../lib/aiAnswer.js'
 import { failureText } from '../lib/api.js'
-import { writeFailureText } from '../lib/writeFailure.js'
 import { PageTitle } from '../components/kit.jsx'
-
-const inputCls = 'px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt'
 
 const SUGGESTIONS = [
   'Which address ranges are nearly full?',
@@ -96,7 +90,20 @@ const madeVisibilityFile = (trace) => (trace || []).some((t) => t.tool === 'visi
 // report "all hosts are online" while holding data showing one offline). It
 // cannot change these facts, so an answer that contradicts them is visibly
 // contradicted.
+// Where the rows behind an answer are listed. Read from the lookup the server
+// ran, never from the answer's words.
+const SEE = {
+  get_hosts: ['See the hosts', '#infra'],
+  get_subnets: ['See the networks', '#network'],
+  get_overlapping_ranges: ['See the overlaps', '#network?focus=overlaps'],
+  get_dns: ['See the DNS zones', '#dns'],
+  get_audit_logs: ['See the audit log', '#audit'],
+  asset_insights: ['See the assets', '#assets'],
+}
+
 function Lookups({ trace }) {
+  const [open, setOpen] = useState(false)
+  const see = [...new Set(trace.filter((t) => t.fact).map((t) => SEE[t.tool]))].filter(Boolean)
   const facts = trace.map((t) => t.fact).filter(Boolean)
   // "72535 subnets exist in total; the 25 below are a sample, not the full
   // list." keeps its count. Only that clause goes; any other part stays. One
@@ -107,11 +114,14 @@ function Lookups({ trace }) {
     .map((f) => f.trim().replace(/\.$/, '').replace(/(^|[\s(])(\d{4,})(?=\s+[A-Za-z])/g, (_, pre, n) => pre + Number(n).toLocaleString('en-US')))
     .filter(Boolean)
   return (
-    <div className="mt-2.5 text-note text-muted text-center">
+    <div className="mt-2.5 text-copy text-muted text-center">
       {short.length > 0 && <span title={facts.join('\n')}>Counted by Bloxsmith: {short.join(' · ')}. </span>}
-      <details className="inline">
-        <summary className="inline cursor-pointer underline underline-offset-2">How I got this</summary>
-        <div className="mt-2 font-mono space-y-1 text-left">
+      <button type="button" aria-expanded={open} className="underline underline-offset-2 text-link" onClick={() => setOpen(!open)}>How I got this</button>
+      {see.map(([label, href]) => (
+        <span key={href}>{' '}<a href={href} className="underline underline-offset-2 text-link whitespace-nowrap">{label}</a></span>
+      ))}
+      {open && (
+        <div className="mt-2 text-note font-mono space-y-1 text-left">
           {trace.map((t, i) => (
             <div key={i}>
               <div>{t.tool} <span className="opacity-70 break-all">{JSON.stringify(t.args)}</span></div>
@@ -119,7 +129,7 @@ function Lookups({ trace }) {
             </div>
           ))}
         </div>
-      </details>
+      )}
     </div>
   )
 }
@@ -222,11 +232,9 @@ function Working() {
     return () => clearInterval(id)
   }, [])
   return (
-    <div className="flex justify-start">
-      <div className="py-1 text-note text-muted">
-        Looking this up in your Infoblox account… <span className="tabular-nums">{secs} s</span>
-        {secs >= 20 ? <div>Questions that need several lookups can take up to a minute.</div> : null}
-      </div>
+    <div className="py-1 mt-1">
+      Looking this up in your Infoblox account, <span aria-hidden="true" className="tabular-nums">{secs} s</span>
+      {secs >= 20 ? <div>Questions that need several lookups can take up to a minute.</div> : null}
     </div>
   )
 }
@@ -266,8 +274,13 @@ const NOT_KEPT = "Couldn't confirm this answer came from this account, so it was
 
 function ChatCard({ panelId }) {
   const { COLORS } = useChartTheme()
-  const [input, setInput] = useState('')
+  const [input, setText] = useState('')
+  // What is in the box right now. A press of Stop can land before the render
+  // that emptied the box, and must not take the sent question for a new one.
+  const inputNow = useRef('')
+  const setInput = (v) => { inputNow.current = v; setText(v) }
   const [busy, setBusy] = useState(false)
+  const [stopped, setStopped] = useState(false)
   // The chat of one account (lib/aiChat.js). account is '' until the server has
   // said which one is in use, and the chat is empty until then. The ref is the
   // same value, for code that runs after a wait and must not act on an old one.
@@ -330,8 +343,30 @@ function ChatCard({ panelId }) {
   useEffect(() => { readEgress().then(setEgress) }, [])
   // An unknown host can never be accepted: nothing is sent until the user knows where it goes.
   const accepted = (e) => !!e.key && (egressAccepted(e.key) || acceptedHere === e.key)
-  const checking = useRef(false)
+  // The question on its way, from the press to its answer, or null. A stopped
+  // one is aborted and no longer here, so a late reply to it is dropped and
+  // cannot end the wait of the question after it.
+  const running = useRef(null)
+  const start = (q) => {
+    running.current = { q, account: '', ctl: new AbortController() }
+    setStopped(false)
+    setBusy(true)
+    return running.current
+  }
+  const finish = (run) => {
+    if (running.current !== run) return
+    running.current = null
+    setBusy(false)
+  }
   const inRef = useRef(null)
+  const askRef = useRef(null)
+  // The box grows with its text, up to its max height, like a chat box.
+  useLayoutEffect(() => {
+    const el = inRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [input])
   const logRef = useRef(null)
   // Put the latest question at the top of the box, so its answer reads from
   // the start. Scrolling to the very end hid the bold answer above the fold.
@@ -342,14 +377,13 @@ function ChatCard({ panelId }) {
     if (!last) return
     el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top
   }, [items, busy])
-  // The input is disabled while a question runs, which drops focus to the page.
-  // Put it back when the answer lands.
+  // Stop turns back into Ask, switched off while the box is empty, which drops
+  // focus to the page. Put it in the box when the answer lands.
   const wasBusy = useRef(false)
   useEffect(() => {
-    // Only when the disabled input left focus on the page. Someone who has gone
-    // on to another control while waiting keeps it.
+    // Someone who has gone on to another control while waiting keeps it.
     const a = document.activeElement
-    if (wasBusy.current && !busy && (!a || a === document.body || a === inRef.current)) inRef.current?.focus()
+    if (wasBusy.current && !busy && (!a || a === document.body || a === askRef.current)) inRef.current?.focus()
     wasBusy.current = busy
   }, [busy])
 
@@ -360,46 +394,55 @@ function ChatCard({ panelId }) {
     const q = String(qArg != null ? qArg : input).trim()
     if (!q) return
     // One question at a time. One that arrives mid-answer waits in the box.
-    if (busy || checking.current) { if (qArg != null) setInput(q); return }
-    checking.current = true
+    if (running.current) { if (qArg != null) setInput(q); return }
+    const run = start(q)
+    // Selected at once, so typing the next question replaces this one.
+    if (document.activeElement === inRef.current) inRef.current.select()
     // The account this question was written for.
     const from = lastAccount.current
     // The account is read last, so nothing is waited on between it and sending.
     readEgress().then(async (e) => {
       const account = await check()
-      checking.current = false
       setEgress(e)
+      if (run.ctl.signal.aborted) return
       if (account && from && account !== from) {
+        finish(run)
         append(account, { role: 'assistant', error: ACCOUNT_MOVED })
         return
       }
-      if (!accepted(e)) { setInput(q); return }
+      if (!accepted(e)) { finish(run); setInput(q); return }
       if (!account) {
         // Kept in the box, and nothing is sent or stored.
+        finish(run)
         setInput(q)
         put({ account: '', items: [{ role: 'assistant', error: NO_ACCOUNT, question: q }] })
         return
       }
-      send(q, account)
+      send(run, account)
     })
   }
 
-  const send = (q, account) => {
+  const send = (run, account) => {
+    const { q, ctl } = run
+    run.account = account
     const context = chatContext(chatRef.current.items)
     append(account, { role: 'user', text: q })
-    setInput('')
-    if (inRef.current) inRef.current.style.height = 'auto'
-    // The first question swaps the empty view for the chat, which remounts
-    // the box; put the cursor back in it. Only when nothing else has it: the
-    // question waits on a check first, and someone who has moved on to
-    // another box meanwhile keeps their cursor (and what they type) there.
+    // The question stays in the box while it is answered, selected, so typing
+    // the next one replaces it. A pressed suggestion fills an empty box; what
+    // was typed after asking is never replaced.
+    if (!inputNow.current.trim()) setInput(q)
+    // A pressed suggestion leaves the page with the empty view; put the cursor
+    // in the box. Only when nothing else has it: the question waits on a check
+    // first, and someone who has moved on to another box meanwhile keeps their
+    // cursor (and what they type) there.
     requestAnimationFrame(() => {
       const a = document.activeElement
-      if (!a || a === document.body || a === inRef.current) inRef.current?.focus()
+      if (!a || a === document.body || a === inRef.current) { inRef.current?.focus(); if (inputNow.current.trim() === q) inRef.current?.select() }
     })
-    setBusy(true)
     tokenFetch('/api/query', {
       method: 'POST',
+      // Stop closes the request, and that ends the server's call to the provider.
+      signal: ctl.signal,
       headers: { 'Content-Type': 'application/json' },
       // The server refuses when this is not the account in use by then.
       body: JSON.stringify({ question: q, context, account }),
@@ -409,6 +452,7 @@ function ChatCard({ panelId }) {
         return { r, j }
       })
       .then(async ({ r, j }) => {
+        if (ctl.signal.aborted) return
         // Budget can ride along on a rate-limit error response too — that IS the
         // near_limit warning this feature exists for, so read it before branching
         // on outcome. Only ever set from a real "budget" object; never inferred.
@@ -419,12 +463,15 @@ function ChatCard({ panelId }) {
         }
         if (j && j.account_changed === true) {
           const now = await check()
+          if (ctl.signal.aborted) return
           append(account, { role: 'assistant', error: ACCOUNT_MOVED, question: q })
           if (now !== account) append(now, { role: 'assistant', error: ACCOUNT_MOVED })
           return
         }
         // Switched while it ran: the lookups may have read the other account.
-        if (await check() !== account) {
+        const now = await check()
+        if (ctl.signal.aborted) return
+        if (now !== account) {
           append(account, { role: 'assistant', error: NOT_KEPT, question: q })
           return
         }
@@ -453,9 +500,38 @@ function ChatCard({ panelId }) {
         })
       })
       .catch(() => {
+        if (ctl.signal.aborted) return
         append(account, { role: 'assistant', error: 'Query failed — server unreachable', question: q })
       })
-      .finally(() => setBusy(false))
+      .finally(() => {
+        // Answered: the box empties, unless the next question is being typed.
+        if (running.current === run && inputNow.current.trim() === q) setInput('')
+        finish(run)
+      })
+  }
+
+  // The question goes back to the box and out of the chat, as if not asked yet.
+  const stop = () => {
+    const run = running.current
+    if (!run) return
+    run.ctl.abort()
+    finish(run)
+    setStopped(true)
+    inRef.current?.focus()
+    const { q, account } = run
+    // Not sent yet: there is no line in the chat to take back.
+    if (!account) { if (!inputNow.current.trim()) setInput(q); return }
+    const here = chatRef.current.account === account
+    // Something else was typed meanwhile. It keeps the box, and the stopped
+    // question stays in the chat with a way to ask it again.
+    if (here && inputNow.current.trim() && inputNow.current.trim() !== q) { append(account, { role: 'assistant', error: 'Stopped.', question: q }); return }
+    const items = here ? chatRef.current.items : readChat(account)
+    const last = items[items.length - 1]
+    if (last?.role === 'user' && last.text === q) {
+      if (here) put({ account, items: items.slice(0, -1) })
+      else saveChat(account, items.slice(0, -1))
+    }
+    if (here) setInput(q)
   }
 
   const ask = (sg) => submit(sg)
@@ -467,7 +543,9 @@ function ChatCard({ panelId }) {
   submitRef.current = submit
   useEffect(() => {
     const take = () => {
-      const q = questionFromHash(location.hash)
+      // Only this page's own links: a search from the header is leaving for
+      // #dossier?q=, and that name must not be sent to the AI as a question.
+      const q = /^#ai\?/.test(location.hash) ? questionFromHash(location.hash) : ''
       if (!q) return
       history.replaceState(null, '', location.pathname + location.search + '#ai')
       submitRef.current(q)
@@ -477,22 +555,29 @@ function ChatCard({ panelId }) {
     return () => window.removeEventListener('hashchange', take)
   }, [])
 
+  const notice = (
+    <EgressNotice
+      egress={egress}
+      accepted={accepted(egress)}
+      onAccept={() => {
+        acceptEgress(egress.key)
+        setAcceptedHere(egress.key)
+        inRef.current?.focus()
+      }}
+    />
+  )
+
   const composer = (
-    <div className="mx-auto w-full max-w-[760px]">
-      <div className="flex items-end gap-2 rounded-surface border border-field-border bg-field px-3 py-2 has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-accent">
+    <div className="flex items-end gap-2">
+      <div className="min-w-0 flex-1 flex rounded-control border border-field-border bg-field px-3 has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-accent">
         <textarea
           ref={inRef}
           rows={1}
-          className="min-w-0 flex-1 resize-none bg-transparent text-field-txt text-copy py-1.5 outline-none max-h-40"
+          className="min-w-0 flex-1 resize-none bg-transparent text-field-txt text-copy py-2 outline-none max-h-40"
           aria-label="Ask about your network"
           placeholder="Ask a question…"
           value={input}
-          onChange={(e) => {
-            setInput(e.target.value)
-            // Grow with the text, up to the max height, like a chat box.
-            e.target.style.height = 'auto'
-            e.target.style.height = `${e.target.scrollHeight}px`
-          }}
+          onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -500,37 +585,34 @@ function ChatCard({ panelId }) {
             }
           }}
         />
-        <button
-          className="shrink-0 px-3 py-1.5 rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
-          style={{ background: COLORS.accent }}
-          onClick={() => submit()}
-          disabled={busy || !input.trim() || !accepted(egress)}
-        >
-          {busy ? 'Asking…' : 'Ask'}
-        </button>
       </div>
-      <p className="hidden md:block text-note text-muted mt-1 text-center">Enter to send, Shift+Enter for a new line.</p>
-      <EgressNotice
-        egress={egress}
-        accepted={accepted(egress)}
-        onAccept={() => {
-          acceptEgress(egress.key)
-          setAcceptedHere(egress.key)
-          inRef.current?.focus()
-        }}
-      />
+      <button
+        ref={askRef}
+        type="button"
+        className="shrink-0 min-w-16 px-4.5 py-2 border border-transparent bg-clip-border rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
+        style={{ background: busy ? '#a12b3a' : COLORS.accent }}
+        // The second press of a double-click on Ask must not stop it.
+        onClick={(e) => { if (!busy) submit(); else if (e.detail < 2) stop() }}
+        disabled={!busy && (!input.trim() || !accepted(egress))}
+      >
+        {busy ? 'Stop' : 'Ask'}
+      </button>
     </div>
   )
 
   return (
-    <Card panelId={panelId} title="Ask AI" span={4}>
-      {items.length === 0 ? (
-        // A new chat: the question, the box, then ideas, as ChatGPT and Claude open.
-        <div className="flex flex-col items-center text-center px-2 py-3 sm:py-14">
-          <p className="text-figure font-semibold text-txt mb-2">What do you want to know about your network?</p>
-          <p className="text-copy text-muted mb-5">Ask in plain words. Each answer shows the lookups behind it.</p>
-          <div className="w-full text-left">{composer}</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-[760px] mt-5">
+    <Card panelId={panelId} title="Ask AI" span={6}>
+      {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
+      <div className={`mx-auto w-full max-w-[760px] flex flex-col ${items.length ? 'h-[calc(100dvh-212px)] min-h-[420px]' : 'pt-6 pb-3'}`}>
+        <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know about your network?</p>
+        {composer}
+        {/* Always here, so a screen reader hears it change. */}
+        <div role="status" className="text-copy text-muted text-center">
+          {busy ? <Working /> : stopped ? <p className="py-1 mt-1">Stopped.</p> : null}
+        </div>
+        {accepted(egress) ? null : notice}
+        {items.length === 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-5">
             {SUGGESTIONS.map((sg, i) => (
               <button
                 key={i}
@@ -542,282 +624,28 @@ function ChatCard({ panelId }) {
               </button>
             ))}
           </div>
-        </div>
-      ) : (
-        // Fills the window below the page title, so a long answer shows more of itself.
-        <div className="flex flex-col h-[calc(100dvh-256px)] min-h-[420px]">
-          <div className="flex justify-end -mt-1 mb-1">
-            <button
-              type="button"
-              className="text-note text-muted hover:text-field-txt underline-offset-2 hover:underline disabled:opacity-40"
-              onClick={() => { put({ ...chatRef.current, items: [] }); setInput('') }}
-              disabled={busy}
-            >
-              New chat
-            </button>
-          </div>
-          <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-[760px] flex flex-col gap-5 py-2">
-              {items.map((it, i) => <Message key={i} item={it} onRetry={busy ? null : submit} onAsk={busy ? null : submit} />)}
-              {busy ? <Working /> : null}
+        ) : (
+          <>
+            <div className="flex justify-end mt-2">
+              <button
+                type="button"
+                className="text-note text-muted hover:text-field-txt underline-offset-2 hover:underline disabled:opacity-40"
+                onClick={() => { put({ ...chatRef.current, items: [] }); setInput(''); setStopped(false) }}
+                disabled={busy}
+              >
+                New chat
+              </button>
             </div>
-          </div>
-          <div className="pt-3">{composer}</div>
-        </div>
-      )}
+            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 overflow-y-auto">
+              <div className="flex flex-col gap-5 py-2">
+                {items.map((it, i) => <Message key={i} item={it} onRetry={busy ? null : submit} onAsk={busy ? null : submit} />)}
+              </div>
+            </div>
+          </>
+        )}
+        {accepted(egress) ? notice : null}
+      </div>
       <BudgetLine budget={budget} />
-    </Card>
-  )
-}
-
-// ---------- threat lookup ----------
-
-function EntitiesTable({ entities, availability, reason, onRetry }) {
-  // ThreatLookup degrades to entities:[] on a dead upstream search — indistinguishable
-  // from a genuine "no matches" unless availability is checked first.
-  if (availability === 'error') {
-    return <FeedUnavailable reason={reason} label="Threat lookup unavailable" onRetry={onRetry} />
-  }
-  if (entities == null) return null
-  if (Array.isArray(entities)) {
-    if (!entities.length) return <div className="text-copy text-muted">No matches</div>
-    if (typeof entities[0] === 'object' && entities[0]) {
-      const cols = Object.keys(entities[0])
-      return (
-        // Scrolls sideways rather than clipping: beside the chat the panel is
-        // narrow, and a column cut off at the edge could not be reached at all.
-        // Focusable so the keyboard can scroll it too.
-        <div tabIndex={0} aria-label="Lookup matches" className="overflow-x-auto overflow-y-auto max-h-[280px]">
-          <table className="w-full text-note font-mono">
-            <thead>
-              <tr className="text-muted text-left">
-                {cols.map((c) => (
-                  <th key={c} className="pr-3 pb-1 font-medium">{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {entities.map((row, i) => (
-                <tr key={i} className="border-t border-border">
-                  {cols.map((c) => {
-                    const v = typeof row[c] === 'object' && row[c] != null ? JSON.stringify(row[c]) : String(row[c] ?? '—')
-                    return (
-                      <td key={c} className="pr-3 py-1 text-field-txt align-top">
-                        <span className="block overflow-hidden whitespace-nowrap" style={{ maxWidth: 180 }} title={v}>
-                          {v}
-                        </span>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )
-    }
-  }
-  return (
-    <pre className="font-mono text-note text-muted whitespace-pre-wrap p-2 rounded-control border border-border bg-field max-h-[300px] overflow-auto">
-      {JSON.stringify(entities, null, 2)}
-    </pre>
-  )
-}
-
-function BlockDomainButton({ domain, disabled }) {
-  const { COLORS } = useChartTheme()
-  const [state, setState] = useState('idle') // idle | busy | blocked | tokenRequired | error
-  const [msg, setMsg] = useState('')
-  const [unconfirmed, setUnconfirmed] = useState(false)
-  const lastActionRef = useRef('block')
-  const aliveRef = useRef(true)
-  useEffect(() => {
-    return () => { aliveRef.current = false }
-  }, [])
-
-  const looksLikeDomain = !!domain && domain.includes('.') && !domain.includes(' ')
-  if (!looksLikeDomain) return null
-  // Showing a kept result from an earlier lookup: no write to the tenant, not
-  // even Unblock, on evidence this lookup did not return.
-  if (disabled) {
-    return (
-      <div className="flex items-center gap-1.5 mt-2">
-        <button disabled className="px-2 py-1 rounded-control text-note border border-border text-muted opacity-50">Block domain</button>
-        <span className="text-note text-muted">off while an earlier result is shown</span>
-      </div>
-    )
-  }
-
-  async function run(action) {
-    lastActionRef.current = action
-    setState('busy')
-    const res = await authFetch(`/api/${action}-domain`, {
-      method: 'POST',
-      body: JSON.stringify({ domain }),
-    })
-    if (!aliveRef.current) return
-    if (res.ok) {
-      setState(action === 'block' ? 'blocked' : 'idle')
-    } else if (res.tokenRequired) {
-      setState('tokenRequired')
-    } else {
-      setState('error')
-      setUnconfirmed(res.data?.outcome === 'unverified')
-      setMsg(writeFailureText(res.status, res.data, 'apply this action'))
-    }
-  }
-
-  if (state === 'busy') return <span className="text-note text-muted">…</span>
-  if (state === 'blocked') {
-    return (
-      <div className="flex items-center gap-1.5 mt-2">
-        <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <button onClick={() => run('unblock')} className="px-2 py-1 rounded-control text-note border border-border text-muted">Unblock</button>
-      </div>
-    )
-  }
-  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>token required — set in ⋯ Settings</div>
-  if (state === 'error') {
-    // Only a click runs it again, never a timer: an unconfirmed change may
-    // already have applied, so its button says it sends the change again.
-    return (
-      <div className="mt-2 flex items-center gap-1.5">
-        <span className="text-note" style={{ color: COLORS.crit }}>{msg}</span>
-        <button onClick={() => run(lastActionRef.current)} className="px-2 py-1 rounded-control text-note border border-border text-muted">
-          {unconfirmed ? `Send the ${lastActionRef.current} again` : 'Retry'}
-        </button>
-      </div>
-    )
-  }
-  return (
-    <button onClick={() => run('block')} className="mt-2 px-2 py-1 rounded-control text-note border border-border text-muted hover:text-field-txt">Block domain</button>
-  )
-}
-
-// "from your earlier lookup of X, at HH:MM": a result kept from the last good
-// lookup of the same search, shown under that part's failure.
-function KeptResult({ kept, children }) {
-  const t = new Date(kept.at)
-  const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
-  return (
-    <div data-kept-result="" className="mt-2 pl-3 border-l border-border">
-      <div className="text-note text-muted mb-1">from your earlier lookup of {kept.q}, at {hhmm}</div>
-      {children}
-    </div>
-  )
-}
-
-function LookupCard({ panelId }) {
-  const { COLORS } = useChartTheme()
-  const [q, setQ] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [res, setRes] = useState(null)
-  const [dossier, setDossier] = useState(null)
-  const [err, setErr] = useState(null)
-  const [queryUsed, setQueryUsed] = useState('')
-  // The last good answer of each part, with the search that produced it. Shown
-  // only when a retry of that SAME search fails; a different search shows only
-  // its own result or error.
-  const [kept, setKept] = useState({ entities: null, dossier: null })
-  // Answers count only for the lookup they were requested in, so a late answer
-  // to an earlier search can neither show under a newer one nor replace what
-  // is kept for it.
-  const genRef = useRef(0)
-
-  const lookup = async () => {
-    const query = q.trim()
-    // Enter reaches here as well as the button, and the button's disabled
-    // state does not stop Enter, so a running lookup is checked for here.
-    if (!query || busy) return
-    const gen = ++genRef.current
-    const current = () => gen === genRef.current
-    setBusy(true); setErr(null); setRes(null); setDossier(null); setQueryUsed(query)
-    fetch(`/api/dossier?q=${encodeURIComponent(query)}`, { cache: 'no-store' })
-      .then(async (r) => {
-        const body = await r.json().catch(() => null)
-        if (!current()) return
-        // A non-200 (vault-gate 503 {error,locked}, a recover500 panic body) must
-        // never pass its error body through as if it were dossier data — that is
-        // how a lookup that never ran got painted CLEAN.
-        if (!r.ok) {
-          const reason = (body && (body.error || body.reason)) || failureText(r.status, 'load the details')
-          setDossier({ unavailable: reason })
-          return
-        }
-        // A 200 that is not readable JSON is a failure, not an absent dossier.
-        setDossier(body || { unavailable: 'unreadable response' })
-        if (dossierHasVerdict(body)) setKept((k) => ({ ...k, dossier: { q: query, at: Date.now(), data: body } }))
-      })
-      // A dossier that never answered is a failure too, not silence.
-      .catch((e) => { if (current()) setDossier({ unavailable: String(e?.message || e) }) })
-    try {
-      const r = await fetch(`/api/threat-lookup?q=${encodeURIComponent(query)}`, { cache: 'no-store' })
-      const body = await r.json().catch(() => null)
-      if (!current()) return
-      // A 200 that is not readable JSON is a failure too, not "No matches".
-      if (!r.ok || !body || body.error) setErr((body && body.error) || (r.ok ? 'unreadable response' : failureText(r.status, 'search for that item')))
-      else {
-        setRes(body)
-        if (body.availability !== 'error') setKept((k) => ({ ...k, entities: { q: query, at: Date.now(), data: body } }))
-      }
-    } catch (e) {
-      if (!current()) return
-      setErr(String(e?.message || e))
-    }
-    setBusy(false)
-  }
-
-  const entitiesFailed = !!err || res?.availability === 'error'
-  const keptEntities = entitiesFailed && kept.entities?.q === queryUsed ? kept.entities : null
-  const keptDossier = dossier && !dossierHasVerdict(dossier) && kept.dossier?.q === queryUsed ? kept.dossier : null
-
-  return (
-    <Card panelId={panelId} title="Threat lookup" span={2}>
-      <div className="flex gap-2 mb-3">
-        <input {...MACHINE_TEXT}
-          className={`${inputCls} min-w-0 flex-1 text-copy`}
-          aria-label="Look up a domain, IP, or host"
-          placeholder="domain, IP, or host…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') lookup() }}
-        />
-        <button
-          className="px-3 py-1.5 rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
-          style={{ background: COLORS.accent }}
-          onClick={lookup}
-          disabled={busy || !q.trim()}
-        >
-          {busy ? 'Looking up…' : 'Look up'}
-        </button>
-      </div>
-      {err && <div role="alert" className="text-copy mb-2" style={{ color: COLORS.sevHigh }}>{err}</div>}
-      {!err && !res && !dossier && !busy && <Empty>Look up a domain, IP, or host</Empty>}
-      {res && <EntitiesTable entities={res.entities} availability={res.availability} reason={res.reason} onRetry={lookup} />}
-      {keptEntities && (
-        <KeptResult kept={keptEntities}>
-          <EntitiesTable entities={keptEntities.data.entities} availability={keptEntities.data.availability} />
-        </KeptResult>
-      )}
-      {(res || dossier || keptEntities) && <BlockDomainButton domain={queryUsed} disabled={!!(keptEntities || keptDossier)} />}
-      {/* Threat intel is one of five sources the dossier page shows for the
-          same indicator (assets, DNS, IPAM and recent changes are the other
-          four). Nothing here is removed or moved — this is a way OUT of a
-          card that only ever answers one of those five questions. */}
-      {queryUsed && (
-        <a
-          href={`#dossier?q=${encodeURIComponent(queryUsed)}`}
-          className="inline-block mt-2 text-note no-underline text-muted hover:text-field-txt"
-        >
-          open full dossier →
-        </a>
-      )}
-      <DossierPanel data={dossier} />
-      {keptDossier && (
-        <KeptResult kept={keptDossier}>
-          <DossierPanel data={keptDossier.data} />
-        </KeptResult>
-      )}
     </Card>
   )
 }
@@ -882,7 +710,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
   const { host, loaded } = egress
   if (accepted && !open) {
     return (
-      <p className="text-note text-muted mt-1 text-center">
+      <p className="text-note text-muted mt-3 text-center">
         Questions send details from this account to {host ? aiCompany(host) : 'your AI provider'}.{' '}
         <button type="button" className="underline underline-offset-2" onClick={() => setOpen(true)}>Details</button>
       </p>
@@ -916,20 +744,16 @@ function EgressNotice({ egress, accepted, onAccept }) {
 
 // ---------- main ----------
 
-// Layout "B · Desk": asking leads, wide and filled; Threat lookup sits beside
-// it, narrower and open (index.css, [data-panel-id="ai-threat-lookup"]), so
-// both are usable at once and the lookup never reads as the model's evidence.
+// One centered chat (the owner's pick C 1, 2026-12-01). The grid saves no
+// layout: with one panel there is nothing to arrange, and a layout saved when
+// Threat lookup sat beside it could otherwise hide or squeeze the chat.
 export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
       <PageTitle className="mb-1">Ask AI</PageTitle>
-      <TabIntro>Ask about your network in plain words, or look up a domain, IP or host.</TabIntro>
-      {/* panelId sits on the wrapper component, not only on the Card inside it:
-          CardGrid reads it off its own direct children to work out the saved
-          order, and a literal buried on the inner <Card> is invisible to that. */}
-      <CardGrid layoutKey="ai">
+      <TabIntro>Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.</TabIntro>
+      <CardGrid>
         <ChatCard panelId="ai-ask" />
-        <LookupCard panelId="ai-threat-lookup" />
       </CardGrid>
     </div>
   )
