@@ -54,6 +54,9 @@ type mcpState struct {
 	calls       []time.Time
 	// writeDeniedUntil: the MCP refused an approval for this key (write.go).
 	writeDeniedUntil time.Time
+	// groupsRead: the key's Infoblox groups were read; hasWrite: one of them
+	// is ib-mcp-server-admin, which has MCP Server Write (NoteHasWrite).
+	groupsRead, hasWrite bool
 }
 
 var health = struct {

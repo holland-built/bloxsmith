@@ -31,17 +31,19 @@ const SECTIONS = [
 // Test MCP: forget what Bloxsmith remembered about the Infoblox MCP for this
 // key (a refusal, timeouts), ask it once with a call that reads and writes
 // nothing, and say how that went. The panels then read again, MCP first.
+// `access` says whether this key can read and write through the MCP or only
+// read, from its Infoblox groups (go/internal/server/via.go readMCPAccess).
 function McpTest() {
-  const [state, setState] = useState({ busy: false, ok: null, message: '' })
+  const [state, setState] = useState({ busy: false, ok: null, message: '', access: '' })
   const run = async () => {
-    setState({ busy: true, ok: null, message: '' })
+    setState({ busy: true, ok: null, message: '', access: '' })
     try {
       const r = await fetch('/api/mcp/test', { cache: 'no-store' })
       const j = await r.json()
-      setState({ busy: false, ok: !!j.ok, message: j.message || '' })
+      setState({ busy: false, ok: !!j.ok, message: j.message || '', access: j.access || '' })
       refreshFeeds()
     } catch {
-      setState({ busy: false, ok: false, message: 'Bloxsmith could not reach its own server to run the test.' })
+      setState({ busy: false, ok: false, message: 'Bloxsmith could not reach its own server to run the test.', access: '' })
     }
   }
   return (
@@ -61,6 +63,7 @@ function McpTest() {
       {state.message && (
         <p role="status" className="text-note mt-1.5" style={{ color: state.ok ? 'var(--color-ok)' : 'var(--color-muted)' }}>
           {state.message}
+          {state.access && <span className="block text-muted">{state.access}</span>}
         </p>
       )}
     </div>

@@ -569,12 +569,20 @@ A panel that reads several lists, some each way, says **Partly from the Infoblox
 A single change (one network or address in Automate, a DNS record or an object in Editor or Self-service, Block domain) goes to the MCP first, after Bloxsmith's own preview and your press of the button. The MCP answers with an approval form. Bloxsmith checks the form says exactly what the preview showed, approves it, and then reads the item back; only then is the change called done. If the form says anything else, Bloxsmith turns it down and changes nothing.
 
 - **Through the Infoblox MCP** beside the button: the change will go to the MCP. Afterwards the line says **Made through the Infoblox MCP**.
-- **Used the Infoblox API: this account doesn't have MCP write permission. Infoblox refused the approval.**: Infoblox refused the approval, so nothing was written through the MCP, and the API made the change instead. Bloxsmith remembers this for an hour, so the line beside the button says **Through the Infoblox API** before you press it.
+- **Used the Infoblox API: Infoblox refused MCP writes for this key. MCP writes may not be switched on yet, or the key lacks MCP Server Write.**: Infoblox refused the approval, so nothing was written through the MCP, and the API made the change instead. Bloxsmith remembers this for an hour, so the line beside the button says **Through the Infoblox API** before you press it.
+- **Used the Infoblox API: Infoblox refused MCP writes for this key, although it has MCP Server Write. MCP writes may not be switched on yet.**: the same refusal, for a key whose Portal user is in the `ib-mcp-server-admin` group, which has MCP Server Write. So the missing permission is ruled out.
 - If Bloxsmith cannot tell whether an approved change was made, it says so and does not send it again through the API, because that could make it twice. Check the item before trying again.
 
 Jobs that make many changes (site builds, teardowns, Site Lists) go through the API, and the line says why: **Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one**. IQ Actions change things through the MCP, as before.
 
-**Test MCP** in **Settings** > **Connections** forgets what Bloxsmith remembered about the MCP for this account, asks it once with a call that reads and changes nothing, and says how that went. The MCP uses the same Infoblox API key as everything else, so it works with no AI key.
+**Test MCP** in **Settings** > **Connections** forgets what Bloxsmith remembered about the MCP for this account, asks it once with a call that reads and changes nothing, and says how that went. It also reads which Infoblox groups the key's Portal user is in, which only reads, and says what the key can do through the MCP:
+
+- **Read and write (MCP Server Admin group)**: the user is in `ib-mcp-server-admin`, which has MCP Server Write.
+- **Read only (MCP Server User group)**: the user is in `ib-mcp-server-user`, which has MCP Server Read only.
+- **Can't tell: no MCP group found; access may come from a custom role**: neither group, but a custom role in the Portal can grant the same permissions.
+- **Couldn't check whether this key can read or write through the MCP:** followed by why, when Infoblox did not hand over the group list.
+
+The MCP uses the same Infoblox API key as everything else, so it works with no AI key.
 
 Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxsmith uses. Which lists go through the MCP is a checked list in Bloxsmith (`go/internal/mcp/mcp_paths.json`). A list joins it only after `scripts/mcp-parity.py` has read it both ways on a live account and the rows matched.
 
@@ -591,7 +599,7 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | Check an approval went through, or turn down a form that does not match the preview | After each change above | `infoblox-portal_get_approval_form`, `infoblox-portal_deny_approval` |
 | Block a bad domain, or unblock it | **Block domain** or **Unblock** on that search result. This changes your block list, the same way as one change above | `infoblox-portal_make_patch_request`, then `infoblox-portal_submit_approval` |
 | Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
-| Test the connection | **Test MCP** in **Settings** | `infoblox-portal_app_ping` |
+| Test the connection | **Test MCP** in **Settings**. It reads the key's groups through the API (`/v2/current_user/groups`) | `infoblox-portal_app_ping` |
 
 The rest are not used:
 

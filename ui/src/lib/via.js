@@ -9,12 +9,16 @@
 const DENIED = "this account doesn't have MCP permission"
 // The MCP made the approval form but Infoblox refused the approval
 // (go/internal/via.WriteDenied, mcp/write.go).
-const WRITE_DENIED = "this account doesn't have MCP write permission"
+const WRITE_DENIED = "Infoblox refused MCP writes for this key"
+// The same refusal for a key in the MCP Server Admin group, which has MCP
+// Server Write (go/internal/via.WriteDeniedHasWrite).
+const WRITE_DENIED_HAS_WRITE = 'Infoblox refused MCP writes for this key, although it has MCP Server Write'
 
 // Same order as go/internal/via rank: what the person can act on first.
 const RANK = [
   DENIED,
   WRITE_DENIED,
+  WRITE_DENIED_HAS_WRITE,
   "the MCP didn't accept this key",
   "the MCP didn't answer",
   'the MCP was busy, so Bloxsmith didn\'t wait',
@@ -54,7 +58,8 @@ const rankOf = (why) => {
 
 // The reason in full: a refusal says what Infoblox answered, as mockup B1 does.
 const whyWords = (why) => (why === DENIED ? `${why}. Infoblox refused the call (HTTP 403).`
-  : why === WRITE_DENIED ? `${why}. Infoblox refused the approval.` : why)
+  : why === WRITE_DENIED ? `${why}. MCP writes may not be switched on yet, or the key lacks MCP Server Write.`
+  : why === WRITE_DENIED_HAS_WRITE ? `${why}. MCP writes may not be switched on yet.` : why)
 
 /** Several summaries as one: counts added, the most useful reason kept, lists merged. */
 export function mergeVia(list) {
