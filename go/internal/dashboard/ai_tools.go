@@ -139,7 +139,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		if len(band) > 0 {
 			params["_filter"] = strings.Join(band, " and ") + " and (cidr<=28 or cidr>=33)"
 		}
-		body, status, err := s.Rest.GetEx("/api/ddi/v1/ipam/subnet", params)
+		body, status, err := s.Rest.GetExCtx(ctx, "/api/ddi/v1/ipam/subnet", params)
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("subnets", aiExDetail(status, err))
 		}
@@ -175,7 +175,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		// _is_total_size_needed mirrors get_subnets: detail_hosts is a second
 		// instance of the same truncation-as-total bug (500 fetched vs a real
 		// 548 — the model was reporting the _limit, not the tenant total).
-		body, status, err := s.Rest.GetEx("/api/infra/v1/detail_hosts",
+		body, status, err := s.Rest.GetExCtx(ctx, "/api/infra/v1/detail_hosts",
 			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type", "_limit": strconv.Itoa(aiHostLimit),
 				"_is_total_size_needed": "true"})
 		if err != nil || status == 0 || status >= 400 {
@@ -218,12 +218,12 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		return jstr(cappedPayloadWithTotal(data, aiSampleCap, total, noun))
 
 	case "get_dns":
-		viewsD, viewsErr := s.Rest.GetStrict("/api/ddi/v1/dns/view",
+		viewsD, viewsErr := s.restRows(ctx, "/api/ddi/v1/dns/view",
 			map[string]string{"_fields": "id,name,comment", "_limit": "5000"})
 		if viewsErr != nil {
 			return aiReadFailed("DNS views", viewsErr)
 		}
-		zonesD, zonesErr := s.Rest.GetStrict("/api/ddi/v1/dns/auth_zone",
+		zonesD, zonesErr := s.restRows(ctx, "/api/ddi/v1/dns/auth_zone",
 			map[string]string{"_fields": "fqdn,view,zone_authority", "_limit": "5000"})
 		if zonesErr != nil {
 			return aiReadFailed("DNS zones", zonesErr)
@@ -239,7 +239,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		})
 
 	case "get_dhcp_leases":
-		rows, err := s.Rest.GetStrict("/api/ddi/v1/dhcp/lease",
+		rows, err := s.restRows(ctx, "/api/ddi/v1/dhcp/lease",
 			map[string]string{"_fields": "address,hostname,state", "_limit": "5000"})
 		if err != nil {
 			return aiReadFailed("DHCP leases", err)
@@ -266,7 +266,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		return jstr(cappedPayload(data, aiSampleCap, noun))
 
 	case "get_threat_feeds":
-		rows, err := s.Rest.GetStrict("/api/atcfw/v1/named_lists",
+		rows, err := s.restRows(ctx, "/api/atcfw/v1/named_lists",
 			map[string]string{"_fields": "name,threat_level,item_count", "_limit": "200"})
 		if err != nil {
 			return aiReadFailed("threat feeds", err)
@@ -279,7 +279,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 
 	case "get_audit_logs":
 		limit := aiClampInt(args["limit"], ai.AuditLogLimitDefault, ai.AuditLogLimitMin, ai.AuditLogLimitMax)
-		rows, err := s.Rest.GetStrict("/api/auditlog/v1/logs",
+		rows, err := s.restRows(ctx, "/api/auditlog/v1/logs",
 			map[string]string{"_limit": strconv.Itoa(limit), "_order_by": "created_at desc"})
 		if err != nil {
 			return aiReadFailed("audit log entries", err)
@@ -303,7 +303,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 			"order": map[string]any{"DnsActivityV1.total_query_count": "desc"},
 			"limit": limit,
 		})
-		body, status, err := s.Rest.GetEx("/api/cubejs/v1/query", map[string]string{"query": string(q)})
+		body, status, err := s.Rest.GetExCtx(ctx, "/api/cubejs/v1/query", map[string]string{"query": string(q)})
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("DNS analytics data", aiExDetail(status, err))
 		}
@@ -716,4 +716,11 @@ func aiInt(v any) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// restRows is GetStrict tied to the question's context: once Ask AI's Stop
+// ends it, no further Infoblox call starts, and one on its way is dropped.
+func (s *Service) restRows(ctx context.Context, path string, params map[string]string) ([]any, error) {
+	rows, _, err := s.Rest.GetPageStrictCtx(ctx, path, params)
+	return rows, err
 }
