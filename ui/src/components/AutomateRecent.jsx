@@ -1,10 +1,11 @@
 // What was made on Automate: jobs still going or needing attention, then the
 // newest three items still there. Everything else is on Made with Bloxsmith.
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { needsAttention } from '../lib/madeRecent.js'
 import { Card } from './ui.jsx'
 import { MadeRecentItems } from './MadeRecent.jsx'
-import RunRow from './RunRow.jsx'
+// Fetched only when a job needs attention.
+const RunRow = lazy(() => import('./RunRow.jsx'))
 
 // Every job on the page: '' is a recorded Build, the rest are the forms.
 const SOURCES = ['', 'address', 'dns', 'editor']
@@ -26,9 +27,11 @@ export default function AutomateRecent({ api, ro }) {
   return (
     <Card panelId="automate-recent" title="Made with Bloxsmith on this page" span={6}>
       {open.length > 0 && (
-        <ul data-recent-changes="">
-          {open.map((r) => <RunRow key={r.id} run={r} ro={ro} tenant={tenant} demo={demo} onChanged={refetch} />)}
-        </ul>
+        <Suspense>
+          <ul data-recent-changes="">
+            {open.map((r) => <RunRow key={r.id} run={r} ro={ro} tenant={tenant} demo={demo} onChanged={refetch} />)}
+          </ul>
+        </Suspense>
       )}
       <MadeRecentItems api={api} sources={SOURCES} ro={ro} skip={open} />
     </Card>

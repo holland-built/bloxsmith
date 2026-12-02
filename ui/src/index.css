@@ -806,6 +806,13 @@ a.text-link,
     margin-left: 12rem;
   }
 }
+/* Edit anything else on Automate keeps its captions above the fields, as the
+   other jobs there do and as the Editor did at 480px (picked mockup A 1). */
+@container (min-width: 36rem) {
+  [data-automate-job="edit"] [data-form-cols] > [data-field] { display: flex; }
+  [data-automate-job="edit"] [data-form-cols] > [data-field] > :first-child { padding-top: 0; }
+  [data-automate-job="edit"] [data-form-cols] > :not([data-field]) { margin-left: 0; }
+}
 
 /* ---------- press feedback ----------
    A pressed button dips to 0.96, so a tap registers even while the page behind

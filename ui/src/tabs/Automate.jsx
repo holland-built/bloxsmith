@@ -4,13 +4,13 @@
 // it made, so Made with Bloxsmith can remove exactly that.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
-import { writeFailureText } from '../lib/writeFailure.js'
 import { authFetch } from '../lib/authFetch.js'
 import { DevicesInput } from '../components/kit.jsx'
 import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
-import CheckedAgainst from '../components/CheckedAgainst.jsx'
+// Shown only under a preview.
+const CheckedAgainst = lazy(() => import('../components/CheckedAgainst.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { sizeWords, usableCount, withSize } from '../lib/sizes.js'
@@ -58,7 +58,9 @@ function useDeskFlow(job, onBuilt) {
     if (mine !== gen.current && dry) return null
     if (!r.ok || j.ok === false || (j.error && !j.run) || (!dry && r.data == null)) {
       const notAllowed = !j.error && r.tokenRequired ? 'Not allowed: set the dashboard token in Settings.' : null
-      setError(notAllowed || (dry ? j.error || failureText(r.status, 'run this job') : writeFailureText(r.status, r.data, 'run this job')))
+      // Only a failed Build needs the write-failure wording, so it is fetched then.
+      const failed = dry ? null : (await import('../lib/writeFailure.js')).writeFailureText(r.status, r.data, 'run this job')
+      setError(notAllowed || (dry ? j.error || failureText(r.status, 'run this job') : failed))
       setStatus('idle')
       setPreview(null)
       if (j.run) onBuilt?.()
@@ -257,7 +259,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
           <PreviewBox>
             <p>This will make, for <strong>{site}</strong>{space.name ? ` in ${space.name}` : ''}:</p>
             <SitePlan res={flow.preview} />
-            <CheckedAgainst res={flow.preview} />
+            <Suspense><CheckedAgainst res={flow.preview} /></Suspense>
           </PreviewBox>
         )}
       </PreviewApply>
@@ -326,7 +328,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
             {server && p?.server && (p.server.ready
               ? <p>Then a demo DNS server that joins the Infoblox Portal.</p>
               : <p style={{ color: COLORS.warn }}>The demo server cannot start yet: {p.server.why} Turn it off above, or fix that on the <a className="underline" href="#demo">Demo server</a> page.</p>)}
-            <CheckedAgainst res={p} />
+            <Suspense><CheckedAgainst res={p} /></Suspense>
           </PreviewBox>
         )}
       </PreviewApply>
@@ -447,7 +449,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
                 <p>That leaves {usableCount(cidr) - held.length} for devices.</p>
               </div>
             )}
-            <CheckedAgainst res={flow.preview} />
+            <Suspense><CheckedAgainst res={flow.preview} /></Suspense>
           </PreviewBox>
         )}
       </PreviewApply>

@@ -136,7 +136,7 @@ test('no Delete on anything while the account in use is unknown', async ({ page 
 // Owner's pick D 1: each page shows the newest three items that still exist,
 // counted one by one, then a link to everything.
 const PAGES = [
-  { hash: 'selfservice', source: 'address' }, { hash: 'editor', source: 'editor' },
+  { hash: 'selfservice', source: 'address' }, { hash: 'automate?job=edit', source: 'editor' },
   { hash: 'lists', source: 'lists' }, { hash: 'automate', source: undefined },
 ];
 const item = (id: string, state = 'created') => ({ id: `dns/record/${id}`, kind: 'dns_record', label: id, state });
@@ -158,6 +158,8 @@ for (const { hash, source } of PAGES) {
     await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
     await page.route('**/api/desk/runs', (r) => r.fulfill(json(four(source))));
     await page.goto(`/#${hash}`);
+    await page.locator('h1').first().waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible();
     const items = page.locator('[data-made-recent] li');
     await expect(items).toHaveCount(3);
@@ -182,6 +184,8 @@ for (const { hash, source } of PAGES) {
     await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
     await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: four(source).runs.slice(0, 5) })));
     await page.goto(`/#${hash}`);
+    await page.locator('h1').first().waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
     await expect(page.locator('[data-made-recent]')).toHaveCount(0);

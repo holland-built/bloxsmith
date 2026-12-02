@@ -96,7 +96,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
   const held = new Promise<void>((res) => { answer = res; });
   await page.route('**/api/whoami', async (r) => { await held; return r.fulfill({ json: { actor: 'a', role: 'admin', tenant: 't', token_auth: false } }); });
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Provision');
+  await expect(page.locator('main h1')).toHaveText('Automate');
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
   answer!();
   const badge = page.locator('[data-role-badge]');
@@ -108,7 +108,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
 test('D3: a failed role check never shows Viewer', async ({ page }) => {
   await page.route('**/api/whoami', (r) => r.fulfill({ status: 502, json: { error: 'x' } }));
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Provision');
+  await expect(page.locator('main h1')).toHaveText('Automate');
   await page.waitForTimeout(500);
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
 });
@@ -132,12 +132,15 @@ test('D9: each load error sits under its own field', async ({ page }) => {
   await expect(space.getByText(/Could not load IP spaces/)).toBeVisible({ timeout: 20_000 });
 });
 
+// Beside Automate's job list since 2026-12-01: the full form fills the job's column.
 test('D10: Provision uses the page width', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Provision');
-  const w = await page.locator('main h1').evaluate((el) => el.closest('main')!.querySelector('[data-provision-page]')!.getBoundingClientRect().width);
-  expect(w).toBeGreaterThan(900);
+  const job = page.locator('[data-automate-job="network"]');
+  await expect(job.locator('[data-provision-page]')).toBeVisible();
+  const [w, col] = await job.evaluate((el) => [el.querySelector('[data-provision-page]')!.getBoundingClientRect().width, el.getBoundingClientRect().width]);
+  expect(w).toBeGreaterThan(col - 2);
+  expect(w).toBeGreaterThan(800);
 });
 
 test('codex D12: the Live log says nothing can run while the IP spaces failed to load', async ({ page }) => {
@@ -150,16 +153,10 @@ test('codex D12: the Live log says nothing can run while the IP spaces failed to
 
 // ---------- Automate ----------
 
-test('D5, D18: Find item and Plan it look disabled while empty, and are the same width', async ({ page }) => {
+// Find item left Automate on 2026-12-01 (the header box looks things up).
+test('D5, D18: Plan it looks disabled while empty', async ({ page }) => {
   await page.goto('/#automate');
-  const find = page.getByRole('button', { name: 'Find item' });
-  const plan = page.getByRole('button', { name: 'Plan it' });
-  await looksDisabled(find);
-  await looksDisabled(plan);
-  const f = (await find.boundingBox())!;
-  const p = (await plan.boundingBox())!;
-  expect(Math.abs(f.width - p.width)).toBeLessThan(1);
-  expect(Math.abs((f.x + f.width) - (p.x + p.width))).toBeLessThan(1);
+  await looksDisabled(page.getByRole('button', { name: 'Plan it' }));
 });
 
 test('D19: a failed Plan it is announced', async ({ page }) => {
@@ -171,14 +168,14 @@ test('D19: a failed Plan it is announced', async ({ page }) => {
 });
 
 test('D7: the two-line IP space suggestion keeps the 10px control corners', async ({ page }) => {
-  await page.goto('/#automate');
+  await page.goto('/#automate?job=network');
   const sug = page.locator('[data-space-suggestions] button').first();
   await expect(sug).toBeVisible({ timeout: 20_000 });
   expect(await sug.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('10px');
 });
 
 test('codex D11: the IP space suggestion is labelled a suggestion and says what pressing it does', async ({ page }) => {
-  await page.goto('/#automate');
+  await page.goto('/#automate?job=network');
   await expect(page.locator('[data-space-suggestions] button').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Suggested:', { exact: true })).toBeVisible();
   await expect(page.locator('[data-space-suggestions] button').first()).toHaveAccessibleDescription(/Press to use this IP space/);

@@ -370,6 +370,7 @@ test('Get an address: a Block picked by hand stays when a plain visit takes the 
   await page.goto('/#selfservice?space=ipam%2Fip_space%2Fa');
   const panel = page.locator('[data-automate-job="ip"]');
   const space = panel.getByRole('combobox', { name: 'IP space' });
+  await panel.getByText('More options').click();
   const block = panel.getByRole('combobox', { name: 'Address block' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await block.selectOption('ipam/address_block/a1');

@@ -94,8 +94,11 @@ const BUDGET_BYTES = 406 * 1024; // 415,744 B
 // page this budget watches is now Automate's Make a new network as most people
 // open it, with the short form: about 413,963 B by the same count (entry
 // 155,074, AutomatePage 9,518, Automate 13,567, kit, FilterSelect, ItemLink).
-// The made list under the form is fetched only once it scrolls into view, so
-// it is not part of this first download. The budget itself did not change.
+// The made list under the form is fetched once it is in view after the form
+// shows. While the IP space suggestions are still loading it can be, so this
+// count includes it: about 415,682 B. To fit, Plan it's results, the checked
+// list under a preview, a failed Build's wording, the pinned job rows and each
+// Delete are fetched only when shown. The budget itself did not change.
 const ROUTE = '/#automate?job=network';
 
 test('Make a new network on Automate downloads less JavaScript than the committed budget', async ({ page }) => {

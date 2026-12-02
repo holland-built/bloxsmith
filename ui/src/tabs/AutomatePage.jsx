@@ -3,14 +3,14 @@
 // their own; their forms are jobs here. Each job's form is fetched when its job
 // is first opened, and stays, hidden, while another is open, so nothing typed
 // is lost by looking at another job.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useHashParams } from '../lib/hash.js'
 import { JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
-import { COLORS, FIELD_CLS, FOCUS_RING, TabIntro } from '../components/ui.jsx'
+import { COLORS, FIELD_CLS, FOCUS_RING, GREYED, TabIntro } from '../components/ui.jsx'
 
 const form = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
 const addressForms = () => import('./SelfService.jsx')
@@ -34,6 +34,7 @@ const FULL = {
   demo: ['seed', 'Demo data for several regions or clouds, or tear it down.'],
 }
 const Recent = lazy(() => import('../components/AutomateRecent.jsx'))
+const PlanResults = lazy(() => import('../components/PlanResults.jsx'))
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
@@ -98,34 +99,17 @@ function PlanBox({ onOpen }) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <form aria-label="Describe the job" className="flex flex-wrap items-center gap-2" onSubmit={ask}>
-        <label htmlFor="automate-describe" className="text-copy">Describe the job</label>
-        <input id="automate-describe" aria-label="Describe the job" className={`${FIELD_CLS} flex-1 min-w-0 basis-48`} value={text}
+      <form className="flex flex-wrap items-center gap-2" onSubmit={ask}>
+        <label htmlFor="automate-describe" className="text-copy w-full sm:w-auto">Describe the job</label>
+        <input id="automate-describe" className={`${FIELD_CLS} flex-1 min-w-0 basis-full sm:basis-48`} value={text}
           onChange={(e) => setText(e.target.value)} placeholder="e.g. a demo for acme-bank in Europe" />
         <button type="submit" disabled={off} className="text-copy font-medium px-4 py-1.5 rounded-control min-w-[7.5rem] disabled:cursor-not-allowed"
           style={off
-            ? { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
+            ? GREYED
             : { background: COLORS.accent, color: COLORS.onAccent }}>{busy ? 'Planning…' : 'Plan it'}</button>
       </form>
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
-      {plan && (
-        <div data-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2 text-copy">
-          {plan.jobs.length === 0
-            ? <p>No job matched that. Pick one from the list below.</p>
-            : <p className="text-note text-muted">The AI filled in what it could. Nothing is built until you preview and build each job.</p>}
-          {plan.jobs.map((j, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <div className="flex-1">
-                <p className="font-medium text-txt">{JOB_TITLES[j.job] || j.job}</p>
-                {j.says && <p className="text-note text-muted">{j.says}</p>}
-              </div>
-              <button type="button" onClick={() => onOpen(j)} className="text-note font-medium underline underline-offset-2"
-                style={{ color: COLORS.link }}>Open this job</button>
-            </div>
-          ))}
-          {plan.unclear && <p className="text-note" style={{ color: COLORS.warn }}>Not planned: {plan.unclear}</p>}
-        </div>
-      )}
+      {plan && <Suspense><PlanResults plan={plan} onOpen={onOpen} /></Suspense>}
     </div>
   )
 }
@@ -134,7 +118,13 @@ function PlanBox({ onOpen }) {
 
 // More options swaps the short form for the full one, which starts with what
 // was already typed. Both stay, so going back loses nothing.
-function ShortOrFull({ job, start, ...props }) {
+// Says once that a job's form is on screen, so the made list waits for it.
+function Shown({ on }) {
+  useEffect(() => { on() }, [on])
+  return null
+}
+
+function ShortOrFull({ job, start, onShown, onFull, ...props }) {
   const [mode, says] = FULL[job]
   const Short = FORMS[job]
   const [open, setOpen] = useState(!!start.more)
@@ -146,6 +136,8 @@ function ShortOrFull({ job, start, ...props }) {
     if (moved.current) box.current?.querySelector(`[data-more="${open ? 'fewer' : 'more'}"]`)?.focus()
     moved.current = true
   }, [open])
+  // The full form has its own read-only note, with the switch, so the page's steps aside.
+  useEffect(() => { onFull(job, open) }, [job, open, onFull])
   const toggle = (data, label, onClick, note) => (
     <div className="flex flex-wrap items-baseline gap-x-3">
       <button type="button" data-more={data} aria-expanded={open} onClick={onClick} className={`text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>{label}</button>
@@ -155,11 +147,11 @@ function ShortOrFull({ job, start, ...props }) {
   const more = (typed = {}) => toggle('more', 'More options', () => { setSeed((s) => s ?? typed); setOpen(true) }, says)
   return (
     <div ref={box}>
-      {short && <div hidden={open}><Suspense fallback={Wait}><Short start={start} more={more} {...props} /></Suspense></div>}
+      {short && <div hidden={open}><Suspense fallback={Wait}><Short start={start} more={more} {...props} /><Shown on={onShown} /></Suspense></div>}
       {seed && (
         <div hidden={!open}>
           {toggle('fewer', 'Fewer options', () => { setShort(true); setOpen(false) })}
-          <Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /></Suspense>
+          <Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /><Shown on={onShown} /></Suspense>
         </div>
       )}
     </div>
@@ -169,6 +161,10 @@ function ShortOrFull({ job, start, ...props }) {
 // ---------- the page ----------
 
 export default function AutomatePage() {
+  const [ready, setReady] = useState(false)
+  const formShown = useCallback(() => setReady(true), [])
+  const [full, setFull] = useState({})
+  const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
   const ro = useReadOnly()
   const hp = useHashParams()
   const [state, setState] = useState(() => follow({ job: 'ip', slots: {} }, hp))
@@ -202,7 +198,7 @@ export default function AutomatePage() {
         <TabIntro>Pick a job, answer a few questions, and check what will happen before anything changes.</TabIntro>
       </div>
       <PlanBox onOpen={openPlanned} />
-      <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />
+      {!full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
       <div className="grid gap-7 md:grid-cols-[minmax(230px,1fr)_minmax(0,2.2fr)]">
         <div className="md:hidden text-copy">
           {JOB_TITLES[job]}{' '}
@@ -237,29 +233,30 @@ export default function AutomatePage() {
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
                 <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
                 {FULL[id]
-                  ? <ShortOrFull key={slot.n} job={id} {...props} />
-                  : <Suspense fallback={Wait}><Form key={slot.n} {...props} /></Suspense>}
+                  ? <ShortOrFull key={slot.n} job={id} onShown={formShown} onFull={fullOpen} {...props} />
+                  : <Suspense fallback={Wait}><Form key={slot.n} {...props} /><Shown on={formShown} /></Suspense>}
               </section>
             )
           })}
         </div>
       </div>
-      <RecentWhenSeen api={runsApi} ro={ro.readOnly} />
+      <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
     </div>
   )
 }
 
-// The made list is fetched when it scrolls into view, so a long job form does
-// not wait on it. Its records are already being read (runsApi).
-function RecentWhenSeen(props) {
+// The made list is fetched when it scrolls into view once the job's form is on
+// screen, so the form never waits on it (and a form still loading does not
+// leave the list in view). Its records are already being read (runsApi).
+function RecentWhenSeen({ ready, ...props }) {
   const ref = useRef(null)
-  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  const [seen, setSeen] = useState(false)
   useEffect(() => {
-    if (seen || !ref.current) return undefined
+    if (seen || !ready || !ref.current) return undefined
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setSeen(true) })
     io.observe(ref.current)
     return () => io.disconnect()
-  }, [seen])
+  }, [seen, ready])
   return seen ? <Suspense><Recent {...props} /></Suspense> : <div ref={ref} className="h-px" />
 }
 

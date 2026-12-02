@@ -1,12 +1,14 @@
 // The newest three items made on one page that still exist, each with Delete,
 // and a link to Made with Bloxsmith for the rest.
+import { lazy, Suspense } from 'react'
 import { useApi } from '../lib/api.js'
 import { formatDay } from '../lib/dates.js'
-import { KIND_WORDS } from '../lib/madeDelete.js'
+import { KIND_WORDS } from '../lib/kindWords.js'
 import { newestLive } from '../lib/madeRecent.js'
 import { ColumnHeading } from './kit.jsx'
 import { COLORS, FetchError } from './ui.jsx'
-import DeleteCheck from './DeleteCheck.jsx'
+// Fetched only when there is an item to delete, so an empty list costs nothing.
+const DeleteCheck = lazy(() => import('./DeleteCheck.jsx'))
 
 // A job that made one thing is known by its title; one that made several needs
 // each item named.
@@ -29,7 +31,7 @@ export function MadeRecentItems({ api, sources, ro, skip }) {
               <span className="basis-[20%] md:basis-0 grow">{formatDay(x.run.created)}</span>
               {/* On a phone the question Delete asks is wide, so it wraps to its own line. */}
               <div className="md:grow md:basis-0 flex">
-                <DeleteCheck kind={x.o.kind} id={x.o.id} what={x.o.label} ro={ro} onDone={api.refetch} asLink />
+                <Suspense><DeleteCheck kind={x.o.kind} id={x.o.id} what={x.o.label} ro={ro} onDone={api.refetch} asLink /></Suspense>
               </div>
             </li>
           ))}

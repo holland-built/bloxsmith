@@ -450,9 +450,9 @@ function Overlaps({ panelId, overlaps, only, hp }) {
                               {j > 0 && <span className="text-muted">, </span>}
                               {r.kind === 'address_block' ? (
                                 // An address block has its own menu (right-click or Shift+F10).
-                                <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in Automate`} className="underline">{withSize(r.prefix)}</ItemLink>
+                                <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in Edit anything else`} className="underline">{withSize(r.prefix)}</ItemLink>
                               ) : (
-                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in the Editor`} className="text-link underline">{withSize(r.prefix)}</a>
+                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in Edit anything else`} className="text-link underline">{withSize(r.prefix)}</a>
                               )}
                             </span>
                           ))}

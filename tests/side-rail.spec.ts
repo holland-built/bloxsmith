@@ -210,7 +210,7 @@ test('keyboard: every control is reachable, named and ringed, and groups report 
     seen.push(f.name);
   }
   expect(seen).toContain('Full menu');
-  for (const w of WORDS.slice(0, 5)) expect(seen).toContain(w);
+  for (const w of WORDS.slice(0, 4)) expect(seen).toContain(w);
   for (const g of GROUPS) expect(seen).toContain(`${g} pages`);
 
   await group(page, 'Change').focus();

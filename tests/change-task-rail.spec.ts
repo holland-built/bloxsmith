@@ -9,8 +9,9 @@ import { installBaselineWorld, openMode } from './page-fixtures';
 const rail = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'On this page' });
 const railItems = (page: import('@playwright/test').Page) => rail(page).getByRole('button').allTextContents();
 const panelTitles = (page: import('@playwright/test').Page) =>
+  // Jobs opened before stay on the page, hidden; the rail names what is shown.
   page.$$eval('[data-card-grid] [data-panel-id]', (els) =>
-    els.map((el) => el.querySelector('h2')?.textContent?.trim() || el.getAttribute('data-panel-id') || ''),
+    els.filter((el) => !el.closest('[hidden]')).map((el) => el.querySelector('h2')?.textContent?.trim() || el.getAttribute('data-panel-id') || ''),
   );
 
 // Also after every test, so a failed assertion cannot leave the view behind.
@@ -74,7 +75,7 @@ for (const tab of ['drift', 'chart']) {
 for (const tab of ['selfservice', 'editor']) {
   test(`#${tab}: Automate's job shows no rail`, async ({ page }) => {
     await page.goto(`/#${tab}`);
-    await expect(page.locator('[data-automate-job]:not([hidden]) h2')).toBeVisible();
+    await expect(page.locator('[data-automate-job]:not([hidden]) > h2')).toBeVisible();
     await expect(rail(page)).toHaveCount(0);
   });
 }

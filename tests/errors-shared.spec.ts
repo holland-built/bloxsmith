@@ -121,6 +121,7 @@ for (const width of [390, 1440]) {
 test('a box that cannot be used looks it', async ({ page }) => {
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
+  await card.getByText('More options').click();
   const block = card.getByRole('combobox', { name: 'Address block', exact: true });
   const space = card.getByRole('combobox', { name: 'IP space', exact: true });
   await expect(block).toBeDisabled();

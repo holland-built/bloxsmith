@@ -35,7 +35,7 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
 // A12, D13, E3. The phone bar lists five jobs. On any other page it marked
 // nothing, so it gave no sign of where you were. It now shows the page's name,
 // and that item alone is marked as the current page.
-for (const [id, name] of [['value', 'Value'], ['provision', 'Provision'], ['lists', 'Site lists'], ['made', 'Made with Bloxsmith']] as const) {
+for (const [id, name] of [['value', 'Value'], ['provision', 'Automate'], ['lists', 'Site lists'], ['made', 'Made with Bloxsmith']] as const) {
   test(`on a phone the bottom bar names the current page on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#${id}`);

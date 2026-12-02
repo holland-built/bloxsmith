@@ -1,6 +1,6 @@
 // What the short "Made with Bloxsmith on this page" lists show, from the runs
 // record (/api/desk/runs, newest first).
-import { canDelete } from './madeDelete.js'
+import { canDelete } from './kindWords.js'
 
 const GOING_OR_FAILED = ['building', 'removing', 'failed', 'remove-failed']
 

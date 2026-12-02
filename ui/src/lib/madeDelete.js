@@ -4,26 +4,14 @@
 // the "are you sure" step cannot be skipped.
 import { authFetch } from './authFetch.js'
 import { formatWhen } from './dates.js'
+import { KIND_WORDS } from './kindWords.js'
 
-// The kinds Bloxsmith can delete, with the word people know them by.
-export const KIND_WORDS = {
-  dns_record: 'DNS name',
-  address: 'IP address',
-  fixed_address: 'DHCP reservation',
-  subnet: 'network',
-  dns_zone: 'DNS zone',
-  host: 'host',
-  dhcp_range: 'DHCP range',
-  custom_list: 'custom list',
-  policy_rule: 'policy rule',
-  list_item: 'site in a list',
-}
+export { KIND_WORDS, canDelete } from './kindWords.js'
 
 // Kinds the "Delete something else" finder offers. A site in a list is found
 // on Site lists instead, under the list.
 export const FIND_KINDS = Object.keys(KIND_WORDS).filter((k) => k !== 'list_item')
 
-export const canDelete = (kind) => Object.hasOwn(KIND_WORDS, kind)
 
 export function checkDelete(kind, id) {
   return authFetch('/api/made/delete', { method: 'POST', body: JSON.stringify({ kind, id, dry: true }) })

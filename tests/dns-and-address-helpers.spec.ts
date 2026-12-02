@@ -70,6 +70,8 @@ test('Get an address can give the address its DNS name in the same step', async 
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
   await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  // Under More options since 2026-12-01.
+  await panel.getByText('More options').click();
   const dnsBox = panel.getByRole('checkbox', { name: 'Also give it a DNS name' });
 
   // One address gets one name: with a count of 2 the option is off.
@@ -139,6 +141,7 @@ test('the page is named for the menu button, and its lists are pickers', async (
   const get = await openTask(page, 'address');
   await expect(get.getByRole('heading', { level: 2, name: 'Get an IP address' })).toBeVisible();
   // The baseline lists are short, so each is a plain dropdown with no search box.
+  await get.getByText('More options').click();
   await expect(get.getByRole('combobox', { name: 'Address block', exact: true })).toBeAttached();
   const manage = await openTask(page, 'addresses');
   await expect(manage.getByRole('combobox', { name: 'IP space', exact: true })).toBeAttached();
