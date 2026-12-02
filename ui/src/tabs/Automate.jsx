@@ -2,7 +2,7 @@
 // network, Set up a branch office and Get a demo ready. The page that lists
 // them is AutomatePage.jsx. Every Build is recorded with the exact Infoblox IDs
 // it made, so Made with Bloxsmith can remove exactly that.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -11,7 +11,8 @@ import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.js
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import CheckedAgainst from '../components/CheckedAgainst.jsx'
-import CopyRecipe from '../components/CopyRecipe.jsx'
+// Fetched once a preview is shown.
+const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { sizeWords, usableCount, withSize } from '../lib/sizes.js'
 import { findRange, findSpace } from '../lib/prefill.js'
 
@@ -450,7 +451,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
           </PreviewBox>
         )}
       </PreviewApply>
-      {showPlaybook(flow.status) && <CopyRecipe job="network" input={input()} />}
+      {showPlaybook(flow.status) && <Suspense><CopyRecipe job="network" input={input()} /></Suspense>}
       <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
     </div>
   )

@@ -9,13 +9,14 @@
 // a user. NOTICE.md ships inside the release archive and the container image, and
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
 import { FormColumns } from '../components/kit.jsx'
-import CopyRecipe from '../components/CopyRecipe.jsx'
+// Fetched once a preview is shown.
+const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply, PreviewBox } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
@@ -393,7 +394,7 @@ export function AllocatePanel({ start = {} }) {
       </PreviewApply>
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
       {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
-        <div className="mt-3"><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></div>
+        <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
       )}
     </section>
     } />
@@ -526,7 +527,7 @@ export function DnsPanel({ start = {} }) {
       </PreviewApply>
       {/* The recipes set no TTL and make no reverse record, so they are offered only without them. */}
       {flow.status === 'previewed' && !flow.stale && ttl === '' && !(canPtr && ptr) && (
-        <div className="mt-3"><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></div>
+        <div className="mt-3"><Suspense><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></Suspense></div>
       )}
     </section>
     } />

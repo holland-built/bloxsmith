@@ -243,9 +243,23 @@ export default function AutomatePage() {
           })}
         </div>
       </div>
-      <Suspense><Recent api={runsApi} ro={ro.readOnly} /></Suspense>
+      <RecentWhenSeen api={runsApi} ro={ro.readOnly} />
     </div>
   )
+}
+
+// The made list is fetched when it scrolls into view, so a long job form does
+// not wait on it. Its records are already being read (runsApi).
+function RecentWhenSeen(props) {
+  const ref = useRef(null)
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (seen || !ref.current) return undefined
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setSeen(true) })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [seen])
+  return seen ? <Suspense><Recent {...props} /></Suspense> : <div ref={ref} className="h-px" />
 }
 
 // One line of the list. The picked one is bold with a bar down its left edge.
