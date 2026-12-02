@@ -81,7 +81,7 @@ func newDemo(t *testing.T, run *fakeRun, api *fakeAPI) *Demo {
 	t.Setenv("PATH", fakeTofuPath(t))
 	now := time.Date(2026, 10, 30, 15, 0, 0, 0, time.UTC)
 	return &Demo{Store: Store{Dir: t.TempDir()}, Run: run, API: api, Key: apiKey, BaseURL: "https://csp.example",
-		SpaceName: "bloxsmith-demo-jsmith", Cfg: goodConfig(t), Now: func() time.Time { now = now.Add(time.Second); return now },
+		SpaceName: "bloxsmith-demo-jsmith", SpaceOwner: "jsmith@example.com", Cfg: goodConfig(t), Now: func() time.Time { now = now.Add(time.Second); return now },
 		Sleep: func(time.Duration) {}, Timeout: time.Minute}
 }
 
@@ -865,7 +865,7 @@ func TestPreflightCatchesADemoSpaceThisAppDidNotMake(t *testing.T) {
 	api := &fakeAPI{askSpaces: true, get: func(path string, p map[string]string) (any, int, error) {
 		if path == "/api/ddi/v1/ipam/ip_space" {
 			filter = p["_filter"]
-			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1"}}}, 200, nil
+			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}}}}, 200, nil
 		}
 		return map[string]any{}, 200, nil
 	}}
@@ -927,7 +927,7 @@ func TestBuildUsesThePersonsOwnSpace(t *testing.T) {
 		rows         []any
 	}{
 		{"space not there yet", "space_id=", []any{}},
-		{"space already there", "space_id=ipam/ip_space/7", []any{map[string]any{"id": "ipam/ip_space/7"}}},
+		{"space already there", "space_id=ipam/ip_space/7", []any{map[string]any{"id": "ipam/ip_space/7", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run := &fakeRun{rules: []rule{
@@ -1022,7 +1022,7 @@ func TestJoinTimeoutSaysThePortalCouldNotBeRead(t *testing.T) {
 func TestPreflightDoesNotTrustAnEmptyStateFile(t *testing.T) {
 	api := &fakeAPI{askSpaces: true, get: func(path string, _ map[string]string) (any, int, error) {
 		if path == "/api/ddi/v1/ipam/ip_space" {
-			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1"}}}, 200, nil
+			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}}}}, 200, nil
 		}
 		return map[string]any{}, 200, nil
 	}}

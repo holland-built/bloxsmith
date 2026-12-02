@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"bloxsmith/internal/audit"
 	"bloxsmith/internal/config"
@@ -849,6 +850,12 @@ func TestDemoData_RefusedWhileADemoServerRuns(t *testing.T) {
 		if err := d.demoStore().Save(&demo.Run{Change: demoChange, Status: status, Tenant: "env/-"}); err != nil {
 			t.Fatal(err)
 		}
+		// A real build holds the demo lock for as long as it runs.
+		release, err := d.demoStore().Lock(time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
 		before := len(f.writeLog())
 		code, body := setupLive(t, d)
 		rcode, rbody, _ := removeAll(t, d)
