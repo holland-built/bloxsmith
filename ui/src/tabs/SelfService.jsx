@@ -117,7 +117,7 @@ export function AllocatePanel({ start = {} }) {
     space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}${block ? `&block=${encodeURIComponent(block)}` : ''}` : null
   )
   const [subnetId, setSubnetId] = useState('')
-  const [count, setCount] = useState(1)
+  const [count, setCount] = useState(start.count || 1)
   const [name, setName] = useState(start.name || '')
   // "Also give it a DNS name": the server reserves the address and makes the
   // record in one step, and hands the address back if the record fails.
@@ -128,7 +128,7 @@ export function AllocatePanel({ start = {} }) {
   const zones = zonesApi.data?.zones ?? []
   // "Lock it to a device": a DHCP reservation, so only that MAC address gets it.
   const [deviceOn, setDeviceOn] = useState(false)
-  const [mac, setMac] = useState('')
+  const [mac, setMac] = useState(start.mac || '')
   // More options starts folded, and opens by itself when a link fills one in.
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -605,9 +605,9 @@ function ShowMore({ list }) {
 
 // The search box over a managed list. It waits a moment after typing stops,
 // so each key press doesn't send a request.
-function useSearchTerm() {
-  const [text, setText] = useState('')
-  const [term, setTerm] = useState('')
+function useSearchTerm(initial = '') {
+  const [text, setText] = useState(initial)
+  const [term, setTerm] = useState(initial)
   useEffect(() => {
     const id = setTimeout(() => setTerm(text.trim()), 300)
     return () => clearTimeout(id)
@@ -615,11 +615,12 @@ function useSearchTerm() {
   return { text, setText, term }
 }
 
-export function ManageRecordsPanel() {
+// start: a zone and a search, from a demo example (#automate job=records).
+export function ManageRecordsPanel({ start = {} }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
-  const [zoneId, setZoneId] = useState('')
+  const [zoneId, setZoneId] = useState(start.zone_id || '')
   const [reverse, setReverse] = useState(false)
-  const search = useSearchTerm()
+  const search = useSearchTerm(start.q || '')
   const listUrl = zoneId ? `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
   const recordsApi = paged.api
@@ -969,12 +970,13 @@ export function ManageRecordsPanel() {
 
 // ---------- manage addresses ----------
 
-export function ManageAddressesPanel() {
+// start: a space, a subnet and a search, from a demo example (#automate job=giveback).
+export function ManageAddressesPanel({ start = {} }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
-  const [space, setSpace] = useState('')
+  const [space, setSpace] = useState(start.space || '')
   const subnetsApi = useApi(space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
-  const [subnetId, setSubnetId] = useState('')
-  const search = useSearchTerm()
+  const [subnetId, setSubnetId] = useState(start.subnet || '')
+  const search = useSearchTerm(start.q || '')
   const listUrl = subnetId ? `/api/ipam/addresses?subnet=${encodeURIComponent(subnetId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
   const addressesApi = paged.api

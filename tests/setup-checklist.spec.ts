@@ -55,9 +55,10 @@ test('2. every item can be skipped, Finish closes it with items left, and it doe
   await page.route('**/api/templates', (r) => { templateReads++; return json(r, []); });
   await openChecklist(page);
   await expect(checklist(page)).toBeVisible({ timeout: 20_000 });
-  // Three items to set up. Site templates come with the release, so they are
-  // neither listed nor read.
-  await expect(page.locator('[data-setup-item]')).toHaveCount(3);
+  // The purpose question, then three items to set up. Site templates come
+  // with the release, so they are neither listed nor read.
+  await expect(page.locator('[data-setup-item]')).toHaveCount(4);
+  await expect(item(page, 'purpose').getByRole('radio', { name: 'My real network' })).toBeChecked();
   for (const id of ['ai', 'demo', 'brand']) {
     await item(page, id).getByRole('button', { name: /Set up|Change/ }).click();
     await item(page, id).getByRole('button', { name: 'Do this later' }).click();

@@ -8,6 +8,7 @@ import { failureText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useHashParams } from '../lib/hash.js'
+import { usePurpose } from '../lib/purpose.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED, TabIntro } from '../components/ui.jsx'
@@ -34,6 +35,8 @@ const FULL = {
   demo: ['seed', 'Demo data for several regions or clouds, or tear it down.'],
 }
 const Recent = lazy(() => import('../components/AutomateRecent.jsx'))
+// Demo mode's examples above each form; never fetched on My real network.
+const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
 const PlanResults = lazy(() => import('../components/PlanResults.jsx'))
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
@@ -166,6 +169,7 @@ export default function AutomatePage() {
   const [full, setFull] = useState({})
   const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
   const ro = useReadOnly()
+  const demo = usePurpose() === 'demo'
   const hp = useHashParams()
   const [state, setState] = useState(() => follow({ job: 'ip', slots: {} }, hp))
   const { job, slots } = state
@@ -237,6 +241,8 @@ export default function AutomatePage() {
               <section key={id} data-automate-job={id} hidden={id !== job} aria-labelledby={`automate-job-${id}`}>
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
                 <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
+                {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
+                {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
                 {id === DESCRIBE[0]
                   ? <><PlanBox onOpen={openPlanned} /><Shown on={formShown} /></>
                   : FULL[id]

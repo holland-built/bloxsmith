@@ -1,0 +1,40 @@
+import { useDemoData } from '../lib/demoData.js'
+import { demoState, EXAMPLE_JOBS, examplesFor } from '../lib/demoExamples.js'
+import { FOCUS_RING } from './ui.jsx'
+import DemoDataRow from './DemoDataRow.jsx'
+
+// Demo mode's examples above an Automate job's form (mockup demo.html, B 1: a
+// folded list, shut at first). A click fills the form through the same path as
+// Plan it, which starts the form afresh with those answers, so any earlier
+// preview is gone and Run needs a new Preview. Until the demo data is all
+// there, the list says what is missing and offers Set up demo data instead.
+// Loaded only in demo mode, so My real network never fetches it.
+
+export default function DemoExamples({ job, onPick }) {
+  const demo = useDemoData()
+  if (!EXAMPLE_JOBS.includes(job)) return null
+  const { state } = demoState(demo.data)
+  const list = examplesFor(job, demo.data)
+  return (
+    <details data-demo-examples="" className="border border-card-border rounded-lg mt-2 mb-3">
+      <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-lg ${FOCUS_RING}`}>Show 3 examples, in your demo data</summary>
+      {state === 'ready' ? (
+        <ul className="border-t border-card-border">
+          {list.map((ex, i) => (
+            <li key={ex.name} className={i ? 'border-t border-card-border' : ''}>
+              <button type="button" data-demo-example="" onClick={() => onPick(ex.answers)}
+                className={`w-full flex flex-wrap justify-between gap-x-4 gap-y-0.5 px-3 py-2.5 text-left text-copy text-txt hover:bg-line pointer-coarse:min-h-11 ${FOCUS_RING}`}>
+                <strong className="font-semibold">{ex.name}</strong>
+                <span className="text-muted">{ex.says}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="border-t border-card-border p-3">
+          <DemoDataRow />
+        </div>
+      )}
+    </details>
+  )
+}

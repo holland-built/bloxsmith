@@ -6,6 +6,7 @@ import ThemeSwitch from './ThemeSwitch.jsx'
 import DensitySwitch from './DensitySwitch.jsx'
 import { UpdateCheck } from './UpdateCheck.jsx'
 import AiProviderForm from './AiProviderForm.jsx'
+import PurposeChoice from './PurposeChoice.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText } from '../lib/api.js'
@@ -16,9 +17,10 @@ const inCls =
 const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-line'
 const miniBtn = 'px-2 py-1 rounded-control border border-border text-note text-muted hover:text-txt hover:border-border-hover'
 
-// The six sections of the drawer, in the order they are listed.
+// The seven sections of the drawer, in the order they are listed.
 const SECTIONS = [
   { id: 'connections', label: 'Connections' },
+  { id: 'purpose', label: "What it's for" },
   { id: 'write', label: 'Write access' },
   { id: 'integrations', label: 'Integrations' },
   { id: 'appearance', label: 'Appearance' },
@@ -815,6 +817,11 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                 <AiProviderForm llm={status?.llm} inContainer={!!status?.inContainer} idPrefix="tm-ai" />
               </div>
 
+            </section>
+
+            <section className={section === 'purpose' ? '' : 'hidden'} aria-label="What it's for">
+              {/* The same question as Finish setting up; here demo data can also be removed. */}
+              <PurposeChoice idPrefix="tm" removable />
             </section>
 
             <section className={section === 'appearance' ? '' : 'hidden'} aria-label="Appearance">
