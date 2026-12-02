@@ -70,6 +70,22 @@ type Service struct {
 	tools  ToolRunner
 	budget Budget
 	http   *http.Client
+	jobs   JobCheck
+}
+
+// JobCheck checks what the model put in a fill_job call against the Automate
+// jobs (server/desk_plan.go). It returns the job to show, or a plain sentence
+// saying why none was filled in.
+type JobCheck func(job string, answers map[string]any) (filled map[string]any, refused string)
+
+// WithJobs lets fill_job fill a form. Without it the tool fills nothing.
+func (s *Service) WithJobs(check JobCheck) *Service {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	cp.jobs = check
+	return &cp
 }
 
 // New builds the AI service. The 60s HTTP client is comfortably inside the 55s
@@ -118,6 +134,20 @@ func (s *Service) HandleQuery(ctx context.Context, question, contextStr string) 
 	}
 	if how.retry {
 		out["retry"] = true
+	}
+	// The last job the model filled, checked, goes to the page beside the
+	// answer; the page shows its Automate form. A refusal is said in
+	// Bloxsmith's words, and only when no job was filled after it.
+	for _, t := range trace {
+		if job, ok := t["filled"].(map[string]any); ok {
+			out["job"] = job
+			delete(out, "job_refused")
+		} else if why, ok := t["refused"].(string); ok {
+			out["job_refused"] = why
+			delete(out, "job")
+		}
+		delete(t, "filled")
+		delete(t, "refused")
 	}
 	if len(trace) > 0 {
 		out["trace"] = trace
@@ -410,18 +440,32 @@ func (s *Service) runLoop(reqCtx context.Context, question, contextStr string, t
 			if reqCtx.Err() != nil {
 				return stoppedJSON, notToday
 			}
-			result := s.tools.RunAITool(ctx, tc.Function.Name, argMap)
+			// fill_job never reaches the data tools: it only checks the answers.
+			var result string
+			var filled map[string]any
+			var refused string
+			if tc.Function.Name == fillJobTool {
+				result, filled, refused = s.fillJob(argMap)
+			} else {
+				result = s.tools.RunAITool(ctx, tc.Function.Name, argMap)
+			}
 			// Only a result with a counted summary is remembered. A failure
 			// ("Could not reach Infoblox...") has none, so asking again retries it.
 			if fact := toolFact(result); fact != "" {
 				seen[callKey] = fact
 			}
 			// Built AFTER the tool runs so it can carry the tool's own summary line.
-			*trace = append(*trace, map[string]any{
+			entry := map[string]any{
 				"tool": tc.Function.Name,
 				"args": traceArgs(argMap),
 				"fact": toolFact(result),
-			})
+			}
+			if filled != nil {
+				entry["filled"] = filled
+			} else if refused != "" {
+				entry["refused"] = refused
+			}
+			*trace = append(*trace, entry)
 			if len(result) > maxToolChars {
 				result = result[:maxToolChars] + "…[truncated]"
 			}

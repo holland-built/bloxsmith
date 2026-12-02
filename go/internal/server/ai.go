@@ -42,6 +42,7 @@ func (d *Deps) apiQuery(w http.ResponseWriter, r *http.Request, b map[string]any
 			"error": "The account changed, so that question was not asked. Ask it again here."})
 		return
 	}
-	result := d.aiFor(r).HandleQuery(r.Context(), str(b, "question"), str(b, "context"))
+	// fill_job only fills a form, checked against the Automate jobs here.
+	result := d.aiFor(r).WithJobs(checkJob).HandleQuery(r.Context(), str(b, "question"), str(b, "context"))
 	d.json(w, r, 200, result)
 }
