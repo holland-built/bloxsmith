@@ -9,7 +9,7 @@ type Page = import('@playwright/test').Page;
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-const box = (page: Page) => page.getByRole('textbox', { name: 'Ask about your network' });
+const box = (page: Page) => page.getByRole('textbox', { name: 'Ask a question or describe a job' });
 const askBtn = (page: Page) => page.getByRole('button', { name: 'Ask', exact: true });
 const stopBtn = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true });
 const ask = async (page: Page, q: string) => { await box(page).fill(q); await box(page).press('Enter'); };

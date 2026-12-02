@@ -1,6 +1,9 @@
 package server
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The AI only fills answers. Anything outside the known jobs and answers, or
 // in the wrong shape, is dropped before it reaches the page.
@@ -31,5 +34,36 @@ func TestParsePlan_KeepsOnlyKnownJobsAndCleanAnswers(t *testing.T) {
 	}
 	if jobs, why := parsePlan("no json here"); len(jobs) != 0 || why == "" {
 		t.Fatalf("unreadable answer = %v %q", jobs, why)
+	}
+}
+
+// Ask AI's fill_job: the same jobs and answers as Plan it, but a value that is
+// not allowed refuses the whole job with a plain sentence, rather than filling
+// a form half way.
+func TestCheckJob_FillsKnownAnswersAndRefusesTheRest(t *testing.T) {
+	job, why := checkJob("dns", map[string]any{"name_in_zone": "www", "type": "a", "value": "10.250.1.20"})
+	if why != "" || job["job"] != "dns" {
+		t.Fatalf("good dns job refused: %v %q", job, why)
+	}
+	if a := job["answers"].(map[string]any); a["type"] != "A" || a["value"] != "10.250.1.20" {
+		t.Fatalf("answers = %v", a)
+	}
+	if !strings.HasPrefix(job["says"].(string), "Filled in: name www") {
+		t.Fatalf("says = %q", job["says"])
+	}
+	for _, c := range []struct {
+		job     string
+		answers map[string]any
+		want    string
+	}{
+		{"delete_everything", nil, "Bloxsmith has no job like that, so no form was filled in."},
+		{"dns", map[string]any{"type": "MX"}, `Add a DNS name cannot take "MX" as its Type, so the form was not filled in.`},
+		{"dns", map[string]any{"zone_id": "dns/auth_zone/x"}, "Add a DNS name has no field like that, so the form was not filled in."},
+		{"network", map[string]any{"cidr": 16.0}, `Make a new network cannot take "16" as its Size, so the form was not filled in.`},
+	} {
+		got, why := checkJob(c.job, c.answers)
+		if got != nil || why != c.want {
+			t.Errorf("checkJob(%q, %v) = %v %q, want refused with %q", c.job, c.answers, got, why, c.want)
+		}
 	}
 }

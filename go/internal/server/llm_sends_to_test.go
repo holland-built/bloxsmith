@@ -19,3 +19,23 @@ func TestLLMSendsTo(t *testing.T) {
 		}
 	}
 }
+
+// Ask AI says plainly when typed asks cannot work. A key set only in
+// LLM_API_KEY counts, as it does for the questions themselves.
+func TestLLMHasKey(t *testing.T) {
+	cases := []struct {
+		vault bool
+		env   string
+		want  bool
+	}{
+		{false, "", false},
+		{true, "", true},
+		{false, "gsk_x", true},
+	}
+	for _, c := range cases {
+		st := map[string]any{"llm": map[string]any{"hasKey": c.vault}}
+		if got := llmHasKey(st, c.env); got != c.want {
+			t.Errorf("vault %v env %q: got %v, want %v", c.vault, c.env, got, c.want)
+		}
+	}
+}
