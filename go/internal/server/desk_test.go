@@ -965,3 +965,43 @@ func TestDeskRemove_TickedItemIsDeleted(t *testing.T) {
 		t.Fatalf("remove = %d, deletes %v; want the ticked item deleted", code, f.deletes)
 	}
 }
+
+// A demo server torn down on the Demo server page shows "Already gone" in the
+// preview and is not ticked; Remove then counts it gone, so the run finishes.
+func TestDeskRemove_DemoServerTornDownElsewhereCountsAsGone(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	f.exists["ipam/address/a-1"] = true
+	if err := d.demoStore().Save(&demo.Run{Change: "c-20261101-100000", Status: "removed"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ledger().Add(runs.Run{ID: "r-1", Tenant: accountNow(t, d), Status: runs.Built, Created: "2026-11-20T00:00:00Z",
+		Objects: []runs.Object{
+			{ID: "ipam/address/a-1", Kind: "address", Label: "10.7.0.4", State: runs.Created},
+			{ID: "c-20261101-100000", Kind: "demo_server", Label: "demo server", State: runs.Created}}}); err != nil {
+		t.Fatal(err)
+	}
+	code, _ := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"r-1","dry":false,"ids":["ipam/address/a-1"]}`)
+	got := onlyRun(t, d)
+	if code != 200 || got.Status != runs.Removed || got.Objects[1].State != runs.Gone {
+		t.Fatalf("remove = %d %+v, want removed with the demo server gone", code, got)
+	}
+}
+
+// An item whose earlier delete got no clear answer, and that the preview
+// could not check, keeps its "may or may not have been removed" warning.
+func TestDeskRemove_UncheckedItemKeepsAnUnknownOutcome(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	f.exists["ipam/address/a-1"] = true
+	if err := d.ledger().Add(runs.Run{ID: "r-1", Tenant: accountNow(t, d), Status: runs.RemoveFailed, Created: "2026-11-20T00:00:00Z",
+		Objects: []runs.Object{{ID: "ipam/address/a-1", Kind: "address", Label: "10.7.0.4", State: runs.Error,
+			Outcome: outcomeUnknown, Error: rest.OutcomeUnknown}}}); err != nil {
+		t.Fatal(err)
+	}
+	f.readStatus = 500
+	code, res := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"r-1","dry":false,"ids":[]}`)
+	got := onlyRun(t, d)
+	if code != 502 || got.Objects[0].Outcome != outcomeUnknown || got.Objects[0].Error != rest.OutcomeUnknown ||
+		!strings.Contains(anyStr(res["error"]), "may or may not have been removed") || len(f.deletes) != 0 {
+		t.Fatalf("remove = %d %v, run %+v, deletes %v; want the unknown outcome kept and nothing sent", code, res, got, f.deletes)
+	}
+}

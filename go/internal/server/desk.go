@@ -512,7 +512,7 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 			// The preview's ticked list decides what is deleted: an item it
 			// showed as already gone, kept, or not checkable gets no DELETE.
 			if only != nil && !only[o.ID] {
-				if leftAsIs(cli, o) {
+				if d.leftAsIs(cli, o, earlier) {
 					failed++
 				}
 				continue
@@ -593,20 +593,29 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 	d.json(w, r, code, map[string]any{"ok": failed == 0, "run": run, "error": run.Error})
 }
 
-// leftAsIs records an item the preview did not tick: gone when Infoblox says
-// so now (404), otherwise kept with nothing sent. It reports whether the item
-// is still left, so the run can be removed again later.
-func leftAsIs(cli *edit.Client, o *runs.Object) (left bool) {
-	if o.Kind != "demo_server" {
-		if p, err := edit.ObjectPath(removeKinds[o.Kind], o.ID); err == nil {
-			if _, st, _ := cli.Rest.GetEx(p, nil); st == 404 {
-				o.State, o.Error = runs.Gone, ""
-				return false
-			}
-		}
+// leftAsIs records an item the preview did not tick: gone when that is proved
+// now (Infoblox answers 404, or the demo server's record says it was removed),
+// otherwise kept with nothing sent. An item whose earlier delete got no clear
+// answer keeps that, because this pass still does not know. It reports whether
+// the item is still left, so the run can be removed again later.
+func (d *Deps) leftAsIs(cli *edit.Client, o *runs.Object, earlier string) (left bool) {
+	gone := false
+	if o.Kind == "demo_server" {
+		dr, err := d.demoStore().Load(o.ID)
+		gone = err == nil && dr.Status == "removed"
+	} else if p, err := edit.ObjectPath(removeKinds[o.Kind], o.ID); err == nil {
+		_, st, _ := cli.Rest.GetEx(p, nil)
+		gone = st == 404
+	}
+	if gone {
+		o.State, o.Error = runs.Gone, ""
+		return false
 	}
 	o.State, o.Outcome = runs.Error, outcomeNotSent
 	o.Error = "Left as it is, because the preview did not list it to delete. Remove again to check it."
+	if earlier == outcomeUnknown {
+		o.Error, o.Outcome = rest.OutcomeUnknown, outcomeUnknown
+	}
 	return true
 }
 
