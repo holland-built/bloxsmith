@@ -15,19 +15,25 @@ checks that on a live account.
         and once through the MCP, and compare. With --write, set mcp_first in
         mcp_paths.json to exactly the paths that matched.
 
-Read-only: it sends GETs to the API and make_get_request / query_stored_data /
-query_cube to the MCP, nothing else. It reads INFOBLOX_API_KEY (and
-INFOBLOX_URL, default https://csp.infoblox.com) from the environment and never
-prints the key. It paces its MCP calls to stay under the gateway's limit of
-about 28 calls in 8 seconds.
+Read-only: it sends GETs to the API, and to the MCP only initialize and
+tools/call of make_get_request / query_stored_data / query_cube, nothing else.
+It reads INFOBLOX_API_KEY (and INFOBLOX_URL, default https://csp.infoblox.com)
+from the environment and never prints the key. It paces its MCP calls to stay
+under the gateway's limit of about 28 calls in 8 seconds.
+
+Standard library only. The Python `mcp` package needed httpx and an exact
+mcp/pydantic pair, then hung 40 minutes on the MCP's event stream. This posts
+JSON-RPC with urllib instead, reads each answer until the reply with its id
+arrives, and gives every call 60 seconds. A path that fails or runs out of time
+prints "skipped <path>: <reason>" and the run goes on. Each result prints as
+it comes. Tested against a local fake server: scripts/test_mcp_parity.py.
 """
 import argparse
 import ast
-import asyncio
 import json
 import os
-import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -78,6 +84,15 @@ CUBE_CANDIDATES = [
 ]
 
 PACE = 0.4  # seconds between MCP calls: 20 in 8 seconds, under the ~28 limit
+TIMEOUT = 60  # seconds for each call, API or MCP, start to finish
+
+# The only MCP tools this script may call. Anything else is refused before it
+# is sent, so the script cannot change anything in the account.
+READ_TOOLS = {
+    "infoblox-portal_make_get_request",
+    "infoblox-portal_query_stored_data",
+    "infoblox-portal_query_cube",
+}
 
 
 def build_services():
@@ -128,11 +143,88 @@ def key():
     return k if k.lower().startswith("token ") else "Token " + k
 
 
+class Timeout(Exception):
+    pass
+
+
+def read_all(r, deadline):
+    """The whole body, or Timeout once the call has used its time."""
+    chunks = []
+    while True:
+        if time.monotonic() > deadline:
+            raise Timeout()
+        b = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
+        if not b:
+            return b"".join(chunks)
+        chunks.append(b)
+
+
 def api_get(base, path, params):
     url = base + path + ("?" + urllib.parse.urlencode(params) if params else "")
     req = urllib.request.Request(url, headers={"Authorization": key(), "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+    deadline = time.monotonic() + TIMEOUT
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return json.loads(read_all(r, deadline))
+
+
+class MCP:
+    """The Infoblox MCP over streamable HTTP, with urllib only."""
+
+    def __init__(self, base):
+        self.url = base + "/mcp"
+        self.sid = None
+        self.next_id = 0
+
+    def _post(self, body):
+        h = {"Authorization": key(), "Content-Type": "application/json",
+             "Accept": "application/json, text/event-stream"}
+        if self.sid:
+            h["Mcp-Session-Id"] = self.sid
+        req = urllib.request.Request(self.url, json.dumps(body).encode(), h)
+        deadline = time.monotonic() + TIMEOUT
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            self.sid = r.headers.get("Mcp-Session-Id") or self.sid
+            if "text/event-stream" not in (r.headers.get("Content-Type") or ""):
+                return json.loads(read_all(r, deadline))
+            # An event stream may stay open after the answer: read it line by
+            # line and stop at the reply that carries this request's id.
+            while True:
+                if time.monotonic() > deadline:
+                    raise Timeout()
+                line = r.readline()
+                if not line:
+                    raise ValueError("the event stream ended without an answer")
+                line = line.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    msg = json.loads(line[5:])
+                except ValueError:
+                    continue
+                if isinstance(msg, dict) and msg.get("id") == body.get("id"):
+                    return msg
+
+    def _call(self, method, params):
+        self.next_id += 1
+        msg = self._post({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params})
+        if msg.get("error"):
+            raise ValueError("the MCP refused: " + str(msg["error"].get("message", ""))[:120])
+        return msg.get("result") or {}
+
+    def initialize(self):
+        return self._call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                         "clientInfo": {"name": "bloxsmith-parity", "version": "1"}})
+
+    def tool(self, name, args):
+        """The tool's text answer."""
+        if name not in READ_TOOLS:
+            raise ValueError(f"{name} is not a read tool")
+        time.sleep(PACE)
+        res = self._call("tools/call", {"name": name, "arguments": args})
+        text = "".join(c.get("text", "") for c in res.get("content") or [] if isinstance(c, dict))
+        if res.get("isError"):
+            raise ValueError("the tool answered with an error: " + text[:120])
+        return text
 
 
 def rows_of(body):
@@ -208,21 +300,17 @@ def compare(api_rows, mcp_rows):
     return "fields differ: " + ", ".join(sorted(bad)) if bad else ""
 
 
-async def mcp_rows(session, tool, args):
-    from mcp_session import _tool_text
-    await asyncio.sleep(PACE)
-    text = _tool_text(await session.call_tool(tool, args))
-    meta = json.loads(text)
+def mcp_rows(mcp, tool, args):
+    meta = json.loads(mcp.tool(tool, args))
     rows = inline(meta)
     if rows is not None:
         return rows
     if isinstance(meta, dict) and "table_name" in meta:
         rows, off, n = [], 0, int(meta.get("row_count") or 0)
         while off < n:
-            await asyncio.sleep(PACE)
-            page = json.loads(_tool_text(await session.call_tool("infoblox-portal_query_stored_data", {
+            page = json.loads(mcp.tool("infoblox-portal_query_stored_data", {
                 "task_description": "Compare the MCP's rows with the API's",
-                "sql_query": f'SELECT * FROM "{meta["table_name"]}" LIMIT 100 OFFSET {off}'})))
+                "sql_query": f'SELECT * FROM "{meta["table_name"]}" LIMIT 100 OFFSET {off}'}))
             batch = columnar(page)
             if not batch:
                 break
@@ -232,46 +320,63 @@ async def mcp_rows(session, tool, args):
     return columnar(meta)
 
 
-async def check(paths, write):
-    sys.path.insert(0, HERE)
-    from mcp_session import _mcp_session
+def why_skipped(e):
+    if isinstance(e, Timeout) or isinstance(e, TimeoutError) or "timed out" in str(e):
+        return f"no answer in {TIMEOUT} s"
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}"
+    if isinstance(e, urllib.error.URLError):
+        return f"could not connect ({type(e.reason).__name__})"
+    return f"{type(e).__name__}: {str(e)[:120]}"
+
+
+def check_one(base, mcp, services, path, q):
+    """'' when the rows match, else what differs. Raises when a call fails."""
+    if path in ("/api/cubejs/v1/query", "/api/cubejs-security/v1/query"):
+        api = rows_of(api_get(base, path, {"query": json.dumps(q)}))
+        args = {"task_description": "Compare the MCP's rows with the API's",
+                "cube_name": q["measures"][0].split(".")[0], "measures": q["measures"]}
+        for k, v in q.items():
+            if k != "measures":
+                args["time_dimensions" if k == "timeDimensions" else k] = v
+        got = mcp_rows(mcp, "infoblox-portal_query_cube", args)
+        got = [{k.replace("__", ".", 1): v for k, v in r.items()} for r in got]
+        return compare(api, got)
+    hit = lookup(path, services)
+    if not hit:
+        return "no MCP service covers it"
+    api = rows_of(api_get(base, path, q))
+    args = {"task_description": "Compare the MCP's rows with the API's",
+            "service_name": hit[0], "endpoint": hit[1], "fetch_all": "_limit" not in q}
+    if q:
+        args["query_params"] = q
+    return compare(api, mcp_rows(mcp, "infoblox-portal_make_get_request", args))
+
+
+def check(paths, write):
     base = os.environ.get("INFOBLOX_URL", "https://csp.infoblox.com").rstrip("/")
     with open(SERVICES_OUT) as f:
         services = json.load(f)
     todo = [(p, q) for p, q in CANDIDATES + CUBE_CANDIDATES if not paths or p in paths]
-    matched, report = [], []
-    async with _mcp_session() as session:
-        for path, q in todo:
-            cube = path in ("/api/cubejs/v1/query", "/api/cubejs-security/v1/query")
-            try:
-                if cube:
-                    api = rows_of(api_get(base, path, {"query": json.dumps(q)}))
-                    args = {"task_description": "Compare the MCP's rows with the API's",
-                            "cube_name": q["measures"][0].split(".")[0], "measures": q["measures"]}
-                    for k, v in q.items():
-                        if k != "measures":
-                            args["time_dimensions" if k == "timeDimensions" else k] = v
-                    got = await mcp_rows(session, "infoblox-portal_query_cube", args)
-                    got = [{k.replace("__", ".", 1): v for k, v in r.items()} for r in got]
-                else:
-                    hit = lookup(path, services)
-                    if not hit:
-                        report.append((path, "no MCP service covers it"))
-                        continue
-                    api = rows_of(api_get(base, path, q))
-                    args = {"task_description": "Compare the MCP's rows with the API's",
-                            "service_name": hit[0], "endpoint": hit[1], "fetch_all": "_limit" not in q}
-                    if q:
-                        args["query_params"] = q
-                    got = await mcp_rows(session, "infoblox-portal_make_get_request", args)
-                diff = compare(api, got)
-            except Exception as e:  # one path failing must not stop the rest
-                diff = f"could not compare: {type(e).__name__}"
-            report.append((path, diff or "match"))
-            if not diff:
-                matched.append(path)
-    for path, what in report:
-        print(f"{what:>8}  {path}" if what == "match" else f"  differs  {path}: {what}")
+    mcp = MCP(base)
+    try:
+        mcp.initialize()
+    except Exception as e:
+        raise SystemExit(f"The MCP did not start a session: {why_skipped(e)}")
+    print(f"MCP session started; checking {len(todo)} paths", flush=True)
+    matched = []
+    for path, q in todo:
+        try:
+            diff = check_one(base, mcp, services, path, q)
+        except Exception as e:  # one path failing must not stop the rest
+            print(f"skipped {path}: {why_skipped(e)}", flush=True)
+            continue
+        if diff:
+            print(f"differs {path}: {diff}", flush=True)
+        else:
+            print(f"match   {path}", flush=True)
+            matched.append(path)
+    print(f"{len(matched)} of {len(todo)} paths match", flush=True)
     if write:
         with open(PATHS_FILE) as f:
             doc = json.load(f)
@@ -280,7 +385,8 @@ async def check(paths, write):
         with open(PATHS_FILE, "w") as f:
             json.dump(doc, f, indent=2)
             f.write("\n")
-        print(f"wrote {PATHS_FILE}: {len(matched)} paths MCP-first")
+        print(f"wrote {PATHS_FILE}: {len(matched)} paths MCP-first", flush=True)
+    return matched
 
 
 def main():
@@ -294,7 +400,7 @@ def main():
     if a.cmd == "services":
         build_services()
     else:
-        asyncio.run(check(a.paths, a.write))
+        check(a.paths, a.write)
 
 
 if __name__ == "__main__":
