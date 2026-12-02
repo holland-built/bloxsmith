@@ -169,8 +169,8 @@ test('on a phone the jobs are a bar along the bottom, and All pages reaches ever
   await expect(bar.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
   await expect(page.locator('[data-job-rail]')).toBeHidden();
   await page.getByRole('button', { name: 'All pages' }).click();
-  // 22 until Get an address, Provision and the Editor became jobs on Automate (2026-12-01).
-  await expect(page.getByRole('menuitem')).toHaveCount(19);
+  // 20 with Visibility (2026-12-02); 22 until Get an address, Provision and the Editor became jobs on Automate (2026-12-01).
+  await expect(page.getByRole('menuitem')).toHaveCount(20);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
 });
