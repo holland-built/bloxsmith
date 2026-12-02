@@ -3063,7 +3063,7 @@ export function PreviewApply({
       {busy ? busyLabel : previewLabel}
     </button>
   )
-  const applyBits = showApply && (
+  const bitsFor = (label) => showApply && (
     <>
       <button
         type="button"
@@ -3072,16 +3072,22 @@ export function PreviewApply({
         className={PA_BTN}
         style={{ background: destructive ? COLORS.crit : COLORS.accent, color: destructive ? COLORS.onCrit : COLORS.onAccent }}
       >
-        {applyLabel}
+        {label}
       </button>
       {applyDisabled && applyNote && (
         <span className="text-note text-muted">{applyNote}</span>
       )}
     </>
   )
+  const applyBits = bitsFor(applyLabel)
   const whyNote = why && (
     <span id={needsId} className="text-note text-muted">{why}</span>
   )
+  // Children as a function get the Apply button to place inside their own
+  // preview (WritePreview.jsx), as a function of its words, so the preview can
+  // name the count it shows; it is not drawn again under it.
+  const applyInside = typeof children === 'function'
+  const body = applyInside ? children((label) => bitsFor(label ?? applyLabel) || null) : children
   const staleNote = status === 'previewed' && stale && (
     <span className="text-note" style={{ color: COLORS.warn }}>
       inputs changed — preview again
@@ -3112,7 +3118,7 @@ export function PreviewApply({
 
       {/* Dimmed when stale: the body below still shows the OLD payload, and it
           must not read as describing the current inputs. */}
-      <div className={stale ? 'opacity-40' : undefined}>{children}</div>
+      <div className={stale ? 'opacity-40' : undefined}>{body}</div>
     </>
   )
 
@@ -3123,7 +3129,7 @@ export function PreviewApply({
     return (
       <div className="flex flex-col gap-3">
         {outcome}
-        {applyBits && <div className="flex items-center gap-2">{applyBits}</div>}
+        {applyBits && !applyInside && <div className="flex items-center gap-2">{applyBits}</div>}
       </div>
     )
   }
@@ -3132,7 +3138,7 @@ export function PreviewApply({
       <div className="flex items-center gap-2 flex-wrap">
         {previewBtn}
         {whyNote}
-        {applyBits}
+        {!applyInside && applyBits}
         {staleNote}
       </div>
       {outcome}

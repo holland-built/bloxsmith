@@ -530,10 +530,8 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 		if !checked {
 			out["duplicate_check"] = "unavailable"
 		}
-		if truthy(body["create_ptr"], false) {
-			if note := c.ptrNote(zoneID, value); note != "" {
-				out["reverse_note"] = note
-			}
+		if rtype == "A" || rtype == "AAAA" {
+			c.setPTRCheck(out, zoneID, value, truthy(body["create_ptr"], false))
 		}
 		return out, 200
 	}

@@ -13,7 +13,7 @@ test('typing in the header search box while a question is sent stays there', asy
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'Two hosts are offline.', trace: [] }) }),
   );
   await page.goto('/#ai');
-  const chat = page.getByPlaceholder('Ask a question…');
+  const chat = page.getByPlaceholder('Ask a question or describe a job');
   await expect(chat).toBeEnabled();
 
   // Hold the check that runs before every question, so the person can move

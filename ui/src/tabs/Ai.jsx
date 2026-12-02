@@ -1,5 +1,5 @@
 import { questionFromHash } from '../lib/oneBox.js'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
 import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
 import { useChartTheme, Card, CardGrid, TabIntro } from '../components/ui.jsx'
@@ -7,16 +7,58 @@ import { tokenFetch } from '../lib/authFetch.js'
 import { parseInline } from '../lib/markdown.js'
 import { answerBlocks } from '../lib/aiAnswer.js'
 import { failureText } from '../lib/api.js'
-import { PageTitle } from '../components/kit.jsx'
+import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
+import { ASK_JOBS, FORMS } from '../components/jobForms.js'
+import { JOB_TITLES } from '../lib/automateJobs.js'
+import { useReadOnly } from '../lib/writeTarget.js'
+import { usePurpose } from '../lib/purpose.js'
+import { useDemoData } from '../lib/demoData.js'
+import { jobExamples } from '../lib/askJobs.js'
 
-const SUGGESTIONS = [
-  'Which address ranges are nearly full?',
+// The example asks, in two groups (mockup actions.html, C 1): jobs, which open
+// their Automate form in the chat, and questions, which the AI answers.
+const QUESTIONS = [
+  'Which subnets are over 80% full?',
   'Which sites are on known-bad lists?',
   'Any lookalike domains of my brand?',
   'Are any of my DNS zones set up wrong?',
   'Which hosts are offline?',
   'What changed in the last 24 hours?',
 ]
+const EXAMPLE_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-2 mt-3.5'
+
+// A job the AI or an example filled in: the job's own Automate form, so
+// Preview and its button run exactly as on Automate. The words above it are
+// Bloxsmith's, never the model's, so an answer cannot say the job is done.
+function JobReply({ job }) {
+  const ro = useReadOnly()
+  const Form = FORMS[job.job]
+  // Another account is in use (switched in another tab): as on Automate, the
+  // form starts afresh, so its preview and the IDs it was filled with, which
+  // belong to the old account, are gone and its button cannot write there.
+  const [cleared, setCleared] = useState(0)
+  useEffect(() => {
+    const fresh = () => setCleared((n) => n + 1)
+    window.addEventListener('bx:tenant-changed', fresh)
+    return () => window.removeEventListener('bx:tenant-changed', fresh)
+  }, [])
+  return (
+    <div data-chat-job={job.job} className="w-full text-txt text-copy">
+      <p className="mb-2">That is a job, so here is its form, filled in.</p>
+      <div className="bg-card border border-border rounded-surface px-4 py-3.5 min-w-0">
+        <h3 className="text-copy font-semibold mb-1">{JOB_TITLES[job.job]}</h3>
+        <p className="rounded-control px-3 py-2 mb-2.5" style={{ background: 'var(--color-pick-bg)' }}>Filled from your ask. Check it, then press Preview. Nothing changes until you press the button the preview shows.</p>
+        {cleared > 0 && <p role="status" className="text-warn mb-2">The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.</p>}
+        <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />
+        <Suspense fallback={<p role="status" className="text-muted">Loading…</p>}>
+          <Form key={cleared} start={cleared ? {} : job.answers || {}} ro={ro.readOnly} onBuilt={() => {}} />
+        </Suspense>
+      </div>
+    </div>
+  )
+}
+
+const isAskJob = (job) => !!job && typeof job === 'object' && ASK_JOBS.includes(job.job)
 
 // ---------- chat ----------
 
@@ -41,6 +83,7 @@ function Message({ item, onRetry, onAsk }) {
       </div>
     )
   }
+  if (isAskJob(item.job)) return <JobReply job={item.job} />
   // A calm centred column, the way the Claude chat reads: the answer is the one
   // loud thing, its proof sits right under it, and what to ask next comes after
   // a rule.
@@ -488,6 +531,16 @@ function ChatCard({ panelId }) {
           append(account, { role: 'assistant', error: j.answer, question: j.retry === true ? q : undefined })
           return
         }
+        // A job the server checked: its form, filled in. A refused one is
+        // said in the server's words, not the model's.
+        if (j && isAskJob(j.job)) {
+          append(account, { role: 'assistant', job: { job: j.job.job, answers: j.job.answers || {} }, question: q })
+          return
+        }
+        if (j && typeof j.job_refused === 'string') {
+          append(account, { role: 'assistant', error: j.job_refused, question: q })
+          return
+        }
         append(account, {
           role: 'assistant',
           text: j && typeof j.answer === 'string' ? j.answer : 'Query returned an unexpected response.',
@@ -536,6 +589,19 @@ function ChatCard({ panelId }) {
 
   const ask = (sg) => submit(sg)
 
+  // A Do a job example opens its form in the chat, filled from the example's
+  // own values. No AI is asked, so it works with no AI key, and nothing leaves
+  // this machine.
+  const purpose = usePurpose()
+  const demo = useDemoData(purpose === 'demo')
+  const jobs = jobExamples(purpose === 'demo', demo.data)
+  const showJob = async (ex) => {
+    if (running.current) return
+    const account = await check()
+    append(account, { role: 'user', text: ex.ask })
+    append(account, { role: 'assistant', job: { job: ex.job, answers: ex.answers }, question: ex.ask })
+  }
+
   // A question from the header box or an "Ask why" link arrives as #ai?q=…
   // and is asked straight away. The q is then taken off the address, so a
   // reload or Back doesn't ask (and spend tokens) a second time.
@@ -574,8 +640,8 @@ function ChatCard({ panelId }) {
           ref={inRef}
           rows={1}
           className="min-w-0 flex-1 resize-none bg-transparent text-field-txt text-copy py-2 outline-none max-h-40"
-          aria-label="Ask about your network"
-          placeholder="Ask a question…"
+          aria-label="Ask a question or describe a job"
+          placeholder="Ask a question or describe a job"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -604,27 +670,44 @@ function ChatCard({ panelId }) {
     <Card panelId={panelId} title="Ask AI" span={6}>
       {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
       <div className={`mx-auto w-full max-w-[760px] flex flex-col ${items.length ? 'h-[calc(100dvh-212px)] min-h-[420px]' : 'pt-6 pb-3'}`}>
-        <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know about your network?</p>
+        <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know or do?</p>
         {composer}
         {/* Always here, so a screen reader hears it change. */}
         <div role="status" className="text-copy text-muted text-center">
           {busy ? <Working /> : stopped ? <p className="py-1 mt-1">Stopped.</p> : null}
         </div>
+        {egress.loaded && egress.hasKey === false && (
+          <p data-no-ai-key="" className="text-note text-muted mt-2 text-center">
+            Typing your own ask, and the questions under Ask about your network, need an AI key. Add one in Settings, Integrations, AI provider. The Do a job examples work without one.
+          </p>
+        )}
         {accepted(egress) ? null : notice}
-        {items.length === 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-5">
-            {SUGGESTIONS.map((sg, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`text-left text-copy px-3 py-2.5 rounded-control border border-border text-field-txt hover:bg-line-2 ${i >= 4 ? 'hidden sm:block' : ''}`}
-                onClick={() => ask(sg)}
-              >
-                {sg}
-              </button>
-            ))}
-          </div>
-        ) : (
+        {/* The examples stay under the box once a chat starts (mockup C 1); the conversation follows below them. */}
+        <>
+            <div role="group" aria-labelledby="ask-jobs">
+              <p id="ask-jobs" className="mt-4 font-semibold text-txt text-copy">Do a job</p>
+              <div className={EXAMPLE_GRID}>
+                {jobs.map((ex) => (
+                  <button key={ex.ask} type="button" data-job-example={ex.job} onClick={() => showJob(ex)}
+                    className="text-left text-copy px-3 py-2.5 rounded-control border border-line bg-line text-txt hover:bg-line-2">
+                    {ex.ask}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div role="group" aria-labelledby="ask-questions">
+              <p id="ask-questions" className="mt-4 font-semibold text-txt text-copy">Ask about your network</p>
+              <div className={EXAMPLE_GRID}>
+                {QUESTIONS.map((sg) => (
+                  <button key={sg} type="button" onClick={() => ask(sg)}
+                    className="text-left text-copy px-3 py-2.5 rounded-control border border-border text-field-txt hover:bg-line-2">
+                    {sg}
+                  </button>
+                ))}
+              </div>
+            </div>
+        </>
+        {items.length > 0 && (
           <>
             <div className="flex justify-end mt-2">
               <button
@@ -636,7 +719,7 @@ function ChatCard({ panelId }) {
                 New chat
               </button>
             </div>
-            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 overflow-y-auto">
+            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 min-h-0 overflow-y-auto">
               <div className="flex flex-col gap-5 py-2">
                 {items.map((it, i) => <Message key={i} item={it} onRetry={busy ? null : submit} onAsk={busy ? null : submit} />)}
               </div>
@@ -686,9 +769,10 @@ async function readEgress() {
     if (!r.ok) throw new Error(String(r.status))
     const d = await r.json()
     const host = (d && d.llmSendsTo) || ''
-    return { loaded: true, host, key: host || null }
+    // Only a plain false says there is no key; a server that does not say is taken as having one.
+    return { loaded: true, host, key: host || null, hasKey: d?.llmHasKey !== false }
   } catch {
-    return { loaded: true, host: '', key: null }
+    return { loaded: true, host: '', key: null, hasKey: true }
   }
 }
 

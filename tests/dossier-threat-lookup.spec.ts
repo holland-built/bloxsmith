@@ -51,7 +51,7 @@ test('a domain searched while on the AI page opens its result and is never sent 
   await page.route('**/api/query', (r) => { sent += 1; return r.fulfill(json({ answer: 'x' })); });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#ai');
-  await expect(page.getByRole('textbox', { name: 'Ask about your network' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toBeVisible();
   const box = page.locator('header [data-onebox]');
   await box.fill(Q);
   await box.press('Enter');

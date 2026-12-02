@@ -923,3 +923,85 @@ func TestDeskRemove_SameAccountStillRemoves(t *testing.T) {
 		t.Fatalf("remove = %d %+v deletes %v", code, got, f.deletes)
 	}
 }
+
+// Remove deletes exactly what its preview listed to delete (safety review,
+// 2026-12-02): the confirmed run carries the ticked IDs, and an item the
+// preview could not check, or showed as already gone, gets no DELETE.
+func TestDeskRemove_DeletesOnlyThePreviewsTickedItems(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	deskPost(t, d, d.deskRun, "/api/desk/run", `{"job":"ip","input":{"subnet_id":"ipam/subnet/s-1"},"dry":false}`)
+	run := onlyRun(t, d)
+
+	// The preview could not read it (a 500), so nothing is ticked.
+	f.readStatus = 500
+	_, body := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":true}`)
+	row := body["would_remove"].([]any)[0].(map[string]any)
+	if row["exists"] != false || row["gone"] != false {
+		t.Fatalf("preview row = %v, want neither there nor gone", row)
+	}
+	code, _ := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":false,"ids":[]}`)
+	if len(f.deletes) != 0 {
+		t.Fatalf("an item the preview left as it is was deleted: %v", f.deletes)
+	}
+	if got := onlyRun(t, d); code != 502 || got.Objects[0].State != runs.Error || got.Objects[0].Outcome != outcomeNotSent {
+		t.Fatalf("remove = %d %+v, want the item kept and not sent", code, got)
+	}
+
+	// Shown as already gone: no DELETE, and it counts as done.
+	f.readStatus = 0
+	delete(f.exists, "ipam/address/a-1111")
+	deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":false,"ids":[]}`)
+	if got := onlyRun(t, d); len(f.deletes) != 0 || got.Status != runs.Removed || got.Objects[0].State != runs.Gone {
+		t.Fatalf("gone item: deletes %v, run %+v; want no DELETE and removed", f.deletes, got)
+	}
+}
+
+func TestDeskRemove_TickedItemIsDeleted(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	deskPost(t, d, d.deskRun, "/api/desk/run", `{"job":"ip","input":{"subnet_id":"ipam/subnet/s-1"},"dry":false}`)
+	run := onlyRun(t, d)
+	code, _ := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":false,"ids":["ipam/address/a-1111"]}`)
+	if code != 200 || len(f.deletes) != 1 || f.deletes[0] != "ipam/address/a-1111" {
+		t.Fatalf("remove = %d, deletes %v; want the ticked item deleted", code, f.deletes)
+	}
+}
+
+// A demo server torn down on the Demo server page shows "Already gone" in the
+// preview and is not ticked; Remove then counts it gone, so the run finishes.
+func TestDeskRemove_DemoServerTornDownElsewhereCountsAsGone(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	f.exists["ipam/address/a-1"] = true
+	if err := d.demoStore().Save(&demo.Run{Change: "c-20261101-100000", Status: "removed"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ledger().Add(runs.Run{ID: "r-1", Tenant: accountNow(t, d), Status: runs.Built, Created: "2026-11-20T00:00:00Z",
+		Objects: []runs.Object{
+			{ID: "ipam/address/a-1", Kind: "address", Label: "10.7.0.4", State: runs.Created},
+			{ID: "c-20261101-100000", Kind: "demo_server", Label: "demo server", State: runs.Created}}}); err != nil {
+		t.Fatal(err)
+	}
+	code, _ := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"r-1","dry":false,"ids":["ipam/address/a-1"]}`)
+	got := onlyRun(t, d)
+	if code != 200 || got.Status != runs.Removed || got.Objects[1].State != runs.Gone {
+		t.Fatalf("remove = %d %+v, want removed with the demo server gone", code, got)
+	}
+}
+
+// An item whose earlier delete got no clear answer, and that the preview
+// could not check, keeps its "may or may not have been removed" warning.
+func TestDeskRemove_UncheckedItemKeepsAnUnknownOutcome(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	f.exists["ipam/address/a-1"] = true
+	if err := d.ledger().Add(runs.Run{ID: "r-1", Tenant: accountNow(t, d), Status: runs.RemoveFailed, Created: "2026-11-20T00:00:00Z",
+		Objects: []runs.Object{{ID: "ipam/address/a-1", Kind: "address", Label: "10.7.0.4", State: runs.Error,
+			Outcome: outcomeUnknown, Error: rest.OutcomeUnknown}}}); err != nil {
+		t.Fatal(err)
+	}
+	f.readStatus = 500
+	code, res := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"r-1","dry":false,"ids":[]}`)
+	got := onlyRun(t, d)
+	if code != 502 || got.Objects[0].Outcome != outcomeUnknown || got.Objects[0].Error != rest.OutcomeUnknown ||
+		!strings.Contains(anyStr(res["error"]), "may or may not have been removed") || len(f.deletes) != 0 {
+		t.Fatalf("remove = %d %v, run %+v, deletes %v; want the unknown outcome kept and nothing sent", code, res, got, f.deletes)
+	}
+}

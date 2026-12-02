@@ -80,12 +80,13 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   const job = await fillNetwork(page);
   await expect((await madeList(page)).getByText('Nothing made on this page is still in this account.')).toBeVisible();
   await job.getByRole('button', { name: 'Preview' }).click();
-  const preview = job.locator('[data-desk-preview]');
-  await expect(preview).toContainText('Nothing has been made yet.');
-  await expect(preview).toContainText('This will make 10.9.4.0/26 (64 addresses) in 10.9.0.0/16 (65,536 addresses), lab-block.');
+  const preview = job.locator('[data-write-preview]');
+  await expect(preview).toContainText('Preview. Nothing has been changed yet.');
+  await expect(preview).toContainText('Make network 10.9.4.0/26');
+  await expect(preview).toContainText('64 addresses, in 10.9.0.0/16 (65,536 addresses), lab-block.');
   expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
 
-  await job.getByRole('button', { name: 'Build it' }).click();
+  await job.getByRole('button', { name: 'Make this change' }).click();
   await expect(job.getByText('Done. 10.9.4.0/26 is made. Remove it any time from Made with Bloxsmith.')).toBeVisible();
   expect(posted[1]).toMatchObject({ job: 'network', dry: false });
 
@@ -100,9 +101,9 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
 
   await row.getByRole('button', { name: 'Remove' }).click();
   const plan = row.locator('[data-remove-plan]');
-  await expect(plan).toContainText('This will delete:');
-  await expect(plan).toContainText('10.9.4.0/26');
-  await plan.getByRole('button', { name: 'Delete these' }).click();
+  await expect(plan).toContainText('Preview. Nothing has been changed yet.');
+  await expect(plan).toContainText('Delete 10.9.4.0/26');
+  await plan.getByRole('button', { name: 'Make this change' }).click();
   await expect(row).toContainText('Removed');
   await expect(row.getByRole('button', { name: 'Remove' })).toHaveCount(0);
 });
@@ -112,9 +113,9 @@ test('changing an answer after Preview takes the Build button away', async ({ pa
   await page.route('**/api/desk/run', (route) => json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } }));
   const job = await fillNetwork(page);
   await job.getByRole('button', { name: 'Preview' }).click();
-  await expect(job.getByRole('button', { name: 'Build it' })).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Make this change' })).toBeVisible();
   await job.getByPlaceholder('e.g. demo-lab').fill('changed');
-  await expect(job.getByRole('button', { name: 'Build it' })).toHaveCount(0);
+  await expect(job.getByRole('button', { name: 'Make this change' })).toHaveCount(0);
 });
 
 test('a slow Preview that answers after an answer changed is ignored', async ({ page }) => {
@@ -130,8 +131,8 @@ test('a slow Preview that answers after an answer changed is ignored', async ({ 
   await job.getByPlaceholder('e.g. demo-lab').fill('changed while waiting');
   release();
   await expect(job.getByRole('button', { name: 'Preview' })).toBeEnabled();
-  await expect(job.locator('[data-desk-preview]')).toHaveCount(0);
-  await expect(job.getByRole('button', { name: 'Build it' })).toHaveCount(0);
+  await expect(job.locator('[data-write-preview]')).toHaveCount(0);
+  await expect(job.getByRole('button', { name: 'Make this change' })).toHaveCount(0);
 });
 
 test('a run that could not be fully removed says so and offers Remove again', async ({ page }) => {
@@ -223,7 +224,7 @@ test('make a new network: pick a block and say how many devices need an address'
   await devices.fill('50');
   await expect(job.locator('[data-size-words]')).toHaveText('64 addresses, 62 usable by devices');
   await job.getByRole('button', { name: 'Preview' }).click();
-  await expect(job.locator('[data-desk-preview]')).toContainText('This will make 10.9.4.0/26 (64 addresses) in 10.9.0.0/16 (65,536 addresses), lab-block.');
+  await expect(job.locator('[data-write-preview]')).toContainText('Make network 10.9.4.0/2664 addresses, in 10.9.0.0/16 (65,536 addresses), lab-block.');
   expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
 });
 
@@ -254,7 +255,7 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   await devices.fill('1');
   await expect(job.locator('[data-size-words]')).toHaveText('8 addresses, 6 usable by devices');
   await job.getByRole('button', { name: 'Preview' }).click();
-  await expect(job.locator('[data-desk-preview]')).toContainText('This will make 10.9.4.32/29 (8 addresses)');
+  await expect(job.locator('[data-write-preview]')).toContainText('Make network 10.9.4.32/298 addresses');
   await expect(job.locator('[data-held]')).toHaveCount(0);
   expect(posted[0].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 29, name: '' });
 
@@ -280,13 +281,42 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   await devices.fill('1');
   await expect(job.getByText('AWS does not allow a network smaller than /28')).toBeVisible();
   await job.getByRole('button', { name: 'Preview' }).click();
-  const held = job.locator('[data-held]');
-  await expect(held).toContainText('AWS keeps 3 addresses in every network, so Build holds them back:');
-  await expect(held).toContainText('10.9.4.33 (router)');
-  await expect(held).toContainText('10.9.4.34 (DNS)');
-  await expect(held).toContainText('10.9.4.35 (future use)');
-  await expect(held).toContainText('That leaves 11 for devices.');
+  const line = job.locator('[data-write-line="held"]');
+  await expect(line).toContainText('Hold back 3 addresses for AWS');
+  await expect(line).toContainText('10.9.4.33 (router), 10.9.4.34 (DNS), 10.9.4.35 (future use)');
+  await expect(job.locator('[data-held]')).toHaveText('AWS keeps these in every network. That leaves 11 for devices.');
+  await expect(job.getByRole('button', { name: 'Make these 2 changes' })).toBeVisible();
   expect(posted[1].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 28, name: '', cloud: 'aws' });
+});
+
+// Remove sends the preview's ticked list, so an item it could not check, or
+// showed as already gone, is not deleted (safety review, 2026-12-02).
+test('Remove deletes only what its preview ticked', async ({ page }) => {
+  const objs = [
+    { id: 'ipam/address/a1', kind: 'address', label: 'address 10.9.4.5', state: 'created' },
+    { id: 'dns/record/r1', kind: 'dns_record', label: 'DNS name one', state: 'created' },
+    { id: 'ipam/address/a2', kind: 'address', label: 'address 10.9.4.6', state: 'created' },
+  ];
+  const net = { ...RUN, job: 'ip', title: 'Three things', objects: objs };
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [net] }));
+  await page.route('**/api/desk/remove', (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    posts.push(b);
+    if (b.dry === false) return json(route, { ok: true, run: { ...net, status: 'removed' } });
+    return json(route, { dry_run: true, run: net, would_remove: [
+      { id: 'ipam/address/a1', label: 'address 10.9.4.5', exists: true, status: 200 },
+      { id: 'dns/record/r1', label: 'DNS name one', exists: false, gone: false, status: 500 },
+      { id: 'ipam/address/a2', label: 'address 10.9.4.6', exists: false, gone: true, status: 404 } ] });
+  });
+  await page.goto('/#made');
+  const row = page.locator(`[data-run="${RUN.id}"]`);
+  await row.getByRole('button', { name: 'Remove' }).click();
+  const plan = row.locator('[data-remove-plan]');
+  await expect(plan.locator('[data-write-line="dns/record/r1"]')).toContainText('Could not check it, so it is left as it is.');
+  await plan.getByRole('button', { name: 'Make this change' }).click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]).toEqual({ run: RUN.id, dry: false, ids: ['ipam/address/a1'] });
 });
 
 test('Remove says when a network will be kept because it holds other things', async ({ page }) => {
@@ -329,11 +359,16 @@ test('set up a branch office: preview lists what the template will make', async 
   await expect(job.getByRole('textbox', { name: 'Site name' })).toHaveValue('acme-boston');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('button', { name: 'Preview' }).click();
-  const preview = job.locator('[data-desk-preview]');
-  await expect(preview).toContainText('Network 10.9.0.0/25, acme-bench');
-  await expect(preview).toContainText('1 DHCP range');
-  await expect(preview).toContainText('DNS zone acme.lab.example.com');
-  await expect(preview).toContainText('1 host: acme-jump01.acme.lab.example.com');
+  const preview = job.locator('[data-write-preview]');
+  await expect(preview.locator('[data-write-line] label > span > span:first-child')).toHaveText([
+    'Make network 10.9.0.0/25 named acme-bench',
+    'Make network 10.9.0.128/27 named acme-mgmt',
+    'Add DHCP range 10.9.0.20 to 10.9.0.120',
+    'Make DNS zone acme.lab.example.com',
+    'Add host acme-jump01.acme.lab.example.com',
+  ]);
+  await expect(preview.getByRole('button', { name: 'Make these 5 changes' })).toBeVisible();
+  await expect(preview).not.toContainText('{');
   expect(posted[0]).toEqual({ job: 'branch', dry: true, input: { template: 'amer/lab/site-amer-lab.yaml', site: 'acme-boston', space: 'ipam/ip_space/a', space_name: 'Amsterdam Lab' } });
 });
 
@@ -353,9 +388,11 @@ test('get a demo ready: preview lists sample names and says when the server cann
   await job.getByRole('textbox', { name: 'Customer or call name' }).fill('acme-bank');
   await job.getByRole('radio', { name: 'Europe' }).check();
   await job.getByRole('button', { name: 'Preview' }).click();
-  const preview = job.locator('[data-desk-preview]');
-  await expect(preview).toContainText('www.acme.lab.example.com A 10.9.0.10');
-  await expect(preview).toContainText('The demo server cannot start yet: Set up the demo server first');
+  const preview = job.locator('[data-write-preview]');
+  await expect(preview).toContainText('Add DNS name www.acme.lab.example.com pointing to 10.9.0.10');
+  await expect(preview.locator('[data-write-line="sample-ptr"] [data-line-off]')).toContainText('cannot make reverse records for its sample names yet');
+  await expect(preview.getByRole('checkbox', { name: /^Add the reverse records \(PTR\)/ })).toBeDisabled();
+  await expect(preview.locator('[data-write-line="server"]')).toContainText('It cannot start yet: Set up the demo server first');
   expect(posted[0]).toEqual({ job: 'demo', dry: true, input: { space: 'ipam/ip_space/a', space_name: 'Amsterdam Lab', customer: 'acme-bank', region: 'emea', include_server: true } });
 });
 

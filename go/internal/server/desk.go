@@ -491,6 +491,15 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 
+	// ids, when sent, is the preview's ticked list (RunRow.jsx RemovePlan):
+	// only those are deleted, so the run does what the preview showed.
+	var only map[string]bool
+	if list, ok := b["ids"].([]any); ok {
+		only = map[string]bool{}
+		for _, v := range list {
+			only[anyStr(v)] = true
+		}
+	}
 	failed := 0
 	for _, kind := range removeOrder {
 		for i := range objs {
@@ -500,6 +509,14 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 			}
 			earlier := o.Outcome
 			o.Outcome = ""
+			// The preview's ticked list decides what is deleted: an item it
+			// showed as already gone, kept, or not checkable gets no DELETE.
+			if only != nil && !only[o.ID] {
+				if d.leftAsIs(cli, o, earlier) {
+					failed++
+				}
+				continue
+			}
 			if o.Kind == "demo_server" {
 				if why := d.removeDemoServer(r, o.ID); why != "" {
 					o.State, o.Error = runs.Error, why
@@ -574,6 +591,32 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		code = 502
 	}
 	d.json(w, r, code, map[string]any{"ok": failed == 0, "run": run, "error": run.Error})
+}
+
+// leftAsIs records an item the preview did not tick: gone when that is proved
+// now (Infoblox answers 404, or the demo server's record says it was removed),
+// otherwise kept with nothing sent. An item whose earlier delete got no clear
+// answer keeps that, because this pass still does not know. It reports whether
+// the item is still left, so the run can be removed again later.
+func (d *Deps) leftAsIs(cli *edit.Client, o *runs.Object, earlier string) (left bool) {
+	gone := false
+	if o.Kind == "demo_server" {
+		dr, err := d.demoStore().Load(o.ID)
+		gone = err == nil && dr.Status == "removed"
+	} else if p, err := edit.ObjectPath(removeKinds[o.Kind], o.ID); err == nil {
+		_, st, _ := cli.Rest.GetEx(p, nil)
+		gone = st == 404
+	}
+	if gone {
+		o.State, o.Error = runs.Gone, ""
+		return false
+	}
+	o.State, o.Outcome = runs.Error, outcomeNotSent
+	o.Error = "Left as it is, because the preview did not list it to delete. Remove again to check it."
+	if earlier == outcomeUnknown {
+		o.Error, o.Outcome = rest.OutcomeUnknown, outcomeUnknown
+	}
+	return true
 }
 
 // What a failed Remove knows about one object (runs.Object.Outcome).

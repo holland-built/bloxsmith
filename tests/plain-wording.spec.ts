@@ -195,7 +195,7 @@ async function allocate(page: Page, reply: Reply) {
   await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
   await panel.getByRole('button', { name: 'Preview' }).click();
   await expect(panel.getByText('10.0.42.7').first()).toBeVisible();
-  await panel.getByRole('button', { name: /^(Allocate|Reserve|Get)/ }).last().click();
+  await panel.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).last().click();
   return panel;
 }
 
@@ -239,7 +239,7 @@ async function automateBuild(page: Page, reply: Reply) {
   // address's form since 2026-12-01).
   const job = await fillNetwork(page);
   await job.getByRole('button', { name: 'Preview' }).click();
-  await job.getByRole('button', { name: 'Build it' }).click();
+  await job.getByRole('button', { name: 'Make this change' }).click();
   return job;
 }
 
@@ -304,7 +304,7 @@ test('an empty 403 on a record update says nothing was changed', async ({ page }
   await row.getByRole('button', { name: 'Edit' }).click();
   await row.locator('input').first().fill('10.0.0.2');
   await row.getByRole('button', { name: 'Preview' }).click();
-  await row.getByRole('button', { name: 'Update' }).click();
+  await row.getByRole('button', { name: 'Make this change' }).click();
   await expect(card).toContainText("You don't have permission to do this. Nothing was changed.");
 });
 

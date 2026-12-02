@@ -259,9 +259,9 @@ test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ 
   expect(color).toBe(crit);
 });
 
-test('D6: Get an address says Allocate appears after Preview', async ({ page }) => {
+test('D6: Get an address says its button appears after Preview', async ({ page }) => {
   await page.goto('/#selfservice');
-  await expect(page.locator('[data-automate-job="ip"]').getByText(/Nothing is taken until you press Allocate, which appears after Preview\./)).toBeVisible();
+  await expect(page.locator('[data-automate-job="ip"]').getByText(/Nothing is taken until you press the button that appears after Preview\./)).toBeVisible();
 });
 
 // ---------- Leftovers (second round) ----------
