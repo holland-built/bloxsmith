@@ -57,7 +57,7 @@ async function world(page: Page, w: World = {}) {
     calls.writes.push(r.request().url());
     const body = r.request().postDataJSON();
     if (w.holdPreview) await w.holdPreview;
-    return json(r, { ok: true, dry_run: body.dry !== false, would_allocate: [{ address: '10.250.1.5' }] });
+    return json(r, { ok: true, dry_run: body.dry !== false, would_allocate: 1, addresses: [{ address: '10.250.1.5' }] });
   });
   await page.route('**/api/demo-data', (r) => {
     if (r.request().method() === 'GET') { calls.get++; return json(r, w.demo ?? DEMO, w.demoStatus ?? 200); }
@@ -180,7 +180,7 @@ test('check 3: Demos and practice offers Set up demo data, previewed first, and 
   await row.getByRole('button', { name: 'Set up demo data' }).click();
   await expect(row.getByText('DNS zone sholland.bloxsmith-demo.test')).toBeVisible();
   expect(calls.posts).toEqual([{ url: '/api/demo-data', body: { dry: true } }]);
-  await row.getByRole('button', { name: 'Make it' }).click();
+  await row.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect(row).toHaveAttribute('data-demo-state', 'ready');
   // The real Set up sends the code its preview gave, so the server can refuse
   // it if the account changed in between.
@@ -268,12 +268,12 @@ test('check 6: an example after typing replaces what it fills, and the earlier p
   await choose(page, job.getByRole('combobox', { name: 'IP space' }), REAL_SPACE.name);
   await job.getByLabel('Name (optional)').fill('typed-by-hand');
   await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).first()).toBeVisible();
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await expect(job.getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
 });
 
 test('check 8: missing or half-made demo data says so and offers Set up demo data instead of examples', async ({ page }) => {
@@ -342,10 +342,10 @@ test('review 2: an account switch without a reload clears a filled example and i
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
   await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).first()).toBeVisible();
   await switchAccount(page, status);
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
-  await expect(shownJob(page).getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  await expect(shownJob(page).getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
 });
 
 test('review 2b: an account switch while a preview is still on its way leaves nothing to run', async ({ page }) => {
@@ -362,7 +362,7 @@ test('review 2b: an account switch while a preview is still on its way leaves no
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
   release();
   await page.waitForTimeout(500);
-  await expect(shownJob(page).getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  await expect(shownJob(page).getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
   expect(calls.writes.length).toBe(1);
 });
 
@@ -405,9 +405,9 @@ test('check 9c: Remove demo data previews, then deletes with the confirm code it
   await page.goto('/#overview');
   const pane = await openPurposeSettings(page);
   await pane.getByRole('button', { name: 'Remove demo data' }).click();
-  await expect(pane.getByText('IP space bloxsmith-demo-sholland', { exact: true })).toBeVisible();
+  await expect(pane.getByText('Delete IP space bloxsmith-demo-sholland', { exact: true })).toBeVisible();
   expect(calls.posts).toEqual([{ url: '/api/demo-data/remove', body: { dry: true } }]);
-  await pane.getByRole('button', { name: 'Delete demo data' }).click();
+  await pane.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect(pane.locator('[data-demo-data]')).toHaveAttribute('data-demo-state', 'none');
   expect(calls.posts.at(-1)).toEqual({ url: '/api/demo-data/remove', body: { dry: false, confirm: REMOVE_CODE } });
 });
@@ -433,7 +433,7 @@ test('check 10b: a write lock or wrong account refusal is shown as the server sa
   const pane = await openPurposeSettings(page);
   await pane.getByRole('button', { name: 'Set up demo data' }).click();
   await expect(pane.getByRole('alert')).toContainText('Writes are locked on this Bloxsmith.');
-  await expect(pane.getByRole('button', { name: 'Make it' })).toHaveCount(0);
+  await expect(pane.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
   expect(calls.posts).toEqual([{ url: '/api/demo-data', body: { dry: true } }]);
 });
 

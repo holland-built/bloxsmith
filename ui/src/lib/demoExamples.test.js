@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addressIn, demoState, EXAMPLE_JOBS, examplesFor } from './demoExamples.js'
+import { addressIn, demoState, EXAMPLE_JOBS, examplesFor, ZONE_JOBS } from './demoExamples.js'
 
 const DEMO = {
   ok: true, who: 'sholland', name: 'bloxsmith-demo-sholland', ready: true, partial: false,
@@ -60,6 +60,18 @@ test('every value an example fills in is inside the demo data', () => {
       if (job === 'edit') assert.ok(a.space || a.view || a.id, where)
     }
   }
+})
+
+// Owner, 2026-12-02: a demo should show more than one write, so an example
+// that names a device also gives it a DNS name in the demo zone.
+test('Get an IP address examples that name one device also give it a DNS name in the demo zone', () => {
+  const ex = Object.fromEntries(examplesFor('ip', DEMO).map((e) => [e.name, e.answers]))
+  assert.equal(ex['printer-02'].dns_zone, DEMO.zone.id)
+  assert.equal(ex['voip-desk-7'].dns_zone, DEMO.zone.id)
+  // Three addresses at once take no DNS name (one name per address).
+  assert.equal('dns_zone' in ex['lab-cam-01 and two more'], false)
+  // Its zone must be in the zone list the form picks from.
+  assert.ok(ZONE_JOBS.includes('ip'))
 })
 
 test('examples name what they act on by ID only, never by a name another view could share', () => {

@@ -20,6 +20,8 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import MadeRecent from '../components/MadeRecent.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
+import WritePreview from '../components/WritePreview.jsx'
+import { changesLabel, tickedCount } from '../lib/writeLines.js'
 
 // The six actions a policy takes for a list, in the order people reach for
 // them, each with what it means for someone visiting one of the sites.
@@ -108,49 +110,70 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
 }
 
 // The preview, as sentences and the policy's rule order after the change.
-function PlanView({ plan, threatProps }) {
-  const { list, policy, sample } = plan
-  const added = list.will_add
-  const what = list.new
-    ? `This will make a new list, ${list.name}, with ${plural(added, 'site')}`
-    : added
-      ? `This will add ${plural(added, 'site')} to ${list.name}`
-      : `Every site is already in ${list.name}, so the list stays as it is`
-  const never = plan.never_add_left_out
-    ? ` ${plural(plan.never_add_left_out, 'site')} on the never-add list ${plan.never_add_left_out === 1 ? 'is' : 'are'} left out.`
-    : ''
-  const kept = list.already_there ? ` (${plural(list.already_there, 'site')} already there ${list.already_there === 1 ? 'is left as it is' : 'are left as they are'})` : ''
+// The writes an Add to policy run makes (go/internal/sitelists): the list
+// (made, or added to) and the policy's new rule, one line each in the preview
+// look (WritePreview.jsx, mockup A 1).
+function planLines(plan) {
+  const { list, policy } = plan
+  const lines = []
+  const tech = []
+  if (list.new) {
+    lines.push({ key: 'list', fixed: true, title: `Make the list ${list.name} with ${plural(list.will_add, 'site')}` })
+    tech.push(`Create the custom list ${list.name} with ${plural(list.will_add, 'site')}`)
+  } else if (list.will_add) {
+    lines.push({ key: 'list', fixed: true, title: `Add ${plural(list.will_add, 'site')} to ${list.name}`,
+      sub: list.already_there ? `${plural(list.already_there, 'site')} already there ${list.already_there === 1 ? 'is left as it is' : 'are left as they are'}.` : undefined })
+    tech.push(`Add ${plural(list.will_add, 'site')} to the custom list ${list.name}`)
+  }
   const after = policy.after || []
   const newAt = policy.adds_rule ? after.findIndex((r) => r.data === list.name) : -1
-  const rule = policy.adds_rule
-    ? ` ${policy.name} will use it as ${actionLabel(after[newAt]?.action)}, rule ${newAt + 1} of ${after.length}.`
-    : ` ${policy.name} already uses it (rule ${policy.existing_rule}), so the policy does not change.`
+  if (policy.adds_rule) {
+    lines.push({ key: 'rule', fixed: true, title: `Add a rule to ${policy.name}: ${actionLabel(after[newAt]?.action)} for ${list.name}`,
+      sub: `Rule ${newAt + 1} of ${after.length}.` })
+    tech.push(`Update the security policy ${policy.name} with the new rule at position ${newAt + 1}`)
+  }
+  return { lines, tech, newAt }
+}
+
+function PlanView({ plan, threatProps, apply }) {
+  const { list, policy, sample } = plan
+  const { lines, tech, newAt } = planLines(plan)
+  const after = policy.after || []
+  const never = plan.never_add_left_out
+    ? `${plural(plan.never_add_left_out, 'site')} on the never-add list ${plan.never_add_left_out === 1 ? 'is' : 'are'} left out.`
+    : ''
+  if (!lines.length) {
+    return <p role="status" className="text-copy">Every site is already in {list.name}, and {policy.name} already uses it (rule {policy.existing_rule}), so nothing changes.</p>
+  }
   return (
-    <div className="flex flex-col gap-3 text-copy">
-      <p>{what}{kept}.{rule}{never}</p>
-      <ThreatView threats={plan.threats} {...threatProps} />
-      {list.also_used_by?.length > 0 && (
-        <p role="note" className="rounded-control px-3 py-2" style={{ background: 'var(--pill-warn-bg)', color: 'var(--pill-warn-fg)' }}>
-          {list.name} is also used by {list.also_used_by.join(', ')}. The new sites take effect there too.
-        </p>
-      )}
-      <div>
-        <h3 className="text-copy font-semibold mb-1">{policy.name}: rules, checked from the top</h3>
-        <ol className="flex flex-col gap-0.5 list-decimal pl-6">
-          {after.map((r, i) => (
-            <li key={i} style={i === newAt ? { color: 'var(--color-txt)', fontWeight: 600 } : { color: 'var(--color-muted)' }}>
-              {ruleWords(r)}{i === newAt && ' (new)'}
-            </li>
-          ))}
-        </ol>
+    <WritePreview lines={lines} tech={tech} apply={apply}>
+      <div className="mb-3 flex flex-col gap-3 text-copy">
+        {!policy.adds_rule && <p>{policy.name} already uses {list.name} (rule {policy.existing_rule}), so the policy does not change.</p>}
+        {never && <p className="text-note text-muted">{never}</p>}
+        <ThreatView threats={plan.threats} {...threatProps} />
+        {list.also_used_by?.length > 0 && (
+          <p role="note" className="rounded-control px-3 py-2" style={{ background: 'var(--pill-warn-bg)', color: 'var(--pill-warn-fg)' }}>
+            {list.name} is also used by {list.also_used_by.join(', ')}. The new sites take effect there too.
+          </p>
+        )}
+        <div>
+          <h3 className="text-copy font-semibold mb-1">{policy.name}: rules, checked from the top</h3>
+          <ol className="flex flex-col gap-0.5 list-decimal pl-6">
+            {after.map((r, i) => (
+              <li key={i} style={i === newAt ? { color: 'var(--color-txt)', fontWeight: 600 } : { color: 'var(--color-muted)' }}>
+                {ruleWords(r)}{i === newAt && ' (new)'}
+              </li>
+            ))}
+          </ol>
+        </div>
+        {sample?.length > 0 && (
+          <details>
+            <summary className="cursor-pointer">The first {plural(sample.length, 'site')} to be added</summary>
+            <p className="mt-1 text-note text-muted break-words">{sample.join(', ')}</p>
+          </details>
+        )}
       </div>
-      {sample?.length > 0 && (
-        <details>
-          <summary className="cursor-pointer">The first {plural(sample.length, 'site')} to be added</summary>
-          <p className="mt-1 text-note text-muted break-words">{sample.join(', ')}</p>
-        </details>
-      )}
-    </div>
+    </WritePreview>
   )
 }
 
@@ -206,6 +229,24 @@ function ListSites({ listId, ro }) {
 // Overview shows the same proposals under Security.
 const USE_WORDS = { inforank: 'the most popular sites', network: "your network's busiest sites", both: 'sites on both lists', either: 'sites on either list' }
 
+// An approved proposal's writes (go/internal/sitelists): sites added to the
+// list, and sites dropped from it, one line each (mockup A 1).
+function proposalLines(name, reply, pr) {
+  const add = reply?.add?.to_add?.length ?? pr.add.length
+  const drop = Array.isArray(reply?.drop) ? reply.drop.length : pr.drop.length
+  const lines = []
+  const tech = []
+  if (add) {
+    lines.push({ key: 'add', fixed: true, title: `Add ${plural(add, 'site')} to ${name}` })
+    tech.push(`Add ${plural(add, 'site')} to the custom list ${name}`)
+  }
+  if (drop) {
+    lines.push({ key: 'drop', fixed: true, title: `Drop ${plural(drop, 'site')} from ${name}`, sub: 'Added by an earlier proposal and no longer in the top.' })
+    tech.push(`Remove ${plural(drop, 'site')} from the custom list ${name}`)
+  }
+  return { lines, tech }
+}
+
 function Proposal({ p }) {
   const flow = useWriteFlow('/api/lists/proposal/apply')
   const pr = p.proposal
@@ -225,10 +266,13 @@ function Proposal({ p }) {
         </p>
       )}
       {!pr.error && (
-        <PreviewApply status={flow.status} stale={flow.stale} error={flow.error} message={flow.message}
+        <PreviewApply status={flow.status} stale={flow.stale} error={flow.error}
+          message={flow.status === 'previewed' ? null : flow.message}
           onPreview={() => flow.runPreview(body(), 'Approve')}
           onApply={() => flow.runApply(body(), (j) => `Done. ${p.list_name}: ${plural(j.add?.to_add?.length ?? 0, 'site')} added, ${plural(j.drop?.length ?? 0, 'site')} dropped.${j.warning ? ` But ${j.warning}.` : ''}`)}
-          applyLabel="Approve" />
+          applyLabel="Approve">
+          {(apply) => flow.status === 'previewed' && <WritePreview {...proposalLines(p.list_name, flow.previewReply, pr)} back={false} apply={apply} />}
+        </PreviewApply>
       )}
     </li>
   )
@@ -507,9 +551,10 @@ export default function SiteLists() {
     ],
     onPreview: () => flow.runPreview(body(), 'Add to policy'),
     onApply: () => flow.runApply(body(), doneMsg),
-    applyLabel: 'Add to policy',
+    applyLabel: flow.status === 'previewed' && flow.previewReply ? changesLabel(tickedCount(planLines(flow.previewReply).lines)) : 'Add to policy',
     error: flow.error,
-    message: flow.message,
+    // The preview says itself that nothing has changed yet.
+    message: flow.status === 'previewed' ? null : flow.message,
   }
 
   return (
@@ -646,9 +691,9 @@ export default function SiteLists() {
         <section aria-labelledby="sl-result-h" data-result-of="lists">
           <ColumnHeading id="sl-result-h">Preview</ColumnHeading>
           <PreviewApply {...applyProps} part="outcome">
-            {flow.previewReply && flow.status === 'previewed'
-              ? <PlanView plan={flow.previewReply} threatProps={threatProps} />
-              : !flow.message && <p className="text-copy text-muted">Pick the sites, the list and the policy, then press Preview. Nothing changes in Infoblox until you press Add to policy.</p>}
+            {(apply) => (flow.previewReply && flow.status === 'previewed'
+              ? <PlanView plan={flow.previewReply} threatProps={threatProps} apply={apply} />
+              : !flow.message && <p className="text-copy text-muted">Pick the sites, the list and the policy, then press Preview. Nothing changes in Infoblox until you press the button that appears after Preview.</p>)}
           </PreviewApply>
         </section>
       } />

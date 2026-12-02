@@ -122,7 +122,7 @@ test('a second Update sends only what changed after the first', async ({ page })
   await page.getByRole('button', { name: 'web7' }).click();
   await page.getByRole('textbox', { name: 'Comment' }).fill('rack 3');
   await page.getByRole('button', { name: 'Preview' }).click();
-  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await page.getByRole('button', { name: 'Make this change' }).click();
   await expect(page.getByText('Host updated.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('web8');
   await page.getByRole('button', { name: 'Preview' }).click();

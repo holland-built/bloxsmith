@@ -2,6 +2,8 @@
 // Bloxsmith, and the demo servers made on the Demo server page.
 import { useId, useState } from 'react'
 import { COLORS } from './ui.jsx'
+import WritePreview from './WritePreview.jsx'
+import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import { failureText } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { formatWhen } from '../lib/dates.js'
@@ -117,35 +119,41 @@ function useRemoval(body, onChanged) {
   return { plan, setPlan, busy, error, call }
 }
 
-// What a removal would delete, with its own Delete and a Cancel.
+// What a removal would delete, in the one preview look (WritePreview.jsx,
+// mockup A 1): a line per item, its own red Delete counting them, and Cancel.
+// An item that is already gone, or will be kept, is shown greyed and unticked.
 function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
-  return (
-    <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
-      {plan.length === 0
-        ? <p className="text-note">Nothing from this change is left to remove.</p>
-        : <>
-            <p className="text-note text-txt">{`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`} This will delete:</p>
-            <ul className="text-note list-disc pl-5">
-              {plan.map((o) => (
-                <li key={o.id}>
-                  {o.label}{o.exists ? '' : o.gone ? ' (already gone)' : ' (could not check it)'}
-                  {(o.parts ?? []).length > 0 && <span className="block text-muted">{o.parts.join('; ')}</span>}
-                  {o.blocked && <span className="block" style={{ color: COLORS.warn }}>Will be kept: {o.blocked}</span>}
-                </li>
-              ))}
-            </ul>
-          </>}
-      <div className="flex gap-2">
-        {plan.length > 0 && (
-          <button type="button" disabled={busy || off} onClick={onYes}
-            className="text-note font-medium px-3 py-1 rounded-control"
-            style={{ background: COLORS.crit, color: COLORS.onCrit }}>
-            {busy ? 'Removing…' : 'Delete these'}
-          </button>
-        )}
-        <button type="button" onClick={onCancel}
-          className="text-note px-3 py-1 rounded-control border border-border text-txt">Cancel</button>
+  if (plan.length === 0) {
+    return (
+      <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
+        <p className="text-note">Nothing from this change is left to remove.</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={onCancel} className="text-note px-3 py-1 rounded-control bg-line text-txt">Cancel</button>
+        </div>
       </div>
+    )
+  }
+  const lines = plan.map((o) => ({
+    key: o.id,
+    title: `Delete ${o.label}`,
+    sub: (o.parts ?? []).join('; ') || undefined,
+    ...(o.blocked ? { off: `Will be kept: ${o.blocked}` }
+      : o.exists ? { fixed: true }
+      : { off: o.gone ? 'Already gone.' : 'Could not check it, so it is left as it is.' }),
+  }))
+  const n = tickedCount(lines)
+  return (
+    <div data-remove-plan="">
+      <WritePreview lines={lines} back={{ label: 'Cancel', onClick: onCancel }}
+        checked={`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`}
+        tech={plan.filter((o) => o.exists && !o.blocked).map((o) => `Delete ${o.label} (${o.id})`)}
+        apply={n > 0 && (
+          <button type="button" disabled={busy || off} onClick={onYes}
+            className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40"
+            style={{ background: COLORS.crit, color: COLORS.onCrit }}>
+            {busy ? 'Removing…' : changesLabel(n)}
+          </button>
+        )} />
     </div>
   )
 }

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ColumnHeading, DevicesInput, FormColumns } from '../components/kit.jsx'
 import { PrefixInput } from '../components/PrefixInput.jsx'
-import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, PreviewApply, PreviewBox } from '../components/ui.jsx'
+import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { withSize } from '../lib/sizes.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
-import CheckedAgainst from '../components/CheckedAgainst.jsx'
+import WritePreview from '../components/WritePreview.jsx'
+import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
 import { useNetworkPrefill } from '../lib/prefill.js'
 import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
@@ -431,6 +432,8 @@ export default function Editor({ start: params = {} }) {
   // shown), the preview is cleared, so Apply needs a fresh one. A hand edit
   // already marks it stale.
   const previewedKey = useRef('')
+  // What the last preview sent, for its lines and its technical list.
+  const previewSent = useRef({})
   const writeKey = spec ? JSON.stringify([type, editId.trim(), buildBody()]) : ''
   useEffect(() => {
     if (status !== 'previewed' || stale || writeKey === previewedKey.current) return
@@ -463,7 +466,7 @@ export default function Editor({ start: params = {} }) {
     setMissingKey(null)
     const body = buildBody()
     const sent = fields
-    if (dry) previewedKey.current = JSON.stringify([type, editId.trim(), body])
+    if (dry) { previewedKey.current = JSON.stringify([type, editId.trim(), body]); previewSent.current = { ...body } }
     body.dry = dry
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
@@ -484,7 +487,8 @@ export default function Editor({ start: params = {} }) {
         setPreview(j)
         setStale(editedWhileBusy.current)
         setStatus('previewed')
-        setResult({ ok: true, msg: `Preview only — nothing has been ${isUpdate ? 'changed' : 'created'}. Review it, then ${isUpdate ? 'Update' : 'Create'}.` })
+        // The preview says itself that nothing has changed yet.
+        setResult(null)
       } else {
         setPreview(null)
         setStale(false)
@@ -560,7 +564,12 @@ export default function Editor({ start: params = {} }) {
       })
   }
 
-  const previewBody = preview ? (preview.would_create || preview.would_update || preview) : null
+  // The preview's lines (WritePreview.jsx, lib/writeLines.js).
+  const plan = editorLines({
+    type, noun: spec ? nounOf(spec.label) : '', isUpdate, res: status === 'previewed' ? preview : null, body: previewSent.current,
+    labels: Object.fromEntries((spec?.fields ?? []).map((f) => [f.kind === 'block_addr' ? 'address' : f.key, f.label])),
+    itemName: String(loaded?.fqdn || loaded?.name || (loaded?.address ? `${loaded.address}${loaded.cidr ? `/${loaded.cidr}` : ''}` : '') || (loaded?.start ? `${loaded.start} to ${loaded.end}` : '') || '').replace(/\.$/, ''),
+  })
 
   return (
     <div>
@@ -683,7 +692,7 @@ export default function Editor({ start: params = {} }) {
             needs={previewNeeds}
             onPreview={() => send(true)}
             onApply={() => send(false)}
-            applyLabel={isUpdate ? 'Update' : 'Create'}
+            applyLabel={changesLabel(tickedCount(plan.lines))}
             error={result && !result.ok ? result.msg : null}
             message={result && result.ok ? result.msg : null}
           />
@@ -719,13 +728,15 @@ export default function Editor({ start: params = {} }) {
             needs={previewNeeds}
             onPreview={() => send(true)}
             onApply={() => send(false)}
-            applyLabel={isUpdate ? 'Update' : 'Create'}
+            applyLabel={changesLabel(tickedCount(plan.lines))}
             error={result && !result.ok ? result.msg : null}
             message={result && result.ok ? result.msg : null}
           >
-            {previewBody
-              ? <><PreviewBox data={previewBody} note={`preview — nothing has been ${isUpdate ? 'changed' : 'created'} yet`} /><CheckedAgainst res={preview} /></>
-              : !result && <p className="text-copy text-muted">Press Preview to see what would be sent. Nothing changes in Infoblox until you press {isUpdate ? 'Update' : 'Create'}.</p>}
+            {(apply) => (status === 'previewed' && preview
+              ? (plan.lines.length
+                ? <WritePreview lines={plan.lines} tech={plan.tech} checkedRes={preview} about={plan.about} apply={apply} />
+                : <p role="status" className="text-copy text-txt">No address block matches, so nothing would change.</p>)
+              : !result && <p className="text-copy text-muted">Press Preview to see what would be sent. Nothing changes in Infoblox until you press the button that appears after Preview.</p>)}
           </PreviewApply>
         </section>
       } /> : <Empty>unknown type</Empty>}

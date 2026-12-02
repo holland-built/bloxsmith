@@ -66,7 +66,7 @@ test('Allocate says which address it reserved', async ({ page }) => {
   await card.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Lab' });
   await card.getByRole('combobox', { name: 'Subnet' }).selectOption('sub1');
   await card.getByRole('button', { name: 'Preview' }).click();
-  await card.getByRole('button', { name: 'Allocate', exact: true }).click();
+  await card.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect(card.getByText('Done. 10.1.2.37 is yours.')).toBeVisible();
 });
 

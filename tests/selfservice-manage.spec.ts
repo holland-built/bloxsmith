@@ -159,7 +159,7 @@ test.describe('ManageRecordsPanel', () => {
     expect(new URL(patchUrls[0]).pathname).toBe('/api/dns/records');
     expect(patchBodies[0].expected).toEqual({ value: '192.0.2.10', ttl: 300, comment: 'web' });
 
-    await row.getByRole('button', { name: 'Update' }).click();
+    await row.getByRole('button', { name: 'Make this change' }).click();
 
     await expect.poll(() => patchBodies.length).toBe(2);
     expect(patchBodies[1].dry).toBe(false);
@@ -173,7 +173,7 @@ test.describe('ManageRecordsPanel', () => {
     // tick), and the confirmation now lives at panel level so it survives
     // that unmount instead of dying with the row.
     await expect(row.getByRole('button', { name: 'Edit' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Update' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Make this change' })).toHaveCount(0);
     await expect(page.getByText('DNS record updated.')).toBeVisible();
   });
 
@@ -205,8 +205,8 @@ test.describe('ManageRecordsPanel', () => {
     await row.getByRole('button', { name: 'Edit' }).click();
     await row.locator('input').first().fill('203.0.113.5');
     await row.getByRole('button', { name: 'Preview' }).click();
-    await expect(row.getByRole('button', { name: 'Update' })).toBeVisible();
-    await row.getByRole('button', { name: 'Update' }).click();
+    await expect(row.getByRole('button', { name: 'Make this change' })).toBeVisible();
+    await row.getByRole('button', { name: 'Make this change' }).click();
 
     await expect(page.getByText(conflictMsg)).toBeVisible();
     // Nothing was committed: the row's displayed value is still the original.

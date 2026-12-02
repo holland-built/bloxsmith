@@ -253,7 +253,7 @@ test('a ready demo server counts as one of the newest three, with its removal pr
   await demo.getByRole('button', { name: 'Delete Demo server 10.99.0.5' }).click();
   await expect(demo.locator('[data-remove-plan]')).toContainText('VM 211 (nios-demo) with its disk and seed');
   expect(posts).toEqual([{ demo_change: 'c-1', dry: true }]);
-  await demo.getByRole('button', { name: 'Delete these' }).click();
+  await demo.getByRole('button', { name: 'Make this change' }).click();
   await expect.poll(() => posts.at(-1)).toEqual({ demo_change: 'c-1', dry: false });
   // Removed, it leaves the list and the next item takes its place.
   await expect(items.first()).toContainText('DNS name: one');

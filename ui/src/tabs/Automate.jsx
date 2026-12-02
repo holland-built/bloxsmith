@@ -6,14 +6,14 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { failureText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { DevicesInput } from '../components/kit.jsx'
-import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
+import { FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 // Shown only under a preview.
-const CheckedAgainst = lazy(() => import('../components/CheckedAgainst.jsx'))
+const LazyDeskPreview = lazy(() => import('../components/DeskPreview.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
-import { sizeWords, usableCount, withSize } from '../lib/sizes.js'
+import { sizeWords, withSize } from '../lib/sizes.js'
 import { findRange, findSpace } from '../lib/prefill.js'
 
 const REGIONS = [
@@ -154,31 +154,8 @@ function SpacePicker({ value, onChange, want }) {
 
 const showPlaybook = (status) => status === 'previewed' || status === 'applied'
 
-// The box a preview sits in, the same for every job.
-function PreviewBox({ children }) {
-  return (
-    <div data-desk-preview="" className="rounded-control border border-border bg-field px-3 py-2 text-copy">
-      <p className="font-medium" style={{ color: COLORS.ok }}>Ready to build. Nothing has been made yet.</p>
-      {children}
-    </div>
-  )
-}
-
-// What a site preview will make, in one short list.
-function SitePlan({ res }) {
-  const subnets = res?.subnets ?? []
-  const ranges = res?.dhcp_ranges ?? []
-  const hosts = res?.hosts ?? []
-  const zone = (res?.dns_zone_fqdn || '').replace(/\.$/, '')
-  return (
-    <ul className="list-disc pl-5">
-      {subnets.map((n, i) => <li key={`s${i}`}>Network <strong>{n.address}</strong>{n.name ? `, ${n.name}` : ''}</li>)}
-      {ranges.length > 0 && <li>{ranges.length} DHCP range{ranges.length === 1 ? '' : 's'}</li>}
-      {zone && <li>DNS zone <strong>{zone}</strong>{res?.dns_zone_created === false ? ' (already there, kept as it is)' : ''}</li>}
-      {hosts.length > 0 && <li>{hosts.length} host{hosts.length === 1 ? '' : 's'}: {hosts.map((h) => h.fqdn || h.hostname).filter(Boolean).join(', ')}</li>}
-    </ul>
-  )
-}
+// A job's preview (DeskPreview.jsx, mockup A 1), fetched once shown.
+const DeskPreview = (props) => <Suspense><LazyDeskPreview {...props} /></Suspense>
 
 export function BranchJob({ onBuilt, ro, start = {}, more }) {
   const tplApi = useApi('/api/templates')
@@ -234,12 +211,8 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
         error={flow.error}
         message={flow.message}
       >
-        {flow.status === 'previewed' && (
-          <PreviewBox>
-            <p>This will make, for <strong>{site}</strong>{space.name ? ` in ${space.name}` : ''}:</p>
-            <SitePlan res={flow.preview} />
-            <Suspense><CheckedAgainst res={flow.preview} /></Suspense>
-          </PreviewBox>
+        {(apply) => flow.status === 'previewed' && (
+          <DeskPreview kind="site" res={flow.preview} where={space.name ? `IP space ${space.name}` : ''} apply={apply} />
         )}
       </PreviewApply>
       <FetchError error={tplApi.error} stale={templates.length > 0} what="site templates" />
@@ -297,18 +270,10 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
         error={flow.error}
         message={flow.message}
       >
-        {flow.status === 'previewed' && (
-          <PreviewBox>
-            <p>This will make, for <strong>{customer}</strong>{space.name ? ` in ${space.name}` : ''}:</p>
-            <SitePlan res={p} />
-            {(p?.sample_names ?? []).length > 0 && (
-              <p>And these sample names: {(p.sample_names).map((n) => n.label).join('; ')}.</p>
-            )}
-            {server && p?.server && (p.server.ready
-              ? <p>Then a demo DNS server that joins the Infoblox Portal.</p>
-              : <p style={{ color: COLORS.warn }}>The demo server cannot start yet: {p.server.why} Turn it off above, or fix that on the <a className="underline" href="#demo">Demo server</a> page.</p>)}
-            <Suspense><CheckedAgainst res={p} /></Suspense>
-          </PreviewBox>
+        {(apply) => flow.status === 'previewed' && (
+          <DeskPreview kind="site" res={p} args={{ server }} where={space.name ? `IP space ${space.name}` : ''} apply={apply}>
+            {p?.sample_note && <p className="mb-3 text-note text-warn">{p.sample_note}</p>}
+          </DeskPreview>
         )}
       </PreviewApply>
     </div>
@@ -354,8 +319,6 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
   const input = () => ({ space, block_id: blockId, cidr: Number(cidr), name: name.trim(), ...(cloud ? { cloud } : {}) })
   const { reset } = flow
   const pickSpace = useCallback((v, _name, pre) => { if (pre) filled.current.space = v; setSpace(v); setBlockId(''); reset() }, [reset, filled])
-  const would = flow.preview?.would_create
-  const held = would?.held ?? []
   const pickCloud = (v) => {
     setCloud(v)
     const max = CLOUDS.find((c) => c.value === v).maxPrefix
@@ -412,24 +375,9 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
         error={flow.error}
         message={flow.message}
       >
-        {flow.status === 'previewed' && (
-          <PreviewBox>
-            {would?.address && would.address_preview == null
-              ? <p>This will make <strong>{would.address}/{cidr}</strong> ({sizeWords(cidr)}){block ? ` in ${blockLabel(block)}` : ''}{name.trim() ? `, named ${name.trim()}` : ''}.</p>
-              : would?.address_preview === 'none-available'
-                ? <p>This block has no free network of that size. Pick a smaller size or another block.</p>
-                : <p>Infoblox could not say which network it would make{would?.reason ? ` (${would.reason})` : ''}. Try Preview again.</p>}
-            {held.length > 0 && (
-              <div data-held="">
-                <p>{cloudDef.name} keeps {held.length} addresses in every network, so Build holds them back:</p>
-                <ul className="list-disc pl-5">
-                  {held.map((h) => <li key={h.address}>{h.address} ({h.label.replace(/^Kept by [^:]+: /, '')})</li>)}
-                </ul>
-                <p>That leaves {usableCount(cidr) - held.length} for devices.</p>
-              </div>
-            )}
-            <Suspense><CheckedAgainst res={flow.preview} /></Suspense>
-          </PreviewBox>
+        {(apply) => flow.status === 'previewed' && (
+          <DeskPreview kind="network" res={flow.preview} apply={apply}
+            args={{ cidr, name: name.trim(), blockText: block ? blockLabel(block) : '', size: sizeWords(cidr), cloudName: cloudDef.name }} />
         )}
       </PreviewApply>
       {showPlaybook(flow.status) && <Suspense><CopyRecipe job="network" input={input()} /></Suspense>}
