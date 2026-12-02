@@ -67,6 +67,9 @@ async function world(page: Page, w: World = {}) {
 
 const picked = (box: import('@playwright/test').Locator) =>
   box.evaluate((el: any) => (el.tagName === 'SELECT' ? el.selectedOptions[0]?.text ?? '' : el.value));
+// The button a write preview shows (components/WritePreview.jsx): it counts the ticked changes.
+const runButton = (scope: import('@playwright/test').Locator) =>
+  scope.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).first();
 const chatJob = (page: Page) => page.getByRole('log').locator('[data-chat-job]');
 
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); });
@@ -148,19 +151,29 @@ test('Preview in the chat sends the same request and shows the same preview as o
   await job.getByRole('button', { name: 'Preview' }).first().click();
   const inChat = job.locator('[data-result-of="allocate"]');
   await expect(inChat).toContainText('10.250.1.5');
-  await expect(inChat.locator('[data-terraform]')).toBeVisible();
-  const chatText = (await inChat.innerText()).trim();
+  await expect(runButton(inChat)).toBeVisible();
+  // The copy recipes load on their own; wait until the preview stops changing.
+  const settled = async (l: import('@playwright/test').Locator) => {
+    let was = '';
+    await expect.poll(async () => { const now = (await l.innerText()).trim(); const same = now === was; was = now; return same; },
+      { intervals: [400] }).toBe(true);
+    return was;
+  };
+  const chatText = await settled(inChat);
   expect(calls.allocate).toHaveLength(1);
 
-  await page.goto(`/#automate?job=ip&space=${encodeURIComponent(DEMO_SPACE.id)}&subnet=${encodeURIComponent(DEMO.subnet.id)}&name=voip-desk-7`);
+  // The same example on Automate, picked from its own examples list.
+  await page.goto('/#automate?job=ip');
   const onAutomate = page.locator('[data-automate-job="ip"]');
+  await onAutomate.locator('[data-demo-examples] summary').click();
+  await onAutomate.getByRole('button', { name: /voip-desk-7/ }).click();
   await expect.poll(() => picked(onAutomate.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
   await onAutomate.getByRole('button', { name: 'Preview' }).first().click();
   await expect(onAutomate.locator('[data-result-of="allocate"]')).toContainText('10.250.1.5');
-  await expect(onAutomate.locator('[data-terraform]')).toBeVisible();
+  await expect(runButton(onAutomate)).toBeVisible();
   expect(calls.allocate).toHaveLength(2);
   expect(calls.allocate[0]).toEqual(calls.allocate[1]);
-  expect((await onAutomate.locator('[data-result-of="allocate"]').innerText()).trim()).toBe(chatText);
+  expect(await settled(onAutomate.locator('[data-result-of="allocate"]'))).toBe(chatText);
 });
 
 test('when the account changes, a form in the chat drops its preview and filled values, as on Automate, and says so', async ({ page }) => {
@@ -170,10 +183,10 @@ test('when the account changes, a form in the chat drops its preview and filled 
   const job = chatJob(page);
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await expect(runButton(job)).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(job.getByText('The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.')).toBeVisible();
-  await expect(job.getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  await expect(runButton(job)).toHaveCount(0);
   await expect(job.getByLabel('Name (optional)')).toHaveValue('');
   expect(await picked(job.getByRole('combobox', { name: 'IP space' }))).not.toBe(DEMO_SPACE.name);
   expect(calls.allocate.every((b) => b.dry !== false)).toBe(true);
@@ -186,9 +199,9 @@ test('nothing is written until the person presses the job button', async ({ page
   const job = chatJob(page);
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await expect(runButton(job)).toBeVisible();
   expect(calls.allocate.every((b) => b.dry !== false)).toBe(true);
-  await job.getByRole('button', { name: 'Allocate' }).first().click();
+  await runButton(job).click();
   await expect.poll(() => calls.allocate.some((b) => b.dry === false)).toBe(true);
 });
 
@@ -200,14 +213,16 @@ test('on a read-only account the chat says so and its job button is as on Automa
   await expect(job.locator('[data-read-only-note]')).toBeVisible();
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
-  const inChat = await job.getByRole('button', { name: 'Allocate' }).first().isEnabled();
+  await expect(runButton(job)).toBeVisible();
+  const inChat = await runButton(job).isEnabled();
 
   await page.goto(`/#automate?job=ip&space=${encodeURIComponent(DEMO_SPACE.id)}&subnet=${encodeURIComponent(DEMO.subnet.id)}&name=voip-desk-7`);
   const onAutomate = page.locator('[data-automate-job="ip"]');
   await expect(page.locator('[data-read-only-note]')).toBeVisible();
   await expect.poll(() => picked(onAutomate.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
   await onAutomate.getByRole('button', { name: 'Preview' }).first().click();
-  expect(await onAutomate.getByRole('button', { name: 'Allocate' }).first().isEnabled()).toBe(inChat);
+  await expect(runButton(onAutomate)).toBeVisible();
+  expect(await runButton(onAutomate).isEnabled()).toBe(inChat);
 });
 
 test('a typed job the AI filled opens its form; nothing is written by the answer itself', async ({ page }) => {
