@@ -317,3 +317,48 @@ test('10: on a short window the lowest group\'s list stays on screen', async ({ 
   expect(box.y + box.height).toBeLessThanOrEqual(480);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+test('4f: with focus inside the list, the pointer leaving does not close it', async ({ page }) => {
+  await page.goto('/#overview');
+  await group(page, 'Risk').hover();
+  await expect(panels(page)).toHaveCount(1);
+  const audit = panels(page).getByRole('link', { name: 'Audit' });
+  // Reach Audit by keyboard.
+  await audit.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(audit).toBeFocused();
+  await page.mouse.move(900, 500);
+  await page.waitForTimeout(400);
+  await expect(panels(page)).toHaveCount(1);
+  await expect(audit).toBeFocused();
+  // Focus leaving the list closes it.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(panels(page).locator('.frame-panel-title')).not.toHaveText('Risk');
+});
+
+test('4g: Escape before the hover delay is up stops the list from opening', async ({ page }) => {
+  await page.goto('/#overview');
+  await group(page, 'Risk').hover();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await expect(panels(page)).toHaveCount(0);
+});
+
+// The rail is never unmounted in the app; opening the full menu is the one
+// change that takes the small list away, so a pending open must not outlive it.
+test('4h: switching menus while an open is pending leaves nothing running', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/#overview');
+  await group(page, 'Risk').hover();
+  await caret(page).evaluate((el: HTMLElement) => el.click());
+  await page.waitForTimeout(400);
+  await caret(page).evaluate((el: HTMLElement) => el.click());
+  await expect(caret(page)).toHaveAttribute('aria-expanded', 'false');
+  await page.mouse.move(900, 500);
+  await page.waitForTimeout(400);
+  await expect(panels(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

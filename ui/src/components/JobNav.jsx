@@ -109,7 +109,25 @@ export function JobRail({ tab, groups, tabs, logo }) {
     clearTimeout(hoverTimer.current)
     hoverTimer.current = setTimeout(fn, ms)
   }
-  useEffect(() => () => clearTimeout(hoverTimer.current), [])
+  // Escape also stops a list that is still waiting to open, and nothing is left
+  // running when the bar goes away.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') clearTimeout(hoverTimer.current)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      clearTimeout(hoverTimer.current)
+    }
+  }, [])
+  // Keyboard focus inside the icon or its list keeps the list open whatever the
+  // pointer does; focus leaving closes it instead (the group's onBlur). Focus
+  // left behind by a click does not count, or the list would never close.
+  const holdsFocus = (id) => {
+    const a = document.activeElement
+    return !!a?.matches(':focus-visible') && !!railRef.current?.querySelector(`[data-nav-group="${id}"]`)?.contains(a)
+  }
   // How the last press began, so a tap can show the list instead of moving.
   const pressedBy = useRef('mouse')
   // The panel is fixed to the screen so the bar's scrolling cannot clip it. It
@@ -138,6 +156,7 @@ export function JobRail({ tab, groups, tabs, logo }) {
   }, [panel])
   const toggleFull = () => {
     const next = !full
+    clearTimeout(hoverTimer.current)
     setFull(next)
     setPanel(null)
     try {
@@ -200,7 +219,13 @@ export function JobRail({ tab, groups, tabs, logo }) {
                 }}
                 onPointerLeave={(e) => {
                   if (full || e.pointerType !== 'mouse') return
-                  later(() => setPanel((p) => (p === g.id ? null : p)), 200)
+                  if (holdsFocus(g.id)) {
+                    clearTimeout(hoverTimer.current)
+                    return
+                  }
+                  later(() => {
+                    if (!holdsFocus(g.id)) setPanel((p) => (p === g.id ? null : p))
+                  }, 200)
                 }}
               >
                 <button
