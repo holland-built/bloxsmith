@@ -923,3 +923,45 @@ func TestDeskRemove_SameAccountStillRemoves(t *testing.T) {
 		t.Fatalf("remove = %d %+v deletes %v", code, got, f.deletes)
 	}
 }
+
+// Remove deletes exactly what its preview listed to delete (safety review,
+// 2026-12-02): the confirmed run carries the ticked IDs, and an item the
+// preview could not check, or showed as already gone, gets no DELETE.
+func TestDeskRemove_DeletesOnlyThePreviewsTickedItems(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	deskPost(t, d, d.deskRun, "/api/desk/run", `{"job":"ip","input":{"subnet_id":"ipam/subnet/s-1"},"dry":false}`)
+	run := onlyRun(t, d)
+
+	// The preview could not read it (a 500), so nothing is ticked.
+	f.readStatus = 500
+	_, body := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":true}`)
+	row := body["would_remove"].([]any)[0].(map[string]any)
+	if row["exists"] != false || row["gone"] != false {
+		t.Fatalf("preview row = %v, want neither there nor gone", row)
+	}
+	code, _ := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":false,"ids":[]}`)
+	if len(f.deletes) != 0 {
+		t.Fatalf("an item the preview left as it is was deleted: %v", f.deletes)
+	}
+	if got := onlyRun(t, d); code != 502 || got.Objects[0].State != runs.Error || got.Objects[0].Outcome != outcomeNotSent {
+		t.Fatalf("remove = %d %+v, want the item kept and not sent", code, got)
+	}
+
+	// Shown as already gone: no DELETE, and it counts as done.
+	f.readStatus = 0
+	delete(f.exists, "ipam/address/a-1111")
+	deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":false,"ids":[]}`)
+	if got := onlyRun(t, d); len(f.deletes) != 0 || got.Status != runs.Removed || got.Objects[0].State != runs.Gone {
+		t.Fatalf("gone item: deletes %v, run %+v; want no DELETE and removed", f.deletes, got)
+	}
+}
+
+func TestDeskRemove_TickedItemIsDeleted(t *testing.T) {
+	d, f, _ := newDeskDeps(t)
+	deskPost(t, d, d.deskRun, "/api/desk/run", `{"job":"ip","input":{"subnet_id":"ipam/subnet/s-1"},"dry":false}`)
+	run := onlyRun(t, d)
+	code, _ := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"`+run.ID+`","dry":false,"ids":["ipam/address/a-1111"]}`)
+	if code != 200 || len(f.deletes) != 1 || f.deletes[0] != "ipam/address/a-1111" {
+		t.Fatalf("remove = %d, deletes %v; want the ticked item deleted", code, f.deletes)
+	}
+}

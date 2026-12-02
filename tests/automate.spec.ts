@@ -289,6 +289,36 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   expect(posted[1].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 28, name: '', cloud: 'aws' });
 });
 
+// Remove sends the preview's ticked list, so an item it could not check, or
+// showed as already gone, is not deleted (safety review, 2026-12-02).
+test('Remove deletes only what its preview ticked', async ({ page }) => {
+  const objs = [
+    { id: 'ipam/address/a1', kind: 'address', label: 'address 10.9.4.5', state: 'created' },
+    { id: 'dns/record/r1', kind: 'dns_record', label: 'DNS name one', state: 'created' },
+    { id: 'ipam/address/a2', kind: 'address', label: 'address 10.9.4.6', state: 'created' },
+  ];
+  const net = { ...RUN, job: 'ip', title: 'Three things', objects: objs };
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [net] }));
+  await page.route('**/api/desk/remove', (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    posts.push(b);
+    if (b.dry === false) return json(route, { ok: true, run: { ...net, status: 'removed' } });
+    return json(route, { dry_run: true, run: net, would_remove: [
+      { id: 'ipam/address/a1', label: 'address 10.9.4.5', exists: true, status: 200 },
+      { id: 'dns/record/r1', label: 'DNS name one', exists: false, gone: false, status: 500 },
+      { id: 'ipam/address/a2', label: 'address 10.9.4.6', exists: false, gone: true, status: 404 } ] });
+  });
+  await page.goto('/#made');
+  const row = page.locator(`[data-run="${RUN.id}"]`);
+  await row.getByRole('button', { name: 'Remove' }).click();
+  const plan = row.locator('[data-remove-plan]');
+  await expect(plan.locator('[data-write-line="dns/record/r1"]')).toContainText('Could not check it, so it is left as it is.');
+  await plan.getByRole('button', { name: 'Make this change' }).click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]).toEqual({ run: RUN.id, dry: false, ids: ['ipam/address/a1'] });
+});
+
 test('Remove says when a network will be kept because it holds other things', async ({ page }) => {
   const net = { ...RUN, job: 'network', title: 'Network demo', objects: [{ id: 'ipam/subnet/s9', kind: 'subnet', label: '10.9.4.0/26', state: 'created' }] };
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [net] }));

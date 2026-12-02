@@ -412,6 +412,25 @@ test('check 9c: Remove demo data previews, then deletes with the confirm code it
   expect(calls.posts.at(-1)).toEqual({ url: '/api/demo-data/remove', body: { dry: false, confirm: REMOVE_CODE } });
 });
 
+// With every line kept there is nothing to do, so there is no button to press
+// (safety review, 2026-12-02).
+test('check 9d: Remove demo data with everything kept offers no button and says nothing changes', async ({ page }) => {
+  const calls = await world(page, { purpose: 'demo' });
+  await page.route('**/api/demo-data/remove', (r) => {
+    calls.posts.push({ url: '/api/demo-data/remove', body: r.request().postDataJSON() });
+    return json(r, { ok: true, dry_run: true, confirm: REMOVE_CODE, would_remove: [
+      { id: DEMO_SPACE.id, kind: 'ip_space', label: 'bloxsmith-demo-sholland', exists: true, blocked: 'the demo server still uses it' }] });
+  });
+  await page.goto('/#overview');
+  const pane = await openPurposeSettings(page);
+  await pane.getByRole('button', { name: 'Remove demo data' }).click();
+  await expect(pane.getByText('Kept: the demo server still uses it')).toBeVisible();
+  await expect(pane.getByText('Nothing to change: everything here is kept.')).toBeVisible();
+  await expect(pane.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
+  await expect(pane.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  expect(calls.posts.filter((c) => c.body.dry === false)).toEqual([]);
+});
+
 test('check 10: read-only, a refused write and an unknown person each show the real reason and change nothing', async ({ page }) => {
   // Read-only account: the buttons are off and say why.
   const calls = await world(page, { purpose: 'demo', demo: NONE, writable: false });

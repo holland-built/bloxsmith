@@ -100,10 +100,12 @@ function useRemoval(body, onChanged) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
-  async function call(dry) {
+  // ids is the preview's ticked list: the server deletes only those, so an
+  // item the preview could not check or showed as gone is left alone.
+  async function call(dry, ids) {
     setBusy(true)
     setError(null)
-    const r = await authFetch('/api/desk/remove', { method: 'POST', body: JSON.stringify({ ...body, dry }) })
+    const r = await authFetch('/api/desk/remove', { method: 'POST', body: JSON.stringify({ ...body, dry, ...(ids ? { ids } : {}) }) })
     setBusy(false)
     const j = r.data || {}
     if (dry) {
@@ -148,7 +150,7 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
         checked={`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`}
         tech={plan.filter((o) => o.exists && !o.blocked).map((o) => `Delete ${o.label} (${o.id})`)}
         apply={n > 0 && (
-          <button type="button" disabled={busy || off} onClick={onYes}
+          <button type="button" disabled={busy || off} onClick={() => onYes(plan.filter((o) => o.exists && !o.blocked).map((o) => o.id))}
             className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40"
             style={{ background: COLORS.crit, color: COLORS.onCrit }}>
             {busy ? 'Removing…' : changesLabel(n)}
@@ -169,6 +171,7 @@ export function DemoDelete({ id, what, created, ro, onChanged }) {
           {busy ? 'Checking…' : 'Delete'}
         </button>
       )}
+      {/* One demo server is one item, and the server checks it again before it goes. */}
       {plan && <RemovePlan plan={plan} created={created} busy={busy} off={ro} onYes={() => call(false)} onCancel={() => setPlan(null)} />}
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
     </div>
@@ -219,7 +222,7 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
             ))}
         </ul>
       )}
-      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={() => call(false)} onCancel={() => setPlan(null)} />}
+      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
       {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
     </li>
   )
