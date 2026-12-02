@@ -143,11 +143,15 @@ test('Test MCP in Settings asks the MCP again and says how it went', async ({ pa
   let asked = 0;
   await page.route('**/api/mcp/test', (route) => {
     asked += 1;
-    return json(route, { ok: true, message: 'The Infoblox MCP answered. Bloxsmith reads through it first.' });
+    return json(route, { ok: true, message: 'The Infoblox MCP answered. Bloxsmith reads through it first.',
+      access: 'Read and write (MCP Server Admin group)' });
   });
   await page.goto('/#overview');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Test MCP' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'The Infoblox MCP answered.' })).toBeVisible();
+  const result = page.getByRole('status').filter({ hasText: 'The Infoblox MCP answered.' });
+  await expect(result).toBeVisible();
+  // It also says whether this key can only read through the MCP, or read and write.
+  await expect(result).toContainText('Read and write (MCP Server Admin group)');
   expect(asked).toBe(1);
 });

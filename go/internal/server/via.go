@@ -3,10 +3,13 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
 
+	"bloxsmith/internal/mcp"
+	"bloxsmith/internal/rest"
 	"bloxsmith/internal/via"
 )
 
@@ -26,24 +29,84 @@ import (
 // would go now, for the line beside each write button before it is pressed.
 // mcp true goes to the Infoblox MCP first; otherwise why says why the API
 // makes it (mcp/write.go remembers a refused approval for an hour).
+//
+// A remembered refusal reads the key's groups once, so a key in the MCP Server
+// Admin group is not told it may lack MCP Server Write.
 func (d *Deps) mcpWriteStatus(w http.ResponseWriter, r *http.Request) {
 	ds := d.dash(r)
-	_, key := d.restFor(r).PinResolved()
+	pin, key := d.restFor(r).PinResolved()
 	why := via.NoService
 	if ds != nil && ds.McpFor != nil && key != "" {
-		why = ds.McpFor(key).WriteSkip()
+		c := ds.McpFor(key)
+		why = c.WriteSkip()
+		if _, known := c.HasWrite(); why == via.WriteDenied && !known {
+			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+			if _, ok := readMCPAccess(ctx, pin, c); ok {
+				why = c.WriteSkip()
+			}
+			cancel()
+		}
 	}
 	d.json(w, r, 200, map[string]any{"mcp": why == "", "why": why})
+}
+
+// The Infoblox groups that grant the MCP (Infoblox ticket PTCI-4674): MCP
+// Server Write, which includes read, and MCP Server Read. Custom roles can
+// grant them too, and this list cannot see those.
+const (
+	mcpAdminGroup = "ib-mcp-server-admin"
+	mcpUserGroup  = "ib-mcp-server-user"
+)
+
+// readMCPAccess reads the key's Infoblox groups (GET /v2/current_user/groups,
+// a read only, straight to the API) and says in plain words whether the key
+// can read and write through the MCP, or only read. ok false means the groups
+// could not be read, and the line says why. What it finds is remembered on c
+// for the write refusal's wording.
+func readMCPAccess(ctx context.Context, pin *rest.Client, c *mcp.Client) (line string, ok bool) {
+	body, st, err := pin.WithRouter(nil).WithTrace(nil).GetExCtx(ctx, "/v2/current_user/groups", nil)
+	m, _ := body.(map[string]any)
+	list, isList := m["results"].([]any)
+	if err != nil || st != http.StatusOK || !isList {
+		why := "Infoblox's answer could not be read"
+		switch {
+		case st != 0 && st != http.StatusOK:
+			why = fmt.Sprintf("Infoblox answered HTTP %d", st)
+		case err != nil:
+			why = err.Error()
+		}
+		return "Couldn't check whether this key can read or write through the MCP: " + why, false
+	}
+	admin, user := false, false
+	for _, g := range list {
+		gm, _ := g.(map[string]any)
+		switch name, _ := gm["name"].(string); name {
+		case mcpAdminGroup:
+			admin = true
+		case mcpUserGroup:
+			user = true
+		}
+	}
+	c.NoteHasWrite(admin)
+	switch {
+	case admin:
+		return "Read and write (MCP Server Admin group)", true
+	case user:
+		return "Read only (MCP Server User group)", true
+	}
+	return "Can't tell: no MCP group found; access may come from a custom role", true
 }
 
 // mcpTest is GET /api/mcp/test, Settings' Test MCP button. It forgets what was
 // remembered about the MCP for this request's key (a refusal, timeouts, the
 // rate window), asks the MCP once with app_ping, which reads and writes
 // nothing, and says how that went in plain words. Its own answer is remembered
-// again, so a fresh 403 still spares the next page the wait.
+// again, so a fresh 403 still spares the next page the wait. "access" says
+// whether the key can read and write through the MCP or only read, from its
+// Infoblox groups (readMCPAccess).
 func (d *Deps) mcpTest(w http.ResponseWriter, r *http.Request) {
 	ds := d.dash(r)
-	_, key := d.restFor(r).PinResolved()
+	pin, key := d.restFor(r).PinResolved()
 	if ds == nil || key == "" {
 		d.json(w, r, 200, map[string]any{"ok": false, "message": "No Infoblox API key is set, so there is nothing to test."})
 		return
@@ -64,11 +127,16 @@ func (d *Deps) mcpTest(w http.ResponseWriter, r *http.Request) {
 		_, err = c.CallTool(ctx, "infoblox-portal_app_ping", map[string]any{})
 	}
 	why := c.Note(err)
+	// Its own time, so a slow ping does not leave the group read none.
+	gctx, gcancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer gcancel()
+	access, _ := readMCPAccess(gctx, pin, c)
 	if why == "" {
-		d.json(w, r, 200, map[string]any{"ok": true, "message": "The Infoblox MCP answered. Bloxsmith reads through it first."})
+		d.json(w, r, 200, map[string]any{"ok": true, "access": access,
+			"message": "The Infoblox MCP answered. Bloxsmith reads through it first."})
 		return
 	}
-	d.json(w, r, 200, map[string]any{"ok": false, "why": why,
+	d.json(w, r, 200, map[string]any{"ok": false, "why": why, "access": access,
 		"message": "Bloxsmith will use the Infoblox API and say so on each panel: " + why + "."})
 }
 

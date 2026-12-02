@@ -45,6 +45,9 @@ const (
 	// also need the MCP Server Write permission, so the screen names both.
 	// Remembered for an hour per account (mcp/write.go).
 	WriteDenied = "Infoblox refused MCP writes for this key"
+	// The same refusal for a key in the MCP Server Admin group, which has MCP
+	// Server Write, so the screen names only the other cause.
+	WriteDeniedHasWrite = "Infoblox refused MCP writes for this key, although it has MCP Server Write"
 	// The MCP could not prepare the change (it answered with an error), so
 	// nothing was written.
 	WriteFailed = "the MCP couldn't prepare this change"
@@ -166,7 +169,7 @@ const maxParts = 64
 
 // rank orders the reasons: what the person can act on first (permission),
 // then what went wrong just now, then what the MCP cannot do yet.
-var rank = map[string]int{Denied: 0, WriteDenied: 0, BadKey: 1, Quiet: 2, Busy: 3}
+var rank = map[string]int{Denied: 0, WriteDenied: 0, WriteDeniedHasWrite: 0, BadKey: 1, Quiet: 2, Busy: 3}
 
 // Summary reports the calls so far, or nil when there were none.
 func (t *Trace) Summary() *Summary {

@@ -69,6 +69,15 @@ test('after a refused approval the line says Infoblox refused it', () => {
     "Used the Infoblox API: Infoblox refused MCP writes for this key. MCP writes may not be switched on yet, or the key lacks MCP Server Write.")
 })
 
+test('a refusal for a key that has MCP Server Write names only the other cause', () => {
+  const why = 'Infoblox refused MCP writes for this key, although it has MCP Server Write'
+  assert.equal(writeBefore({ mcp: false, why }), `Through the Infoblox API: ${why}`)
+  assert.equal(writeAfter({ mcp: 0, api: 1, why }),
+    `Used the Infoblox API: ${why}. MCP writes may not be switched on yet.`)
+  // Ranked with the other refusals, above a reason the person cannot act on.
+  assert.equal(mergeVia([{ mcp: 0, api: 1, why: NOT_CHECKED }, { mcp: 0, api: 1, why }]).why, why)
+})
+
 test('merging keeps the reason the person can act on', () => {
   const m = mergeVia([{ mcp: 1, api: 1, why: NOT_CHECKED }, null, { mcp: 0, api: 1, why: DENIED }, { mcp: 2, api: 0 }])
   assert.deepEqual(m, { mcp: 3, api: 2, why: DENIED })
