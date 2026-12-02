@@ -274,3 +274,20 @@ func TestAssembleCoverage_ACountThatIsNotANumberSaysCouldNotCount(t *testing.T) 
 		}
 	}
 }
+
+// networkSeen is how many assets a network source saw, so the page can tell
+// when no tool reported any of them (every gap equals it) and show one tile.
+func TestAssembleCoverage_SaysHowManyTheNetworkSaw(t *testing.T) {
+	got := assembleCoverage(liveCombos(), nil)
+	// 592 + 90 + 21 + 6 + 1 (the one Infoblox Endpoint shares with NIOS Grid).
+	if got["networkSeen"] != 710 {
+		t.Errorf("networkSeen %v, want 710", got["networkSeen"])
+	}
+	rows := liveCombos()
+	for i := 0; i < coverageComboLimit; i++ {
+		rows = append(rows, comboRow(`["AWS"]`, "1"))
+	}
+	if got := assembleCoverage(rows, nil); got["networkSeen"] != nil {
+		t.Errorf("an incomplete read gave networkSeen %v, want nil", got["networkSeen"])
+	}
+}

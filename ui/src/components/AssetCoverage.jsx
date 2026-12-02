@@ -34,13 +34,26 @@ export default function AssetCoverage({ panelId, gap }) {
   const gaps = d?.gaps ?? []
   const seenBy = `seen by ${orList([...new Set((d?.network ?? []).map(sourceWord))])}`
 
-  const items = gaps.map((g) => {
+  // When every tool missed every device the network saw, six tiles would
+  // repeat one number, so one tile says so and names every tool instead.
+  const missedByAll = gaps.length > 1 && d?.networkSeen > 0 && gaps.every((g) => g.count === d.networkSeen)
+  const allTiles = missedByAll ? [{
+    panelId,
+    label: 'Seen on the network, not by any of your tools',
+    value: d.networkSeen.toLocaleString(),
+    note: `${orList(gaps.map((g) => g.source).sort())} · ${seenBy}`,
+    tone: 'warn',
+    // Every tool's gap is these same devices, so the first tool's filter lists them.
+    href: gaps[0].source === gap ? '#assets' : `#assets?gap=${encodeURIComponent(gaps[0].source)}`,
+  }] : null
+
+  const items = allTiles ?? gaps.map((g) => {
     const counted = typeof g.count === 'number'
     return {
       panelId,
       // The plain kind of tool leads ("the Infoblox agent"); the product's own
       // name follows in the note, as a hint to find it in Infoblox.
-      label: g.role ? `Seen on the network, not by ${g.role === 'Infoblox agent' ? 'the' : 'a'} ${g.role}` : `Seen on the network, not in ${g.source}`,
+      label: g.role ? `Seen on the network, not by ${g.role === 'Infoblox agent' ? 'the' : /^[aeiou]/i.test(g.role) ? 'an' : 'a'} ${g.role}` : `Seen on the network, not in ${g.source}`,
       value: counted ? g.count.toLocaleString() : null,
       note: [g.role ? g.source : '', counted ? seenBy : "couldn't count"].filter(Boolean).join(' · '),
       tone: counted && g.count > 0 ? 'warn' : undefined,

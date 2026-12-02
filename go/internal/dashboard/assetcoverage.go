@@ -192,9 +192,18 @@ func assembleCoverage(rows []map[string]any, err error) map[string]any {
 		return gaps[i]["source"].(string) < gaps[j]["source"].(string)
 	})
 
-	out := map[string]any{"availability": "ok", "network": network, "gaps": gaps, "total": nil}
+	// networkSeen is every asset a network source saw. When each gap equals
+	// it, no tool reported any of them, and the page shows one tile.
+	out := map[string]any{"availability": "ok", "network": network, "gaps": gaps, "total": nil, "networkSeen": nil}
 	if complete {
 		out["total"] = total
+		seen := 0
+		for _, c := range combos {
+			if c.hasNetwork() {
+				seen += c.count
+			}
+		}
+		out["networkSeen"] = seen
 	} else if !readable {
 		out["reason"] = "couldn't count: a list of sources came back in a form this app could not read"
 	} else {
