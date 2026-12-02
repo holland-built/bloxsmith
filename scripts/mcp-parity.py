@@ -31,6 +31,7 @@ it comes. Tested against a local fake server: scripts/test_mcp_parity.py.
 import argparse
 import ast
 import json
+import math
 import os
 import time
 import urllib.error
@@ -76,10 +77,13 @@ CUBE_CANDIDATES = [
         "filters": [{"member": "HostMetricsV1.metric_name", "operator": "equals", "values": ["dns_qps_iq"]}],
         "timeDimensions": [{"dimension": "HostMetricsV1.timestamp", "dateRange": "last 24 hours"}],
     }),
+    # Exactly as CSPThreats (go/internal/dashboard/csp.go) sends it. Without
+    # the granularity the security service answered HTTP 400.
     ("/api/cubejs-security/v1/query", {
         "measures": ["PortunusAggThreat_ch.requests"],
         "dimensions": ["PortunusAggThreat_ch.action"],
-        "timeDimensions": [{"dimension": "PortunusAggThreat_ch.timestamp", "dateRange": "last 7 days"}],
+        "timeDimensions": [{"dimension": "PortunusAggThreat_ch.timestamp",
+                            "dateRange": "last 7 days", "granularity": "day"}],
     }),
 ]
 
@@ -186,23 +190,45 @@ class MCP:
             self.sid = r.headers.get("Mcp-Session-Id") or self.sid
             if "text/event-stream" not in (r.headers.get("Content-Type") or ""):
                 return json.loads(read_all(r, deadline))
-            # An event stream may stay open after the answer: read it line by
-            # line and stop at the reply that carries this request's id.
+            # An event stream may stay open after the answer: read it event by
+            # event and stop at the reply that carries this request's id. One
+            # event's data can span several "data:" lines (a big answer does),
+            # joined with newlines, and an event ends at a blank line.
+            data, said = [], ""
             while True:
                 if time.monotonic() > deadline:
                     raise Timeout()
-                line = r.readline()
-                if not line:
-                    raise ValueError("the event stream ended without an answer")
-                line = line.decode("utf-8", "replace").strip()
-                if not line.startswith("data:"):
-                    continue
-                try:
-                    msg = json.loads(line[5:])
-                except ValueError:
-                    continue
-                if isinstance(msg, dict) and msg.get("id") == body.get("id"):
-                    return msg
+                raw = r.readline()
+                line = raw.decode("utf-8", "replace").rstrip("\r\n")
+                if line.startswith("data:"):
+                    data.append(line[6:] if line.startswith("data: ") else line[5:])
+                    if raw:
+                        continue
+                if data and (line == "" or not raw):
+                    try:
+                        msg = json.loads("\n".join(data))
+                    except ValueError:
+                        msg = None
+                    data = []
+                    if isinstance(msg, dict):
+                        if "id" in msg and (msg["id"] == body.get("id") or msg.get("error")):
+                            return msg
+                        if msg.get("method") == "notifications/message":
+                            d = (msg.get("params") or {}).get("data")
+                            said = str(d.get("msg") if isinstance(d, dict) else d)[:120]
+                if not raw:
+                    raise ValueError("the event stream ended without an answer"
+                                     + (f" (it last said: {said})" if said else ""))
+
+    def _notify(self, method):
+        """A notification: no id, and no answer to wait for."""
+        h = {"Authorization": key(), "Content-Type": "application/json",
+             "Accept": "application/json, text/event-stream"}
+        if self.sid:
+            h["Mcp-Session-Id"] = self.sid
+        req = urllib.request.Request(self.url, json.dumps({"jsonrpc": "2.0", "method": method}).encode(), h)
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            r.read(0)
 
     def _call(self, method, params):
         self.next_id += 1
@@ -212,8 +238,11 @@ class MCP:
         return msg.get("result") or {}
 
     def initialize(self):
-        return self._call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
-                                         "clientInfo": {"name": "bloxsmith-parity", "version": "1"}})
+        res = self._call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                        "clientInfo": {"name": "bloxsmith-parity", "version": "1"}})
+        # The protocol's handshake: say the session is ready before using it.
+        self._notify("notifications/initialized")
+        return res
 
     def tool(self, name, args):
         """The tool's text answer."""
@@ -281,23 +310,50 @@ def norm(v):
     return v
 
 
+def same(a, b):
+    """Equal as a panel would show them: numbers within a millionth."""
+    a, b = norm(a), norm(b)
+    num = (int, float)
+    if isinstance(a, num) and isinstance(b, num) and not isinstance(a, bool) and not isinstance(b, bool):
+        return math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9)
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+def row_key(r, i):
+    """A row's id, or for rows with none (Cube.js), its words and times: the
+    measures are the numbers, and the two sides need not list rows in the
+    same order."""
+    if "id" in r:
+        return str(r["id"])
+    words = {k: v for k, v in norm(r).items() if not isinstance(v, (int, float))}
+    return json.dumps(words, sort_keys=True) if words else str(i)
+
+
+def kind(v):
+    return type(v).__name__
+
+
 def compare(api_rows, mcp_rows):
-    """'' when they match, else what differs (field names only, never values)."""
+    """'' when they match, else what differs (field names and types, never values)."""
     if len(api_rows) != len(mcp_rows):
         return f"row count differs: API {len(api_rows)}, MCP {len(mcp_rows)}"
-    by_id = lambda rows: {str(r.get("id", i)): r for i, r in enumerate(rows) if isinstance(r, dict)}
-    a, m = by_id(api_rows), by_id(mcp_rows)
+    by_key = lambda rows: {row_key(r, i): r for i, r in enumerate(rows) if isinstance(r, dict)}
+    a, m = by_key(api_rows), by_key(mcp_rows)
     if set(a) != set(m):
         return "the rows are not the same rows (ids differ)"
-    bad = set()
+    bad = {}
     for i, ar in a.items():
         mr = m[i]
         for f, v in ar.items():
             if v in (None, "", [], {}):
                 continue
-            if norm(v) != norm(mr.get(f)):
-                bad.add(f)
-    return "fields differ: " + ", ".join(sorted(bad)) if bad else ""
+            if not same(v, mr.get(f)):
+                bad.setdefault(f, f"{f} (API {kind(v)}, MCP {kind(mr.get(f))})")
+    return "fields differ: " + ", ".join(bad[k] for k in sorted(bad)) if bad else ""
 
 
 def mcp_rows(mcp, tool, args):
@@ -324,7 +380,8 @@ def why_skipped(e):
     if isinstance(e, Timeout) or isinstance(e, TimeoutError) or "timed out" in str(e):
         return f"no answer in {TIMEOUT} s"
     if isinstance(e, urllib.error.HTTPError):
-        return f"HTTP {e.code}"
+        side = "the MCP" if (e.url or "").rstrip("/").endswith("/mcp") else "the API"
+        return f"{side} answered HTTP {e.code}"
     if isinstance(e, urllib.error.URLError):
         return f"could not connect ({type(e.reason).__name__})"
     return f"{type(e).__name__}: {str(e)[:120]}"
@@ -340,7 +397,7 @@ def check_one(base, mcp, services, path, q):
             if k != "measures":
                 args["time_dimensions" if k == "timeDimensions" else k] = v
         got = mcp_rows(mcp, "infoblox-portal_query_cube", args)
-        got = [{k.replace("__", ".", 1): v for k, v in r.items()} for r in got]
+        got = [{k.replace("__", "."): v for k, v in r.items()} for r in got]
         return compare(api, got)
     hit = lookup(path, services)
     if not hit:
