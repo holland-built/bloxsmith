@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -14,7 +15,8 @@ import (
 // This file ports the security-policy write engine (server.py:4554-4593):
 // block_domain / unblock_domain. Both validate the domain against a strict FQDN
 // regex and require an allowlisted BLOCK_LIST_ID (never a fuzzy name match),
-// then patch/delete the named-list item via the MCP portal write tools. The
+// then add or remove the named-list item (listItemsWrite: the Infoblox MCP
+// first, with its approval step, else the Infoblox API). The
 // route layer adds the X-Auth-Token gate + audit entry (server.py:6110/6127).
 //
 // Live-proven bug this file fixes: the write tools' success payload shape is
@@ -22,10 +24,8 @@ import (
 // real success reply was never captured) — but upstream tool REJECTIONS
 // arrive as ordinary payloads with a transport-level err == nil. Reporting
 // success on `err == nil` alone told an operator a malicious domain was
-// blocked when it was not. The fix: CallToolChecked is used only to catch a
-// genuine TRANSPORT failure (never guessing a success predicate for an
-// unobserved shape — see BlockDomain/UnblockDomain), and the named list is
-// then read back to prove the list's actual final state.
+// blocked when it was not. The fix: the named list is read back to prove the
+// list's actual final state.
 
 // blockListRE is _TABLE_RE (server.py:173): the block-list id must match before
 // it is interpolated into the endpoint path.
@@ -33,9 +33,8 @@ var blockListRE = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.\-]{0,127}$`)
 
 // Four outcomes, and only four: "invalid" (a local fault, detected before any
 // request is built — nothing was ever sent upstream; fix the request or config
-// and retry), "rejected" (a transport error, which does NOT mean upstream
-// refused it — see isMcpTransportError: the write may already have landed, so
-// the outcome is unknown and the audit log records it), "verified" (read-back
+// and retry), "rejected" (Infoblox refused the change, or the call failed on
+// the wire; the audit log records it), "verified" (read-back
 // confirms the desired state), "unverified" (submitted, but convergence wasn't
 // observed within the budget; refresh before retrying).
 
@@ -76,33 +75,6 @@ func canonDomain(d string) string {
 	d = strings.ToLower(strings.TrimSpace(d))
 	d = strings.TrimSuffix(d, ".")
 	return d
-}
-
-// isMcpTransportError reports whether err came from CallToolChecked's
-// TRANSPORT-error branch rather than its fail-closed branch (a
-// decoded-or-undecodable payload that didn't match the success predicate).
-//
-// WHAT IT DOES NOT TELL YOU: whether the write reached the tool.
-// CallToolChecked wraps every error out of CallTool as ErrTransport, and that
-// covers the 12s call timeout expiring AFTER the PATCH/DELETE was dispatched,
-// an HTTP status >= 400 from the gateway once the tool may already have
-// executed, a response-body read failure after it ran, a JSON decode failure
-// after it ran, and a JSON-RPC error in the reply. At this layer "never sent"
-// and "sent, outcome unknown" are indistinguishable, so a true result means
-// UNKNOWN — not "nothing was applied" — and the caller's "rejected" outcome is
-// recorded in the audit log for exactly that reason (server/security.go's
-// auditOutcome). Retrying is safe only because these two writes are idempotent,
-// not because the first attempt is known to have missed.
-//
-// Block/unblock pass a nil predicate below because the success shape for these
-// two tools has never been observed live, so the fail-closed branch fires on
-// every call regardless of whether the write actually succeeded upstream.
-// Ground truth comes from the named-list read-back, never from guessing a
-// predicate. Matches via errors.Is against the mcp package's exported sentinel
-// rather than the error's message text, which is free to be reworded without
-// notice.
-func isMcpTransportError(err error) bool {
-	return errors.Is(err, mcp.ErrTransport)
 }
 
 // namedListItems fetches the named list and returns its canonicalised item
@@ -201,22 +173,6 @@ func (s *Service) verifyOutcome(blockListID, domain string, wantPresent bool, de
 	}
 }
 
-// writeSessionFailure is the answer when the MCP session for a block or unblock
-// cannot be opened, or nil when it can. No write was sent, so it is "not-sent"
-// (safe to retry), and the error says why when Infoblox said.
-func (s *Service) writeSessionFailure(ctx context.Context) map[string]any {
-	if s.Mcp == nil {
-		return map[string]any{"ok": false, "outcome": "invalid", "error": "internal error"}
-	}
-	if err := s.Mcp.Initialize(ctx); err != nil {
-		if r := mcp.Reason(err); r != "" {
-			return map[string]any{"ok": false, "outcome": "not-sent", "error": r + " Nothing was sent."}
-		}
-		return map[string]any{"ok": false, "outcome": "invalid", "error": "internal error"}
-	}
-	return nil
-}
-
 // transportFailure answers a write whose call failed on the wire. A refusal
 // (HTTP 403) says why. A timeout is "unverified": the reply never came, so the
 // write may already have landed, and the person is told to re-check before
@@ -249,27 +205,36 @@ func (s *Service) BlockDomain(ctx context.Context, domain, blockListID string) m
 	if !blockListRE.MatchString(blockListID) {
 		return map[string]any{"ok": false, "outcome": "invalid", "error": "invalid block list id"}
 	}
-	if res := s.writeSessionFailure(ctx); res != nil {
-		return res
-	}
+	return s.listItemsWrite(ctx, "block", domain, blockListID, true, map[string]any{
+		"inserted_items_described": []map[string]any{{"item": domain, "description": "Blocked via NOC dashboard"}}})
+}
 
-	// No success predicate: the success shape for make_patch_request is
-	// unobserved here, so CallToolChecked's fail-closed branch fires on every
-	// call. Only a genuine transport error is treated as "rejected" below —
-	// everything else falls through to the read-back, which is the actual
-	// source of truth.
-	detail, err := s.Mcp.CallToolChecked(ctx, "infoblox-portal_make_patch_request", map[string]any{
-		"task_description": "Block domain " + domain,
-		"service_name":     "Atcfw",
-		"endpoint":         "/named_lists/" + blockListID,
-		"body": map[string]any{"items_described": []map[string]any{
-			{"item": domain, "description": "Blocked via NOC dashboard"}}},
-	}, nil)
-	if isMcpTransportError(err) {
-		return transportFailure("block", domain, blockListID, err, detail)
+// listItemsWrite adds or removes one domain on the block list through the same
+// write path as every single-item change: the Infoblox MCP first, with its
+// approval step, and the Infoblox API when the MCP cannot (rest.WriteIfMatch,
+// mcp/write.go). It used to send make_patch_request / make_delete_request
+// and never approve them, so a block never landed. The read-back of the list
+// decides the outcome, as before.
+func (s *Service) listItemsWrite(ctx context.Context, verb, domain, blockListID string, want bool, body map[string]any) map[string]any {
+	if s.Rest == nil {
+		return map[string]any{"ok": false, "outcome": "invalid", "error": "internal error"}
 	}
-
-	return s.verifyOutcome(blockListID, domain, true, detail)
+	_, st, err := s.Rest.WithMCPWrites(ctx).Write("PATCH", "/api/atcfw/v1/named_lists/"+blockListID+"/items", body, nil)
+	detail := ""
+	switch {
+	case errors.Is(err, mcp.ErrFormDiffers):
+		return map[string]any{"ok": false, "outcome": "not-sent", "domain": domain, "list": blockListID, "error": err.Error()}
+	case errors.Is(err, mcp.ErrUnclear):
+		detail = err.Error()
+	case err != nil:
+		return transportFailure(verb, domain, blockListID, err, "")
+	case st == http.StatusUnauthorized || st == http.StatusForbidden || st == http.StatusNotFound || st == http.StatusBadRequest:
+		return map[string]any{"ok": false, "outcome": "rejected", "domain": domain, "list": blockListID,
+			"error": fmt.Sprintf("Infoblox refused to %s %s (HTTP %d). Nothing was changed.", verb, domain, st)}
+	case st >= 400:
+		detail = fmt.Sprintf("Infoblox answered HTTP %d", st)
+	}
+	return s.verifyOutcome(blockListID, domain, want, detail)
 }
 
 // UnblockDomain is unblock_domain (server.py:4592 / _unblock_domain_async 4577).
@@ -280,20 +245,6 @@ func (s *Service) UnblockDomain(ctx context.Context, domain, blockListID string)
 	if blockListID == "" || !blockListRE.MatchString(blockListID) {
 		return map[string]any{"ok": false, "outcome": "invalid", "error": "block list not configured (set BLOCK_LIST_ID)"}
 	}
-	if res := s.writeSessionFailure(ctx); res != nil {
-		return res
-	}
-
-	// See BlockDomain: no success predicate, same rationale.
-	detail, err := s.Mcp.CallToolChecked(ctx, "infoblox-portal_make_delete_request", map[string]any{
-		"task_description": "Unblock domain " + domain,
-		"service_name":     "Atcfw",
-		"endpoint":         "/named_lists/" + blockListID + "/items",
-		"body":             map[string]any{"items": []any{domain}},
-	}, nil)
-	if isMcpTransportError(err) {
-		return transportFailure("unblock", domain, blockListID, err, detail)
-	}
-
-	return s.verifyOutcome(blockListID, domain, false, detail)
+	return s.listItemsWrite(ctx, "unblock", domain, blockListID, false, map[string]any{
+		"deleted_items_described": []map[string]any{{"item": domain}}})
 }

@@ -36,6 +36,7 @@ function useDeskFlow(job, onBuilt) {
   const [status, setStatus] = useState('idle')
   const [preview, setPreview] = useState(null)
   const [message, setMessage] = useState(null)
+  const [via, setVia] = useState(null)
   const [error, setError] = useState(null)
   // Bumped whenever an answer changes. A reply to an older request is dropped,
   // so a slow Preview cannot show results for answers that are no longer there.
@@ -70,7 +71,7 @@ function useDeskFlow(job, onBuilt) {
   }
 
   return {
-    status, preview, message, error, reset,
+    status, preview, message, error, reset, via,
     async runPreview(input) {
       const j = await post(input, true)
       if (!j) return
@@ -81,6 +82,7 @@ function useDeskFlow(job, onBuilt) {
       const j = await post(input, false)
       if (!j) return
       setPreview(null)
+      setVia(j._via ?? null)
       setStatus('applied')
       setMessage(doneMsg(j))
       onBuilt?.()
@@ -374,6 +376,8 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
         applyLabel="Build it"
         error={flow.error}
         message={flow.message}
+        mcpWrite
+        via={flow.via}
       >
         {(apply) => flow.status === 'previewed' && (
           <DeskPreview kind="network" res={flow.preview} apply={apply}

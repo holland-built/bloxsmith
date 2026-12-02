@@ -90,7 +90,7 @@ export default function Changes() {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading } = useApi(url, { poll: POLL_MS })
+  const { data, error, loading, via } = useApi(url, { poll: POLL_MS })
   const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS })
 
   const rows = useMemo(() => withinWindow(data?.rows, nowMs), [data, nowMs])
@@ -137,7 +137,7 @@ export default function Changes() {
           </span>
         </div>
         <CardGrid layoutKey="changes">
-          <Card panelId="changes-notability" span={6} title="Worth a look">
+          <Card panelId="changes-notability" via={people.via} span={6} title="Worth a look">
             {peopleState === 'loading' ? (
               <Skeleton h={96} />
             ) : peopleState === 'unavailable' ? (
@@ -150,7 +150,7 @@ export default function Changes() {
             </div>
           </Card>
 
-          <Card panelId="changes-changed-objects" span={6} title="Changed objects">
+          <Card panelId="changes-changed-objects" via={via} span={6} title="Changed objects">
             {/* The live region is rendered in every state, empty, and filled when
                 the answer lands. A role="status" that is inserted already carrying
                 its text is announced unreliably — and this particular text is the

@@ -1,7 +1,10 @@
-import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
+import { lazy, Suspense, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
 import { createPortal } from 'react-dom'
 import { useFontsLoaded } from '../lib/fonts.js'
-import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery } from '../lib/api.js'
+import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, useViaScope, ViaScope } from '../lib/api.js'
+import ViaLine from './ViaLine.jsx'
+import { tokenFetch } from '../lib/authFetch.js'
+import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY, writeAfter, writeBefore } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
 import { PANEL_HELP, builtLine } from '../lib/panelHelp.js'
@@ -505,6 +508,25 @@ const SAVE_PILL_FAIL_TEXT = 'Could not save — your change is only on this scre
 // common case and the one that has to be pixel-identical: measured at 1920 and
 // 390 with the feature wired vs. removed, every card's left/top/width and
 // computed grid-column were identical.
+// The line under each panel says what that panel's own feeds said. A grid item
+// gets them three ways, and its Card puts them together:
+//   - `via` on the grid item, for a panel fed from part of a page-wide read
+//     (/api/data): pickVia(data.via, [its Infoblox lists]) in lib/via.js;
+//   - every useApi result handed to it as a prop (`dnssec={dnssec}`);
+//   - every useApi read inside it, before or inside its Card (the scope).
+const GivenVia = createContext(null)
+const isFeed = (v) => !!v && typeof v === 'object' && 'via' in v && 'loading' in v && 'data' in v
+function GridItemVia({ children }) {
+  const [scope] = useState(() => ({ urls: new Map(), version: 0 }))
+  const props = children.props || {}
+  const given = { explicit: props.via, feeds: Object.values(props).filter(isFeed).map((f) => f.via) }
+  return (
+    <GivenVia.Provider value={given}>
+      <ViaScope.Provider value={scope}>{children}</ViaScope.Provider>
+    </GivenVia.Provider>
+  )
+}
+
 export function CardGrid({ className = '', layoutKey, children }) {
   const ref = useRef(null)
   const itemsRef = useRef(new Map())
@@ -1145,7 +1167,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
         </div>
       )}
       <div ref={ref} data-card-grid="" className={`grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-[var(--sp-grid-gap)] ${className}`}>
-        {ordered}
+        {Children.map(ordered, (child) => (isValidElement(child) ? <GridItemVia key={child.key}>{child}</GridItemVia> : child))}
       </div>
       {/* The popup, also outside the grid element and for the same reason. It
           is position:fixed, so where it sits in this tree costs no layout. */}
@@ -1672,7 +1694,7 @@ function surfaceRadius(el) {
 // whose id is made at runtime (a saved chart is saved-<id>, its help is
 // "saved-chart"). aboutExtra: a control that belongs in the About, shown when
 // it is open (a saved chart's Remove).
-export function Card({ title, panelName, note, right, span = 2, panelId, helpKey, aboutExtra, fit: fitEnabled = true, className = '', innerRef, children }) {
+export function Card({ title, panelName, note, right, span = 2, panelId, helpKey, aboutExtra, fit: fitEnabled = true, className = '', innerRef, via, children }) {
   const spanClass = SPAN_CLASS[span] || SPAN_CLASS[6]
   const ref = useRef(null)
   const headRef = useRef(null)
@@ -1703,6 +1725,16 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // one-panel grid.
   const reorderable = managed && !!grid.reorderable
   const isHidden = managed && !!grid.hidden?.includes(panelId)
+  // The line under the panel saying which way its data came. A panel fed from
+  // a page-wide read passes `via` (pickVia picks its own lists); otherwise it
+  // is what the feeds read inside this panel said, and nothing for a panel
+  // whose data is not Infoblox's.
+  const [viaScope, ownVias] = useViaScope()
+  const given = useContext(GivenVia)
+  const shownVia = via !== undefined ? via
+    : given?.explicit !== undefined ? given.explicit
+      : NOT_INFOBLOX.has(panelId) ? null
+        : mergeVia([...(given?.feeds ?? []), ...ownVias])
 
   // The grid item is this Card, unless a caller wrapped it in a div that
   // carries the span class — then it is that wrapper. Resolved from the DOM so
@@ -2786,7 +2818,10 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         </span>
       )}
       {helpBody}
-      <PanelFitContext.Provider value={fit}>{children}</PanelFitContext.Provider>
+      <ViaScope.Provider value={viaScope}>
+        <PanelFitContext.Provider value={fit}>{children}</PanelFitContext.Provider>
+      </ViaScope.Provider>
+      <ViaLine via={shownVia} />
     </div>
   )
 }
@@ -3024,6 +3059,22 @@ export function needsSentence(needs) {
 // A button that cannot be pressed yet: greyed, not faded, so it reads in both themes.
 export const GREYED = { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
 
+// Which way a single change would go now: GET /api/mcp/write-status
+// ({ mcp, why }), asked each time the Apply button appears. null until then.
+function useWriteWay(on) {
+  const [way, setWay] = useState(null)
+  useEffect(() => {
+    if (!on) return undefined
+    let alive = true
+    tokenFetch('/api/mcp/write-status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive) setWay(j) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [on])
+  return way
+}
+
 export function PreviewApply({
   status = 'idle', // 'idle' | 'busy' | 'previewed' | 'applied'
   stale = false,
@@ -3040,10 +3091,13 @@ export function PreviewApply({
   message,
   part = 'all',
   needs,
+  via,
+  mcpWrite = false, // a single change: the Infoblox MCP first (go/internal/mcp/write.go)
   children,
 }) {
   const busy = status === 'busy'
   const showApply = status === 'previewed' && !stale && !busy
+  const writeWay = useWriteWay(mcpWrite && showApply)
   const needsId = useId()
   const why = disabled && !busy ? needsSentence(needs) : ''
 
@@ -3080,6 +3134,16 @@ export function PreviewApply({
     </>
   )
   const applyBits = bitsFor(applyLabel)
+  // Which way the write goes, under the button before it runs, and which way
+  // it went after: the reply's own `_via` when the caller passes it. A single
+  // change asks the server first (the MCP, or the API and why); a job that
+  // makes many changes always goes by the API (WRITE_WHY).
+  const beforeText = mcpWrite ? writeBefore(writeWay) : WRITE_BEFORE
+  const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full !mt-0" />
+  const afterVia = via ?? (mcpWrite ? null : { mcp: 0, api: 1, why: WRITE_WHY })
+  const afterLine = status === 'applied' && !error && afterVia && (
+    <ViaLine text={writeAfter(afterVia)} className="!mt-0" />
+  )
   const whyNote = why && (
     <span id={needsId} className="text-note text-muted">{why}</span>
   )
@@ -3115,6 +3179,7 @@ export function PreviewApply({
           {message}
         </div>
       )}
+      {afterLine}
 
       {/* Dimmed when stale: the body below still shows the OLD payload, and it
           must not read as describing the current inputs. */}
@@ -3129,7 +3194,8 @@ export function PreviewApply({
     return (
       <div className="flex flex-col gap-3">
         {outcome}
-        {applyBits && !applyInside && <div className="flex items-center gap-2">{applyBits}</div>}
+        {applyBits && !applyInside && <div className="flex items-center gap-2 flex-wrap">{applyBits}{beforeLine}</div>}
+        {applyInside && beforeLine}
       </div>
     )
   }
@@ -3140,6 +3206,7 @@ export function PreviewApply({
         {whyNote}
         {!applyInside && applyBits}
         {staleNote}
+        {beforeLine}
       </div>
       {outcome}
     </div>

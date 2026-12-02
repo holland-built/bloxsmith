@@ -261,6 +261,11 @@ function mountHook(renderHook) {
       slot.next = fn
       pendingEffects.push(slot)
     },
+    // No provider above the hook here, so every context reads its default
+    // (useApi asks for the panel it is in, for the line under the panel).
+    useContext(context) {
+      return context._currentValue
+    },
     useSyncExternalStore(subscribe, getSnapshot) {
       const slot = (slots[cursor] ??= { ran: false })
       cursor++

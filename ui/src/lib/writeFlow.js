@@ -15,6 +15,8 @@ export function useWriteFlow(url) {
   const [previewReply, setPreviewReply] = useState(null)
   const [message, setMessage] = useState(null)
   const [error, setError] = useState(null)
+  // Which way the change went (the reply's `_via`), for the line after it.
+  const [via, setVia] = useState(null)
   // An edit made while Preview is still loading must leave that preview stale,
   // or Apply would send fields the preview never checked.
   const editedWhileBusy = useRef(false)
@@ -72,10 +74,11 @@ export function useWriteFlow(url) {
       if (!j) return
       setPreview(null)
       setStale(false)
+      setVia(j._via ?? null)
       setStatus('applied')
       setMessage(doneMsg(j))
     })
   }
 
-  return { status, stale, preview, previewReply, message, error, markStale, runPreview, runApply }
+  return { status, stale, preview, previewReply, message, error, via, markStale, runPreview, runApply }
 }

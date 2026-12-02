@@ -1,0 +1,21 @@
+{
+  "_note": "Infoblox API paths whose reads go through the Infoblox MCP first. Written by scripts/mcp-parity.py --write after it compared the MCP's rows with the API's rows on a live account; a path is listed only when they matched. Paths not listed are read straight from the API, and the screen says so. See internal/mcp/route.go.",
+  "mcp_first": [
+    "/api/atcdfp/v1/dfp_services",
+    "/api/atcfw/v1/named_lists",
+    "/api/atcfw/v1/security_policies",
+    "/api/ddi/v1/dhcp/fixed_address",
+    "/api/ddi/v1/dhcp/ha_group",
+    "/api/ddi/v1/dhcp/lease",
+    "/api/ddi/v1/dns/auth_zone",
+    "/api/ddi/v1/dns/record",
+    "/api/ddi/v1/dns/view",
+    "/api/ddi/v1/ipam/address_block",
+    "/api/ddi/v1/ipam/ip_space",
+    "/api/ddi/v1/ipam/range",
+    "/api/ddi/v1/ipam/subnet",
+    "/api/infra/v1/detail_services",
+    "/api/infra/v1/hosts"
+  ],
+  "checked": "2026-12-02"
+}

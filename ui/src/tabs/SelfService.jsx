@@ -267,6 +267,9 @@ export function AllocatePanel({ start = {} }) {
     error: flow.error,
     // The preview says itself that nothing has changed yet.
     message: flow.status === 'previewed' ? null : flow.message,
+    // One address or one record: the Infoblox MCP first.
+    mcpWrite: true,
+    via: flow.via,
   }
 
   return (
@@ -462,6 +465,9 @@ export function DnsPanel({ start = {} }) {
     error: flow.error,
     // The preview says itself that nothing has changed yet.
     message: flow.status === 'previewed' ? null : flow.message,
+    // One address or one record: the Infoblox MCP first.
+    mcpWrite: true,
+    via: flow.via,
   }
 
   return (

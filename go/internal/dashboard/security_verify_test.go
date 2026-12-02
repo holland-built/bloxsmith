@@ -62,26 +62,54 @@ func newSecurityTestService(t *testing.T, mcpStatus int, mcpText string, restHan
 		// as "it was sent".
 		rec.record(req.Params.Name, req.Params.Arguments)
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(mcpStatus)
-		if mcpStatus >= 400 {
+		if strings.HasPrefix(req.Params.Name, "infoblox-portal_make_") {
+			// The MCP's write tools only make an approval form (seen live
+			// 2026-12-02); the form lists the body's fields as text.
+			w.WriteHeader(mcpStatus)
+			if mcpStatus >= 400 {
+				return
+			}
+			var fields []map[string]any
+			body, _ := req.Params.Arguments["body"].(map[string]any)
+			for k, v := range body {
+				b, _ := json.Marshal(v)
+				fields = append(fields, map[string]any{"label": k, "value": strings.ReplaceAll(string(b), `"`, `'`)})
+			}
+			form := map[string]any{"instance_id": "inst-1", "http_method": "PATCH", "service_name": req.Params.Arguments["service_name"],
+				"endpoint": req.Params.Arguments["endpoint"], "fields": fields}
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": 1,
+				"result": map[string]any{"content": []map[string]any{{"text": "form"}}, "structuredContent": form}})
 			return
 		}
-		resp := map[string]any{
-			"jsonrpc": "2.0", "id": 1,
-			"result": map[string]any{
-				"content": []map[string]any{{"text": mcpText}},
-			},
+		// submit_approval answers mcpText; the form then reads back as done,
+		// or as an error when the approval was refused.
+		text := mcpText
+		if req.Params.Name == "infoblox-portal_get_approval_form" {
+			text = `{"result":{"status":"success"},"submitted":true}`
+			if strings.Contains(mcpText, "forbidden") {
+				text = `{"result":{"status":"error","message":"Request forbidden: not authorized"},"submitted":true}`
+			}
 		}
-		_ = json.NewEncoder(w).Encode(resp)
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": 1,
+			"result": map[string]any{"content": []map[string]any{{"text": text}}}})
 	})
 	if restHandler != nil {
 		mux.HandleFunc("/api/atcfw/v1/named_lists/"+testBlockListID, restHandler)
 	}
+	// The API side of the same change, used when the MCP cannot make it.
+	mux.HandleFunc("/api/atcfw/v1/named_lists/"+testBlockListID+"/items", func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var body map[string]any
+		_ = json.Unmarshal(raw, &body)
+		rec.record("API "+r.Method, map[string]any{"body": body})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
 	return &Service{
-		Rest: rest.New(srv.URL, rest.NewAuth("test-key", nil)),
+		Rest: rest.New(srv.URL, rest.NewAuth("test-key", nil)).WithRouter(mcp.NewRouter(srv.URL + "/mcp")),
 		Mcp:  mcp.New(srv.URL+"/mcp", func() string { return "Bearer test" }),
 	}, rec
 }
@@ -108,14 +136,32 @@ func assertWriteWire(t *testing.T, rec *callRecorder, tool, wantEndpoint, domain
 
 // assertBlockWrite / assertUnblockWrite name the two real write paths so each
 // test states which one it expects, and fails if the other (or neither) ran.
+// Both are a PATCH of the list's items: inserted_items_described to block,
+// deleted_items_described to unblock, made through the MCP and approved.
 func assertBlockWrite(t *testing.T, rec *callRecorder, domain, blockListID string) {
 	t.Helper()
-	assertWriteWire(t, rec, "infoblox-portal_make_patch_request", "/named_lists/"+blockListID, domain)
+	assertWriteWire(t, rec, "infoblox-portal_make_patch_request", "/named_lists/"+blockListID+"/items", domain)
+	assertApproved(t, rec, "inserted_items_described")
 }
 
 func assertUnblockWrite(t *testing.T, rec *callRecorder, domain, blockListID string) {
 	t.Helper()
-	assertWriteWire(t, rec, "infoblox-portal_make_delete_request", "/named_lists/"+blockListID+"/items", domain)
+	assertWriteWire(t, rec, "infoblox-portal_make_patch_request", "/named_lists/"+blockListID+"/items", domain)
+	assertApproved(t, rec, "deleted_items_described")
+}
+
+// assertApproved: the form was approved once, and the API did not make the
+// same change again. Before 2026-12-02 the form was never approved, so a
+// block never landed.
+func assertApproved(t *testing.T, rec *callRecorder, key string) {
+	t.Helper()
+	rec.onlyCallTo(t, "infoblox-portal_submit_approval")
+	if c := rec.onlyCallTo(t, "infoblox-portal_make_patch_request"); !strings.Contains(c.bodyJSON(), key) {
+		t.Fatalf("want %s in the body, got %s", key, c.bodyJSON())
+	}
+	if n := len(rec.callsTo("API PATCH")); n != 0 {
+		t.Fatalf("the API must not make the change too, got %d API writes", n)
+	}
 }
 
 // assertNoWrite pins the local-guard tests: nothing may reach the wire at all.
@@ -199,32 +245,42 @@ func TestUnblockDomain_InvalidDomainYieldsInvalidOutcome(t *testing.T) {
 	assertNoWrite(t, rec)
 }
 
-// TestBlockDomain_WriteRejectedYieldsRejectedOutcome proves the "rejected"
-// outcome is reserved for a genuine upstream refusal (a transport-level
-// failure from CallToolChecked) — never for a local guard failure, which now
-// reports "invalid" instead (see the tests above).
-func TestBlockDomain_WriteRejectedYieldsRejectedOutcome(t *testing.T) {
-	var restCalls int32
+// An MCP that fails before any approval form exists wrote nothing, so the
+// Infoblox API makes the change instead, and the read-back decides.
+func TestBlockDomain_MCPFailsBeforeTheFormSoTheAPIBlocks(t *testing.T) {
 	s, rec := newSecurityTestService(t, http.StatusInternalServerError, "", func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&restCalls, 1)
-		namedListBody(w)
+		namedListBody(w, "evil.example.com")
 	})
 
 	got := s.BlockDomain(context.Background(), "evil.example.com", testBlockListID)
 
-	if got["outcome"] != "rejected" {
-		t.Fatalf("outcome = %v, want rejected: %+v", got["outcome"], got)
+	if got["outcome"] != "verified" {
+		t.Fatalf("outcome = %v, want verified: %+v", got["outcome"], got)
 	}
-	if got["ok"] != false {
-		t.Fatalf("ok = %v, want false: %+v", got["ok"], got)
+	api := rec.onlyCallTo(t, "API PATCH")
+	if !strings.Contains(api.bodyJSON(), `"evil.example.com"`) || !strings.Contains(api.bodyJSON(), "inserted_items_described") {
+		t.Fatalf("API body = %s", api.bodyJSON())
 	}
-	if n := atomic.LoadInt32(&restCalls); n != 0 {
-		t.Fatalf("named-list read-back was called %d times, want 0 (transport rejection should short-circuit)", n)
+	if n := len(rec.callsTo("infoblox-portal_submit_approval")); n != 0 {
+		t.Fatalf("no form, so nothing to approve; got %d", n)
 	}
-	// "rejected" is only honest if the write was genuinely attempted: the
-	// transport error has to come from a real block PATCH, not from never
-	// having sent one.
-	assertBlockWrite(t, rec, "evil.example.com", testBlockListID)
+}
+
+// Seen live 2026-12-02: with an API key the approval is refused ("Request
+// forbidden: not authorized", isError false) and nothing is written. The block
+// must still land, by the API, exactly once.
+func TestBlockDomain_RefusedApprovalFallsBackToTheAPI(t *testing.T) {
+	s, rec := newSecurityTestService(t, http.StatusOK, "Request forbidden: not authorized", func(w http.ResponseWriter, r *http.Request) {
+		namedListBody(w, "evil.example.com")
+	})
+
+	got := s.BlockDomain(context.Background(), "evil.example.com", testBlockListID)
+
+	if got["outcome"] != "verified" {
+		t.Fatalf("outcome = %v, want verified: %+v", got["outcome"], got)
+	}
+	rec.onlyCallTo(t, "infoblox-portal_submit_approval")
+	rec.onlyCallTo(t, "API PATCH")
 }
 
 func TestBlockDomain_WriteAcceptedAndReadBackShowsDomain_Verified(t *testing.T) {
