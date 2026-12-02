@@ -33,7 +33,7 @@ const TAB_HEADINGS: [string, string][] = [
   ['lists', 'Site lists'],
   ['made', 'Made with Bloxsmith'],
   ['demo', 'Demo server'],
-  ['ai', 'AI Assistant'],
+  ['ai', 'Ask AI'],
   ['chart', 'Build a chart'],
 ];
 
@@ -46,7 +46,7 @@ const GROUP_TABS: Record<string, string[]> = {
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
   Change: ['Automate', 'Provision', 'Get an address', 'Editor', 'Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
-  Ask: ['AI', 'Build a chart'],
+  Ask: ['Ask AI', 'Build a chart'],
 };
 
 const MENU = 'header button[data-menu]';

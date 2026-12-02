@@ -142,9 +142,11 @@ function Pickers({ opts, picks, onPick, onPicks, onFilter, onMore, cube }) {
         )
       })}
       <OnlyShow opts={opts} picks={picks} onFilter={onFilter} cube={cube} />
-      <button type="button" onClick={onMore} className="self-start py-1.5 text-copy text-link underline">
-        Chart other Infoblox data
-      </button>
+      {onMore && (
+        <button type="button" onClick={onMore} className="self-start py-1.5 text-copy text-link underline">
+          Chart other Infoblox data
+        </button>
+      )}
     </div>
   )
 }
@@ -504,6 +506,9 @@ function Builder({ opts, params }) {
   // "Chart other Infoblox data": any data set, in the same three panels. The
   // common picks are kept for coming back.
   const [other, setOther] = useState(false)
+  // Not offered while changing a saved chart or replacing a panel: that view
+  // cannot be saved, so it would leave no way to finish.
+  const onMore = params.saved || params.replace ? null : () => setOther(true)
   const any = useAnyChart(other, opts)
   const result = useApi(other ? null : chartUrl(picks))
   const onPick = (level, value) => setPicks((p) => pickOne(opts, p, level, value))
@@ -519,7 +524,7 @@ function Builder({ opts, params }) {
           {other ? (
             <AnyPickers opts={opts} any={any} onBack={() => setOther(false)} cube={cube} />
           ) : (
-            <Pickers opts={opts} picks={picks} onPick={onPick} onPicks={setPicks} onFilter={onFilter} onMore={() => setOther(true)} cube={cube} />
+            <Pickers opts={opts} picks={picks} onPick={onPick} onPicks={setPicks} onFilter={onFilter} onMore={onMore} cube={cube} />
           )}
         </section>
       }

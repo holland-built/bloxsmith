@@ -396,14 +396,14 @@ test('a block that was never sent says so instead of unknown', async ({ page }) 
 
 test('an Automate remove with no answer says the outcome is unknown', async ({ page }) => {
   await installBaselineWorld(page);
-  const run = { id: 'r-1', job: 'ip', title: 'IP address', created: '2026-11-05T12:00:00Z', status: 'built',
+  const run = { id: 'r-1', tenant: 't/-', job: 'ip', title: 'IP address', created: '2026-11-05T12:00:00Z', status: 'built',
     objects: [{ id: 'ipam/address/a1', kind: 'address', label: '10.2.1.7', state: 'created' }] };
   await page.route('**/api/desk/spaces', (r) => r.fulfill({ json: { spaces: [] } }));
-  await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { runs: [run] } }));
+  await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { tenant: 't/-', runs: [run] } }));
   await page.route('**/api/desk/remove', (r) => (r.request().postDataJSON().dry
     ? r.fulfill({ json: { dry_run: true, run, would_remove: [{ id: 'ipam/address/a1', label: '10.2.1.7', exists: true }] } })
     : r.fulfill({ status: 504, json: {} })));
-  await page.goto('/#automate');
+  await page.goto('/#made');
   const row = page.locator('[data-run="r-1"]');
   await row.getByRole('button', { name: 'Remove' }).click();
   await row.locator('[data-remove-plan]').getByRole('button').first().click();

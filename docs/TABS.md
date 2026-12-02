@@ -5,7 +5,7 @@ What each tab in Bloxsmith does, what it reads, and what it can change.
 Tabs fall into two groups:
 
 - **Read-only**: Overview, Daily, Value, Network, DNS, Security, Infra, Assets, Incidents, Audit, Changes. They refresh on a timer and only show data. They never write to Infoblox. Assets is the exception to the timer: it reads again only when you ask, for the reason given in its own section. The refresh times on this page are the normal ones. The list at the top of the screen can slow them to 1, 5 or 15 minutes or turn them off, and the round arrow beside it reloads the page now. Connection status and job progress keep updating whatever the list says.
-- **Can make changes**: Provision, Get an address, Editor and Demo server. These create, change or delete real objects in your tenant. Compare to template and AI sit in between. Both only read. Blocking a domain is on the search result you get from the search box at the top.
+- **Can make changes**: Provision, Get an address, Editor and Demo server. These create, change or delete real objects in your tenant. Compare to template and Ask AI sit in between. Both only read. Blocking a domain is on the search result you get from the search box at the top.
 
 Almost every panel follows one rule: information that failed to load never looks like information that loaded and came back empty. When a request fails, times out, or returns something the panel can't trust, the panel says so. You see "feed unavailable", a warning, or a line naming the error, never the blank state of a healthy, empty tenant. So a panel with no rows means there are no rows.
 
@@ -15,10 +15,9 @@ After the first Infoblox key is saved, the dashboard opens with a **Finish setti
 
 | Item | What it sets up |
 |---|---|
-| AI answers | The provider for the AI tab. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
+| AI answers | The provider for the Ask AI page. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
 | Demo server | The Demo server page's settings: the Proxmox login, demo network, NIOS-X image and join token. The Docker version of Bloxsmith cannot run the demo server, so there it says so instead. |
 | Logo and company name | Opens the logo and name window, the same one the logo at the top left opens. |
-| Site templates | Read-only: which site templates are installed. They come with each release. |
 
 Each item shows whether it is already set. **Do this later** closes an item, and **Finish** closes the list with items left. **Setup checklist** at the top of **Settings** > **Connections** opens it again any time.
 
@@ -60,7 +59,7 @@ If the tenant you are using is read-only, the buttons that would write are greye
 | [Editor](#editor) | **yes** | Create, update or delete one object directly |
 | [Compare to template](#compare-to-template) | no | Your template compared with what is really there |
 | [Demo server](#demo-server) | **yes** | Build a NIOS-X server on Proxmox for a demo, then remove it |
-| [AI](#ai) | one action | Ask questions, look up threats |
+| [Ask AI](#ask-ai) | one action | Ask questions, look up threats |
 | [Build a chart](#build-a-chart) | no | Make a DNS or security chart by picking from menus |
 
 ## Rearranging panels
@@ -83,14 +82,14 @@ You can't add or delete panels. Each tab has a fixed set that comes with the app
 
 ## Moving around
 
-The app opens on **Overview**. Every page is in the menu down the left side. The everyday jobs, **Overview**, **Get an address**, **Automate**, **Daily report** and **Charts**, are on top. Below them, the other pages sit in five groups: **Status**, **Inventory**, **Risk**, **Change** and **Ask**. Click a group's name to open or close it, and the app remembers which ones you left open. On a phone the everyday jobs are a bar along the bottom, and every other page is under **All pages** at the top left.
+The app opens on **Overview**. Every page is in the menu down the left side. The everyday jobs, **Overview**, **Get an address**, **Automate**, **Daily report** and **Build a chart**, are on top. Below them, the other pages sit in five groups: **Status**, **Inventory**, **Risk**, **Change** and **Ask**. Click a group's name to open or close it, and the app remembers which ones you left open. On a phone the everyday jobs are a bar along the bottom, and every other page is under **All pages** at the top left.
 
 The box at the top takes two kinds of input:
 
 - **Something to look up**: an IP address, a subnet like `10.0.0.0/24`, or a host name. Press Enter to see what Infoblox knows about it. For an IP address, the **Traffic (Kentik)** row also shows what Kentik saw it send and receive in the last hour: its total in and out, then its busiest conversations. That needs a Kentik login saved under ⋯ Settings, Integrations; without one the row says so, and never claims there was no traffic.
 - **A question**: anything else. Enter opens the AI and asks it straight away. The **Ask why** links on Overview do the same.
 
-Asking for an address ("give me an address in Dublin") opens Get an address, and asking for a chart opens Build a chart. Before you press Enter, the box tells you where Enter will take you. Cmd+K (Ctrl+K on Windows) opens the same search from anywhere.
+Asking for an address ("give me an address in Dublin") opens Get an address, and asking for a chart opens Build a chart. Before you press Enter, the box tells you where Enter will take you. A network that can't exist, like `10.0.0.0/33`, is not searched or sent to the AI; the box says it is not a valid network. Write the size as `/24`, not as a mask like `255.255.255.0`. Cmd+K (Ctrl+K on Windows) opens the same search from anywhere, and on a phone the Search button does. There, matching page names come first.
 
 ## Overview
 
@@ -148,7 +147,7 @@ The rules come from a colleague's Infoblox CSP tool for Claude, used with his pe
 Results from Infoblox and Bloxsmith over the last 30 days, on one screen. This page is read-only.
 
 - **Security results — 30 days**: lookups Infoblox blocked (known threats, and lookups stopped by your policy and content rules), with a chart of each day you can read by pointer, tap or arrow keys, domains it caught as zero-day threats before other feeds listed them, and domains it rated suspicious that were later confirmed malicious.
-- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned show **Not available** for now.
+- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned are left out, here and on the printed report, while Infoblox does not offer them.
 - **Bloxsmith activity — 30 days**: the jobs Bloxsmith finished on this tenant, by page (Automate, Get an address, Site lists and the Editor), and the items they made in Infoblox. Deletes, and jobs later undone with Remove, are not counted. **Time saved** is an estimate: 10 minutes for each job done by hand in the Infoblox Portal. Jobs are counted in the whole days (UTC) the page names, so this panel and the printed report always match. Jobs recorded before 13 November 2026 have no account on record; they are left out, and the panel says how many. Jobs made on another tenant are not counted, and the panel says how many of those there are too.
 
 A number that could not be read says "not checked", never 0.
@@ -266,7 +265,7 @@ The IQ for Threat Defense action queue. Refreshes every 20 seconds.
 
 Who changed what. The Audit Log comes first, with the Activity Summary beside it on wide screens.
 
-- **Audit Log**: actions taken *through Bloxsmith*, from this app's own log. Each entry carries a hash of the one before it and an HMAC signature made with a key kept outside the log's folder, and a separately sealed count says how many entries there should be. The box at the top of the page shows the result of checking all this. It says the log is intact, or tampered with (naming the entry where it broke **and why**: a forged entry, missing entries at the end, or a changed seal), or that it could not be verified (**with the reason**: a file that can't be read, or a key this copy of the app doesn't have). A check that fails to run says "Not verified", never "Intact", because a broken check must not look like a clean result. A lost or replaced key also gives "Not verified", never "Tampered". The log may be fine, the app just can't check it, and saying otherwise would accuse someone with no evidence. What the key does and doesn't protect against is in [DEPLOYMENT.md](DEPLOYMENT.md#the-audit-chains-key). The panel loads the newest 2,000 entries. If the log is longer, a line says how many are shown, and **Load older** fetches the ones before. The filter box only searches what has loaded.
+- **Audit Log**: actions taken *through Bloxsmith*, from this app's own log. Each entry carries a hash of the one before it and an HMAC signature made with a key kept outside the log's folder, and a separately sealed count says how many entries there should be. The box at the top of the page shows the result of checking all this. It says the log is intact, or tampered with (naming the entry where it broke **and why**: a forged entry, missing entries at the end, or a changed seal), or that it could not be verified (**with the reason**: a file that can't be read, or a key this copy of the app doesn't have). A check that fails to run says "Not verified", never "Intact", because a broken check must not look like a clean result. A lost or replaced key also gives "Not verified", never "Tampered". The log may be fine, the app just can't check it, and saying otherwise would accuse someone with no evidence. What the key does and doesn't protect against is in [DEPLOYMENT.md](DEPLOYMENT.md#the-audit-chains-key). The panel loads the newest 2,000 entries. If the log is longer, a line says how many are shown, and **Load older** fetches the ones before. The filter box only searches what has loaded. Nightly update checks that found nothing to install share one line, such as "30 nightly checks, nothing new"; click it to list them. Failed checks and real updates keep their own rows, filtering lists every match, and the counts still include every entry.
 - **Activity Summary**: recent event counts.
 - **CSP Portal Audit**: activity in the Infoblox Portal itself, from the Portal's audit log. Changes made outside Bloxsmith show up here, not in the Bloxsmith log. It loads the latest activity as soon as you open the tab, and the search box filters that list. You don't have to search before anything appears.
 
@@ -278,10 +277,10 @@ There are two logs on purpose: one records what this app did, the other what eve
 
 What changed in the Portal in the last 24 hours. It reads the same Portal audit log as the Audit tab's Portal panel, limited to one day and grouped by what was changed.
 
-- **Worth a look**: four questions about the day: anything deleted, any failed changes, changes made out of hours, and anyone new making changes. Each question gets an answer, None, or Unknown when the data can't tell. Someone counts as new if they made changes in the later half of the 24 hours and none in the earlier half. There is no history before that to check.
-- **Changed objects**: the changes grouped by the object they touched, newest group first. Deletions and failures are red.
+- **Worth a look**: four questions about the changes people made that day: anything deleted, any failed changes, changes made out of hours, and anyone new making changes. Automated accounts, meaning services and devices, are left out, and these four counts come from their own read, so they cover the whole 24 hours even when the list below does not. Each question gets an answer, None, or Unknown when the data can't tell. Someone counts as new if they made changes in the later half of the 24 hours and none in the earlier half. There is no history before that to check.
+- **Changed objects**: the changes grouped by the object they touched, newest group first, by people and automated accounts alike. Deletions and failures are red. A line above the list says how many of the changes shown are automated, such as "434 of these 500 are automated".
 
-It shows at most the 500 latest events from the last 24 hours. The Portal returns no more than that in one request, so on a busy day the oldest changes are left out. When that happens the page says so, and the box at the top shows how far back the list really reaches instead of "Last 24 hours".
+The list shows at most the 500 latest changes from the last 24 hours, so on a busy day the oldest are left out. When that happens the list says so, and the box at the top shows how far back the list really reaches instead of "Last 24 hours". The four counts look through up to 10,000 changes, leaving out known automated account names first, and count at most the 500 newest by people. When that was not enough to reach the start of the 24 hours, a note under them says so, a count reads "6+", and a count that would be 0 reads Unknown.
 
 ---
 
@@ -289,7 +288,7 @@ It shows at most the 500 latest events from the last 24 hours. The Portal return
 
 The quick way to make a change. Pick a job on the left, answer its questions, and press **Preview** to see what will be made. Nothing is created until you press **Build it**.
 
-Everything built here can be removed from **Made here**. The full Provision, Get an address and Demo server pages are still in the page menu, under **Change**.
+Everything built here can be removed from [Made with Bloxsmith](#made-with-bloxsmith). The full Provision, Get an address and Demo server pages are still in the page menu, under **Change**.
 
 | Job | What it asks | What it makes |
 |---|---|---|
@@ -301,19 +300,19 @@ Everything built here can be removed from **Made here**. The full Provision, Get
 
 **Networks for a cloud.** Make a new network asks what the network is for: None, AWS, Azure or Google Cloud. Each cloud keeps a few addresses of every network for itself, counted from the network's first address. AWS keeps the next three (router, DNS, future use), Azure the next three (gateway and two for DNS), and Google Cloud the next one (gateway) and the second-to-last. For 10.0.0.32/28 that is .33, .34 and .35 on AWS, and .33 and .46 on Google Cloud. Preview lists them and how many addresses that leaves for devices. Build makes the network first, then reserves each of those addresses in Infoblox with a comment such as "Kept by AWS: router", so nobody hands one out by mistake. AWS does not allow a network smaller than /28 (16 addresses), so with AWS picked the smallest size is /28. If an address cannot be reserved, the network is still made and kept, and the message names each address that was not held so you can reserve it by hand. Remove deletes the reserved addresses first, then the network. None works as before and reserves nothing. The Ansible and Terraform copies make only the network, not the reservations.
 
-**Run it from Ansible.** After Preview, Get an IP address, Add a DNS name and Make a new network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it. Install the collection with `ansible-galaxy collection install infoblox.universal_ddi` and set `INFOBLOX_PORTAL_KEY` before running it. A change made from the playbook is not listed in Made here. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
+**Run it from Ansible.** After Preview, Get an IP address, Add a DNS name and Make a new network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it. Install the collection with `ansible-galaxy collection install infoblox.universal_ddi` and set `INFOBLOX_PORTAL_KEY` before running it. A change made from the playbook is not listed in Made with Bloxsmith. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
 
-**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. Set `INFOBLOX_PORTAL_KEY` to your API key and `INFOBLOX_PORTAL_URL` to your portal, then run `terraform init` and `terraform apply`. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Made here. The branch office and demo jobs have no Terraform file either.
+**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. Set `INFOBLOX_PORTAL_KEY` to your API key and `INFOBLOX_PORTAL_URL` to your portal, then run `terraform init` and `terraform apply`. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Made with Bloxsmith. The branch office and demo jobs have no Terraform file either.
 
-**Demo servers.** Get a demo ready builds the demo server with the settings saved on the Demo server page, including its join token. It takes about 15 minutes and keeps going if you close the page; Made here shows how far it got. If the server never joins the Infoblox Portal, the join token may have expired: paste a new one on the Demo server page, then remove the demo and build it again. Demo servers made on the Demo server page are listed under Made here too, and are removed only when you press Remove.
+**Demo servers.** Get a demo ready builds the demo server with the settings saved on the Demo server page, including its join token. It takes about 15 minutes and keeps going if you close the page; **Made with Bloxsmith on this page** shows how far it got. If the server never joins the Infoblox Portal, the join token may have expired: paste a new one on the Demo server page, then remove the demo and build it again. Demo servers made on the Demo server page are listed on Made with Bloxsmith, and are removed only when you press Remove.
 
 **Find** at the top looks up an address, network or name across IPAM, DNS and the logs, and opens the search page. It changes nothing.
 
-**Plan it** takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the AI page.
+**Plan it** takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the Ask AI page.
 
 **IP space suggestions.** The three buttons above the IP space list are the best places to build. Spaces you have built in before come first, then spaces named for the person signed in, then the spaces with the most free addresses. Each button says why it is suggested. You can still pick any space from the list.
 
-**Made here** lists everything built on this page, newest first. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left.
+**Made with Bloxsmith on this page** shows the newest three items built here that are still in this account, each with **Delete**. Above them are jobs still building or removing, and jobs that failed, with their status, error and **Remove**. **See everything made** opens Made with Bloxsmith, which has **Remove** for every job. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left. Remove works only on the Infoblox account the change was made on. On any other account, when the account was not recorded (changes before 13 November 2026), or when Bloxsmith cannot tell which account is in use, Remove is off and the row says why. A demo server made before its account was recorded can still be removed on any account Bloxsmith can identify, so it is never stranded. If an Automate change with no recorded account still has its demo server, the row points to **Tear down** on the Demo server page.
 
 Deleting a network or a DNS zone in Infoblox also deletes everything inside it. So Remove keeps a network that now holds addresses or DHCP ranges this change did not make, and a zone that holds records this change did not make, and says so. Remove those first, then press Remove again. A DNS zone that was already there before a branch office or demo was built is never removed.
 
@@ -346,7 +345,7 @@ Build a whole site from a template in your template library in one run: address 
 
 **Tear down this site** deletes what that template built, for good. Preview it first like anything else. The live run needs admin and the site name typed in to confirm.
 
-If the template list is empty, no templates are installed. Run `scripts/fetch_templates.py`, or use the release download or container image, which include them.
+If the template list is empty, no templates are installed. The release download and the container image include them.
 
 ### Demo data
 
@@ -423,6 +422,8 @@ Other tabs can open Editor with the form filled in, using a link such as `#edito
 1. Pick a **template**. You can choose a different **IP space** from the one the template uses.
 2. Press **Compare**.
 
+Changing the template or the IP space clears the last result.
+
 The result is either `✓ Matches the template` or a count of differences, grouped by kind, worst first. Each difference is marked:
 
 - **missing**: the template has it and Infoblox doesn't.
@@ -440,7 +441,7 @@ Compare to template never fixes anything. To close a gap, provision the site aga
    - **A CSV file**: one site per row, in the first column. A header row is skipped.
    - **Paste them in**: one per line, or separated by commas.
    Anything that is not a site name is listed and left out.
-   **Sites never to add** holds sites to leave out whatever the source, kept for this tenant. Press **Save never-add list** after changing it; saving works on read-only tenants too. A site is also left out when it is under a never-add site, or would cover one: google.com is left out if www.google.com is on the list, because a list entry covers the names under it. The page says how many are left out, and so does the preview.
+   **Sites never to add** holds sites to leave out whatever the source, kept for this tenant. Press **Save never-add list** after changing it; saving works on read-only tenants too. The box stays off until the saved list has loaded, because Save replaces the whole list. If you switched accounts in another browser tab, Save is refused and asks you to reload the page. A site is also left out when it is under a never-add site, or would cover one: google.com is left out if www.google.com is on the list, because a list entry covers the names under it. The page says how many are left out, and so does the preview.
 2. Pick the list: **Make a new list** and name it, or **Add to a list I have**. Adding never removes what the list already holds.
 3. Pick the **policy**, what it does with the sites (**Block**, **Allow**, **Log only**, **Redirect**, **Block without logging** or **Redirect without logging**), and where the rule goes. Rules are checked from the top, so a rule higher up wins.
 4. **Preview** says what will change and shows the policy's rules in their new order, with the new one marked. It also warns when the list is used by other policies, because new sites take effect there too.
@@ -459,12 +460,18 @@ If someone changes the policy between your Preview and **Add to policy**, nothin
 
 **Writes to Infoblox.** Lists everything Bloxsmith made and deleted, newest first, and deletes what you pick.
 
-- **What Bloxsmith made and deleted**: every change from Automate, Get an address, Site lists and the Editor, and every delete. Get an address, Site lists and the Editor also show their own under **Made here**.
+- **What Bloxsmith made and deleted**: every change from Automate, Get an address, Site lists and the Editor, and every delete. An Automate job also has **Remove**, which lists what is still there and then removes the whole job; see [Automate](#automate). Demo servers made on the Demo server page are listed below, with the same Remove.
+- **Made with Bloxsmith on this page**, on Automate, Get an address, Site lists and the Editor: the newest three items made there that are still in this account. Deleted items and items from another account are left out. **See everything made** opens this page.
 - **Delete something else**: pick what kind of item, type a name (or the full address for an IP address), and press **Find**. Up to 25 matches show.
 
 Every **Delete** asks once before it deletes. The question says either **Made by Bloxsmith on (date). Safe to delete.**, **Made by Bloxsmith, but it has changed since. Are you sure?**, or **Not made by Bloxsmith. Are you sure?** Only **Delete it** deletes.
 
+In the list, **Delete** shows only on items recorded on the account in use now.
+
 Some deletes are refused, and the page says why:
+- a DNS or IP item Bloxsmith made on another Infoblox account
+- a DNS or IP item from before Bloxsmith recorded the account (13 November 2026), when it is not found on the account in use now
+- a site in a list, when Bloxsmith made it but did not record the account
 - a custom list a policy still uses (delete its rule first)
 - a network or zone that holds things Bloxsmith did not make
 - a policy changed by someone else since you pressed Delete (press Delete again to check it afresh)
@@ -485,9 +492,9 @@ Before the first run, Proxmox needs a private bridge for the demo network, and t
 
 Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, DNS service, name server group, zone and records the run made. It is also written into the VM's description and kept in a run record in the app's state folder.
 
-**Tear down** lists what it would remove first, and removes nothing until you confirm. Before deleting each item it checks that the item still belongs to the run: the VM's name, bridge, seed disk and description, and that the Portal host is still at the run's address. Anything that fails a check is left alone and named. The demo network stays for the next run.
+**Tear down** lists what it would remove first, and removes nothing until you confirm. Before deleting each item it checks that the item still belongs to the run: the VM's name, bridge, seed disk and description, and that the Portal host is still at the run's address. Anything that fails a check is left alone and named. The demo network stays for the next run. Tear down works only on the Infoblox account the run was built on, and is off when Bloxsmith cannot tell which account is in use. Runs built before the account was recorded can be torn down on any account Bloxsmith can identify.
 
-## AI
+## Ask AI
 
 **Reads only.** One chat in the middle of the page. Looking up one name, and blocking a domain, is on the search result: see [Look up a domain, IP or host](#look-up-a-domain-ip-or-host).
 
@@ -520,7 +527,7 @@ These features need your Infoblox Portal user to be in the `ib-mcp-server-user` 
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
 | Block a bad domain | **Block domain** on that search result. This changes your block list | `infoblox-portal_make_patch_request` |
 | Unblock it again | **Unblock** on that search result | `infoblox-portal_make_delete_request` |
-| Ask a question in plain words | **AI** > **Ask AI**, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
+| Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Count assets when Infoblox's direct data source fails | **Assets**, automatically, as a backup | `infoblox-portal_query_cube` |
 | Read a large backup answer in pieces | **Assets**, with the action above | `infoblox-portal_query_stored_data` |
 
@@ -557,6 +564,8 @@ The picks decide the chart type, and the sentence above the chart says what it s
 **Open these assets in Infoblox** appears under an asset chart. It opens the Asset Inventory in the Infoblox Portal in a new tab with the same filter filled in. Press **Apply** there. Click a bar, or open **Open one of the bars**, to see only that bar's assets. The Portal opens on whichever account your browser used last, so switch it to the same account as this app or the counts won't match. Bars for a blank value ("Not reported"), and splits the Portal can't filter on (Category, Region), have no link.
 
 **Add to a page** puts the chart on Overview, DNS, Security, Network or Infra under a name you choose. There it becomes a normal panel. Arrange panels moves or hides it, and **Remove from this page** in its About (ⓘ) takes it off. Only the picks are saved, so the chart is drawn again from your Infoblox account each time the page opens, using whichever account is active. Saved charts are stored on this computer with the panel layouts, and every account sees the same ones.
+
+**Chart other Infoblox data** lets you chart any data set Infoblox lists. Those charts can't be saved, so it isn't offered while you change a saved chart or replace a panel.
 
 **Show technical names** swaps the plain names for the technical data and field names, for anyone who wants to copy them. This browser remembers the setting.
 
@@ -650,7 +659,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Provision | Demo data: Teardown log | the Infoblox API | No | it is a live log, not a chart |
 | Provision | Demo data: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
 | Automate | The job you picked | the Infoblox API | No | it is a form, not a chart |
-| Automate | Made here | the app's own run records | No | it is a list, not a chart |
+| Automate | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
 | Made with Bloxsmith | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
 | Made with Bloxsmith | Delete something else | the Infoblox API | No | it is a form, not a chart |
 | Best practices | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
@@ -661,7 +670,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Demo server | Build | Proxmox and the Infoblox API | No | it is a live log, not a chart |
 | Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
 | Demo server | Runs | the app's own run records | No | it is a list, not a chart |
-| AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
+| Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
 <!-- panel-sources:end -->
 
 ---

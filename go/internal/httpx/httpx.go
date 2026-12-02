@@ -486,17 +486,17 @@ func (g *Guard) HostGuard(next http.Handler) http.Handler {
 }
 
 // vaultGateGETExempt is the set of GET routes Python answers BEFORE the vault
-// gate (server.py 5009-5063): logo, brand, vault status, update check, sources,
-// views — registry/meta only, no tenant data leaks.
+// gate (server.py 5009-5063): logo, brand, vault status, update check,
+// views — meta only, no tenant data leaks.
 var vaultGateGETExempt = map[string]bool{
 	"/api/logo": true, "/api/brand": true, "/api/vault/status": true,
-	"/api/update/check": true, "/api/sources": true, "/api/views": true,
+	"/api/update/check": true, "/api/views": true,
 }
 
 // VaultGate is the VAULT_MODE lock (server.py GET 5065 / POST 6071): when the
 // server booted without an env API_KEY and no tenant key is active, no tenant
 // data may leave until the vault is unlocked — every /api/ path except the
-// registry/meta pre-gate routes returns 503 {"error":"vault locked","locked":
+// meta pre-gate routes returns 503 {"error":"vault locked","locked":
 // true}. authed reports whether an active Authorization is bound (Auth.Value()
 // != "" — the Go analogue of MCP_HEADERS.get("Authorization")). This is a no-op
 // when the server has an env API_KEY (vaultMode=false).
@@ -517,7 +517,7 @@ func (g *Guard) VaultGate(vaultMode bool, authed func() bool) func(http.Handler)
 }
 
 // vaultExempt mirrors Python's method-specific pre-gate ordering: GET exempts
-// the six registry routes; every non-GET verb exempts only /api/brand and the
+// the routes above; every non-GET verb exempts only /api/brand and the
 // /api/vault/* control routes (which run before the do_POST gate at 6071).
 func (g *Guard) vaultExempt(method, path string) bool {
 	if method == http.MethodGet {

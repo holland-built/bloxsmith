@@ -109,7 +109,8 @@ var ErrIncompleteRows = errors.New("mcp: pagination aborted before all rows were
 var ErrTransport = errors.New("mcp: transport error")
 
 // ErrRejected is wrapped into CallToolChecked's returned error whenever the
-// tool replied but the reply did not satisfy the SuccessPredicate (including
+// tool replied but marked the reply isError:true, or the reply did not satisfy
+// the SuccessPredicate (including
 // the case where no predicate exists at all — see CallToolChecked). The call
 // reached the tool; the write may or may not have landed upstream.
 var ErrRejected = errors.New("mcp: rejected")
@@ -673,13 +674,34 @@ func toolText(result json.RawMessage) string {
 	return r.Content[0].Text
 }
 
+// toolFailed reports a result marked isError:true: the tool ran and failed.
+// Read apart from the text so an odd isError value cannot cost the text.
+func toolFailed(result json.RawMessage) bool {
+	var r struct {
+		IsError bool `json:"isError"`
+	}
+	return json.Unmarshal(result, &r) == nil && r.IsError
+}
+
+// ToolError is a call the tool itself answered as failed (isError:true on an
+// HTTP 200). Text is what it said. Error leaves Text out, because the read
+// paths log the error and no part of a reply may reach the log.
+type ToolError struct {
+	Tool string
+	Text string
+}
+
+func (e *ToolError) Error() string {
+	return fmt.Sprintf("mcp %s: the tool reported an error", e.Tool)
+}
+
 // CallTool is session.call_tool: invoke a tool by name with its args, returning
 // the text payload of the first content block.
 //
-// WARNING: the returned error is TRANSPORT-only (network/HTTP/JSON-RPC
-// failure). Every upstream TOOL rejection (bad auth, bad request, unknown
-// arg, no stored data, ...) arrives as an ordinary text payload with
-// err == nil — this has produced a live false-success on a security control
+// WARNING: the returned error covers a transport failure (network/HTTP/
+// JSON-RPC) and a reply marked isError:true (*ToolError). An upstream TOOL
+// rejection (bad auth, bad request, unknown arg, no stored data, ...) can also
+// arrive UNMARKED, as an ordinary text payload with err == nil — this has produced a live false-success on a security control
 // (domain blocking). Any call site that MUTATES state must use
 // CallToolChecked instead, which fails closed on an unrecognised payload.
 func (c *Client) CallTool(ctx context.Context, name string, args map[string]any) (string, error) {
@@ -689,7 +711,11 @@ func (c *Client) CallTool(ctx context.Context, name string, args map[string]any)
 	if err != nil {
 		return "", err
 	}
-	return toolText(resp.Result), nil
+	text := toolText(resp.Result)
+	if toolFailed(resp.Result) {
+		return "", &ToolError{Tool: name, Text: text}
+	}
+	return text, nil
 }
 
 // SuccessPredicate decides whether a decoded tool payload is a recognised
@@ -725,6 +751,14 @@ func SuccessFieldTrue(text string, payload map[string]any) bool {
 // out-of-band (e.g. a read-back of the mutated resource).
 func (c *Client) CallToolChecked(ctx context.Context, name string, args map[string]any, ok SuccessPredicate) (string, error) {
 	text, err := c.CallTool(ctx, name, args)
+	// The tool answered, so this is a rejection, never a transport error, and
+	// the success predicate is not asked: isError outranks the text.
+	var te *ToolError
+	if errors.As(err, &te) {
+		var payload map[string]any
+		_ = json.Unmarshal([]byte(te.Text), &payload)
+		return te.Text, fmt.Errorf("mcp %s: rejected: %w: %s", name, ErrRejected, describeFailure(te.Text, payload))
+	}
 	if err != nil {
 		// An id mismatch is NOT a transport error. ErrTransport tells the caller
 		// nothing was applied — the wire never carried the call — and here the

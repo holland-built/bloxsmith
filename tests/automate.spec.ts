@@ -1,8 +1,9 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The Automate page: pick a job, Preview, Build, and the change appears in Your
-// recent changes, where Remove lists what is still there before deleting it.
+// The Automate page: pick a job, Preview, Build, and the item appears under Made
+// with Bloxsmith on this page. Remove for the whole job is on Made with
+// Bloxsmith, where it lists what is still there before deleting it.
 // The server side (recording exact IDs, removing only those) is pinned by
 // go/internal/server/desk_test.go; this pins what a person sees and clicks.
 
@@ -10,7 +11,9 @@ function json(route: import('@playwright/test').Route, body: unknown, status = 2
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
+const HERE = 'tenant-a/-';
 const RUN = {
+  tenant: HERE,
   id: 'r-20261105-120000-ab12',
   job: 'ip',
   title: 'IP address for printer-02: 10.2.1.7',
@@ -32,7 +35,7 @@ test.beforeEach(async ({ page }) => {
 test('get an IP address: preview, build, then remove it', async ({ page }) => {
   let runs: unknown[] = [];
   const posted: Record<string, unknown>[] = [];
-  await page.route('**/api/desk/runs', (route) => json(route, { runs }));
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs }));
   await page.route('**/api/desk/run', async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
     posted.push(body);
@@ -49,7 +52,7 @@ test('get an IP address: preview, build, then remove it', async ({ page }) => {
 
   await page.goto('/#automate');
   await expect(page.getByRole('heading', { name: 'What do you want to do?' })).toBeVisible();
-  await expect(page.getByText('Nothing made here yet.')).toBeVisible();
+  await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
 
   const job = page.locator('[data-panel-id="automate-job"]');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
@@ -65,6 +68,11 @@ test('get an IP address: preview, build, then remove it', async ({ page }) => {
   await job.getByRole('button', { name: 'Build it' }).click();
   await expect(job.getByText('Done. 10.2.1.7 is reserved.')).toBeVisible();
   expect(posted[1]).toEqual({ job: 'ip', input: { space: 'ipam/ip_space/a', subnet_id: 'ipam/subnet/s2', name: 'printer-02' }, dry: false });
+
+  const made = page.locator('[data-panel-id="automate-recent"]');
+  await expect(made.locator('[data-made-recent] li')).toHaveCount(1);
+  await expect(made.locator('[data-made-recent]')).toContainText('IP address for printer-02: 10.2.1.7');
+  await made.getByRole('link', { name: 'See everything made' }).click();
 
   const row = page.locator(`[data-run="${RUN.id}"]`);
   await expect(row).toContainText('IP address for printer-02: 10.2.1.7');
@@ -115,7 +123,7 @@ test('a slow Preview that answers after an answer changed is ignored', async ({ 
 test('a run that could not be fully removed says so and offers Remove again', async ({ page }) => {
   const stuck = { ...RUN, status: 'remove-failed', error: '1 item(s) could not be removed. Remove again to retry them.',
     objects: [{ ...RUN.objects[0], state: 'failed', error: 'delete failed (500)' }] };
-  await page.route('**/api/desk/runs', (route) => json(route, { runs: [stuck] }));
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [stuck] }));
   await page.goto('/#automate');
   const row = page.locator(`[data-run="${RUN.id}"]`);
   await expect(row).toContainText('Some items were not confirmed as removed');
@@ -133,7 +141,7 @@ test('a failed Remove says which items are unknown, refused or never sent', asyn
     const stuck = { ...RUN, status: 'remove-failed', error: '1 item(s) need checking.',
       objects: [{ ...RUN.objects[0], state: 'failed', outcome: c.outcome, error: 'the reason' }] };
     await page.unroute('**/api/desk/runs');
-    await page.route('**/api/desk/runs', (route) => json(route, { runs: [stuck] }));
+    await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [stuck] }));
     await page.goto('/#automate');
     await page.reload();
     const row = page.locator(`[data-run="${RUN.id}"]`);
@@ -292,10 +300,10 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
 
 test('Remove says when a network will be kept because it holds other things', async ({ page }) => {
   const net = { ...RUN, job: 'network', title: 'Network demo', objects: [{ id: 'ipam/subnet/s9', kind: 'subnet', label: '10.9.4.0/26', state: 'created' }] };
-  await page.route('**/api/desk/runs', (route) => json(route, { runs: [net] }));
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [net] }));
   await page.route('**/api/desk/remove', (route) => json(route, { dry_run: true, run: net, would_remove: [
     { id: 'ipam/subnet/s9', label: '10.9.4.0/26', exists: true, blocked: 'This network now holds 2 address(es) this change did not make, so it was not deleted. Release them first.' } ] }));
-  await page.goto('/#automate');
+  await page.goto('/#made');
   const row = page.locator(`[data-run="${RUN.id}"]`);
   await row.getByRole('button', { name: 'Remove' }).click();
   await expect(row.locator('[data-remove-plan]')).toContainText('Will be kept: This network now holds 2 address(es)');
@@ -371,7 +379,7 @@ test('a demo kit shows its demo server building, and a failed join points at the
     { id: 'dns/record/r1', kind: 'dns_record', label: 'www.acme.lab.example.com A 10.9.0.10', state: 'created' },
     { id: 'c-20261105-120000', kind: 'demo_server', label: 'demo server', state: 'created' }] };
   let status = 'building';
-  await page.route('**/api/desk/runs', (route) => json(route, { runs: [kit], demo: {
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [kit], demo: {
     'c-20261105-120000': { change: 'c-20261105-120000', status, ip: '10.99.0.7',
       error: status === 'failed' ? 'join: the VM did not join the Portal in time' : '' } } }));
   await page.goto('/#automate');
@@ -384,7 +392,7 @@ test('a demo kit shows its demo server building, and a failed join points at the
 });
 
 test('demo servers from the Demo server page are listed and removed only on request', async ({ page }) => {
-  await page.route('**/api/desk/runs', (route) => json(route, { runs: [], older_demos: [
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [], older_demos: [
     { change: 'c-20261101-100000', status: 'ready', ip: '10.99.0.5', created: '2026-11-01T10:00:00Z' }] }));
   let body: Record<string, unknown> = {};
   await page.route('**/api/desk/remove', async (route) => {
@@ -392,7 +400,7 @@ test('demo servers from the Demo server page are listed and removed only on requ
     return json(route, { dry_run: true, would_remove: [{ id: 'c-20261101-100000', label: 'demo server 10.99.0.5', exists: true,
       parts: ['VM 211 (nios-demo) with its disk and seed', 'Reserved address 10.99.0.5'] }] });
   });
-  await page.goto('/#automate');
+  await page.goto('/#made');
   const older = page.locator('[data-older-demos]');
   await expect(older).toContainText('Demo server 10.99.0.5');
   await older.getByRole('button', { name: 'Remove' }).click();
@@ -437,4 +445,85 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   await expect(job.getByRole('radio', { name: 'Europe' })).toBeChecked();
   await expect(job.getByRole('checkbox', { name: /Include a demo DNS server/ })).not.toBeChecked();
   expect(built).toBe(false);
+});
+
+test('Remove is off, with the reason, when the change is not known to be on this account', async ({ page }) => {
+  let tenant = HERE;
+  let posts = 0;
+  const { tenant: _recorded, ...unrecorded } = RUN;
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant, runs: [
+    { ...RUN, id: 'r-here' }, { ...RUN, id: 'r-other', tenant: 'tenant-b/-' }, { ...unrecorded, id: 'r-old' },
+    { ...RUN, id: 'r-done', tenant: 'tenant-b/-', status: 'removed', objects: [{ ...RUN.objects[0], state: 'removed' }] }],
+    older_demos: [{ change: 'c-20261101-100000', status: 'ready', ip: '10.99.0.5', created: '2026-11-01T10:00:00Z' }] }));
+  await page.route('**/api/desk/remove', (route) => { posts += 1; return json(route, { dry_run: true, would_remove: [] }); });
+  await page.goto('/#made');
+  const remove = (id: string) => page.locator(`[data-run="${id}"]`).getByRole('button', { name: 'Remove' });
+
+  await expect(remove('r-here')).toBeEnabled();
+  await expect(remove('r-other')).toBeDisabled();
+  await expect(remove('r-other')).toHaveAccessibleDescription('Made on another account');
+  await expect(page.locator('[data-run="r-other"]').getByText('Made on another account')).toBeVisible();
+  await expect(remove('r-old')).toBeDisabled();
+  await expect(remove('r-old')).toHaveAccessibleDescription('Account not recorded. Remove it in the Infoblox Portal.');
+  await expect(page.locator('[data-run="r-old"]').getByText('Account not recorded. Remove it in the Infoblox Portal.')).toBeVisible();
+  // Nothing left to remove: no button, so no reason either.
+  await expect(remove('r-done')).toHaveCount(0);
+  await expect(page.locator('[data-run="r-done"]')).not.toContainText('another account');
+  // A demo server from the Demo server page is never stranded.
+  await expect(remove('c-20261101-100000')).toBeEnabled();
+
+  tenant = '';
+  await page.reload();
+  for (const id of ['r-here', 'r-other', 'r-old', 'c-20261101-100000']) {
+    await expect(remove(id)).toBeDisabled();
+    await expect(remove(id)).toHaveAccessibleDescription('Cannot tell which account this is.');
+  }
+  expect(posts).toBe(0);
+});
+
+test('an older demo server is removed only on its own account, and an unrecorded demo points to the Demo server page', async ({ page }) => {
+  const { tenant: _recorded, ...unrecorded } = RUN;
+  const kit = { ...unrecorded, id: 'r-kit', objects: [{ id: 'c-kit', kind: 'demo_server', label: 'demo server', state: 'created' }] };
+  let status = 'ready';
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [kit], demo: { 'c-kit': { change: 'c-kit', status } }, older_demos: [
+    { change: 'c-here', status: 'ready', tenant: HERE }, { change: 'c-other', status: 'ready', tenant: 'tenant-b/-' }, { change: 'c-old', status: 'ready', tenant: '' }] }));
+  await page.goto('/#made');
+  const remove = (id: string) => page.locator(`[data-run="${id}"]`).getByRole('button', { name: 'Remove' });
+  await expect(remove('c-here')).toBeEnabled();
+  await expect(remove('c-old')).toBeEnabled();
+  await expect(remove('c-other')).toBeDisabled();
+  await expect(remove('c-other')).toHaveAccessibleDescription('Made on another account');
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on the Demo server page.');
+  // Once that server is gone, what is left is in the Portal.
+  status = 'removed';
+  await page.reload();
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Remove it in the Infoblox Portal.');
+});
+
+test('a job still going or needing attention stays on Automate, above the newest three', async ({ page }) => {
+  const obj = (id: string, state = 'created') => ({ id: `ipam/address/${id}`, kind: 'address', label: id, state });
+  const run = (id: string, over: object) => ({ ...RUN, id, title: id, objects: [obj(id)], ...over });
+  await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [
+    run('r-building', { status: 'building', objects: [] }),
+    run('r-removing', { status: 'removing' }),
+    run('r-stuck', { status: 'remove-failed', error: 'One item was refused.', objects: [obj('10.2.1.8', 'failed')] }),
+    run('r-half', { status: 'failed', error: 'Stopped part way.' }),
+    run('r-cleared', { status: 'failed', objects: [obj('10.2.1.9', 'removed')] }),
+    run('r-demo', { objects: [{ id: 'c-1', kind: 'demo_server', label: 'demo server', state: 'created' }] }),
+    run('r-ok', {}),
+  ], demo: { 'c-1': { change: 'c-1', status: 'failed', error: 'the VM did not start' } } }));
+  await page.goto('/#automate');
+  const made = page.locator('[data-panel-id="automate-recent"]');
+  await expect(made.locator('[data-run]')).toHaveCount(5);
+  for (const id of ['r-building', 'r-removing', 'r-stuck', 'r-half', 'r-demo']) await expect(made.locator(`[data-run="${id}"]`)).toBeVisible();
+  await expect(made.locator('[data-run="r-stuck"]')).toContainText('One item was refused.');
+  await expect(made.locator('[data-run="r-stuck"]').getByRole('button', { name: 'Remove' })).toBeEnabled();
+  await expect(made.locator('[data-run="r-half"]')).toContainText('Did not finish');
+  await expect(made.locator('[data-run="r-half"]').getByRole('button', { name: 'Remove' })).toBeEnabled();
+  // Below them, only what is not already shown above.
+  await expect(made.locator('[data-made-recent] li')).toHaveCount(1);
+  await expect(made.locator('[data-made-recent] li')).toContainText('r-ok');
+  const top = await made.locator('[data-recent-changes]').boundingBox();
+  const rest = await made.locator('[data-made-recent]').boundingBox();
+  expect(top!.y).toBeLessThan(rest!.y);
 });

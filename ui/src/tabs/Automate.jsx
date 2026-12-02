@@ -6,11 +6,11 @@
 // Changes made there are not recorded here and cannot be removed from here.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
-import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
+import { writeFailureText } from '../lib/writeFailure.js'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { DevicesInput, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
-import { Card, COLORS, Empty, FetchError, FIELD_CLS, PreviewApply, TabIntro } from '../components/ui.jsx'
+import { Card, COLORS, FetchError, FIELD_CLS, PreviewApply, TabIntro } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import CheckedAgainst from '../components/CheckedAgainst.jsx'
@@ -18,7 +18,9 @@ import { playbookFor } from '../lib/ansible.js'
 import { sizeWords, usableCount, withSize } from '../lib/sizes.js'
 import { useHashParams } from '../lib/hash.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
-import { formatWhen } from '../lib/dates.js'
+import { needsAttention } from '../lib/madeRecent.js'
+import { MadeRecentItems } from '../components/MadeRecent.jsx'
+import RunRow from '../components/RunRow.jsx'
 
 const JOBS = [
   { id: 'ip', title: 'Get an IP address', says: 'The next free address in a subnet you pick' },
@@ -675,175 +677,13 @@ function NetworkJob({ onBuilt, ro, start = {} }) {
   )
 }
 
-const STATUS_WORDS = {
-  building: 'Building',
-  built: 'Built',
-  failed: 'Did not finish',
-  removing: 'Removing',
-  removed: 'Removed',
-  'remove-failed': 'Some items were not confirmed as removed',
-  ready: 'Ready',
-}
-
-const OBJECT_WORDS = { created: '', removed: 'removed', gone: 'was already gone', failed: 'could not be removed' }
-// A removal with no clear answer may have worked, so it is not called a failure.
-const objectWord = (o) => {
-  if (o.state === 'failed' && o.outcome === 'not-sent') return 'not removed, the delete was never sent'
-  return o.error === WRITE_UNKNOWN || o.outcome === 'unknown' ? 'result unknown' : OBJECT_WORDS[o.state]
-}
-
-const REMOVE_FAILED_WORDS = {
-  unknown: 'Some items may or may not have been removed',
-  refused: 'Infoblox refused to remove some items',
-  'not-sent': 'Some items were kept, and their delete was never sent',
-}
-
-// One kind of result gets its own words. A mix, or an older run that did not
-// record the kind, keeps the general sentence; the run's message gives counts.
-function statusWord(run) {
-  if (run.status === 'remove-failed') {
-    const kinds = new Set(run.objects.filter((o) => o.state === 'failed').map((o) => o.outcome))
-    if (kinds.size === 1) {
-      const [kind] = kinds
-      if (REMOVE_FAILED_WORDS[kind]) return REMOVE_FAILED_WORDS[kind]
-    }
-  }
-  return STATUS_WORDS[run.status] || run.status
-}
-
-function when(iso) {
-  const t = Date.parse(iso)
-  if (!t) return ''
-  return formatWhen(t)
-}
-
-// One row of Made here, with its own Remove: first a list of what
-// is still there, then a second click to delete it.
-// A demo server's own state, read from its run on the Demo server side.
-const DEMO_WORDS = {
-  building: 'building, about 15 minutes in all',
-  ready: 'ready',
-  failed: 'did not finish',
-  removing: 'removing',
-  'remove-failed': 'could not be fully removed',
-  removed: 'removed',
-}
-
-// The join token is reused from the Demo server settings. An expired one
-// cannot be spotted ahead of time; the server just never joins the Portal.
-const joinFailed = (d) => d?.status === 'failed' && /join|portal/i.test(d.error || '')
-
-function DemoServerLine({ o, info }) {
-  if (!info) return <li>{o.label}{objectWord(o) ? `: ${objectWord(o)}` : ''}{o.error ? ` (${o.error})` : ''}</li>
-  return (
-    <li data-demo-server={o.id}>
-      {info.ip ? `demo server ${info.ip}` : o.label}: {objectWord(o) && o.state !== 'created' ? objectWord(o) : (DEMO_WORDS[info.status] || info.status)}
-      {info.status === 'failed' && info.error ? ` (${info.error})` : ''}
-      {o.error ? ` (${o.error})` : ''}
-      {joinFailed(info) && (
-        <span className="block" style={{ color: COLORS.warn }}>
-          If the join token has expired, paste a new one on the <a className="underline" href="#demo">Demo server</a> page, then Remove this and build it again.
-        </span>
-      )}
-    </li>
-  )
-}
-
-function RunRow({ run, onChanged, ro, demo = {}, removeBody }) {
-  const [plan, setPlan] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
-  const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
-  const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
-
-  async function call(dry) {
-    setBusy(true)
-    setError(null)
-    const r = await authFetch('/api/desk/remove', { method: 'POST', body: JSON.stringify({ ...(removeBody || { run: run.id }), dry }) })
-    setBusy(false)
-    const j = r.data || {}
-    if (dry) {
-      if (!r.ok) setError(j.error || failureText(r.status, 'check what would be removed'))
-      else setPlan(j.would_remove || [])
-      return
-    }
-    setPlan(null)
-    if (!r.ok || !r.data || j.ok === false) setError(writeFailureText(r.status, r.data, 'remove these items'))
-    onChanged()
-  }
-
-  return (
-    <li data-run={run.id} className="flex flex-col gap-1 px-3 py-2 border-b border-border last:border-b-0">
-      <div className="flex items-start gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="text-copy font-medium text-txt">{run.title}</p>
-          <p className="text-note text-muted">
-            {statusWord(run)}{run.created ? `, ${when(run.created)}` : ''}
-          </p>
-        </div>
-        {canRemove && !plan && (
-          <button type="button" disabled={busy} onClick={() => call(true)}
-            className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover">
-            {busy ? 'Checking…' : 'Remove'}
-          </button>
-        )}
-      </div>
-      {run.error && <p className="text-note" style={{ color: COLORS.warn }}>{run.error}</p>}
-      {run.note && <p className="text-note text-muted">{run.note}</p>}
-      {run.objects.some((o) => OBJECT_WORDS[o.state] || o.kind === 'demo_server') && (
-        <ul className="text-note text-muted">
-          {run.objects.map((o) => o.kind === 'demo_server'
-            ? <DemoServerLine key={o.id} o={o} info={demo[o.id]} />
-            : <li key={o.id}>{o.label}{objectWord(o) ? `: ${objectWord(o)}` : ''}{o.error ? ` (${o.error})` : ''}</li>)}
-        </ul>
-      )}
-      {plan && (
-        <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
-          {plan.length === 0
-            ? <p className="text-note">Nothing from this change is left to remove.</p>
-            : <>
-                <p className="text-note text-txt">{`Made by Bloxsmith${run.created ? ` on ${when(run.created)}` : ''}. Safe to delete.`} This will delete:</p>
-                <ul className="text-note list-disc pl-5">
-                  {plan.map((o) => (
-                    <li key={o.id}>
-                      {o.label}{o.exists ? '' : o.gone ? ' (already gone)' : ' (could not check it)'}
-                      {(o.parts ?? []).length > 0 && <span className="block text-muted">{o.parts.join('; ')}</span>}
-                      {o.blocked && <span className="block" style={{ color: COLORS.warn }}>Will be kept: {o.blocked}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </>}
-          <div className="flex gap-2">
-            {plan.length > 0 && (
-              <button type="button" disabled={busy || ro} onClick={() => call(false)}
-                className="text-note font-medium px-3 py-1 rounded-control"
-                style={{ background: COLORS.crit, color: COLORS.onCrit }}>
-                {busy ? 'Removing…' : 'Delete these'}
-              </button>
-            )}
-            <button type="button" onClick={() => setPlan(null)}
-              className="text-note px-3 py-1 rounded-control border border-border text-txt">Cancel</button>
-          </div>
-        </div>
-      )}
-      {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
-    </li>
-  )
-}
-
-// A demo server made on the Demo server page, shown as a change of its own.
-const olderDemoRun = (d) => ({
-  id: d.change, title: d.ip ? `Demo server ${d.ip}` : 'Demo server', created: d.created, status: d.status, error: d.error,
-  objects: [{ id: d.change, kind: 'demo_server', label: 'demo server', state: d.status === 'removed' ? 'removed' : 'created' }],
-})
-
+// What was made here: jobs still going or needing attention, then the newest
+// three items still there. Everything else is on Made with Bloxsmith.
 function RecentChanges({ api, ro }) {
-  // Only Automate's own runs: other pages' changes are on Made with Bloxsmith.
-  const list = (api.data?.runs ?? []).filter((r) => !r.source)
   const demo = api.data?.demo ?? {}
-  const older = api.data?.older_demos ?? []
+  const open = (api.data?.runs ?? []).filter((r) => !r.source && needsAttention(r, demo))
   // While a change or its demo server is still going, check every 20 seconds.
-  const building = list.some((r) => r.status === 'building' || r.status === 'removing') ||
+  const building = open.some((r) => r.status === 'building' || r.status === 'removing') ||
     Object.values(demo).some((d) => d.status === 'building' || d.status === 'removing')
   const { refetch } = api
   useEffect(() => {
@@ -852,24 +692,13 @@ function RecentChanges({ api, ro }) {
     return () => clearInterval(t)
   }, [building, refetch])
   return (
-    <Card panelId="automate-recent" title="Made here" span={6}
-      note="Changes made on this page. Each one can be removed.">
-      {list.length === 0
-        ? (!api.loading && !api.error && <Empty>Nothing made here yet.</Empty>)
-        : <ul data-recent-changes="">{list.map((r) => <RunRow key={r.id} run={r} ro={ro} demo={demo} onChanged={refetch} />)}</ul>}
-      {older.length > 0 && (
-        <div data-older-demos="" className="mt-3">
-          <h3 className="text-copy font-medium px-3">Demo servers made on the Demo server page</h3>
-          <p className="text-note text-muted px-3">Still running. Each is removed only when you press Remove.</p>
-          <ul>
-            {older.map((d) => (
-              <RunRow key={d.change} run={olderDemoRun(d)} ro={ro} demo={{ [d.change]: d }}
-                removeBody={{ demo_change: d.change }} onChanged={refetch} />
-            ))}
-          </ul>
-        </div>
+    <Card panelId="automate-recent" title="Made with Bloxsmith on this page" span={6}>
+      {open.length > 0 && (
+        <ul data-recent-changes="">
+          {open.map((r) => <RunRow key={r.id} run={r} ro={ro} tenant={api.data?.tenant} demo={demo} onChanged={refetch} />)}
+        </ul>
       )}
-      <FetchError error={api.error} stale={list.length > 0} what="what was made here" />
+      <MadeRecentItems api={api} sources={['']} ro={ro} skip={open} />
     </Card>
   )
 }

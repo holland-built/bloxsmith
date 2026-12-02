@@ -198,11 +198,26 @@ export function chainRows(entries) {
       actor,
       event,
       detail,
+      // A nightly update check that found nothing to install (go/autoupdate.go).
+      _nothingNew: event === 'auto-update-result' && e?.detail?.outcome === 'no-update',
       // The record as written, for the cell's title, when the words differ.
       ...(record !== detail ? { _record: record } : {}),
       _search: `${actor} ${event} ${detail}${record !== detail ? ` ${record}` : ''}`.toLowerCase(),
     }
   })
+}
+
+/**
+ * `rows` with the nightly checks that found nothing new folded into one line,
+ * placed where the first of them stood. `open` lists them under that line. One
+ * check alone stays an ordinary row. Drawing only: counts use the rows given.
+ */
+export function foldNightly(rows, open) {
+  const quiet = rows.filter((r) => r._nothingNew)
+  if (quiet.length < 2) return rows
+  const { _ms, actor, event } = quiet[0]
+  const line = { _key: 'nightly-fold', _fold: true, _ms, actor, event, detail: `${quiet.length.toLocaleString()} nightly checks, nothing new` }
+  return rows.flatMap((r) => (!r._nothingNew ? [r] : r !== quiet[0] ? [] : open ? [line, ...quiet] : [line]))
 }
 
 /**

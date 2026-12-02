@@ -144,7 +144,7 @@ func TestDeskRemove_RetryKeepsAnEarlierUnknown(t *testing.T) {
 func TestDeskRemove_ZoneRetryKeepsAnEarlierUnknown(t *testing.T) {
 	d, f, _ := newDeskDeps(t)
 	f.exists["dns/auth_zone/z-1"] = true
-	run := runs.Run{ID: "r-zone", Job: "branch", Status: runs.Built, Created: "2026-11-05T00:00:00Z",
+	run := runs.Run{ID: "r-zone", Job: "branch", Tenant: accountNow(t, d), Status: runs.Built, Created: "2026-11-05T00:00:00Z",
 		Objects: []runs.Object{{ID: "dns/auth_zone/z-1", Kind: "dns_zone", Label: "z", State: runs.Created}}}
 	if err := d.ledger().Add(run); err != nil {
 		t.Fatal(err)

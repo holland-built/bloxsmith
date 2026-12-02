@@ -179,7 +179,7 @@ var panelSources = []PanelSource{
 
 	// ---- Automate ----
 	restPanel("automate-job", "Automate", "The job you picked", srcAPI, whyForm),
-	{ID: "automate-recent", Page: "Automate", Name: "Made here", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
+	{ID: "automate-recent", Page: "Automate", Name: "Made with Bloxsmith on this page", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
 	// ---- Made with Bloxsmith ----
 	{ID: "made-all", Page: "Made with Bloxsmith", Name: "What Bloxsmith made and deleted", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
@@ -203,7 +203,7 @@ var panelSources = []PanelSource{
 	{ID: "demo-runs", Page: "Demo server", Name: "Runs", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
 	// ---- AI ----
-	{ID: "ai-ask", Page: "AI", Name: "Ask AI", Kind: "local", Source: "the AI model, reading the Infoblox API",
+	{ID: "ai-ask", Page: "Ask AI", Name: "Ask AI", Kind: "local", Source: "the AI model, reading the Infoblox API",
 		Builder: "no", Why: "the AI writes the answer, and Build a chart uses no AI"},
 }
 

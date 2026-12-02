@@ -285,6 +285,63 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     expect(age).toBeLessThan(24.1 * HOUR);
   });
 
+  // ---- the tiles count people, from their own read ----
+
+  // 434 of the newest 500 rows are one automated account, and the only deletion
+  // by a person is row 501, which only the people read reaches.
+  const busyTenant = (route: import('@playwright/test').Route) => {
+    if (new URL(route.request().url()).searchParams.get('kind') === 'people') {
+      const rows = Array.from({ length: 66 }, (_, i) => row({ id: `p${i}`, ts: agoIso((i + 1) * 60 * 1000), user: 'someone@example.com', who_kind: 'person' }));
+      rows.push(row({ id: 'p-del', ts: agoIso(9 * HOUR), user: 'someone@example.com', who_kind: 'person', action: 'DELETE' }));
+      return fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false });
+    }
+    const rows = Array.from({ length: 500 }, (_, i) => row({
+      id: `l${i}`, ts: agoIso((i + 1) * 5 * 1000), ...(i < 434 ? {} : { user: 'someone@example.com', who_kind: 'person' }),
+      // A failure by the automated account must not reach the Failed tile.
+      ...(i === 0 ? { user: 'nightly-runner', result: 'failure' } : {}),
+    }));
+    return fulfillJson(route, { count: 500, rows, status: 'ok', truncated: true });
+  };
+
+  test('(g) a busy automated account does not hide what people did', async ({ page }) => {
+    await page.route('**/api/csp-audit*', busyTenant);
+    await page.goto('/#changes');
+
+    await expect(band(page, 'deletions')).toContainText('Deletions by people');
+    await expect(band(page, 'deletions').locator('.ov-num')).toHaveText('1');
+    await expect(band(page, 'failures')).toContainText('Failed by people');
+    await expect(band(page, 'failures')).toHaveAttribute('data-state', 'none');
+    await expect(band(page, 'failures').locator('.ov-num')).toHaveText('0');
+    await expect(page.locator('[data-changes-automated]')).toHaveText('434 of these 500 are automated');
+    await expect(page.locator('[data-changes-people-cap]')).toHaveCount(0);
+    // The list keeps its own limit, beside the list.
+    await expect(page.locator('[data-panel-id="changes-changed-objects"] [data-changes-cap]')).toBeVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      if (process.env.CHANGES_SHOTS) await page.screenshot({ path: `${process.env.CHANGES_SHOTS}/changes-${width}.png` });
+    }
+  });
+
+  test('(g) a people read that was cut off is Unknown, and one that failed is unavailable, never 0', async ({ page }) => {
+    let people: object = { count: 0, rows: [], status: 'ok', truncated: true };
+    await page.route('**/api/csp-audit*', (route) =>
+      new URL(route.request().url()).searchParams.get('kind') === 'people' ? fulfillJson(route, people) : busyTenant(route));
+    await page.goto('/#changes');
+    for (const key of ['deletions', 'failures', 'outOfHours', 'newActors']) {
+      await expect(band(page, key)).toHaveAttribute('data-state', 'unknown');
+      await expect(band(page, key).locator('.ov-num')).toContainText('—');
+    }
+    await expect(page.locator('[data-changes-people-cap]')).toContainText("Older changes by people weren't checked");
+
+    people = { count: 0, rows: [], status: 'error', truncated: false };
+    await page.reload();
+    await expect(page.getByText('Changes by people are unavailable')).toBeVisible();
+    await expect(page.locator('[data-changes-band]')).toHaveCount(0);
+    // The list still has its own good read.
+    await expect(page.locator('[data-changes-automated]')).toHaveText('434 of these 500 are automated');
+  });
+
   // ---- the dashboard restyle, 2026-11-10 ----
   //
   // The review of 2026-11-10 found the page titled "last 24 hours" over a feed

@@ -78,8 +78,8 @@ set -uo pipefail
 # all — declaring `permissions: contents: read` in ci.yml closes that, but not the
 # second hole: under a by-name exemption, the very commit that adds
 # `contents: write` to ci.yml is a change to ci.yml, so it would exempt itself. A
-# CI check would go red only AFTER the push (master has no branch protection and
-# SHIP.md pushes straight to it), and the same commit can edit the check. Nor is
+# CI check cannot block it either: master has no branch protection, so a red check
+# stops no merge, and the same commit can edit the check. Nor is
 # grepping for `git push` a capability model — `gh`, `curl` against the API, and any
 # third-party action can write when the token allows it.
 #
@@ -320,8 +320,8 @@ git rev-parse --verify --quiet "$SINCE" >/dev/null \
   || { echo "needs-tag: '$SINCE' is not a ref in this repo" >&2; exit 2; }
 
 # This reads COMMITTED history only. In SHIP.md's order that is always right —
-# step 2 commits and step 3 pushes, so by the time step 4 runs, HEAD is the
-# thing being released. Run by hand before committing, though, it silently
+# step 3 merges and moves to the merged code, so by the time step 4 runs, HEAD is
+# the thing being released. Run by hand before committing, though, it silently
 # answers about the wrong tree: staged workflow changes gave `skip` during this
 # script's own development, which is the exact wrong answer delivered
 # confidently. Warned, not failed, because the verdict for HEAD is still a real

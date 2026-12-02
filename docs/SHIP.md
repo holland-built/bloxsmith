@@ -6,35 +6,13 @@ Repo: `github.com/holland-built/bloxsmith`. Run `/release` from anywhere in the 
 only one `/release` executes (it resolves `$REPO_ROOT/SHIP.md`). Read that one to
 ship; read this one to understand what shipping does.
 
-## Environments
-| Env | Branch | Default | Notes |
-|-----|--------|---------|-------|
-| prod | master | * | single-branch repo; push straight to master |
+Changes go through a pull request, and the release tag comes after it merges. The
+root `SHIP.md` has the environments and the steps, from the UI rebuild to the tag.
 
-## Steps
-
-Summarised from the root `SHIP.md`, which is authoritative. Do not follow this
-section instead of that one — this copy exists so the reference below has
-something to attach to.
-
-1. **Rebuild the UI into `go/web` before anything else.**
-   `cd ui && npm run build && cp -R dist/* ../go/web/`, then
-   commit `go/web` if it changed. The Go binary embeds `go/web` (`go:embed all:web`
-   in `go/embed.go`), so a release built without this step ships the *previous*
-   UI while every local check passes. `ci.yml`'s first job fails the build if any
-   file in `ui/dist` is missing from `go/web` or differs. Old hashed files may stay
-   in `go/web`. Its error message is this exact command. This step was missing from this file entirely until 2026-08-11.
-2. Commit + push to `master`. Single-branch repo: the Go single-binary app
-   (plan 030) lives on `master` and releases are cut from it via goreleaser.
-3. Ask `bash scripts/needs-tag.sh` whether this push is a release, and do what it
-   says. `tag` → `git tag vX.Y.Z && git push origin vX.Y.Z`; `skip` → the push is
-   the whole thing, stop. Pushing `master` alone publishes nothing; the tag is what
-   fires `release.yml` — which is the point, because a change that ships nothing to
-   a customer should not fire it. The rule is a path list rather than a judgment
-   call, it lives in the script, and `--selftest` pins it. Root `SHIP.md` step 4
-   carries the full reasoning and the two releases that prompted it (`v3.65.3`, a
-   README edit, and `6bc5ee3`, test files) — do not restate it here and let the two
-   drift again.
+**Why the UI rebuild comes first.** The Go binary embeds `go/web` (`go:embed all:web`
+in `go/embed.go`), so a release built without it ships the *previous* UI while every
+local check passes. `ci.yml`'s first job fails the build if any file in `ui/dist` is
+missing from `go/web` or differs. Old hashed files may stay in `go/web`.
 
 **On "the Python/Docker path was removed".** What went away is the *Python* app and
 its container — there is no `requirements.txt`, no FastAPI image, and the only
@@ -67,8 +45,8 @@ The app is a self-updating Go binary (embedded UI, `bloxsmith update` / in-app
 installer and self-update consume, plus a multi-arch ghcr image.
 
 ### Canonical: tag-triggered CI (`.github/workflows/release.yml`)
-1. Tag on `master`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-2. The push fires `release.yml`, which runs goreleaser in CI and produces:
+1. The tag, pushed after the pull request merges (root `SHIP.md`, step 4).
+2. That push fires `release.yml`, which runs goreleaser in CI and produces:
    - **GitHub Release**: per-OS tarballs + `checksums.txt` + both install
      scripts (`install.sh`, `install.ps1`) via `release.extra_files`.
    - **ghcr image**: multi-arch (amd64+arm64), **cosign keyless-signed** (GitHub

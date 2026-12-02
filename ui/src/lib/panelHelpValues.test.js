@@ -473,12 +473,9 @@ const CLAIMS = [
   },
   {
     panel: 'changes-notability',
-    says: /when the 500-event limit was reached/,
+    says: /when older changes by people were not checked/,
     file: CHANGES_LIB,
-    proofs: [
-      { re: /export const ROW_CAP = 500/, expect: 'ROW_CAP = 500' },
-      { re: /cap: ROW_CAP,/, expect: 'the notability summary reports ROW_CAP as its cap' },
-    ],
+    proofs: [{ re: /const capped = payload\?\.truncated === true/, expect: 'the note follows the people read\'s own truncated flag' }],
   },
   {
     panel: 'changes-notability',
@@ -1134,6 +1131,16 @@ const CLAIMS = [
     file: PROVISION,
     proofs: [LOG_ERROR_RED_PROOF],
   },
+  // ---- Automate: the short made list ----
+  {
+    panel: 'automate-recent',
+    says: /the newest three items made on this page that are still in this account/,
+    file: 'ui/src/components/MadeRecent.jsx',
+    proofs: [
+      { re: /newestLive\(api\.data\?\.runs \?\? \[\], sources, tenant, 3, skip, demo\)/, expect: 'at most 3 items, on this page and account' },
+    ],
+  },
+
   // ---- Value: Bloxsmith activity ----
   {
     panel: 'value-work',

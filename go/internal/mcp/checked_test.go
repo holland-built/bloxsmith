@@ -266,3 +266,66 @@ func TestErrTransportCanFollowAToolThatRan(t *testing.T) {
 			"partition the failure space: %v", err)
 	}
 }
+
+// toolErrorServer answers tools/call with HTTP 200 and isError:true.
+func toolErrorServer(t *testing.T, text string) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := decodeBody(r)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"jsonrpc": "2.0", "id": requestID(body),
+			"result": map[string]any{
+				"content": []map[string]any{{"type": "text", "text": text}},
+				"isError": true,
+			},
+		})
+	}))
+}
+
+// A tool that reports isError:true failed, whatever its text says.
+func TestCallToolIsErrorIsAnError(t *testing.T) {
+	srv := toolErrorServer(t, "the tool could not run")
+	defer srv.Close()
+	_, err := New(srv.URL, func() string { return "Bearer test" }).CallTool(context.Background(), "x", nil)
+	var te *ToolError
+	if !errors.As(err, &te) || te.Text != "the tool could not run" {
+		t.Fatalf("err = %v, want a ToolError carrying the tool's text", err)
+	}
+	// The read paths log this error, and no part of a reply reaches the log.
+	if strings.Contains(err.Error(), te.Text) {
+		t.Errorf("the error's message quotes the reply: %v", err)
+	}
+}
+
+func TestCallToolCheckedIsErrorIsRejected(t *testing.T) {
+	for _, text := range []string{`{"success":true}`, "denied"} {
+		srv := toolErrorServer(t, text)
+		got, err := New(srv.URL, func() string { return "Bearer test" }).CallToolChecked(context.Background(), "x", nil, SuccessFieldTrue)
+		srv.Close()
+		if !errors.Is(err, ErrRejected) || errors.Is(err, ErrTransport) {
+			t.Errorf("%s: err = %v, want ErrRejected and not ErrTransport", text, err)
+		}
+		if got != text || err == nil || !strings.Contains(err.Error(), text) {
+			t.Errorf("%s: text = %q, err = %v, want the tool's text in both", text, got, err)
+		}
+	}
+}
+
+// A later page that fails with isError is a partial read, not the end of the data.
+func TestQueryAllRowsIsErrorOnALaterPageIsIncomplete(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := decodeBody(r)
+		res := map[string]any{"content": []map[string]any{{"text": `{"columns":["a"],"data":[["1"]]}`}}}
+		if strings.Contains(string(body), "OFFSET 100") {
+			res = map[string]any{"content": []map[string]any{{"text": `{}`}}, "isError": true}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": requestID(body), "result": res})
+	}))
+	defer srv.Close()
+	rows, err := New(srv.URL, func() string { return "Bearer test" }).queryAllRows(context.Background(), "t", 200, "x")
+	if !errors.Is(err, ErrIncompleteRows) || len(rows) != 1 {
+		t.Fatalf("rows/err = %d/%v, want 1 row and ErrIncompleteRows", len(rows), err)
+	}
+}

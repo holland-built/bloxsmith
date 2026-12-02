@@ -722,7 +722,7 @@
   {
     "id": "automate-recent",
     "page": "Automate",
-    "name": "Made here",
+    "name": "Made with Bloxsmith on this page",
     "kind": "local",
     "source": "the app's own run records",
     "builder": "no",
@@ -820,7 +820,7 @@
   },
   {
     "id": "ai-ask",
-    "page": "AI",
+    "page": "Ask AI",
     "name": "Ask AI",
     "kind": "local",
     "source": "the AI model, reading the Infoblox API",

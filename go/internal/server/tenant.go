@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"bloxsmith/internal/ai"
 	"bloxsmith/internal/dashboard"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/provision"
 	"bloxsmith/internal/rest"
+	"bloxsmith/internal/vault"
 )
 
 // Request-scoped tenant binding.
@@ -40,7 +42,71 @@ import (
 
 type ctxKey int
 
-const pinnedRestKey ctxKey = iota
+const (
+	pinnedRestKey ctxKey = iota
+	pinnedIDKey
+)
+
+// pinnedID is the account a pinned credential belongs to.
+type pinnedID struct{ id, unknown string }
+
+// accountSwitching is why a pinned credential's account could not be told.
+const accountSwitching = "the Infoblox account was being switched when this request arrived"
+
+// pinTenant pins the credential together with the account it belongs to. No
+// lock is held while it looks: the override carries its own account, and a
+// tenant switch under way or landing in between is seen by its counter. That is
+// tried again a few times, and then the account is unknown, never guessed.
+func (d *Deps) pinTenant() (*rest.Client, pinnedID) {
+	var c *rest.Client
+	for try := 0; try < 5; try++ {
+		if try > 0 {
+			time.Sleep(20 * time.Millisecond)
+		}
+		before, tenant := uint64(0), ""
+		if d.Vault != nil {
+			before, tenant = d.Vault.Switches(), d.Vault.ActiveTenantID()
+		}
+		if tenant == "" {
+			tenant = vault.EnvTenant
+		}
+		pin, account, switched := d.Rest.PinSwitched()
+		c = pin
+		if d.Vault != nil && (before%2 == 1 || d.Vault.Switches() != before) {
+			continue
+		}
+		switch {
+		case !c.Pinned():
+			// No key to pin, so a call would use whichever key arrives next.
+			return c, pinnedID{"", "no Infoblox API key was active when this request arrived"}
+		case !switched:
+			account = vault.NoSwitch
+		case account == "":
+			return c, pinnedID{"", "a portal account switch is in force but which CSP account it switched to could not be determined"}
+		}
+		return c, pinnedID{vault.WriteID(tenant, account), ""}
+	}
+	return c, pinnedID{"", accountSwitching}
+}
+
+// requestIdentity is writeIdentity for one request: the account its own calls
+// go to. Every check or record of an account made while serving a request uses
+// this, because the account in use can change after the request was pinned.
+func (d *Deps) requestIdentity(r *http.Request) (id string, unknown string) {
+	if p, ok := r.Context().Value(pinnedIDKey).(pinnedID); ok {
+		return p.id, p.unknown
+	}
+	pin := pinFrom(r)
+	if pin == nil || !pin.Pinned() {
+		return d.writeIdentity()
+	}
+	// A read: the account in use now, if this request is pinned to its key.
+	now, p := d.pinTenant()
+	if pin.TenantTag() != now.TenantTag() {
+		return "", accountSwitching
+	}
+	return p.id, p.unknown
+}
 
 // withPinnedTenant resolves the outbound credential once and puts the resulting
 // request-scoped rest.Client on the context. It runs before routing, so every
@@ -52,7 +118,15 @@ func (d *Deps) withPinnedTenant(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ctx := context.WithValue(r.Context(), pinnedRestKey, d.Rest.Pin())
+		// Only a request that can change the tenant resolves its account here:
+		// that can wait for a switch in progress, and a page read must not.
+		if !requestChangesTenant(r.Method, r.URL.Path) {
+			ctx := context.WithValue(r.Context(), pinnedRestKey, d.Rest.Pin())
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+		c, id := d.pinTenant()
+		ctx := context.WithValue(context.WithValue(r.Context(), pinnedRestKey, c), pinnedIDKey, id)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -109,7 +183,7 @@ func (d *Deps) prov(r *http.Request) *provision.Engine {
 	if c := pinFrom(r); c != nil {
 		e = e.With(c)
 	}
-	return e.WithExport(d.exportWriter())
+	return e.WithExport(d.exportWriter(r))
 }
 
 // exportDirName is the subdirectory of StateDir that holds teardown exports. A
@@ -126,7 +200,7 @@ const exportDirName = "teardown-exports"
 // REFUSE (provision/export.go) rather than run unrecorded. That is the intended
 // behaviour for a misconfigured install, not a gap: the alternative is deleting a
 // live tenant's zones with no record because a path was empty.
-func (d *Deps) exportWriter() *provision.ExportWriter {
+func (d *Deps) exportWriter(r *http.Request) *provision.ExportWriter {
 	dir := ""
 	if strings.TrimSpace(d.StateDir) != "" {
 		dir = filepath.Join(d.StateDir, exportDirName)
@@ -135,7 +209,7 @@ func (d *Deps) exportWriter() *provision.ExportWriter {
 	// The SAME identity the write lock checked, resolved the same way. An export
 	// that named a different tenant than the one approved would be worse than
 	// none: it would send a rebuild at the wrong tenant.
-	id, unknown := d.writeIdentity()
+	id, unknown := d.requestIdentity(r)
 	label := ""
 	if unknown != "" {
 		// Cannot happen through a gated route — the lock refuses "unknown" before

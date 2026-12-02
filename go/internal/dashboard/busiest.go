@@ -122,6 +122,9 @@ func foldSites(rows []any) folded {
 // IsDomain reports whether s is a domain name a list can hold.
 func IsDomain(s string) bool { return isFQDN(canonDomain(s)) }
 
+// CanonDomain is the form of a domain name that a list write sends.
+func CanonDomain(s string) string { return canonDomain(s) }
+
 // NeverAdd splits domains into those to keep and those on the never-add list.
 // A domain is left out when it is a never-add site, or is under one, or has one
 // under it: a custom list entry also covers the names under it, so adding

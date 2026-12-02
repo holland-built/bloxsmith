@@ -54,7 +54,7 @@ func TestLLMTestEffortSendsReasoningEffortOnlyWhenChosen(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = nil
 		json.NewDecoder(r.Body).Decode(&got)
-		w.Write([]byte(`{"choices":[{}]}`))
+		w.Write([]byte(calling(testToolName)))
 	}))
 	defer srv.Close()
 	v := New(filepath.Join(t.TempDir(), "vault.json"))

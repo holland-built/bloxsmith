@@ -18,7 +18,7 @@ import { ColumnHeading, FormColumns, PageTitle, ReadOnlyNote } from '../componen
 import { COLORS, FetchError, FIELD_CLS, PreviewApply, TabIntro } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
-import MadeList from '../components/MadeList.jsx'
+import MadeRecent from '../components/MadeRecent.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 
 // The six actions a policy takes for a list, in the order people reach for
@@ -393,21 +393,30 @@ export default function SiteLists() {
   // The never-add list: saved per tenant by the server, which leaves those
   // sites out again whatever is sent.
   const neverApi = useApi('/api/lists/never-add')
-  const savedNever = neverApi.data?.sites ?? []
-  const [neverText, setNeverText] = useState(null) // null until edited
+  // What a save stored, shown until the next read lands, so a read that fails
+  // after a save never puts the old list back in the box.
+  const [neverSaved, setNeverSaved] = useState(null) // { over, sites }: over is the read it replaced
+  const savedNever = (neverSaved && neverSaved.over === neverApi.data ? neverSaved.sites : neverApi.data?.sites) ?? []
+  // Save replaces the whole list, so nothing is editable until it has loaded once.
+  const neverReady = Array.isArray(neverApi.data?.sites)
+  // { text, tenant }, null until edited. The account is the one the sites were
+  // typed for; a save sends it, and the server refuses when it is not in use.
+  const [neverEdit, setNeverEdit] = useState(null)
   const [neverMsg, setNeverMsg] = useState(null)
   const [neverBusy, setNeverBusy] = useState(false)
   const split = neverAdd(ready?.domains ?? [], savedNever)
   const domains = split.keep
 
   async function saveNever() {
-    const parsed = parsePasted(neverText ?? savedNever.join('\n'))
+    if (!neverReady || !neverEdit) return
+    const parsed = parsePasted(neverEdit.text)
     if (parsed.bad.length) { setNeverMsg({ err: true, text: `Not a site: ${parsed.bad.slice(0, 5).join(', ')}` }); return }
     setNeverBusy(true)
-    const r = await authFetch('/api/lists/never-add', { method: 'POST', body: JSON.stringify({ sites: parsed.domains }) })
+    const r = await authFetch('/api/lists/never-add', { method: 'POST', body: JSON.stringify({ sites: parsed.domains, tenant: neverEdit.tenant }) })
     setNeverBusy(false)
     if (!r.ok || !r.data) { setNeverMsg({ err: true, text: writeFailureText(r.status, r.data, 'save the never-add list') }); return }
-    setNeverText(null)
+    setNeverSaved({ over: neverApi.data, sites: r.data.sites })
+    setNeverEdit((e) => (e === neverEdit ? null : e)) // typed since: keep it
     setNeverMsg({ err: false, text: `Saved: ${plural(r.data.sites.length, 'site')} never to add.` })
     neverApi.refetch()
     flow.markStale()
@@ -558,12 +567,17 @@ export default function SiteLists() {
 
           <div className="flex flex-col gap-2">
             <Field label="Sites never to add, one per line (kept for this account)">
-              <textarea {...MACHINE_TEXT} className={FIELD_CLS} rows={3} value={neverText ?? savedNever.join('\n')}
-                onChange={(e) => { setNeverText(e.target.value); setNeverMsg(null) }} placeholder="e.g. example.com" />
+              <textarea {...MACHINE_TEXT} className={FIELD_CLS} rows={3} value={neverEdit?.text ?? savedNever.join('\n')} disabled={!neverReady}
+                onChange={(e) => {
+                  const text = e.target.value
+                  setNeverEdit((was) => ({ text, tenant: was ? was.tenant : neverApi.data?.tenant }))
+                  setNeverMsg(null)
+                }}
+                placeholder={neverReady ? 'e.g. example.com' : neverApi.loading ? 'Loading…' : ''} />
             </Field>
             <div className="flex items-center gap-3">
-              <button type="button" onClick={saveNever} disabled={neverBusy || neverText === null}
-                className={QUIET_BTN} style={quietStyle(neverBusy || neverText === null)}>
+              <button type="button" onClick={saveNever} disabled={!neverReady || neverBusy || neverEdit === null}
+                className={QUIET_BTN} style={quietStyle(!neverReady || neverBusy || neverEdit === null)}>
                 {neverBusy ? 'Saving…' : 'Save never-add list'}
               </button>
               {neverMsg && <span role={neverMsg.err ? 'alert' : 'status'} className="text-note" style={{ color: neverMsg.err ? COLORS.crit : undefined }}>{neverMsg.text}</span>}
@@ -640,11 +654,7 @@ export default function SiteLists() {
       } />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.readOnly} />}
       <DailyProposals setup={dailySetup} why={dailyWhy} />
-      <section className="mt-8" aria-labelledby="lists-made-h">
-        <ColumnHeading id="lists-made-h">Lists and rules made here</ColumnHeading>
-        <p className="text-note text-muted mb-2">Newest first. Delete a rule before its list. Each delete asks first.</p>
-        <MadeList sources={['lists']} ro={ro.readOnly} empty="Nothing made here yet." />
-      </section>
+      <MadeRecent id="lists-made-h" sources={['lists']} ro={ro.readOnly} />
     </div>
   )
 }

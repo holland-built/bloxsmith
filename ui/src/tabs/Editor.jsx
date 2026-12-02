@@ -8,7 +8,7 @@ import { withSize } from '../lib/sizes.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { tokenFetch } from '../lib/authFetch.js'
-import MadeList from '../components/MadeList.jsx'
+import MadeRecent from '../components/MadeRecent.jsx'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import CheckedAgainst from '../components/CheckedAgainst.jsx'
 import { useNetworkPrefill } from '../lib/prefill.js'
@@ -726,11 +726,7 @@ export default function Editor() {
           </PreviewApply>
         </section>
       } /> : <Empty>unknown type</Empty>}
-      <section className="mt-8" aria-labelledby="editor-made-h">
-        <ColumnHeading id="editor-made-h">Made here</ColumnHeading>
-        <p className="text-note text-muted mb-2">Made in the Editor, newest first. Each delete asks first.</p>
-        <MadeList sources={['editor']} ro={ro.readOnly} empty="Nothing made here yet." />
-      </section>
+      <MadeRecent id="editor-made-h" sources={['editor']} ro={ro.readOnly} />
     </div>
   )
 }

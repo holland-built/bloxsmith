@@ -749,7 +749,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
 export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">AI Assistant</PageTitle>
+      <PageTitle className="mb-1">Ask AI</PageTitle>
       <TabIntro>Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.</TabIntro>
       <CardGrid>
         <ChatCard panelId="ai-ask" />

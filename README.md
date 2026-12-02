@@ -33,9 +33,9 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ![Changes page listing recent changes grouped by IP address, subnet, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
 
-**AI** (under **Ask** in the menu). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
+**Ask AI** (under **Ask** in the menu). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
 
-![AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
+![Ask AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
 
 **On a phone.** The same pages work on a phone, with the menu along the bottom.
 
@@ -55,7 +55,7 @@ Every page is in the menu down the left side: the everyday ones on top, the rest
 |---|---|---|
 | Check the network first thing in the morning | **Overview**, then **Daily report** | Look for subnets running out of addresses, DNS errors and new security hits |
 | Find a device | **Assets** | Type part of its name, address or MAC, or pick a type |
-| Get an IP address, a DNS name, a new network, a branch office or a demo, and undo it later | **Automate** | Pick a job, press **Preview**, then **Build it**. **Made here** removes exactly what was built |
+| Get an IP address, a DNS name, a new network, a branch office or a demo, and undo it later | **Automate** | Pick a job, press **Preview**, then **Build it**. **Made with Bloxsmith** removes exactly what was built |
 | Give someone an address or a DNS record | **Get an address** | Fill in the form, press **Preview**, read what it will take, press **Apply** |
 | See who changed what today | **Changes** | Recent changes, grouped by what was touched. **Audit** goes further back |
 | Keep a block or allow list filled with the most popular sites | **Site lists** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
@@ -115,7 +115,7 @@ Every page is in the menu down the left side: the everyday ones on top, the rest
 
 You only add the key once. It is kept encrypted and survives restarts and updates.
 
-The dashboard then opens with a short **Finish setting up** checklist: AI answers, the demo server, your logo and name, and site templates. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
+The dashboard then opens with a short **Finish setting up** checklist: AI answers, the demo server, and your logo and name. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
 
 <details>
 <summary><b>What you need</b></summary>

@@ -116,7 +116,7 @@ func (d *Deps) listsProposals(w http.ResponseWriter, r *http.Request) {
 		d.json(w, r, 200, map[string]any{"ok": true, "proposals": []any{}})
 		return
 	}
-	tenant, unknown := d.writeIdentity()
+	tenant, unknown := d.requestIdentity(r)
 	if unknown != "" {
 		d.json(w, r, 200, map[string]any{"ok": true, "proposals": []any{}})
 		return
@@ -129,7 +129,7 @@ func (d *Deps) listsProposals(w http.ResponseWriter, r *http.Request) {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the daily proposal settings"})
 		return
 	}
-	never, err := d.neverAdd()
+	never, err := d.neverAdd(r)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list"})
 		return
@@ -273,7 +273,7 @@ func (d *Deps) listsProposalApply(w http.ResponseWriter, r *http.Request, b map[
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick a proposal"})
 		return
 	}
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	ws, err := st.Watches(tenant)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the daily proposal settings"})
@@ -286,7 +286,7 @@ func (d *Deps) listsProposalApply(w http.ResponseWriter, r *http.Request, b map[
 	}
 	prop := wt.Proposal
 	dry := b["dry"] != false
-	never, err := d.neverAdd()
+	never, err := d.neverAdd(r)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list, so nothing was sent"})
 		return

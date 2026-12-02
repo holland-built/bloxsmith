@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  automatedLine,
   capNotice,
+  peopleCapNotice,
   dataSpan,
   feedState,
   feedSummary,
@@ -226,7 +228,7 @@ test('the 500-row cap makes the earlier half unrepresentative, so the answer is 
   const out = newActors(ACTOR_ROWS, { truncated: true })
   assert.equal(out.status, 'unknown')
   assert.deepEqual(out.actors, [])
-  assert.match(out.reason, /500/)
+  assert.match(out.reason, /older changes by people/)
 })
 
 test('under two hours of data is also "cannot tell", not an empty list', () => {
@@ -355,6 +357,27 @@ test('an untruncated response raises no banner at all', () => {
   assert.equal(capNotice({ rows: [] }).capped, false)
   assert.equal(capNotice(null).capped, false)
   assert.equal(capNotice({ truncated: 'true' }).capped, false, 'only a real boolean counts as capped')
+})
+
+// ---------- people and automated accounts ----------
+
+test('the automated line counts service and device rows among the listed rows only', () => {
+  const rows = [
+    ...Array.from({ length: 400 }, () => ({ who_kind: 'service' })),
+    ...Array.from({ length: 34 }, () => ({ who_kind: 'device' })),
+    ...Array.from({ length: 66 }, () => ({ who_kind: 'person' })),
+  ]
+  assert.equal(automatedLine(rows), '434 of these 500 are automated')
+  assert.equal(automatedLine([{ who_kind: 'device' }, { who_kind: 'other' }]), '1 of these 2 is automated')
+  assert.equal(automatedLine([{ who_kind: 'person' }]), '')
+  assert.equal(automatedLine(undefined), '')
+})
+
+test('the people note appears only when the people read was cut off', () => {
+  assert.equal(peopleCapNotice({ truncated: false }, 66).capped, false)
+  assert.equal(peopleCapNotice(null, 0).capped, false)
+  assert.equal(peopleCapNotice({ truncated: true }, 500).short, "Based on the newest 500 changes by people; older ones weren't checked")
+  assert.equal(peopleCapNotice({ truncated: true }, 0).short, "Older changes by people weren't checked")
 })
 
 // ---------- the span bar ----------

@@ -810,7 +810,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
 
               {/* The AI tab's provider. Any provider that takes OpenAI-style
                   chat requests works; Claude's API does, at the address below. */}
-              <div className="text-copy font-medium mb-2">AI provider (for the AI tab)</div>
+              <div className="text-copy font-medium mb-2">AI provider (for Ask AI)</div>
               <div className="mb-4">
                 <AiProviderForm llm={status?.llm} inContainer={!!status?.inContainer} idPrefix="tm-ai" />
               </div>

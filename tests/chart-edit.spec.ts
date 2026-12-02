@@ -82,6 +82,8 @@ test('replace hides the original, survives a reload, and restore brings it back'
   await openAbout(page, 'Query Volume — 7d');
   await page.getByRole('link', { name: 'Replace this panel' }).click();
   await expect(page.getByText('Replace Query Volume — 7d on DNS')).toBeVisible();
+  // The other-data view has no way to save, so it is not offered here.
+  await expect(page.getByRole('button', { name: 'Chart other Infoblox data' })).toHaveCount(0);
   await page.getByLabel('When').selectOption({ label: 'Last 30 days' });
   await page.getByLabel('Name on the page').fill('Queries, last 30 days');
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
@@ -125,6 +127,8 @@ test('a saved chart opens in the builder and Save changes it in place', async ({
   await page.getByRole('link', { name: 'Open in Build a chart' }).click();
   await expect(page).toHaveURL(new RegExp(`saved=${id}`));
   await expect(heading(page)).toHaveText('Top 10 domains by DNS queries, last 7 days');
+  await expect(page.getByRole('button', { name: 'Save changes to Top domains' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chart other Infoblox data' })).toHaveCount(0);
   await page.getByLabel('How many').selectOption({ label: 'Top 5' });
   await page.getByRole('button', { name: 'Save changes to Top domains' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();

@@ -41,13 +41,9 @@ test('opens on Scoreboard and says what the blocked number counts', async ({ pag
 });
 
 test('an unread number is a word, never a figure', async ({ page }) => {
-  for (const key of ['sus_to_mal', 'cache_hit', 'dhcp_assigned', 'roaming']) {
+  for (const key of ['sus_to_mal', 'cache_hit', 'roaming']) {
     await expect(page.locator(`[data-card-grid] [data-stat="${key}"] .vl-num`)).not.toHaveText(/\d/);
   }
-  const dhcp = page.locator('[data-card-grid] [data-stat="dhcp_assigned"]');
-  await expect(dhcp.locator('.vl-num')).toHaveText('Not available');
-  await expect(dhcp.locator('.vl-note')).toHaveCount(0);
-  await expect(dhcp).not.toContainText('test reason');
   await page.getByText('Each server (1)').click();
   await expect(page.getByText('dns-1:')).toBeVisible();
 });
@@ -82,8 +78,49 @@ test('Print report prints only the report', async ({ page }) => {
   await expect(report.locator('[data-report-account]')).toHaveText('Baseline Tenant');
   await expect(report).not.toContainText('baseline-tenant');
   await expect(report.locator('[data-report-gaps]')).toHaveText('No data for 1 day. Dashed bars are not values.');
-  await expect(report.locator('[data-stat="dhcp_assigned"]')).toContainText('Not available');
-  await expect(report.locator('[data-stat="dhcp_assigned"]')).not.toContainText('test reason');
+  await expect(report.locator('[data-stat="dhcp_assigned"]')).toHaveCount(0);
+  await expect(report).not.toContainText('test reason');
+});
+
+// Infoblox can't give uptime or DHCP addresses today, so a tile that can only
+// ever say "Not available" is left out, on screen and on paper alike. Roaming
+// can be missing for one account only, so its tile stays and says so.
+const metric = (over: object) => ({ ...platform, metrics: { ...platform.metrics, ...over } });
+const unavailable = { status: 'unavailable', value: null, reason: 'Not available: test reason.' };
+async function withPlatform(page, body: object) {
+  await page.route('**/api/csp/value-platform', (r) => r.fulfill(json(body)));
+  await page.reload();
+  await expect(page.locator('[data-card-grid] [data-stat="queries"]')).toContainText('25.9 million');
+}
+
+test('unavailable uptime and DHCP are left out; unavailable roaming stays', async ({ page }) => {
+  await withPlatform(page, metric({ uptime: unavailable, dhcp_assigned: unavailable, roaming: unavailable }));
+  for (const where of ['[data-card-grid]', '[data-value-report]']) {
+    await expect(page.locator(`${where} [data-stat="uptime"]`)).toHaveCount(0);
+    await expect(page.locator(`${where} [data-stat="dhcp_assigned"]`)).toHaveCount(0);
+    await expect(page.locator(`${where} [data-stat="roaming"]`)).toContainText('Not available');
+  }
+  const roaming = page.locator('[data-card-grid] [data-stat="roaming"]');
+  await expect(roaming.locator('.vl-num')).toHaveText('Not available');
+  await expect(roaming.locator('.vl-note')).toHaveCount(0);
+});
+
+test('print hides an unavailable uptime on its own and prints a DHCP zero', async ({ page }) => {
+  await withPlatform(page, metric({ uptime: unavailable, dhcp_assigned: { status: 'ok', unit: 'addresses', value: 0 } }));
+  await expect(page.locator('[data-card-grid] [data-stat="uptime"]')).toHaveCount(0);
+  await expect(page.locator('[data-card-grid] [data-stat="dhcp_assigned"] .vl-num')).toHaveText('0');
+  await page.emulateMedia({ media: 'print' });
+  const report = page.locator('[data-value-report]');
+  await expect(report.locator('[data-stat="uptime"]')).toHaveCount(0);
+  await expect(report.locator('[data-stat="dhcp_assigned"] td')).toHaveText('0');
+});
+
+test('a failed or empty uptime and DHCP reading still shows', async ({ page }) => {
+  await withPlatform(page, metric({ uptime: { status: 'error', value: null }, dhcp_assigned: { status: 'empty', unit: 'addresses', value: null } }));
+  for (const [where, value] of [['[data-card-grid]', '.vl-num'], ['[data-value-report]', 'td']]) {
+    await expect(page.locator(`${where} [data-stat="uptime"] ${value}`)).toHaveText('Not checked');
+    await expect(page.locator(`${where} [data-stat="dhcp_assigned"] ${value}`)).toHaveText('No readings');
+  }
 });
 
 // The screen and the report count the same jobs: this account only, inside the

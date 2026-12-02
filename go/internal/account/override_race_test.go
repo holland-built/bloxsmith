@@ -244,7 +244,7 @@ func TestAnAccountSwitchSpanningATenantChangeCannotPublishItsJWT(t *testing.T) {
 	// The tenant transition lands while that round trip is in flight.
 	auth.InvalidateOverride()
 
-	if auth.SetOverrideAt("Bearer STALE-TENANT-JWT", epoch) {
+	if auth.SetOverrideAt("Bearer STALE-TENANT-JWT", "acct", epoch) {
 		t.Fatal("a JWT minted before the tenant changed was published after it: every proxy call would go " +
 			"out against the previous tenant until something else cleared the override")
 	}
@@ -256,7 +256,7 @@ func TestAnAccountSwitchSpanningATenantChangeCannotPublishItsJWT(t *testing.T) {
 	// transition is legitimate and must still work, or the feature is broken
 	// rather than fixed.
 	fresh := auth.OverrideEpoch()
-	if !auth.SetOverrideAt("Bearer FRESH-JWT", fresh) {
+	if !auth.SetOverrideAt("Bearer FRESH-JWT", "acct", fresh) {
 		t.Fatal("an account switch begun after the tenant change was refused; the fence has latched shut")
 	}
 	if got := auth.Value(); got != "Bearer FRESH-JWT" {
