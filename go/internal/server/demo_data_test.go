@@ -38,6 +38,7 @@ type ddiFake struct {
 	failDelete map[string]int  // id -> status
 	loseReply  map[string]bool // collection -> create it, but answer 504
 	writes     []string        // "POST coll" / "DELETE id", in order
+	onWrite    func()          // called at each write, under mu
 }
 
 func newDDIFake() *ddiFake {
@@ -156,6 +157,9 @@ func (f *ddiFake) handler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 	case r.Method == "POST" && len(segs) == 2:
 		f.writes = append(f.writes, "POST "+p)
+		if f.onWrite != nil {
+			f.onWrite()
+		}
 		if st := f.failPost[p]; st != 0 {
 			w.WriteHeader(st)
 			io.WriteString(w, `{"error":[{"message":"refused by the test"}]}`)
@@ -183,6 +187,9 @@ func (f *ddiFake) handler(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"result": b})
 	case r.Method == "DELETE" && len(segs) == 3:
 		f.writes = append(f.writes, "DELETE "+p)
+		if f.onWrite != nil {
+			f.onWrite()
+		}
 		if st := f.failDelete[p]; st != 0 {
 			w.WriteHeader(st)
 			io.WriteString(w, `{"error":[{"message":"refused by the test"}]}`)
