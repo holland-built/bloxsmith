@@ -2,12 +2,23 @@ import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The side bar never moves by itself (owner, 2026-11-23: "this constantly
-// popping is terrible"). The narrow bar shows each icon with its word. A group
-// icon opens one small panel on click. One caret opens the full menu, which
-// pushes the page over and stays open across a refresh.
+// popping is terrible"). The narrow bar shows each icon with its word. Hovering,
+// tapping or focusing a group icon shows a small list of that group's pages
+// beside it; clicking the icon opens its first page (owner, 2026-12-02). One
+// caret opens the full menu, which pushes the page over and stays open across a
+// refresh.
 
 const WORDS = ['Overview', 'Automate', 'Daily report', 'Build a chart', 'Status', 'Inventory', 'Risk', 'Change', 'Ask'];
 const GROUPS = ['Status', 'Inventory', 'Risk', 'Change', 'Ask'];
+// What each group's small list holds: its pages, minus the ones the bar already
+// shows as their own icon.
+const PAGES: Record<string, string[]> = {
+  Status: ['Best practices', 'Value'],
+  Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
+  Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
+  Change: ['Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
+  Ask: ['Ask AI'],
+};
 
 const rail = (page: Page) => page.locator('.frame-rail');
 const nav = (page: Page) => page.locator('nav[data-job-rail]');
@@ -22,23 +33,25 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test('1: hovering or focusing never opens, widens or moves the bar', async ({ page }) => {
+test('1: hovering widens and moves nothing, and shows only that group\'s pages', async ({ page }) => {
   await page.goto('/#overview');
   await expect(rail(page)).toBeVisible();
   const width = await railWidth(page);
   const left = await pageLeft(page);
+  // Passing the pointer straight down the bar flashes no list.
   await page.mouse.move(600, 400);
-  await page.mouse.move(20, 200, { steps: 3 });
-  await page.waitForTimeout(250);
-  expect(await railWidth(page)).toBe(width);
-  expect(await pageLeft(page)).toBe(left);
+  await page.mouse.move(40, 120, { steps: 2 });
+  await page.mouse.move(40, 700, { steps: 4 });
   await expect(panels(page)).toHaveCount(0);
-  await page.mouse.move(600, 400);
-  await nav(page).getByRole('link', { name: 'Automate' }).focus();
-  await page.keyboard.press('Tab');
-  await page.waitForTimeout(250);
-  expect(await railWidth(page)).toBe(width);
-  await expect(panels(page)).toHaveCount(0);
+  for (const [name, pages] of Object.entries(PAGES)) {
+    await group(page, name).hover();
+    await expect(panels(page)).toHaveCount(1);
+    await expect(panels(page).getByRole('link')).toHaveText(pages);
+    await expect(panels(page).locator('.frame-panel-title')).toHaveText(name);
+    await expect(group(page, name)).toHaveAttribute('aria-expanded', 'true');
+    expect(await railWidth(page)).toBe(width);
+    expect(await pageLeft(page)).toBe(left);
+  }
 });
 
 for (const theme of ['light', 'dark'] as const) {
@@ -75,50 +88,77 @@ test('3: clicking an icon with one page goes to that page', async ({ page }) => 
   await expect(panels(page)).toHaveCount(0);
 });
 
-test('4: a group icon opens one panel, and a page, the icon, outside or Escape closes it', async ({ page }) => {
+test('4a: the pointer can travel from the icon into its list, and one click there opens the page', async ({ page }) => {
   await page.goto('/#overview');
-  const risk = group(page, 'Risk');
-  await expect(risk).toHaveAttribute('aria-expanded', 'false');
-  await risk.click();
-  await expect(risk).toHaveAttribute('aria-expanded', 'true');
+  await group(page, 'Risk').hover();
   await expect(panels(page)).toHaveCount(1);
-  await expect(panels(page).getByRole('link', { name: 'Audit' })).toBeVisible();
   const box = (await panels(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(await railWidth(page));
-
-  // Only one at a time.
-  await group(page, 'Inventory').click();
+  const audit = panels(page).getByRole('link', { name: 'Audit' });
+  await audit.hover();
+  await page.waitForTimeout(400);
   await expect(panels(page)).toHaveCount(1);
-  await expect(panels(page).getByRole('link', { name: 'DNS' })).toBeVisible();
-  await expect(risk).toHaveAttribute('aria-expanded', 'false');
+  for (const name of PAGES.Risk) await expect(panels(page).getByRole('link', { name, exact: true })).toBeVisible();
+  await audit.click();
+  await expect(page).toHaveURL(/#audit$/);
+  await expect(panels(page)).toHaveCount(0);
+  await expect(group(page, 'Risk')).toHaveAttribute('aria-current', 'true');
+  await group(page, 'Risk').hover();
+  await expect(panels(page).getByRole('link', { name: 'Audit' })).toHaveAttribute('aria-current', 'page');
+});
 
-  // The same icon closes it.
+test('4b: clicking a group icon opens its first page', async ({ page }) => {
+  await page.goto('/#overview');
   await group(page, 'Inventory').click();
-  await expect(panels(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#network$/);
+  await group(page, 'Risk').click();
+  await expect(page).toHaveURL(/#security$/);
+});
 
-  // Clicking outside closes it.
-  await risk.click();
-  await page.mouse.click(900, 500);
+test('4c: leaving icon and list closes it; another icon replaces it', async ({ page }) => {
+  await page.goto('/#overview');
+  await group(page, 'Risk').hover();
+  await expect(panels(page)).toHaveCount(1);
+  await group(page, 'Inventory').hover();
+  await expect(panels(page).locator('.frame-panel-title')).toHaveText('Inventory');
+  await expect(panels(page)).toHaveCount(1);
+  await expect(group(page, 'Risk')).toHaveAttribute('aria-expanded', 'false');
+  await page.mouse.move(900, 500);
   await expect(panels(page)).toHaveCount(0);
+});
 
-  // Escape closes it and returns to the icon, from inside the panel too.
-  await risk.click();
+test('4d: Escape closes the list without moving, returns to the icon, and it stays shut', async ({ page }) => {
+  await page.goto('/#overview');
+  const risk = group(page, 'Risk');
+  await risk.hover();
+  await expect(panels(page)).toHaveCount(1);
   await panels(page).getByRole('link', { name: 'Audit' }).focus();
   await page.keyboard.press('Escape');
   await expect(panels(page)).toHaveCount(0);
   await expect(risk).toBeFocused();
-
-  // Picking a page goes there and closes it.
-  await risk.click();
-  await panels(page).getByRole('link', { name: 'Audit' }).click();
-  await expect(page).toHaveURL(/#audit$/);
+  await expect(page).toHaveURL(/#overview$/);
+  await page.waitForTimeout(400);
   await expect(panels(page)).toHaveCount(0);
+  await expect(risk).toHaveAttribute('aria-expanded', 'false');
+});
 
-  // Picking the page you are already on closes it too.
-  await risk.click();
-  await panels(page).getByRole('link', { name: 'Audit' }).click();
-  await expect(panels(page)).toHaveCount(0);
-  await expect(risk).toBeFocused();
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  test('4e: a tap shows the list without moving; a tap on a page opens it; a tap outside closes it', async ({ page }) => {
+    await page.goto('/#overview');
+    await group(page, 'Inventory').tap();
+    await expect(panels(page)).toHaveCount(1);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/#overview$/);
+    await panels(page).getByRole('link', { name: 'DNS' }).tap();
+    await expect(page).toHaveURL(/#dns$/);
+    await expect(panels(page)).toHaveCount(0);
+    await group(page, 'Risk').tap();
+    await expect(panels(page)).toHaveCount(1);
+    await page.touchscreen.tap(900, 500);
+    await expect(panels(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/#dns$/);
+  });
 });
 
 test('5: the caret opens the full menu, moves the page over, and survives a refresh', async ({ page }) => {
@@ -184,7 +224,7 @@ test('6: the current page is marked in the bar, the panel and the full menu', as
   await page.goto('/#audit');
   await expect(group(page, 'Risk')).toHaveAttribute('aria-current', 'true');
   await expectMarked(page, '[data-nav-group="risk"] > button');
-  await group(page, 'Risk').click();
+  await group(page, 'Risk').hover();
   await expect(panels(page).getByRole('link', { name: 'Audit' })).toHaveAttribute('aria-current', 'page');
   await expectMarked(page, '.frame-panel a[aria-current="page"]');
   await page.keyboard.press('Escape');
@@ -213,11 +253,29 @@ test('keyboard: every control is reachable, named and ringed, and groups report 
   for (const w of WORDS.slice(0, 4)) expect(seen).toContain(w);
   for (const g of GROUPS) expect(seen).toContain(`${g} pages`);
 
-  await group(page, 'Change').focus();
-  await page.keyboard.press('Enter');
-  await expect(group(page, 'Change')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('7: reaching an icon by keyboard opens its list, Tab walks every page, Enter opens one', async ({ page }) => {
+  await page.goto('/#overview');
+  await nav(page).getByRole('link', { name: 'Build a chart' }).focus();
   await page.keyboard.press('Tab');
-  await expect(panels(page).getByRole('link').first()).toBeFocused();
+  await expect(group(page, 'Status')).toBeFocused();
+  await expect(group(page, 'Status')).toHaveAttribute('aria-expanded', 'true');
+  await expect(panels(page)).toHaveCount(1);
+  for (const name of PAGES.Status) {
+    await page.keyboard.press('Tab');
+    await expect(panels(page).getByRole('link', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(group(page, 'Inventory')).toBeFocused();
+  await expect(panels(page)).toHaveCount(1);
+  await expect(panels(page).locator('.frame-panel-title')).toHaveText('Inventory');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(panels(page).getByRole('link', { name: 'DNS' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#dns$/);
+  await expect(panels(page)).toHaveCount(0);
 });
 
 test('reduced motion: the bar and the page do not animate', async ({ page }) => {
@@ -234,11 +292,28 @@ for (const width of [961, 1200, 1440, 2000]) {
     await expect(caret(page)).toBeVisible();
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     expect(await fits()).toBe(true);
-    await group(page, 'Change').click();
+    await group(page, 'Change').hover();
+    await expect(panels(page)).toHaveCount(1);
     expect(await fits()).toBe(true);
+    const box = (await panels(page).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
     await page.keyboard.press('Escape');
     await caret(page).click();
     await page.waitForTimeout(200);
     expect(await fits()).toBe(true);
   });
 }
+
+// Zoomed in, or on a short window, the lowest group's list stays on screen.
+test('10: on a short window the lowest group\'s list stays on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 961, height: 480 });
+  await page.goto('/#overview');
+  const ask = group(page, 'Ask');
+  await ask.scrollIntoViewIfNeeded();
+  await ask.hover();
+  await expect(panels(page)).toHaveCount(1);
+  const box = (await panels(page).boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(480);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
