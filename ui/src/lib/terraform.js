@@ -16,8 +16,8 @@ const q = (v) => JSON.stringify(String(v ?? '')).replace(/([$%])\{/g, (_, c) => 
 
 const HEADER = [
   '# Made by Bloxsmith. Needs Terraform and Infoblox\'s bloxone provider.',
-  '# Set BLOXONE_API_KEY to your API key and BLOXONE_CSP_URL to your portal',
-  '# (usually https://csp.infoblox.com), then run terraform init and',
+  '# Set INFOBLOX_PORTAL_KEY to your API key and INFOBLOX_PORTAL_URL to your',
+  '# portal (usually https://csp.infoblox.com), then run terraform init and',
   '# terraform apply.',
   'terraform {',
   '  required_providers {',
