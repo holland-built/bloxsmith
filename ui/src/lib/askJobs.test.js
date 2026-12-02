@@ -20,7 +20,7 @@ const DEMO = {
 test('demo mode with the demo data ready: the two picked asks, filled from the demo data', () => {
   const [ip, dns] = jobExamples(true, DEMO)
   assert.equal(ip.ask, 'Give voip-desk-7 an address in my demo subnet')
-  assert.deepEqual(ip, { ask: ip.ask, job: 'ip', answers: { space: 'ipam/ip_space/demo', subnet: 'ipam/subnet/demo', name: 'voip-desk-7' } })
+  assert.deepEqual(ip, { ask: ip.ask, job: 'ip', answers: { space: 'ipam/ip_space/demo', subnet: 'ipam/subnet/demo', name: 'voip-desk-7', reserve: '1', mac: '02:42:0a:00:00:07', dns_zone: 'dns/auth_zone/demo' } })
   assert.equal(dns.ask, 'Add www pointing to 10.250.1.10')
   assert.deepEqual(dns.answers, { zone_id: 'dns/auth_zone/demo', name_in_zone: 'www', type: 'A', value: '10.250.1.10' })
 })

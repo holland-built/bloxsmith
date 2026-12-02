@@ -19,9 +19,10 @@ export function jobExamples(demo, data) {
   const ip = examplesFor('ip', data).find((e) => e.name === 'voip-desk-7')
   const www = examplesFor('dns', data).find((e) => e.name === 'www')
   if (!ip || !www) return GENERIC
-  const { space, subnet } = ip.answers
+  // The Automate example's own answers, so the ask fills the same form: the
+  // desk phone's MAC lock and its DNS name come with it, not just the name.
   return [
-    { ask: 'Give voip-desk-7 an address in my demo subnet', job: 'ip', answers: { space, subnet, name: 'voip-desk-7' } },
+    { ask: 'Give voip-desk-7 an address in my demo subnet', job: 'ip', answers: ip.answers },
     { ask: `Add www pointing to ${www.answers.value}`, job: 'dns', answers: www.answers },
   ]
 }
