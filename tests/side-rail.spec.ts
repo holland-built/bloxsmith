@@ -153,16 +153,15 @@ for (const key of ['Enter', 'Space']) {
     await page.goto('/#overview');
     await nav(page).getByRole('link', { name: 'Build a chart' }).focus();
     await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(group(page, 'Inventory')).toBeFocused();
+    await expect(group(page, 'Status')).toBeFocused();
     await page.keyboard.press(key);
     await expect(panels(page)).toHaveCount(1);
-    await expect(panels(page).getByRole('link', { name: 'Network', exact: true })).toBeFocused();
+    await expect(panels(page).getByRole('link', { name: 'Best practices', exact: true })).toBeFocused();
     await page.waitForTimeout(300);
     await expect(page).toHaveURL(/#overview$/);
     await page.keyboard.press('Escape');
     await expect(panels(page)).toHaveCount(0);
-    await expect(group(page, 'Inventory')).toBeFocused();
+    await expect(group(page, 'Status')).toBeFocused();
   });
 }
 
