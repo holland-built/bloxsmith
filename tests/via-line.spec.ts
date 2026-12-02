@@ -91,12 +91,12 @@ test('a single change says it goes through the Infoblox MCP, before and after', 
 });
 
 test('once Infoblox refused the approval, a change says it goes by the API, and why', async ({ page }) => {
-  const WHY = "this account doesn't have MCP write permission";
+  const WHY = "Infoblox refused MCP writes for this key";
   const job = await networkJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
   await expect(job.getByRole('button', { name: 'Make this change' }).locator('..').locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
   await job.getByRole('button', { name: 'Make this change' }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
-  await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. Infoblox refused the approval.`);
+  await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. MCP writes may not be switched on yet, or the key lacks MCP Server Write.`);
 });
 
 // Each panel says what ITS lists did, not what the page's other lists did.

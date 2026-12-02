@@ -55,18 +55,18 @@ test('a many-change job says before it runs that it goes through the API, and wh
 
 test('a single change says before it runs which way it will go', () => {
   assert.equal(writeBefore({ mcp: true, why: '' }), 'Through the Infoblox MCP')
-  assert.equal(writeBefore({ mcp: false, why: "this account doesn't have MCP write permission" }),
-    "Through the Infoblox API: this account doesn't have MCP write permission")
+  assert.equal(writeBefore({ mcp: false, why: "Infoblox refused MCP writes for this key" }),
+    "Through the Infoblox API: Infoblox refused MCP writes for this key")
   // Not known yet: say nothing rather than guess.
   assert.equal(writeBefore(null), '')
 })
 
 test('after a refused approval the line says Infoblox refused it', () => {
-  assert.equal(viaSentence({ mcp: 0, api: 1, why: "this account doesn't have MCP write permission" }),
-    "Used the Infoblox API: this account doesn't have MCP write permission. Infoblox refused the approval.")
+  assert.equal(viaSentence({ mcp: 0, api: 1, why: "Infoblox refused MCP writes for this key" }),
+    "Used the Infoblox API: Infoblox refused MCP writes for this key. MCP writes may not be switched on yet, or the key lacks MCP Server Write.")
   assert.equal(writeAfter({ mcp: 1, api: 0 }), 'Made through the Infoblox MCP')
-  assert.equal(writeAfter({ mcp: 0, api: 1, why: "this account doesn't have MCP write permission" }),
-    "Used the Infoblox API: this account doesn't have MCP write permission. Infoblox refused the approval.")
+  assert.equal(writeAfter({ mcp: 0, api: 1, why: "Infoblox refused MCP writes for this key" }),
+    "Used the Infoblox API: Infoblox refused MCP writes for this key. MCP writes may not be switched on yet, or the key lacks MCP Server Write.")
 })
 
 test('merging keeps the reason the person can act on', () => {

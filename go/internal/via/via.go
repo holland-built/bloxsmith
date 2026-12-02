@@ -39,10 +39,12 @@ const (
 	// Single-item changes go to the MCP first (rest.WithMCPWrites).
 	Write = "this makes many changes, and the MCP needs an approval for each one"
 
-	// The MCP made an approval form, but Infoblox refused the approval: an
-	// API key cannot approve its own MCP changes (seen live 2026-12-02).
+	// The MCP made an approval form, but Infoblox refused the approval (seen
+	// live 2026-12-02). Why is not known from here: Infoblox's MCP access
+	// ticket (PTCI-4674) says MCP writes come after general release, and they
+	// also need the MCP Server Write permission, so the screen names both.
 	// Remembered for an hour per account (mcp/write.go).
-	WriteDenied = "this account doesn't have MCP write permission"
+	WriteDenied = "Infoblox refused MCP writes for this key"
 	// The MCP could not prepare the change (it answered with an error), so
 	// nothing was written.
 	WriteFailed = "the MCP couldn't prepare this change"
