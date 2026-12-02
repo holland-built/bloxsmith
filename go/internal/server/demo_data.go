@@ -138,7 +138,12 @@ func ownerTag(m map[string]any) string {
 
 // demoConflict says which part of the person's names belongs to someone else:
 // made for another email that cleans up to the same name. "" when none.
-func demoConflict(f demoFound, p demo.Person) string {
+//
+// An IP space of the person's name with no owner tag may be someone else's
+// (the same login at another company, made by an older Demo server), so it
+// is a conflict too, unless it is heldSpace: the one this machine's Demo
+// server state holds. That one is used, never owned or removed.
+func demoConflict(f demoFound, p demo.Person, heldSpace string) string {
 	for _, x := range f.parts() {
 		if x.obj != nil {
 			if o := ownerTag(x.obj); o != "" && o != p.Email {
@@ -146,7 +151,18 @@ func demoConflict(f demoFound, p demo.Person) string {
 			}
 		}
 	}
+	if f.space != nil && ownerTag(f.space) == "" && (heldSpace == "" || anyStr(f.space["id"]) != heldSpace) {
+		return "An IP space named " + p.Name + " is already there but was not made for you, so Bloxsmith will not use or change it. If it is yours, delete or rename it in the Infoblox Portal."
+	}
 	return ""
+}
+
+// demoHeldSpace is the IP space this machine's Demo server state holds, or "".
+func (d *Deps) demoHeldSpace() string {
+	if strings.TrimSpace(d.StateDir) == "" {
+		return ""
+	}
+	return d.demoStore().NetSpaceID()
 }
 
 var kindWords = map[string]string{"ip_space": "IP space", "dns_view": "DNS view", "dns_zone": "DNS zone", "subnet": "network", "address_block": "address block",
@@ -241,7 +257,7 @@ func (d *Deps) demoDataGet(w http.ResponseWriter, r *http.Request) {
 	tenant, _ := d.requestIdentity(r)
 	run, _ := d.demoRun(tenant, p.Email)
 	out := demoStatus(p, f, run)
-	if why := demoConflict(f, p); why != "" {
+	if why := demoConflict(f, p, d.demoHeldSpace()); why != "" {
 		out["ready"], out["conflict"], out["reason"] = false, true, why
 	}
 	d.json(w, r, 200, out)
@@ -283,7 +299,15 @@ func (d *Deps) demoServerBusy() string {
 	if strings.TrimSpace(d.StateDir) == "" {
 		return "" // no state folder: no demo server can run here
 	}
-	live, err := d.demoStore().Live()
+	store := d.demoStore()
+	live, err := store.Live()
+	if err != nil || demoRunActive(live) {
+		// A run left "building" or "removing" by a server that stopped is
+		// recovered as runRecordsBusy does. Recover changes nothing while a
+		// real build or teardown holds the demo lock.
+		_ = store.Recover(time.Now)
+		live, err = store.Live()
+	}
 	if err != nil {
 		return "Bloxsmith could not read its demo server records, so it cannot tell whether a demo server is using your IP space."
 	}
@@ -322,7 +346,7 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		d.json(w, r, 502, map[string]any{"ok": false, "error": "Bloxsmith could not read your demo data from Infoblox, so nothing was made: " + err.Error()})
 		return
 	}
-	if why := demoConflict(f, p); why != "" {
+	if why := demoConflict(f, p, d.demoHeldSpace()); why != "" {
 		d.json(w, r, 409, map[string]any{"ok": false, "conflict": true, "error": why})
 		return
 	}
@@ -715,7 +739,7 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 		d.json(w, r, 502, map[string]any{"ok": false, "error": "Bloxsmith could not read your demo data from Infoblox, so nothing was removed: " + err.Error()})
 		return
 	}
-	if why := demoConflict(f, p); why != "" {
+	if why := demoConflict(f, p, d.demoHeldSpace()); why != "" {
 		d.json(w, r, 409, map[string]any{"ok": false, "conflict": true, "error": why})
 		return
 	}
