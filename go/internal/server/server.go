@@ -191,6 +191,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerListRoutes(mux)
 	d.registerSyncRoutes(mux)
 	d.registerDemoRoutes(mux)
+	d.registerDemoDataRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and
 	// deliberately NOT under /api/, so no gate in this file — the vault lock, the
 	// write guard, the write lock — has any opinion about it. See healthz.

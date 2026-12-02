@@ -30,7 +30,7 @@ func (d *Deps) deskSpaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := d.restFor(r)
-	d.json(w, r, 200, map[string]any{"spaces": rankSpaces(spaces, d.builtSpaces(), spaceFree(c), signedInLogin(c))})
+	d.json(w, r, 200, map[string]any{"spaces": rankSpaces(spaces, d.builtSpaces(), spaceFree(c), loginOf(d.signedInEmail(c)))})
 }
 
 type spaceRow struct {
@@ -125,15 +125,8 @@ func spaceFree(c *rest.Client) map[string][2]int {
 	return out
 }
 
-// signedInLogin is the part of the signed-in email before the @, or "".
-func signedInLogin(c *rest.Client) string {
-	body, st, err := c.GetEx("/v2/current_user", nil)
-	if err != nil || st != 200 {
-		return ""
-	}
-	m, _ := body.(map[string]any)
-	res, _ := m["result"].(map[string]any)
-	email := anyStr(res["email"])
+// loginOf is the part of an email before the @, or "".
+func loginOf(email string) string {
 	if at := strings.IndexByte(email, '@'); at > 0 {
 		return email[:at]
 	}

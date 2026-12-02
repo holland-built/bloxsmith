@@ -747,7 +747,7 @@ func TestDemoData_FailedOrMissingDeletesStayRetryable(t *testing.T) {
 	d.Vault = v.Vault
 	r := httptest.NewRequest("GET", "/api/demo/preflight", nil)
 	r = r.WithContext(r.Context())
-	dm, _ := d.demoFor(r)
+	dm, _ := d.demoBuilderFor(r)
 	if dm.SpaceName != "bloxsmith-demo-jsmith" || dm.SpaceName != demo.PersonFor("jsmith@example.com").Name {
 		t.Fatalf("Demo server space = %q, want bloxsmith-demo-jsmith", dm.SpaceName)
 	}

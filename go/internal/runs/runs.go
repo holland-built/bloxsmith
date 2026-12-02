@@ -75,7 +75,10 @@ type Run struct {
 	Source string `json:"source,omitempty"`
 	// Tenant is where it was made (vault.WriteID). Empty on runs recorded
 	// before 2026-11-13, whose tenant is unknown.
-	Tenant  string   `json:"tenant,omitempty"`
+	Tenant string `json:"tenant,omitempty"`
+	// Owner is whose demo data a "demo-data" run holds (demo.Person.Name), so
+	// one person's Set up and Remove never touch another's on a shared account.
+	Owner   string   `json:"owner,omitempty"`
 	Status  string   `json:"status"`
 	Error   string   `json:"error,omitempty"`
 	Note    string   `json:"note,omitempty"`

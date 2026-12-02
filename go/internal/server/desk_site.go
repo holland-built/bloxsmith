@@ -430,7 +430,7 @@ func (d *Deps) kitServerCheck(r *http.Request) map[string]any {
 // build makes anything (demo.Demo.Started); if that write fails, the build
 // stops. Anything that stops it before then is written into the run's note.
 func (d *Deps) startKitServer(r *http.Request, l *runs.Ledger, runID string) {
-	dm, why := d.demoFor(r)
+	dm, why := d.demoBuilderFor(r)
 	if why == "" {
 		if p := dm.Cfg.Problems(); len(p) > 0 {
 			why = "Set up the demo server first: " + strings.Join(p, "; ")

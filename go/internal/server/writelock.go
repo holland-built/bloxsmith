@@ -83,6 +83,10 @@ var tenantWritePaths = map[string]bool{
 	// Made with Bloxsmith: deletes one object after its preview.
 	"/api/made/delete": true,
 
+	// Set up and Remove a person's own demo data (server/demo_data.go).
+	"/api/demo-data":        true,
+	"/api/demo-data/remove": true,
+
 	// Security policy: adds and removes entries on a live block list.
 	"/api/block-domain":   true,
 	"/api/unblock-domain": true,
@@ -241,10 +245,14 @@ func isDryPreview(r *http.Request, path string) bool {
 // plan(), which only reads; desk/run calls the same builders with dry true
 // (allocate, DNS record, SubnetCreate, the site provisioner the preview streams
 // already use) and records nothing; desk/remove only GETs each object;
-// made/delete only reads the object (server/made.go inspect). Like
+// made/delete only reads the object (server/made.go inspect). demo-data and
+// demo-data/remove (server/demo_data.go) return their preview after
+// demoLookup and demoRemovePlan, which only read (checked 2026-12-02). Like
 // dryPreviewStreams, a route is added here by name once someone has checked
 // its dry path.
 var dryPreviewPosts = map[string]bool{
+	"/api/demo-data":            true,
+	"/api/demo-data/remove":     true,
 	"/api/selfservice/allocate": true,
 	"/api/dns/records":          true,
 	"/api/lists/apply":          true,

@@ -355,11 +355,13 @@ func allocatedObjects(res map[string]any) ([]runs.Object, string) {
 // removeOrder: the demo server first, then hosts and records before the
 // addresses they point at, ranges and zones next, networks last, so each
 // network and zone is checked for leftovers only after this run's own
-// contents are gone.
-var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp_range", "dns_zone", "subnet"}
+// contents are gone. A DNS view and an IP space (Set up demo data) go last,
+// once the zones and networks inside them are gone.
+var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp_range", "dns_zone", "subnet", "dns_view", "ip_space"}
 
 var removeKinds = map[string]string{"dns_record": "dns/record", "address": "ipam/address", "subnet": "ipam/subnet",
-	"host": "ipam/host", "dhcp_range": "ipam/range", "dns_zone": "dns/auth_zone"}
+	"host": "ipam/host", "dhcp_range": "ipam/range", "dns_zone": "dns/auth_zone",
+	"dns_view": "dns/view", "ip_space": "ipam/ip_space"}
 
 // accountRefusal says why something recorded on one account must not be removed
 // by this request, or "" when it was made on the account in use now. On any
@@ -430,12 +432,11 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	cli := d.editFor(r)
-	// The addresses this run itself recorded are not someone else's contents.
+	// What this run itself recorded is not someone else's contents: its
+	// addresses inside its network, its network inside its space.
 	ours := map[string]bool{}
 	for _, o := range run.Objects {
-		if o.Kind == "address" {
-			ours[o.ID] = true
-		}
+		ours[o.ID] = true
 	}
 
 	if dry, ok := b["dry"].(bool); !ok || dry {
@@ -653,6 +654,54 @@ func runCheck(cli *edit.Client, o runs.Object, ours map[string]bool) (why string
 		return subnetBlocker(cli, o.ID, ours)
 	case "dns_zone":
 		return zoneBlocker(cli, o.ID)
+	case "ip_space":
+		return containerBlocker(cli, "ipam/ip_space", o.ID, ours, "space", "IP space",
+			[]string{"ipam/subnet", "network(s)"}, []string{"ipam/address_block", "address block(s)"})
+	case "dns_view":
+		return containerBlocker(cli, "dns/view", o.ID, ours, "view", "DNS view",
+			[]string{"dns/auth_zone", "zone(s)"}, []string{"dns/forward_zone", "forward zone(s)"})
+	}
+	return "", false
+}
+
+// containerBlocker says why an IP space or DNS view must not be deleted, or ""
+// when it is safe: it holds nothing (networks and address blocks, or zones)
+// but what is in ours. Deleting either in Infoblox takes its contents with it,
+// so when Bloxsmith cannot check, it does not delete.
+func containerBlocker(cli *edit.Client, kind, id string, ours map[string]bool, field, what string, inside ...[]string) (why string, unread bool) {
+	cantCheck := "Bloxsmith could not check what is left in this " + what + ", so it was not deleted. Try again."
+	p, err := edit.ObjectPath(kind, id)
+	if err != nil {
+		return "not a valid Infoblox ID", false
+	}
+	if _, st, _ := cli.Rest.GetEx(p, nil); st == 404 {
+		return "", false // already gone; the delete reports that
+	} else if st != 200 {
+		return cantCheck, true
+	}
+	esc, err := rest.CSPQ(id)
+	if err != nil {
+		return cantCheck, false
+	}
+	var left []string
+	for _, in := range inside {
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+in[0], map[string]string{"_filter": field + `=="` + esc + `"`, "_fields": "id", "_limit": "50"})
+		if err != nil {
+			return cantCheck, false
+		}
+		n := 0
+		for _, x := range rows {
+			m, _ := x.(map[string]any)
+			if !ours[anyStr(m["id"])] {
+				n++
+			}
+		}
+		if n > 0 {
+			left = append(left, fmt.Sprintf("%d %s", n, in[1]))
+		}
+	}
+	if len(left) > 0 {
+		return "This " + what + " still holds " + strings.Join(left, " and ") + " that this change did not make, so it was not deleted. Remove those first.", false
 	}
 	return "", false
 }
