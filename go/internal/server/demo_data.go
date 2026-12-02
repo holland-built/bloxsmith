@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -312,10 +313,39 @@ func (d *Deps) demoServerBusy() string {
 		return "Bloxsmith could not read its demo server records, so it cannot tell whether a demo server is using your IP space."
 	}
 	if demoRunActive(live) {
-		return "A demo server is being built or removed right now, and it may use the same IP space. Try again when it has finished."
+		return demoServerWorking
 	}
 	return ""
 }
+
+// holdDemoServer takes the lock a Demo server build or teardown holds, for
+// the whole of a live Set up or Remove, so the two never overlap. It never
+// waits: a held lock is refused at once with the busy message. Stale runs
+// are recovered first (demoServerBusy), because Recover needs the same lock.
+func (d *Deps) holdDemoServer() (func(), string) {
+	if why := d.demoServerBusy(); why != "" {
+		return nil, why
+	}
+	if strings.TrimSpace(d.StateDir) == "" {
+		return func() {}, ""
+	}
+	store := d.demoStore()
+	release, err := store.Lock(time.Now)
+	if errors.Is(err, demo.ErrBusy) {
+		return nil, demoServerWorking
+	}
+	if err != nil {
+		return nil, "Bloxsmith could not lock its demo server records, so it cannot tell whether a demo server is using your IP space."
+	}
+	// A build may have started and stopped between the check and the lock.
+	if live, err := store.Live(); err != nil || demoRunActive(live) {
+		release()
+		return nil, demoServerWorking
+	}
+	return release, ""
+}
+
+const demoServerWorking = "A demo server is being built or removed right now, and it may use the same IP space. Try again when it has finished."
 
 // demoDataSetup is POST /api/demo-data. The preview lists what is missing and
 // returns a confirm code bound to the account and the person; a live run that
@@ -336,10 +366,12 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 			return
 		}
 		defer d.demoDataMu.Unlock()
-		if why := d.demoServerBusy(); why != "" {
+		release, why := d.holdDemoServer()
+		if why != "" {
 			d.json(w, r, 409, map[string]any{"ok": false, "error": why + " Nothing was made."})
 			return
 		}
+		defer release()
 	}
 	f, err := demoLookup(c, p)
 	if err != nil {
@@ -419,9 +451,13 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 			held[o.ID] = true
 		}
 	}
+	// The Demo server's space is used, never owned: it is not adopted even
+	// when it carries this person's tag, so Remove never plans to delete it.
+	srvSpace := d.demoHeldSpace()
 	var adopt []runs.Object
 	for _, x := range f.parts() {
-		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] {
+		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] &&
+			(srvSpace == "" || anyStr(x.obj["id"]) != srvSpace) {
 			adopt = append(adopt, demoObject(x.kind, x.obj, p))
 		}
 	}
@@ -719,10 +755,12 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			return
 		}
 		defer d.demoDataMu.Unlock()
-		if why := d.demoServerBusy(); why != "" {
+		release, why := d.holdDemoServer()
+		if why != "" {
 			d.json(w, r, 409, map[string]any{"ok": false, "error": why + " Nothing was deleted."})
 			return
 		}
+		defer release()
 	}
 	run, _ := d.demoRun(tenant, p.Email)
 	if run != nil && run.Status == runs.Removed {
@@ -751,9 +789,13 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			}
 		}
 	}
+	// The Demo server's space is used, never owned: it is not adopted even
+	// when it carries this person's tag, so Remove never plans to delete it.
+	srvSpace := d.demoHeldSpace()
 	var adopt []runs.Object
 	for _, x := range f.parts() {
-		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] {
+		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] &&
+			(srvSpace == "" || anyStr(x.obj["id"]) != srvSpace) {
 			adopt = append(adopt, demoObject(x.kind, x.obj, p))
 		}
 	}
@@ -764,6 +806,17 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			pr = *run
 		}
 		pr.Objects = append(append([]runs.Object(nil), pr.Objects...), adopt...)
+		planRun = &pr
+	}
+	// A run recorded before this rule may hold the Demo server's space.
+	if planRun != nil && srvSpace != "" {
+		pr := *planRun
+		pr.Objects = nil
+		for _, o := range planRun.Objects {
+			if o.ID != srvSpace {
+				pr.Objects = append(pr.Objects, o)
+			}
+		}
 		planRun = &pr
 	}
 	cli := d.editFor(r)
