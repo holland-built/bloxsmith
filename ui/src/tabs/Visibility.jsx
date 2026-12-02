@@ -26,6 +26,7 @@ const JSON_URL = '/api/visibility-counts'
 const CSV_URL = '/api/visibility-counts?format=csv'
 // The server stops at 25 seconds; this leaves room for the answer to arrive.
 const WAIT_MS = 45000
+const BUST_MS = 5000
 
 function useVisibility() {
   const [state, setState] = useState({ data: null, error: null, loading: true, at: null })
@@ -36,7 +37,9 @@ function useVisibility() {
     try {
       // Refresh asks Infoblox again rather than for the server's cached copy,
       // as the app's own Refresh now does (lib/api.js refreshFeeds).
-      if (fresh) await fetch('/api/cache-bust', { cache: 'no-store' }).catch(() => {})
+      // Bounded: a clear that never answers must not hold Refresh down; the
+      // read goes ahead either way.
+      if (fresh) await fetch('/api/cache-bust', { cache: 'no-store', signal: AbortSignal.timeout(BUST_MS) }).catch(() => {})
       const res = await fetch(PAGE_URL, { cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) })
       const body = await res.json().catch(() => null)
       if (!res.ok) throw Object.assign(new Error(serverReason(body) || failureText(res.status, 'read the assessment')), { status: res.status })
@@ -105,14 +108,14 @@ function Row({ r, sec, portal }) {
       <div className="vis-ct">
         <Count r={r} />
       </div>
+      {/* The outcome always shows, so a group with every count unread still says what fixing it brings. */}
+      <div className="vis-ex">{sec.out[0]}</div>
       {kind === 'unread' ? (
         <div className="vis-where">
           {where || 'Bloxsmith could not read this count.'}{' '}
           {portal ? <a href={portal} target="_blank" rel="noreferrer">Open the Portal</a> : null}
         </div>
-      ) : (
-        <div className="vis-ex">{sec.out[0]}</div>
-      )}
+      ) : null}
     </div>
   )
 }

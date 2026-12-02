@@ -40,6 +40,12 @@ for (const [name, width] of [['desktop', 1440], ['phone', 390]] as const) {
     }
     const text = await page.locator('main').innerText();
     expect(text).not.toContain('$');
+    // The tips too: their words are in the page while closed. One Why and one
+    // How tip are checked to be in what is searched, so the check covers them.
+    const all = await page.locator('main').textContent();
+    expect(all).toContain('still billing and holding the old data');
+    expect(all).toContain('Snapshot anything worth keeping.');
+    expect(all).not.toContain('$');
     // Nothing scrolls sideways at either size.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(session.unmatched(), 'requests no fixture answered').toEqual([]);
@@ -67,8 +73,11 @@ test('an unread count says Not read with where to look and a Portal link, never 
   await expect(zero).not.toContainText('Not read');
 });
 
-test('each row shows its group outcome under the name (B2)', async ({ page }) => {
+test('each row shows its group outcome under the name (B2), an unread row too', async ({ page }) => {
   await open(page);
+  // Not read: the outcome stays, with the explanation under it.
+  await expect(row(page, 18).locator('.vis-ex')).toHaveText('Takeover path closed');
+  await expect(row(page, 18).locator('.vis-where')).toContainText('Read it on the Portal');
   await expect(row(page, 14).locator('.vis-ex')).toHaveText('Takeover path closed');
   await expect(row(page, 1).locator('.vis-ex')).toHaveText('Spend back');
   await expect(row(page, 11).locator('.vis-ex')).toHaveText('Address space back');
@@ -128,6 +137,17 @@ test('refresh keeps the last result on screen while it reads, then shows the new
   await expect(row(page, 1).locator('.vis-ct')).toHaveText('41');
   release();
   await expect(row(page, 1).locator('.vis-ct')).toHaveText('99');
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
+});
+
+test('a cache clear that never answers does not stop Refresh', async ({ page }) => {
+  await open(page);
+  await page.route('**/api/cache-bust', () => { /* never answers */ });
+  await page.route('**/api/visibility-counts*', (r) => json(r, {
+    ...VISIBILITY, counts: VISIBILITY.counts.map((c) => (c.n === 1 ? { ...c, count: 99, raw: '99' } : c)),
+  }));
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(row(page, 1).locator('.vis-ct')).toHaveText('99', { timeout: 10000 });
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
 });
 
