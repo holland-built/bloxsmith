@@ -222,8 +222,7 @@ async function openSiteTeardown(page: Page) {
     return route.fulfill({ status: 200, contentType: 'text/event-stream', body: SITE_PREVIEW });
   });
   await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Full site', exact: true }).click();
+  await page.goto('/#automate?job=branch&more=1');
   await page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first().selectOption('baseline-site');
   return { card: page.locator('[data-panel-id="provision-site-teardown"]'), seen };
 }
@@ -258,8 +257,7 @@ test('a teardown delete with an unconfirmed answer is not called deleted or kept
   } });
   await page.route('**/api/teardown/site/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body }));
   await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Full site', exact: true }).click();
+  await page.goto('/#automate?job=branch&more=1');
   await page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first().selectOption('baseline-site');
   const card = page.locator('[data-panel-id="provision-site-teardown"]');
   await card.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -522,8 +520,7 @@ test('R2. a teardown preview whose inputs changed while it ran lands stale', asy
     return route.fulfill({ status: 200, contentType: 'text/event-stream', body: SITE_PREVIEW });
   });
   await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Full site', exact: true }).click();
+  await page.goto('/#automate?job=branch&more=1');
   await page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first().selectOption('baseline-site');
   const card = page.locator('[data-panel-id="provision-site-teardown"]');
   await card.getByRole('button', { name: 'Preview', exact: true }).click();

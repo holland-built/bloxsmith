@@ -18,8 +18,7 @@ test.describe('Provision → Seed demo cloud choices', () => {
       });
     });
 
-    await page.goto('/#provision');
-    await page.getByRole('button', { name: 'Demo data', exact: true }).click();
+    await page.goto('/#automate?job=demo&more=1');
 
     const aws = page.getByRole('checkbox', { name: /^AWS\b/ });
     const azure = page.getByRole('checkbox', { name: /^Azure\b/ });

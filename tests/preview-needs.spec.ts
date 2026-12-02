@@ -21,9 +21,11 @@ test('Get an address says why Preview is off, and the reason goes as each one is
   await expect(preview).toHaveAccessibleDescription('To preview, pick an IP space.');
 
   await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  // The address block and both choices are under More options.
+  await panel.getByText('More options').click();
   await panel.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
   await panel.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
-  await panel.getByRole('checkbox', { name: 'Lock it to one device' }).check();
+  await panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   await expect(panel.getByText(
     "To preview, pick another block (this one has no subnets), type a Name (it becomes the DNS name), pick a DNS zone and type the device's MAC address.",
   )).toBeVisible();

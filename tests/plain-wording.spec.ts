@@ -218,18 +218,26 @@ test('an empty 403 on a create says nothing was changed', async ({ page }) => {
   await expect(panel).toContainText("You don't have permission to do this. Nothing was changed.");
 });
 
+async function fillNetwork(page: Page) {
+  await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] } }));
+  await page.goto('/#automate?job=network');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
+  return job;
+}
+
 async function automateBuild(page: Page, reply: Reply) {
   await installBaselineWorld(page);
   await page.route('**/api/desk/spaces', (r) => r.fulfill({ json: { spaces: [{ id: 'ipam/ip_space/a', name: 'Lab', yours: false, reason: 'free' }] } }));
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill({ json: { subnets: [{ id: 'ipam/subnet/s2', address: '10.2.1.0', cidr: 24, name: 'office-b' }] } }));
   await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { runs: [] } }));
   await page.route('**/api/desk/run', (r) => (r.request().postDataJSON().dry
-    ? r.fulfill({ json: { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] } }) : reply(r)));
-  await page.goto('/#automate');
-  const job = page.locator('[data-panel-id="automate-job"]');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
-  await job.getByRole('textbox', { name: /What is it for/ }).fill('printer-02');
+    ? r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } } }) : reply(r)));
+  // A recorded Automate job: Make a new network (Get an IP address is Get an
+  // address's form since 2026-12-01).
+  const job = await fillNetwork(page);
   await job.getByRole('button', { name: 'Preview' }).click();
   await job.getByRole('button', { name: 'Build it' }).click();
   return job;
@@ -246,11 +254,7 @@ test('an Automate preview that fails keeps its normal message', async ({ page })
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill({ json: { subnets: [{ id: 'ipam/subnet/s2', address: '10.2.1.0', cidr: 24, name: 'office-b' }] } }));
   await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { runs: [] } }));
   await page.route('**/api/desk/run', (r) => r.fulfill({ status: 502, json: {} }));
-  await page.goto('/#automate');
-  const job = page.locator('[data-panel-id="automate-job"]');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
-  await job.getByRole('textbox', { name: /What is it for/ }).fill('printer-02');
+  const job = await fillNetwork(page);
   await job.getByRole('button', { name: 'Preview' }).click();
   await expect(job).toContainText('Could not run this job.');
   await expect(job).not.toContainText(UNKNOWN);

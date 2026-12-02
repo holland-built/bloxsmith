@@ -26,9 +26,6 @@ const TAB_HEADINGS: [string, string][] = [
   ['audit', 'Audit'],
   ['changes', 'Changes'],
   ['automate', 'Automate'],
-  ['provision', 'Provision'],
-  ['selfservice', 'Get an address'],
-  ['editor', 'Editor'],
   ['drift', 'Compare to template'],
   ['lists', 'Site lists'],
   ['made', 'Made with Bloxsmith'],
@@ -45,7 +42,7 @@ const GROUP_TABS: Record<string, string[]> = {
   Status: ['Overview', 'Daily report', 'Best practices', 'Value'],
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
-  Change: ['Automate', 'Provision', 'Get an address', 'Editor', 'Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
+  Change: ['Automate', 'Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
   Ask: ['Ask AI', 'Build a chart'],
 };
 
@@ -339,8 +336,8 @@ test('the settings sheet is a real modal dialog: focus, trap, Escape, return', a
 // everyday jobs on top, then the groups, which fold, are remembered, and open
 // by themselves for the page you are on. A job is not listed twice.
 // ---------------------------------------------------------------------------
-const JOBS = ['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart'];
-const JOB_TAB_LABELS = new Set(['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart']);
+const JOBS = ['Overview', 'Automate', 'Daily report', 'Build a chart'];
+const JOB_TAB_LABELS = new Set(['Overview', 'Automate', 'Daily report', 'Build a chart']);
 
 test('the page menu reaches every page, and lists each once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

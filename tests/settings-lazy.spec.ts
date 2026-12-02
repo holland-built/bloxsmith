@@ -56,8 +56,8 @@ test('a Settings file that cannot be fetched leaves a way out', async ({ page })
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
   // The page is usable again: a nav link works, which it would not inside
   // an inert tree.
-  await page.getByRole('link', { name: 'Get an address', exact: true }).click();
-  await expect(page).toHaveURL(/#selfservice/);
+  await page.getByRole('link', { name: 'Automate', exact: true }).first().click();
+  await expect(page).toHaveURL(/#automate/);
 });
 
 test('a Settings file that never arrives can be cancelled', async ({ page }) => {
@@ -69,6 +69,6 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Loading settings…')).toHaveCount(0);
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
-  await page.getByRole('link', { name: 'Get an address', exact: true }).click();
-  await expect(page).toHaveURL(/#selfservice/);
+  await page.getByRole('link', { name: 'Automate', exact: true }).first().click();
+  await expect(page).toHaveURL(/#automate/);
 });

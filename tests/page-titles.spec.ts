@@ -14,7 +14,7 @@ const DATA_PAGES = [
   'infra', 'assets', 'incidents', 'audit', 'changes',
 ];
 const NO_DATA_PAGES = [
-  'automate', 'provision', 'selfservice', 'editor', 'drift', 'lists', 'made', 'demo', 'ai', 'chart',
+  'automate', 'drift', 'lists', 'made', 'demo', 'ai', 'chart',
 ];
 
 // page-fixtures.ts has no answer for these two pages' reads, so in the

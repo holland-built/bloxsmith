@@ -165,7 +165,7 @@ test('D5, D18: Find item and Plan it look disabled while empty, and are the same
 test('D19: a failed Plan it is announced', async ({ page }) => {
   await page.route('**/api/desk/plan', (r) => r.fulfill({ status: 500, json: { error: 'The AI did not answer.' } }));
   await page.goto('/#automate');
-  await page.getByRole('textbox', { name: 'Or describe it in one sentence' }).fill('make a network');
+  await page.getByRole('textbox', { name: 'Describe the job' }).fill('make a network');
   await page.getByRole('button', { name: 'Plan it' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'The AI did not answer.' })).toBeVisible();
 });
@@ -256,8 +256,9 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
 
 test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ page }) => {
   await page.goto('/#selfservice');
-  const sec = page.locator('[data-task="address"]');
-  await sec.getByRole('checkbox', { name: /Lock it to one device/ }).check();
+  const sec = page.locator('[data-automate-job="ip"]');
+  await sec.getByText('More options').click();
+  await sec.getByRole('checkbox', { name: /Lock to one device/ }).check();
   const mac = sec.getByRole('textbox', { name: 'Device MAC address' });
   await mac.fill('zz');
   await expect(mac).toHaveAttribute('aria-invalid', 'true');
@@ -269,15 +270,15 @@ test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ 
 
 test('D6: Get an address says Allocate appears after Preview', async ({ page }) => {
   await page.goto('/#selfservice');
-  await expect(page.locator('[data-task="address"]').getByText(/Nothing is taken until you press Allocate, which appears after Preview\./)).toBeVisible();
+  await expect(page.locator('[data-automate-job="ip"]').getByText(/Nothing is taken until you press Allocate, which appears after Preview\./)).toBeVisible();
 });
 
 // ---------- Leftovers (second round) ----------
 
 test('D16: the shared greyed Preview is readable in the light theme', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await page.goto('/#automate');
-  await looksDisabled(page.locator('[data-panel-id="automate-job"]').getByRole('button', { name: 'Preview' }));
+  await page.goto('/#automate?job=network');
+  await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Preview' }));
 });
 
 test('D6: the size line under the device count has no "/24:" in front', async ({ page }) => {

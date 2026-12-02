@@ -1106,5 +1106,15 @@ export async function openJob(page: Page, title: string) {
   return page.locator('[data-automate-job]:not([hidden])');
 }
 
+// Provision's three modes are the full forms under More options on three of
+// Automate's jobs (2026-12-01).
+const MODE_JOB = { Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as const;
+/** Opens the full form a Provision mode became, as a link would. */
+export async function openMode(page: Page, mode: keyof typeof MODE_JOB) {
+  const job = MODE_JOB[mode];
+  await page.evaluate((h) => { window.location.hash = h; }, `#automate?job=${job}&more=1`);
+  await page.locator(`[data-automate-job="${job}"] [data-provision-page]`).waitFor();
+}
+
 /** The job on screen now. */
 export const shownJob = (page: Page) => page.locator('[data-automate-job]:not([hidden])');

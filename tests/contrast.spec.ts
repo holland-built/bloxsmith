@@ -510,7 +510,7 @@ const FIELD_BORDER_SURFACES = ['--color-field', '--color-card', '--color-bg'];
 
 // Pages with fields of every kind: filter boxes and dropdowns in panel headers,
 // whole forms, date inputs, a textarea.
-const FIELD_ROUTES = ['#overview', '#selfservice', '#provision', '#audit', '#ai'];
+const FIELD_ROUTES = ['#overview', '#automate', '#automate?job=network&more=1', '#audit', '#ai'];
 
 type Edge = { hex: string; bg: string; exact: number };
 type FieldBorder = { what: string; inside: Edge; outside: Edge };

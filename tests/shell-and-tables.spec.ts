@@ -60,7 +60,7 @@ test('on a phone a job page is marked in the bar with no extra item', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#daily');
   const bar = page.locator('[data-job-bar]');
-  await expect(bar.getByRole('link')).toHaveText(['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart']);
+  await expect(bar.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
   await expect(bar.locator('[aria-current="page"]')).toHaveAccessibleName('Daily report');
   await expect(bar.locator('[aria-current]')).toHaveCount(1);
 });

@@ -134,9 +134,10 @@ test('Manage Records switches between forward and reverse zones', async ({ page 
 test('the page is named for the menu button, and its lists are pickers', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(MIXED)));
   await page.goto('/#selfservice');
-  await expect(page.getByRole('heading', { level: 1, name: 'Get an address' })).toBeVisible();
+  // Get an address is Get an IP address on Automate since 2026-12-01.
+  await expect(page.getByRole('heading', { level: 1, name: 'Automate' })).toBeVisible();
   const get = await openTask(page, 'address');
-  await expect(get.getByRole('heading', { name: 'Get an address' })).toBeVisible();
+  await expect(get.getByRole('heading', { level: 2, name: 'Get an IP address' })).toBeVisible();
   // The baseline lists are short, so each is a plain dropdown with no search box.
   await expect(get.getByRole('combobox', { name: 'Address block', exact: true })).toBeAttached();
   const manage = await openTask(page, 'addresses');

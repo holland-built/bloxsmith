@@ -241,15 +241,18 @@ test('Security: Threat Feed Activity has a colour key beside each total', async 
   await expect(card.locator('[data-swatch]')).toHaveCount(2);
 });
 
-test('Automate: a chosen job has no side stripe', async ({ page }) => {
+// The owner picked mockup A 1 on 2026-12-01: the chosen job is bold with a 3px
+// bar down its left edge, which replaced the 2026-11-24 tint and ring.
+test('Automate: the chosen job is bold with the bar the picked mockup draws', async ({ page }) => {
   await open(page, 'automate');
-  const job = page.getByRole('navigation', { name: 'Jobs to automate' }).getByRole('button').first();
+  const nav = page.getByRole('navigation', { name: 'Jobs' });
+  const job = nav.getByRole('link', { name: 'Add a DNS name' });
   await job.click();
-  await expect(job).toHaveAttribute('aria-pressed', 'true');
-  // Since 2026-11-24 a pick is a soft tint with an even 1px ring on every side
-  // (the owner's mix), never a stripe down one side.
-  const shadow = await job.evaluate((el) => getComputedStyle(el).boxShadow);
-  expect(shadow === 'none' || / 0px 0px 0px 1px inset$/.test(shadow), shadow).toBe(true);
+  await expect(job).toHaveAttribute('aria-current', 'page');
+  const look = await job.evaluate((el) => { const c = getComputedStyle(el); return [c.fontWeight, c.borderLeftWidth]; });
+  expect(look).toEqual(['600', '3px']);
+  const other = await nav.getByRole('link', { name: 'Get an IP address' }).evaluate((el) => getComputedStyle(el).borderLeftColor);
+  expect(other).toBe('rgba(0, 0, 0, 0)');
 });
 
 test('Assets: sorting keeps keyboard focus on the column heading', async ({ page }) => {

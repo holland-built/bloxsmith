@@ -17,6 +17,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ipam/subnets*', (route) => json(route, { subnets: [
     { id: 'ipam/subnet/s2', address: '10.2.1.0', cidr: 24, name: 'office-b' },
   ] }));
+  // Get an IP address is Get an address's form since 2026-12-01.
+  await page.route('**/api/ipam/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] }));
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
 });
 
@@ -24,12 +26,12 @@ test('after Preview, the IP job can be copied as Terraform, loaded only then', a
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const scripts: string[] = [];
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
-  await page.route('**/api/desk/run', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
+  await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
   await page.goto('/#automate');
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
-  await job.getByRole('textbox', { name: /What is it for/ }).fill('printer-02');
+  await job.getByPlaceholder('host-01').fill('printer-02');
   await expect(job.locator('[data-terraform]')).toHaveCount(0);
   expect(scripts.filter((u) => /terraform/i.test(u))).toEqual([]);
 

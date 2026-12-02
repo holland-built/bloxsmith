@@ -69,9 +69,10 @@ async function stubStream(page: import('@playwright/test').Page, path: string, b
 }
 
 async function openMode(page: import('@playwright/test').Page, label: string) {
-  await page.goto('/#provision');
-  await expect(page.locator('h1').first()).toBeVisible();
-  await page.getByRole('button', { name: label, exact: true }).click();
+  // Provision's modes are the full forms under More options on Automate's jobs.
+  const job = ({ Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as Record<string, string>)[label];
+  await page.goto(`/#automate?job=${job}&more=1`);
+  await expect(page.locator(`[data-automate-job="${job}"] [data-provision-page]`)).toBeVisible();
   // Preview is `disabled={!space}` (ui/src/tabs/Provision.jsx:298), so the space
   // has to be chosen before anything can be clicked. The seed paths need no
   // input at all, which is why their specs never had to do this.

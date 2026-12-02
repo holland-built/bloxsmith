@@ -68,6 +68,8 @@ test('R2-D4: Get an address and Provision label the box "IP space"', async ({ pa
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await expect(card.getByRole('combobox', { name: 'IP space', exact: true })).toBeVisible();
+  // The address block is under More options since 2026-12-01.
+  await card.getByText('More options').click();
   await expect(card.getByRole('combobox', { name: 'Address block', exact: true })).toBeVisible();
   await expect(card.getByText('Select space…')).toHaveCount(0);
   await expect(card.getByText(/DHCP reservation/)).toHaveCount(0);

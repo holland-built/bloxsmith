@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMode } from './page-fixtures';
 
 // Provision's space and block lists carry a search box. A tenant can have
 // hundreds of IP spaces (801 on the live one), and the plain dropdown was a long
@@ -59,8 +59,8 @@ test('a search with no match says so', async ({ page }) => {
 
 test('the Full site and Seed demo space lists search the same way', async ({ page }) => {
   await page.goto('/#provision');
-  for (const mode of ['Full site', 'Demo data']) {
-    await page.getByRole('button', { name: mode, exact: true }).click();
+  for (const mode of ['Full site', 'Demo data'] as const) {
+    await openMode(page, mode);
     await page.getByRole('searchbox', { name: 'Search IP space (optional)' }).first().fill('amster');
     await expect(page.getByRole('combobox', { name: 'IP space (optional)', exact: true }).first().locator('option')).toHaveText([
       "The template's own IP space (1 of 9 match)", 'Amsterdam Lab',

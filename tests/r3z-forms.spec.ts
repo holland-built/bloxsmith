@@ -16,11 +16,13 @@ test('Automate: Get an IP address asks for a subnet, not a network', async ({ pa
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' } ] })));
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets: [
     { id: 'ipam/subnet/s2', address: '10.16.8.0', cidr: 24, name: 'office-b' } ] })));
+  // Get an address's own form since 2026-12-01, which reads the plain space list.
+  await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] })));
   await page.goto('/#automate');
-  await expect(page.getByText('The next free address in a subnet you pick')).toBeVisible({ timeout: 20_000 });
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await expect(job.getByRole('heading', { name: 'Get an IP address' })).toBeVisible({ timeout: 20_000 });
   await expect(job.getByRole('combobox', { name: 'Network' })).toHaveCount(0);
-  await expect(job.getByText('To preview, pick a subnet.')).toBeVisible();
+  await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Subnet' })).toBeEnabled();
 });

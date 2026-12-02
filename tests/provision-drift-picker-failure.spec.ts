@@ -118,8 +118,7 @@ test.describe('Provision / Full site — failed read vs genuine empty', () => {
     await stub(page, SPACES, { spaces: [SPACE] });
     await stub(page, TEMPLATES, 500);
 
-    await page.goto('/#provision');
-    await page.getByRole('button', { name: 'Full site' }).click();
+    await page.goto('/#automate?job=branch&more=1');
 
     const request = card(page, 'Request');
     await expect(request.getByText('Could not load site templates. upstream failed.')).toBeVisible();
@@ -130,8 +129,7 @@ test.describe('Provision / Full site — failed read vs genuine empty', () => {
     await stub(page, SPACES, { spaces: [SPACE] });
     await stub(page, TEMPLATES, []);
 
-    await page.goto('/#provision');
-    await page.getByRole('button', { name: 'Full site' }).click();
+    await page.goto('/#automate?job=branch&more=1');
 
     const request = card(page, 'Request');
     await expect(request.getByText("No site templates are installed. They come with the app's full release download.", { exact: true })).toBeVisible();
@@ -148,8 +146,7 @@ test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
     await stub(page, SPACES, 502);
     await stub(page, TEMPLATES, [TEMPLATE]);
 
-    await page.goto('/#provision');
-    await page.getByRole('button', { name: 'Demo data', exact: true }).click();
+    await page.goto('/#automate?job=demo&more=1');
 
     const seed = card(page, 'Multi-region demo data');
     await expect(seed.getByText(FETCH_ERROR)).toBeVisible();
@@ -160,8 +157,7 @@ test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
     await stub(page, SPACES, { spaces: [] });
     await stub(page, TEMPLATES, [TEMPLATE]);
 
-    await page.goto('/#provision');
-    await page.getByRole('button', { name: 'Demo data', exact: true }).click();
+    await page.goto('/#automate?job=demo&more=1');
 
     const seed = card(page, 'Multi-region demo data');
     await expect(seed.getByText('No IP spaces yet.', { exact: true })).toBeVisible();

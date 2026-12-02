@@ -31,8 +31,7 @@ test('Provision subnet preview says what it checked and what it skipped', async 
   await page.route('**/api/desk/spaces*', (route) => route.fulfill({ status: 404, body: '{}' }));
   await page.route('**/api/provision/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
     body: sse({ step: 'Resolving block…' }, { done: true, subnet: { id: null, address: '10.16.9.0', cidr: 24 }, checked: CHECKED, skipped: [SKIP] }) }));
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Subnet', exact: true }).click();
+  await page.goto('/#automate?job=network&more=1');
   await page.getByRole('main').getByRole('combobox').first().selectOption({ label: 'Baseline Space' });
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   await expectChecked(page.locator('[data-panel-id="provision-subnet-request"]'));
@@ -42,8 +41,7 @@ test('Provision seed preview lists the first 3 skips and says how many more', as
   const picks = Array.from({ length: 5 }, (_, i) => ({ candidate: `10.9.${i}.0/24`, reason: 'a subnet in lab already uses it' }));
   await page.route('**/api/provision/seed-demo/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
     body: sse({ done: true, succeeded: 1, failed: 0, skipped: 0, total: 1, checked: CHECKED, skipped_picks: picks }) }));
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Demo data', exact: true }).click();
+  await page.goto('/#automate?job=demo&more=1');
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   const box = page.locator('[data-checked-against]');
   await expect(box).toContainText(LINE);
@@ -58,14 +56,15 @@ test('Automate: Get an IP address preview says what it checked and what it skipp
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' } ] }));
   await page.route('**/api/ipam/subnets*', (route) => json(route, { subnets: [
     { id: 'ipam/subnet/s2', address: '10.16.8.0', cidr: 24, name: 'office-b' } ] }));
-  await page.route('**/api/desk/run', (route) =>
+  await page.route('**/api/ipam/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] }));
+  await page.route('**/api/selfservice/allocate', (route) =>
     json(route, { ok: true, dry_run: true, addresses: [{ address: '10.16.8.201' }], checked: CHECKED, skipped: [SKIP] }));
   await page.goto('/#automate');
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
   await job.getByRole('button', { name: 'Preview' }).click();
-  await expectChecked(job.locator('[data-desk-preview]'));
+  await expectChecked(job.locator('[data-result-of="allocate"]'));
 });
 
 test('Editor: a subnet create preview says what it checked and what it skipped', async ({ page }) => {
@@ -109,8 +108,7 @@ test('Provision subnet preview warns when another IP space also uses the network
     body: sse({ step: 'Resolving block…' }, { done: true, subnet: { id: null, address: '10.4.0.0', cidr: 24 },
       checked: { ...CHECKED, shared: 1 }, skipped: [],
       warnings: [{ candidate: '10.4.0.0/24', space: 'default-TK-lab', object: '10.0.0.0/8', kind: 'address block', contains: true }] }) }));
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Subnet', exact: true }).click();
+  await page.goto('/#automate?job=network&more=1');
   await page.getByRole('main').getByRole('combobox').first().selectOption({ label: 'Baseline Space' });
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   const panel = page.locator('[data-panel-id="provision-subnet-request"]');
