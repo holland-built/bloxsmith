@@ -26,20 +26,14 @@ const JSON_URL = '/api/visibility-counts'
 const CSV_URL = '/api/visibility-counts?format=csv'
 // The server stops at 25 seconds; this leaves room for the answer to arrive.
 const WAIT_MS = 45000
-const BUST_MS = 5000
 
 function useVisibility() {
   const [state, setState] = useState({ data: null, error: null, loading: true, at: null })
   const run = useRef(0)
-  const load = useCallback(async ({ fresh = false } = {}) => {
+  const load = useCallback(async () => {
     const id = ++run.current
     setState((s) => ({ ...s, loading: true }))
     try {
-      // Refresh asks Infoblox again rather than for the server's cached copy,
-      // as the app's own Refresh now does (lib/api.js refreshFeeds).
-      // Bounded: a clear that never answers must not hold Refresh down; the
-      // read goes ahead either way.
-      if (fresh) await fetch('/api/cache-bust', { cache: 'no-store', signal: AbortSignal.timeout(BUST_MS) }).catch(() => {})
       const res = await fetch(PAGE_URL, { cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) })
       const body = await res.json().catch(() => null)
       if (!res.ok) throw Object.assign(new Error(serverReason(body) || failureText(res.status, 'read the assessment')), { status: res.status })
@@ -61,8 +55,14 @@ function useVisibility() {
       setState({ data: null, error: null, loading: true, at: null })
       load()
     }
+    // The top bar's Refresh now: the server's cache is already cleared.
+    const refreshed = () => load()
     window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
+    window.addEventListener('bx:refreshed', refreshed)
+    return () => {
+      window.removeEventListener('bx:tenant-changed', changed)
+      window.removeEventListener('bx:refreshed', refreshed)
+    }
   }, [load])
   return { ...state, refetch: load }
 }
@@ -77,7 +77,6 @@ function reportDay(iso) {
 }
 
 const Icon = {
-  refresh: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M13.5 2.5v3h-3" /></svg>,
   dl: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8" /><path d="M4.8 7.5 8 10.7l3.2-3.2" /><path d="M3 13.5h10" /></svg>,
   warn: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 14.5 13.5h-13z" /><path d="M8 6.5v3.2M8 11.6v.2" /></svg>,
 }
@@ -194,12 +193,9 @@ export default function Visibility() {
           {data?.reportDate ? `Report ${reportDay(data.reportDate)}` : ''}
         </span>
         <span className="vis-sp" />
-        <UpdatedPill api={api} tip="When this assessment was last read from Infoblox. Refresh reads it again." />
-        <button type="button" className="vis-btn" onClick={() => api.refetch({ fresh: true })} disabled={loading} data-refresh="">
-          {Icon.refresh}{loading && data ? 'Refreshing…' : 'Refresh'}
-        </button>
-        <a className="vis-btn" href={JSON_URL} download>{Icon.dl}<span>Download for Glean (JSON)</span></a>
-        <a className="vis-btn" href={CSV_URL} download>{Icon.dl}<span>Download CSV</span></a>
+        <UpdatedPill api={api} tip="When this assessment was last read from Infoblox. Refresh now, in the top bar, reads it again." />
+        <a className="vis-btn" href={JSON_URL} download title="The file the Glean Visibility Assessment agent builds its report from, charts included">{Icon.dl}<span>Glean report file</span></a>
+        <a className="vis-btn" href={CSV_URL} download title="The same counts as a spreadsheet; the Glean agent reads this too">{Icon.dl}<span>Counts (CSV)</span></a>
       </div>
 
       {error ? (

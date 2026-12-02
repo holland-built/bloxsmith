@@ -554,6 +554,8 @@ export async function refreshFeeds({ bust = true } = {}) {
     const { signal, cancel } = abortAfter(WARM_TIMEOUT_MS)
     await fetch('/api/cache-bust', { cache: 'no-store', signal }).catch(() => {}).finally(cancel)
     if (run !== refreshRun) return
+    // Pages that read on their own, outside these feeds (Visibility), reload on this.
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('bx:refreshed'))
   }
 
   // Read after the clear, so a panel that mounted while it ran is included.
