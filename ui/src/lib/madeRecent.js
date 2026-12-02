@@ -6,13 +6,15 @@ const GOING_OR_FAILED = ['building', 'removing', 'failed', 'remove-failed']
 
 /**
  * The newest n items made on these pages and this account that still exist.
- * Single items, not jobs, so a job with many items can fill the list.
+ * Single items, not jobs, so a job with many items can fill the list. A demo
+ * server counts while its own record (demo, by id) says it is ready.
  */
-export function newestLive(runs, sources, tenant, n, skip = []) {
+export function newestLive(runs, sources, tenant, n, skip = [], demo = {}) {
+  const here = (o) => (o.kind === 'demo_server' ? demo[o.id]?.status === 'ready' : canDelete(o.kind))
   if (!tenant) return []
   return runs
     .filter((r) => r.source !== 'delete' && sources.includes(r.source || '') && r.tenant === tenant && !skip.includes(r))
-    .flatMap((run) => run.objects.filter((o) => o.state === 'created' && canDelete(o.kind)).map((o) => ({ run, o })))
+    .flatMap((run) => run.objects.filter((o) => o.state === 'created' && here(o)).map((o) => ({ run, o })))
     .slice(0, n)
 }
 

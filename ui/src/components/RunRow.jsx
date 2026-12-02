@@ -91,23 +91,17 @@ function removeOff(run, tenant, olderDemo, demoLeft) {
   return run.tenant === tenant ? '' : 'Made on another account'
 }
 
-// One Automate job, with its own Remove: first a list of what is still there,
-// then a second click to delete it. itemAction adds a button to each item, and
-// page says where the job was run.
-export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody, itemAction, page }) {
+// The removal of one job or demo server: a dry check first, which fills plan,
+// then the real one.
+function useRemoval(body, onChanged) {
   const [plan, setPlan] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
-  const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
-  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
-  const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) : ''
-  const offId = useId()
 
   async function call(dry) {
     setBusy(true)
     setError(null)
-    const r = await authFetch('/api/desk/remove', { method: 'POST', body: JSON.stringify({ ...(removeBody || { run: run.id }), dry }) })
+    const r = await authFetch('/api/desk/remove', { method: 'POST', body: JSON.stringify({ ...body, dry }) })
     setBusy(false)
     const j = r.data || {}
     if (dry) {
@@ -119,6 +113,70 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
     if (!r.ok || !r.data || j.ok === false) setError(writeFailureText(r.status, r.data, 'remove these items'))
     onChanged()
   }
+
+  return { plan, setPlan, busy, error, call }
+}
+
+// What a removal would delete, with its own Delete and a Cancel.
+function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
+  return (
+    <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
+      {plan.length === 0
+        ? <p className="text-note">Nothing from this change is left to remove.</p>
+        : <>
+            <p className="text-note text-txt">{`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`} This will delete:</p>
+            <ul className="text-note list-disc pl-5">
+              {plan.map((o) => (
+                <li key={o.id}>
+                  {o.label}{o.exists ? '' : o.gone ? ' (already gone)' : ' (could not check it)'}
+                  {(o.parts ?? []).length > 0 && <span className="block text-muted">{o.parts.join('; ')}</span>}
+                  {o.blocked && <span className="block" style={{ color: COLORS.warn }}>Will be kept: {o.blocked}</span>}
+                </li>
+              ))}
+            </ul>
+          </>}
+      <div className="flex gap-2">
+        {plan.length > 0 && (
+          <button type="button" disabled={busy || off} onClick={onYes}
+            className="text-note font-medium px-3 py-1 rounded-control"
+            style={{ background: COLORS.crit, color: COLORS.onCrit }}>
+            {busy ? 'Removing…' : 'Delete these'}
+          </button>
+        )}
+        <button type="button" onClick={onCancel}
+          className="text-note px-3 py-1 rounded-control border border-border text-txt">Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+// Delete for one demo server, shown as one item of a list.
+export function DemoDelete({ id, what, created, ro, onChanged }) {
+  const { plan, setPlan, busy, error, call } = useRemoval({ demo_change: id }, onChanged)
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {!plan && (
+        <button type="button" disabled={busy} onClick={() => call(true)} aria-label={`Delete ${what}`}
+          className="text-copy underline underline-offset-2" style={{ color: COLORS.link }}>
+          {busy ? 'Checking…' : 'Delete'}
+        </button>
+      )}
+      {plan && <RemovePlan plan={plan} created={created} busy={busy} off={ro} onYes={() => call(false)} onCancel={() => setPlan(null)} />}
+      {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
+    </div>
+  )
+}
+
+// One Automate job, with its own Remove: first a list of what is still there,
+// then a second click to delete it. itemAction adds a button to each item, and
+// page says where the job was run.
+export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody, itemAction, page }) {
+  const { plan, setPlan, busy, error, call } = useRemoval(removeBody || { run: run.id }, onChanged)
+  const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
+  const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
+  const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) : ''
+  const offId = useId()
 
   return (
     <li data-run={run.id} data-made-run={itemAction ? run.id : undefined} className="flex flex-col gap-1 px-3 py-2 border-b border-border last:border-b-0">
@@ -153,35 +211,7 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
             ))}
         </ul>
       )}
-      {plan && (
-        <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
-          {plan.length === 0
-            ? <p className="text-note">Nothing from this change is left to remove.</p>
-            : <>
-                <p className="text-note text-txt">{`Made by Bloxsmith${run.created ? ` on ${when(run.created)}` : ''}. Safe to delete.`} This will delete:</p>
-                <ul className="text-note list-disc pl-5">
-                  {plan.map((o) => (
-                    <li key={o.id}>
-                      {o.label}{o.exists ? '' : o.gone ? ' (already gone)' : ' (could not check it)'}
-                      {(o.parts ?? []).length > 0 && <span className="block text-muted">{o.parts.join('; ')}</span>}
-                      {o.blocked && <span className="block" style={{ color: COLORS.warn }}>Will be kept: {o.blocked}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </>}
-          <div className="flex gap-2">
-            {plan.length > 0 && (
-              <button type="button" disabled={busy || ro || !!off} onClick={() => call(false)}
-                className="text-note font-medium px-3 py-1 rounded-control"
-                style={{ background: COLORS.crit, color: COLORS.onCrit }}>
-                {busy ? 'Removing…' : 'Delete these'}
-              </button>
-            )}
-            <button type="button" onClick={() => setPlan(null)}
-              className="text-note px-3 py-1 rounded-control border border-border text-txt">Cancel</button>
-          </div>
-        </div>
-      )}
+      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={() => call(false)} onCancel={() => setPlan(null)} />}
       {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
     </li>
   )
