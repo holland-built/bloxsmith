@@ -23,9 +23,9 @@ export default function DemoExamples({ job, onPick }) {
           {list.map((ex, i) => (
             <li key={ex.name} className={i ? 'border-t border-card-border' : ''}>
               <button type="button" data-demo-example="" onClick={() => onPick(ex.answers)}
-                className={`w-full flex flex-wrap justify-between gap-x-4 gap-y-0.5 px-3 py-2.5 text-left text-copy text-txt hover:bg-line pointer-coarse:min-h-11 ${FOCUS_RING}`}>
-                <strong className="font-semibold">{ex.name}</strong>
-                <span className="text-muted">{ex.says}</span>
+                className={`w-full flex justify-between gap-4 px-3 py-2.5 text-left text-copy text-txt hover:bg-line pointer-coarse:min-h-11 ${FOCUS_RING}`}>
+                <strong className="font-semibold whitespace-nowrap">{ex.name}</strong>
+                <span className="text-right text-muted">{ex.says}</span>
               </button>
             </li>
           ))}
