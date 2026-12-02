@@ -15,7 +15,7 @@ import { installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SECTIONS = ['Connections', 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['Connections', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
 const SETTINGS = { name: 'Settings', exact: true };
 
 test.beforeEach(async ({ page }) => {
@@ -98,6 +98,9 @@ test('each section holds what it should, and nothing from the others', async ({ 
   await expect(sheet.getByLabel('Active Infoblox account')).toBeVisible();
   await expect(sheet.getByLabel('Axur API key')).toBeHidden();
 
+  await go("What it's for");
+  await expect(sheet.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'My real network' })).toBeChecked();
   await go('Write access');
   await expect(sheet.getByText('Changing this tenant')).toBeVisible();
   await go('Integrations');
@@ -165,7 +168,7 @@ test('adding a connection happens inside Connections, with the section list stil
 
   await sheet.getByRole('button', { name: '+ Add connection' }).click();
   await expect(sheet.getByLabel('Infoblox API key')).toBeVisible();
-  await expect(nav.getByRole('button')).toHaveCount(6);
+  await expect(nav.getByRole('button')).toHaveCount(SECTIONS.length);
   await expect(nav.getByRole('button', { name: 'Security', exact: true })).toBeVisible();
 });
 

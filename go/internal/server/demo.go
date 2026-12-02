@@ -12,6 +12,7 @@ import (
 	"bloxsmith/internal/demo"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/provision"
+	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
 	"bloxsmith/internal/sse"
 )
@@ -65,6 +66,18 @@ func (d *Deps) demoFor(r *http.Request) (*demo.Demo, string) {
 	}, why
 }
 
+// demoBuilderFor is demoFor for a preview or build, which also needs the
+// signed-in person's IP space: the same one Set up demo data makes
+// (demo_data.go). Teardown does not ask Infoblox who is signed in.
+func (d *Deps) demoBuilderFor(r *http.Request) (*demo.Demo, string) {
+	dm, why := d.demoFor(r)
+	if c, ok := dm.API.(*rest.Client); ok && c.Pinned() {
+		p := demo.PersonFor(d.signedInEmail(c))
+		dm.SpaceName, dm.SpaceOwner = p.Name, p.Email
+	}
+	return dm, why
+}
+
 func (d *Deps) demoStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := d.demoConfig()
 	tf := demo.TerraformBin()
@@ -90,7 +103,7 @@ func (d *Deps) demoStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Deps) demoPreflight(w http.ResponseWriter, r *http.Request) {
-	dm, why := d.demoFor(r)
+	dm, why := d.demoBuilderFor(r)
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	checks := dm.Preflight(ctx)
@@ -137,7 +150,7 @@ func (d *Deps) demoSave(w http.ResponseWriter, r *http.Request, b map[string]any
 func (d *Deps) demoBuildStream(w http.ResponseWriter, r *http.Request) {
 	dry := provision.TruthyDry(queryM(r)["dry"])
 	d.stream(w, r, "operator", func(emit sse.Emit) {
-		dm, why := d.demoFor(r)
+		dm, why := d.demoBuilderFor(r)
 		send := func(e demo.Event) { emit(map[string]any{"event": e}) }
 
 		if dry {

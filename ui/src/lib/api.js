@@ -530,6 +530,9 @@ export function noteTenant(active) {
   const was = knownTenant
   knownTenant = active
   if (was === null || was === active) return undefined
+  // Forms kept from the account before (Automate's jobs and their previews)
+  // start afresh, so nothing filled or previewed there runs on this one.
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('bx:tenant-changed'))
   return refreshFeeds({ bust: false })
 }
 

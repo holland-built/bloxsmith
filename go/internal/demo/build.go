@@ -44,10 +44,18 @@ type Demo struct {
 	Key     string
 	BaseURL string
 	Account string // where Key writes, recorded on each run
-	Cfg     Config
-	Now     func() time.Time
-	Sleep   func(time.Duration)
-	Timeout time.Duration // how long to wait for the join and for DNS answers
+	// SpaceName is the signed-in person's demo IP space (PersonFor), so two
+	// people on one Infoblox account never share or fight over one. Empty when
+	// Bloxsmith cannot tell who is signed in; then nothing is built.
+	SpaceName string
+	// SpaceOwner is that person's whole email. A space with their name that
+	// is tagged for a different email (the same login at another company) is
+	// someone else's, and is never used.
+	SpaceOwner string
+	Cfg        Config
+	Now        func() time.Time
+	Sleep      func(time.Duration)
+	Timeout    time.Duration // how long to wait for the join and for DNS answers
 
 	// Started, when set, is called once the run record is saved and before
 	// anything is built, so a caller can record the change ID first. An error
@@ -169,6 +177,9 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 	if p := d.Cfg.Problems(); len(p) > 0 {
 		return nil, errors.New(strings.Join(p, "; "))
 	}
+	if d.SpaceName == "" {
+		return nil, errors.New("Infoblox did not say whose API key this is, so the demo IP space cannot be named after you; nothing was built")
+	}
 	// The demo network is shared by every run. Changing it under a run that
 	// still exists would move or replace the network that run's VM sits on.
 	live, err := d.Store.Live()
@@ -215,11 +226,49 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 	subnet, cidr := d.Cfg.SubnetParts()
 	if err := step("network", func() error {
 		emit(Event{Step: "network", Code: Code("net")})
+		// A space this folder's state already holds keeps its own name and
+		// stays the Demo server's space: it is never renamed, because a
+		// rename could clash with, or take over, someone's per-person space.
+		// Otherwise the person's space is used when it is there, and made
+		// when it is not. A lookup that fails stops here: read as "no
+		// space", Terraform would plan a new space and replace the network
+		// a running demo server sits on.
+		// A subnet the state holds in a space it does not (one Set up
+		// made) stays in that space whoever builds: moving it would replace
+		// the live network and gateway.
+		name, spaceID, want := d.SpaceName, "", ""
+		switch {
+		case d.stateHoldsSpace():
+			held := d.stateAttr("bloxone_ipam_ip_space", "name")
+			if held == "" {
+				return fmt.Errorf("could not read the demo IP space's name from this app's state; nothing was changed")
+			}
+			name, want = held, d.stateAttr("bloxone_ipam_ip_space", "id")
+		case stateHolds(d.Store.netDir()+"/terraform.tfstate", "bloxone_ipam_subnet"):
+			spaceID = d.stateAttr("bloxone_ipam_subnet", "space")
+			if spaceID == "" {
+				return fmt.Errorf("could not read the demo network's IP space from this app's state; nothing was changed")
+			}
+			want = spaceID
+		default:
+			id, err := d.existingSpace()
+			if err != nil {
+				return fmt.Errorf("could not check the %s IP space, so nothing was changed: %w", d.SpaceName, err)
+			}
+			spaceID, want = id, id
+		}
+		// A live run's network never moves to another IP space under it.
+		for _, o := range live {
+			if o.Space != "" && o.Space != want {
+				return fmt.Errorf("run %s still uses the demo network in another IP space; tear it down before building here. Nothing was changed", o.Change)
+			}
+		}
 		if err := writeStage("net", d.Store.netDir()); err != nil {
 			return err
 		}
 		return d.apply(ctx, "network", d.Store.netDir(), emit, map[string]string{
-			"subnet": subnet, "cidr": strconv.Itoa(cidr), "gateway": d.Cfg.Gateway})
+			"subnet": subnet, "cidr": strconv.Itoa(cidr), "gateway": d.Cfg.Gateway,
+			"space_name": name, "space_id": spaceID, "space_owner": strings.ToLower(d.SpaceOwner)})
 	}); err != nil {
 		return fail("network", err)
 	}
@@ -230,6 +279,7 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 		if err != nil {
 			return err
 		}
+		r.Space = space
 		sub, err := d.tfOutput(ctx, d.Store.netDir(), "subnet_id")
 		if err != nil {
 			return err

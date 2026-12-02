@@ -13,6 +13,15 @@ Almost every panel follows one rule: information that failed to load never looks
 
 After the first Infoblox key is saved, the dashboard opens with a **Finish setting up** checklist on top. The dashboard already works; everything on the list is optional.
 
+The list starts with one question: **What is this Bloxsmith for?**
+
+- **Demos and practice** adds a demo space named after you, and examples on every Automate job. Examples only change that demo space.
+- **My real network** shows no examples and makes no demo space. Everything you run changes your real Infoblox network, after a preview.
+
+An install that never answered is on **My real network**. You can change the answer later in **Settings** > **What it's for**. The answer is kept in this browser, like the theme, so another browser asks again.
+
+**Your demo data** is one IP space, an address block and one network in it, one DNS view and one zone, all named `bloxsmith-demo-<you>` after the person the Infoblox key belongs to. The name shows once Bloxsmith has found out who that is; if it cannot, the row says why and offers nothing to run. With **Demos and practice** picked, the row offers **Set up demo data**: it first lists what it would make, and nothing is made until you press **Make it**. If some of it is missing, the row says what, and **Set up demo data** makes only what is missing. In Settings the row also has **Remove demo data**, which lists what it would delete and deletes it only after you press **Delete demo data**. Switching to **My real network** hides the demo data but never deletes it. On a read-only account both buttons are off, and the row says why.
+
 | Item | What it sets up |
 |---|---|
 | AI answers | The provider for the Ask AI page. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
@@ -292,6 +301,19 @@ The list shows at most the 500 latest changes from the last 24 hours, so on a bu
 
 Pick a job, answer its questions, and press **Preview** to see what will happen. Nothing changes until you press the button under the preview. The job you are on is marked in the list, and its name is read out when you pick it. Jobs you looked at keep what you typed while you look at another. On a phone the list folds away: the page shows the job you are on and **Pick another job**, which opens the list.
 
+**Examples, in demo mode.** With **Demos and practice** picked, each job that can act only on your demo data shows **Show 3 examples, in your demo data** above its form, folded shut. Each example is a name and a line on what it shows. Clicking one fills the form the same way a link does, so the form starts afresh: anything typed in it is replaced and any earlier preview is gone. Press **Preview**, then the job's own button; nothing changes before that. If your demo data is not set up, or is only partly made, the list says so and offers **Set up demo data** instead.
+
+| Job | Its three examples |
+|---|---|
+| Get an IP address | printer-02; three addresses at once, the first named lab-cam-01; voip-desk-7, locked to one MAC address |
+| Add a DNS name | www pointing at an address in your demo network; intranet as another name for www; a text record named notes |
+| Make a new network | guest-wifi for 62 devices; lab-cameras for 14; voice for 30, each the next free network in your demo address block |
+| Give back an address | Finds printer-02, lab-cam-01 or voip-desk-7 from the examples above |
+| Change a DNS record | Finds www, intranet or notes from the examples above |
+| Edit anything else | A DHCP range in the top half of your demo network; a DNS zone under your demo zone; your demo zone itself, to change its comment or tags |
+
+Set up a branch office and Get a demo ready have no examples, because their site templates make a DNS zone outside your demo data. With **My real network** picked, none of this shows.
+
 Get an address, Provision and the Editor used to be pages of their own. Since 1 December 2026 they are jobs here, and their old links still work: `#selfservice` opens Get an IP address, `#selfservice?task=record` Add a DNS name, `?task=records` Change a DNS record and `?task=addresses` Give back an address; `#provision` opens Make a new network with **More options** open; and `#editor?…` opens Edit anything else. Each keeps what the link filled in.
 
 | Job | What it asks | What it makes |
@@ -318,6 +340,8 @@ To look something up, use the search box at the top of every page. It changes no
 **Describe a job**, the first row of the job list, takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. Press **Plan it**. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the Ask AI page.
 
 **IP space order.** The best places to build come first in the IP space list, and the first one is picked for you when it is yours. Spaces you have built in before come first, then spaces named for the person signed in, then the spaces with the most free addresses. The reason is shown beside each name. You can pick any space from the list. A list of nine or more is one box: click it or type in it, and the list under it narrows as you type. The arrow keys move through the list, Enter picks, and Escape puts back what was chosen.
+
+**Your own demo data.** People who share one Infoblox account each get their own place to build examples, so nobody overwrites anyone else's. It is named after the login of the person the API key belongs to (the part of the email before the @): an IP space and a DNS view called `bloxsmith-demo-<login>`, a zone `<login>.bloxsmith-demo.test.` in that view, and, in that space, an address block 10.250.0.0/16 holding an example network 10.250.1.0/24. A login with characters Infoblox names cannot hold, such as a dot, gets dashes and a short code on the end, so `john.smith` and `john_smith` never share. **Set up** previews what is missing, then makes only that, and is safe to press again: it finds what is already there and never makes a second copy. If it stops partway, it says what is missing, and pressing it again finishes the job. What it makes is one entry on Made with Bloxsmith. **Remove** lists everything it would delete, including the records and addresses inside your zone and network, then deletes them, the zone, the network, the address block, the view and the space, in that order. It never deletes anything that is not yours: a space or view that still holds something else is left and named. When Bloxsmith cannot tell who the API key belongs to, it makes nothing. The Demo server page builds in the same IP space. Behind the page: `GET /api/demo-data` reports it, `POST /api/demo-data` sets it up, and `POST /api/demo-data/remove` removes it. Each previews with `{"dry": true}`, and the real run needs the preview's code (`{"dry": false, "confirm": "<code from the preview>"}`). Both wait while a demo server is being built or removed. Remove also finds parts made for you whose IDs were never recorded, by their name and owner tag.
 
 **Made with Bloxsmith on this page** shows the newest three items built here that are still in this account, each with **Delete**. Above them are jobs still building or removing, and jobs that failed and still left something to remove, with their status, error and **Remove**. A failed job that left nothing behind, and a job made on another Infoblox account, are not pinned here; they are on Made with Bloxsmith. **See everything made** opens Made with Bloxsmith, which has **Remove** for every job. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left. Remove works only on the Infoblox account the change was made on. On any other account, when the account was not recorded (changes before 13 November 2026), or when Bloxsmith cannot tell which account is in use, Remove is off and the row says why. A demo server made before its account was recorded can still be removed on any account Bloxsmith can identify, so it is never stranded. If an Automate change with no recorded account still has its demo server, the row points to **Tear down** on the Demo server page.
 
@@ -490,7 +514,7 @@ Before the first run, Proxmox needs a private bridge for the demo network, and t
 
 1. Fill in **Settings** once: the Proxmox login, a demo bridge and network on it, the NIOS-X image (only needed on this computer if Proxmox doesn't have it yet), and a join token. The token is kept in the vault and never shown again. Once the settings are saved and complete they fold away; press **Change settings** to open them.
 2. Press **Preview**. It checks the settings, the API key, OpenTofu (or Terraform), the image, SSH to Proxmox and the bridge, and shows the code. Nothing is created.
-3. Press **Build it**. The steps run in order. It makes sure the demo network exists, reserves the next free address, builds the VM, and waits for it to join the Portal. Then it starts DNS on it with a name server group and a demo zone, and looks up a name from the Proxmox host to prove it answers.
+3. Press **Build it**. The steps run in order. It makes sure the demo network exists in your own IP space, `bloxsmith-demo-<your login>` (the same space your demo data uses, so people sharing one Infoblox account each build in their own; a demo network this computer already made keeps its space and name), reserves the next free address, builds the VM, and waits for it to join the Portal. Then it starts DNS on it with a name server group and a demo zone, and looks up a name from the Proxmox host to prove it answers.
 
 Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, DNS service, name server group, zone and records the run made. It is also written into the VM's description and kept in a run record in the app's state folder.
 
