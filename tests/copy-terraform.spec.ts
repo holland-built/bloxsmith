@@ -47,3 +47,37 @@ test('after Preview, the IP job can be copied as Terraform, loaded only then', a
   // The Ansible copy is still there beside it.
   await expect(job.locator('[data-ansible]')).toHaveCount(1);
 });
+
+// "Download ready to run" (ui/src/lib/runScript.js): one shell script per tool
+// that writes the code into a new folder and runs it, with this server's portal
+// filled in and no API key in it.
+test('after Preview, both copies can be downloaded as a ready-to-run script', async ({ page }) => {
+  await page.route('**/api/chart/options', (route) => json(route, { portal: 'https://csp.eu.infoblox.com' }));
+  await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
+  await page.goto('/#automate');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
+  await job.getByPlaceholder('host-01').fill('printer-02');
+  await job.getByRole('button', { name: 'Preview' }).click();
+
+  for (const [kind, tool, file, name, code] of [
+    ['terraform', 'Terraform', 'run-terraform.sh', 'main.tf', 'resource "bloxone_ipam_address" "this" {'],
+    ['ansible', 'Ansible', 'run-ansible.sh', 'playbook.yml', 'infoblox.universal_ddi.ipam_address:'],
+  ]) {
+    const box = job.locator(`[data-${kind}]`);
+    await job.getByText(`Run this from ${tool} instead`).click();
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      box.getByRole('button', { name: 'Download ready to run' }).click(),
+    ]);
+    expect(dl.suggestedFilename()).toBe(file);
+    const text = await (await dl.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'));
+    expect(text.split('\n').slice(0, 2)).toEqual(['#!/bin/sh', `# Made by Bloxsmith. Runs ${kind === 'terraform' ? 'Terraform' : 'the playbook'} for you.`]);
+    expect(text).toContain(`cat > ${name} <<'BLOXSMITH_CODE'`);
+    expect(text).toContain(code);
+    expect(text).toContain("INFOBLOX_PORTAL_URL='https://csp.eu.infoblox.com'");
+    expect(text).not.toContain('auto-approve');
+    await expect(box.getByRole('status')).toHaveText(`Downloaded ${file}. In Terminal, go to its folder and type: sh ${file}`);
+  }
+});
