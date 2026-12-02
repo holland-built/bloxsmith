@@ -97,8 +97,15 @@ async function openMode(page: import('@playwright/test').Page, label: string) {
   await templatePicker.selectOption('baseline-site');
 }
 
+// The subnet stream's dry run ends with the network it would make
+// (go/internal/server/provision.go), which the preview lists as its one change.
+const SUBNET_RUN = sse(
+  { step: '[DRY-RUN] Would create 10.9.0.0/24' },
+  { done: true, subnet: { id: null, address: '10.9.0.0', cidr: 24 } },
+);
+
 test('Subnet mode previews and applies against /api/provision/stream', async ({ page }) => {
-  const seen = await stubStream(page, '/api/provision/stream', OK_RUN);
+  const seen = await stubStream(page, '/api/provision/stream', SUBNET_RUN);
   await openMode(page, 'Subnet');
 
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
@@ -108,7 +115,8 @@ test('Subnet mode previews and applies against /api/provision/stream', async ({ 
   await expect.poll(() => seen.length, { message: 'preview never opened the stream' }).toBeGreaterThan(0);
   expect(seen[0], 'preview must run with dry=1').toContain('dry=1');
 
-  await page.getByRole('button', { name: 'Provision', exact: true }).click();
+  await expect(page.locator('[data-write-line="network"]')).toContainText('Make network 10.9.0.0/24');
+  await page.getByRole('button', { name: 'Make this change', exact: true }).click();
   await expect.poll(() => seen.length).toBeGreaterThan(1);
   expect(seen[1], 'apply must run with dry=0').toContain('dry=0');
 });
@@ -189,6 +197,6 @@ test('Subnet mode: a preview that could not check keeps Provision off', async ({
   await expect.poll(() => seen.length).toBeGreaterThan(0);
   // PreviewApply shows the apply button only after a good preview.
   await expect(page.getByRole('alert').filter({ hasText: msg })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Provision', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Provision|Make (this change|these \d+ changes))$/ })).toHaveCount(0);
   expect(seen.length, 'nothing may be applied').toBe(1);
 });

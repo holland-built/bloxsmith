@@ -240,7 +240,19 @@ func (d *Deps) vaultStatus(w http.ResponseWriter, r *http.Request) {
 	// runs in a container, and the Ollama preset reaches the host from there.
 	st["inContainer"] = inContainer("/.dockerenv", "/run/.containerenv")
 	st["llmSendsTo"] = llmSendsTo(st, d.Cfg.LLMBaseURL)
+	st["llmHasKey"] = llmHasKey(st, d.Cfg.LLMAPIKey)
 	d.json(w, r, http.StatusOK, st)
+}
+
+// llmHasKey is whether Ask AI has a key, from the vault or LLM_API_KEY, so
+// the page can say plainly that typed asks need one. Never the key itself.
+func llmHasKey(st map[string]any, envKey string) bool {
+	if envKey != "" {
+		return true
+	}
+	llm, _ := st["llm"].(map[string]any)
+	has, _ := llm["hasKey"].(bool)
+	return has
 }
 
 // llmSendsTo is the host AI questions go to, for the AI page's privacy notice.

@@ -257,6 +257,15 @@ func demoDataRuns(t *testing.T, d *Deps) []runs.Run {
 }
 
 // setupLive previews Set up, then runs it with the preview's confirm code.
+// demoCount is how many objects of one collection a full Set up makes: two
+// zones (forward and reverse), one of everything else.
+func demoCount(coll string) int {
+	if coll == "dns/auth_zone" {
+		return 2
+	}
+	return 1
+}
+
 func setupLive(t *testing.T, d *Deps) (int, map[string]any) {
 	t.Helper()
 	_, prev := ddCall(t, d, "POST", "/api/demo-data", `{"dry":true}`)
@@ -300,13 +309,14 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 
 	sp := f.add("ipam/ip_space", map[string]any{"name": "bloxsmith-demo-jsmith", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	vw := f.add("dns/view", map[string]any{"name": "bloxsmith-demo-jsmith"})
-	zn := f.add("dns/auth_zone", map[string]any{"fqdn": "jsmith.bloxsmith-demo.test.", "view": vw})
+	zn := f.add("dns/auth_zone", map[string]any{"fqdn": "jsmith.bloxsmith-demo.test.", "view": vw, "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	sn := f.add("ipam/subnet", map[string]any{"space": sp, "address": "10.250.1.0", "cidr": float64(24)})
 	_, body = ddCall(t, d, "GET", "/api/demo-data", "")
 	if body["ready"] != false || body["partial"] != true || body["block"] != nil {
 		t.Fatalf("no address block yet = %v", body)
 	}
 	bl := f.add("ipam/address_block", map[string]any{"space": sp, "address": "10.250.0.0", "cidr": float64(16)})
+	f.add("dns/auth_zone", map[string]any{"fqdn": demo.ReverseZone, "view": vw, "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	_, body = ddCall(t, d, "GET", "/api/demo-data", "")
 	if body["ready"] != true || body["partial"] != false {
 		t.Fatalf("full setup = %v", body)
@@ -335,6 +345,9 @@ func TestDemoData_PreviewNamesItAndChangesNothing(t *testing.T) {
 	got := map[string]string{}
 	for _, x := range asList(body["would_make"]) {
 		m, _ := x.(map[string]any)
+		if anyStr(m["name"]) == demo.ReverseZone {
+			continue // checked in demo_data_reverse_test.go
+		}
 		got[anyStr(m["kind"])] = anyStr(m["name"])
 	}
 	want := map[string]string{"ip_space": "bloxsmith-demo-jsmith", "dns_view": "bloxsmith-demo-jsmith",
@@ -378,11 +391,14 @@ func TestDemoData_SetupMakesThemOnceAndRecordsARun(t *testing.T) {
 		t.Fatalf("reported ids %v do not match what was made", body)
 	}
 	rs := demoDataRuns(t, d)
-	if len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 5 || rs[0].Tenant == "" {
-		t.Fatalf("runs = %+v, want one built run with 4 objects", rs)
+	if len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 6 || rs[0].Tenant == "" {
+		t.Fatalf("runs = %+v, want one built run with 6 objects", rs)
 	}
 	kinds := map[string]string{}
 	for _, o := range rs[0].Objects {
+		if o.Kind == "dns_zone" && strings.HasPrefix(o.Label, "Reverse") {
+			continue // checked in demo_data_reverse_test.go
+		}
 		kinds[o.Kind] = o.ID
 	}
 	if kinds["ip_space"] != sp["id"] || kinds["dns_view"] != vw["id"] || kinds["dns_zone"] != zn["id"] || kinds["subnet"] != sn["id"] || kinds["address_block"] != bl["id"] {
@@ -395,8 +411,8 @@ func TestDemoData_SetupMakesThemOnceAndRecordsARun(t *testing.T) {
 		t.Fatalf("a second setup wrote %v", w[before:])
 	}
 	for _, c := range []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"} {
-		if n := f.count(c); n != 1 {
-			t.Fatalf("%d of %s after two setups, want 1", n, c)
+		if n := f.count(c); n != demoCount(c) {
+			t.Fatalf("%d of %s after two setups, want %d", n, c, demoCount(c))
 		}
 	}
 	if rs := demoDataRuns(t, d); len(rs) != 1 || idOf(again["space"]) != sp["id"] {
@@ -612,7 +628,13 @@ func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
 				t.Fatalf("status after a stop at %s = %v", failing, st)
 			}
 			rs := demoDataRuns(t, d)
-			if len(rs) != 1 || rs[0].Status != runs.Failed || len(rs[0].Objects) != len(made) {
+			want := len(made)
+			for _, c := range made {
+				if c == "dns/auth_zone" {
+					want++ // the forward zone and the reverse zone
+				}
+			}
+			if len(rs) != 1 || rs[0].Status != runs.Failed || len(rs[0].Objects) != want {
 				t.Fatalf("runs = %+v, want one failed run holding %v", rs, made)
 			}
 			for _, o := range rs[0].Objects {
@@ -624,11 +646,11 @@ func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
 			delete(f.failPost, failing)
 			setUp(t, d)
 			for _, c := range steps {
-				if n := f.count(c); n != 1 {
-					t.Fatalf("%d of %s after retry, want 1", n, c)
+				if n := f.count(c); n != demoCount(c) {
+					t.Fatalf("%d of %s after retry, want %d", n, c, demoCount(c))
 				}
 			}
-			if rs := demoDataRuns(t, d); len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 5 {
+			if rs := demoDataRuns(t, d); len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 6 {
 				t.Fatalf("after retry runs = %+v", rs)
 			}
 		})

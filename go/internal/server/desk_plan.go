@@ -94,6 +94,45 @@ func parsePlan(raw string) ([]map[string]any, string) {
 	return out, clip(got.Unclear, 300)
 }
 
+// jobTitles and answerLabels are the words on the Automate page
+// (ui/src/lib/automateJobs.js and each job's form), for checkJob's sentences.
+var jobTitles = map[string]string{
+	"ip": "Get an IP address", "dns": "Add a DNS name", "network": "Make a new network",
+	"branch": "Set up a branch office", "demo": "Get a demo ready",
+}
+
+var answerLabels = map[string]string{
+	"name": "Name", "name_in_zone": "Name", "zone_name": "Zone", "type": "Type", "value": "Value",
+	"cidr": "Size", "site": "Site name", "region": "Region", "customer": "Customer",
+	"include_server": "Include a demo server",
+}
+
+// checkJob is Ask AI's fill_job (internal/ai/fill_job.go): the same jobs and
+// answers as Plan it, cleaned the same way. Where Plan it drops an answer it
+// cannot use, this refuses the whole job, so the page never shows a form the
+// AI half filled. The sentence is Bloxsmith's own; nothing in it comes from
+// the model except the refused value, quoted and cut short.
+func checkJob(job string, answers map[string]any) (map[string]any, string) {
+	allowed, ok := planAnswers[job]
+	if !ok {
+		return nil, "Bloxsmith has no job like that, so no form was filled in."
+	}
+	title := jobTitles[job]
+	clean := map[string]any{}
+	for k, v := range answers {
+		kind, ok := allowed[k]
+		if !ok {
+			return nil, title + " has no field like that, so the form was not filled in."
+		}
+		c, ok := cleanAnswer(kind, v)
+		if !ok {
+			return nil, fmt.Sprintf("%s cannot take %q as its %s, so the form was not filled in.", title, clip(fmt.Sprint(v), 60), answerLabels[k])
+		}
+		clean[k] = c
+	}
+	return map[string]any{"job": job, "answers": clean, "says": planSays(job, clean)}, ""
+}
+
 func cleanAnswer(kind string, v any) (any, bool) {
 	switch kind {
 	case "bool":

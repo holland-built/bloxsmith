@@ -56,7 +56,7 @@ test('nothing is sent to the AI until the notice is understood, then it shrinks 
   const asked: string[] = [];
   await page.route('**/api/query', (r) => { asked.push(r.request().postDataJSON().question); return r.fulfill({ json: { answer: 'ok' } }); });
   await page.goto('/#ai?q=' + encodeURIComponent('Which hosts are offline?'));
-  const box = page.getByRole('textbox', { name: 'Ask about your network' });
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await expect(page.getByRole('note')).toContainText('to Groq (api.groq.com). Nothing is sent until you ask.');
   await expect(box).toHaveValue('Which hosts are offline?');
   await box.press('Enter');
@@ -98,7 +98,7 @@ test('when the AI address cannot be read, nothing can be sent', async ({ page })
   await page.goto('/#ai');
   await expect(page.getByRole('note')).toContainText('could not be read');
   await expect(page.getByRole('button', { name: 'Allow AI questions' })).toBeDisabled();
-  const box = page.getByRole('textbox', { name: 'Ask about your network' });
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.fill('Which hosts are offline?');
   await box.press('Enter');
   await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();

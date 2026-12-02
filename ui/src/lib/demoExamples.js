@@ -47,13 +47,15 @@ export function addressIn(cidr, n) {
 const bare = (fqdn) => String(fqdn || '').replace(/\.$/, '')
 
 // Each job's three examples, in the words its form already takes from a link.
+// An example that names one device also gives it a DNS name in the demo zone
+// (dns_zone), so a demo shows more than one write (owner, 2026-12-02).
 // The zone is named by its ID only: a name alone could match a real zone in
 // another DNS view, and the DNS form falls back to the name when it has one.
 const BUILD = {
   ip: (d) => [
-    { name: 'printer-02', says: 'One address in your demo network', answers: { space: d.space.id, subnet: d.subnet.id, name: 'printer-02' } },
+    { name: 'printer-02', says: 'One address in your demo network, with a DNS name', answers: { space: d.space.id, subnet: d.subnet.id, name: 'printer-02', dns_zone: d.zone.id } },
     { name: 'lab-cam-01 and two more', says: 'Three addresses at once; the first is named', answers: { space: d.space.id, subnet: d.subnet.id, name: 'lab-cam-01', count: '3' } },
-    { name: 'voip-desk-7', says: 'Locked to one MAC address', answers: { space: d.space.id, subnet: d.subnet.id, name: 'voip-desk-7', reserve: '1', mac: '02:42:0a:00:00:07' } },
+    { name: 'voip-desk-7', says: 'Locked to one MAC address, with a DNS name', answers: { space: d.space.id, subnet: d.subnet.id, name: 'voip-desk-7', reserve: '1', mac: '02:42:0a:00:00:07', dns_zone: d.zone.id } },
   ],
   dns: (d, zone) => [
     { name: 'www', says: 'A name pointing at an address in your demo network', answers: { zone_id: d.zone.id, name_in_zone: 'www', type: 'A', value: addressIn(d.subnet.cidr, 10) } },
@@ -91,7 +93,7 @@ const BUILD = {
 export const EXAMPLE_JOBS = Object.keys(BUILD)
 
 /** The jobs whose examples need the demo zone to be in the zone list. */
-export const ZONE_JOBS = ['dns', 'records', 'edit']
+export const ZONE_JOBS = ['ip', 'dns', 'records', 'edit']
 
 /** The three examples for one job, or none when the job has none or the demo data is not all there. */
 export function examplesFor(job, d) {

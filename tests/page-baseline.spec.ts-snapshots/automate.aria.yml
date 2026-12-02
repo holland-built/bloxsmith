@@ -61,7 +61,7 @@
     - button "Preview" [disabled]
     - text: To preview, pick an IP space.
     - region "Preview":
-      - paragraph: Pick a space and press Preview to see which address you would get. Nothing is taken until you press Allocate, which appears after Preview.
+      - paragraph: Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.
   - heading "Made with Bloxsmith on this page" [level=2]
   - 'button "About: Made with Bloxsmith on this page"': "About: ⓘ"
   - paragraph: Cannot tell which account this is, so nothing is listed.

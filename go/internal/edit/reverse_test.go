@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"bloxsmith/internal/demo"
 )
 
 // reverseFake is Infoblox for the reverse-zone check: zones maps a zone fqdn
@@ -106,6 +108,17 @@ func TestReverseZone_LookupError(t *testing.T) {
 	}
 }
 
+// Set up demo data makes demo.ReverseZone in the person's demo view; the PTR
+// check must find it for an address in the demo network.
+func TestReverseZone_FindsTheDemoReverseZone(t *testing.T) {
+	f := &reverseFake{zones: map[string]string{demo.ReverseZone: "dns/view/v1"}}
+	c := newTestClient(f.server(t, nil))
+	got, err := c.reverseZone("dns/view/v1", netip.MustParseAddr("10.250.1.5"))
+	if err != nil || got != demo.ReverseZone {
+		t.Fatalf("reverseZone(10.250.1.5) = %q, %v; want %q", got, err, demo.ReverseZone)
+	}
+}
+
 const (
 	noReverse    = "No reverse zone covers 172.16.5.9, so no reverse (PTR) record will be made."
 	reverseUnchk = "Could not check whether a reverse zone covers 172.16.5.9, so the reverse (PTR) record may not be made."
@@ -130,9 +143,59 @@ func TestDNSRecordPreview_ReverseNote(t *testing.T) {
 	if got := dnsPreview(newTestClient(broken.server(t, nil)), true)["reverse_note"]; got != reverseUnchk {
 		t.Fatalf("lookup failed: reverse_note = %v, want %q", got, reverseUnchk)
 	}
+	// Not ticked yet: no note, but the preview still says whether a PTR could
+	// be made, so its line can be offered or explained before anyone ticks it.
 	unasked := &reverseFake{zones: map[string]string{}}
-	if got, ok := dnsPreview(newTestClient(unasked.server(t, nil)), false)["reverse_note"]; ok || unasked.lists.Load() != 0 {
-		t.Fatalf("no PTR asked for: reverse_note = %v, lookups %d; want neither", got, unasked.lists.Load())
+	res := dnsPreview(newTestClient(unasked.server(t, nil)), false)
+	if got, ok := res["reverse_note"]; ok || res["reverse_zone"] != "none" {
+		t.Fatalf("no PTR asked for: reverse_note = %v, reverse_zone = %v; want no note and \"none\"", got, res["reverse_zone"])
+	}
+}
+
+// Every A or AAAA preview says whether a reverse zone covers the address:
+// "found", "none", or "unknown" when the lookup failed.
+func TestDNSRecordPreview_ReverseZone(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		f    *reverseFake
+		want string
+	}{
+		{"found", &reverseFake{zones: map[string]string{"16.172.in-addr.arpa.": "dns/view/v1"}}, "found"},
+		{"none", &reverseFake{zones: map[string]string{}}, "none"},
+		{"unknown", &reverseFake{fail: true}, "unknown"},
+	} {
+		for _, ptr := range []bool{false, true} {
+			if got := dnsPreview(newTestClient(tc.f.server(t, nil)), ptr)["reverse_zone"]; got != tc.want {
+				t.Fatalf("%s, ptr %v: reverse_zone = %v, want %q", tc.name, ptr, got, tc.want)
+			}
+		}
+	}
+	// A CNAME has no reverse record, so nothing is looked up.
+	f := &reverseFake{zones: map[string]string{}}
+	res, _ := newTestClient(f.server(t, nil)).DNSRecordCreate(M{"zone_id": "dns/auth_zone/fz-1", "name_in_zone": "www", "type": "CNAME",
+		"value": "web.example.com", "dry": true})
+	if got, ok := res["reverse_zone"]; ok || f.lists.Load() != 0 {
+		t.Fatalf("CNAME: reverse_zone = %v, lookups %d; want neither", got, f.lists.Load())
+	}
+}
+
+// Get an address with a DNS name says whether a reverse zone covers the
+// offered address, ticked or not.
+func TestAllocatePreview_ReverseZone(t *testing.T) {
+	f := &reverseFake{zones: map[string]string{}}
+	srv := f.server(t, sharedAllocServer(t, ""))
+	res, _ := newTestClient(srv).SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-1", "count": float64(1), "dry": true,
+		"dns": M{"zone_id": "dns/auth_zone/fz-1", "name": "web", "type": "A"}})
+	if res["reverse_zone"] != "none" || res["reverse_note"] != nil {
+		t.Fatalf("reverse_zone = %v, reverse_note = %v; want \"none\" and no note (%v)", res["reverse_zone"], res["reverse_note"], res)
+	}
+	f2 := &reverseFake{zones: map[string]string{}}
+	srv = f2.server(t, newResvFake(t, resvConfig{}).srv)
+	body := reserveBody(true, M{"mac": "aa:bb:cc:dd:ee:01"})
+	body["dns"] = M{"zone_id": "dns/auth_zone/fz-1", "name": "printer", "type": "A"}
+	res, _ = newTestClient(srv).SelfserviceAllocate(body)
+	if res["reverse_zone"] != "none" {
+		t.Fatalf("reserve: reverse_zone = %v, want \"none\" (%v)", res["reverse_zone"], res)
 	}
 }
 

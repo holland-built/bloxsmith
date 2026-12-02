@@ -138,14 +138,14 @@ test.describe('200% zoom', () => {
 test.describe('Ask', () => {
   test('the question box shows the focus ring from the keyboard', async ({ page }) => {
     await open(page, 'ai');
-    const box = page.getByRole('textbox', { name: 'Ask about your network' });
+    const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
     await box.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     await expect(box).toBeFocused();
     const shadow = await box.locator('..').evaluate((el) => getComputedStyle(el).boxShadow);
     expect(shadow).not.toBe('none');
-    await expect(box).toHaveAttribute('placeholder', 'Ask a question…');
+    await expect(box).toHaveAttribute('placeholder', 'Ask a question or describe a job');
   });
 
   test('Ask stays inside its card at 320px', async ({ page }) => {

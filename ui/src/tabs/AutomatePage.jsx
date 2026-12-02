@@ -11,22 +11,10 @@ import { useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
+import { FORMS } from '../components/jobForms.js'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED, TabIntro } from '../components/ui.jsx'
 
-const form = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
-const addressForms = () => import('./SelfService.jsx')
-const buildForms = () => import('./Automate.jsx')
 const fullForms = () => import('./Provision.jsx')
-const FORMS = {
-  ip: form(addressForms, 'AllocatePanel'),
-  dns: form(addressForms, 'DnsPanel'),
-  network: form(buildForms, 'NetworkJob'),
-  branch: form(buildForms, 'BranchJob'),
-  demo: form(buildForms, 'DemoJob'),
-  giveback: form(addressForms, 'ManageAddressesPanel'),
-  records: form(addressForms, 'ManageRecordsPanel'),
-  edit: lazy(() => import('./Editor.jsx')),
-}
 // The jobs with a longer form under More options: which one, and what it adds.
 const FullForm = lazy(fullForms)
 const FULL = {

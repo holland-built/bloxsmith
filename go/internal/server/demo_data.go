@@ -75,16 +75,25 @@ func (d *Deps) signedInEmail(c *rest.Client) string {
 }
 
 // demoFound is what of one person's demo data exists now. nil means missing.
-type demoFound struct{ space, block, view, zone, subnet map[string]any }
+// rzone is the reverse zone (demo.ReverseZone) in the person's view.
+type demoFound struct{ space, block, view, zone, rzone, subnet map[string]any }
 
-func (f demoFound) parts() []struct {
-	kind string
-	obj  map[string]any
-} {
-	return []struct {
-		kind string
-		obj  map[string]any
-	}{{"ip_space", f.space}, {"address_block", f.block}, {"dns_view", f.view}, {"dns_zone", f.zone}, {"subnet", f.subnet}}
+// demoPart is one part of the demo data: its run kind, its words on screen,
+// its name for person p, and the object found, nil when missing.
+type demoPart struct {
+	kind, word, name string
+	obj              map[string]any
+}
+
+func (f demoFound) parts(p demo.Person) []demoPart {
+	return []demoPart{
+		{"ip_space", kindWords["ip_space"], p.Name, f.space},
+		{"address_block", kindWords["address_block"], fmt.Sprintf("%s/%d", demoBlock, demoBlockCIDR), f.block},
+		{"dns_view", kindWords["dns_view"], p.Name, f.view},
+		{"dns_zone", kindWords["dns_zone"], p.Zone, f.zone},
+		{"dns_zone", "reverse zone", demo.ReverseZone, f.rzone},
+		{"subnet", kindWords["subnet"], fmt.Sprintf("%s/%d", demoNet, demoCIDR), f.subnet},
+	}
 }
 
 // demoLookup reads the person's demo data by name. A read that fails is an
@@ -117,6 +126,9 @@ func demoLookup(c *rest.Client, p demo.Person) (demoFound, error) {
 		if f.zone, err = one("/api/ddi/v1/dns/auth_zone", `fqdn=="`+q(p.Zone)+`" and view=="`+q(anyStr(f.view["id"]))+`"`); err != nil {
 			return f, err
 		}
+		if f.rzone, err = one("/api/ddi/v1/dns/auth_zone", `fqdn=="`+demo.ReverseZone+`" and view=="`+q(anyStr(f.view["id"]))+`"`); err != nil {
+			return f, err
+		}
 	}
 	if f.space != nil {
 		filter := fmt.Sprintf(`space=="%s" and address=="%s" and cidr==%d`, q(anyStr(f.space["id"])), demoBlock, demoBlockCIDR)
@@ -145,15 +157,25 @@ func ownerTag(m map[string]any) string {
 // is a conflict too, unless it is heldSpace: the one this machine's Demo
 // server state holds. That one is used, never owned or removed.
 func demoConflict(f demoFound, p demo.Person, heldSpace string) string {
-	for _, x := range f.parts() {
+	for _, x := range f.parts(p) {
 		if x.obj != nil {
 			if o := ownerTag(x.obj); o != "" && o != p.Email {
-				return "The " + kindWords[x.kind] + " " + p.Name + " was made for someone else, so Bloxsmith will not use or change it. Ask them, or delete it in the Infoblox Portal."
+				return "The " + x.word + " " + x.name + " was made for someone else, so Bloxsmith will not use or change it. Ask them, or delete it in the Infoblox Portal."
 			}
 		}
 	}
 	if f.space != nil && ownerTag(f.space) == "" && (heldSpace == "" || anyStr(f.space["id"]) != heldSpace) {
 		return "An IP space named " + p.Name + " is already there but was not made for you, so Bloxsmith will not use or change it. If it is yours, delete or rename it in the Infoblox Portal."
+	}
+	// An untagged zone in the person's view would never be removed, and would
+	// then keep Remove from ever deleting the view, so it is a conflict too.
+	for _, z := range []struct {
+		obj        map[string]any
+		word, name string
+	}{{f.zone, "zone", p.Zone}, {f.rzone, "reverse zone", demo.ReverseZone}} {
+		if z.obj != nil && ownerTag(z.obj) == "" {
+			return "A " + z.word + " named " + z.name + " is already in your DNS view but was not made for you, so Bloxsmith will not use or change it. If it is yours, delete it in the Infoblox Portal."
+		}
 	}
 	return ""
 }
@@ -211,21 +233,21 @@ func demoStatus(p demo.Person, f demoFound, run *runs.Run) map[string]any {
 		return map[string]any{"id": anyStr(m["id"]), "cidr": fmt.Sprintf("%v/%v", m["address"], numStr(m["cidr"]))}
 	}
 	var missing []string
-	for _, x := range f.parts() {
+	for _, x := range f.parts(p) {
 		if x.obj == nil {
-			missing = append(missing, kindWords[x.kind])
+			missing = append(missing, x.word)
 		}
 	}
-	ready, partial := len(missing) == 0, len(missing) > 0 && len(missing) < len(f.parts())
+	ready, partial := len(missing) == 0, len(missing) > 0 && len(missing) < len(f.parts(p))
 	reason := ""
 	switch {
 	case !ready && !partial:
-		reason = "Your demo data is not set up yet. Set it up to get your own IP space, DNS view, zone, address block and example network."
+		reason = "Your demo data is not set up yet. Set it up to get your own IP space, DNS view, zone, reverse zone, address block and example network."
 	case partial:
 		reason = "Setup stopped partway: the " + strings.Join(missing, ", ") + " is missing. Set up again to finish it."
 	}
 	out := map[string]any{"ok": true, "who": p.Who, "name": p.Name, "ready": ready, "partial": partial,
-		"space": idName(f.space, "name"), "view": idName(f.view, "name"), "zone": idName(f.zone, "fqdn"), "subnet": cidrOf(f.subnet), "block": cidrOf(f.block)}
+		"space": idName(f.space, "name"), "view": idName(f.view, "name"), "zone": idName(f.zone, "fqdn"), "reverse_zone": idName(f.rzone, "fqdn"), "subnet": cidrOf(f.subnet), "block": cidrOf(f.block)}
 	if reason != "" {
 		out["reason"] = reason
 	}
@@ -389,11 +411,9 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 
 	if dry {
 		would := []map[string]any{}
-		names := map[string]string{"ip_space": p.Name, "dns_view": p.Name, "dns_zone": p.Zone, "subnet": fmt.Sprintf("%s/%d", demoNet, demoCIDR),
-			"address_block": fmt.Sprintf("%s/%d", demoBlock, demoBlockCIDR)}
-		for _, x := range f.parts() {
+		for _, x := range f.parts(p) {
 			if x.obj == nil {
-				would = append(would, map[string]any{"kind": x.kind, "name": names[x.kind]})
+				would = append(would, map[string]any{"kind": x.kind, "name": x.name})
 			}
 		}
 		out := demoStatus(p, f, run)
@@ -455,16 +475,16 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 	// when it carries this person's tag, so Remove never plans to delete it.
 	srvSpace := d.demoHeldSpace()
 	var adopt []runs.Object
-	for _, x := range f.parts() {
+	for _, x := range f.parts(p) {
 		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] &&
 			(srvSpace == "" || anyStr(x.obj["id"]) != srvSpace) {
-			adopt = append(adopt, demoObject(x.kind, x.obj, p))
+			adopt = append(adopt, demoObject(x, x.obj))
 		}
 	}
 	// The run is saved before anything is made, so a record that cannot be
 	// written stops Set up while nothing has been sent.
 	missing := false
-	for _, x := range f.parts() {
+	for _, x := range f.parts(p) {
 		missing = missing || x.obj == nil
 	}
 	if len(adopt) > 0 || missing {
@@ -476,33 +496,39 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 
 	tags := map[string]any{"managed_by": "bloxsmith", demoOwnerTag: p.Email}
 	comment := "Bloxsmith demo data for " + p.Who + ". Safe to delete."
+	// One step per part, in parts order: the space and view before what goes
+	// in them.
+	parts := f.parts(p)
 	steps := []struct {
-		kind string
 		slot *map[string]any
 		path string
 		body func() map[string]any
 	}{
-		{"ip_space", &f.space, "/api/ddi/v1/ipam/ip_space", func() map[string]any {
+		{&f.space, "/api/ddi/v1/ipam/ip_space", func() map[string]any {
 			return map[string]any{"name": p.Name, "comment": comment, "tags": tags}
 		}},
-		{"address_block", &f.block, "/api/ddi/v1/ipam/address_block", func() map[string]any {
+		{&f.block, "/api/ddi/v1/ipam/address_block", func() map[string]any {
 			return map[string]any{"space": anyStr(f.space["id"]), "address": demoBlock, "cidr": demoBlockCIDR,
 				"name": p.Name + "-examples", "comment": comment, "tags": tags}
 		}},
-		{"dns_view", &f.view, "/api/ddi/v1/dns/view", func() map[string]any {
+		{&f.view, "/api/ddi/v1/dns/view", func() map[string]any {
 			return map[string]any{"name": p.Name, "comment": comment, "tags": tags}
 		}},
-		{"dns_zone", &f.zone, "/api/ddi/v1/dns/auth_zone", func() map[string]any {
+		{&f.zone, "/api/ddi/v1/dns/auth_zone", func() map[string]any {
 			return map[string]any{"fqdn": p.Zone, "view": anyStr(f.view["id"]), "primary_type": "cloud", "comment": comment, "tags": tags}
 		}},
-		{"subnet", &f.subnet, "/api/ddi/v1/ipam/subnet", func() map[string]any {
+		{&f.rzone, "/api/ddi/v1/dns/auth_zone", func() map[string]any {
+			return map[string]any{"fqdn": demo.ReverseZone, "view": anyStr(f.view["id"]), "primary_type": "cloud", "comment": comment, "tags": tags}
+		}},
+		{&f.subnet, "/api/ddi/v1/ipam/subnet", func() map[string]any {
 			return map[string]any{"space": anyStr(f.space["id"]), "address": demoNet, "cidr": demoCIDR,
 				"name": p.Name + "-examples", "comment": comment, "tags": tags}
 		}},
 	}
 	made := []runs.Object{}
 	failure := ""
-	for _, s := range steps {
+	for i, s := range steps {
+		part := parts[i]
 		if *s.slot != nil {
 			continue
 		}
@@ -510,19 +536,19 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		obj := resultMap(res)
 		if (st == 200 || st == 201) && anyStr(obj["id"]) != "" {
 			*s.slot = obj
-			o := demoObject(s.kind, obj, p)
+			o := demoObject(part, obj)
 			made = append(made, o)
 			if err := record(o); err != nil {
-				failure = "The " + kindWords[s.kind] + " was made (" + o.ID + ") but Bloxsmith could not save its record: " + err.Error()
+				failure = "The " + part.word + " was made (" + o.ID + ") but Bloxsmith could not save its record: " + err.Error()
 				break
 			}
 			continue
 		}
 		switch {
 		case st == 200 || st == 201, rest.UnclearFailure(st):
-			failure = "Infoblox gave no clear answer about the " + kindWords[s.kind] + ", so it may or may not have been made. Set up again to check and finish."
+			failure = "Infoblox gave no clear answer about the " + part.word + ", so it may or may not have been made. Set up again to check and finish."
 		default:
-			failure = fmt.Sprintf("Infoblox refused to make the %s (status %d)%s. Set up again to retry.", kindWords[s.kind], st, upstreamWords(res))
+			failure = fmt.Sprintf("Infoblox refused to make the %s (status %d)%s. Set up again to retry.", part.word, st, upstreamWords(res))
 		}
 		break
 	}
@@ -573,17 +599,11 @@ func resultMap(v any) map[string]any {
 	return m
 }
 
-func demoObject(kind string, obj map[string]any, p demo.Person) runs.Object {
-	label := kindWords[kind] + " " + p.Name
-	switch kind {
-	case "dns_zone":
-		label = kindWords[kind] + " " + p.Zone
-	case "subnet":
-		label = fmt.Sprintf("Network %s/%d", demoNet, demoCIDR)
-	case "address_block":
-		label = fmt.Sprintf("Address block %s/%d", demoBlock, demoBlockCIDR)
-	}
-	return runs.Object{ID: anyStr(obj["id"]), Kind: kind, Label: label, State: runs.Created}
+// demoObject is the run's record of one part made or adopted, labelled
+// "Network 10.250.1.0/24", "Reverse zone 250.10.in-addr.arpa." and so on.
+func demoObject(x demoPart, obj map[string]any) runs.Object {
+	label := strings.ToUpper(x.word[:1]) + x.word[1:] + " " + x.name
+	return runs.Object{ID: anyStr(obj["id"]), Kind: x.kind, Label: label, State: runs.Created}
 }
 
 // demoRow is one thing Remove would delete, and what is known about it now.
@@ -793,10 +813,10 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 	// when it carries this person's tag, so Remove never plans to delete it.
 	srvSpace := d.demoHeldSpace()
 	var adopt []runs.Object
-	for _, x := range f.parts() {
+	for _, x := range f.parts(p) {
 		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] &&
 			(srvSpace == "" || anyStr(x.obj["id"]) != srvSpace) {
-			adopt = append(adopt, demoObject(x.kind, x.obj, p))
+			adopt = append(adopt, demoObject(x, x.obj))
 		}
 	}
 	planRun := run

@@ -6,6 +6,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useI
 // empty array a tenant that genuinely owns nothing produces. Unread, the select
 // falls back to its placeholder and Apply sits disabled with no reason given.
 import { Card, CardGrid, COLORS, Empty, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
+import { networkLines } from '../lib/writeLines.js'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
@@ -22,6 +23,10 @@ const LazyChecked = lazy(() => import('../components/CheckedAgainst.jsx'))
 const LazyReadOnly = lazy(() => import('../components/ReadOnlySwitch.jsx'))
 // f is a stream flow; res is what to word, its done frame unless given.
 const CheckedAgainst = ({ f, res = f.result }) => f.status === 'previewed' && <Suspense><LazyChecked res={res} /></Suspense>
+// The one preview look (WritePreview.jsx, mockup A 1) for the network and site
+// forms: one line per thing the run makes. Fetched only once shown.
+const LazyWritePreview = lazy(() => import('../components/WritePreview.jsx'))
+const LazyDeskPreview = lazy(() => import('../components/DeskPreview.jsx'))
 
 // lib/writeFailure.js WRITE_UNKNOWN, written out because importing that file
 // puts #provision over tests/bundle-budget.spec.ts. wording.test.js keeps them equal.
@@ -461,13 +466,19 @@ function SubnetMode({ seed }) {
             busyLabel="Running…"
             error={flow.error}
             message={
-              flow.status === 'previewed' ? previewMsg('Provision')
+              flow.status === 'previewed' ? (subnet ? null : previewMsg('Provision'))
                 : flow.status === 'applied' ? `Provisioned — subnet ${subnet?.address || subnet?.id || ''}`
                 : null
             }
           >
-            <CheckedAgainst f={flow} />
-            <RollbackReport report={flow.rollback} />
+            {(apply) => (
+              <>
+                {flow.status === 'previewed' && (subnet?.address
+                  ? <Suspense><SubnetPreview res={flow.result} cidr={cidr} name={name.trim()} makeZone={makeZone} apply={apply} /></Suspense>
+                  : <CheckedAgainst f={flow} />)}
+                <RollbackReport report={flow.rollback} />
+              </>
+            )}
           </PreviewApply>
         </div>
       </Card>
@@ -486,6 +497,21 @@ function SubnetMode({ seed }) {
       )}
     </CardGrid>
   )
+}
+
+// The network form's preview: the network, and the reverse zone when
+// "Create matching DNS zone" is ticked (provision.go makes it after the
+// network), each a line the run always makes.
+function SubnetPreview({ res, cidr, name, makeZone, apply }) {
+  const net = networkLines({ res: { would_create: { address: res.subnet.address } }, cidr: res.subnet.cidr || cidr, name })
+  const lines = [...net.lines]
+  const tech = [...net.tech]
+  if (makeZone) {
+    lines.push({ key: 'zone', fixed: true, title: `Make the reverse DNS zone for ${net.about.what}`,
+      sub: 'So looking up an address in it finds its name.' })
+    tech.push(`Create the reverse DNS zone for ${net.about.what}`)
+  }
+  return <LazyWritePreview lines={lines} tech={tech} checkedRes={res} about={{ what: net.about.what }} apply={apply} />
 }
 
 // ---------- site mode ----------
@@ -600,13 +626,19 @@ function SiteMode({ isAdmin, seed }) {
             busyLabel="Running…"
             error={build.error}
             message={
-              build.status === 'previewed' ? previewMsg('Provision site')
+              build.status === 'previewed' ? (built ? null : previewMsg('Provision site'))
                 : build.status === 'applied' ? 'Site provisioned.'
                 : null
             }
           >
-            <CheckedAgainst f={build} res={built} />
-            <RollbackReport report={build.rollback} />
+            {(apply) => (
+              <>
+                {build.status === 'previewed' && (built
+                  ? <Suspense><LazyDeskPreview kind="site" res={built} apply={apply} /></Suspense>
+                  : <CheckedAgainst f={build} res={built} />)}
+                <RollbackReport report={build.rollback} />
+              </>
+            )}
           </PreviewApply>
         </div>
       </Card>

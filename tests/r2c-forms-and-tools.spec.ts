@@ -146,7 +146,7 @@ test('R2-E7: AI hides "Shift+Enter" on a phone', async ({ page }) => {
 // R2-E9: plain suggestions.
 test('R2-E9: AI asks plain questions', async ({ page }) => {
   await page.goto('/#ai');
-  await expect(page.getByText('Which address ranges are nearly full?')).toBeVisible();
+  await expect(page.getByText('Which subnets are over 80% full?')).toBeVisible();
   await expect(page.getByText(/threat feeds|misconfigured/)).toHaveCount(0);
 });
 
