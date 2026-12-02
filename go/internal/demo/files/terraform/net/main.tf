@@ -12,12 +12,23 @@ variable "space_id" {
   type    = string
   default = ""
 }
+# The signed-in person's email, so a new space carries the same owner tag Set
+# up demo data gives its own and is never taken for someone else's.
+variable "space_owner" {
+  type    = string
+  default = ""
+}
 
 resource "bloxone_ipam_ip_space" "demo" {
   count   = var.space_id == "" ? 1 : 0
   name    = var.space_name
   comment = "Bloxsmith demo network. Safe to delete when no demo is running."
-  tags    = { managed_by = "bloxsmith" }
+  tags    = { managed_by = "bloxsmith", bloxsmith_demo_owner = var.space_owner }
+  # A space made before owner tags keeps its tags; another person building
+  # here never retags it as theirs.
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 # Older copies made one space without count; keep managing it, not a new one.
 moved {

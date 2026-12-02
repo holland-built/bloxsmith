@@ -423,6 +423,12 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "run not found"})
 		return
 	}
+	// Demo data belongs to one person and shares an IP space with the Demo
+	// server; only its own Remove checks both, so it is not removed here.
+	if run.Job == demoDataJob {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "This is someone's demo data. Remove it with Remove demo data on Automate, which checks it is yours and that no demo server is using it."})
+		return
+	}
 	if why := d.accountRefusal(r, run.Tenant, d.removeElsewhere(run)); why != "" {
 		d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 		return

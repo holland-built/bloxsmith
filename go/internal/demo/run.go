@@ -42,6 +42,9 @@ type Run struct {
 	Subnet  string `json:"subnet,omitempty"`
 	Gateway string `json:"gateway,omitempty"`
 	MAC     string `json:"mac,omitempty"`
+	// Space is the IP space ID the demo network was in when this run built.
+	// A later build never moves the network to another space under it.
+	Space string `json:"space,omitempty"`
 }
 
 // Store keeps run records and Terraform working folders under <state>/demo.

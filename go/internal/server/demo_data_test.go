@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"bloxsmith/internal/audit"
 	"bloxsmith/internal/config"
@@ -290,7 +291,7 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 		t.Fatalf("empty account should say setup is needed: %v", body)
 	}
 
-	sp := f.add("ipam/ip_space", map[string]any{"name": "bloxsmith-demo-jsmith"})
+	sp := f.add("ipam/ip_space", map[string]any{"name": "bloxsmith-demo-jsmith", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	vw := f.add("dns/view", map[string]any{"name": "bloxsmith-demo-jsmith"})
 	zn := f.add("dns/auth_zone", map[string]any{"fqdn": "jsmith.bloxsmith-demo.test.", "view": vw})
 	sn := f.add("ipam/subnet", map[string]any{"space": sp, "address": "10.250.1.0", "cidr": float64(24)})
@@ -849,6 +850,12 @@ func TestDemoData_RefusedWhileADemoServerRuns(t *testing.T) {
 		if err := d.demoStore().Save(&demo.Run{Change: demoChange, Status: status, Tenant: "env/-"}); err != nil {
 			t.Fatal(err)
 		}
+		// A real build holds the demo lock for as long as it runs.
+		release, err := d.demoStore().Lock(time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
 		before := len(f.writeLog())
 		code, body := setupLive(t, d)
 		rcode, rbody, _ := removeAll(t, d)

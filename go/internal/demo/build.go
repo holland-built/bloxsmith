@@ -233,26 +233,42 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 		// when it is not. A lookup that fails stops here: read as "no
 		// space", Terraform would plan a new space and replace the network
 		// a running demo server sits on.
-		name, spaceID := d.SpaceName, ""
-		if d.stateHoldsSpace() {
-			held := d.stateSpaceName()
+		// A subnet the state holds in a space it does not (one Set up
+		// made) stays in that space whoever builds: moving it would replace
+		// the live network and gateway.
+		name, spaceID, want := d.SpaceName, "", ""
+		switch {
+		case d.stateHoldsSpace():
+			held := d.stateAttr("bloxone_ipam_ip_space", "name")
 			if held == "" {
 				return fmt.Errorf("could not read the demo IP space's name from this app's state; nothing was changed")
 			}
-			name = held
-		} else {
+			name, want = held, d.stateAttr("bloxone_ipam_ip_space", "id")
+		case stateHolds(d.Store.netDir()+"/terraform.tfstate", "bloxone_ipam_subnet"):
+			spaceID = d.stateAttr("bloxone_ipam_subnet", "space")
+			if spaceID == "" {
+				return fmt.Errorf("could not read the demo network's IP space from this app's state; nothing was changed")
+			}
+			want = spaceID
+		default:
 			id, err := d.existingSpace()
 			if err != nil {
 				return fmt.Errorf("could not check the %s IP space, so nothing was changed: %w", d.SpaceName, err)
 			}
-			spaceID = id
+			spaceID, want = id, id
+		}
+		// A live run's network never moves to another IP space under it.
+		for _, o := range live {
+			if o.Space != "" && o.Space != want {
+				return fmt.Errorf("run %s still uses the demo network in another IP space; tear it down before building here. Nothing was changed", o.Change)
+			}
 		}
 		if err := writeStage("net", d.Store.netDir()); err != nil {
 			return err
 		}
 		return d.apply(ctx, "network", d.Store.netDir(), emit, map[string]string{
 			"subnet": subnet, "cidr": strconv.Itoa(cidr), "gateway": d.Cfg.Gateway,
-			"space_name": name, "space_id": spaceID})
+			"space_name": name, "space_id": spaceID, "space_owner": strings.ToLower(d.SpaceOwner)})
 	}); err != nil {
 		return fail("network", err)
 	}
@@ -263,6 +279,7 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 		if err != nil {
 			return err
 		}
+		r.Space = space
 		sub, err := d.tfOutput(ctx, d.Store.netDir(), "subnet_id")
 		if err != nil {
 			return err
