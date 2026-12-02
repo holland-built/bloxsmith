@@ -21,8 +21,9 @@ type Person struct {
 
 // ReverseZone is the reverse zone Set up demo data makes in each person's DNS
 // view, covering the demo address block 10.250.0.0/16, so a reverse (PTR)
-// record for a demo address has a zone to go in.
-const ReverseZone = "10.250.in-addr.arpa."
+// record for a demo address has a zone to go in. Reverse names put the octets
+// backwards, so 10.250.x.x lives under 250.10.in-addr.arpa.
+const ReverseZone = "250.10.in-addr.arpa."
 
 // slugMax keeps the slug, plus a hash, inside one 63-character DNS label.
 const slugMax = 40
