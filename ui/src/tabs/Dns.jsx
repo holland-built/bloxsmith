@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
+import { dataVia, mergeVia } from '../lib/via.js'
 import { useData } from '../lib/data.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, TabIntro, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
@@ -223,14 +224,14 @@ export default function Dns() {
             returns a different Card for loading / dead feed / data, and all
             three are the same panel. One literal id, forwarded to whichever
             Card renders — see panelHelp.test.js on the wrapper pattern. */}
-        <ZoneKpis panelId="dns-zone-kpis" zones={zones} zonesStatus={zonesStatus} loading={data.loading} />
+        <ZoneKpis panelId="dns-zone-kpis" via={dataVia(data.via, 'zones')} zones={zones} zonesStatus={zonesStatus} loading={data.loading} />
         {hiddenPanelGroup({
           ...SERVICE_GROUPS.dns,
           state: owned,
           children: [<DnsServices key="dns-services" panelId="dns-services" services={services} />],
         })}
         <QueryVolume7d panelId="dns-query-volume-7d" analytics={analytics} />
-        <ZoneTable panelId="dns-zones" zones={zones} issuesOnly={hp.issues || ''} zonesStatus={zonesStatus} loading={data.loading} readFailed={!!data.error} dnssec={dnssec} />
+        <ZoneTable panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} zones={zones} issuesOnly={hp.issues || ''} zonesStatus={zonesStatus} loading={data.loading} readFailed={!!data.error} dnssec={dnssec} />
         <DnssecHealth panelId="dns-dnssec-health" dnssec={dnssec} />
         <RpzPanel panelId="dns-rpz" rpz={rpz} />
         <DtcLbdnPanel panelId="dns-dtc-lbdn" dtcLbdn={dtcLbdn} />

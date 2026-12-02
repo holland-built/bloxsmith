@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { dataVia } from '../lib/via.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme, utilStatus, TabIntro } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { sortRows } from '../lib/sortCompare.js'
@@ -129,7 +130,7 @@ export default function Network() {
           components/ui.jsx logs. Each wrapper below forwards the id to its
           Card, which is what registers the saved span. */}
       <CardGrid layoutKey="network">
-        <UtilBands panelId="network-utilization-distribution" subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
+        <UtilBands panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
         <IpamSpaces panelId="network-ipam-spaces" ipam={ipam} />
         <Overlaps panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} />
         {/* Leases are issued by a deployed DHCP service. The IPAM panels above
@@ -142,7 +143,7 @@ export default function Network() {
             layout. The id lives here rather than on the <Card> inside
             DhcpLeases for the same reason it does on Overview: the grid reads
             it off this element. */}
-        <ExhaustionTable panelId="network-exhaustion" subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} innerRef={subnetsRef} />
+        <ExhaustionTable panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} innerRef={subnetsRef} />
         {hiddenPanelGroup({
           ...SERVICE_GROUPS.dhcp,
           state: owned,

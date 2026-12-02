@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { feedIntervalMs, getRefreshMs, isFeedDue } from './refresh.js'
 
 // Why there is a timeout at all (unchanged): some feeds (e.g. /api/dns-analytics)
@@ -182,6 +182,57 @@ function getFeedSnapshot() {
 // change does not re-render.
 function notifyWatchers() {
   for (const listener of feedListeners) listener()
+}
+// Which way each feed's data came: the Infoblox MCP or the API. The server
+// adds `_via` to every reply that called Infoblox (go/internal/server/via.go);
+// this keeps the latest per url. Each panel (Card) has a scope, and every
+// useApi inside it adds its url there, so the line under the panel
+// (components/ViaLine.jsx) says what that panel's own feeds said and nothing
+// about the rest of the page. A panel fed from a page-wide read instead passes
+// its own `via` (lib/via.js pickVia).
+const viaByUrl = new Map()
+let viaVersion = 0
+function noteVia(url, via) {
+  if (!url) return
+  const next = via && typeof via === 'object' ? via : null
+  if (sameJson(viaByUrl.get(url) ?? null, next)) return
+  if (next) viaByUrl.set(url, next)
+  else viaByUrl.delete(url)
+  viaVersion += 1
+  notifyWatchers()
+}
+export const ViaScope = createContext(null)
+/** A panel's scope, and the `_via` summaries of the feeds read inside it. */
+// A panel's scope comes from the grid when the panel is a grid item
+// (components/ui.jsx CardGrid gives each item one), so a panel component that
+// reads its feed before it draws its Card is covered too; else the Card's own.
+export function useViaScope() {
+  const outer = useContext(ViaScope)
+  const [own] = useState(() => ({ urls: new Map(), version: 0 }))
+  const scope = outer || own
+  const key = useSyncExternalStore(subscribeFeeds, () => `${viaVersion}|${scope.version}`, () => '')
+  const vias = useMemo(() => {
+    void key
+    return [...scope.urls.keys()].map((u) => viaByUrl.get(u)).filter(Boolean)
+  }, [key, scope])
+  return [scope, vias]
+}
+// Adds url to the panel scope this hook runs in, while it is mounted.
+function useViaScopeUrl(url) {
+  const scope = useContext(ViaScope)
+  useEffect(() => {
+    if (!scope || !url) return undefined
+    scope.urls.set(url, (scope.urls.get(url) || 0) + 1)
+    scope.version += 1
+    notifyWatchers()
+    return () => {
+      const n = (scope.urls.get(url) || 1) - 1
+      if (n > 0) scope.urls.set(url, n)
+      else scope.urls.delete(url)
+      scope.version += 1
+      notifyWatchers()
+    }
+  }, [scope, url])
 }
 export function useWatcherCount(url) {
   return useSyncExternalStore(
@@ -573,6 +624,7 @@ export function noteTenant(active) {
  * It keeps its own poll whatever the header's refresh choice says, including Off.
  */
 export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false } = {}) {
+  useViaScopeUrl(url)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -751,7 +803,17 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
             status: res.status,
           })
         }
-        return res.json()
+        // A reply that is a list cannot carry `_via`; the server sends it as a
+        // header on every reply (go/internal/server/via.go), kept out of sight.
+        const viaHeader = res.headers.get('X-Bloxsmith-Via')
+        return res.json().then((j) => {
+          if (viaHeader && Array.isArray(j)) {
+            try {
+              Object.defineProperty(j, '_via', { value: JSON.parse(viaHeader), enumerable: false })
+            } catch { /* a header that is not JSON says nothing */ }
+          }
+          return j
+        })
       })
       .then((json) => {
         if (json === null) return
@@ -765,6 +827,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         // this url, so an unmounted caller cannot leave a payload behind for a
         // url nobody is watching.
         publishOk(url, seq, json)
+        noteVia(url, json?._via)
         if (!newest()) return
         landedRef.current = id
         failuresRef.current = 0
@@ -963,6 +1026,8 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
   // keeps its last payload, as before.
   return {
     data: fresh ? data : null,
+    // Which way the data came: { mcp, api, why } from the server, or null.
+    via: (fresh && data?._via) || null,
     error: shownError,
     loading: fresh ? loading : true,
     retrying: shownRetrying,

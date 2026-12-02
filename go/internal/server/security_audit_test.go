@@ -86,6 +86,14 @@ func newSecurityAuditDeps(t *testing.T, blockListID string, mcpStatus int, mcpTe
 			w.WriteHeader(http.StatusOK) // notifications/initialized
 		}
 	})
+	// The client below has no MCP router, so Block and Unblock go by the API
+	// (the path every account without MCP write permission takes); mcpStatus
+	// is that write's answer.
+	mux.HandleFunc("/api/atcfw/v1/named_lists/"+auditBlockListID+"/items", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(mcpStatus)
+		_, _ = w.Write([]byte(`{}`))
+	})
 	mux.HandleFunc("/api/atcfw/v1/named_lists/"+auditBlockListID, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		items := make([]any, len(listItems))
@@ -222,7 +230,7 @@ func TestBlockDomain_InvalidIsNotAudited(t *testing.T) {
 // and a gateway error raised once the tool may already have run. The domain may
 // be off the customer's block list right now.
 func TestUnblockDomain_RejectedIsStillAudited(t *testing.T) {
-	d, logPath := newSecurityAuditDeps(t, auditBlockListID, 500, "", []string{"evil.example.com"})
+	d, logPath := newSecurityAuditDeps(t, auditBlockListID, 403, "", []string{"evil.example.com"})
 
 	rr := httptest.NewRecorder()
 	d.body(d.unblockDomain)(rr, securityWriteRequest("/api/unblock-domain", "evil.example.com"))
@@ -249,7 +257,7 @@ func TestUnblockDomain_RejectedIsStillAudited(t *testing.T) {
 // TestBlockDomain_RejectedIsStillAudited: the same unknown outcome on the
 // blocking side — the PATCH may already have added the domain to the live list.
 func TestBlockDomain_RejectedIsStillAudited(t *testing.T) {
-	d, logPath := newSecurityAuditDeps(t, auditBlockListID, 500, "", []string{"other.example.com"})
+	d, logPath := newSecurityAuditDeps(t, auditBlockListID, 403, "", []string{"other.example.com"})
 
 	rr := httptest.NewRecorder()
 	d.body(d.blockDomain)(rr, securityWriteRequest("/api/block-domain", "evil.example.com"))

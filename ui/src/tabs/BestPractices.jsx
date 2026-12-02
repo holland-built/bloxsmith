@@ -156,7 +156,7 @@ export default function BestPractices() {
       </div>
       <div className="mt-4">
         <CardGrid layoutKey="best-practices">
-          <Card key="bp-checks" panelId="bp-checks" span={6} title="Checks">
+          <Card key="bp-checks" panelId="bp-checks" via={api.via} span={6} title="Checks">
             <FetchError error={api.error} stale={!!checks} what="best practice checks" />
             {!checks && api.loading ? <Skeleton h={160} /> : null}
             {noneRan ? <Empty>No checks ran, so nothing here is known to pass or fail.</Empty> : null}

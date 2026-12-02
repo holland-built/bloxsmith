@@ -138,7 +138,7 @@ export default function DemoServer() {
             )}
           </Card>
 
-          <Card panelId="demo-build" span={3} title="Build" note="preview first; nothing is created until you press Build">
+          <Card panelId="demo-build" via={status.via} span={3} title="Build" note="preview first; nothing is created until you press Build">
             <div className="flex flex-col gap-3">
               <div className="flex gap-2 flex-wrap">
                 <button className={btnCls} disabled={busy || !st || problems.length > 0} onClick={preview}

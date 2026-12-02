@@ -548,7 +548,12 @@ func buildServer() (*http.Server, net.Listener, *config.Config, error) {
 
 	// Single mutable auth slot: active tenant key, else env API_KEY.
 	auth := rest.NewAuth(cfg.APIKey, v.ActiveKey)
-	restClient := rest.New(cfg.BaseURL, auth)
+	// Every read is offered to the Infoblox MCP first (internal/mcp/route.go);
+	// the API answers when the MCP cannot, and the screen says why. The router
+	// keeps one MCP client per credential, so an MCP call always carries the
+	// same key as the request it serves.
+	mcpRouter := mcp.NewRouter(cfg.MCPURL)
+	restClient := rest.New(cfg.BaseURL, auth).WithRouter(mcpRouter)
 
 	// Phase 1d read path: shared TTL cache + the dashboard/hub fetchers on the
 	// same rest proxy. The MCP client is built for the later search (1e) / AI
@@ -658,6 +663,9 @@ func buildServer() (*http.Server, net.Listener, *config.Config, error) {
 	// The MCP client backs the Phase 1h AI tool loop (dashboard.RunAITool);
 	// /api/data itself uses REST (the parquet path is broken).
 	dash.Mcp = mcp.New(cfg.MCPURL, auth.Value)
+	// A request's copy of the service (Service.With) gets the MCP client for
+	// the key the request was pinned to, never the live one.
+	dash.McpFor = mcpRouter.ClientFor
 
 	// Phase 1c local state stores, on the same dir as vault.json (server.py:2424
 	// _STATE_DIR = dirname(VAULT_FILE)), so they share the mounted volume.

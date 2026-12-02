@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"bloxsmith/internal/via"
 )
 
 // timeout matches server.py's 35-second urlopen timeout on every REST call.
@@ -344,6 +346,95 @@ type Client struct {
 	// request. Empty means "resolve live", which is right for background work
 	// and wrong for anything serving a request — see Pin.
 	pinned string
+
+	// router offers each read to the Infoblox MCP first (mcp.Router). Nil
+	// means every read goes to the API, as in tests that build a bare Client.
+	router ReadRouter
+	// trace records which way each call of one request went. Nil for
+	// background work.
+	trace *via.Trace
+	// mcpWrites offers this client's writes to the MCP first (WithMCPWrites).
+	// Off by default: only single-item changes opt in; site builds and
+	// teardowns make many changes and stay on the API.
+	mcpWrites bool
+	writeCtx  context.Context
+}
+
+// WriteRouter is the MCP side of a write: mcp.Router. done false means
+// nothing was written and the API should make the change, for the reason why.
+// done true means the MCP handled it, and status, body and err are the
+// outcome; an err then must never be retried by the API.
+type WriteRouter interface {
+	Write(ctx context.Context, auth, method, path string, body any, params map[string]string,
+		readBack func(path string) (any, int, error)) (respBody any, status int, err error, done bool, why string)
+}
+
+// How an MCP write (mcp/write.go) can end without the change confirmed. Each
+// has its own words on screen (via.Trace.WriteProblem); none is ever sent
+// again by the API.
+var (
+	// ErrWriteUnclear: approved, or perhaps approved, and not confirmed.
+	ErrWriteUnclear = errors.New("The Infoblox MCP was asked to make this change, but Bloxsmith could not confirm it was made, so it did not send it again. Refresh and check before trying again.")
+	// ErrFormDiffers: the approval form was not what was previewed; turned down.
+	ErrFormDiffers = errors.New("The Infoblox MCP's approval form did not match the preview, so Bloxsmith turned it down. Nothing was changed.")
+	// ErrApprovalMayWait: the MCP did not answer the request for a form.
+	ErrApprovalMayWait = errors.New("The Infoblox MCP did not answer in time. Nothing was changed, but a request to approve this change may be waiting in the Infoblox Portal: turn it down there before trying again.")
+)
+
+// WithMCPWrites returns a copy whose writes go to the MCP first, bounded by
+// ctx (the request's, so a person who gives up does not leave a write waiting).
+func (c *Client) WithMCPWrites(ctx context.Context) *Client {
+	cp := *c
+	cp.mcpWrites, cp.writeCtx = true, ctx
+	return &cp
+}
+
+// MCPWrites reports whether this client offers its writes to the MCP.
+func (c *Client) MCPWrites() bool { return c != nil && c.mcpWrites }
+
+// ReadRouter is the MCP side of a read: mcp.Router. ok true means the MCP
+// answered and body is shaped as this API's reply; otherwise why says why the
+// API answers instead. needs is "", "etag" or "pages" (see mcp.Router.Read).
+// An interface so this package does not import the MCP client.
+type ReadRouter interface {
+	Read(ctx context.Context, auth, path string, params map[string]string, needs string) (body any, ok bool, why string)
+}
+
+// WithRouter returns a copy that offers its reads to r first.
+func (c *Client) WithRouter(r ReadRouter) *Client {
+	cp := *c
+	cp.router = r
+	return &cp
+}
+
+// WithTrace returns a copy that records which way each call went on t.
+func (c *Client) WithTrace(t *via.Trace) *Client {
+	cp := *c
+	cp.trace = t
+	return &cp
+}
+
+// Trace is the trace this client records on, or nil.
+func (c *Client) Trace() *via.Trace {
+	if c == nil {
+		return nil
+	}
+	return c.trace
+}
+
+// routeRead offers a read to the MCP and records which way it went. ok true
+// means body is the MCP's answer; otherwise the caller asks the API.
+func (c *Client) routeRead(ctx context.Context, path string, params map[string]string, needs string) (any, bool) {
+	if c.router == nil {
+		return nil, false
+	}
+	body, ok, why := c.router.Read(ctx, c.authValue(), path, params, needs)
+	if ok {
+		c.trace.MCPAt(path)
+		return body, true
+	}
+	c.trace.APIAt(path, why)
+	return nil, false
 }
 
 // New builds a Client. baseURL is INFOBLOX_URL (default handled by config);
@@ -477,17 +568,20 @@ func (c *Client) GetEx(path string, params map[string]string) (any, int, error) 
 
 // GetExCtx is GetEx that stops when ctx ends, retry included.
 func (c *Client) GetExCtx(ctx context.Context, path string, params map[string]string) (any, int, error) {
-	body, status, _, err := c.getETag(ctx, path, params)
+	body, status, _, err := c.getETag(ctx, path, params, "")
 	return body, status, err
 }
 
 // GetETag is GetEx plus the response's ETag header, so a later WriteIfMatch
 // can refuse to save over a change someone else made in between.
 func (c *Client) GetETag(path string, params map[string]string) (any, int, string, error) {
-	return c.getETag(context.Background(), path, params)
+	return c.getETag(context.Background(), path, params, "etag")
 }
 
-func (c *Client) getETag(ctx context.Context, path string, params map[string]string) (any, int, string, error) {
+func (c *Client) getETag(ctx context.Context, path string, params map[string]string, needs string) (any, int, string, error) {
+	if body, ok := c.routeRead(ctx, path, params, needs); ok {
+		return body, http.StatusOK, "", nil
+	}
 	resp, err := c.doGet(ctx, path, params)
 	if err != nil {
 		return nil, 0, "", err
@@ -583,7 +677,13 @@ func UnclearFailure(status int) bool {
 // keep a bounded copy of it for UpstreamError.Snippet. It delegates to
 // getStrict, discarding the envelope that GetPageStrict needs.
 func (c *Client) GetStrict(path string, params map[string]string) ([]any, error) {
-	rows, _, err := c.getStrict(context.Background(), path, params)
+	rows, _, err := c.getStrict(context.Background(), path, params, "")
+	return rows, err
+}
+
+// GetStrictCtx is GetStrict that stops when ctx ends, retry included.
+func (c *Client) GetStrictCtx(ctx context.Context, path string, params map[string]string) ([]any, error) {
+	rows, _, err := c.getStrict(ctx, path, params, "")
 	return rows, err
 }
 
@@ -592,19 +692,23 @@ func (c *Client) GetStrict(path string, params map[string]string) ([]any, error)
 // It shares getStrict's single request/read/decode routine with GetStrict —
 // there is exactly one copy of that logic.
 func (c *Client) GetPageStrict(path string, params map[string]string) (rows []any, body map[string]any, err error) {
-	return c.getStrict(context.Background(), path, params)
+	return c.getStrict(context.Background(), path, params, "pages")
 }
 
 // GetPageStrictCtx is GetPageStrict that stops when ctx ends, retry included.
 func (c *Client) GetPageStrictCtx(ctx context.Context, path string, params map[string]string) (rows []any, body map[string]any, err error) {
-	return c.getStrict(ctx, path, params)
+	return c.getStrict(ctx, path, params, "pages")
 }
 
 // getStrict is the one request/read/decode routine behind both GetStrict and
 // GetPageStrict. body is the decoded top-level object when the response is a
 // JSON object, else nil (a bare top-level array still populates rows via
 // Unwrap, but has no envelope to expose). On error, rows and body are nil.
-func (c *Client) getStrict(ctx context.Context, path string, params map[string]string) ([]any, map[string]any, error) {
+func (c *Client) getStrict(ctx context.Context, path string, params map[string]string, needs string) ([]any, map[string]any, error) {
+	if body, ok := c.routeRead(ctx, path, params, needs); ok {
+		m, _ := body.(map[string]any)
+		return Unwrap(body), m, nil
+	}
 	resp, err := c.doGet(ctx, path, params)
 	if err != nil {
 		return nil, nil, &UpstreamError{Path: path, Category: "network"}
@@ -673,6 +777,32 @@ func (c *Client) Write(method, path string, body any, params map[string]string) 
 // WriteIfMatch is Write with an If-Match header when etag is not empty, so
 // Infoblox can answer 412 instead of saving over a newer version.
 func (c *Client) WriteIfMatch(method, path string, body any, params map[string]string, etag string) (any, int, error) {
+	// A single-item change (mcpWrites) goes to the MCP first, through its
+	// approval step (mcp/write.go). A save that needs the version tag, and
+	// every change of a many-change job, stays on the API.
+	switch wr, ok := c.router.(WriteRouter); {
+	case !c.mcpWrites || !ok:
+		c.trace.APIAt(path, via.Write)
+	case etag != "":
+		c.trace.APIAt(path, via.NeedsETag)
+	default:
+		direct := *c
+		direct.router, direct.trace = nil, nil
+		readBack := func(p string) (any, int, error) { return direct.GetEx(p, nil) }
+		ctx := c.writeCtx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		out, status, err, done, why := wr.Write(ctx, c.authValue(), strings.ToUpper(method), path, body, params, readBack)
+		if done {
+			c.trace.MCPAt(path)
+			if err != nil {
+				c.trace.SetWriteProblem(err.Error())
+			}
+			return out, status, err
+		}
+		c.trace.APIAt(path, why)
+	}
 	var rdr io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)

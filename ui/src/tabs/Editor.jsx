@@ -283,6 +283,7 @@ export default function Editor({ start: params = {} }) {
   const [stale, setStale] = useState(false)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null) // { ok, msg }
+  const [writeVia, setWriteVia] = useState(null) // the reply's `_via`: which way the change went
   // The required field Preview or Create found empty: marked, explained under
   // it, and given the cursor, so the person is not sent hunting for it.
   const [missingKey, setMissingKey] = useState(null)
@@ -492,6 +493,7 @@ export default function Editor({ start: params = {} }) {
       } else {
         setPreview(null)
         setStale(false)
+        setWriteVia(j._via ?? null)
         setStatus('applied')
         setResult({ ok: true, msg: j.message || `${spec.label} ${isUpdate ? 'updated' : 'created'}.` })
         if (!isUpdate) setFields({})
@@ -695,6 +697,8 @@ export default function Editor({ start: params = {} }) {
             applyLabel={changesLabel(tickedCount(plan.lines))}
             error={result && !result.ok ? result.msg : null}
             message={result && result.ok ? result.msg : null}
+            mcpWrite
+            via={writeVia}
           />
 
           {canDelete && (
@@ -731,6 +735,8 @@ export default function Editor({ start: params = {} }) {
             applyLabel={changesLabel(tickedCount(plan.lines))}
             error={result && !result.ok ? result.msg : null}
             message={result && result.ok ? result.msg : null}
+            mcpWrite
+            via={writeVia}
           >
             {(apply) => (status === 'previewed' && preview
               ? (plan.lines.length

@@ -1033,7 +1033,9 @@ export async function installBaselineWorld(page: Page): Promise<FixtureSession> 
   return installFixtures(page, ALL_PAGES);
 }
 
-export async function installFixtures(page: Page, pageId: string): Promise<FixtureSession> {
+// `via`, when given, is added as `_via` to every object reply, as the server adds
+// it to replies that called Infoblox (tests/via-line.spec.ts).
+export async function installFixtures(page: Page, pageId: string, { via }: { via?: unknown } = {}): Promise<FixtureSession> {
   const handlers =
     pageId === ALL_PAGES ? [...SHELL, ...mergedHandlers()] : [...SHELL, ...(PER_PAGE[pageId] ?? [])];
   const unmatched: string[] = [];
@@ -1064,6 +1066,15 @@ export async function installFixtures(page: Page, pageId: string): Promise<Fixtu
       return route.abort('failed');
     }
     hit.add(`${h.method} ${h.path}`);
+    if (via) {
+      const body = h.body && typeof h.body === 'object' && !Array.isArray(h.body) ? { ...(h.body as object), _via: via } : h.body;
+      return route.fulfill({
+        status: h.status ?? 200,
+        contentType: 'application/json',
+        headers: { 'X-Bloxsmith-Via': JSON.stringify(via) },
+        body: JSON.stringify(body),
+      });
+    }
     return json(route, h.body, h.status ?? 200);
   });
 

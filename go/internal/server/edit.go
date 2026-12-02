@@ -171,7 +171,7 @@ func (d *Deps) selfserviceAllocate(w http.ResponseWriter, r *http.Request, b map
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/selfservice/allocate")
-	res, status := d.editFor(r).SelfserviceAllocate(b)
+	res, status := d.editOneFor(r).SelfserviceAllocate(b)
 	d.json(w, r, status, res)
 	if !isDry(res) {
 		objs, note, title := allocateMade(res, b)
@@ -241,7 +241,7 @@ func (d *Deps) dnsRecordCreate(w http.ResponseWriter, r *http.Request, b map[str
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/dns/records")
-	res, status := d.editFor(r).DNSRecordCreate(b)
+	res, status := d.editOneFor(r).DNSRecordCreate(b)
 	d.json(w, r, status, res)
 	if rec, _ := res["record"].(map[string]any); resultOK(res) && !isDry(res) && anyStr(rec["id"]) != "" {
 		label := strings.TrimSpace(anyStr(b["name_in_zone"]) + " " + strings.ToUpper(anyStr(b["type"])))
@@ -274,7 +274,7 @@ func (d *Deps) dnsRecordUpdate(w http.ResponseWriter, r *http.Request, b map[str
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/dns/records PATCH")
-	res, status := d.editFor(r).DNSRecordUpdate(b)
+	res, status := d.editOneFor(r).DNSRecordUpdate(b)
 	d.json(w, r, status, res)
 	fields := []string{}
 	for _, k := range []string{"value", "ttl", "comment", "disabled"} {
@@ -315,7 +315,7 @@ func (d *Deps) dnsRecordDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/dns/records DELETE")
-	res, status := d.editFor(r).Delete(objPath)
+	res, status := d.editOneFor(r).Delete(objPath)
 	d.json(w, r, status, res)
 	// This route removes a record from the customer's live DNS and wrote nothing
 	// at all — its sibling dnsRecordUpdate audits a mere field change, while the
@@ -351,7 +351,7 @@ func (d *Deps) ipamAddressDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/ipam/addresses DELETE")
-	res, status := d.editFor(r).Delete(objPath)
+	res, status := d.editOneFor(r).Delete(objPath)
 	d.json(w, r, status, res)
 	// Identical gap to dnsRecordDelete: an IPAM address was released from the
 	// live tenant with no record of who released it or which one.
@@ -371,7 +371,7 @@ func (d *Deps) ipamAddressDelete(w http.ResponseWriter, r *http.Request) {
 
 func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	resource := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/edit/"), "/")
-	res, ok := d.editFor(r).Resources()[resource]
+	res, ok := d.editOneFor(r).Resources()[resource]
 	// `res.Create == nil` is UNREACHABLE today — stated so it is not mistaken for
 	// a live control: all five entries in the dispatch table define a Create
 	// (edit/resources.go:455-464). It is kept rather than deleted because the
@@ -444,7 +444,7 @@ func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]a
 
 func (d *Deps) editUpdate(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	resource, objID := splitEditPath(r.URL.Path)
-	res, ok := d.editFor(r).Resources()[resource]
+	res, ok := d.editOneFor(r).Resources()[resource]
 	if !ok || res.Update == nil {
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "unknown resource: " + resource})
 		return
@@ -478,7 +478,7 @@ func (d *Deps) editUpdate(w http.ResponseWriter, r *http.Request, b map[string]a
 
 func (d *Deps) editDelete(w http.ResponseWriter, r *http.Request) {
 	resource, objID := splitEditPath(r.URL.Path)
-	resDef, ok := d.editFor(r).Resources()[resource]
+	resDef, ok := d.editOneFor(r).Resources()[resource]
 	if !ok {
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "unknown resource: " + resource})
 		return
@@ -506,7 +506,7 @@ func (d *Deps) editDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/edit/"+resource+" DELETE")
-	res, status := d.editFor(r).Delete(objPath)
+	res, status := d.editOneFor(r).Delete(objPath)
 	d.json(w, r, status, res)
 	if resultOK(res) {
 		// edit.Delete maps upstream 404 -> ok (deliberate idempotency, unchanged
