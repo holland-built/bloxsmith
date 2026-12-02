@@ -20,7 +20,7 @@ The list starts with one question: **What is this Bloxsmith for?**
 
 An install that never answered is on **My real network**. You can change the answer later in **Settings** > **What it's for**. The answer is kept in this browser, like the theme, so another browser asks again.
 
-**Your demo data** is one IP space, one network in it, one DNS view and one zone, all named `bloxsmith-demo-<you>` after the person the Infoblox key belongs to. The name shows once Bloxsmith has found out who that is; if it cannot, the row says why and offers nothing to run. With **Demos and practice** picked, the row offers **Set up demo data**: it first lists what it would make, and nothing is made until you press **Make it**. If some of it is missing, the row says what, and **Set up demo data** makes only what is missing. In Settings the row also has **Remove demo data**, which lists what it would delete and deletes it only after you press **Delete demo data**. Switching to **My real network** hides the demo data but never deletes it. On a read-only account both buttons are off, and the row says why.
+**Your demo data** is one IP space, an address block and one network in it, one DNS view and one zone, all named `bloxsmith-demo-<you>` after the person the Infoblox key belongs to. The name shows once Bloxsmith has found out who that is; if it cannot, the row says why and offers nothing to run. With **Demos and practice** picked, the row offers **Set up demo data**: it first lists what it would make, and nothing is made until you press **Make it**. If some of it is missing, the row says what, and **Set up demo data** makes only what is missing. In Settings the row also has **Remove demo data**, which lists what it would delete and deletes it only after you press **Delete demo data**. Switching to **My real network** hides the demo data but never deletes it. On a read-only account both buttons are off, and the row says why.
 
 | Item | What it sets up |
 |---|---|
@@ -307,7 +307,7 @@ Pick a job, answer its questions, and press **Preview** to see what will happen.
 |---|---|
 | Get an IP address | printer-02; three addresses at once, the first named lab-cam-01; voip-desk-7, locked to one MAC address |
 | Add a DNS name | www pointing at an address in your demo network; intranet as another name for www; a text record named notes |
-| Make a new network | guest-wifi for 62 devices; lab-cameras for 14; voice for 30. Pick the address block in your demo space |
+| Make a new network | guest-wifi for 62 devices; lab-cameras for 14; voice for 30, each the next free network in your demo address block |
 | Give back an address | Finds printer-02, lab-cam-01 or voip-desk-7 from the examples above |
 | Change a DNS record | Finds www, intranet or notes from the examples above |
 | Edit anything else | A DHCP range in the top half of your demo network; a DNS zone under your demo zone; your demo zone itself, to change its comment or tags |

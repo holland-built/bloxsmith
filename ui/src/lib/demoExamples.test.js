@@ -11,6 +11,7 @@ import { addressIn, demoState, EXAMPLE_JOBS, examplesFor } from './demoExamples.
 const DEMO = {
   ok: true, who: 'sholland', name: 'bloxsmith-demo-sholland', ready: true, partial: false,
   space: { id: 'ipam/ip_space/demo', name: 'bloxsmith-demo-sholland' },
+  block: { id: 'ipam/address_block/demo', cidr: '10.250.0.0/16' },
   view: { id: 'dns/view/demo', name: 'bloxsmith-demo-sholland' },
   zone: { id: 'dns/auth_zone/demo', fqdn: 'sholland.bloxsmith-demo.test.' },
   subnet: { id: 'ipam/subnet/demo', cidr: '10.250.1.0/24' },
@@ -42,6 +43,7 @@ test('every value an example fills in is inside the demo data', () => {
       const where = `${job} / ${name}`
       if ('space' in a) assert.equal(a.space, DEMO.space.id, where)
       if ('subnet' in a) assert.equal(a.subnet, DEMO.subnet.id, where)
+      if ('block' in a) assert.equal(a.block, DEMO.block.id, where)
       if ('zone_id' in a) assert.equal(a.zone_id, DEMO.zone.id, where)
       if ('view' in a) assert.equal(a.view, DEMO.view.id, where)
       if ('zone_name' in a) assert.equal(a.zone_name, 'sholland.bloxsmith-demo.test', where)
@@ -53,8 +55,17 @@ test('every value an example fills in is inside the demo data', () => {
       // Each job names where it acts, so nothing is left to a default.
       if (job === 'ip' || job === 'giveback') assert.ok(a.space && a.subnet, where)
       if (job === 'dns' || job === 'records') assert.ok(a.zone_id, where)
-      if (job === 'network') assert.ok(a.space, where)
+      // A /26 to /28 from the /16 block: inside it, and taken from what is free there.
+      if (job === 'network') assert.ok(a.space && a.block && Number(a.cidr) > 16 && Number(a.cidr) <= 30, where)
       if (job === 'edit') assert.ok(a.space || a.view || a.id, where)
+    }
+  }
+})
+
+test('examples name what they act on by ID only, never by a name another view could share', () => {
+  for (const job of EXAMPLE_JOBS) {
+    for (const { name, answers } of examplesFor(job, DEMO)) {
+      assert.equal('zone_name' in answers, false, `${job} / ${name}`)
     }
   }
 })
@@ -74,6 +85,7 @@ test('missing or partial demo data gives no examples, whatever is half there', (
   assert.deepEqual(examplesFor('ip', { ...DEMO, ready: false }), [])
   assert.deepEqual(examplesFor('ip', { ...DEMO, partial: true }), [])
   assert.deepEqual(examplesFor('ip', { ...DEMO, subnet: null }), [])
+  assert.deepEqual(examplesFor('network', { ...DEMO, block: null }), [])
   assert.deepEqual(examplesFor('dns', { ...DEMO, zone: null }), [])
   assert.deepEqual(examplesFor('edit', { ...DEMO, view: { id: '' } }), [])
 })
@@ -82,11 +94,12 @@ test('demoState names each case', () => {
   assert.equal(demoState(null).state, 'checking')
   assert.equal(demoState({ ok: false, error: 'no identity' }).state, 'unknown')
   assert.match(demoState({ ok: false, error: 'no identity' }).text, /no identity/)
-  assert.equal(demoState({ ...DEMO, ready: false, space: null, zone: null, view: null, subnet: null }).state, 'none')
+  assert.equal(demoState({ ...DEMO, ready: false, space: null, block: null, zone: null, view: null, subnet: null }).state, 'none')
   const part = demoState({ ...DEMO, ready: false, partial: true, reason: 'The DNS zone is missing.' })
   assert.equal(part.state, 'partial')
   assert.match(part.text, /The DNS zone is missing/)
   assert.equal(demoState({ ...DEMO, subnet: null }).state, 'partial')
+  assert.equal(demoState({ ...DEMO, block: null }).state, 'partial')
   assert.equal(demoState(DEMO).state, 'ready')
   const taken = demoState({ ...DEMO, ready: false, conflict: true, reason: 'That name belongs to someone else.' })
   assert.equal(taken.state, 'conflict')

@@ -37,11 +37,14 @@ const madeOn = (run) => {
   return Number.isNaN(t) ? '' : ` Made ${new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`
 }
 
-export default function DemoDataRow({ removable = false }) {
+// missing: a part the caller found gone although the server reports it made
+// (the demo zone absent from the zone list); the row then reads as partial.
+export default function DemoDataRow({ removable = false, missing = '' }) {
   const api = useDemoData()
   const ro = useReadOnly()
   const d = api.data
-  const { state, text } = demoState(d)
+  const read = demoState(d)
+  const { state, text } = missing && read.state === 'ready' ? { state: 'partial', text: missing } : read
   const name = demoName(d)
   const [step, setStep] = useState(null) // { kind: 'make' | 'remove', res }
   const [busy, setBusy] = useState(false)
@@ -91,7 +94,7 @@ export default function DemoDataRow({ removable = false }) {
     says = (
       <p className="text-copy text-muted">
         IP space <Code>{d.space.name || name}</Code>, DNS view <Code>{d.view.name || name}</Code>, zone{' '}
-        <Code>{String(d.zone.fqdn).replace(/\.$/, '')}</Code>, network <Code>{d.subnet.cidr}</Code>.{madeOn(d.run)}
+        <Code>{String(d.zone.fqdn).replace(/\.$/, '')}</Code>, address block <Code>{d.block.cidr}</Code>, network <Code>{d.subnet.cidr}</Code>.{madeOn(d.run)}
       </p>
     )
     if (removable) action = <button type="button" className={SECOND} disabled={!canWrite} onClick={() => send('remove', { dry: true })}>Remove demo data</button>
@@ -99,7 +102,7 @@ export default function DemoDataRow({ removable = false }) {
     title = state === 'partial' ? 'Your demo data is only partly made' : 'No demo data yet'
     says = state === 'partial'
       ? <p className="text-copy text-muted">{text} Set up demo data makes what is missing, in <Code>{name}</Code>.</p>
-      : <p className="text-copy text-muted">Makes an IP space with one network, a DNS view and a zone, all named <Code>{name}</Code>. Nothing else is touched.</p>
+      : <p className="text-copy text-muted">Makes an IP space with an address block and one network, a DNS view and a zone, all named <Code>{name}</Code>. Nothing else is touched.</p>
     action = <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: true })}>Set up demo data</button>
   }
 

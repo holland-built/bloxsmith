@@ -1,6 +1,6 @@
 // The examples on Automate's jobs in demo mode, and how far the person's demo
 // data is made. The demo data comes from GET /api/demo-data: one IP space, DNS
-// view, zone and network named after the person (bloxsmith-demo-<who>).
+// view, zone, address block and network named after the person (bloxsmith-demo-<who>).
 //
 // Every value an example fills in is taken from that demo data, so an example
 // can only act inside it. An example only fills the form; nothing is written
@@ -10,7 +10,7 @@
 // from a site template, which makes its DNS zone in the template's own view,
 // outside the demo data. Describe a job is a sentence for the AI, not a form.
 
-const PARTS = ['space', 'view', 'zone', 'subnet']
+const PARTS = ['space', 'block', 'view', 'zone', 'subnet']
 const has = (d, k) => !!(d?.[k] && d[k].id)
 
 /** How far the demo data is made: checking, unknown, none, partial or ready. */
@@ -47,6 +47,8 @@ export function addressIn(cidr, n) {
 const bare = (fqdn) => String(fqdn || '').replace(/\.$/, '')
 
 // Each job's three examples, in the words its form already takes from a link.
+// The zone is named by its ID only: a name alone could match a real zone in
+// another DNS view, and the DNS form falls back to the name when it has one.
 const BUILD = {
   ip: (d) => [
     { name: 'printer-02', says: 'One address in your demo network', answers: { space: d.space.id, subnet: d.subnet.id, name: 'printer-02' } },
@@ -54,18 +56,17 @@ const BUILD = {
     { name: 'voip-desk-7', says: 'Locked to one MAC address', answers: { space: d.space.id, subnet: d.subnet.id, name: 'voip-desk-7', reserve: '1', mac: '02:42:0a:00:00:07' } },
   ],
   dns: (d, zone) => [
-    { name: 'www', says: 'A name pointing at an address in your demo network', answers: { zone_id: d.zone.id, zone_name: zone, name_in_zone: 'www', type: 'A', value: addressIn(d.subnet.cidr, 10) } },
-    { name: 'intranet', says: 'Another name for www (CNAME)', answers: { zone_id: d.zone.id, zone_name: zone, name_in_zone: 'intranet', type: 'CNAME', value: `www.${zone}` } },
-    { name: 'notes', says: 'A text record, as used for checks like SPF', answers: { zone_id: d.zone.id, zone_name: zone, name_in_zone: 'notes', type: 'TXT', value: 'made for a Bloxsmith demo' } },
+    { name: 'www', says: 'A name pointing at an address in your demo network', answers: { zone_id: d.zone.id, name_in_zone: 'www', type: 'A', value: addressIn(d.subnet.cidr, 10) } },
+    { name: 'intranet', says: 'Another name for www (CNAME)', answers: { zone_id: d.zone.id, name_in_zone: 'intranet', type: 'CNAME', value: `www.${zone}` } },
+    { name: 'notes', says: 'A text record, as used for checks like SPF', answers: { zone_id: d.zone.id, name_in_zone: 'notes', type: 'TXT', value: 'made for a Bloxsmith demo' } },
   ],
-  network: (d) => {
-    const at = d.block?.id ? { block: d.block.id } : {}
-    return [
-      { name: 'guest-wifi', says: 'A network for 62 devices', answers: { space: d.space.id, ...at, cidr: '26', name: 'guest-wifi' } },
-      { name: 'lab-cameras', says: 'A small network for 14 devices', answers: { space: d.space.id, ...at, cidr: '28', name: 'lab-cameras' } },
-      { name: 'voice', says: 'A network for 30 desk phones', answers: { space: d.space.id, ...at, cidr: '27', name: 'voice' } },
-    ]
-  },
+  // The next free network of that size in the demo block, so never the
+  // example network the demo data already holds.
+  network: (d) => [
+    { name: 'guest-wifi', says: 'A network for 62 devices', answers: { space: d.space.id, block: d.block.id, cidr: '26', name: 'guest-wifi' } },
+    { name: 'lab-cameras', says: 'A small network for 14 devices', answers: { space: d.space.id, block: d.block.id, cidr: '28', name: 'lab-cameras' } },
+    { name: 'voice', says: 'A network for 30 desk phones', answers: { space: d.space.id, block: d.block.id, cidr: '27', name: 'voice' } },
+  ],
   giveback: (d) => [
     { name: 'printer-02', says: 'Finds the address the printer-02 example took', answers: { space: d.space.id, subnet: d.subnet.id, q: 'printer-02' } },
     { name: 'lab-cam-01', says: 'Finds the first lab camera address', answers: { space: d.space.id, subnet: d.subnet.id, q: 'lab-cam-01' } },
@@ -88,6 +89,9 @@ const BUILD = {
 }
 
 export const EXAMPLE_JOBS = Object.keys(BUILD)
+
+/** The jobs whose examples need the demo zone to be in the zone list. */
+export const ZONE_JOBS = ['dns', 'records', 'edit']
 
 /** The three examples for one job, or none when the job has none or the demo data is not all there. */
 export function examplesFor(job, d) {

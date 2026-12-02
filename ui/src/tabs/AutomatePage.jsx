@@ -175,6 +175,14 @@ export default function AutomatePage() {
   const { job, slots } = state
   const hpKey = JSON.stringify(hp)
   useEffect(() => { setState((s) => follow(s, JSON.parse(hpKey))) }, [hpKey])
+  // Another account is in use (switched in another tab): every kept form and
+  // its preview belong to the old one, so the open job starts afresh and the
+  // others are dropped. A preview still on its way lands in a form that is gone.
+  useEffect(() => {
+    const fresh = () => setState((s) => ({ job: s.job, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
+    window.addEventListener('bx:tenant-changed', fresh)
+    return () => window.removeEventListener('bx:tenant-changed', fresh)
+  }, [])
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)

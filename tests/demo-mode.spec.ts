@@ -17,15 +17,16 @@ const DEMO_SPACE = { id: 'ipam/ip_space/demo', name: 'bloxsmith-demo-sholland' }
 const DEMO = {
   ok: true, who: 'sholland', name: 'bloxsmith-demo-sholland', ready: true, partial: false,
   space: DEMO_SPACE,
+  block: { id: 'ipam/address_block/demo', cidr: '10.250.0.0/16' },
   view: { id: 'dns/view/demo', name: 'bloxsmith-demo-sholland' },
   zone: { id: 'dns/auth_zone/demo', fqdn: 'sholland.bloxsmith-demo.test.' },
   subnet: { id: 'ipam/subnet/demo', cidr: '10.250.1.0/24' },
 };
 const MAKE_CODE = '0123456789abcdef';
 const REMOVE_CODE = 'fedcba9876543210';
-const NONE = { ...DEMO, ready: false, space: null, view: null, zone: null, subnet: null };
+const NONE = { ...DEMO, ready: false, space: null, block: null, view: null, zone: null, subnet: null };
 
-type World = { demo?: unknown; demoStatus?: number; writable?: boolean; purpose?: 'demo' | 'network' | null };
+type World = { demo?: unknown; demoStatus?: number; writable?: boolean; purpose?: 'demo' | 'network' | null; zones?: unknown[]; holdPreview?: Promise<void> };
 
 async function world(page: Page, w: World = {}) {
   const calls = { get: 0, posts: [] as { url: string; body: any }[], writes: [] as string[] };
@@ -33,7 +34,8 @@ async function world(page: Page, w: World = {}) {
   if (w.purpose) await page.addInitScript((p) => { try { localStorage.setItem('purpose', p); } catch { /* */ } }, w.purpose);
   await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [REAL_SPACE, DEMO_SPACE] }));
   await page.route('**/api/desk/spaces*', (r) => json(r, { spaces: [REAL_SPACE, DEMO_SPACE] }));
-  await page.route('**/api/ipam/blocks*', (r) => json(r, { blocks: [] }));
+  await page.route('**/api/ipam/blocks*', (r) => json(r, { blocks: r.request().url().includes(encodeURIComponent(DEMO_SPACE.id))
+    ? [{ id: DEMO.block.id, address: '10.250.0.0', cidr: 16, name: 'bloxsmith-demo-sholland' }] : [] }));
   await page.route('**/api/ipam/subnets*', (r) => {
     const demo = r.request().url().includes(encodeURIComponent(DEMO_SPACE.id));
     return json(r, { subnets: demo
@@ -41,7 +43,7 @@ async function world(page: Page, w: World = {}) {
       : [{ id: 'ipam/subnet/real', address: '10.0.42.0', cidr: 24, name: 'site-42', utilization: { free: 200 } }] });
   });
   await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [] }));
-  await page.route('**/api/dns/zones*', (r) => json(r, { views: [], zones: [
+  await page.route('**/api/dns/zones*', (r) => json(r, { views: [], zones: w.zones ?? [
     { id: 'dns/auth_zone/real', fqdn: 'corp.example.', name: 'corp.example.' },
     { id: DEMO.zone.id, fqdn: DEMO.zone.fqdn, name: DEMO.zone.fqdn },
   ] }));
@@ -51,9 +53,10 @@ async function world(page: Page, w: World = {}) {
   });
   await page.route('**/api/desk/runs*', (r) => json(r, { tenant: 't1', runs: [] }));
   await page.route('**/api/vault/write-target', (r) => json(r, { known: true, tenant: 't1', label: 'Lab', writable: w.writable ?? true }));
-  await page.route('**/api/selfservice/allocate', (r) => {
+  await page.route('**/api/selfservice/allocate', async (r) => {
     calls.writes.push(r.request().url());
     const body = r.request().postDataJSON();
+    if (w.holdPreview) await w.holdPreview;
     return json(r, { ok: true, dry_run: body.dry !== false, would_allocate: [{ address: '10.250.1.5' }] });
   });
   await page.route('**/api/demo-data', (r) => {
@@ -62,7 +65,7 @@ async function world(page: Page, w: World = {}) {
     calls.posts.push({ url: '/api/demo-data', body });
     // The shapes the server helper built (coordinator, 2026-12-02).
     if (body.dry) return json(r, { ...(w.demo as object ?? NONE), dry_run: true, confirm: MAKE_CODE, would_make: [
-      { kind: 'ip_space', name: 'bloxsmith-demo-sholland' }, { kind: 'view', name: 'bloxsmith-demo-sholland' },
+      { kind: 'ip_space', name: 'bloxsmith-demo-sholland' }, { kind: 'address_block', name: '10.250.0.0/16' }, { kind: 'view', name: 'bloxsmith-demo-sholland' },
       { kind: 'zone', name: 'sholland.bloxsmith-demo.test' }, { kind: 'subnet', name: '10.250.1.0/24' }] });
     w.demo = DEMO;
     return json(r, { ...DEMO, made: [{ kind: 'ip_space', id: DEMO_SPACE.id }] });
@@ -246,6 +249,15 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
   const dns = shownJob(page);
   await expect.poll(() => picked(dns.getByRole('combobox', { name: 'Zone' }))).toContain('sholland.bloxsmith-demo.test');
   expect(calls.writes.length).toBe(1);
+
+  // Make a new network fills the demo space and its address block.
+  await openJob(page, 'Make a new network');
+  await examples(page).locator('summary').click();
+  await examples(page).getByRole('button', { name: /guest-wifi/ }).click();
+  const net = shownJob(page);
+  await expect.poll(() => picked(net.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
+  await expect.poll(() => picked(net.getByRole('combobox', { name: 'Address block' }))).toContain('10.250.0.0');
+  expect(calls.writes.length).toBe(1);
 });
 
 test('check 6: an example after typing replaces what it fills, and the earlier preview can no longer be used', async ({ page }) => {
@@ -293,6 +305,65 @@ test('check 8c: a demo name that belongs to someone else says so and offers no S
   await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toHaveCount(0);
   await expect(examples(page).locator('[data-demo-example]')).toHaveCount(0);
   expect(calls.posts).toEqual([]);
+});
+
+test('review 1: a DNS example never lands in a real zone that shares the demo zone\'s name', async ({ page }) => {
+  // The demo zone is gone from the list, and another view has a zone with its name.
+  const calls = await world(page, { purpose: 'demo', zones: [{ id: 'dns/auth_zone/real-same-name', fqdn: DEMO.zone.fqdn, name: DEMO.zone.fqdn }] });
+  await page.goto('/#automate');
+  await openJob(page, 'Add a DNS name');
+  await examples(page).locator('summary').click();
+  await expect(examples(page)).toContainText('Your demo zone, sholland.bloxsmith-demo.test, is not in the zone list.');
+  await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toBeVisible();
+  await expect(examples(page).locator('[data-demo-example]')).toHaveCount(0);
+  expect(await picked(shownJob(page).getByRole('combobox', { name: 'Zone' }))).not.toContain('bloxsmith-demo');
+  expect(calls.writes).toEqual([]);
+});
+
+async function switchAccount(page: Page, status: Record<string, unknown>) {
+  status.active = 't2';
+  // Refresh now reads the account again, as a switch in another tab is noticed.
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+}
+
+async function accountWorld(page: Page, w: World = {}) {
+  const calls = await world(page, { purpose: 'demo', ...w });
+  const status: Record<string, unknown> = { vaultMode: true, exists: true, unlocked: true, ready: true, active: 't1',
+    tenants: [{ id: 't1', label: 'Lab' }, { id: 't2', label: 'Sales' }], llm: { base_url: '', hasKey: false, model: '' }, inContainer: false };
+  await page.route('**/api/vault/status', (r) => json(r, status));
+  return { calls, status };
+}
+
+test('review 2: an account switch without a reload clears a filled example and its preview', async ({ page }) => {
+  const { status } = await accountWorld(page);
+  await page.goto('/#automate');
+  await openJob(page, 'Get an IP address');
+  await examples(page).locator('summary').click();
+  await examples(page).getByRole('button', { name: /printer-02/ }).click();
+  const job = shownJob(page);
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await switchAccount(page, status);
+  await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
+  await expect(shownJob(page).getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+});
+
+test('review 2b: an account switch while a preview is still on its way leaves nothing to run', async ({ page }) => {
+  let release!: () => void;
+  const holdPreview = new Promise<void>((res) => { release = res; });
+  const { calls, status } = await accountWorld(page, { holdPreview });
+  await page.goto('/#automate');
+  await openJob(page, 'Get an IP address');
+  await examples(page).locator('summary').click();
+  await examples(page).getByRole('button', { name: /printer-02/ }).click();
+  await shownJob(page).getByRole('button', { name: 'Preview' }).first().click();
+  await expect.poll(() => calls.writes.length).toBe(1);
+  await switchAccount(page, status);
+  await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
+  release();
+  await page.waitForTimeout(500);
+  await expect(shownJob(page).getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  expect(calls.writes.length).toBe(1);
 });
 
 test('check 9: switching purpose takes the examples away and back, and never removes demo data', async ({ page }) => {
