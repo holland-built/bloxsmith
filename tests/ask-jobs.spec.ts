@@ -163,6 +163,22 @@ test('Preview in the chat sends the same request and shows the same preview as o
   expect((await onAutomate.locator('[data-result-of="allocate"]').innerText()).trim()).toBe(chatText);
 });
 
+test('when the account changes, a form in the chat drops its preview and filled values, as on Automate, and says so', async ({ page }) => {
+  const calls = await world(page, { purpose: 'demo' });
+  await page.goto('/#ai');
+  await page.getByRole('button', { name: VOIP }).click();
+  const job = chatJob(page);
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(job.getByText('The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.')).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  await expect(job.getByLabel('Name (optional)')).toHaveValue('');
+  expect(await picked(job.getByRole('combobox', { name: 'IP space' }))).not.toBe(DEMO_SPACE.name);
+  expect(calls.allocate.every((b) => b.dry !== false)).toBe(true);
+});
+
 test('nothing is written until the person presses the job button', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo' });
   await page.goto('/#ai');

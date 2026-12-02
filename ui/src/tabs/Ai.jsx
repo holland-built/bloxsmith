@@ -33,15 +33,25 @@ const EXAMPLE_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr
 function JobReply({ job }) {
   const ro = useReadOnly()
   const Form = FORMS[job.job]
+  // Another account is in use (switched in another tab): as on Automate, the
+  // form starts afresh, so its preview and the IDs it was filled with, which
+  // belong to the old account, are gone and its button cannot write there.
+  const [cleared, setCleared] = useState(0)
+  useEffect(() => {
+    const fresh = () => setCleared((n) => n + 1)
+    window.addEventListener('bx:tenant-changed', fresh)
+    return () => window.removeEventListener('bx:tenant-changed', fresh)
+  }, [])
   return (
     <div data-chat-job={job.job} className="w-full text-txt text-copy">
       <p className="mb-2">That is a job, so here is its form, filled in.</p>
       <div className="bg-card border border-border rounded-surface px-4 py-3.5 min-w-0">
         <h3 className="text-copy font-semibold mb-1">{JOB_TITLES[job.job]}</h3>
         <p className="rounded-control px-3 py-2 mb-2.5" style={{ background: 'var(--color-pick-bg)' }}>Filled from your ask. Check it, then press Preview. Nothing changes until you press the button the preview shows.</p>
+        {cleared > 0 && <p role="status" className="text-warn mb-2">The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.</p>}
         <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />
         <Suspense fallback={<p role="status" className="text-muted">Loading…</p>}>
-          <Form start={job.answers || {}} ro={ro.readOnly} onBuilt={() => {}} />
+          <Form key={cleared} start={cleared ? {} : job.answers || {}} ro={ro.readOnly} onBuilt={() => {}} />
         </Suspense>
       </div>
     </div>
