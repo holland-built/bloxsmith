@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { feedIntervalMs, getRefreshMs, isFeedDue } from './refresh.js'
 
 // Why there is a timeout at all (unchanged): some feeds (e.g. /api/dns-analytics)
@@ -182,6 +182,34 @@ function getFeedSnapshot() {
 // change does not re-render.
 function notifyWatchers() {
   for (const listener of feedListeners) listener()
+}
+// Which way each feed's data came: the Infoblox MCP or the API. The server
+// adds `_via` to every reply that called Infoblox (go/internal/server/via.go);
+// this keeps the latest per url, and usePageVia merges it across the feeds
+// mounted now, for the line under each panel (components/ViaLine.jsx).
+const viaByUrl = new Map()
+let viaVersion = 0
+function noteVia(url, via) {
+  if (!url) return
+  const next = via && typeof via === 'object' ? via : null
+  if (sameJson(viaByUrl.get(url) ?? null, next)) return
+  if (next) viaByUrl.set(url, next)
+  else viaByUrl.delete(url)
+  viaVersion += 1
+  notifyWatchers()
+}
+/** The `_via` summaries of every feed on the page now. */
+export function usePageVias() {
+  const key = useSyncExternalStore(
+    subscribeFeeds,
+    () => `${viaVersion}|${[...feeds].map((f) => f.url || '').join(' ')}`,
+    () => '',
+  )
+  return useMemo(() => {
+    void key
+    const urls = new Set([...feeds].map((f) => f.url).filter(Boolean))
+    return [...urls].map((u) => viaByUrl.get(u)).filter(Boolean)
+  }, [key])
 }
 export function useWatcherCount(url) {
   return useSyncExternalStore(
@@ -765,6 +793,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         // this url, so an unmounted caller cannot leave a payload behind for a
         // url nobody is watching.
         publishOk(url, seq, json)
+        noteVia(url, json?._via)
         if (!newest()) return
         landedRef.current = id
         failuresRef.current = 0
@@ -963,6 +992,8 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
   // keeps its last payload, as before.
   return {
     data: fresh ? data : null,
+    // Which way the data came: { mcp, api, why } from the server, or null.
+    via: (fresh && data?._via) || null,
     error: shownError,
     loading: fresh ? loading : true,
     retrying: shownRetrying,

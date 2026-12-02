@@ -9,7 +9,7 @@ import AiProviderForm from './AiProviderForm.jsx'
 import PurposeChoice from './PurposeChoice.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { tokenFetch, vpost } from '../lib/authFetch.js'
-import { failureText } from '../lib/api.js'
+import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 
 const inCls =
@@ -27,6 +27,45 @@ const SECTIONS = [
   { id: 'updates', label: 'Updates' },
   { id: 'security', label: 'Security' },
 ]
+
+// Test MCP: forget what Bloxsmith remembered about the Infoblox MCP for this
+// key (a refusal, timeouts), ask it once with a call that reads and writes
+// nothing, and say how that went. The panels then read again, MCP first.
+function McpTest() {
+  const [state, setState] = useState({ busy: false, ok: null, message: '' })
+  const run = async () => {
+    setState({ busy: true, ok: null, message: '' })
+    try {
+      const r = await fetch('/api/mcp/test', { cache: 'no-store' })
+      const j = await r.json()
+      setState({ busy: false, ok: !!j.ok, message: j.message || '' })
+      refreshFeeds()
+    } catch {
+      setState({ busy: false, ok: false, message: 'Bloxsmith could not reach its own server to run the test.' })
+    }
+  }
+  return (
+    <div className="mt-2">
+      <div className="text-copy font-medium mb-1">Infoblox MCP</div>
+      <p className="text-note text-dim mb-2">
+        Bloxsmith reads through the Infoblox MCP first and uses the Infoblox API only when it has to. The line under each panel says which.
+      </p>
+      <button
+        type="button"
+        onClick={run}
+        disabled={state.busy}
+        className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50"
+      >
+        {state.busy ? 'Testing…' : 'Test MCP'}
+      </button>
+      {state.message && (
+        <p role="status" className="text-note mt-1.5" style={{ color: state.ok ? 'var(--color-ok)' : 'var(--color-muted)' }}>
+          {state.message}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
   const [section, setSection] = useState('connections')
@@ -618,6 +657,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
 
                 </>
               )}
+              <McpTest />
             </section>
 
             <section className={section === 'write' ? '' : 'hidden'} aria-label="Write access">

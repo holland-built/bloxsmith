@@ -1,7 +1,9 @@
 import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
 import { createPortal } from 'react-dom'
 import { useFontsLoaded } from '../lib/fonts.js'
-import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery } from '../lib/api.js'
+import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, usePageVias } from '../lib/api.js'
+import ViaLine from './ViaLine.jsx'
+import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
 import { PANEL_HELP, builtLine } from '../lib/panelHelp.js'
@@ -1672,7 +1674,7 @@ function surfaceRadius(el) {
 // whose id is made at runtime (a saved chart is saved-<id>, its help is
 // "saved-chart"). aboutExtra: a control that belongs in the About, shown when
 // it is open (a saved chart's Remove).
-export function Card({ title, panelName, note, right, span = 2, panelId, helpKey, aboutExtra, fit: fitEnabled = true, className = '', innerRef, children }) {
+export function Card({ title, panelName, note, right, span = 2, panelId, helpKey, aboutExtra, fit: fitEnabled = true, className = '', innerRef, via, children }) {
   const spanClass = SPAN_CLASS[span] || SPAN_CLASS[6]
   const ref = useRef(null)
   const headRef = useRef(null)
@@ -1703,6 +1705,11 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // one-panel grid.
   const reorderable = managed && !!grid.reorderable
   const isHidden = managed && !!grid.hidden?.includes(panelId)
+  // The line under the panel saying which way its data came. A panel that
+  // knows its own feed passes `via`; otherwise it is what the page's feeds
+  // said, and nothing for a panel whose data is not Infoblox's.
+  const pageVias = usePageVias()
+  const shownVia = via !== undefined ? via : NOT_INFOBLOX.has(panelId) ? null : mergeVia(pageVias)
 
   // The grid item is this Card, unless a caller wrapped it in a div that
   // carries the span class — then it is that wrapper. Resolved from the DOM so
@@ -2787,6 +2794,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       )}
       {helpBody}
       <PanelFitContext.Provider value={fit}>{children}</PanelFitContext.Provider>
+      <ViaLine via={shownVia} />
     </div>
   )
 }
@@ -3040,6 +3048,7 @@ export function PreviewApply({
   message,
   part = 'all',
   needs,
+  via,
   children,
 }) {
   const busy = status === 'busy'
@@ -3079,6 +3088,13 @@ export function PreviewApply({
       )}
     </>
   )
+  // Which way the write goes, under the button before it runs (writes stay on
+  // the Infoblox API for now, see ViaLine.jsx), and which way it went after:
+  // the reply's own `_via` when the caller passes it.
+  const beforeLine = showApply && <ViaLine text={WRITE_BEFORE} className="basis-full !mt-0" />
+  const afterLine = status === 'applied' && !error && (
+    <ViaLine via={via ?? { mcp: 0, api: 1, why: WRITE_WHY }} className="!mt-0" />
+  )
   const whyNote = why && (
     <span id={needsId} className="text-note text-muted">{why}</span>
   )
@@ -3109,6 +3125,7 @@ export function PreviewApply({
           {message}
         </div>
       )}
+      {afterLine}
 
       {/* Dimmed when stale: the body below still shows the OLD payload, and it
           must not read as describing the current inputs. */}
@@ -3123,7 +3140,7 @@ export function PreviewApply({
     return (
       <div className="flex flex-col gap-3">
         {outcome}
-        {applyBits && <div className="flex items-center gap-2">{applyBits}</div>}
+        {applyBits && <div className="flex items-center gap-2 flex-wrap">{applyBits}{beforeLine}</div>}
       </div>
     )
   }
@@ -3134,6 +3151,7 @@ export function PreviewApply({
         {whyNote}
         {applyBits}
         {staleNote}
+        {beforeLine}
       </div>
       {outcome}
     </div>
