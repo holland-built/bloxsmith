@@ -84,7 +84,7 @@ import { test, expect } from './fixtures';
 // Merging demo mode with the collapsed rail's hover list took the route to
 // 419,975 B (135 B over): the entry chunk 155,103 -> 156,183 B, because JobNav's
 // hover timers, focus and Escape handling live in the always-loaded rail.
-const BUDGET_BYTES = 411 * 1024; // 420,864 B
+const BUDGET_BYTES = 413 * 1024; // 422,912 B
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
@@ -120,6 +120,14 @@ const BUDGET_BYTES = 411 * 1024; // 420,864 B
 // when shown), Automate 14,239 -> 13,295 B (-944: the suggestion buttons gone)
 // and the entry chunk 155,162 -> 155,016 B (-146). vendor-react did not move
 // and no charts chunk is on the route.
+//
+// RAISED 411 -> 413 KB on 2026-12-02, when every panel and write button got
+// its line saying whether the Infoblox MCP or the API was used (MCP first):
+// now 421,767 B. The entry chunk 155,016 -> 157,975 B (+2,959: the
+// line itself, the words and sums in lib/via.js, the page-wide store of each
+// feed's answer in lib/api.js, Card's and the write button's lines, and Test
+// MCP in Settings) and AutomatePage 9,518 -> 9,836 B (+318). vendor-react did
+// not move and no charts chunk is on the route.
 const ROUTE = '/#automate?job=network';
 
 test('Make a new network on Automate downloads less JavaScript than the committed budget', async ({ page }) => {

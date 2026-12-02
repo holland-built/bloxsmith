@@ -540,12 +540,25 @@ Type it in the search box at the top of any page and press Enter. The result pag
 
 ### Infoblox AI connection (MCP)
 
-Infoblox offers 32 actions through its AI connection, called MCP. Bloxsmith uses the ones in the table below. Most of what Bloxsmith shows comes from Infoblox's normal API instead, so it works without this connection.
+Bloxsmith reads through Infoblox's AI connection, called MCP, first. It uses Infoblox's normal API only when it has to, and then says why. A small line under each panel says which way its data came:
 
-These features need your Infoblox Portal user to be in the `ib-mcp-server-user` group, which your Infoblox account admin adds. Without it, they say "Infoblox refused the call (HTTP 403)" and the rest of Bloxsmith carries on.
+- **From the Infoblox MCP**: the MCP answered.
+- **Used the Infoblox API: this account doesn't have MCP permission**: Infoblox refused the MCP (HTTP 403). Your Infoblox account admin can add your Portal user to the `ib-mcp-server-user` group. Bloxsmith remembers the refusal for an hour, so pages do not slow down asking again.
+- **Used the Infoblox API: the MCP didn't answer**: the MCP took longer than 4 seconds or failed. After three in a row, Bloxsmith goes straight to the API for 2 minutes.
+- **Used the Infoblox API:** followed by what the MCP can't do yet, for example a list longer than 300 rows, a filter on a field inside another field, a date range that starts more than 30 days back, or a list whose MCP answer has not yet been checked against the API's.
+
+A panel that reads several lists, some each way, says **Partly from the Infoblox MCP** and gives the reason for the rest. Nothing is switched off when the MCP is refused: the same data comes from the API.
+
+Changes still go through Infoblox's API, after Bloxsmith's own preview and your press of the button. The MCP has its own approval step for changes, and Bloxsmith does not use it until that step has been seen to work. The line under the button says so: **Through the Infoblox API: the MCP's approval step isn't confirmed yet**. Block domain and IQ Actions are the exceptions: they change things through the MCP, as before.
+
+**Test MCP** in **Settings** > **Connections** forgets what Bloxsmith remembered about the MCP for this account, asks it once with a call that reads and changes nothing, and says how that went. The MCP uses the same Infoblox API key as everything else, so it works with no AI key.
+
+Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxsmith uses. Which lists go through the MCP is a checked list in Bloxsmith (`go/internal/mcp/mcp_paths.json`). A list joins it only after `scripts/mcp-parity.py` has read it both ways on a live account and the rows matched.
 
 | You want to | Go to | Infoblox action it uses |
 |---|---|---|
+| Read lists such as subnets, zones and hosts | Every page, first, for lists on the checked list | `infoblox-portal_make_get_request`, then `infoblox-portal_query_stored_data` for the rows |
+| Count and chart activity and assets | **Assets**, **Security**, **Build a chart** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
 | See Infoblox IQ's suggested actions | **Incidents** > **IQ Actions** | `iq-actions_list_actions` |
 | Read one action in full | Click its row in **IQ Actions** | `iq-actions_get_action` |
 | Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
@@ -554,16 +567,14 @@ These features need your Infoblox Portal user to be in the `ib-mcp-server-user` 
 | Block a bad domain | **Block domain** on that search result. This changes your block list | `infoblox-portal_make_patch_request` |
 | Unblock it again | **Unblock** on that search result | `infoblox-portal_make_delete_request` |
 | Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
-| Count assets when Infoblox's direct data source fails | **Assets**, automatically, as a backup | `infoblox-portal_query_cube` |
-| Read a large backup answer in pieces | **Assets**, with the action above | `infoblox-portal_query_stored_data` |
+| Test the connection | **Test MCP** in **Settings** | `infoblox-portal_app_ping` |
 
 The rest are not used:
 
-- **Built in but not called:** `infoblox-portal_make_get_request`. Bloxsmith reads Infoblox's API directly.
-- **Changes made another way:** `infoblox-portal_make_post_request`, `infoblox-portal_make_put_request`. Bloxsmith's other changes, such as addresses, records and subnets, go through Infoblox's API directly, with a preview first.
+- **Changes, for now:** `infoblox-portal_make_post_request`, `infoblox-portal_make_put_request`, `infoblox-portal_get_approval_form`, `infoblox-portal_submit_approval`, `infoblox-portal_deny_approval`, `infoblox-portal_always_allow_approval`. Addresses, records and subnets are changed through Infoblox's API, with a preview first, until the MCP's approval step has been seen to work.
 - **Describe Infoblox's catalog:** `infoblox-portal_list_all_available_services`, `infoblox-portal_get_service_info`, `infoblox-portal_get_method_info`, `infoblox-portal_search_available_cubes`, `infoblox-portal_list_all_cubes`, `infoblox-portal_get_cube_info`, `infoblox-portal_read_resource`. Bloxsmith keeps its own copy, and a nightly check compares it with Infoblox's.
 - **Action states:** `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions`. Bloxsmith only moves an action between open and resolved.
-- **For Infoblox's own chat app:** `infoblox-portal_show_table`, `infoblox-portal_get_table_page`, `infoblox-portal_export_table_data`, `infoblox-portal_get_dashboard`, `infoblox-portal_user_action`, `infoblox-portal_app_ping`, `infoblox-portal_get_approval_form`, `infoblox-portal_submit_approval`, `infoblox-portal_deny_approval`, `infoblox-portal_always_allow_approval`. They drive its tables, dashboards and approval forms.
+- **For Infoblox's own chat app:** `infoblox-portal_show_table`, `infoblox-portal_get_table_page`, `infoblox-portal_export_table_data`, `infoblox-portal_get_dashboard`, `infoblox-portal_user_action`. They drive its tables and dashboards.
 
 ## Build a chart
 
