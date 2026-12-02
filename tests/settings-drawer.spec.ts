@@ -168,7 +168,7 @@ test('adding a connection happens inside Connections, with the section list stil
 
   await sheet.getByRole('button', { name: '+ Add connection' }).click();
   await expect(sheet.getByLabel('Infoblox API key')).toBeVisible();
-  await expect(nav.getByRole('button')).toHaveCount(6);
+  await expect(nav.getByRole('button')).toHaveCount(SECTIONS.length);
   await expect(nav.getByRole('button', { name: 'Security', exact: true })).toBeVisible();
 });
 

@@ -820,8 +820,9 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
             </section>
 
             <section className={section === 'purpose' ? '' : 'hidden'} aria-label="What it's for">
+            <h3 className="text-copy font-semibold mb-3">What it&apos;s for</h3>
               {/* The same question as Finish setting up; here demo data can also be removed. */}
-              <PurposeChoice idPrefix="tm" removable />
+              <PurposeChoice idPrefix="tm" removable headingLevel={4} />
             </section>
 
             <section className={section === 'appearance' ? '' : 'hidden'} aria-label="Appearance">

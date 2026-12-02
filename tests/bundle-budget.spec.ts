@@ -72,7 +72,15 @@ import { test, expect } from './fixtures';
 // entry chunk 150,295 -> 150,905 B (the Card header code in ui.jsx that keeps
 // a panel's About and menu buttons on the title line, which every tab shares).
 // vendor-react did not move and no charts chunk is on the route.
-const BUDGET_BYTES = 408 * 1024; // 417,792 B
+//
+// RAISED 408 -> 410 KB on 2026-12-02, with the chunks that grew identified.
+// Demo mode took #automate?job=network from about 417,744 B (48 B under) to
+// 418,666 B: AutomatePage 9,248 -> 9,607 B (the purpose check and the lazy
+// import of the examples), a new purpose chunk of 526 B (lib/purpose.js, shared
+// with Settings), and the entry chunk 155,066 -> 155,103 B. The examples
+// (DemoExamples, DemoDataRow) load only in demo mode, so they are not counted
+// here. vendor-react did not move and no charts chunk is on the route.
+const BUDGET_BYTES = 410 * 1024; // 419,840 B
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
