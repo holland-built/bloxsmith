@@ -67,11 +67,11 @@ func TestHTTPRefusalReasonIsBounded(t *testing.T) {
 
 	_ = newTestClient(srv.URL).QueryCube(t.Context(), "AssetDetails_ch_agg", []string{"count"}, nil)
 
-	// QueryCube asks the Cube.js endpoint first and notes when it hands over to
-	// the MCP; that notice is a separate line and not the refusal under test.
+	// QueryCube asks the MCP first and notes when it hands over to Cube.js;
+	// those notices are separate lines and not the refusal under test.
 	var kept []string
 	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
-		if !strings.Contains(line, "direct query not used") {
+		if !strings.Contains(line, "Cube.js") && !strings.Contains(line, "direct query") {
 			kept = append(kept, line)
 		}
 	}

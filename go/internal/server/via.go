@@ -1,9 +1,11 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"sync"
+	"time"
 
 	"bloxsmith/internal/via"
 )
@@ -19,6 +21,42 @@ import (
 // A reply served from the cache made no calls, so its trace is empty. The last
 // summary for the same account and the same URL is kept here and sent instead,
 // so a cached panel still says where its data came from.
+
+// mcpTest is GET /api/mcp/test, Settings' Test MCP button. It forgets what was
+// remembered about the MCP for this request's key (a refusal, timeouts, the
+// rate window), asks the MCP once with app_ping, which reads and writes
+// nothing, and says how that went in plain words. Its own answer is remembered
+// again, so a fresh 403 still spares the next page the wait.
+func (d *Deps) mcpTest(w http.ResponseWriter, r *http.Request) {
+	ds := d.dash(r)
+	_, key := d.restFor(r).PinResolved()
+	if ds == nil || key == "" {
+		d.json(w, r, 200, map[string]any{"ok": false, "message": "No Infoblox API key is set, so there is nothing to test."})
+		return
+	}
+	c := ds.Mcp
+	if ds.McpFor != nil {
+		c = ds.McpFor(key)
+	}
+	if c == nil {
+		d.json(w, r, 200, map[string]any{"ok": false, "message": "The Infoblox MCP is not set up in this copy of Bloxsmith."})
+		return
+	}
+	c.Forget()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	err := c.Initialize(ctx)
+	if err == nil {
+		_, err = c.CallTool(ctx, "infoblox-portal_app_ping", map[string]any{})
+	}
+	why := c.Note(err)
+	if why == "" {
+		d.json(w, r, 200, map[string]any{"ok": true, "message": "The Infoblox MCP answered. Bloxsmith reads through it first."})
+		return
+	}
+	d.json(w, r, 200, map[string]any{"ok": false, "why": why,
+		"message": "Bloxsmith will use the Infoblox API and say so on each panel: " + why + "."})
+}
 
 // ViaHeader carries the summary as JSON on every reply that made or reused calls.
 const ViaHeader = "X-Bloxsmith-Via"

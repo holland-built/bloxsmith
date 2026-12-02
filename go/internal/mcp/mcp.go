@@ -1240,14 +1240,15 @@ func (c *Client) QueryCubeErr(ctx context.Context, cube string, measures []strin
 	if why == "" {
 		why = c.Skip(3)
 	}
+	var mcpErr error
 	if why == "" {
 		var rows []map[string]any
-		err := c.tryRead(ctx, func(ctx context.Context) error {
+		mcpErr = c.tryRead(ctx, func(ctx context.Context) error {
 			var err error
 			rows, err = c.queryCubeMCP(ctx, cube, measures, opts)
 			return err
 		})
-		if why = c.Note(err); why == "" {
+		if why = c.Note(mcpErr); why == "" {
 			t.MCP()
 			return rows, nil
 		}
@@ -1255,13 +1256,25 @@ func (c *Client) QueryCubeErr(ctx context.Context, cube string, measures []strin
 	}
 	t.API(why)
 	rows, fallback, err := c.queryCubeDirect(ctx, measures, opts)
+	if err == nil && fallback != "" {
+		log.Printf("mcp: QueryCube %s: direct query could not answer (%s)", cube, fallback)
+		err = errors.New("cube query: " + fallback)
+	}
 	if err != nil {
+		// Both ways failed. The MCP's failure is the one worth naming when it
+		// has words for the panel (a refusal names the missing group), and a
+		// refusal remembered from earlier counts as one.
+		if Reason(mcpErr) != "" {
+			return nil, mcpErr
+		}
+		switch why {
+		case via.Denied:
+			return nil, &StatusError{Method: "tools/call", Code: http.StatusForbidden}
+		case via.BadKey:
+			return nil, &StatusError{Method: "tools/call", Code: http.StatusUnauthorized}
+		}
 		log.Printf("mcp: QueryCube %s: direct query: %v", cube, err)
 		return nil, err
-	}
-	if fallback != "" {
-		log.Printf("mcp: QueryCube %s: direct query could not answer (%s)", cube, fallback)
-		return nil, errors.New("cube query: " + fallback)
 	}
 	return rows, nil
 }

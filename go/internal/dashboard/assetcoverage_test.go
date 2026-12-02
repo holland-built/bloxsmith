@@ -185,6 +185,11 @@ func coverageCubeService(t *testing.T, combos string, rows string) (*Service, fu
 	var mu sync.Mutex
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No MCP here: the cube reads come from the Cube.js endpoint.
+		if r.URL.Path == "/mcp" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		raw, _ := io.ReadAll(r.Body)
 		var req struct {
 			Query string `json:"query"`

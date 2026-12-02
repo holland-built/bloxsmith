@@ -1,0 +1,160 @@
+package server
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+
+	"bloxsmith/internal/cache"
+	"bloxsmith/internal/config"
+	"bloxsmith/internal/dashboard"
+	"bloxsmith/internal/mcp"
+	"bloxsmith/internal/rest"
+)
+
+const viewsPath = "/api/ddi/v1/dns/view"
+
+// viaUpstream plays the Infoblox API and the Infoblox MCP. refuse makes the
+// MCP answer 403 to everything, as for an account without MCP permission.
+func viaUpstream(t *testing.T, refuse *atomic.Bool) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if r.URL.Path != "/mcp" {
+			_, _ = w.Write([]byte(`{"results":[{"id":"api"}]}`))
+			return
+		}
+		if refuse.Load() {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		var req struct {
+			ID     *int   `json:"id"`
+			Method string `json:"method"`
+			Params struct {
+				Name string `json:"name"`
+			} `json:"params"`
+		}
+		_ = json.Unmarshal(body, &req)
+		if req.ID == nil {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		text := `{"table_name":"views.parquet","row_count":1}`
+		switch req.Params.Name {
+		case "infoblox-portal_query_stored_data":
+			text = `{"columns":["id"],"data":[["mcp"]]}`
+		case "infoblox-portal_app_ping":
+			text = `{"ok":true}`
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": *req.ID,
+			"result": map[string]any{"content": []map[string]any{{"text": text}}}})
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// viaDeps is a Deps with the MCP router wired as main.go wires it, and no AI
+// provider at all: the MCP needs only the Infoblox key.
+func viaDeps(srv *httptest.Server) *Deps {
+	router := mcp.NewRouter(srv.URL + "/mcp").WithChecked(viewsPath)
+	rc := rest.New(srv.URL, rest.NewAuth("Token test", nil)).WithRouter(router)
+	ds := dashboard.New(rc, cache.New())
+	ds.Mcp = mcp.New(srv.URL+"/mcp", func() string { return "Token test" })
+	ds.McpFor = router.ClientFor
+	return &Deps{Cfg: &config.Config{Port: "8080"}, Rest: rc, Dashboard: ds}
+}
+
+func viaOf(t *testing.T, rr *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &m); err != nil {
+		t.Fatalf("decode %q: %v", rr.Body.String(), err)
+	}
+	v, _ := m["_via"].(map[string]any)
+	if v == nil {
+		t.Fatalf("the reply must carry _via, got %s", rr.Body.String())
+	}
+	if rr.Header().Get(ViaHeader) == "" {
+		t.Fatalf("the reply must carry the %s header", ViaHeader)
+	}
+	return v
+}
+
+// A reply says which way its data came, and still says so when it is served
+// without making the call again (from the cache). No AI key is configured.
+func TestRepliesSayWhichWayTheirDataCame(t *testing.T) {
+	var refuse atomic.Bool
+	srv := viaUpstream(t, &refuse)
+	d := viaDeps(srv)
+	if d.AI != nil {
+		t.Fatal("this test runs with no AI provider")
+	}
+	calls := 0
+	h := d.withPinnedTenant(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls == 0 {
+			_, _, _ = d.restFor(r).GetEx(viewsPath, nil)
+		}
+		calls++
+		d.json(w, r, 200, map[string]any{"ok": true})
+	}))
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/views-test", nil))
+	if v := viaOf(t, rr); v["mcp"] != float64(1) || v["api"] != float64(0) {
+		t.Fatalf("want used=mcp, got %v", v)
+	}
+
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/views-test", nil))
+	if v := viaOf(t, rr); v["mcp"] != float64(1) {
+		t.Fatalf("a reply served without a new call must repeat the last answer, got %v", v)
+	}
+}
+
+// Test MCP clears the remembered refusal, asks again, and says how it went.
+func TestMCPTestButtonClearsTheMemory(t *testing.T) {
+	var refuse atomic.Bool
+	refuse.Store(true)
+	srv := viaUpstream(t, &refuse)
+	d := viaDeps(srv)
+	h := d.withPinnedTenant(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/mcp/test" {
+			d.mcpTest(w, r)
+			return
+		}
+		_, _, _ = d.restFor(r).GetEx(viewsPath, nil)
+		d.json(w, r, 200, map[string]any{})
+	}))
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/x", nil))
+	if v := viaOf(t, rr); v["why"] != "this account doesn't have MCP permission" {
+		t.Fatalf("want the permission reason, got %v", v)
+	}
+	key := d.Dashboard.McpFor("Token test")
+	if key.Skip(1) == "" {
+		t.Fatal("the refusal must be remembered before the test")
+	}
+
+	refuse.Store(false)
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/mcp/test", nil))
+	var got map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &got)
+	if got["ok"] != true {
+		t.Fatalf("want the MCP to answer the test, got %s", rr.Body.String())
+	}
+	if w := key.Skip(1); w != "" {
+		t.Fatalf("Test MCP must clear the memory, still skipping: %q", w)
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/x", nil))
+	if v := viaOf(t, rr); v["mcp"] != float64(1) {
+		t.Fatalf("after the test the MCP must be used again, got %v", v)
+	}
+}
