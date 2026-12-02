@@ -640,25 +640,24 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Audit | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
 | Changes | Worth a look | the Infoblox audit log | No | how notable each change is, is worked out in the app |
 | Changes | Changed objects | the Infoblox audit log | No | it is a list, not a chart |
-| Provision | Subnet: Request | the Infoblox API | No | it is a form, not a chart |
-| Provision | Subnet: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Subnet: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Full site: Request | the Infoblox API | No | it is a form, not a chart |
-| Provision | Full site: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Full site: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Full site: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Full site: Tear down this site | the Infoblox API | No | it is a form, not a chart |
-| Provision | Full site: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Full site: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Demo data: Request | the Infoblox API | No | it is a form, not a chart |
-| Provision | Demo data: Progress | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Demo data: Tear down demo | the Infoblox API | No | it is a form, not a chart |
-| Provision | Demo data: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | The job you picked | the Infoblox API | No | it is a form, not a chart |
+| Automate | Make a new network: Request | the Infoblox API | No | it is a form, not a chart |
+| Automate | Make a new network: Live log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Make a new network: Result | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Set up a branch office: Request | the Infoblox API | No | it is a form, not a chart |
+| Automate | Set up a branch office: Live log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Set up a branch office: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Set up a branch office: Result | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Set up a branch office: Tear down this site | the Infoblox API | No | it is a form, not a chart |
+| Automate | Set up a branch office: Teardown log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Set up a branch office: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Get a demo ready: Request | the Infoblox API | No | it is a form, not a chart |
+| Automate | Get a demo ready: Progress | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Summary | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Get a demo ready: Tear down demo | the Infoblox API | No | it is a form, not a chart |
+| Automate | Get a demo ready: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Teardown log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
 | Automate | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
 | Made with Bloxsmith | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
 | Made with Bloxsmith | Delete something else | the Infoblox API | No | it is a form, not a chart |
