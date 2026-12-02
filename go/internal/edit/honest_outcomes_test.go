@@ -83,7 +83,7 @@ func TestAllocateClash_ReleaseWithNoAnswerIsNotCalledFailed(t *testing.T) {
 		f := newAllocFake(t, allocConfig{inventory: inv, deleteStatuses: []int{tc.st, tc.st}})
 		res, _ := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false})
 		msg := pyStr(res["error"])
-		if !strings.Contains(msg, tc.want) || !strings.Contains(msg, "Editor") {
+		if !strings.Contains(msg, tc.want) || !strings.Contains(msg, "Edit anything else") {
 			t.Fatalf("status %d: error = %q, want %q", tc.st, msg, tc.want)
 		}
 	}
@@ -94,9 +94,9 @@ func TestReleaseNote_NamesEachKindOfResult(t *testing.T) {
 		left, unclear int
 		want          string
 	}{
-		{2, 0, "2 address(es) could not be released; remove them in the Editor"},
-		{2, 2, "2 address(es) may or may not have been released. Check them in the Editor"},
-		{3, 1, "2 address(es) could not be released and 1 may or may not have been released. Check them in the Editor"},
+		{2, 0, "2 address(es) could not be released; remove them under Edit anything else on Automate"},
+		{2, 2, "2 address(es) may or may not have been released. Check them under Edit anything else on Automate"},
+		{3, 1, "2 address(es) could not be released and 1 may or may not have been released. Check them under Edit anything else on Automate"},
 	} {
 		if got := releaseNote(tc.left, tc.unclear); got != tc.want {
 			t.Fatalf("releaseNote(%d, %d) = %q, want %q", tc.left, tc.unclear, got, tc.want)
@@ -144,8 +144,8 @@ func TestSubnetCreate_CleanupWithNoAnswerIsNotCalledFailed(t *testing.T) {
 		st   int
 		want string
 	}{
-		{500, "may or may not have been removed. Check it in the Editor"},
-		{202, "may or may not have been removed. Check it in the Editor"},
+		{500, "may or may not have been removed. Check it under Edit anything else on Automate"},
+		{202, "may or may not have been removed. Check it under Edit anything else on Automate"},
 		{403, "could not be removed"},
 	} {
 		var writes []string
@@ -163,7 +163,7 @@ func TestSubnetReplace_CleanupWithNoAnswerIsNotCalledFailed(t *testing.T) {
 		st   int
 		want string
 	}{
-		{500, "may or may not have been removed. Check it in the Editor"},
+		{500, "may or may not have been removed. Check it under Edit anything else on Automate"},
 		{403, "could not be removed"},
 	} {
 		var writes []string

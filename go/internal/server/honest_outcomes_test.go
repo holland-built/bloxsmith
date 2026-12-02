@@ -73,7 +73,7 @@ func TestSubnetStream_CleanupWithNoAnswerIsNotCalledFailed(t *testing.T) {
 		st   int
 		want string
 	}{
-		{500, "may or may not have been removed. Check it in the Editor"},
+		{500, "may or may not have been removed. Check it under Edit anything else on Automate"},
 		{403, "could not be removed"},
 	} {
 		d, _ := newInventoryDeps(t, func(w http.ResponseWriter, r *http.Request) {

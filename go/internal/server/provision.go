@@ -232,7 +232,7 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 			case werr != nil || (plain && addr == "") || (!plain && rest.UnclearFailure(status)):
 				errDetail = map[string]any{"phase": "allocate", "outcome": "unknown"}
 				return fmt.Errorf("the subnet allocation got no clear answer (status %d), so a subnet may or may not "+
-					"have been created. Check the block in the Editor before trying again", status)
+					"have been created. Check the block under Edit anything else on Automate before trying again", status)
 			case !plain:
 				errDetail = map[string]any{"phase": "allocate"}
 				return fmt.Errorf("the subnet allocation was refused%s — nothing was created",
@@ -297,7 +297,7 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 						"block": block, "cidr": cidr, "subnet": addr})
 					errDetail = map[string]any{"phase": "reverse-zone", "subnet": addr, "outcome": "unknown"}
 					return fmt.Errorf("subnet %s was created, but its reverse DNS zone got no clear answer (status %d), "+
-						"so the zone may or may not exist. Check it in the Editor before trying again", addr, st)
+						"so the zone may or may not exist. Check it under Edit anything else on Automate before trying again", addr, st)
 				}
 				emit(map[string]any{"step": "Creating DNS zone…"})
 				zc := cidrN
@@ -400,11 +400,11 @@ func verifySubnetPick(c *rest.Client, subnet map[string]any, addr string, cidrN 
 			return nil, fmt.Errorf("Infoblox picked %s/%d, but %s, so it was removed. Preview again", addr, cidrN, reason)
 		}
 		if rest.UnclearFailure(st) {
-			return nil, pickMaybeKept(fmt.Sprintf("Infoblox picked %s/%d, but %s, and it may or may not have been removed. Check it in the Editor",
+			return nil, pickMaybeKept(fmt.Sprintf("Infoblox picked %s/%d, but %s, and it may or may not have been removed. Check it under Edit anything else on Automate",
 				addr, cidrN, reason))
 		}
 	}
-	return nil, fmt.Errorf("Infoblox picked %s/%d, but %s, and it could not be removed: remove it in the Editor (%w)",
+	return nil, fmt.Errorf("Infoblox picked %s/%d, but %s, and it could not be removed: remove it under Edit anything else on Automate (%w)",
 		addr, cidrN, reason, errPickKept)
 }
 
@@ -438,7 +438,7 @@ func replaceSharedPick(c *rest.Client, subnet map[string]any, addr string, cidrN
 	if _, st, _ := c.Write("DELETE", path, nil, nil); st != 200 && st != 204 && st != 404 {
 		if rest.UnclearFailure(st) {
 			return nil, "", false, pickMaybeKept(fmt.Sprintf("Infoblox picked %s, which another IP space also uses, "+
-				"and it may or may not have been removed (status %d). The clean %s was not made. Check it in the Editor",
+				"and it may or may not have been removed (status %d). The clean %s was not made. Check it under Edit anything else on Automate",
 				made, st, clean))
 		}
 		return nil, "", false, nil
@@ -458,7 +458,7 @@ func replaceSharedPick(c *rest.Client, subnet map[string]any, addr string, cidrN
 		// subnet. It is not looked for or removed blind.
 		return nil, clean.Addr().String(), false, pickMaybeKept(fmt.Sprintf("Infoblox picked %s, which another IP space also uses, so it was removed. "+
 			"No clear answer to create the clean subnet %s (status %d). It may have been created, or it may not. "+
-			"Check it in the Editor before trying again", made, clean, status))
+			"Check it under Edit anything else on Automate before trying again", made, clean, status))
 	}
 	if werr != nil || status < 200 || status > 299 {
 		return nil, "", false, fmt.Errorf("Infoblox picked %s, which another IP space also uses, so it was removed; "+
@@ -1004,7 +1004,7 @@ func (s *seedRun) tornDown(tpl string, unconfirmed []any) {
 	s.unconfirmed = append(s.unconfirmed, unconfirmed...)
 	summaryAppend(s.summary, "unconfirmed", tpl)
 	s.emit(map[string]any{"template": tpl, "phase": "unconfirmed", "step": fmt.Sprintf(
-		"[%s] result unknown: %d item(s) may or may not have been deleted. Check them in the Editor.", tpl, len(unconfirmed))})
+		"[%s] result unknown: %d item(s) may or may not have been deleted. Check them under Edit anything else on Automate.", tpl, len(unconfirmed))})
 }
 
 // sites runs step once per site template of regions. A template that will not
@@ -1308,7 +1308,7 @@ func (d *Deps) retagBlock(w http.ResponseWriter, r *http.Request, b map[string]a
 				"count":    len(changed),
 				"error":    err.Error()}, unconfirmed))
 			if len(unconfirmed) > 0 {
-				code, msg := 400, fmt.Sprintf("%s. %d earlier block(s) may or may not have been re-tagged. Check them in the Editor.",
+				code, msg := 400, fmt.Sprintf("%s. %d earlier block(s) may or may not have been re-tagged. Check them under Edit anything else on Automate.",
 					err, len(unconfirmed))
 				if !provision.IsError(err) {
 					d.logExc("/api/retag/block", err)
@@ -1328,7 +1328,7 @@ func (d *Deps) retagBlock(w http.ResponseWriter, r *http.Request, b map[string]a
 	}
 	if len(unconfirmed) > 0 {
 		d.json(w, r, 502, map[string]any{"status": status, "changed": changed, "unconfirmed": unconfirmed, "dry_run": dry,
-			"error": fmt.Sprintf("%d block(s) may or may not have been re-tagged. Check them in the Editor before trying again.", len(unconfirmed))})
+			"error": fmt.Sprintf("%d block(s) may or may not have been re-tagged. Check them under Edit anything else on Automate before trying again.", len(unconfirmed))})
 	} else {
 		d.json(w, r, 200, map[string]any{"status": status, "changed": changed, "dry_run": dry})
 	}
@@ -1487,7 +1487,7 @@ func terminalFrame(summary map[string]any) map[string]any {
 			names = append(names, provision.PyStr(t))
 		}
 		frame["unconfirmed"] = len(unknown)
-		frame["unconfirmed_note"] = fmt.Sprintf("%d template(s) may or may not be fully removed: %s. Check them in the Editor.",
+		frame["unconfirmed_note"] = fmt.Sprintf("%d template(s) may or may not be fully removed: %s. Check them under Edit anything else on Automate.",
 			len(unknown), strings.Join(names, ", "))
 		if failed > 0 {
 			frame["unconfirmed_note"] = fmt.Sprintf("%s %d other template(s) failed.", frame["unconfirmed_note"], failed)

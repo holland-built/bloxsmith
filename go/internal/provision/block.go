@@ -744,7 +744,7 @@ func itoa(n int) string { return strconv.Itoa(n) }
 func failedWrite(action, what string, status int, detail ...any) *Error {
 	if rest.UnclearFailure(status) {
 		e := perr("No clear answer to %s %s (status %d), so it may or may not have happened. "+
-			"Check it in the Editor before trying again", action, what, status)
+			"Check it under Edit anything else on Automate before trying again", action, what, status)
 		e.Unclear = true
 		return e
 	}
