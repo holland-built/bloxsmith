@@ -309,14 +309,14 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 
 	sp := f.add("ipam/ip_space", map[string]any{"name": "bloxsmith-demo-jsmith", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	vw := f.add("dns/view", map[string]any{"name": "bloxsmith-demo-jsmith"})
-	zn := f.add("dns/auth_zone", map[string]any{"fqdn": "jsmith.bloxsmith-demo.test.", "view": vw})
+	zn := f.add("dns/auth_zone", map[string]any{"fqdn": "jsmith.bloxsmith-demo.test.", "view": vw, "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	sn := f.add("ipam/subnet", map[string]any{"space": sp, "address": "10.250.1.0", "cidr": float64(24)})
 	_, body = ddCall(t, d, "GET", "/api/demo-data", "")
 	if body["ready"] != false || body["partial"] != true || body["block"] != nil {
 		t.Fatalf("no address block yet = %v", body)
 	}
 	bl := f.add("ipam/address_block", map[string]any{"space": sp, "address": "10.250.0.0", "cidr": float64(16)})
-	f.add("dns/auth_zone", map[string]any{"fqdn": demo.ReverseZone, "view": vw})
+	f.add("dns/auth_zone", map[string]any{"fqdn": demo.ReverseZone, "view": vw, "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
 	_, body = ddCall(t, d, "GET", "/api/demo-data", "")
 	if body["ready"] != true || body["partial"] != false {
 		t.Fatalf("full setup = %v", body)

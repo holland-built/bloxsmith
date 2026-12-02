@@ -59,7 +59,6 @@ func TestDemoData_RepeatSetupAdoptsTheReverseZoneOnlyWhenTagged(t *testing.T) {
 		adopt bool
 	}{
 		{"tagged for this person", map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}, true},
-		{"untagged", nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, f := demoDataDeps(t)
@@ -137,6 +136,31 @@ func TestDemoData_SomeoneElsesReverseZoneIsAConflict(t *testing.T) {
 	ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":false,"confirm":"`+anyStr(prev["confirm"])+`"}`)
 	if w := f.writeLog(); len(w) != 0 || !f.has(rz) {
 		t.Fatalf("someone else's reverse zone: writes %v, still there %t", w, f.has(rz))
+	}
+}
+
+// An untagged zone of the demo names in the person's view was not made for
+// them: Remove would skip it and then never delete the view, so it is a
+// conflict, like an untagged IP space, and nothing touches it.
+func TestDemoData_UntaggedDemoZoneIsAConflict(t *testing.T) {
+	for _, fqdn := range []string{testRevZone, "jsmith.bloxsmith-demo.test."} {
+		t.Run(fqdn, func(t *testing.T) {
+			d, f := demoDataDeps(t)
+			vw := f.add("dns/view", map[string]any{"name": "bloxsmith-demo-jsmith", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
+			z := f.add("dns/auth_zone", map[string]any{"fqdn": fqdn, "view": vw})
+			if _, st := ddCall(t, d, "GET", "/api/demo-data", ""); st["conflict"] != true || st["ready"] != false {
+				t.Fatalf("status = %v, want conflict", st)
+			}
+			if code, body := setupLive(t, d); code != 409 || body["conflict"] != true {
+				t.Fatalf("set up = %d %v, want 409 conflict", code, body)
+			}
+			if code, body := ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":true}`); code != 409 {
+				t.Fatalf("remove preview = %d %v, want 409", code, body)
+			}
+			if w := f.writeLog(); len(w) != 0 || !f.has(z) {
+				t.Fatalf("untagged zone: writes %v, still there %t", w, f.has(z))
+			}
+		})
 	}
 }
 
