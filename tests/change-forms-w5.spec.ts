@@ -167,18 +167,12 @@ test('D19: a failed Plan it is announced', async ({ page }) => {
   await expect(page.getByRole('alert').filter({ hasText: 'The AI did not answer.' })).toBeVisible();
 });
 
-test('D7: the two-line IP space suggestion keeps the 10px control corners', async ({ page }) => {
+test('the IP space question is one control, with no suggestion buttons over it', async ({ page }) => {
   await page.goto('/#automate?job=network');
-  const sug = page.locator('[data-space-suggestions] button').first();
-  await expect(sug).toBeVisible({ timeout: 20_000 });
-  expect(await sug.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('10px');
-});
-
-test('codex D11: the IP space suggestion is labelled a suggestion and says what pressing it does', async ({ page }) => {
-  await page.goto('/#automate?job=network');
-  await expect(page.locator('[data-space-suggestions] button').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Suggested:', { exact: true })).toBeVisible();
-  await expect(page.locator('[data-space-suggestions] button').first()).toHaveAccessibleDescription(/Press to use this IP space/);
+  const field = page.locator('[data-automate-job]:not([hidden])').getByRole('group', { name: 'IP space', exact: true });
+  await expect(field.getByRole('combobox', { name: 'IP space' })).toBeVisible({ timeout: 20_000 });
+  await expect(field.getByRole('button')).toHaveCount(0);
+  await expect(field).not.toContainText(/Suggested|Press to use/);
 });
 
 test('D10: Automate\'s own list is called Made with Bloxsmith on this page, like the other pages', async ({ page }) => {

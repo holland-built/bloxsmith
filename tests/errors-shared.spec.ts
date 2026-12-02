@@ -134,12 +134,12 @@ test('a box that cannot be used looks it', async ({ page }) => {
   expect(off.border).toBe(on.border);
 });
 
-test('a short list has no search box, and an empty one says there is nothing to pick yet', async ({ page }) => {
+test('a short list is a plain dropdown, and an empty one says there is nothing to pick yet', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'one' }] })));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await expect(card.getByRole('combobox', { name: 'IP space', exact: true })).toBeVisible();
-  await expect(card.getByRole('searchbox', { name: 'Search IP space' })).toHaveCount(0);
+  expect(await card.getByRole('combobox', { name: 'IP space', exact: true }).evaluate((el) => el.tagName)).toBe('SELECT');
 
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [] })));
   await page.reload();
@@ -149,10 +149,13 @@ test('a short list has no search box, and an empty one says there is nothing to 
   await expect(again).not.toContainText('0 options');
 });
 
-test('a long list keeps its search box', async ({ page }) => {
+test('a long list is one box to type in', async ({ page }) => {
   const spaces = Array.from({ length: 9 }, (_, i) => ({ id: `ipam/ip_space/${i}`, name: `space ${i}` }));
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces })));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
-  await expect(card.getByRole('searchbox', { name: 'Search IP space' })).toBeVisible();
+  const box = card.getByRole('combobox', { name: 'IP space', exact: true });
+  await expect(box).toBeVisible();
+  expect(await box.evaluate((el) => el.tagName)).toBe('INPUT');
+  await expect(card.locator('select', { has: page.locator('option', { hasText: 'space 1' }) })).toHaveCount(0);
 });

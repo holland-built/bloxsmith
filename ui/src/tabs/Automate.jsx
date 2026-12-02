@@ -98,8 +98,8 @@ function Field({ label, children }) {
 }
 
 // The IP space question, shared by the jobs that need one. The server orders
-// the spaces (yours first, then the most room) and gives each a reason; the
-// top three are offered as one-click suggestions above the full list.
+// the spaces (yours first, then the most room) and gives each a reason,
+// shown beside its name in the list.
 // What a name's menu filled in, kept so a later plain #automate can take it
 // back out (start.clear counts those visits). A field is cleared only while it
 // still holds the value that was filled in: anything picked since stays.
@@ -138,35 +138,14 @@ function SpacePicker({ value, onChange, want }) {
       onChange(spaces[0].id, spaces[0].name)
     }
   }, [spaces, value, onChange, want])
-  const suggested = spaces.slice(0, 3)
   return (
     <Field label="IP space">
-      {suggested.length > 0 && (
-        // A suggestion, not a choice already made: it says so, and pressing
-        // one picks it in the list below (owner's reviewer, 2026-11-25).
-        <div className="flex flex-col gap-1">
-          <span id="space-suggested">Suggested:</span>
-          <div data-space-suggestions="" role="group" aria-labelledby="space-suggested" className="flex flex-wrap gap-2">
-            {suggested.map((s) => (
-              <button key={s.id} type="button" onClick={() => { picked.current = true; onChange(s.id, s.name) }}
-                aria-pressed={s.id === value}
-                aria-describedby="space-suggest-does"
-                className="text-left px-3 py-1.5 rounded-control border"
-                style={s.id === value ? { borderColor: COLORS.accent, background: 'var(--color-line-2)' } : undefined}>
-                <span className="block text-copy text-txt">{s.name || s.id}</span>
-                <span className="block text-note text-muted">{s.reason || 'IP space'}</span>
-              </button>
-            ))}
-          </div>
-          <span id="space-suggest-does" className="text-note text-dim">Press to use this IP space. It is picked in the list below.</span>
-        </div>
-      )}
       <FilterSelect
         label="IP space"
         value={value}
         onChange={(v) => { picked.current = true; onChange(v, spaces.find((s) => s.id === v)?.name) }}
-        options={spaces.map((s) => ({ value: s.id, label: s.reason ? `${s.name || s.id} (${s.reason})` : (s.name || s.id) }))}
-        placeholder={api.loading ? 'Loading IP spaces…' : 'Or pick any IP space'}
+        options={spaces.map((s) => ({ value: s.id, label: s.name || s.id, note: s.reason }))}
+        placeholder={api.loading ? 'Loading IP spaces…' : 'Pick an IP space'}
       />
       <FetchError error={api.error} stale={spaces.length > 0} what="IP spaces" />
     </Field>

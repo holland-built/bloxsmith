@@ -115,8 +115,8 @@ test('the DNS form lists forward zones, and only reverse zones for PTR', async (
   // The forward zone no longer fits, so it is dropped rather than kept out of sight.
   await expect(zone).toHaveValue('');
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/r1', 'dns/auth_zone/r2']);
-  // Two zones is too short a list for a search box, so it is picked from the list.
-  await expect(panel.getByRole('searchbox', { name: 'Search Zone' })).toHaveCount(0);
+  // Two zones is too short a list to search, so it is a plain dropdown.
+  expect(await zone.evaluate((el) => el.tagName)).toBe('SELECT');
   await zone.selectOption({ label: '8.b.d.0.1.0.0.2.ip6.arpa.' });
   await expect(zone).toHaveValue('dns/auth_zone/r2');
 });
@@ -129,8 +129,8 @@ test('Manage Records switches between forward and reverse zones', async ({ page 
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/f1', 'dns/auth_zone/f2']);
   await panel.getByRole('radio', { name: 'Reverse zones' }).check();
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/r1', 'dns/auth_zone/r2']);
-  // A list of eight or fewer has no search box (FilterSelect SEARCH_FROM).
-  await expect(panel.getByRole('searchbox', { name: 'Search Zone' })).toHaveCount(0);
+  // A list of eight or fewer is a plain dropdown (FilterSelect SEARCH_FROM).
+  expect(await zone.evaluate((el) => el.tagName)).toBe('SELECT');
 });
 
 test('the page is named for the menu button, and its lists are pickers', async ({ page }) => {
