@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"bloxsmith/internal/ai"
 	"bloxsmith/internal/dashboard"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/provision"
 	"bloxsmith/internal/rest"
+	"bloxsmith/internal/vault"
 )
 
 // Request-scoped tenant binding.
@@ -51,23 +53,38 @@ type pinnedID struct{ id, unknown string }
 // accountSwitching is why a pinned credential's account could not be told.
 const accountSwitching = "the Infoblox account was being switched when this request arrived"
 
-// pinTenant pins the credential together with the account it belongs to. The
-// credential carries no id, so the id is read on both sides of it and the pair
-// is kept only when nothing moved in between; a switch landing exactly then is
-// tried again, and after that the account is unknown, never guessed.
+// pinTenant pins the credential together with the account it belongs to. No
+// lock is held while it looks: the override carries its own account, and a
+// tenant switch under way or landing in between is seen by its counter. That is
+// tried again a few times, and then the account is unknown, never guessed.
 func (d *Deps) pinTenant() (*rest.Client, pinnedID) {
 	var c *rest.Client
-	for range 3 {
-		id, unknown := d.writeIdentity()
-		c = d.Rest.Pin()
-		if !c.Pinned() {
+	for try := 0; try < 5; try++ {
+		if try > 0 {
+			time.Sleep(20 * time.Millisecond)
+		}
+		before, tenant := uint64(0), ""
+		if d.Vault != nil {
+			before, tenant = d.Vault.Switches(), d.Vault.ActiveTenantID()
+		}
+		if tenant == "" {
+			tenant = vault.EnvTenant
+		}
+		pin, account, switched := d.Rest.PinSwitched()
+		c = pin
+		if d.Vault != nil && (before%2 == 1 || d.Vault.Switches() != before) {
+			continue
+		}
+		switch {
+		case !c.Pinned():
 			// No key to pin, so a call would use whichever key arrives next.
 			return c, pinnedID{"", "no Infoblox API key was active when this request arrived"}
+		case !switched:
+			account = vault.NoSwitch
+		case account == "":
+			return c, pinnedID{"", "a portal account switch is in force but which CSP account it switched to could not be determined"}
 		}
-		again, unknownAgain := d.writeIdentity()
-		if id == again && unknown == unknownAgain && c.TenantTag() == d.Rest.TenantTag() {
-			return c, pinnedID{id, unknown}
-		}
+		return c, pinnedID{vault.WriteID(tenant, account), ""}
 	}
 	return c, pinnedID{"", accountSwitching}
 }
@@ -79,14 +96,16 @@ func (d *Deps) requestIdentity(r *http.Request) (id string, unknown string) {
 	if p, ok := r.Context().Value(pinnedIDKey).(pinnedID); ok {
 		return p.id, p.unknown
 	}
-	// A read, or a handler called with no pin: the account in use now, if that
-	// is still the one this request is pinned to.
 	pin := pinFrom(r)
-	id, unknown = d.writeIdentity()
-	if pin != nil && pin.TenantTag() != d.Rest.TenantTag() {
+	if pin == nil || !pin.Pinned() {
+		return d.writeIdentity()
+	}
+	// A read: the account in use now, if this request is pinned to its key.
+	now, p := d.pinTenant()
+	if pin.TenantTag() != now.TenantTag() {
 		return "", accountSwitching
 	}
-	return id, unknown
+	return p.id, p.unknown
 }
 
 // withPinnedTenant resolves the outbound credential once and puts the resulting

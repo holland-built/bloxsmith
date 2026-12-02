@@ -186,6 +186,7 @@ func (v *Vault) UnlockR(passphrase string) map[string]any {
 func (v *Vault) unlockSwitching(passphrase string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	if err := v.Unlock(passphrase); err != nil {
 		return fail(err.Error())
 	}
@@ -199,7 +200,9 @@ func (v *Vault) unlockSwitching(passphrase string) map[string]any {
 func (v *Vault) AddTenant(label, key string, groq *string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
-	res, rotate := v.addTenantLocked(label, key, groq, v.portalLabelToAdd(label, key))
+	name := v.portalLabelToAdd(label, key)
+	defer v.beginSwitch()()
+	res, rotate := v.addTenantLocked(label, key, groq, name)
 	if rotate {
 		v.rotateAuth()
 	}
@@ -267,6 +270,7 @@ func (v *Vault) addTenantLocked(label, key string, groq *string, portalLabel str
 func (v *Vault) RemoveTenant(tid string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	res, rotate := v.removeTenantLocked(tid)
 	if rotate {
 		v.rotateAuth()
@@ -313,7 +317,9 @@ func (v *Vault) removeTenantLocked(tid string) (map[string]any, bool) {
 func (v *Vault) UpdateTenant(tid, key string, label *string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
-	res, rotate := v.updateTenantLocked(tid, key, label, v.portalLabelToRekey(tid, key, label))
+	name := v.portalLabelToRekey(tid, key, label)
+	defer v.beginSwitch()()
+	res, rotate := v.updateTenantLocked(tid, key, label, name)
 	if rotate {
 		v.rotateAuth()
 	}
@@ -406,6 +412,19 @@ func (v *Vault) updateTenantLocked(tid, key string, label *string, portalLabel s
 	return map[string]any{"ok": true, "id": tid, "label": v.tenants[idx].Label}, activeKeyChanged
 }
 
+// Switches lets a caller read the active tenant's id and key as a pair without
+// holding any lock: they belong together when Switches is even and the same
+// before and after. Odd means a tenant switch, key add, lock or reset is under
+// way.
+func (v *Vault) Switches() uint64 { return v.switches.Load() }
+
+// beginSwitch marks a tenant transition as under way until the returned func
+// runs. The caller holds switchMu, so there is only ever one.
+func (v *Vault) beginSwitch() func() {
+	v.switches.Add(1)
+	return func() { v.switches.Add(1) }
+}
+
 // SetActive is vault_set_active (server.py:2933).
 // SetActive takes switchMu for the whole transition, then does the mutation
 // under mu and runs rotateAuth with mu RELEASED. rotateAuth's comment carries
@@ -414,6 +433,7 @@ func (v *Vault) updateTenantLocked(tid, key string, label *string, portalLabel s
 func (v *Vault) SetActive(tid string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	res, rotate := v.setActiveLocked(tid)
 	if rotate {
 		v.rotateAuth()
@@ -458,6 +478,7 @@ func (v *Vault) setActiveLocked(tid string) (map[string]any, bool) {
 func (v *Vault) LockR() map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	v.Lock()
 	v.rotateAuth()
 	return ok()
@@ -468,6 +489,7 @@ func (v *Vault) LockR() map[string]any {
 func (v *Vault) ResetR() map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	if err := v.Reset(); err != nil {
 		return fail(err.Error())
 	}

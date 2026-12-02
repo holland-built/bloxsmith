@@ -24,7 +24,7 @@ import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
-import MadeList from '../components/MadeList.jsx'
+import MadeRecent from '../components/MadeRecent.jsx'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import CheckedAgainst from '../components/CheckedAgainst.jsx'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
@@ -1154,11 +1154,7 @@ export default function SelfService() {
           <Task />
         </div>
       ))}
-      <section className="mt-8" aria-labelledby="selfservice-made-h">
-        <ColumnHeading id="selfservice-made-h">Made here</ColumnHeading>
-        <p className="text-note text-muted mb-2">Addresses, reservations and DNS names made on this page, newest first. Each delete asks first.</p>
-        <MadeList sources={['address', 'dns']} ro={ro.readOnly} empty="Nothing made here yet." />
-      </section>
+      <MadeRecent id="selfservice-made-h" sources={['address', 'dns']} ro={ro.readOnly} />
     </div>
   )
 }
