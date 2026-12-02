@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -32,14 +33,15 @@ type ddiFake struct {
 	seq        int
 	users      map[string]string // Authorization -> email
 	userCalls  int
-	failPost   map[string]int // collection -> status
-	failDelete map[string]int // id -> status
-	writes     []string       // "POST coll" / "DELETE id", in order
+	failPost   map[string]int  // collection -> status
+	failDelete map[string]int  // id -> status
+	loseReply  map[string]bool // collection -> create it, but answer 504
+	writes     []string        // "POST coll" / "DELETE id", in order
 }
 
 func newDDIFake() *ddiFake {
 	return &ddiFake{objs: map[string]map[string]any{}, coll: map[string]string{}, failPost: map[string]int{},
-		failDelete: map[string]int{}, users: map[string]string{"Token A": "jsmith@example.com", "Token B": "mjones@example.com"}}
+		failDelete: map[string]int{}, loseReply: map[string]bool{}, users: map[string]string{"Token A": "jsmith@example.com", "Token B": "mjones@example.com"}}
 }
 
 func (f *ddiFake) add(coll string, obj map[string]any) string {
@@ -173,6 +175,10 @@ func (f *ddiFake) handler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		f.addLocked(p, b)
+		if f.loseReply[p] {
+			w.WriteHeader(504)
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{"result": b})
 	case r.Method == "DELETE" && len(segs) == 3:
 		f.writes = append(f.writes, "DELETE "+p)
@@ -242,10 +248,17 @@ func demoDataRuns(t *testing.T, d *Deps) []runs.Run {
 	return out
 }
 
+// setupLive previews Set up, then runs it with the preview's confirm code.
+func setupLive(t *testing.T, d *Deps) (int, map[string]any) {
+	t.Helper()
+	_, prev := ddCall(t, d, "POST", "/api/demo-data", `{"dry":true}`)
+	return ddCall(t, d, "POST", "/api/demo-data", `{"dry":false,"confirm":"`+anyStr(prev["confirm"])+`"}`)
+}
+
 // setUp makes the signed-in person's demo data and fails the test if it did not.
 func setUp(t *testing.T, d *Deps) map[string]any {
 	t.Helper()
-	code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
+	code, body := setupLive(t, d)
 	if code != 200 || body["ok"] != true || body["ready"] != true {
 		t.Fatalf("set up = %d %v", code, body)
 	}
@@ -567,7 +580,7 @@ func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
 		t.Run("fails at "+failing, func(t *testing.T) {
 			d, f := demoDataDeps(t)
 			f.failPost[failing] = 500
-			code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
+			code, body := setupLive(t, d)
 			if code == 200 || body["ok"] != false {
 				t.Fatalf("failed setup = %d %v", code, body)
 			}
@@ -599,7 +612,7 @@ func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
 		t.Run("removed after a stop at "+failing, func(t *testing.T) {
 			d, f := demoDataDeps(t)
 			f.failPost[failing] = 500
-			ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
+			setupLive(t, d)
 			code, body, _ := removeAll(t, d)
 			if code != 200 || body["ok"] != true {
 				t.Fatalf("remove = %d %v", code, body)
@@ -750,5 +763,82 @@ func TestDemoData_FailedOrMissingDeletesStayRetryable(t *testing.T) {
 	dm, _ := d.demoBuilderFor(r)
 	if dm.SpaceName != "bloxsmith-demo-jsmith" || dm.SpaceName != demo.PersonFor("jsmith@example.com").Name {
 		t.Fatalf("Demo server space = %q, want bloxsmith-demo-jsmith", dm.SpaceName)
+	}
+}
+
+// Review 4: Set up without the preview's code is refused, so a preview on one
+// account cannot be followed by a build on another.
+func TestDemoData_SetupNeedsThePreviewsCode(t *testing.T) {
+	d, f := demoDataDeps(t)
+	code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
+	if code != 409 || body["ok"] != false || len(f.writeLog()) != 0 {
+		t.Fatalf("set up with no confirm code = %d %v, writes %v", code, body, f.writeLog())
+	}
+}
+
+// Review 5: Infoblox made the network but its answer was lost, so its ID was
+// never recorded. Remove still finds it by name and owner tag and deletes it.
+func TestDemoData_RemoveFindsAnUnrecordedLeftover(t *testing.T) {
+	d, f := demoDataDeps(t)
+	f.loseReply["ipam/subnet"] = true
+	if code, _ := setupLive(t, d); code == 200 {
+		t.Fatal("a lost answer was reported as success")
+	}
+	if n := f.count("ipam/subnet"); n != 1 {
+		t.Fatalf("%d networks made, want 1", n)
+	}
+	code, body, prev := removeAll(t, d)
+	if code != 200 || body["ok"] != true {
+		t.Fatalf("remove = %d %v", code, body)
+	}
+	for _, c := range []string{"ipam/ip_space", "dns/view", "dns/auth_zone", "ipam/subnet"} {
+		if n := f.count(c); n != 0 {
+			t.Fatalf("%d of %s left after Remove reported success (preview %v)", n, c, prev["would_remove"])
+		}
+	}
+}
+
+// A run record that cannot be saved stops Set up before anything is made,
+// and stops Remove before anything is deleted, with a plain reason.
+func TestDemoData_RecordSaveFailureChangesNothing(t *testing.T) {
+	readOnly := func(t *testing.T, d *Deps) {
+		if err := os.Chmod(d.StateDir, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(d.StateDir, 0o700) })
+	}
+	d, f := demoDataDeps(t)
+	readOnly(t, d)
+	code, body := setupLive(t, d)
+	if code == 200 || !strings.Contains(anyStr(body["error"]), "record") || len(f.writeLog()) != 0 {
+		t.Fatalf("set up with an unsaveable record = %d %v, writes %v", code, body, f.writeLog())
+	}
+
+	d2, f2 := demoDataDeps(t)
+	setUp(t, d2)
+	readOnly(t, d2)
+	before := len(f2.writeLog())
+	code, body, _ = removeAll(t, d2)
+	if code == 200 || !strings.Contains(anyStr(body["error"]), "record") || len(f2.writeLog()) != before {
+		t.Fatalf("remove with an unsaveable record = %d %v, writes %v", code, body, f2.writeLog()[before:])
+	}
+}
+
+// While a Demo server build or teardown is running, Set up and Remove are
+// refused: the build may be making or using the same IP space.
+func TestDemoData_RefusedWhileADemoServerRuns(t *testing.T) {
+	for _, status := range []string{"building", "removing"} {
+		d, f := demoDataDeps(t)
+		setUp(t, d)
+		if err := d.demoStore().Save(&demo.Run{Change: demoChange, Status: status, Tenant: "env/-"}); err != nil {
+			t.Fatal(err)
+		}
+		before := len(f.writeLog())
+		code, body := setupLive(t, d)
+		rcode, rbody, _ := removeAll(t, d)
+		if code != 409 || rcode != 409 || !strings.Contains(anyStr(body["error"]), "demo server") ||
+			!strings.Contains(anyStr(rbody["error"]), "demo server") || len(f.writeLog()) != before {
+			t.Fatalf("%s: set up %d %v, remove %d %v, writes %v", status, code, body, rcode, rbody, f.writeLog()[before:])
+		}
 	}
 }
