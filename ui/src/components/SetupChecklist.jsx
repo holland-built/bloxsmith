@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import AiProviderForm from './AiProviderForm.jsx'
 import DemoSettingsForm from './DemoSettingsForm.jsx'
+import PurposeChoice from './PurposeChoice.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 
 // "Finish setting up": the optional setup after the first Infoblox key. It
@@ -75,6 +76,10 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
         </p>
 
         <ul>
+          {/* Asked first, and always open: it decides whether demo data and examples appear. */}
+          <li className="py-3 border-t border-line-2" data-setup-item="purpose">
+            <PurposeChoice idPrefix="setup" />
+          </li>
           <Item id="ai" title="AI answers" why="Ask questions about your network in plain words on the Ask AI page."
             checking={!vault.data} done={!!vault.data?.llm?.hasKey} doneText="An AI provider is saved" open={open === 'ai'} onToggle={() => toggle('ai')}>
             {/* Wait for the status: in a container the Ollama button points elsewhere. */}
