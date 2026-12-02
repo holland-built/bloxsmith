@@ -46,7 +46,7 @@
     - text: To preview, press Get both lists, name the new list and pick a policy.
   - region "Preview":
     - heading "Preview" [level=2]
-    - paragraph: Pick the sites, the list and the policy, then press Preview. Nothing changes in Infoblox until you press Add to policy.
+    - paragraph: Pick the sites, the list and the policy, then press Preview. Nothing changes in Infoblox until you press the button that appears after Preview.
   - region "Daily proposals":
     - heading "Daily proposals" [level=2]
     - paragraph: Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.
