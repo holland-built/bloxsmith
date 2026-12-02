@@ -31,6 +31,8 @@ test('Ask becomes Stop, and Stop ends the request and returns the question', asy
   await expect(stopBtn(page)).toBeEnabled();
   await expect(askBtn(page)).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Looking this up in your Infoblox account' })).toBeVisible();
+  // As the mockup shows: the question stays in the box beside Stop.
+  await expect(box(page)).toHaveValue('Which hosts are offline?');
   await stopBtn(page).click();
   await expect.poll(() => ended).toEqual(['net::ERR_ABORTED']);
   await expect(box(page)).toHaveValue('Which hosts are offline?');
@@ -168,6 +170,21 @@ test('a double-click on Ask does not stop the question it sent', async ({ page }
   await expect.poll(() => asked.length).toBe(1);
   await page.waitForTimeout(200);
   await expect(stopBtn(page)).toBeVisible();
+});
+
+test('typing while an answer is on its way replaces the waiting question, and the answer leaves it', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route('**/api/query', async (r) => { await gate; return r.fulfill({ json: { answer: 'ok' } }); });
+  await page.goto('/#ai');
+  await ask(page, 'first question');
+  await expect(stopBtn(page)).toBeVisible();
+  await expect(box(page)).toHaveValue('first question');
+  await page.keyboard.type('next question');
+  await expect(box(page)).toHaveValue('next question');
+  release();
+  await expect(page.getByRole('log')).toContainText('ok');
+  await expect(box(page)).toHaveValue('next question');
 });
 
 test('after an answer the cursor goes from Stop back to the box', async ({ page }) => {

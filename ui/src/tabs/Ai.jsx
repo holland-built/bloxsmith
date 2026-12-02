@@ -396,6 +396,8 @@ function ChatCard({ panelId }) {
     // One question at a time. One that arrives mid-answer waits in the box.
     if (running.current) { if (qArg != null) setInput(q); return }
     const run = start(q)
+    // Selected at once, so typing the next question replaces this one.
+    if (document.activeElement === inRef.current) inRef.current.select()
     // The account this question was written for.
     const from = lastAccount.current
     // The account is read last, so nothing is waited on between it and sending.
@@ -425,14 +427,16 @@ function ChatCard({ panelId }) {
     run.account = account
     const context = chatContext(chatRef.current.items)
     append(account, { role: 'user', text: q })
-    setInput('')
+    // The question stays in the box while it is answered, selected, so typing
+    // the next one replaces it.
+    setInput(q)
     // A pressed suggestion leaves the page with the empty view; put the cursor
     // in the box. Only when nothing else has it: the question waits on a check
     // first, and someone who has moved on to another box meanwhile keeps their
     // cursor (and what they type) there.
     requestAnimationFrame(() => {
       const a = document.activeElement
-      if (!a || a === document.body || a === inRef.current) inRef.current?.focus()
+      if (!a || a === document.body || a === inRef.current) { inRef.current?.focus(); if (inputNow.current.trim() === q) inRef.current?.select() }
     })
     tokenFetch('/api/query', {
       method: 'POST',
@@ -498,7 +502,11 @@ function ChatCard({ panelId }) {
         if (ctl.signal.aborted) return
         append(account, { role: 'assistant', error: 'Query failed — server unreachable', question: q })
       })
-      .finally(() => finish(run))
+      .finally(() => {
+        // Answered: the box empties, unless the next question is being typed.
+        if (running.current === run && inputNow.current.trim() === q) setInput('')
+        finish(run)
+      })
   }
 
   // The question goes back to the box and out of the chat, as if not asked yet.
@@ -515,7 +523,7 @@ function ChatCard({ panelId }) {
     const here = chatRef.current.account === account
     // Something else was typed meanwhile. It keeps the box, and the stopped
     // question stays in the chat with a way to ask it again.
-    if (here && inputNow.current.trim()) { append(account, { role: 'assistant', error: 'Stopped.', question: q }); return }
+    if (here && inputNow.current.trim() && inputNow.current.trim() !== q) { append(account, { role: 'assistant', error: 'Stopped.', question: q }); return }
     const items = here ? chatRef.current.items : readChat(account)
     const last = items[items.length - 1]
     if (last?.role === 'user' && last.text === q) {
