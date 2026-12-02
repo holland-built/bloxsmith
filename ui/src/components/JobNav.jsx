@@ -53,8 +53,10 @@ function readFull() {
 }
 
 // THE SIDE BAR (owner, 2026-11-23: "this constantly popping is terrible"). It
-// never moves on hover or focus. Narrow, it shows each icon with its word: a job
-// goes to its page, and a group opens one small panel beside the bar. The caret
+// never widens on hover or focus. Narrow, it shows each icon with its word: a job
+// goes to its page. Hovering, tapping or tabbing to a group shows one small list
+// of that group's pages beside the bar, and clicking the group opens its first
+// page (owner, 2026-12-02: "one click"). The caret
 // opens the full menu, which moves the page over and stays open across a refresh.
 // In the full menu the groups fold in place, the open groups are remembered, and
 // the group holding the current page opens. On a phone the header's All pages
@@ -88,10 +90,28 @@ export function JobRail({ tab, groups, tabs, logo }) {
     }
   }, [open])
   const iconOf = (id) => railRef.current?.querySelector(`[data-nav-group="${id}"] > button`)
+  // Hands focus back to the icon without that focus opening its list again.
+  const quiet = useRef(false)
+  const refocus = (id) => {
+    quiet.current = true
+    iconOf(id)?.focus()
+    quiet.current = false
+  }
   const closePanel = () => {
-    iconOf(panel)?.focus()
+    refocus(panel)
     setPanel(null)
   }
+  // Hover waits a moment before opening or closing, so running the pointer down
+  // the bar does not flash every list, and crossing the gap into a list does
+  // not shut it.
+  const hoverTimer = useRef(0)
+  const later = (fn, ms) => {
+    clearTimeout(hoverTimer.current)
+    hoverTimer.current = setTimeout(fn, ms)
+  }
+  useEffect(() => () => clearTimeout(hoverTimer.current), [])
+  // How the last press began, so a tap can show the list instead of moving.
+  const pressedBy = useRef('mouse')
   // The panel is fixed to the screen so the bar's scrolling cannot clip it. It
   // lines up with its icon and stays on screen.
   useLayoutEffect(() => {
@@ -101,7 +121,8 @@ export function JobRail({ tab, groups, tabs, logo }) {
     }
     const onKey = (e) => {
       if (e.key !== 'Escape') return
-      iconOf(panel)?.focus()
+      clearTimeout(hoverTimer.current)
+      refocus(panel)
       setPanel(null)
     }
     const place = () => {
@@ -125,11 +146,16 @@ export function JobRail({ tab, groups, tabs, logo }) {
       // Storage off or full: the choice just lasts until the next refresh.
     }
   }
-  const toggle = (id) => {
+  // Narrow bar (owner, 2026-12-02): hovering, tapping or reaching a group icon
+  // by keyboard shows its pages beside it; clicking the icon opens its first page.
+  const toggle = (g) => {
     if (!full) {
-      setPanel(panel === id ? null : id)
+      clearTimeout(hoverTimer.current)
+      if (pressedBy.current === 'touch' && panel !== g.id) setPanel(g.id)
+      else window.location.hash = g.tabIds[0]
       return
     }
+    const id = g.id
     const n = new Set(open)
     if (n.has(id)) n.delete(id)
     else n.add(id)
@@ -167,6 +193,15 @@ export function JobRail({ tab, groups, tabs, logo }) {
                 onBlur={(e) => {
                   if (panel === g.id && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setPanel(null)
                 }}
+                onPointerEnter={(e) => {
+                  if (full || e.pointerType !== 'mouse') return
+                  if (panel === g.id) clearTimeout(hoverTimer.current)
+                  else later(() => setPanel(g.id), 150)
+                }}
+                onPointerLeave={(e) => {
+                  if (full || e.pointerType !== 'mouse') return
+                  later(() => setPanel((p) => (p === g.id ? null : p)), 200)
+                }}
               >
                 <button
                   type="button"
@@ -175,7 +210,17 @@ export function JobRail({ tab, groups, tabs, logo }) {
                   aria-current={holdsPage && !(full && isOpen) ? 'true' : undefined}
                   aria-expanded={isOpen}
                   aria-controls={isOpen ? `nav-${g.id}` : undefined}
-                  onClick={() => toggle(g.id)}
+                  onPointerDown={(e) => {
+                    pressedBy.current = e.pointerType
+                  }}
+                  onKeyDown={() => {
+                    pressedBy.current = 'keyboard'
+                  }}
+                  onFocus={(e) => {
+                    // Keyboard focus only: a click or tap focuses the icon too.
+                    if (!full && !quiet.current && e.currentTarget.matches(':focus-visible')) setPanel(g.id)
+                  }}
+                  onClick={() => toggle(g)}
                 >
                   <NavIcon name={g.id} />
                   {/* "Ask pages", not "Ask": the AI page's send button is already

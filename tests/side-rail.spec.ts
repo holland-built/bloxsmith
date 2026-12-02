@@ -236,7 +236,7 @@ test('keyboard: every control is reachable, named and ringed, and groups report 
   await page.goto('/#overview');
   await page.locator('.frame-skip').focus();
   const seen: string[] = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
     const f = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
