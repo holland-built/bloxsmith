@@ -267,6 +267,23 @@ func wantsDry(b map[string]any) bool {
 
 const demoBusy = "Your demo data is being set up or removed right now. Try again in a moment."
 
+// demoServerBusy says why demo data must wait, or "": a Demo server build or
+// teardown on this machine may be making or using the same IP space. A
+// record that cannot be read counts as busy.
+func (d *Deps) demoServerBusy() string {
+	if strings.TrimSpace(d.StateDir) == "" {
+		return "" // no state folder: no demo server can run here
+	}
+	live, err := d.demoStore().Live()
+	if err != nil {
+		return "Bloxsmith could not read its demo server records, so it cannot tell whether a demo server is using your IP space."
+	}
+	if demoRunActive(live) {
+		return "A demo server is being built or removed right now, and it may use the same IP space. Try again when it has finished."
+	}
+	return ""
+}
+
 // demoDataSetup is POST /api/demo-data. The preview lists what is missing and
 // returns a confirm code bound to the account and the person; a live run that
 // sends that code is refused if either has changed since. Live, it makes
@@ -286,6 +303,10 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 			return
 		}
 		defer d.demoDataMu.Unlock()
+		if why := d.demoServerBusy(); why != "" {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": why + " Nothing was made."})
+			return
+		}
 	}
 	f, err := demoLookup(c, p)
 	if err != nil {
@@ -314,8 +335,10 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		d.json(w, r, 200, out)
 		return
 	}
-	if cc := anyStr(b["confirm"]); cc != "" && cc != confirm {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": "The Infoblox account changed since the preview, so nothing was made. Preview again."})
+	// The code is required: without it a preview on one account could be
+	// followed by a build on another.
+	if anyStr(b["confirm"]) != confirm {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "There was no preview, or the Infoblox account changed since it, so nothing was made. Preview again."})
 		return
 	}
 	l := d.ledger()
@@ -369,7 +392,13 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 			adopt = append(adopt, demoObject(x.kind, x.obj, p))
 		}
 	}
-	if len(adopt) > 0 {
+	// The run is saved before anything is made, so a record that cannot be
+	// written stops Set up while nothing has been sent.
+	missing := false
+	for _, x := range f.parts() {
+		missing = missing || x.obj == nil
+	}
+	if len(adopt) > 0 || missing {
 		if err := record(adopt...); err != nil {
 			d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith could not save its record, so nothing was made: " + err.Error()})
 			return
@@ -628,7 +657,7 @@ func planKey(rows []demoRow) string {
 // nothing.
 func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	defer d.recoverEdit(w, r, "/api/demo-data/remove")
-	tenant, p, _, ok := d.demoPrelude(w, r, "removed")
+	tenant, p, c, ok := d.demoPrelude(w, r, "removed")
 	if !ok {
 		return
 	}
@@ -639,6 +668,10 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			return
 		}
 		defer d.demoDataMu.Unlock()
+		if why := d.demoServerBusy(); why != "" {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": why + " Nothing was deleted."})
+			return
+		}
 	}
 	run, _ := d.demoRun(tenant, p.Name)
 	if run != nil && run.Status == runs.Removed {
@@ -648,8 +681,39 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 		d.json(w, r, 409, map[string]any{"ok": false, "error": demoBusy})
 		return
 	}
+	// Parts made for this person whose IDs were never recorded (Infoblox made
+	// one but its answer was lost) are found by name and owner tag, so Remove
+	// never reports success while leaving them behind.
+	f, err := demoLookup(c, p)
+	if err != nil {
+		d.json(w, r, 502, map[string]any{"ok": false, "error": "Bloxsmith could not read your demo data from Infoblox, so nothing was removed: " + err.Error()})
+		return
+	}
+	held := map[string]bool{}
+	if run != nil {
+		for _, o := range run.Objects {
+			if o.State == runs.Created || o.State == runs.Error {
+				held[o.ID] = true
+			}
+		}
+	}
+	var adopt []runs.Object
+	for _, x := range f.parts() {
+		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] {
+			adopt = append(adopt, demoObject(x.kind, x.obj, p))
+		}
+	}
+	planRun := run
+	if len(adopt) > 0 {
+		pr := runs.Run{}
+		if run != nil {
+			pr = *run
+		}
+		pr.Objects = append(append([]runs.Object(nil), pr.Objects...), adopt...)
+		planRun = &pr
+	}
 	cli := d.editFor(r)
-	plan, err := demoRemovePlan(cli, run)
+	plan, err := demoRemovePlan(cli, planRun)
 	if err != nil {
 		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -671,19 +735,41 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 		d.json(w, r, 409, map[string]any{"ok": false, "error": "This changed since the preview, or there was no preview. Nothing was deleted. Preview again."})
 		return
 	}
-	if run == nil {
+	if planRun == nil {
 		d.json(w, r, 200, map[string]any{"ok": true, "who": p.Who, "name": p.Name, "removed": []any{}})
 		return
 	}
 	l := d.ledger()
-	if err := l.Change(run.ID, func(x *runs.Run) error {
-		if x.Status == runs.Building || x.Status == runs.Removing {
-			return fmt.Errorf("in progress")
-		}
-		x.Status = runs.Removing
-		return nil
-	}); err != nil {
+	if l == nil {
+		d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith has nowhere to record this removal, so nothing was deleted."})
+		return
+	}
+	// The run, with any adopted parts, is marked removing before anything is
+	// deleted. A record that cannot be saved stops here.
+	busy := false
+	var saveErr error
+	if run == nil {
+		nr := runs.Run{ID: runs.NewID(time.Now()), Job: demoDataJob, Source: demoDataJob, Title: "Demo data for " + p.Who,
+			Owner: p.Name, Tenant: tenant, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Removing, Objects: adopt}
+		saveErr = l.Add(nr)
+		run = &nr
+	} else {
+		saveErr = l.Change(run.ID, func(x *runs.Run) error {
+			if x.Status == runs.Building || x.Status == runs.Removing {
+				busy = true
+				return fmt.Errorf("in progress")
+			}
+			x.Objects = append(x.Objects, adopt...)
+			x.Status = runs.Removing
+			return nil
+		})
+	}
+	if busy {
 		d.json(w, r, 409, map[string]any{"ok": false, "error": demoBusy})
+		return
+	}
+	if saveErr != nil {
+		d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith could not save its record of this removal, so nothing was deleted: " + saveErr.Error()})
 		return
 	}
 
@@ -736,7 +822,7 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			done[o.ID] = o
 		}
 	}
-	saveErr := l.Change(run.ID, func(x *runs.Run) error {
+	saveErr = l.Change(run.ID, func(x *runs.Run) error {
 		for i := range x.Objects {
 			if o, ok := done[x.Objects[i].ID]; ok {
 				x.Objects[i] = o
