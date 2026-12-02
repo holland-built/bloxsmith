@@ -75,11 +75,11 @@ test('answers holding $(...), backticks, quotes or the delimiter cannot leave th
 function fakeBin(dir, name, extra = '') {
   const p = join(dir, name)
   writeFileSync(p, `#!/bin/sh\necho "${name} $*" >> "$LOG"\n` +
-    `env | grep -E '^(INFOBLOX_PORTAL|BLOXONE)_' | sort >> "$LOG.env"\n${extra}exit 0\n`)
+    `env | grep -E '^(INFOBLOX_PORTAL|BLOXONE|TF_CLI_ARGS)' | sort >> "$LOG.env"\n${extra}exit 0\n`)
   chmodSync(p, 0o755)
 }
 
-function run(tool, code, stdin) {
+function run(tool, code, stdin, extraEnv = {}) {
   const root = mkdtempSync(join(tmpdir(), 'bloxsmith-run-'))
   const bin = join(root, 'bin')
   const work = join(root, 'work')
@@ -93,7 +93,7 @@ function run(tool, code, stdin) {
   const script = join(root, 'script.sh')
   const { text } = runScriptFor(tool, 'ip', code, 'https://csp.eu.infoblox.com')
   writeFileSync(script, text)
-  const env = { PATH: `${bin}:/usr/bin:/bin`, LOG: log, HOME: root }
+  const env = { PATH: `${bin}:/usr/bin:/bin`, LOG: log, HOME: root, ...extraEnv }
   const out = execFileSync('/bin/sh', [script], { cwd: work, env, input: stdin, encoding: 'utf8' })
   const folders = readdirSync(work)
   return { out, work, folders, calls: readFileSync(log, 'utf8'), envs: readFileSync(log + '.env', 'utf8') }
@@ -146,4 +146,16 @@ test('run for real, $(...) and backticks in an answer are written as text, never
   const r = run('terraform', code, KEY + '\n')
   assert.equal(readFileSync(join(r.work, r.folders[0], 'main.tf'), 'utf8'), code)
   assert.throws(() => statSync(marker), /ENOENT/)
+})
+
+test('an inherited TF_CLI_ARGS -auto-approve cannot skip the yes prompt', () => {
+  const r = run('terraform', tf, KEY + '\n', { TF_CLI_ARGS: '-auto-approve', TF_CLI_ARGS_apply: '-auto-approve' })
+  assert.deepEqual(r.calls.trim().split('\n'), ['terraform init', 'terraform plan', 'terraform apply'])
+  assert.doesNotMatch(r.envs, /TF_CLI_ARGS|auto-approve/)
+})
+
+test('runScriptFor says when it fell back to csp.infoblox.com', () => {
+  assert.equal(runScriptFor('terraform', 'ip', tf, 'https://csp.eu.infoblox.com').fallback, false)
+  assert.equal(runScriptFor('terraform', 'ip', tf, undefined).fallback, true)
+  assert.equal(runScriptFor('terraform', 'ip', tf, 'javascript:x').fallback, true)
 })

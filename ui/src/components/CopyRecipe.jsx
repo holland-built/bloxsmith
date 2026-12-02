@@ -10,7 +10,10 @@ import { SHARE_PICKER, useApi } from '../lib/api.js'
 export default function CopyRecipe({ job, input }) {
   // The Infoblox Portal this Bloxsmith talks to (INFOBLOX_URL), for the
   // downloaded script. The server sends it with the chart options.
-  const portal = useApi('/api/chart/options', SHARE_PICKER).data?.portal
+  // Download waits until that read has settled, so a tenant on another region
+  // never gets a script pointed at the US portal.
+  const options = useApi('/api/chart/options', SHARE_PICKER)
+  const portal = options.loading ? null : { url: options.data?.portal }
   return (
     <>
       <CopyBox text={playbookFor(job, input)} kind="ansible" tool="Ansible" label="Copy as Ansible playbook" file="a .yml file" what="playbook"
@@ -35,8 +38,8 @@ function CopyTerraform({ job, input, portal }) {
 
 // One file, run-terraform.sh or run-ansible.sh, that writes the code into a
 // new folder and runs it (lib/runScript.js).
-function download(kind, job, text, portal) {
-  const { filename, text: script } = runScriptFor(kind, job, text, portal)
+function download(kind, job, text, portalUrl) {
+  const { filename, text: script, fallback } = runScriptFor(kind, job, text, portalUrl)
   const url = URL.createObjectURL(new Blob([script], { type: 'text/x-sh' }))
   const a = document.createElement('a')
   a.href = url
@@ -45,7 +48,10 @@ function download(kind, job, text, portal) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-  return filename
+  const done = `Downloaded ${filename}. In Terminal, go to its folder and type: sh ${filename}`
+  return fallback
+    ? `${done} Couldn't read your portal address, so the script uses https://csp.infoblox.com. Set INFOBLOX_PORTAL_URL first if yours is different.`
+    : done
 }
 
 function CopyBox({ text, kind, tool, label, file, what, job, portal }) {
@@ -68,10 +74,8 @@ function CopyBox({ text, kind, tool, label, file, what, job, portal }) {
             style={{ color: COLORS.link }}>
             {label}
           </button>
-          <button type="button" onClick={() => {
-            const name = download(kind, job, text, portal)
-            setCopied(`Downloaded ${name}. In Terminal, go to its folder and type: sh ${name}`)
-          }} className="text-note font-medium underline underline-offset-2"
+          <button type="button" disabled={!portal} onClick={() => setCopied(download(kind, job, text, portal.url))}
+            className="text-note font-medium underline underline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ color: COLORS.link }}>
             Download ready to run
           </button>

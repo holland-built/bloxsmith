@@ -81,3 +81,50 @@ test('after Preview, both copies can be downloaded as a ready-to-run script', as
     await expect(box.getByRole('status')).toHaveText(`Downloaded ${file}. In Terminal, go to its folder and type: sh ${file}`);
   }
 });
+
+async function previewIp(page: import('@playwright/test').Page) {
+  await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
+  await page.goto('/#automate');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
+  await job.getByPlaceholder('host-01').fill('printer-02');
+  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByText('Run this from Terraform instead').click();
+  return job.locator('[data-terraform]');
+}
+
+async function downloadText(page: import('@playwright/test').Page, button: import('@playwright/test').Locator) {
+  const [dl] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  return Buffer.concat(await (await dl.createReadStream()).toArray()).toString('utf8');
+}
+
+// The portal read must settle before a script is made, or an EU tenant could
+// get a script pointed at the US portal.
+test('Download waits for the portal address, then uses it', async ({ page }) => {
+  let answer: () => void = () => {};
+  const held = new Promise<void>((r) => { answer = r; });
+  await page.route('**/api/chart/options', async (route) => { await held; await json(route, { portal: 'https://csp.eu.infoblox.com' }); });
+  const box = await previewIp(page);
+  const button = box.getByRole('button', { name: 'Download ready to run' });
+  await expect(button).toBeDisabled();
+  await page.waitForTimeout(300);
+  await expect(button).toBeDisabled();
+  answer();
+  await expect(button).toBeEnabled();
+  const text = await downloadText(page, button);
+  expect(text).toContain("INFOBLOX_PORTAL_URL='https://csp.eu.infoblox.com'");
+  await expect(box.getByRole('status')).toHaveText('Downloaded run-terraform.sh. In Terminal, go to its folder and type: sh run-terraform.sh');
+});
+
+test('When the portal address cannot be read, Download uses csp.infoblox.com and says so', async ({ page }) => {
+  await page.route('**/api/chart/options', (route) => json(route, { error: 'down' }, 500));
+  const box = await previewIp(page);
+  const button = box.getByRole('button', { name: 'Download ready to run' });
+  await expect(button).toBeEnabled({ timeout: 15000 });
+  const text = await downloadText(page, button);
+  expect(text).toContain("INFOBLOX_PORTAL_URL='https://csp.infoblox.com'");
+  await expect(box.getByRole('status')).toHaveText(
+    "Downloaded run-terraform.sh. In Terminal, go to its folder and type: sh run-terraform.sh " +
+    "Couldn't read your portal address, so the script uses https://csp.infoblox.com. Set INFOBLOX_PORTAL_URL first if yours is different.");
+});

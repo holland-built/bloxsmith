@@ -8,9 +8,9 @@
 // key comes from INFOBLOX_PORTAL_KEY in the person's shell or a hidden prompt,
 // and lives only in the environment of the tools the script starts.
 //
-// Terraform's bloxone provider reads BLOXONE_API_KEY and BLOXONE_CSP_URL (the
-// same two the demo server build sets, go/internal/demo/build.go); the Ansible
-// collection reads INFOBLOX_PORTAL_KEY and INFOBLOX_PORTAL_URL.
+// Both tools read INFOBLOX_PORTAL_KEY and INFOBLOX_PORTAL_URL. The Terraform
+// script also sets BLOXONE_API_KEY and BLOXONE_CSP_URL, the bloxone
+// provider's older names, which it still reads as a fallback.
 
 const FALLBACK_PORTAL = 'https://csp.infoblox.com'
 
@@ -42,6 +42,8 @@ const TOOLS = {
       'fi',
     ],
     run: [
+      '# Terraform options left set in your shell could skip the yes question.',
+      'unset TF_CLI_ARGS TF_CLI_ARGS_apply',
       'export BLOXONE_API_KEY="$INFOBLOX_PORTAL_KEY"',
       'export BLOXONE_CSP_URL="$INFOBLOX_PORTAL_URL"',
       '"$TF" init',
@@ -86,8 +88,10 @@ const TOOLS = {
   },
 }
 
-// runScriptFor returns { filename, text } for tool 'terraform' or 'ansible'.
-// code is the exact text the Copy button copies; job names the folder.
+// runScriptFor returns { filename, text, fallback } for tool 'terraform' or
+// 'ansible'. code is the exact text the Copy button copies; job names the
+// folder; fallback is true when portal was unusable and csp.infoblox.com was
+// put in instead.
 export function runScriptFor(tool, job, code, portal) {
   const t = TOOLS[tool]
   const url = portalOrDefault(portal)
@@ -142,5 +146,5 @@ export function runScriptFor(tool, job, code, portal) {
     ...t.run,
     '',
   ].join('\n')
-  return { filename: t.filename, text }
+  return { filename: t.filename, text, fallback: url !== portal }
 }
