@@ -1601,7 +1601,8 @@ test('the first tenant seen is not a change', async (t) => {
 test('an older 503 locked answer after Refresh now does not say the vault is locked', async (t) => {
   const calls = heldFetch(t)
   const events = []
-  globalThis.window = { dispatchEvent: (e) => events.push(e.type) }
+  // Only the vault event matters here; Refresh now also fires bx:refreshed.
+  globalThis.window = { dispatchEvent: (e) => e.type === 'bx:vault-locked' && events.push(e.type) }
   const hook = mountHook(() => useApi('/api/feed', { poll: 30_000 }))
   await settle()
   const old = calls[0]
@@ -1625,7 +1626,7 @@ test('an older 503 locked answer after Refresh now does not say the vault is loc
 test('a locked answer from the newest request still says the vault is locked', async (t) => {
   const calls = heldFetch(t)
   const events = []
-  globalThis.window = { dispatchEvent: (e) => events.push(e.type) }
+  globalThis.window = { dispatchEvent: (e) => e.type === 'bx:vault-locked' && events.push(e.type) }
   const hook = mountHook(() => useApi('/api/feed', { poll: 30_000 }))
   await settle()
   calls[0].answer({ v: 1 })
@@ -1763,4 +1764,18 @@ test('a server message keeps its sentence but never a wrapped local path', () =>
     'Could not read the list of changes',
   )
   assert.equal(serverReason({ upstream: 'Access denied' }), 'Infoblox said: Access denied')
+})
+
+test('Refresh now tells self-reading pages to reload once the cache is cleared; a tenant change does not', async (t) => {
+  const realFetch = globalThis.fetch
+  const realWindow = globalThis.window
+  const order = []
+  globalThis.fetch = async (url) => { order.push(String(url)); return new Response('{}') }
+  globalThis.window = { dispatchEvent: (e) => e.type === 'bx:refreshed' && order.push(e.type) }
+  t.after(() => { globalThis.fetch = realFetch; globalThis.window = realWindow })
+  await refreshFeeds()
+  assert.deepEqual(order, ['/api/cache-bust', 'bx:refreshed'])
+  order.length = 0
+  await refreshFeeds({ bust: false })
+  assert.deepEqual(order, [])
 })

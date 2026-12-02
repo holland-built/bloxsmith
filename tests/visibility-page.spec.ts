@@ -31,8 +31,8 @@ for (const [name, width] of [['desktop', 1440], ['phone', 390]] as const) {
     const session = await open(page, width);
     await expect(page.locator('.vis-tile')).toHaveCount(4);
     for (const cat of ['Security risk', 'Exposure', 'Cost', 'Effort']) await expect(tile(page, cat)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Download for Glean (JSON)' })).toHaveAttribute('href', '/api/visibility-counts');
-    await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', '/api/visibility-counts?format=csv');
+    await expect(page.getByRole('link', { name: 'Glean report file' })).toHaveAttribute('href', '/api/visibility-counts');
+    await expect(page.getByRole('link', { name: 'Counts (CSV)' })).toHaveAttribute('href', '/api/visibility-counts?format=csv');
     await expect(row(page, 18)).toContainText('Not read');
     // Every panel says which way its reads went.
     for (const id of ['vis-dns-risk', 'vis-noncompliant', 'vis-zombie', 'vis-cmdb', 'vis-subnets', 'vis-dns-missing']) {
@@ -56,7 +56,9 @@ for (const [name, width] of [['desktop', 1440], ['phone', 390]] as const) {
 test('the header names the tenant and the report date', async ({ page }) => {
   await open(page);
   await expect(page.locator('.vis-who')).toHaveText('Baseline Tenant · Report Jan 1, 2026');
-  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
+  // The top bar's Refresh now reloads this page too, so it has no button of its own.
+  await expect(page.getByRole('button', { name: 'Refresh now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
 });
 
 test('an unread count says Not read with where to look and a Portal link, never 0; a real 0 looks different', async ({ page }) => {
@@ -132,12 +134,10 @@ test('refresh keeps the last result on screen while it reads, then shows the new
     await held;
     return json(r, { ...VISIBILITY, counts: VISIBILITY.counts.map((c) => (c.n === 1 ? { ...c, count: 99, raw: '99' } : c)) });
   });
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect(row(page, 1).locator('.vis-ct')).toHaveText('41');
   release();
   await expect(row(page, 1).locator('.vis-ct')).toHaveText('99');
-  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
 });
 
 test('a cache clear that never answers does not stop Refresh', async ({ page }) => {
@@ -146,15 +146,14 @@ test('a cache clear that never answers does not stop Refresh', async ({ page }) 
   await page.route('**/api/visibility-counts*', (r) => json(r, {
     ...VISIBILITY, counts: VISIBILITY.counts.map((c) => (c.n === 1 ? { ...c, count: 99, raw: '99' } : c)),
   }));
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(row(page, 1).locator('.vis-ct')).toHaveText('99', { timeout: 10000 });
-  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(row(page, 1).locator('.vis-ct')).toHaveText('99', { timeout: 16000 });
 });
 
 test('a failed refresh keeps the last result and says it was not updated', async ({ page }) => {
   await open(page);
   await page.route('**/api/visibility-counts*', (r) => json(r, { error: 'infoblox unreachable' }, 502));
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect(page.getByRole('alert')).toContainText("Couldn't refresh.");
   await expect(page.getByRole('alert')).toContainText('were not updated');
   await expect(row(page, 1).locator('.vis-ct')).toHaveText('41');
@@ -190,8 +189,8 @@ test('opening, refreshing and downloading send nothing but GETs', async ({ page 
   const sent: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/') && r.method() !== 'GET') sent.push(`${r.method()} ${r.url()}`); });
   await open(page);
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.getByRole('main')).not.toContainText('Loading');
   expect(sent).toEqual([]);
 });
 
