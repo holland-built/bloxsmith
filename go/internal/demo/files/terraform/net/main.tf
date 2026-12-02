@@ -3,7 +3,9 @@
 variable "subnet"  { type = string }  # e.g. 10.99.0.0
 variable "cidr"    { type = number }  # e.g. 24
 variable "gateway" { type = string }  # e.g. 10.99.0.1, on the Proxmox demo bridge
-variable "space_name" { type = string }  # bloxsmith-demo-<login>, one per person
+# bloxsmith-demo-<login> for a new space. A space this state already holds is
+# passed its own current name, so it is never renamed.
+variable "space_name" { type = string }
 # The person's space when it is already there (made by Set up demo data on
 # Automate). Empty means this folder makes the space and keeps it.
 variable "space_id" {

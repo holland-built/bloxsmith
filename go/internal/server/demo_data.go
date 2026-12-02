@@ -239,7 +239,7 @@ func (d *Deps) demoDataGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tenant, _ := d.requestIdentity(r)
-	run, _ := d.demoRun(tenant, p.Name)
+	run, _ := d.demoRun(tenant, p.Email)
 	out := demoStatus(p, f, run)
 	if why := demoConflict(f, p); why != "" {
 		out["ready"], out["conflict"], out["reason"] = false, true, why
@@ -323,10 +323,10 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		return
 	}
 	if why := demoConflict(f, p); why != "" {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": why})
+		d.json(w, r, 409, map[string]any{"ok": false, "conflict": true, "error": why})
 		return
 	}
-	run, _ := d.demoRun(tenant, p.Name)
+	run, _ := d.demoRun(tenant, p.Email)
 	if run != nil && run.Status == runs.Removed {
 		run = nil
 	}
@@ -356,17 +356,16 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith has nowhere to record this change, so it was not made."})
 		return
 	}
-	if run != nil && (run.Status == runs.Building || run.Status == runs.Removing) {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": demoBusy})
-		return
-	}
+	// A run still marked building or removing is left from a request whose
+	// last save failed: demoDataMu lets only one run at a time, so it is
+	// continued, never waited on.
 
 	// record adds objects to the person's run, making the run on first use,
 	// and saves it at once.
 	record := func(objs ...runs.Object) error {
 		if run == nil {
 			nr := runs.Run{ID: runs.NewID(time.Now()), Job: demoDataJob, Source: demoDataJob, Title: "Demo data for " + p.Who,
-				Owner: p.Name, Tenant: tenant, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Building, Objects: objs}
+				Owner: p.Email, Tenant: tenant, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Building, Objects: objs}
 			if f.space != nil {
 				nr.Space = anyStr(f.space["id"])
 			}
@@ -468,7 +467,7 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		break
 	}
 	if run != nil {
-		_ = l.Change(run.ID, func(x *runs.Run) error {
+		if err := l.Change(run.ID, func(x *runs.Run) error {
 			if failure != "" {
 				x.Status, x.Error = runs.Failed, failure
 			} else {
@@ -476,7 +475,11 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 			}
 			*run = *x
 			return nil
-		})
+		}); err != nil {
+			// Remove and Set up both continue from the run as last saved.
+			failure = strings.TrimSpace(failure + " Bloxsmith could not save the final state of its record (" + err.Error() +
+				"). What was made is recorded; Set up again to finish, or Remove to delete it.")
+		}
 	}
 	d.auditAppend("demo-data-setup", httpx.Actor(r), map[string]any{
 		"owner": p.Name, "made": objectIDs(made), "ok": failure == "", "error": failure})
@@ -531,6 +534,7 @@ type demoRow struct {
 	status  int
 	blocked string
 	content bool // an example inside the person's zone or network, not in the run
+	foreign bool // tagged for another person: never deleted
 }
 
 func (x demoRow) view() map[string]any {
@@ -549,7 +553,7 @@ func (x demoRow) view() map[string]any {
 // remove, and the examples inside its zone and network (records, addresses,
 // DHCP ranges), which go first. Contents that cannot be listed make the
 // whole plan an error: deleting a zone or network takes them too.
-func demoRemovePlan(cli *edit.Client, run *runs.Run) ([]demoRow, error) {
+func demoRemovePlan(cli *edit.Client, run *runs.Run, email string) ([]demoRow, error) {
 	rows := []demoRow{}
 	if run == nil {
 		return rows, nil
@@ -572,6 +576,13 @@ func demoRemovePlan(cli *edit.Client, run *runs.Run) ([]demoRow, error) {
 		}
 		body, st, _ := cli.Rest.GetEx(p, nil)
 		row.status, row.exists, row.gone = st, st == 200, st == 404
+		// Every recorded part must still carry this person's tag. One tagged
+		// for another email is someone else's and is never deleted.
+		if o := ownerTag(resultMap(body)); st == 200 && o != "" && o != email {
+			row.blocked, row.foreign = "This was made for someone else, so it was not deleted.", true
+			rows = append(rows, row)
+			continue
+		}
 		if st == 200 {
 			inside, err := demoContents(cli, o, resultMap(body))
 			if err != nil {
@@ -689,20 +700,23 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			return
 		}
 	}
-	run, _ := d.demoRun(tenant, p.Name)
+	run, _ := d.demoRun(tenant, p.Email)
 	if run != nil && run.Status == runs.Removed {
 		run = nil
 	}
-	if run != nil && (run.Status == runs.Building || run.Status == runs.Removing) {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": demoBusy})
-		return
-	}
+	// A run still marked building or removing is left from a request whose
+	// last save failed: demoDataMu lets only one run at a time, so it is
+	// continued, never waited on.
 	// Parts made for this person whose IDs were never recorded (Infoblox made
 	// one but its answer was lost) are found by name and owner tag, so Remove
 	// never reports success while leaving them behind.
 	f, err := demoLookup(c, p)
 	if err != nil {
 		d.json(w, r, 502, map[string]any{"ok": false, "error": "Bloxsmith could not read your demo data from Infoblox, so nothing was removed: " + err.Error()})
+		return
+	}
+	if why := demoConflict(f, p); why != "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "conflict": true, "error": why})
 		return
 	}
 	held := map[string]bool{}
@@ -729,7 +743,7 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 		planRun = &pr
 	}
 	cli := d.editFor(r)
-	plan, err := demoRemovePlan(cli, planRun)
+	plan, err := demoRemovePlan(cli, planRun, p.Email)
 	if err != nil {
 		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -762,27 +776,18 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 	}
 	// The run, with any adopted parts, is marked removing before anything is
 	// deleted. A record that cannot be saved stops here.
-	busy := false
 	var saveErr error
 	if run == nil {
 		nr := runs.Run{ID: runs.NewID(time.Now()), Job: demoDataJob, Source: demoDataJob, Title: "Demo data for " + p.Who,
-			Owner: p.Name, Tenant: tenant, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Removing, Objects: adopt}
+			Owner: p.Email, Tenant: tenant, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Removing, Objects: adopt}
 		saveErr = l.Add(nr)
 		run = &nr
 	} else {
 		saveErr = l.Change(run.ID, func(x *runs.Run) error {
-			if x.Status == runs.Building || x.Status == runs.Removing {
-				busy = true
-				return fmt.Errorf("in progress")
-			}
 			x.Objects = append(x.Objects, adopt...)
 			x.Status = runs.Removing
 			return nil
 		})
-	}
-	if busy {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": demoBusy})
-		return
 	}
 	if saveErr != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith could not save its record of this removal, so nothing was deleted: " + saveErr.Error()})
@@ -803,6 +808,12 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 			o.Outcome = ""
 			if x.gone {
 				o.State, o.Error = runs.Gone, ""
+				done[o.ID] = o
+				continue
+			}
+			if x.foreign {
+				o.State, o.Error, o.Outcome = runs.Error, x.blocked, outcomeNotSent
+				failed++
 				done[o.ID] = o
 				continue
 			}

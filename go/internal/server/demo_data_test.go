@@ -858,3 +858,65 @@ func TestDemoData_RefusedWhileADemoServerRuns(t *testing.T) {
 		}
 	}
 }
+
+// Review 2: jsmith at two companies gets the same name. The second is told
+// it is taken, and their Set up and Remove never touch the first one's data.
+func TestDemoData_SameLoginAtAnotherCompanyNeverTouchesTheFirst(t *testing.T) {
+	d, f := demoDataDeps(t)
+	f.users["Token A"], f.users["Token B"] = "jsmith@infoblox.com", "jsmith@partner.com"
+	a := setUp(t, d)
+	aIDs := []string{idOf(a["space"]), idOf(a["block"]), idOf(a["view"]), idOf(a["zone"]), idOf(a["subnet"])}
+	d.Auth.SetFallback("Token B")
+	before := len(f.writeLog())
+
+	if _, st := ddCall(t, d, "GET", "/api/demo-data", ""); st["conflict"] != true || st["ready"] != false {
+		t.Fatalf("second jsmith's status = %v, want conflict", st)
+	}
+	if code, body := setupLive(t, d); code != 409 {
+		t.Fatalf("second jsmith's set up = %d %v", code, body)
+	}
+	code, prev := ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":true}`)
+	for _, x := range asList(prev["would_remove"]) {
+		for _, id := range aIDs {
+			if idOf(x) == id {
+				t.Fatalf("second jsmith's remove preview (%d) lists the first one's %s", code, id)
+			}
+		}
+	}
+	ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":false,"confirm":"`+anyStr(prev["confirm"])+`"}`)
+	if w := f.writeLog(); len(w) != before {
+		t.Fatalf("second jsmith wrote %v", w[before:])
+	}
+	for _, id := range aIDs {
+		if !f.has(id) {
+			t.Fatalf("the first jsmith's %s is gone", id)
+		}
+	}
+	d.Vault = demoDeps(t).Vault
+	dm, _ := d.demoBuilderFor(httptest.NewRequest("GET", "/api/demo/preflight", nil))
+	if dm.SpaceOwner != "jsmith@partner.com" {
+		t.Fatalf("Demo server owner = %q, want the whole email", dm.SpaceOwner)
+	}
+}
+
+// Review 4: a run left "building" or "removing" (its last save failed) does
+// not block the next Set up or Remove; only one runs at a time anyway.
+func TestDemoData_AStuckRunDoesNotBlock(t *testing.T) {
+	d, f := demoDataDeps(t)
+	setUp(t, d)
+	stick := func(status string) {
+		rs := demoDataRuns(t, d)
+		if err := d.ledger().Change(rs[0].ID, func(x *runs.Run) error { x.Status = status; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stick(runs.Building)
+	if code, body := setupLive(t, d); code != 200 {
+		t.Fatalf("set up after a stuck build = %d %v", code, body)
+	}
+	stick(runs.Removing)
+	code, body, _ := removeAll(t, d)
+	if code != 200 || f.count("ipam/ip_space") != 0 {
+		t.Fatalf("remove after a stuck removal = %d %v", code, body)
+	}
+}

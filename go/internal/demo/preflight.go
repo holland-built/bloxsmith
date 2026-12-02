@@ -76,7 +76,7 @@ func (d *Demo) stateHoldsSpace() bool {
 // existingSpace is the ID of the IP space named SpaceName, or "" when there is
 // none. A list that cannot be read is an error, never "none".
 func (d *Demo) existingSpace() (string, error) {
-	body, code, err := d.API.GetEx("/api/ddi/v1/ipam/ip_space", map[string]string{"_filter": `name=="` + d.SpaceName + `"`, "_fields": "id"})
+	body, code, err := d.API.GetEx("/api/ddi/v1/ipam/ip_space", map[string]string{"_filter": `name=="` + d.SpaceName + `"`, "_fields": "id,tags"})
 	if err != nil {
 		return "", err
 	}
@@ -90,11 +90,43 @@ func (d *Demo) existingSpace() (string, error) {
 	if len(rows) == 0 {
 		return "", nil
 	}
-	id, _ := asMap(rows[0])["id"].(string)
+	m := asMap(rows[0])
+	id, _ := m["id"].(string)
 	if id == "" {
 		return "", fmt.Errorf("the IP space has no ID")
 	}
+	tags, _ := m["tags"].(map[string]any)
+	if owner, _ := tags["bloxsmith_demo_owner"].(string); owner != "" && !strings.EqualFold(owner, d.SpaceOwner) {
+		return "", fmt.Errorf("the %s IP space was made for someone else with the same login, so it is not used", d.SpaceName)
+	}
 	return id, nil
+}
+
+// stateSpaceName is the name of the IP space this app's network state holds,
+// or "" when it cannot be read.
+func (d *Demo) stateSpaceName() string {
+	b, err := os.ReadFile(d.Store.netDir() + "/terraform.tfstate")
+	if err != nil {
+		return ""
+	}
+	var st struct {
+		Resources []struct {
+			Type      string `json:"type"`
+			Instances []struct {
+				Attributes map[string]any `json:"attributes"`
+			} `json:"instances"`
+		} `json:"resources"`
+	}
+	if json.Unmarshal(b, &st) != nil {
+		return ""
+	}
+	for _, r := range st.Resources {
+		if r.Type == "bloxone_ipam_ip_space" && len(r.Instances) > 0 {
+			name, _ := r.Instances[0].Attributes["name"].(string)
+			return name
+		}
+	}
+	return ""
 }
 
 // stateHolds says whether a Terraform state file tracks a resource of this type.

@@ -48,10 +48,14 @@ type Demo struct {
 	// people on one Infoblox account never share or fight over one. Empty when
 	// Bloxsmith cannot tell who is signed in; then nothing is built.
 	SpaceName string
-	Cfg       Config
-	Now       func() time.Time
-	Sleep     func(time.Duration)
-	Timeout   time.Duration // how long to wait for the join and for DNS answers
+	// SpaceOwner is that person's whole email. A space with their name that
+	// is tagged for a different email (the same login at another company) is
+	// someone else's, and is never used.
+	SpaceOwner string
+	Cfg        Config
+	Now        func() time.Time
+	Sleep      func(time.Duration)
+	Timeout    time.Duration // how long to wait for the join and for DNS answers
 
 	// Started, when set, is called once the run record is saved and before
 	// anything is built, so a caller can record the change ID first. An error
@@ -222,20 +226,33 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 	subnet, cidr := d.Cfg.SubnetParts()
 	if err := step("network", func() error {
 		emit(Event{Step: "network", Code: Code("net")})
-		// The person's space, when it is there and this folder does not
-		// already manage one, is used rather than made a second time. A list
-		// that cannot be read leaves it to Terraform to make it; Infoblox
-		// refuses a second space with the same name, so that cannot duplicate.
-		spaceID := ""
-		if !d.stateHoldsSpace() {
-			spaceID, _ = d.existingSpace()
+		// A space this folder's state already holds keeps its own name and
+		// stays the Demo server's space: it is never renamed, because a
+		// rename could clash with, or take over, someone's per-person space.
+		// Otherwise the person's space is used when it is there, and made
+		// when it is not. A lookup that fails stops here: read as "no
+		// space", Terraform would plan a new space and replace the network
+		// a running demo server sits on.
+		name, spaceID := d.SpaceName, ""
+		if d.stateHoldsSpace() {
+			held := d.stateSpaceName()
+			if held == "" {
+				return fmt.Errorf("could not read the demo IP space's name from this app's state; nothing was changed")
+			}
+			name = held
+		} else {
+			id, err := d.existingSpace()
+			if err != nil {
+				return fmt.Errorf("could not check the %s IP space, so nothing was changed: %w", d.SpaceName, err)
+			}
+			spaceID = id
 		}
 		if err := writeStage("net", d.Store.netDir()); err != nil {
 			return err
 		}
 		return d.apply(ctx, "network", d.Store.netDir(), emit, map[string]string{
 			"subnet": subnet, "cidr": strconv.Itoa(cidr), "gateway": d.Cfg.Gateway,
-			"space_name": d.SpaceName, "space_id": spaceID})
+			"space_name": name, "space_id": spaceID})
 	}); err != nil {
 		return fail("network", err)
 	}
