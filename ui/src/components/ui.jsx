@@ -3117,6 +3117,15 @@ export function PreviewApply({
       {busy ? busyLabel : previewLabel}
     </button>
   )
+  // Which way the write goes, beside the Apply button before it runs, and
+  // which way it went after: the reply's own `_via` when the caller passes it.
+  // A single change asks the server first (the MCP, or the API and why); a job
+  // that makes many changes always goes by the API (WRITE_WHY). The line is
+  // part of the button's bits, so it sits with the button wherever that is
+  // drawn (under the outcome, or inside WritePreview's own row), on its own
+  // row after the buttons (order-last).
+  const beforeText = mcpWrite ? writeBefore(writeWay) : WRITE_BEFORE
+  const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full order-last !mt-0" />
   const bitsFor = (label) => showApply && (
     <>
       <button
@@ -3131,15 +3140,10 @@ export function PreviewApply({
       {applyDisabled && applyNote && (
         <span className="text-note text-muted">{applyNote}</span>
       )}
+      {beforeLine}
     </>
   )
   const applyBits = bitsFor(applyLabel)
-  // Which way the write goes, under the button before it runs, and which way
-  // it went after: the reply's own `_via` when the caller passes it. A single
-  // change asks the server first (the MCP, or the API and why); a job that
-  // makes many changes always goes by the API (WRITE_WHY).
-  const beforeText = mcpWrite ? writeBefore(writeWay) : WRITE_BEFORE
-  const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full !mt-0" />
   const afterVia = via ?? (mcpWrite ? null : { mcp: 0, api: 1, why: WRITE_WHY })
   const afterLine = status === 'applied' && !error && afterVia && (
     <ViaLine text={writeAfter(afterVia)} className="!mt-0" />
@@ -3194,8 +3198,7 @@ export function PreviewApply({
     return (
       <div className="flex flex-col gap-3">
         {outcome}
-        {applyBits && !applyInside && <div className="flex items-center gap-2 flex-wrap">{applyBits}{beforeLine}</div>}
-        {applyInside && beforeLine}
+        {applyBits && !applyInside && <div className="flex items-center gap-2 flex-wrap">{applyBits}</div>}
       </div>
     )
   }
@@ -3206,7 +3209,6 @@ export function PreviewApply({
         {whyNote}
         {!applyInside && applyBits}
         {staleNote}
-        {beforeLine}
       </div>
       {outcome}
     </div>
