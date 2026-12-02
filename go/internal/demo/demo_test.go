@@ -61,9 +61,17 @@ func (f *fakeRun) Run(_ context.Context, c Cmd, line func(string)) error {
 type fakeAPI struct {
 	get     func(path string, p map[string]string) (any, int, error)
 	deleted []string
+	// askSpaces sends the IP space list to get. Otherwise it answers "none
+	// yet", so tests about other steps need not answer it.
+	askSpaces bool
 }
 
-func (f *fakeAPI) GetEx(path string, p map[string]string) (any, int, error) { return f.get(path, p) }
+func (f *fakeAPI) GetEx(path string, p map[string]string) (any, int, error) {
+	if path == "/api/ddi/v1/ipam/ip_space" && !f.askSpaces {
+		return map[string]any{"results": []any{}}, 200, nil
+	}
+	return f.get(path, p)
+}
 func (f *fakeAPI) Write(m, path string, _ any, _ map[string]string) (any, int, error) {
 	f.deleted = append(f.deleted, m+" "+path)
 	return nil, 204, nil
@@ -854,7 +862,7 @@ func TestTeardownLeavesAPortalHostWithAnotherMAC(t *testing.T) {
 // one with the same name, which Infoblox would refuse halfway through a build.
 func TestPreflightCatchesADemoSpaceThisAppDidNotMake(t *testing.T) {
 	var filter string
-	api := &fakeAPI{get: func(path string, p map[string]string) (any, int, error) {
+	api := &fakeAPI{askSpaces: true, get: func(path string, p map[string]string) (any, int, error) {
 		if path == "/api/ddi/v1/ipam/ip_space" {
 			filter = p["_filter"]
 			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1"}}}, 200, nil
@@ -879,7 +887,7 @@ func TestPreflightCatchesADemoSpaceThisAppDidNotMake(t *testing.T) {
 // A space lookup that fails is not read as "no space": the build would then
 // try to make a second one.
 func TestPreflightFailsWhenTheSpaceCannotBeChecked(t *testing.T) {
-	api := &fakeAPI{get: func(path string, _ map[string]string) (any, int, error) {
+	api := &fakeAPI{askSpaces: true, get: func(path string, _ map[string]string) (any, int, error) {
 		if path == "/api/ddi/v1/ipam/ip_space" {
 			return nil, 503, nil
 		}
@@ -928,7 +936,7 @@ func TestBuildUsesThePersonsOwnSpace(t *testing.T) {
 				{match: "last_vmid", out: []string{"VMID=211"}},
 				{match: "qm create", err: errors.New("stop here")},
 			}}
-			api := &fakeAPI{get: func(path string, p map[string]string) (any, int, error) {
+			api := &fakeAPI{askSpaces: true, get: func(path string, p map[string]string) (any, int, error) {
 				if path == "/api/ddi/v1/ipam/ip_space" && p["_filter"] == `name=="bloxsmith-demo-jsmith"` {
 					return map[string]any{"results": tc.rows}, 200, nil
 				}
@@ -1012,7 +1020,7 @@ func TestJoinTimeoutSaysThePortalCouldNotBeRead(t *testing.T) {
 }
 
 func TestPreflightDoesNotTrustAnEmptyStateFile(t *testing.T) {
-	api := &fakeAPI{get: func(path string, _ map[string]string) (any, int, error) {
+	api := &fakeAPI{askSpaces: true, get: func(path string, _ map[string]string) (any, int, error) {
 		if path == "/api/ddi/v1/ipam/ip_space" {
 			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1"}}}, 200, nil
 		}

@@ -48,10 +48,14 @@ type Demo struct {
 	// people on one Infoblox account never share or fight over one. Empty when
 	// Bloxsmith cannot tell who is signed in; then nothing is built.
 	SpaceName string
-	Cfg       Config
-	Now       func() time.Time
-	Sleep     func(time.Duration)
-	Timeout   time.Duration // how long to wait for the join and for DNS answers
+	// SpaceOwner is that person's whole email. A space with their name that
+	// is tagged for a different email (the same login at another company) is
+	// someone else's, and is never used.
+	SpaceOwner string
+	Cfg        Config
+	Now        func() time.Time
+	Sleep      func(time.Duration)
+	Timeout    time.Duration // how long to wait for the join and for DNS answers
 
 	// Started, when set, is called once the run record is saved and before
 	// anything is built, so a caller can record the change ID first. An error
