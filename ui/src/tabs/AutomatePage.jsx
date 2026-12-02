@@ -234,7 +234,8 @@ export default function AutomatePage() {
             const props = { start: slot.answers, ro: ro.readOnly, onBuilt: runsApi.refetch }
             return (
               <section key={id} data-automate-job={id} hidden={id !== job} aria-labelledby={`automate-job-${id}`}>
-                <h2 id={`automate-job-${id}`} tabIndex={-1} className="mb-1 font-semibold focus:outline-none" style={{ fontSize: 16 }}>{JOB_TITLES[id]}</h2>
+                {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
+                <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
                 {FULL[id]
                   ? <ShortOrFull key={slot.n} job={id} {...props} />
                   : <Suspense fallback={Wait}><Form key={slot.n} {...props} /></Suspense>}
