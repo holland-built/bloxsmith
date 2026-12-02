@@ -167,6 +167,16 @@ func demoConflict(f demoFound, p demo.Person, heldSpace string) string {
 	if f.space != nil && ownerTag(f.space) == "" && (heldSpace == "" || anyStr(f.space["id"]) != heldSpace) {
 		return "An IP space named " + p.Name + " is already there but was not made for you, so Bloxsmith will not use or change it. If it is yours, delete or rename it in the Infoblox Portal."
 	}
+	// An untagged zone in the person's view would never be removed, and would
+	// then keep Remove from ever deleting the view, so it is a conflict too.
+	for _, z := range []struct {
+		obj        map[string]any
+		word, name string
+	}{{f.zone, "zone", p.Zone}, {f.rzone, "reverse zone", demo.ReverseZone}} {
+		if z.obj != nil && ownerTag(z.obj) == "" {
+			return "A " + z.word + " named " + z.name + " is already in your DNS view but was not made for you, so Bloxsmith will not use or change it. If it is yours, delete it in the Infoblox Portal."
+		}
+	}
 	return ""
 }
 
