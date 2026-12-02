@@ -25,6 +25,7 @@ const SiteLists = lazy(() => import('./tabs/SiteLists.jsx'))
 const Made = lazy(() => import('./tabs/Made.jsx'))
 const BestPractices = lazy(() => import('./tabs/BestPractices.jsx'))
 const Value = lazy(() => import('./tabs/Value.jsx'))
+const Visibility = lazy(() => import('./tabs/Visibility.jsx'))
 const Ai = lazy(() => import('./tabs/Ai.jsx'))
 const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
 const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
@@ -59,6 +60,7 @@ const TABS = [
   { id: 'daily', label: 'Daily report', el: Daily },
   { id: 'best-practices', label: 'Best practices', el: BestPractices },
   { id: 'value', label: 'Value', el: Value },
+  { id: 'visibility', label: 'Visibility', el: Visibility },
   { id: 'network', label: 'Network', el: Network },
   { id: 'dns', label: 'DNS', el: Dns },
   { id: 'security', label: 'Security', el: Security },
@@ -117,7 +119,7 @@ function hashTab() {
 // behaving exactly as before, it is only the way a tab is *reached by mouse*
 // that changed.
 const GROUPS = [
-  { id: 'status', label: 'Status', tabIds: ['overview', 'daily', 'best-practices', 'value'] },
+  { id: 'status', label: 'Status', tabIds: ['overview', 'daily', 'best-practices', 'value', 'visibility'] },
   { id: 'inventory', label: 'Inventory', tabIds: ['network', 'dns', 'assets', 'infra'] },
   { id: 'risk', label: 'Risk', tabIds: ['security', 'incidents', 'audit', 'changes'] },
   { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'made', 'demo'] },

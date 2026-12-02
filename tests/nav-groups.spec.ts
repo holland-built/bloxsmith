@@ -17,6 +17,7 @@ const TAB_HEADINGS: [string, string][] = [
   ['daily', 'Daily report'],
   ['best-practices', 'Best practices'],
   ['value', 'Value'],
+  ['visibility', 'Visibility'],
   ['network', 'Network'],
   ['dns', 'DNS'],
   ['security', 'Security'],
@@ -39,7 +40,7 @@ const GROUP_LABELS = ['Status', 'Inventory', 'Risk', 'Change', 'Ask'];
 // Which group owns which tab. Duplicated from App.jsx on purpose: a test that
 // imports the thing it checks would pass on any regrouping, including a wrong one.
 const GROUP_TABS: Record<string, string[]> = {
-  Status: ['Overview', 'Daily report', 'Best practices', 'Value'],
+  Status: ['Overview', 'Daily report', 'Best practices', 'Value', 'Visibility'],
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
   Change: ['Automate', 'Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],

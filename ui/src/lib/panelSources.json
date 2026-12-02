@@ -774,6 +774,60 @@
     "why": "it counts the app's own records, not a chart"
   },
   {
+    "id": "vis-dns-risk",
+    "page": "Visibility",
+    "name": "High-risk DNS records",
+    "kind": "cube",
+    "source": "Infoblox's DNS record classifications",
+    "builder": "no",
+    "why": "it counts the Visibility Assessment's findings, worked out in the app"
+  },
+  {
+    "id": "vis-noncompliant",
+    "page": "Visibility",
+    "name": "Non-compliant assets",
+    "kind": "cube",
+    "source": "Infoblox's asset records",
+    "builder": "no",
+    "why": "it counts the Visibility Assessment's findings, worked out in the app"
+  },
+  {
+    "id": "vis-zombie",
+    "page": "Visibility",
+    "name": "Zombie cloud assets",
+    "kind": "cube",
+    "source": "Infoblox's asset records",
+    "builder": "no",
+    "why": "it counts the Visibility Assessment's findings, worked out in the app"
+  },
+  {
+    "id": "vis-cmdb",
+    "page": "Visibility",
+    "name": "CMDB gaps",
+    "kind": "cube",
+    "source": "Infoblox's asset records and discovery connections",
+    "builder": "no",
+    "why": "it counts the Visibility Assessment's findings, worked out in the app"
+  },
+  {
+    "id": "vis-subnets",
+    "page": "Visibility",
+    "name": "Subnet use",
+    "kind": "rest",
+    "source": "the subnet list",
+    "builder": "no",
+    "why": "it counts the Visibility Assessment's findings, worked out in the app"
+  },
+  {
+    "id": "vis-dns-missing",
+    "page": "Visibility",
+    "name": "Missing DNS records",
+    "kind": "cube",
+    "source": "Infoblox's asset records",
+    "builder": "no",
+    "why": "it counts the Visibility Assessment's findings, worked out in the app"
+  },
+  {
     "id": "demo-settings",
     "page": "Demo server",
     "name": "Settings",

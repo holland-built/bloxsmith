@@ -4,7 +4,7 @@ What each tab in Bloxsmith does, what it reads, and what it can change.
 
 Tabs fall into two groups:
 
-- **Read-only**: Overview, Daily, Value, Network, DNS, Security, Infra, Assets, Incidents, Audit, Changes. They refresh on a timer and only show data. They never write to Infoblox. Assets is the exception to the timer: it reads again only when you ask, for the reason given in its own section. The refresh times on this page are the normal ones. The list at the top of the screen can slow them to 1, 5 or 15 minutes or turn them off, and the round arrow beside it reloads the page now. Connection status and job progress keep updating whatever the list says.
+- **Read-only**: Overview, Daily, Value, Visibility, Network, DNS, Security, Infra, Assets, Incidents, Audit, Changes. They refresh on a timer and only show data. They never write to Infoblox. Assets is the exception to the timer: it reads again only when you ask, for the reason given in its own section. The refresh times on this page are the normal ones. The list at the top of the screen can slow them to 1, 5 or 15 minutes or turn them off, and the round arrow beside it reloads the page now. Connection status and job progress keep updating whatever the list says.
 - **Can make changes**: Automate and Demo server. These create, change or delete real objects in your tenant. Compare to template and Ask AI sit in between. Both only read. Blocking a domain is on the search result you get from the search box at the top.
 
 Almost every panel follows one rule: information that failed to load never looks like information that loaded and came back empty. When a request fails, times out, or returns something the panel can't trust, the panel says so. You see "feed unavailable", a warning, or a line naming the error, never the blank state of a healthy, empty tenant. So a panel with no rows means there are no rows.
@@ -162,6 +162,19 @@ Results from Infoblox and Bloxsmith over the last 30 days, on one screen. This p
 A number that could not be read says "not checked", never 0.
 
 **Print report** opens your browser's print window with a one-page monthly report of these numbers, without the app's menus. Choose Save as PDF there to keep a copy.
+
+## Visibility
+
+The findings of the Glean "Visibility Assessment Tech Debt" report, read live from this tenant. It shows counts only, never a dollar value. This page is read-only: opening it, refreshing it and downloading from it change nothing in Infoblox.
+
+- Four tiles at the top add up the findings in each category: **Security risk**, **Exposure**, **Cost** and **Effort**. They count items found, not assets, because one asset can appear in more than one finding. A count that could not be read is left out of its tile, and the tile says how many were not read.
+- Under each category is one panel per finding group (High-risk DNS records, Non-compliant assets, Zombie cloud assets, CMDB gaps, Subnet use, Missing DNS records). Each row shows the count and what fixing it brings, such as "Takeover path closed". **Why it matters** and **How to fix it** open a short note.
+- A count Bloxsmith could not read says **Not read**, never 0, with the reason and the Portal screen to read it from. A real 0 is shown in grey.
+- The line under each panel says whether its reads came from the Infoblox MCP or the Infoblox API, and why.
+
+The assessment takes up to 25 seconds to read. **Refresh** reads it again and keeps the last result on screen until the new one arrives; if the refresh fails, the last result stays and the page says it was not updated.
+
+**Download for Glean (JSON)** saves the file to upload to the Glean agent. **Download CSV** saves the same counts as a spreadsheet with Finding, Count, Where to look and Note columns; an unread count is left blank.
 
 ## Network
 
@@ -721,6 +734,12 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Value | Security results — 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
 | Value | Platform performance — 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
 | Value | Bloxsmith activity — 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
+| Visibility | High-risk DNS records | Infoblox's DNS record classifications | No | it counts the Visibility Assessment's findings, worked out in the app |
+| Visibility | Non-compliant assets | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
+| Visibility | Zombie cloud assets | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
+| Visibility | CMDB gaps | Infoblox's asset records and discovery connections | No | it counts the Visibility Assessment's findings, worked out in the app |
+| Visibility | Subnet use | the subnet list | No | it counts the Visibility Assessment's findings, worked out in the app |
+| Visibility | Missing DNS records | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Demo server | Settings | the app's own vault | No | it is a form, not a chart |
 | Demo server | Build | Proxmox and the Infoblox API | No | it is a live log, not a chart |
 | Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |

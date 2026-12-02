@@ -44,6 +44,7 @@ const (
 	whyTotal    = "it counts a different set of asset records from the ones Build a chart reads"
 	whyTable    = "it is a searchable, paged table, not a chart"
 	whyTotals   = "it adds up 30 days into a few totals, worked out in the app"
+	whyFindings = "it counts the Visibility Assessment's findings, worked out in the app"
 
 	srcSubnets = "the subnet list"
 	srcHosts   = "the host list"
@@ -194,6 +195,16 @@ var panelSources = []PanelSource{
 		Source: "Infoblox host metrics and endpoint records", Builder: "no", Why: whyTotals},
 	{ID: "value-work", Page: "Value", Name: "Bloxsmith activity — 30 days", Kind: "local",
 		Source: "Bloxsmith's own record of what it made", Builder: "no", Why: "it counts the app's own records, not a chart"},
+
+	// ---- Visibility ----
+	// The Visibility Assessment's finding groups (visibility_counts.go), in
+	// the Glean report's categories. Counts only, never a dollar figure.
+	{ID: "vis-dns-risk", Page: "Visibility", Name: "High-risk DNS records", Kind: "cube", Source: "Infoblox's DNS record classifications", Builder: "no", Why: whyFindings},
+	{ID: "vis-noncompliant", Page: "Visibility", Name: "Non-compliant assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
+	{ID: "vis-zombie", Page: "Visibility", Name: "Zombie cloud assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
+	{ID: "vis-cmdb", Page: "Visibility", Name: "CMDB gaps", Kind: "cube", Source: "Infoblox's asset records and discovery connections", Builder: "no", Why: whyFindings},
+	restPanel("vis-subnets", "Visibility", "Subnet use", srcSubnets, whyFindings),
+	{ID: "vis-dns-missing", Page: "Visibility", Name: "Missing DNS records", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
 
 	// ---- Demo server ----
 	{ID: "demo-settings", Page: "Demo server", Name: "Settings", Kind: "local", Source: "the app's own vault", Builder: "no", Why: whyForm},

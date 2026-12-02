@@ -81,6 +81,8 @@ type Call struct {
 type Trace struct {
 	mu    sync.Mutex
 	calls []Call
+	// parent, when set, also records every call (Sub).
+	parent *Trace
 	// problem is how an MCP write of this request ended without the change
 	// confirmed, in words for the screen (rest.ErrWriteUnclear and the like).
 	problem string
@@ -111,6 +113,11 @@ func (t *Trace) WriteProblem() string {
 // New starts an empty trace for one request.
 func New() *Trace { return &Trace{} }
 
+// Sub starts a trace for one part of a request, such as one panel's reads out
+// of a page-wide run, so that part can say which way its own calls went. Every
+// call it records is recorded on t too. A nil t gives a trace of its own.
+func (t *Trace) Sub() *Trace { return &Trace{parent: t} }
+
 // maxCalls bounds what one request keeps. A teardown stream can make hundreds
 // of calls; the summary only needs the counts and the reasons, so past this the
 // counts still grow but no more reasons are kept.
@@ -135,10 +142,11 @@ func (t *Trace) add(c Call) {
 		return
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	if len(t.calls) < maxCalls {
 		t.calls = append(t.calls, c)
 	}
+	t.mu.Unlock()
+	t.parent.add(c)
 }
 
 // Summary is what the screen is told: how many calls went each way, and the

@@ -166,7 +166,21 @@ func (d *Deps) registerCSPRoutes(mux router) {
 	// tool visibility_counts links here.
 	mux.HandleFunc("GET /api/visibility-counts", func(w http.ResponseWriter, r *http.Request) {
 		defer d.recover500(w, r, "/api/visibility-counts")
-		f := d.dash(r).VisibilityCounts(r.Context())
+		ds := d.dash(r)
+		f := ds.VisibilityCounts(r.Context())
+		// The Visibility page shows the counts, and which way each finding
+		// group's reads went, rather than saving a file (ui/src/tabs/Visibility.jsx).
+		if r.URL.Query().Get("view") == "page" {
+			d.json(w, r, 200, dashboard.VisPage{VisFile: f, Via: f.ReadVia, Portal: ds.Rest.BaseURL()})
+			return
+		}
+		if r.URL.Query().Get("format") == "csv" {
+			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="visibility-`+f.ReportDate+`.csv"`)
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(f.CSV())
+			return
+		}
 		body, err := json.MarshalIndent(f, "", "  ")
 		if err != nil {
 			d.json(w, r, 500, map[string]any{"error": "couldn't build the file"})

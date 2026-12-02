@@ -44,3 +44,28 @@ func TestPlainNames(t *testing.T) {
 		}
 	}
 }
+
+// A part of one request (one panel's reads out of a page-wide run) keeps its
+// own record on a Sub trace, and every call still counts on the request's.
+func TestSubRecordsOnItselfAndItsParent(t *testing.T) {
+	req := New()
+	a, b := req.Sub(), req.Sub()
+	a.MCPAt("/api/ddi/v1/ipam/subnet")
+	b.APIAt("/api/cubejs/v1/query", Quiet)
+	if s := a.Summary(); s.MCP != 1 || s.API != 0 {
+		t.Fatalf("a = %+v", s)
+	}
+	if s := b.Summary(); s.MCP != 0 || s.API != 1 || s.Why != Quiet {
+		t.Fatalf("b = %+v", s)
+	}
+	if s := req.Summary(); s.MCP != 1 || s.API != 1 {
+		t.Fatalf("request = %+v", s)
+	}
+	// No request trace: the part still keeps its own record.
+	var none *Trace
+	c := none.Sub()
+	c.MCP()
+	if s := c.Summary(); s == nil || s.MCP != 1 {
+		t.Fatalf("sub of nil = %+v", s)
+	}
+}

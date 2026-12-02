@@ -791,6 +791,50 @@ const DEMO_STATUS = {
   runs: [],
 };
 
+// The Visibility page's read (GET /api/visibility-counts?view=page): the 18
+// counts in data.json's shape, plus which way each finding group's reads went
+// (go/internal/dashboard/visibility_counts.go VisPage). Every number is
+// invented. Count 18 was not read and count 13 is a real 0, so the page shows
+// both. High-risk DNS records went partly through the MCP and Subnet use only
+// through the API, so the lines under them differ.
+const VIS_REFS = [
+  'Inventory: Zombie + Storage Volume', 'Inventory: Zombie + Public IP Address', 'Inventory: Zombie + Virtual Machine',
+  'Inventory: Zombie + Load Balancer', 'Networked Assets: Noncompliant Assets', 'Networked Assets: Noncompliant Assets',
+  'Inventory: Providers NOTIN ServiceNow', 'Asset Reconciliation', 'Networked Assets: Assets with Missing Records',
+  'Networked Assets: Assets with Missing Records', 'UDDI DDI: Subnet Utilization, 0-20% bar', 'UDDI DDI: Subnet Utilization, 80-100% bar',
+  'UDDI DDI: Overlapping IP Blocks', 'UDDI DDI: DNS Record Classifications', 'UDDI DDI: DNS Record Classifications',
+  'UDDI DDI: DNS Record Classifications', 'UDDI DDI: DNS Record Classifications', 'UDDI DDI: DNS Record Classifications',
+];
+const VIS_COUNTS = [41, 9, 3, 12, 58, 20, 3400, 5120, 64, 70, 120, 2, 0, 55, 4, 18, 0, null];
+export const VISIBILITY = {
+  customer: '',
+  region: '',
+  reportDate: '2026-01-01',
+  source: { kind: 'bloxsmith', name: 'Bloxsmith, read from the Infoblox Portal API', link: '' },
+  counts: VIS_COUNTS.map((count, i) => ({
+    n: i + 1,
+    count,
+    raw: count == null ? '' : String(count),
+    from: 'portal',
+    ref: VIS_REFS[i],
+    note: count == null
+      ? "Bloxsmith's time limit ran out before Infoblox answered. Read it on the Portal: UDDI DDI: DNS Record Classifications."
+      : '',
+  })),
+  charts: { assetTypes: [], cmdbMissingBySource: [], cmdbOrphanedByType: [], cloudProviders: [] },
+  dnsPanelTotal: null,
+  notes: [],
+  via: {
+    zombie: { mcp: 4, api: 0 },
+    noncompliant: { mcp: 4, api: 0 },
+    cmdb: { mcp: 2, api: 0 },
+    dnsMissing: { mcp: 2, api: 0 },
+    subnets: { mcp: 0, api: 3, why: "the MCP didn't answer" },
+    dnsRisk: { mcp: 3, api: 2, why: "the MCP didn't answer" },
+  },
+  portal: 'https://csp.infoblox.com',
+};
+
 const PER_PAGE: Record<string, Handler[]> = {
   changes: [{ method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true }],
   drift: [
@@ -824,6 +868,11 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
   daily: [{ method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true }],
   'best-practices': [{ method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES, required: true }],
+  visibility: [
+    { method: 'GET', path: '/api/visibility-counts', body: VISIBILITY, required: true },
+    // Refresh asks the server to read Infoblox again, as the app's Refresh now does.
+    { method: 'GET', path: '/api/cache-bust', body: { ok: true } },
+  ],
   value: [
     { method: 'GET', path: '/api/csp/value-security', body: VALUE_SECURITY, required: true },
     { method: 'GET', path: '/api/csp/value-platform', body: VALUE_PLATFORM, required: true },
@@ -960,6 +1009,8 @@ const SHELL_EXEMPT: Record<string, string[]> = {
   ai: ['GET /api/views'],
   // Site lists is a form page too: no panel grid to arrange.
   lists: ['GET /api/views'],
+  // Visibility's panels sit under their categories in a fixed order: no grid to arrange.
+  visibility: ['GET /api/views'],
 };
 
 export const HAS_FIXTURES = Object.keys(PER_PAGE);
