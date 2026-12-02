@@ -61,3 +61,50 @@ test('a coverage read that failed says unavailable, not zero', async ({ page }) 
   await expect(panel(page)).toContainText('Coverage gaps unavailable');
   await expect(panel(page)).toContainText('the asset source query failed in Infoblox');
 });
+
+test('when no tool reported any network device, one tile says so and names every tool', async ({ page }) => {
+  await installFixtures(page, 'assets');
+  await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: {
+    ...ASSET_COVERAGE, networkSeen: 827,
+    gaps: [
+      { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
+      { source: 'Infoblox Endpoint', role: 'Infoblox agent', count: 827 },
+      { source: 'ServiceNow', role: 'asset register', count: 827 },
+    ],
+  } }));
+  await page.goto('/#assets');
+  const tiles = panel(page).getByRole('link');
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first()).toContainText('Seen on the network, not by any of your tools');
+  await expect(tiles.first()).toContainText('827');
+  await expect(tiles.first()).toContainText('CrowdStrike Falcon, Infoblox Endpoint or ServiceNow');
+});
+
+test('different gaps keep one tile each, and "an asset register" reads right', async ({ page }) => {
+  await installFixtures(page, 'assets');
+  await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: {
+    ...ASSET_COVERAGE, networkSeen: 827,
+    gaps: [
+      { source: 'ServiceNow', role: 'asset register', count: 827 },
+      { source: 'CrowdStrike Falcon', role: 'security agent', count: 600 },
+    ],
+  } }));
+  await page.goto('/#assets');
+  await expect(panel(page).getByRole('link')).toHaveCount(2);
+  await expect(panel(page)).toContainText('Seen on the network, not by an asset register');
+});
+
+for (const [why, networkSeen] of [['the network total is unknown', null], ['some network devices were seen by a tool', 900]] as const) {
+  test(`equal gaps stay separate tiles when ${why}`, async ({ page }) => {
+    await installFixtures(page, 'assets');
+    await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: {
+      ...ASSET_COVERAGE, networkSeen,
+      gaps: [
+        { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
+        { source: 'ServiceNow', role: 'asset register', count: 827 },
+      ],
+    } }));
+    await page.goto('/#assets');
+    await expect(panel(page).getByRole('link')).toHaveCount(2);
+  });
+}
