@@ -7,19 +7,38 @@
 // Infoblox API: ...", in the words go/internal/via/via.go defines.
 
 const DENIED = "this account doesn't have MCP permission"
+// The MCP made the approval form but Infoblox refused the approval
+// (go/internal/via.WriteDenied, mcp/write.go).
+const WRITE_DENIED = "this account doesn't have MCP write permission"
 
 // Same order as go/internal/via rank: what the person can act on first.
 const RANK = [
   DENIED,
+  WRITE_DENIED,
   "the MCP didn't accept this key",
   "the MCP didn't answer",
   'the MCP was busy, so Bloxsmith didn\'t wait',
 ]
 
-// Writes stay on the Infoblox API until the MCP's approval step has been seen
-// to work. go/internal/via.Write is the same words.
-export const WRITE_WHY = "the MCP's approval step isn't confirmed yet"
+// Jobs that make many changes (site builds, teardowns, list updates) stay on
+// the Infoblox API. go/internal/via.Write is the same words.
+export const WRITE_WHY = 'this makes many changes, and the MCP needs an approval for each one'
 export const WRITE_BEFORE = `Through the Infoblox API: ${WRITE_WHY}`
+
+/**
+ * The line beside a single change's button before it is pressed, from
+ * GET /api/mcp/write-status ({ mcp, why }). Empty until that answers.
+ */
+export function writeBefore(status) {
+  if (!status) return ''
+  return status.mcp ? 'Through the Infoblox MCP' : `Through the Infoblox API: ${status.why}`
+}
+
+/** The line after a change ran: the reply's own `_via`, which way it went. */
+export function writeAfter(via) {
+  if (via && Number(via.mcp) && !Number(via.api)) return 'Made through the Infoblox MCP'
+  return viaSentence(via)
+}
 
 // Panels whose data is not Infoblox's (panel_sources.go kind local or vendor):
 // no line under them. via.test.js keeps this in step with panelSources.json.
@@ -34,7 +53,8 @@ const rankOf = (why) => {
 }
 
 // The reason in full: a refusal says what Infoblox answered, as mockup B1 does.
-const whyWords = (why) => (why === DENIED ? `${why}. Infoblox refused the call (HTTP 403).` : why)
+const whyWords = (why) => (why === DENIED ? `${why}. Infoblox refused the call (HTTP 403).`
+  : why === WRITE_DENIED ? `${why}. Infoblox refused the approval.` : why)
 
 /** Several summaries as one: counts added, the most useful reason kept, lists merged. */
 export function mergeVia(list) {

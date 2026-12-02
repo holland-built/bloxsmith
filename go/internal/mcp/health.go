@@ -52,6 +52,8 @@ type mcpState struct {
 	quietUntil  time.Time
 	busyUntil   time.Time
 	calls       []time.Time
+	// writeDeniedUntil: the MCP refused an approval for this key (write.go).
+	writeDeniedUntil time.Time
 }
 
 var health = struct {

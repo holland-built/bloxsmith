@@ -179,6 +179,19 @@ func (d *Deps) editFor(r *http.Request) *edit.Client {
 	return d.Edit
 }
 
+// editOneFor is editFor for a single-item change (a record, an address, one
+// network, an Automate job): its writes go to the Infoblox MCP first, through
+// the MCP's approval step, and to the API when the MCP cannot make them
+// (rest.WriteIfMatch, mcp/write.go). Site builds and teardowns use editFor and
+// stay on the API.
+func (d *Deps) editOneFor(r *http.Request) *edit.Client {
+	cli := d.editFor(r)
+	if cli == nil || cli.Rest == nil {
+		return cli
+	}
+	return cli.With(cli.Rest.WithMCPWrites(r.Context()))
+}
+
 func (d *Deps) prov(r *http.Request) *provision.Engine {
 	if d.Provision == nil {
 		return nil

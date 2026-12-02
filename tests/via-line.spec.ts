@@ -56,8 +56,11 @@ test('a reply with no Infoblox call adds no line', async ({ page }) => {
   await expect(page.locator('[data-via]')).toHaveCount(0);
 });
 
-test('a write says before and after that it went through the Infoblox API, and why', async ({ page }) => {
+// A single change (one network) goes to the Infoblox MCP first. The line says
+// so before Build, from /api/mcp/write-status, and after, from the reply.
+async function networkJob(page, status, replyVia) {
   await installBaselineWorld(page);
+  await page.route('**/api/mcp/write-status', (route) => json(route, status));
   await page.route('**/api/desk/spaces', (route) => json(route, { spaces: [
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' },
   ] }));
@@ -66,7 +69,7 @@ test('a write says before and after that it went through the Infoblox API, and w
   await page.route('**/api/desk/run', async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
     if (body.dry) return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
-    return json(route, { ok: true, run: { id: 'r1', job: 'network', title: 'Network 10.9.4.0/26', status: 'built', objects: [] } });
+    return json(route, { ok: true, run: { id: 'r1', job: 'network', title: 'Network 10.9.4.0/26', status: 'built', objects: [] }, _via: replyVia });
   });
   await page.goto('/#automate?job=network');
   const job = shownJob(page);
@@ -75,11 +78,24 @@ test('a write says before and after that it went through the Infoblox API, and w
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   await job.getByRole('button', { name: 'Preview' }).click();
   await expect(job.getByRole('button', { name: 'Build it' })).toBeVisible();
-  await expect(job.locator('[data-via]')).toHaveText("Through the Infoblox API: the MCP's approval step isn't confirmed yet");
+  return job;
+}
 
+test('a single change says it goes through the Infoblox MCP, before and after', async ({ page }) => {
+  const job = await networkJob(page, { mcp: true, why: '' }, { mcp: 1, api: 0 });
+  await expect(job.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
   await job.getByRole('button', { name: 'Build it' }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
-  await expect(job.locator('[data-via]')).toHaveText("Used the Infoblox API: the MCP's approval step isn't confirmed yet");
+  await expect(job.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
+});
+
+test('once Infoblox refused the approval, a change says it goes by the API, and why', async ({ page }) => {
+  const WHY = "this account doesn't have MCP write permission";
+  const job = await networkJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
+  await expect(job.locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
+  await job.getByRole('button', { name: 'Build it' }).click();
+  await expect(job.getByText(/Done\./)).toBeVisible();
+  await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. Infoblox refused the approval.`);
 });
 
 // Each panel says what ITS lists did, not what the page's other lists did.

@@ -22,6 +22,20 @@ import (
 // summary for the same account and the same URL is kept here and sent instead,
 // so a cached panel still says where its data came from.
 
+// mcpWriteStatus is GET /api/mcp/write-status: which way a single-item change
+// would go now, for the line beside each write button before it is pressed.
+// mcp true goes to the Infoblox MCP first; otherwise why says why the API
+// makes it (mcp/write.go remembers a refused approval for an hour).
+func (d *Deps) mcpWriteStatus(w http.ResponseWriter, r *http.Request) {
+	ds := d.dash(r)
+	_, key := d.restFor(r).PinResolved()
+	why := via.NoService
+	if ds != nil && ds.McpFor != nil && key != "" {
+		why = ds.McpFor(key).WriteSkip()
+	}
+	d.json(w, r, 200, map[string]any{"mcp": why == "", "why": why})
+}
+
 // mcpTest is GET /api/mcp/test, Settings' Test MCP button. It forgets what was
 // remembered about the MCP for this request's key (a refusal, timeouts, the
 // rate window), asks the MCP once with app_ping, which reads and writes

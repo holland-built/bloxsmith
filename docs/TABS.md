@@ -549,7 +549,13 @@ Bloxsmith reads through Infoblox's AI connection, called MCP, first. It uses Inf
 
 A panel that reads several lists, some each way, says **Partly from the Infoblox MCP** and gives the reason for the rest. Nothing is switched off when the MCP is refused: the same data comes from the API.
 
-Changes still go through Infoblox's API, after Bloxsmith's own preview and your press of the button. The MCP has its own approval step for changes, and Bloxsmith does not use it until that step has been seen to work. The line under the button says so: **Through the Infoblox API: the MCP's approval step isn't confirmed yet**. Block domain and IQ Actions are the exceptions: they change things through the MCP, as before.
+A single change (one network or address in Automate, a DNS record or an object in Editor or Self-service, Block domain) goes to the MCP first, after Bloxsmith's own preview and your press of the button. The MCP answers with an approval form. Bloxsmith checks the form says exactly what the preview showed, approves it, and then reads the item back; only then is the change called done. If the form says anything else, Bloxsmith turns it down and changes nothing.
+
+- **Through the Infoblox MCP** beside the button: the change will go to the MCP. Afterwards the line says **Made through the Infoblox MCP**.
+- **Used the Infoblox API: this account doesn't have MCP write permission. Infoblox refused the approval.**: Infoblox refused the approval, so nothing was written through the MCP, and the API made the change instead. Bloxsmith remembers this for an hour, so the line beside the button says **Through the Infoblox API** before you press it.
+- If Bloxsmith cannot tell whether an approved change was made, it says so and does not send it again through the API, because that could make it twice. Check the item before trying again.
+
+Jobs that make many changes (site builds, teardowns, Site Lists) go through the API, and the line says why: **Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one**. IQ Actions change things through the MCP, as before.
 
 **Test MCP** in **Settings** > **Connections** forgets what Bloxsmith remembered about the MCP for this account, asks it once with a call that reads and changes nothing, and says how that went. The MCP uses the same Infoblox API key as everything else, so it works with no AI key.
 
@@ -564,14 +570,15 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Infra** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
-| Block a bad domain | **Block domain** on that search result. This changes your block list | `infoblox-portal_make_patch_request` |
-| Unblock it again | **Unblock** on that search result | `infoblox-portal_make_delete_request` |
+| Make one change: a network, an address, a DNS record, an object | **Automate**, **Self-service**, **Editor**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
+| Check an approval went through, or turn down a form that does not match the preview | After each change above | `infoblox-portal_get_approval_form`, `infoblox-portal_deny_approval` |
+| Block a bad domain, or unblock it | **Block domain** or **Unblock** on that search result. This changes your block list, the same way as one change above | `infoblox-portal_make_patch_request`, then `infoblox-portal_submit_approval` |
 | Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Test the connection | **Test MCP** in **Settings** | `infoblox-portal_app_ping` |
 
 The rest are not used:
 
-- **Changes, for now:** `infoblox-portal_make_post_request`, `infoblox-portal_make_put_request`, `infoblox-portal_get_approval_form`, `infoblox-portal_submit_approval`, `infoblox-portal_deny_approval`, `infoblox-portal_always_allow_approval`. Addresses, records and subnets are changed through Infoblox's API, with a preview first, until the MCP's approval step has been seen to work.
+- **Approve every change from now on:** `infoblox-portal_always_allow_approval`. Bloxsmith never calls it: each change is checked and approved on its own.
 - **Describe Infoblox's catalog:** `infoblox-portal_list_all_available_services`, `infoblox-portal_get_service_info`, `infoblox-portal_get_method_info`, `infoblox-portal_search_available_cubes`, `infoblox-portal_list_all_cubes`, `infoblox-portal_get_cube_info`, `infoblox-portal_read_resource`. Bloxsmith keeps its own copy, and a nightly check compares it with Infoblox's.
 - **Action states:** `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions`. Bloxsmith only moves an action between open and resolved.
 - **For Infoblox's own chat app:** `infoblox-portal_show_table`, `infoblox-portal_get_table_page`, `infoblox-portal_export_table_data`, `infoblox-portal_get_dashboard`, `infoblox-portal_user_action`. They drive its tables and dashboards.

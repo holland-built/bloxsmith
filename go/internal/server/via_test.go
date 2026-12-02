@@ -158,3 +158,34 @@ func TestMCPTestButtonClearsTheMemory(t *testing.T) {
 		t.Fatalf("after the test the MCP must be used again, got %v", v)
 	}
 }
+
+// The line beside each write button asks which way a write would go before it
+// is pressed: the MCP, or the API with the reason once the MCP has refused.
+func TestWriteStatusSaysWhichWayAWriteWouldGo(t *testing.T) {
+	var refuse atomic.Bool
+	srv := viaUpstream(t, &refuse)
+	d := viaDeps(srv)
+	h := d.withPinnedTenant(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/mcp/write-status" {
+			d.mcpWriteStatus(w, r)
+			return
+		}
+		_, _, _ = d.restFor(r).GetEx(viewsPath, nil)
+		d.json(w, r, 200, map[string]any{})
+	}))
+	status := func() map[string]any {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/mcp/write-status", nil))
+		var got map[string]any
+		_ = json.Unmarshal(rr.Body.Bytes(), &got)
+		return got
+	}
+	if got := status(); got["mcp"] != true || got["why"] != "" {
+		t.Fatalf("a fresh account writes through the MCP first, got %v", got)
+	}
+	refuse.Store(true)
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/x", nil))
+	if got := status(); got["mcp"] != false || got["why"] != "this account doesn't have MCP permission" {
+		t.Fatalf("after a refusal the write goes by the API with the reason, got %v", got)
+	}
+}

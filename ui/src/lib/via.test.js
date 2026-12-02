@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { mergeVia, NOT_INFOBLOX, pickVia, viaSentence, WRITE_BEFORE } from './via.js'
+import { mergeVia, NOT_INFOBLOX, pickVia, viaSentence, WRITE_BEFORE, writeAfter, writeBefore } from './via.js'
 
 const DENIED = "this account doesn't have MCP permission"
 const QUIET = "the MCP didn't answer"
@@ -49,8 +49,24 @@ test('lists that went to the API for different reasons each say theirs', () => {
     "From the Infoblox MCP, and the Infoblox API for custom lists: this account doesn't have MCP permission. Infoblox refused the call (HTTP 403); for zones: the MCP's answer here hasn't been checked against the API yet")
 })
 
-test('a write says before it runs that it goes through the API, and why', () => {
-  assert.equal(WRITE_BEFORE, "Through the Infoblox API: the MCP's approval step isn't confirmed yet")
+test('a many-change job says before it runs that it goes through the API, and why', () => {
+  assert.equal(WRITE_BEFORE, 'Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one')
+})
+
+test('a single change says before it runs which way it will go', () => {
+  assert.equal(writeBefore({ mcp: true, why: '' }), 'Through the Infoblox MCP')
+  assert.equal(writeBefore({ mcp: false, why: "this account doesn't have MCP write permission" }),
+    "Through the Infoblox API: this account doesn't have MCP write permission")
+  // Not known yet: say nothing rather than guess.
+  assert.equal(writeBefore(null), '')
+})
+
+test('after a refused approval the line says Infoblox refused it', () => {
+  assert.equal(viaSentence({ mcp: 0, api: 1, why: "this account doesn't have MCP write permission" }),
+    "Used the Infoblox API: this account doesn't have MCP write permission. Infoblox refused the approval.")
+  assert.equal(writeAfter({ mcp: 1, api: 0 }), 'Made through the Infoblox MCP')
+  assert.equal(writeAfter({ mcp: 0, api: 1, why: "this account doesn't have MCP write permission" }),
+    "Used the Infoblox API: this account doesn't have MCP write permission. Infoblox refused the approval.")
 })
 
 test('merging keeps the reason the person can act on', () => {

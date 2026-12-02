@@ -63,14 +63,16 @@ func TestApplyList_ARefusedChunkIsMarkedAndNoAnswerIsNot(t *testing.T) {
 	}
 }
 
-func TestBlockDomain_ASessionThatNeverOpenedIsNotSent(t *testing.T) {
+// The MCP refuses the session and the API refuses the change: nothing was
+// changed, and the screen says so.
+func TestBlockDomain_RefusedEverywhereChangesNothing(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	t.Cleanup(srv.Close)
-	s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil)), Mcp: mcp.New(srv.URL, func() string { return "Bearer t" })}
+	s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil)).WithRouter(mcp.NewRouter(srv.URL + "/mcp")), Mcp: mcp.New(srv.URL, func() string { return "Bearer t" })}
 	got := s.BlockDomain(context.Background(), "evil.example.com", testBlockListID)
-	if got["outcome"] != "not-sent" || !strings.Contains(fmt.Sprint(got["error"]), "Nothing was sent") {
+	if got["outcome"] != "rejected" || !strings.Contains(fmt.Sprint(got["error"]), "Nothing was changed") {
 		t.Fatalf("%v", got)
 	}
 }

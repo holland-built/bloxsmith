@@ -261,6 +261,9 @@ export function AllocatePanel({ start = {} }) {
     applyLabel: device ? 'Reserve' : 'Allocate',
     error: flow.error,
     message: flow.message,
+    // One address or one record: the Infoblox MCP first.
+    mcpWrite: true,
+    via: flow.via,
   }
 
   return (
@@ -463,6 +466,9 @@ export function DnsPanel({ start = {} }) {
     applyLabel: 'Create',
     error: flow.error,
     message: flow.message,
+    // One address or one record: the Infoblox MCP first.
+    mcpWrite: true,
+    via: flow.via,
   }
 
   return (

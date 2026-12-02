@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { useFontsLoaded } from '../lib/fonts.js'
 import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, useViaScope, ViaScope } from '../lib/api.js'
 import ViaLine from './ViaLine.jsx'
-import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY } from '../lib/via.js'
+import { tokenFetch } from '../lib/authFetch.js'
+import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY, writeAfter, writeBefore } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
 import { PANEL_HELP, builtLine } from '../lib/panelHelp.js'
@@ -3058,6 +3059,22 @@ export function needsSentence(needs) {
 // A button that cannot be pressed yet: greyed, not faded, so it reads in both themes.
 export const GREYED = { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
 
+// Which way a single change would go now: GET /api/mcp/write-status
+// ({ mcp, why }), asked each time the Apply button appears. null until then.
+function useWriteWay(on) {
+  const [way, setWay] = useState(null)
+  useEffect(() => {
+    if (!on) return undefined
+    let alive = true
+    tokenFetch('/api/mcp/write-status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive) setWay(j) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [on])
+  return way
+}
+
 export function PreviewApply({
   status = 'idle', // 'idle' | 'busy' | 'previewed' | 'applied'
   stale = false,
@@ -3075,10 +3092,12 @@ export function PreviewApply({
   part = 'all',
   needs,
   via,
+  mcpWrite = false, // a single change: the Infoblox MCP first (go/internal/mcp/write.go)
   children,
 }) {
   const busy = status === 'busy'
   const showApply = status === 'previewed' && !stale && !busy
+  const writeWay = useWriteWay(mcpWrite && showApply)
   const needsId = useId()
   const why = disabled && !busy ? needsSentence(needs) : ''
 
@@ -3114,12 +3133,15 @@ export function PreviewApply({
       )}
     </>
   )
-  // Which way the write goes, under the button before it runs (writes stay on
-  // the Infoblox API for now, see ViaLine.jsx), and which way it went after:
-  // the reply's own `_via` when the caller passes it.
-  const beforeLine = showApply && <ViaLine text={WRITE_BEFORE} className="basis-full !mt-0" />
-  const afterLine = status === 'applied' && !error && (
-    <ViaLine via={via ?? { mcp: 0, api: 1, why: WRITE_WHY }} className="!mt-0" />
+  // Which way the write goes, under the button before it runs, and which way
+  // it went after: the reply's own `_via` when the caller passes it. A single
+  // change asks the server first (the MCP, or the API and why); a job that
+  // makes many changes always goes by the API (WRITE_WHY).
+  const beforeText = mcpWrite ? writeBefore(writeWay) : WRITE_BEFORE
+  const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full !mt-0" />
+  const afterVia = via ?? (mcpWrite ? null : { mcp: 0, api: 1, why: WRITE_WHY })
+  const afterLine = status === 'applied' && !error && afterVia && (
+    <ViaLine text={writeAfter(afterVia)} className="!mt-0" />
   )
   const whyNote = why && (
     <span id={needsId} className="text-note text-muted">{why}</span>

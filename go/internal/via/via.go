@@ -34,10 +34,18 @@ const (
 	// Infoblox did not accept the key for the MCP (401).
 	BadKey = "the MCP didn't accept this key"
 
-	// Writes stay on the API until the MCP's approval step has been seen to
-	// work: its write tools stop at an approval form, and what they return has
-	// not been confirmed. Every write records this.
-	Write = "the MCP's approval step isn't confirmed yet"
+	// A job that makes many changes (site builds, teardowns, list updates)
+	// stays on the API: every MCP change stops at its own approval form.
+	// Single-item changes go to the MCP first (rest.WithMCPWrites).
+	Write = "this makes many changes, and the MCP needs an approval for each one"
+
+	// The MCP made an approval form, but Infoblox refused the approval: an
+	// API key cannot approve its own MCP changes (seen live 2026-12-02).
+	// Remembered for an hour per account (mcp/write.go).
+	WriteDenied = "this account doesn't have MCP write permission"
+	// The MCP could not prepare the change (it answered with an error), so
+	// nothing was written.
+	WriteFailed = "the MCP couldn't prepare this change"
 
 	// Reads the MCP cannot do yet, decided before asking it.
 	NoService   = "the MCP has no way to read this yet"
@@ -126,7 +134,7 @@ const maxParts = 64
 
 // rank orders the reasons: what the person can act on first (permission),
 // then what went wrong just now, then what the MCP cannot do yet.
-var rank = map[string]int{Denied: 0, BadKey: 1, Quiet: 2, Busy: 3}
+var rank = map[string]int{Denied: 0, WriteDenied: 0, BadKey: 1, Quiet: 2, Busy: 3}
 
 // Summary reports the calls so far, or nil when there were none.
 func (t *Trace) Summary() *Summary {

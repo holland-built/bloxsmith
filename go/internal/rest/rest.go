@@ -353,7 +353,32 @@ type Client struct {
 	// trace records which way each call of one request went. Nil for
 	// background work.
 	trace *via.Trace
+	// mcpWrites offers this client's writes to the MCP first (WithMCPWrites).
+	// Off by default: only single-item changes opt in; site builds and
+	// teardowns make many changes and stay on the API.
+	mcpWrites bool
+	writeCtx  context.Context
 }
+
+// WriteRouter is the MCP side of a write: mcp.Router. done false means
+// nothing was written and the API should make the change, for the reason why.
+// done true means the MCP handled it, and status, body and err are the
+// outcome; an err then must never be retried by the API.
+type WriteRouter interface {
+	Write(ctx context.Context, auth, method, path string, body any, params map[string]string,
+		readBack func(path string) (any, int, error)) (respBody any, status int, err error, done bool, why string)
+}
+
+// WithMCPWrites returns a copy whose writes go to the MCP first, bounded by
+// ctx (the request's, so a person who gives up does not leave a write waiting).
+func (c *Client) WithMCPWrites(ctx context.Context) *Client {
+	cp := *c
+	cp.mcpWrites, cp.writeCtx = true, ctx
+	return &cp
+}
+
+// MCPWrites reports whether this client offers its writes to the MCP.
+func (c *Client) MCPWrites() bool { return c != nil && c.mcpWrites }
 
 // ReadRouter is the MCP side of a read: mcp.Router. ok true means the MCP
 // answered and body is shaped as this API's reply; otherwise why says why the
@@ -740,9 +765,29 @@ func (c *Client) Write(method, path string, body any, params map[string]string) 
 // WriteIfMatch is Write with an If-Match header when etag is not empty, so
 // Infoblox can answer 412 instead of saving over a newer version.
 func (c *Client) WriteIfMatch(method, path string, body any, params map[string]string, etag string) (any, int, error) {
-	// Writes stay on the API until the MCP's approval step has been seen to
-	// work (its write tools stop at an approval form whose reply is unconfirmed).
-	c.trace.APIAt(path, via.Write)
+	// A single-item change (mcpWrites) goes to the MCP first, through its
+	// approval step (mcp/write.go). A save that needs the version tag, and
+	// every change of a many-change job, stays on the API.
+	switch wr, ok := c.router.(WriteRouter); {
+	case !c.mcpWrites || !ok:
+		c.trace.APIAt(path, via.Write)
+	case etag != "":
+		c.trace.APIAt(path, via.NeedsETag)
+	default:
+		direct := *c
+		direct.router, direct.trace = nil, nil
+		readBack := func(p string) (any, int, error) { return direct.GetEx(p, nil) }
+		ctx := c.writeCtx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		out, status, err, done, why := wr.Write(ctx, c.authValue(), strings.ToUpper(method), path, body, params, readBack)
+		if done {
+			c.trace.MCPAt(path)
+			return out, status, err
+		}
+		c.trace.APIAt(path, why)
+	}
 	var rdr io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
