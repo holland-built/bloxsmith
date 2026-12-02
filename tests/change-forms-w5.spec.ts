@@ -155,13 +155,13 @@ test('codex D12: the Live log says nothing can run while the IP spaces failed to
 
 // Find item left Automate on 2026-12-01 (the header box looks things up).
 test('D5, D18: Plan it looks disabled while empty', async ({ page }) => {
-  await page.goto('/#automate');
+  await page.goto('/#automate?job=describe');
   await looksDisabled(page.getByRole('button', { name: 'Plan it' }));
 });
 
 test('D19: a failed Plan it is announced', async ({ page }) => {
   await page.route('**/api/desk/plan', (r) => r.fulfill({ status: 500, json: { error: 'The AI did not answer.' } }));
-  await page.goto('/#automate');
+  await page.goto('/#automate?job=describe');
   await page.getByRole('textbox', { name: 'Describe the job' }).fill('make a network');
   await page.getByRole('button', { name: 'Plan it' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'The AI did not answer.' })).toBeVisible();

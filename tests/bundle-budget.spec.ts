@@ -72,7 +72,7 @@ import { test, expect } from './fixtures';
 // entry chunk 150,295 -> 150,905 B (the Card header code in ui.jsx that keeps
 // a panel's About and menu buttons on the title line, which every tab shares).
 // vendor-react did not move and no charts chunk is on the route.
-const BUDGET_BYTES = 406 * 1024; // 415,744 B
+const BUDGET_BYTES = 408 * 1024; // 417,792 B
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
@@ -99,6 +99,15 @@ const BUDGET_BYTES = 406 * 1024; // 415,744 B
 // count includes it: about 415,682 B. To fit, Plan it's results, the checked
 // list under a preview, a failed Build's wording, the pinned job rows and each
 // Delete are fetched only when shown. The budget itself did not change.
+//
+// RAISED 406 -> 408 KB on 2026-12-01, with the chunks that grew identified,
+// when the one-box picker and the rest of the second release joined Automate:
+// 415,713 -> 417,466 B. FilterSelect 2,833 -> 5,219 B (+2,386: one box to type
+// in or open, with the list narrowing under it and keys to move through it),
+// MadeRecent 2,900 -> 3,357 B (+457: the demo server's own Delete, fetched only
+// when shown), Automate 14,239 -> 13,295 B (-944: the suggestion buttons gone)
+// and the entry chunk 155,162 -> 155,016 B (-146). vendor-react did not move
+// and no charts chunk is on the route.
 const ROUTE = '/#automate?job=network';
 
 test('Make a new network on Automate downloads less JavaScript than the committed budget', async ({ page }) => {

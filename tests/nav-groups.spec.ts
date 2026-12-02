@@ -96,14 +96,16 @@ for (const [w, h] of [
   test(`P6c: header does not overflow at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/?cb=p6c-${w}#overview`);
-    await expect(page.locator('header')).toHaveCount(1);
+    // The app's own header, the page's banner. Overview has a <header> of its
+    // own inside the page, which is not this one.
+    const banner = page.getByRole('banner');
+    await expect(banner).toHaveCount(1);
     // The right-hand cluster grows AFTER first paint (ConnStatus / UpdateButton
     // fetches resolving). Measuring before that settles would measure a header
     // narrower than the one a user sees.
     await page.waitForTimeout(2500);
 
-    const m = await page.evaluate(() => {
-      const el = document.querySelector('header')!;
+    const m = await banner.evaluate((el) => {
       return {
         scrollWidth: el.scrollWidth,
         clientWidth: el.clientWidth,

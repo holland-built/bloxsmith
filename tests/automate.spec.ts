@@ -417,7 +417,7 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   await page.route('**/api/desk/plan', (route) => json(route, { unclear: 'the Thursday date', jobs: [
     { job: 'demo', answers: { customer: 'acme-bank', region: 'emea', include_server: false }, says: 'A demo for acme-bank in Europe' },
   ] }));
-  await page.goto('/#automate');
+  await page.goto('/#automate?job=describe');
   await page.getByRole('textbox', { name: 'Describe the job' }).fill('demo for acme bank in europe, no server, on Thursday');
   await page.getByRole('button', { name: 'Plan it' }).click();
   const plan = page.locator('[data-plan]');

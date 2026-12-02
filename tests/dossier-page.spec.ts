@@ -184,9 +184,10 @@ test.describe('palette: indicator search', () => {
   test('an empty query still lists every tab and offers no indicator row', async ({ page }) => {
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    // 22 tabs — the palette still receives TABS,
-    // never PAGES, so the hidden dossier page must not be in this list.
-    await expect(dialog.getByRole('option')).toHaveCount(22);
+    // 19 tabs (Get an address, Provision and the Editor became jobs on
+    // Automate on 2026-12-01). The palette still receives TABS, never PAGES,
+    // so the hidden dossier page must not be in this list.
+    await expect(dialog.getByRole('option')).toHaveCount(19);
     await expect(dialog.getByText(/Search everything for/)).toHaveCount(0);
     await expect(dialog.getByRole('option', { name: /^Dossier$/ })).toHaveCount(0);
   });

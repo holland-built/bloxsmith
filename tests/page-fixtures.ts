@@ -1107,6 +1107,8 @@ export async function openJob(page: Page, title: string) {
   await page.locator('#automate-jobs').waitFor({ state: 'attached' });
   if (!(await nav.isVisible())) await page.getByRole('button', { name: 'Pick another job' }).click();
   await nav.getByRole('link', { name: title, exact: true }).click();
+  // Until the picked job shows, the job shown before it is still the visible one.
+  await page.getByRole('heading', { level: 2, name: title, exact: true }).waitFor();
   return page.locator('[data-automate-job]:not([hidden])');
 }
 

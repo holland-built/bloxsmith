@@ -4,7 +4,7 @@
   - region "Make the list":
     - heading "Make the list" [level=2]
     - group "Where the sites come from":
-      - text: Where the sites come from
+      - text: ""
       - 'radio "Top sites: the most popular, and your network''s busiest" [checked]'
       - text: "Top sites: the most popular, and your network's busiest"
       - radio "A CSV file"
@@ -18,7 +18,7 @@
       - /placeholder: e.g. example.com
     - button "Save never-add list" [disabled]
     - group "The list they go into":
-      - text: The list they go into
+      - text: ""
       - radio "Make a new list" [checked]
       - text: Make a new list
       - radio "Add to a list I have"
@@ -26,7 +26,7 @@
       - textbox "New list name":
         - /placeholder: e.g. top-sites
     - group "Policy":
-      - text: Policy
+      - text: ""
       - status
       - combobox "Policy":
         - option "Select policy…" [selected]
@@ -52,7 +52,9 @@
     - paragraph: Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.
     - button "Propose changes every day" [disabled]
     - text: To turn this on, press Get both lists, pick a list under Add to a list I have (make a new list first), pick a policy.
-  - region "Lists and rules made here":
-    - heading "Lists and rules made here" [level=2]
-    - paragraph: Newest first. Delete a rule before its list. Each delete asks first.
-    - text: Nothing made here yet.
+  - region "Made with Bloxsmith on this page":
+    - heading "Made with Bloxsmith on this page" [level=2]
+    - paragraph: Cannot tell which account this is, so nothing is listed.
+    - paragraph:
+      - link "See everything made":
+        - /url: "#made"

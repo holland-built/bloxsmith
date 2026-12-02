@@ -80,7 +80,7 @@ test('Settings: a greyed-out Add says a key is needed', async ({ page }) => {
 // The Assets box is left out at 320: its card header gives the box 66px there,
 // too little for any useful hint, and widening it is a header layout change.
 const HINTS: [string, string, number[]][] = [
-  ['#automate', 'Describe the job', [320, 390]],
+  ['#automate?job=describe', 'Describe the job', [320, 390]],
   ['#network', 'Search address, hostname, MAC', [320, 390]],
   ['#assets', 'Search assets by name, IP address or hardware (MAC) address', [390]],
 ];

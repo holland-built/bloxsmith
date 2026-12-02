@@ -83,7 +83,7 @@ test('the job list is a list of links, and picking one moves focus to its headin
   await page.goto('/#automate');
   const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   await expect(nav.getByRole('link')).toHaveText([
-    'Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready',
+    'Describe a job', 'Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready',
     'Give back an address', 'Change a DNS record', 'Edit anything else', 'Made with Bloxsmith',
   ]);
   await expect(nav.getByRole('link', { name: 'Made with Bloxsmith' })).toHaveAttribute('href', '#made');
@@ -203,10 +203,36 @@ test('printer-02 in the header box is looked up, never asked', async ({ page }) 
   expect(asked).toBe(0);
 });
 
-test('Automate has no Find box; its sentence box is one labelled line', async ({ page }) => {
+test('Automate has no Find box, and no bar above the list: Describe a job is its first row', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
   await expect(page.getByRole('textbox', { name: /^Find/ })).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Describe the job' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Plan it' })).toBeVisible();
+  // The describe box is not above the list any more; it is a job like the others.
+  await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
+  const row = nav.getByRole('link').first();
+  await expect(row).toHaveText('Describe a job');
+  await expect(row).toHaveAttribute('href', '#automate?job=describe');
+  // Styled like any other row.
+  const look = (l: import('@playwright/test').Locator) => l.evaluate((el) => {
+    const c = getComputedStyle(el);
+    return [c.fontSize, c.paddingLeft, c.paddingTop, c.color, c.fontWeight];
+  });
+  expect(await look(row)).toEqual(await look(nav.getByRole('link', { name: 'Add a DNS name' })));
+  await row.click();
+  const pane = page.locator('[data-automate-job="describe"]');
+  await expect(page.getByRole('heading', { level: 2, name: 'Describe a job' })).toBeFocused();
+  await expect(pane.getByRole('textbox', { name: 'Describe the job' })).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Plan it' })).toBeVisible();
+  await expect(row).toHaveAttribute('aria-current', 'page');
+});
+
+test('on a phone Describe a job is one more choice under Pick another job', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeLists(page);
+  await page.goto('/#automate?job=dns');
+  await page.getByRole('button', { name: 'Pick another job' }).click();
+  await page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: 'Describe a job' }).click();
+  await expect(page.locator('[data-automate-job="describe"]').getByRole('button', { name: 'Plan it' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
