@@ -79,7 +79,7 @@ function fakeBin(dir, name, extra = '') {
   chmodSync(p, 0o755)
 }
 
-function run(tool, code, stdin) {
+function run(tool, code, stdin, extraEnv = {}) {
   const root = mkdtempSync(join(tmpdir(), 'bloxsmith-run-'))
   const bin = join(root, 'bin')
   const work = join(root, 'work')
@@ -93,7 +93,7 @@ function run(tool, code, stdin) {
   const script = join(root, 'script.sh')
   const { text } = runScriptFor(tool, 'ip', code, 'https://csp.eu.infoblox.com')
   writeFileSync(script, text)
-  const env = { PATH: `${bin}:/usr/bin:/bin`, LOG: log, HOME: root }
+  const env = { PATH: `${bin}:/usr/bin:/bin`, LOG: log, HOME: root, ...extraEnv }
   const out = execFileSync('/bin/sh', [script], { cwd: work, env, input: stdin, encoding: 'utf8' })
   const folders = readdirSync(work)
   return { out, work, folders, calls: readFileSync(log, 'utf8'), envs: readFileSync(log + '.env', 'utf8') }
@@ -146,4 +146,13 @@ test('run for real, $(...) and backticks in an answer are written as text, never
   const r = run('terraform', code, KEY + '\n')
   assert.equal(readFileSync(join(r.work, r.folders[0], 'main.tf'), 'utf8'), code)
   assert.throws(() => statSync(marker), /ENOENT/)
+})
+
+test('someone who set BLOXONE_API_KEY and BLOXONE_CSP_URL, as main.tf says, is not asked for the key again', () => {
+  const r = run('terraform', tf, '', { BLOXONE_API_KEY: KEY, BLOXONE_CSP_URL: 'https://csp.ap.infoblox.com' })
+  assert.ok(!r.out.includes('API key'), 'no prompt')
+  assert.match(r.envs, new RegExp(`BLOXONE_API_KEY=${KEY}`))
+  assert.match(r.envs, /BLOXONE_CSP_URL=https:\/\/csp\.ap\.infoblox\.com/)
+  assert.deepEqual(r.calls.trim().split('\n'), ['terraform init', 'terraform plan', 'terraform apply'])
+  for (const f of filesUnder(join(r.work, r.folders[0]))) assert.ok(!readFileSync(f, 'utf8').includes(KEY), f)
 })

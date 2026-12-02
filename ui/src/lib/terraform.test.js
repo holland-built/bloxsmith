@@ -9,7 +9,10 @@ test('an IP address becomes bloxone_ipam_address with next_available_id', () => 
   const t = terraformFor('ip', { space: 'ipam/ip_space/a', subnet_id: 'ipam/subnet/s2', name: 'printer-02' })
   assert.match(t, PROVIDER)
   assert.match(t, /provider "bloxone" \{\}/)
-  assert.match(t, /INFOBLOX_PORTAL_KEY/)
+  // The bloxone provider reads these two (go/internal/demo/build.go).
+  assert.match(t, /BLOXONE_API_KEY/)
+  assert.match(t, /BLOXONE_CSP_URL/)
+  assert.doesNotMatch(t, /INFOBLOX_PORTAL/)
   assert.match(t, /resource "bloxone_ipam_address" "this" \{/)
   assert.match(t, /  space {13}= "ipam\/ip_space\/a"/)
   assert.match(t, /  next_available_id = "ipam\/subnet\/s2"/)
