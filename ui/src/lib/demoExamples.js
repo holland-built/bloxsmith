@@ -17,6 +17,8 @@ const has = (d, k) => !!(d?.[k] && d[k].id)
 export function demoState(d) {
   if (!d) return { state: 'checking', text: '' }
   if (d.ok === false) return { state: 'unknown', text: d.error || d.reason || 'Bloxsmith could not tell who is signed in.' }
+  // The name is already used by someone else's demo data: nothing here may touch it.
+  if (d.conflict) return { state: 'conflict', text: d.reason || 'That demo name belongs to someone else.' }
   const whole = PARTS.every((k) => has(d, k))
   if (d.ready && !d.partial && whole) return { state: 'ready', text: '' }
   if (d.partial || PARTS.some((k) => has(d, k))) return { state: 'partial', text: d.reason || 'Some of it is missing.' }

@@ -20,10 +20,16 @@ export function Code({ children }) {
   return <code className="font-mono text-copy text-txt bg-line px-1.5 py-0.5 rounded-mark">{children}</code>
 }
 
-// What a preview says it would make or delete, as lines.
+// What a preview says it would make (would_make: {kind, name}) or delete
+// (would_remove: {kind, label, blocked}), as lines.
+const KIND = { ip_space: 'IP space', view: 'DNS view', dns_view: 'DNS view', zone: 'DNS zone', auth_zone: 'DNS zone', subnet: 'Network', address_block: 'Address block' }
 function lines(res) {
-  const list = [res?.would, res?.items, res?.steps, res?.plan].find(Array.isArray) || []
-  return list.map((x) => (typeof x === 'string' ? x : x?.label || x?.name || x?.what || x?.id || '')).filter(Boolean)
+  const list = [res?.would_make, res?.would_remove].find(Array.isArray) || []
+  return list.map((x) => {
+    if (typeof x === 'string') return x
+    const what = `${KIND[x?.kind] || x?.kind || ''} ${x?.name || x?.label || x?.id || ''}`.trim()
+    return x?.blocked ? `${what} (kept: ${typeof x.blocked === 'string' ? x.blocked : 'something else still uses it'})` : what
+  }).filter(Boolean)
 }
 
 const madeOn = (run) => {
@@ -52,6 +58,8 @@ export default function DemoDataRow({ removable = false }) {
     if (!r.ok || r.data?.ok === false) {
       setStep(null)
       setError(writeFailureText(r.status, r.data, kind === 'make' ? 'set up the demo data' : 'remove the demo data'))
+      // A live run that failed part way has still changed something; show what is there now.
+      if (!body.dry) { demoDataChanged(); api.refetch() }
       return
     }
     if (body.dry) { setStep({ kind, res: r.data || {} }); return }
@@ -75,6 +83,9 @@ export default function DemoDataRow({ removable = false }) {
         {text} Until Bloxsmith knows who is signed in, it cannot make or find your demo data.
       </p>
     )
+  } else if (state === 'conflict') {
+    title = 'Your demo data'
+    says = <p role="alert" className="text-copy text-muted">{text}</p>
   } else if (state === 'ready') {
     title = 'Your demo data'
     says = (
@@ -118,7 +129,7 @@ export default function DemoDataRow({ removable = false }) {
             : <p className="text-copy text-muted">Everything named <Code>{name}</Code>.</p>}
           <div className="flex flex-wrap items-center gap-4 mt-1">
             {step.kind === 'make'
-              ? <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: false })}>Make it</button>
+              ? <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: false, confirm: step.res.confirm })}>Make it</button>
               : <button type="button" className={`${BTN} bg-crit text-on-crit`} disabled={!canWrite} onClick={() => send('remove', { dry: false, confirm: step.res.confirm })}>Delete demo data</button>}
             <button type="button" className={LINK} disabled={busy} onClick={() => setStep(null)}>Cancel</button>
           </div>

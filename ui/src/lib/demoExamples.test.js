@@ -88,6 +88,10 @@ test('demoState names each case', () => {
   assert.match(part.text, /The DNS zone is missing/)
   assert.equal(demoState({ ...DEMO, subnet: null }).state, 'partial')
   assert.equal(demoState(DEMO).state, 'ready')
+  const taken = demoState({ ...DEMO, ready: false, conflict: true, reason: 'That name belongs to someone else.' })
+  assert.equal(taken.state, 'conflict')
+  assert.match(taken.text, /someone else/)
+  assert.deepEqual(examplesFor('ip', { ...DEMO, conflict: true }), [])
 })
 
 test('addressIn counts from the network address and stays inside it', () => {

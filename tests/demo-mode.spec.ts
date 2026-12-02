@@ -21,6 +21,8 @@ const DEMO = {
   zone: { id: 'dns/auth_zone/demo', fqdn: 'sholland.bloxsmith-demo.test.' },
   subnet: { id: 'ipam/subnet/demo', cidr: '10.250.1.0/24' },
 };
+const MAKE_CODE = '0123456789abcdef';
+const REMOVE_CODE = 'fedcba9876543210';
 const NONE = { ...DEMO, ready: false, space: null, view: null, zone: null, subnet: null };
 
 type World = { demo?: unknown; demoStatus?: number; writable?: boolean; purpose?: 'demo' | 'network' | null };
@@ -58,16 +60,22 @@ async function world(page: Page, w: World = {}) {
     if (r.request().method() === 'GET') { calls.get++; return json(r, w.demo ?? DEMO, w.demoStatus ?? 200); }
     const body = r.request().postDataJSON();
     calls.posts.push({ url: '/api/demo-data', body });
-    if (body.dry) return json(r, { ok: true, dry: true, would: ['IP space bloxsmith-demo-sholland', 'DNS view bloxsmith-demo-sholland', 'Zone sholland.bloxsmith-demo.test', 'Network 10.250.1.0/24'] });
+    // The shapes the server helper built (coordinator, 2026-12-02).
+    if (body.dry) return json(r, { ...(w.demo as object ?? NONE), dry_run: true, confirm: MAKE_CODE, would_make: [
+      { kind: 'ip_space', name: 'bloxsmith-demo-sholland' }, { kind: 'view', name: 'bloxsmith-demo-sholland' },
+      { kind: 'zone', name: 'sholland.bloxsmith-demo.test' }, { kind: 'subnet', name: '10.250.1.0/24' }] });
     w.demo = DEMO;
-    return json(r, { ok: true });
+    return json(r, { ...DEMO, made: [{ kind: 'ip_space', id: DEMO_SPACE.id }] });
   });
   await page.route('**/api/demo-data/remove', (r) => {
     const body = r.request().postDataJSON();
     calls.posts.push({ url: '/api/demo-data/remove', body });
-    if (body.dry) return json(r, { ok: true, dry: true, confirm: 'k7q2', would: ['IP space bloxsmith-demo-sholland', 'DNS view bloxsmith-demo-sholland'] });
+    if (body.dry) return json(r, { ok: true, dry_run: true, confirm: REMOVE_CODE, would_remove: [
+      { id: DEMO_SPACE.id, kind: 'ip_space', label: 'bloxsmith-demo-sholland', exists: true },
+      { id: 'dns/view/demo', kind: 'view', label: 'bloxsmith-demo-sholland', exists: true }] });
+    if (body.confirm !== REMOVE_CODE) return json(r, { ok: false, error: 'The preview is out of date. Preview again.' }, 409);
     w.demo = NONE;
-    return json(r, { ok: true });
+    return json(r, { ok: true, removed: [{ id: DEMO_SPACE.id, state: 'gone' }] });
   });
   return calls;
 }
@@ -167,11 +175,13 @@ test('check 3: Demos and practice offers Set up demo data, previewed first, and 
   await expect(row).toContainText('bloxsmith-demo-sholland');
 
   await row.getByRole('button', { name: 'Set up demo data' }).click();
-  await expect(row.getByText('Zone sholland.bloxsmith-demo.test')).toBeVisible();
+  await expect(row.getByText('DNS zone sholland.bloxsmith-demo.test')).toBeVisible();
   expect(calls.posts).toEqual([{ url: '/api/demo-data', body: { dry: true } }]);
   await row.getByRole('button', { name: 'Make it' }).click();
   await expect(row).toHaveAttribute('data-demo-state', 'ready');
-  expect(calls.posts.at(-1)).toEqual({ url: '/api/demo-data', body: { dry: false } });
+  // The real Set up sends the code its preview gave, so the server can refuse
+  // it if the account changed in between.
+  expect(calls.posts.at(-1)).toEqual({ url: '/api/demo-data', body: { dry: false, confirm: MAKE_CODE } });
   await expect(row).toContainText('Your demo data');
 });
 
@@ -274,6 +284,17 @@ test('check 8b: no demo data yet says so on the job too', async ({ page }) => {
   await expect(examples(page).locator('[data-demo-example]')).toHaveCount(0);
 });
 
+test('check 8c: a demo name that belongs to someone else says so and offers no Set up and no examples', async ({ page }) => {
+  const calls = await world(page, { purpose: 'demo', demo: { ...NONE, conflict: true, reason: 'bloxsmith-demo-sholland already belongs to someone else on this account.' } });
+  await page.goto('/#automate');
+  await openJob(page, 'Get an IP address');
+  await examples(page).locator('summary').click();
+  await expect(examples(page)).toContainText('already belongs to someone else');
+  await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toHaveCount(0);
+  await expect(examples(page).locator('[data-demo-example]')).toHaveCount(0);
+  expect(calls.posts).toEqual([]);
+});
+
 test('check 9: switching purpose takes the examples away and back, and never removes demo data', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo' });
   await page.goto('/#automate');
@@ -317,7 +338,7 @@ test('check 9c: Remove demo data previews, then deletes with the confirm code it
   expect(calls.posts).toEqual([{ url: '/api/demo-data/remove', body: { dry: true } }]);
   await pane.getByRole('button', { name: 'Delete demo data' }).click();
   await expect(pane.locator('[data-demo-data]')).toHaveAttribute('data-demo-state', 'none');
-  expect(calls.posts.at(-1)).toEqual({ url: '/api/demo-data/remove', body: { dry: false, confirm: 'k7q2' } });
+  expect(calls.posts.at(-1)).toEqual({ url: '/api/demo-data/remove', body: { dry: false, confirm: REMOVE_CODE } });
 });
 
 test('check 10: read-only, a refused write and an unknown person each show the real reason and change nothing', async ({ page }) => {
