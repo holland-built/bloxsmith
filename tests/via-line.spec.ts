@@ -91,12 +91,12 @@ test('a single change says it goes through the Infoblox MCP, before and after', 
 });
 
 test('once Infoblox refused the approval, a change says it goes by the API, and why', async ({ page }) => {
-  const WHY = "this account doesn't have MCP write permission";
+  const WHY = "Infoblox refused MCP writes for this key";
   const job = await networkJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
   await expect(job.getByRole('button', { name: 'Make this change' }).locator('..').locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
   await job.getByRole('button', { name: 'Make this change' }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
-  await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. Infoblox refused the approval.`);
+  await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. MCP writes may not be switched on yet, or the key lacks MCP Server Write.`);
 });
 
 // Each panel says what ITS lists did, not what the page's other lists did.
@@ -143,11 +143,15 @@ test('Test MCP in Settings asks the MCP again and says how it went', async ({ pa
   let asked = 0;
   await page.route('**/api/mcp/test', (route) => {
     asked += 1;
-    return json(route, { ok: true, message: 'The Infoblox MCP answered. Bloxsmith reads through it first.' });
+    return json(route, { ok: true, message: 'The Infoblox MCP answered. Bloxsmith reads through it first.',
+      access: 'Read and write (MCP Server Admin group)' });
   });
   await page.goto('/#overview');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Test MCP' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'The Infoblox MCP answered.' })).toBeVisible();
+  const result = page.getByRole('status').filter({ hasText: 'The Infoblox MCP answered.' });
+  await expect(result).toBeVisible();
+  // It also says whether this key can only read through the MCP, or read and write.
+  await expect(result).toContainText('Read and write (MCP Server Admin group)');
   expect(asked).toBe(1);
 });

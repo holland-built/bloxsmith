@@ -85,9 +85,38 @@ func (c *Client) WriteSkip() string {
 		return via.NoService
 	}
 	if c.WriteRefused() {
-		return via.WriteDenied
+		return c.writeDeniedWhy()
 	}
 	return c.Skip(4)
+}
+
+// writeDeniedWhy is the refusal's reason: without "or the key lacks MCP
+// Server Write" when the key is known to have it.
+func (c *Client) writeDeniedWhy() string {
+	if has, known := c.HasWrite(); known && has {
+		return via.WriteDeniedHasWrite
+	}
+	return via.WriteDenied
+}
+
+// NoteHasWrite remembers whether this key's Infoblox groups include MCP
+// Server Admin (read and write), read by Settings' Test MCP or write-status.
+func (c *Client) NoteHasWrite(has bool) {
+	health.mu.Lock()
+	defer health.mu.Unlock()
+	st := stateFor(c.tag())
+	st.groupsRead, st.hasWrite = true, has
+}
+
+// HasWrite is what NoteHasWrite remembered; known false when nothing was.
+func (c *Client) HasWrite() (has, known bool) {
+	if c == nil {
+		return false, false
+	}
+	health.mu.Lock()
+	defer health.mu.Unlock()
+	st := stateFor(c.tag())
+	return st.hasWrite, st.groupsRead
 }
 
 func (c *Client) noteWriteRefused() {
@@ -192,7 +221,7 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 		if state != "success" && state != "" {
 			// Confirmed: the approval was refused and nothing was written.
 			c.noteWriteRefused()
-			return res, false, via.WriteDenied
+			return res, false, c.writeDeniedWhy()
 		}
 	}
 	if state != "success" {
