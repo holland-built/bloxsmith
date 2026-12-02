@@ -892,6 +892,7 @@ func TestDemoData_SameLoginAtAnotherCompanyNeverTouchesTheFirst(t *testing.T) {
 			t.Fatalf("the first jsmith's %s is gone", id)
 		}
 	}
+	d.Vault = demoDeps(t).Vault
 	dm, _ := d.demoBuilderFor(httptest.NewRequest("GET", "/api/demo/preflight", nil))
 	if dm.SpaceOwner != "jsmith@partner.com" {
 		t.Fatalf("Demo server owner = %q, want the whole email", dm.SpaceOwner)

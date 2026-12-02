@@ -72,7 +72,8 @@ func (d *Deps) demoFor(r *http.Request) (*demo.Demo, string) {
 func (d *Deps) demoBuilderFor(r *http.Request) (*demo.Demo, string) {
 	dm, why := d.demoFor(r)
 	if c, ok := dm.API.(*rest.Client); ok && c.Pinned() {
-		dm.SpaceName = demo.PersonFor(d.signedInEmail(c)).Name
+		p := demo.PersonFor(d.signedInEmail(c))
+		dm.SpaceName, dm.SpaceOwner = p.Name, p.Email
 	}
 	return dm, why
 }
