@@ -44,7 +44,11 @@ type Demo struct {
 	Key     string
 	BaseURL string
 	Account string // where Key writes, recorded on each run
-	Cfg     Config
+	// SpaceName is the signed-in person's demo IP space (PersonFor), so two
+	// people on one Infoblox account never share or fight over one. Empty when
+	// Bloxsmith cannot tell who is signed in; then nothing is built.
+	SpaceName string
+	Cfg       Config
 	Now     func() time.Time
 	Sleep   func(time.Duration)
 	Timeout time.Duration // how long to wait for the join and for DNS answers
@@ -169,6 +173,9 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 	if p := d.Cfg.Problems(); len(p) > 0 {
 		return nil, errors.New(strings.Join(p, "; "))
 	}
+	if d.SpaceName == "" {
+		return nil, errors.New("Infoblox did not say whose API key this is, so the demo IP space cannot be named after you; nothing was built")
+	}
 	// The demo network is shared by every run. Changing it under a run that
 	// still exists would move or replace the network that run's VM sits on.
 	live, err := d.Store.Live()
@@ -215,11 +222,20 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 	subnet, cidr := d.Cfg.SubnetParts()
 	if err := step("network", func() error {
 		emit(Event{Step: "network", Code: Code("net")})
+		// The person's space, when it is there and this folder does not
+		// already manage one, is used rather than made a second time. A list
+		// that cannot be read leaves it to Terraform to make it; Infoblox
+		// refuses a second space with the same name, so that cannot duplicate.
+		spaceID := ""
+		if !d.stateHoldsSpace() {
+			spaceID, _ = d.existingSpace()
+		}
 		if err := writeStage("net", d.Store.netDir()); err != nil {
 			return err
 		}
 		return d.apply(ctx, "network", d.Store.netDir(), emit, map[string]string{
-			"subnet": subnet, "cidr": strconv.Itoa(cidr), "gateway": d.Cfg.Gateway})
+			"subnet": subnet, "cidr": strconv.Itoa(cidr), "gateway": d.Cfg.Gateway,
+			"space_name": d.SpaceName, "space_id": spaceID})
 	}); err != nil {
 		return fail("network", err)
 	}

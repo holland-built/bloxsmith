@@ -73,7 +73,7 @@ func newDemo(t *testing.T, run *fakeRun, api *fakeAPI) *Demo {
 	t.Setenv("PATH", fakeTofuPath(t))
 	now := time.Date(2026, 10, 30, 15, 0, 0, 0, time.UTC)
 	return &Demo{Store: Store{Dir: t.TempDir()}, Run: run, API: api, Key: apiKey, BaseURL: "https://csp.example",
-		Cfg: goodConfig(t), Now: func() time.Time { now = now.Add(time.Second); return now },
+		SpaceName: "bloxsmith-demo-jsmith", Cfg: goodConfig(t), Now: func() time.Time { now = now.Add(time.Second); return now },
 		Sleep: func(time.Duration) {}, Timeout: time.Minute}
 }
 
@@ -849,23 +849,124 @@ func TestTeardownLeavesAPortalHostWithAnotherMAC(t *testing.T) {
 	}
 }
 
+// The person's own demo space may already be there, made by Set up demo data
+// on Automate. The demo server then uses it instead of trying to make a second
+// one with the same name, which Infoblox would refuse halfway through a build.
 func TestPreflightCatchesADemoSpaceThisAppDidNotMake(t *testing.T) {
-	api := &fakeAPI{get: func(path string, _ map[string]string) (any, int, error) {
+	var filter string
+	api := &fakeAPI{get: func(path string, p map[string]string) (any, int, error) {
 		if path == "/api/ddi/v1/ipam/ip_space" {
+			filter = p["_filter"]
 			return map[string]any{"results": []any{map[string]any{"id": "ipam/ip_space/1"}}}, 200, nil
 		}
 		return map[string]any{}, 200, nil
 	}}
 	d := newDemo(t, &fakeRun{}, api)
 	for _, c := range d.Preflight(context.Background()) {
-		if strings.Contains(c.Says, "bloxsmith-demo") {
-			if c.OK {
-				t.Fatal("an existing bloxsmith-demo space with no state here was passed as free")
+		if strings.Contains(c.Says, "bloxsmith-demo-jsmith") {
+			if !c.OK || !strings.Contains(c.Says, "will be used") {
+				t.Fatalf("the person's existing space was not offered for reuse: %+v", c)
+			}
+			if filter != `name=="bloxsmith-demo-jsmith"` {
+				t.Fatalf("looked for the space with %q, want the person's own name", filter)
 			}
 			return
 		}
 	}
-	t.Fatal("no check for an existing bloxsmith-demo space")
+	t.Fatal("no check for the person's demo space")
+}
+
+// A space lookup that fails is not read as "no space": the build would then
+// try to make a second one.
+func TestPreflightFailsWhenTheSpaceCannotBeChecked(t *testing.T) {
+	api := &fakeAPI{get: func(path string, _ map[string]string) (any, int, error) {
+		if path == "/api/ddi/v1/ipam/ip_space" {
+			return nil, 503, nil
+		}
+		return map[string]any{}, 200, nil
+	}}
+	d := newDemo(t, &fakeRun{}, api)
+	for _, c := range d.Preflight(context.Background()) {
+		if strings.Contains(c.Says, "bloxsmith-demo-jsmith") {
+			if c.OK {
+				t.Fatalf("an unreadable space list passed: %+v", c)
+			}
+			return
+		}
+	}
+	t.Fatal("no check for the person's demo space")
+}
+
+// argPair reports whether argv holds "-var" followed by exactly kv.
+func argPair(cmd, kv string) bool {
+	f := strings.Fields(strings.SplitN(cmd, "\n", 2)[0])
+	for i := 0; i+1 < len(f); i++ {
+		if f[i] == "-var" && f[i+1] == kv {
+			return true
+		}
+	}
+	return false
+}
+
+// Check 10: the Demo server page builds in the signed-in person's own space,
+// the same one Set up demo data makes, never one fixed name for everyone.
+func TestBuildUsesThePersonsOwnSpace(t *testing.T) {
+	if strings.Contains(Code("net")["main.tf"], `"bloxsmith-demo"`) {
+		t.Fatal("the network Terraform still names one fixed space for everyone")
+	}
+	for _, tc := range []struct {
+		name, wantID string
+		rows         []any
+	}{
+		{"space not there yet", "space_id=", []any{}},
+		{"space already there", "space_id=ipam/ip_space/7", []any{map[string]any{"id": "ipam/ip_space/7"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run := &fakeRun{rules: []rule{
+				{match: "output -raw ip", out: []string{"10.99.0.2"}},
+				{match: "output -raw", out: []string{"id/1"}},
+				{match: "last_vmid", out: []string{"VMID=211"}},
+				{match: "qm create", err: errors.New("stop here")},
+			}}
+			api := &fakeAPI{get: func(path string, p map[string]string) (any, int, error) {
+				if path == "/api/ddi/v1/ipam/ip_space" && p["_filter"] == `name=="bloxsmith-demo-jsmith"` {
+					return map[string]any{"results": tc.rows}, 200, nil
+				}
+				return map[string]any{}, 200, nil
+			}}
+			d := newDemo(t, run, api)
+			_, _ = d.Build(context.Background(), func(Event) {})
+			for _, s := range run.seen {
+				if strings.Contains(s, " apply ") && strings.Contains(s, "subnet=") {
+					if !argPair(s, "space_name=bloxsmith-demo-jsmith") || !argPair(s, tc.wantID) {
+						t.Fatalf("network apply = %q, want space_name=bloxsmith-demo-jsmith and %s", s, tc.wantID)
+					}
+					return
+				}
+			}
+			t.Fatalf("no network apply ran: %q", run.seen)
+		})
+	}
+}
+
+// Checks 5 and 10: when Bloxsmith cannot tell who is signed in it builds
+// nothing, rather than fall back to a name everyone shares.
+func TestBuildRefusesWhenThePersonIsUnknown(t *testing.T) {
+	api := &fakeAPI{get: func(string, map[string]string) (any, int, error) { return map[string]any{}, 200, nil }}
+	run := &fakeRun{}
+	d := newDemo(t, run, api)
+	d.SpaceName = ""
+	if Ready(d.Preflight(context.Background())) {
+		t.Fatal("preflight passed with no person to name the space after")
+	}
+	if _, err := d.Build(context.Background(), func(Event) {}); err == nil {
+		t.Fatal("built with no person to name the space after")
+	}
+	for _, s := range run.seen {
+		if strings.Contains(s, " apply ") {
+			t.Fatalf("ran %q with no person", s)
+		}
+	}
 }
 
 func TestTeardownFindsAHostThatJoinedAfterTheBuildGaveUp(t *testing.T) {
@@ -921,11 +1022,11 @@ func TestPreflightDoesNotTrustAnEmptyStateFile(t *testing.T) {
 	_ = os.MkdirAll(d.Store.netDir(), 0o700)
 	_ = os.WriteFile(filepath.Join(d.Store.netDir(), "terraform.tfstate"), []byte(`{"version":4,"resources":[]}`), 0o600)
 	for _, c := range d.Preflight(context.Background()) {
-		if strings.Contains(c.Says, "bloxsmith-demo") && !c.OK {
+		if strings.Contains(c.Says, "bloxsmith-demo-jsmith") && strings.Contains(c.Says, "will be used") {
 			return
 		}
 	}
-	t.Fatal("an empty state file hid an existing bloxsmith-demo space")
+	t.Fatal("an empty state file hid the existing bloxsmith-demo-jsmith space")
 }
 
 func TestALoginOtherThanRootRunsEveryProxmoxCommandThroughSudo(t *testing.T) {
