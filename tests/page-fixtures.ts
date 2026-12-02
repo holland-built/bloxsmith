@@ -1099,8 +1099,10 @@ export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
 
 /** Picks a job in Automate's list by its name and returns the job's section. */
 export async function openJob(page: Page, title: string) {
-  const nav = page.getByRole('navigation', { name: 'Jobs' });
-  // On a phone the list opens on request.
+  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
+  // The page loads after the app shell, so wait for the list to exist. On a
+  // phone it opens on request.
+  await page.locator('#automate-jobs').waitFor({ state: 'attached' });
   if (!(await nav.isVisible())) await page.getByRole('button', { name: 'Pick another job' }).click();
   await nav.getByRole('link', { name: title, exact: true }).click();
   return page.locator('[data-automate-job]:not([hidden])');

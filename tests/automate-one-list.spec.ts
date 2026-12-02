@@ -36,7 +36,7 @@ for (const [from, job, title] of OLD) {
     await expect(page).toHaveURL(new RegExp(`#automate\\?job=${job}(&|$)`));
     await expect(shownJob(page)).toHaveAttribute('data-automate-job', job);
     await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
   });
 }
 
@@ -81,7 +81,7 @@ test('the page menu no longer lists Get an address, Provision or Editor', async 
 test('the job list is a list of links, and picking one moves focus to its heading', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
-  const nav = page.getByRole('navigation', { name: 'Jobs' });
+  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   await expect(nav.getByRole('link')).toHaveText([
     'Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready',
     'Give back an address', 'Change a DNS record', 'Edit anything else', 'Made with Bloxsmith',
@@ -97,7 +97,7 @@ test('on a phone the list folds to the job and Pick another job', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeLists(page);
   await page.goto('/#automate?job=dns');
-  const nav = page.getByRole('navigation', { name: 'Jobs' });
+  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   await expect(nav).toBeHidden();
   const pick = page.getByRole('button', { name: 'Pick another job' });
   await expect(pick).toHaveAttribute('aria-expanded', 'false');
@@ -129,6 +129,7 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
     await job.getByText('More options').click();
     await job.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   } else {
+    await page.goto('about:blank');
     await page.goto(`/#selfservice?space=${encodeURIComponent(SPACE)}&subnet=${encodeURIComponent(SUBNET)}&network=10.0.42.0%2F24&reserve=1`);
     job = shownJob(page);
     // The link opens More options and ticks the lock by itself.
@@ -164,6 +165,8 @@ async function previewRecord(page: Page, from: 'list' | 'link') {
     await page.goto('/#automate');
     job = await openJob(page, 'Add a DNS name');
   } else {
+    // A fresh load, as when the link is opened from a bookmark or another page.
+    await page.goto('about:blank');
     await page.goto('/#selfservice?task=record');
     job = shownJob(page);
   }

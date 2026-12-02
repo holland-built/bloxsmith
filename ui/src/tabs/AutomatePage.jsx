@@ -209,7 +209,7 @@ export default function AutomatePage() {
           <button type="button" aria-expanded={listOpen} aria-controls="automate-jobs" onClick={() => setListOpen((v) => !v)}
             className="ml-2 underline underline-offset-2" style={{ color: COLORS.link }}>Pick another job</button>
         </div>
-        <nav id="automate-jobs" aria-label="Jobs" className={`${listOpen ? '' : 'hidden'} md:block self-start md:border-r md:border-border md:pr-3`}>
+        <nav id="automate-jobs" aria-label="Automate jobs" className={`${listOpen ? '' : 'hidden'} md:block self-start md:border-r md:border-border md:pr-3`}>
           {JOB_GROUPS.map(([group, jobs]) => (
             <div key={group} role="group" aria-label={group}>
               <p aria-hidden="true" className="text-copy text-muted mt-4 mb-1">{group}</p>

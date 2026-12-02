@@ -245,7 +245,7 @@ test('Security: Threat Feed Activity has a colour key beside each total', async 
 // bar down its left edge, which replaced the 2026-11-24 tint and ring.
 test('Automate: the chosen job is bold with the bar the picked mockup draws', async ({ page }) => {
   await open(page, 'automate');
-  const nav = page.getByRole('navigation', { name: 'Jobs' });
+  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   const job = nav.getByRole('link', { name: 'Add a DNS name' });
   await job.click();
   await expect(job).toHaveAttribute('aria-current', 'page');

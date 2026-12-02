@@ -124,7 +124,7 @@ test('automate on a desktop: the form sits beside the job list', async ({ page }
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#automate');
-  const list = (await page.getByRole('navigation', { name: 'Jobs' }).boundingBox())!;
+  const list = (await page.getByRole('navigation', { name: 'Automate jobs' }).boundingBox())!;
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toBeVisible();
   const form = (await job.boundingBox())!;
