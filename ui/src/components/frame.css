@@ -139,11 +139,13 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 /* The small panel beside the narrow bar. Fixed, so the bar's scrolling cannot clip it. */
 .frame-panel {
   position: fixed; inset-inline-start: calc(var(--frame-rail) + 6px); top: 8px; z-index: 30;
-  width: 216px; max-height: calc(100dvh - 16px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 2px; padding: 8px;
-  background: var(--color-card); border-radius: 8px; box-shadow: var(--frame-pop);
+  width: max-content; min-width: 170px; max-width: 240px; max-height: calc(100dvh - 16px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: 8px; box-shadow: var(--frame-pop);
 }
-.frame-panel-title { padding: 2px 11px 6px; font-size: 13px; font-weight: 600; color: var(--color-txt); }
+/* The group's name as a small muted heading, as in the owner's pick (2026-12-02). */
+.frame-panel-title { padding: 2px 8px 6px; font-size: 12px; color: var(--color-muted); }
+.frame-panel .frame-sublink { padding-inline: 8px; color: var(--color-txt); }
 .frame-panel .frame-sublink { min-height: 34px; white-space: normal; }
 
 @media (hover: hover) {
