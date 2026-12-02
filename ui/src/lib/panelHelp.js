@@ -294,15 +294,15 @@ export const PANEL_HELP = {
 
   // ---- Changes ----
   'changes-notability': {
-    what: 'What was deleted in the last 24 hours, what failed, what happened between 20:00 and 08:00, and who acted for the first time.',
-    look: 'A dash instead of a count means the question could not be answered; it does not mean zero. A grey note appears here when the 500-event limit was reached.',
+    what: 'What people, not automated accounts, deleted in the last 24 hours, what failed, what happened between 20:00 and 08:00, and who acted for the first time.',
+    look: 'A dash instead of a count means the question could not be answered; it does not mean zero. A grey note appears here when older changes by people were not checked.',
   },
   'changes-changed-objects': {
     what: 'Portal actions from the last 24 hours, 500 at most: the local time, what was done, whether it succeeded, and which account did it.',
     look: 'The dot at the start of a row is red for a deletion or a failure, amber for out of hours, grey for routine. Each group heading counts its own rows, not the whole day.',
   },
 
-  // ---- Provision ----
+  // ---- Automate, under More options ----
   'provision-subnet-request': {
     what: 'The details for one new subnet: which space and address block it is carved out of, how big it is, and what to call it.',
     look: 'Preview runs the whole job without creating anything; the blue Provision button appears only after that, and disappears again the moment you edit a field.',
@@ -372,20 +372,16 @@ export const PANEL_HELP = {
     what: 'The count of templates the teardown got through and failed on. Skipped stays at zero — a teardown never skips one.',
   },
 
-  // ---- SelfService ----
-  'automate-job': {
-    what: 'The questions for the job picked on the left, and a plain list of what it will make.',
-    look: 'Preview checks with Infoblox and changes nothing. Build it then makes the change at once, and records exactly what it made so it can be removed later.',
-  },
+  // ---- Automate ----
   'automate-recent': {
-    what: 'Everything built on this page, newest first, with what became of each item.',
-    look: 'Remove lists what is still there first. Delete these then deletes exactly those items, and nothing Bloxsmith did not make here. If something cannot be deleted, Remove again retries only that.',
+    what: 'Jobs still going or that failed, then the newest three items made on this page that are still in this account.',
+    look: 'Delete removes one item and asks first. See everything made has every item, and Remove for a whole job.',
   },
 
   // ---- Made with Bloxsmith ----
   'made-all': {
-    what: 'Everything Bloxsmith made and deleted on any page, newest first.',
-    look: 'Delete asks once first and says whether Bloxsmith made the item. "Safe to delete" means Bloxsmith made it and it has not changed since.',
+    what: 'Everything Bloxsmith made and deleted on any page, newest first, and the demo servers still there.',
+    look: '"Safe to delete" means Bloxsmith made the item and it has not changed since. Remove, on an Automate job or a demo server, lists what is still there, then deletes exactly that.',
   },
   'made-find': {
     what: 'Find any item of these kinds by name or address, whoever made it.',
@@ -405,7 +401,7 @@ export const PANEL_HELP = {
   },
   'value-platform': {
     what: 'DNS volume and efficiency for your servers: queries answered and the share answered from cache.',
-    look: 'Also roaming devices protected. Last 30 days. DNS server uptime and DHCP addresses show Not available for now.',
+    look: 'Also roaming devices protected. Last 30 days. DNS server uptime and DHCP addresses are left out while Infoblox does not offer them.',
   },
   'value-work': {
     what: 'Jobs Bloxsmith completed on this account in the last 30 days, by page, and the objects they created in Infoblox. Deletes and undone jobs are excluded.',
@@ -434,10 +430,6 @@ export const PANEL_HELP = {
   'ai-ask': {
     what: 'Ask about your own network in ordinary words. Answers are built by running real lookups against your data, not from what the model remembers.',
     look: 'Each answer lists the lookups behind it and the count each returned, so the wording can be checked against the figures. The token line counts this server only.',
-  },
-  'ai-threat-lookup': {
-    what: 'Type one domain, IP address or host name and see what is known about it on the threat feeds.',
-    look: 'A link under the result opens the full dossier — the same name seen through your assets, DNS, IPAM and recent changes. Blocking needs a dashboard token.',
   },
 }
 

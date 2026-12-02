@@ -70,7 +70,7 @@ func (d *Deps) listsApply(w http.ResponseWriter, r *http.Request, b map[string]a
 	// so it holds whatever the page sent. The fingerprint covers the sites
 	// that are left, so if a change to the list after the preview changes
 	// which sites go in, Apply refuses.
-	never, err := d.neverAdd()
+	never, err := d.neverAdd(r)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list, so nothing was sent"})
 		return
@@ -130,8 +130,8 @@ func (d *Deps) siteState() *sitelists.State {
 }
 
 // neverAdd is the never-add list of the tenant in use.
-func (d *Deps) neverAdd() ([]string, error) {
-	tenant, _ := d.writeIdentity()
+func (d *Deps) neverAdd(r *http.Request) ([]string, error) {
+	tenant, _ := d.requestIdentity(r)
 	return d.neverAddOf(tenant)
 }
 
@@ -146,7 +146,7 @@ func (d *Deps) neverAddOf(tenant string) ([]string, error) {
 // listsNeverAddGet is GET /api/lists/never-add. tenant is the account the list
 // belongs to; a save sends it back (listsNeverAddSet).
 func (d *Deps) listsNeverAddGet(w http.ResponseWriter, r *http.Request) {
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	never, err := d.neverAddOf(tenant)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list"})
@@ -172,7 +172,7 @@ func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[st
 		d.json(w, r, 500, map[string]any{"ok": false, "outcome": "not-sent", "error": "there is nowhere to keep the list, so nothing was changed"})
 		return
 	}
-	tenant, unknown := d.writeIdentity()
+	tenant, unknown := d.requestIdentity(r)
 	switch sent, _ := b["tenant"].(string); {
 	case unknown != "":
 		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "Bloxsmith cannot tell which account is in use, so nothing was changed. Reload this page and try again."})

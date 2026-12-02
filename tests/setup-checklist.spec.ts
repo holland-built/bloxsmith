@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The setup checklist after the first Infoblox key: optional AI, demo server,
-// logo and templates steps over a dashboard that already works. PLAN.md lists
+// The setup checklist after the first Infoblox key: optional AI, demo server
+// and logo steps over a dashboard that already works. PLAN.md lists
 // what "done" means; each test below is one of those lines.
 
 type Page = import('@playwright/test').Page;
@@ -22,10 +22,6 @@ async function world(page: Page, status: Record<string, unknown> = {}) {
   await page.route('**/api/vault/status', (r) => json(r, { ...STATUS, ...status }));
   await page.route('**/api/demo/status', (r) => json(r, { settings: { hasJoinToken: false }, problems: ['Set the Proxmox login'], steps: [], runs: [] }));
   await page.route('**/api/brand', (r) => json(r, { domain: '', name: '' }));
-  await page.route('**/api/templates', (r) => json(r, [
-    { name: 'amer/lab/site-amer-lab.yaml', type: 'site' },
-    { name: 'emea/lab/site-emea-lab.yaml', type: 'site' },
-  ]));
 }
 
 // What VaultGate sends after the first key; Settings is the other way in.
@@ -55,17 +51,19 @@ test('1. passphrase, key, then the dashboard straight away, with the checklist o
 
 test('2. every item can be skipped, Finish closes it with items left, and it does not come back on reload', async ({ page }) => {
   await world(page);
+  let templateReads = 0;
+  await page.route('**/api/templates', (r) => { templateReads++; return json(r, []); });
   await openChecklist(page);
   await expect(checklist(page)).toBeVisible({ timeout: 20_000 });
+  // Three items to set up. Site templates come with the release, so they are
+  // neither listed nor read.
+  await expect(page.locator('[data-setup-item]')).toHaveCount(3);
   for (const id of ['ai', 'demo', 'brand']) {
     await item(page, id).getByRole('button', { name: /Set up|Change/ }).click();
     await item(page, id).getByRole('button', { name: 'Do this later' }).click();
     await expect(item(page, id).getByRole('button', { name: /Set up|Change/ })).toBeVisible();
   }
-  // Templates have nothing to set up, only something to read.
-  await item(page, 'templates').getByRole('button', { name: 'Details' }).click();
-  await expect(item(page, 'templates')).toContainText('Templates come with each release');
-  await item(page, 'templates').getByRole('button', { name: 'Hide' }).click();
+  expect(templateReads).toBe(0);
   await expect(item(page, 'ai').locator('[data-setup-state]')).toHaveText('Not set up yet');
   await checklist(page).getByRole('button', { name: 'Finish' }).click();
   await expect(checklist(page)).toHaveCount(0);
@@ -82,7 +80,6 @@ test('3. Settings > Setup checklist reopens it, showing what is already set', as
   await page.getByRole('button', { name: 'Setup checklist' }).click();
   await expect(checklist(page)).toBeVisible({ timeout: 20_000 });
   await expect(item(page, 'ai').locator('[data-setup-state]')).toHaveText('✓ An AI provider is saved');
-  await expect(item(page, 'templates').locator('[data-setup-state]')).toHaveText('✓ 2 site templates installed: amer, emea');
   await expect(item(page, 'demo').locator('[data-setup-state]')).toHaveText('Not set up yet');
 });
 

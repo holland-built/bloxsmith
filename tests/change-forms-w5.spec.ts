@@ -96,7 +96,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
   const held = new Promise<void>((res) => { answer = res; });
   await page.route('**/api/whoami', async (r) => { await held; return r.fulfill({ json: { actor: 'a', role: 'admin', tenant: 't', token_auth: false } }); });
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Provision');
+  await expect(page.locator('main h1')).toHaveText('Automate');
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
   answer!();
   const badge = page.locator('[data-role-badge]');
@@ -108,7 +108,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
 test('D3: a failed role check never shows Viewer', async ({ page }) => {
   await page.route('**/api/whoami', (r) => r.fulfill({ status: 502, json: { error: 'x' } }));
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Provision');
+  await expect(page.locator('main h1')).toHaveText('Automate');
   await page.waitForTimeout(500);
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
 });
@@ -132,12 +132,15 @@ test('D9: each load error sits under its own field', async ({ page }) => {
   await expect(space.getByText(/Could not load IP spaces/)).toBeVisible({ timeout: 20_000 });
 });
 
+// Beside Automate's job list since 2026-12-01: the full form fills the job's column.
 test('D10: Provision uses the page width', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Provision');
-  const w = await page.locator('main h1').evaluate((el) => el.closest('main')!.querySelector('[data-provision-page]')!.getBoundingClientRect().width);
-  expect(w).toBeGreaterThan(900);
+  const job = page.locator('[data-automate-job="network"]');
+  await expect(job.locator('[data-provision-page]')).toBeVisible();
+  const [w, col] = await job.evaluate((el) => [el.querySelector('[data-provision-page]')!.getBoundingClientRect().width, el.getBoundingClientRect().width]);
+  expect(w).toBeGreaterThan(col - 2);
+  expect(w).toBeGreaterThan(800);
 });
 
 test('codex D12: the Live log says nothing can run while the IP spaces failed to load', async ({ page }) => {
@@ -150,43 +153,31 @@ test('codex D12: the Live log says nothing can run while the IP spaces failed to
 
 // ---------- Automate ----------
 
-test('D5, D18: Find item and Plan it look disabled while empty, and are the same width', async ({ page }) => {
-  await page.goto('/#automate');
-  const find = page.getByRole('button', { name: 'Find item' });
-  const plan = page.getByRole('button', { name: 'Plan it' });
-  await looksDisabled(find);
-  await looksDisabled(plan);
-  const f = (await find.boundingBox())!;
-  const p = (await plan.boundingBox())!;
-  expect(Math.abs(f.width - p.width)).toBeLessThan(1);
-  expect(Math.abs((f.x + f.width) - (p.x + p.width))).toBeLessThan(1);
+// Find item left Automate on 2026-12-01 (the header box looks things up).
+test('D5, D18: Plan it looks disabled while empty', async ({ page }) => {
+  await page.goto('/#automate?job=describe');
+  await looksDisabled(page.getByRole('button', { name: 'Plan it' }));
 });
 
 test('D19: a failed Plan it is announced', async ({ page }) => {
   await page.route('**/api/desk/plan', (r) => r.fulfill({ status: 500, json: { error: 'The AI did not answer.' } }));
-  await page.goto('/#automate');
-  await page.getByRole('textbox', { name: 'Or describe it in one sentence' }).fill('make a network');
+  await page.goto('/#automate?job=describe');
+  await page.getByRole('textbox', { name: 'Describe the job' }).fill('make a network');
   await page.getByRole('button', { name: 'Plan it' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'The AI did not answer.' })).toBeVisible();
 });
 
-test('D7: the two-line IP space suggestion keeps the 10px control corners', async ({ page }) => {
-  await page.goto('/#automate');
-  const sug = page.locator('[data-space-suggestions] button').first();
-  await expect(sug).toBeVisible({ timeout: 20_000 });
-  expect(await sug.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('10px');
+test('the IP space question is one control, with no suggestion buttons over it', async ({ page }) => {
+  await page.goto('/#automate?job=network');
+  const field = page.locator('[data-automate-job]:not([hidden])').getByRole('group', { name: 'IP space', exact: true });
+  await expect(field.getByRole('combobox', { name: 'IP space' })).toBeVisible({ timeout: 20_000 });
+  await expect(field.getByRole('button')).toHaveCount(0);
+  await expect(field).not.toContainText(/Suggested|Press to use/);
 });
 
-test('codex D11: the IP space suggestion is labelled a suggestion and says what pressing it does', async ({ page }) => {
+test('D10: Automate\'s own list is called Made with Bloxsmith on this page, like the other pages', async ({ page }) => {
   await page.goto('/#automate');
-  await expect(page.locator('[data-space-suggestions] button').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Suggested:', { exact: true })).toBeVisible();
-  await expect(page.locator('[data-space-suggestions] button').first()).toHaveAccessibleDescription(/Press to use this IP space/);
-});
-
-test('D10: Automate\'s own list is called Made here, like the other pages', async ({ page }) => {
-  await page.goto('/#automate');
-  await expect(page.getByRole('heading', { name: 'Made here' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Your recent changes')).toHaveCount(0);
 });
 
@@ -256,8 +247,9 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
 
 test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ page }) => {
   await page.goto('/#selfservice');
-  const sec = page.locator('[data-task="address"]');
-  await sec.getByRole('checkbox', { name: /Lock it to one device/ }).check();
+  const sec = page.locator('[data-automate-job="ip"]');
+  await sec.getByText('More options').click();
+  await sec.getByRole('checkbox', { name: /Lock to one device/ }).check();
   const mac = sec.getByRole('textbox', { name: 'Device MAC address' });
   await mac.fill('zz');
   await expect(mac).toHaveAttribute('aria-invalid', 'true');
@@ -269,15 +261,15 @@ test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ 
 
 test('D6: Get an address says Allocate appears after Preview', async ({ page }) => {
   await page.goto('/#selfservice');
-  await expect(page.locator('[data-task="address"]').getByText(/Nothing is taken until you press Allocate, which appears after Preview\./)).toBeVisible();
+  await expect(page.locator('[data-automate-job="ip"]').getByText(/Nothing is taken until you press Allocate, which appears after Preview\./)).toBeVisible();
 });
 
 // ---------- Leftovers (second round) ----------
 
 test('D16: the shared greyed Preview is readable in the light theme', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await page.goto('/#automate');
-  await looksDisabled(page.locator('[data-panel-id="automate-job"]').getByRole('button', { name: 'Preview' }));
+  await page.goto('/#automate?job=network');
+  await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Preview' }));
 });
 
 test('D6: the size line under the device count has no "/24:" in front', async ({ page }) => {

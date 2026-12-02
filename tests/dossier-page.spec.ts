@@ -184,9 +184,10 @@ test.describe('palette: indicator search', () => {
   test('an empty query still lists every tab and offers no indicator row', async ({ page }) => {
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    // 22 tabs — the palette still receives TABS,
-    // never PAGES, so the hidden dossier page must not be in this list.
-    await expect(dialog.getByRole('option')).toHaveCount(22);
+    // 19 tabs (Get an address, Provision and the Editor became jobs on
+    // Automate on 2026-12-01). The palette still receives TABS, never PAGES,
+    // so the hidden dossier page must not be in this list.
+    await expect(dialog.getByRole('option')).toHaveCount(19);
     await expect(dialog.getByText(/Search everything for/)).toHaveCount(0);
     await expect(dialog.getByRole('option', { name: /^Dossier$/ })).toHaveCount(0);
   });
@@ -448,38 +449,6 @@ test.describe('availability states', () => {
     await expect(panel).toContainText(/Dossier unavailable/i);
     await expect(panel).not.toContainText(/\bCLEAN\b/);
   });
-});
-
-// ---------------------------------------------------------------------------
-// 5. The AI tab keeps its inline panel and gains a way out
-// ---------------------------------------------------------------------------
-
-test('the AI tab lookup still renders inline and links to the full page', async ({ page }) => {
-  await page.route('**/api/dossier?*', (route) => fulfillJson(route, FAKE.threat));
-  await page.route('**/api/threat-lookup?*', (route) => fulfillJson(route, { entities: [], query: '172.16.128.1' }));
-  await page.goto('/#ai');
-  // Scoped by the lookup box's own placeholder, not by walking up from the card
-  // title: `text=Threat lookup` + two `..` hops resolves to an ancestor that
-  // holds an earlier card's input too, and filling THAT left the Lookup button
-  // disabled (it is disabled until this specific input has a value).
-  const input = page.getByPlaceholder('domain, IP, or host…');
-  await input.fill('172.16.128.1');
-  // `exact: true` for the same reason the other five call sites in this suite
-  // already have it (failure-not-absence, failure-not-absence-2,
-  // dossier-empty-sources): an accessible name matches as a SUBSTRING by
-  // default, and this panel's About button is named "About: Threat lookup", which
-  // contains "Lookup". Exact is the stricter assertion, not a looser one.
-  await page.getByRole('button', { name: 'Look up', exact: true }).click();
-
-  // Page-scoped: the AI tab has exactly one of each of these, and walking up
-  // from the input lands on whichever ancestor `.first()`/`.last()` happens to
-  // pick — an inner flex row that holds the input but not the link.
-  const link = page.getByRole('link', { name: /open full dossier/i });
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute('href', '#dossier?q=172.16.128.1');
-  // Nothing was removed: the inline panel is still on screen, with the verdict
-  // it has always rendered.
-  await expect(page.getByText('CLEAN', { exact: true }).first()).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------

@@ -52,7 +52,7 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-const TABS = ['overview', 'network', 'infra', 'security', 'audit', 'assets', 'provision', 'selfservice'];
+const TABS = ['overview', 'network', 'infra', 'security', 'audit', 'assets', 'automate?job=network&more=1', 'automate'];
 
 // The four widths the sizing model is measured against elsewhere
 // (tests/table-sizing.spec.ts uses the same set), plus a phone. 1024 is the md

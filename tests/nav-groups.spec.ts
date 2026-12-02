@@ -26,14 +26,11 @@ const TAB_HEADINGS: [string, string][] = [
   ['audit', 'Audit'],
   ['changes', 'Changes'],
   ['automate', 'Automate'],
-  ['provision', 'Provision'],
-  ['selfservice', 'Get an address'],
-  ['editor', 'Editor'],
   ['drift', 'Compare to template'],
   ['lists', 'Site lists'],
   ['made', 'Made with Bloxsmith'],
   ['demo', 'Demo server'],
-  ['ai', 'AI Assistant'],
+  ['ai', 'Ask AI'],
   ['chart', 'Build a chart'],
 ];
 
@@ -45,8 +42,8 @@ const GROUP_TABS: Record<string, string[]> = {
   Status: ['Overview', 'Daily report', 'Best practices', 'Value'],
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
-  Change: ['Automate', 'Provision', 'Get an address', 'Editor', 'Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
-  Ask: ['AI', 'Build a chart'],
+  Change: ['Automate', 'Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
+  Ask: ['Ask AI', 'Build a chart'],
 };
 
 const MENU = 'header button[data-menu]';
@@ -99,14 +96,16 @@ for (const [w, h] of [
   test(`P6c: header does not overflow at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/?cb=p6c-${w}#overview`);
-    await expect(page.locator('header')).toHaveCount(1);
+    // The app's own header, the page's banner. Overview has a <header> of its
+    // own inside the page, which is not this one.
+    const banner = page.getByRole('banner');
+    await expect(banner).toHaveCount(1);
     // The right-hand cluster grows AFTER first paint (ConnStatus / UpdateButton
     // fetches resolving). Measuring before that settles would measure a header
     // narrower than the one a user sees.
     await page.waitForTimeout(2500);
 
-    const m = await page.evaluate(() => {
-      const el = document.querySelector('header')!;
+    const m = await banner.evaluate((el) => {
       return {
         scrollWidth: el.scrollWidth,
         clientWidth: el.clientWidth,
@@ -339,8 +338,8 @@ test('the settings sheet is a real modal dialog: focus, trap, Escape, return', a
 // everyday jobs on top, then the groups, which fold, are remembered, and open
 // by themselves for the page you are on. A job is not listed twice.
 // ---------------------------------------------------------------------------
-const JOBS = ['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart'];
-const JOB_TAB_LABELS = new Set(['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart']);
+const JOBS = ['Overview', 'Automate', 'Daily report', 'Build a chart'];
+const JOB_TAB_LABELS = new Set(['Overview', 'Automate', 'Daily report', 'Build a chart']);
 
 test('the page menu reaches every page, and lists each once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

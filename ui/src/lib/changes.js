@@ -124,6 +124,27 @@ export function capNotice(payload) {
   }
 }
 
+/** The same limit on the people read behind the tiles, in its own words. */
+export function peopleCapNotice(payload, listed) {
+  const capped = payload?.truncated === true
+  return {
+    capped,
+    short: capped
+      ? listed > 0
+        ? `Based on the newest ${listed} ${listed === 1 ? 'change' : 'changes'} by people; older ones weren't checked`
+        : "Older changes by people weren't checked"
+      : '',
+    text: capped ? "Older changes by people from these 24 hours may exist, but they aren't counted here." : '',
+  }
+}
+
+/** "434 of these 500 are automated", about the listed rows only; '' when none are. */
+export function automatedLine(rows) {
+  const list = Array.isArray(rows) ? rows : []
+  const n = list.filter((r) => r?.who_kind === 'service' || r?.who_kind === 'device').length
+  return n === 0 ? '' : `${n} of these ${list.length} ${n === 1 ? 'is' : 'are'} automated`
+}
+
 // ---------- the span bar ----------
 
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -249,8 +270,8 @@ export function dataSpan(rows) {
  * case, and on the sample above it reports one actor out of three.
  *
  * Two states where even that is a lie, and the category says so instead:
- *   1. `truncated` — the server capped at 500 rows and dropped the OLDEST
- *      events inside the window (`_order_by: created_at desc`), so the earlier
+ *   1. `truncated` — the read stopped early and left out the OLDEST changes
+ *      inside the window (`_order_by: created_at desc`), so the earlier
  *      half is not represented and an "absence" there proves nothing.
  *   2. under MIN_HISTORY_MS of data — half of a 40-minute window is not an
  *      earlier half in any useful sense.
@@ -262,7 +283,7 @@ export function newActors(rows, { truncated = false } = {}) {
       status: 'unknown',
       actors: [],
       midpointTs: null,
-      reason: `the 500-row cap was hit, so the oldest events in this window are missing and the earlier half is not represented`,
+      reason: 'older changes by people in this window were not read, so the earlier half is not represented',
     }
   }
   if (span.spanMs < MIN_HISTORY_MS) {
@@ -311,7 +332,7 @@ export function notability(rows, { truncated = false } = {}) {
     state: rowsMatched.length > 0 ? 'populated' : truncated ? 'unknown' : 'none',
     chip: rowsMatched.length > 0 ? label : truncated ? 'Unknown' : 'None',
     atLeast: truncated && rowsMatched.length > 0,
-    reason: truncated && rowsMatched.length === 0 ? 'the 500-row cap was hit, so the oldest events in this window were never read' : '',
+    reason: truncated && rowsMatched.length === 0 ? 'older changes by people in this window were not read' : '',
     caption: CAPTIONS[key],
   })
 
@@ -363,7 +384,7 @@ export function windowLabel({ truncated = false, rows = [], nowMs } = {}) {
   return {
     capped: true,
     text: `Last ${formatSpanShort(nowMs - span.earliestMs)} only`,
-    tip: `Back to ${formatClock(span.earliestTs)}. ${capNotice({ truncated: true }).text}`,
+    tip: `The list goes back to ${formatClock(span.earliestTs)}. ${capNotice({ truncated: true }).text}`,
   }
 }
 

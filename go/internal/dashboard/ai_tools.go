@@ -139,7 +139,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		if len(band) > 0 {
 			params["_filter"] = strings.Join(band, " and ") + " and (cidr<=28 or cidr>=33)"
 		}
-		body, status, err := s.Rest.GetEx("/api/ddi/v1/ipam/subnet", params)
+		body, status, err := s.Rest.GetExCtx(ctx, "/api/ddi/v1/ipam/subnet", params)
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("subnets", aiExDetail(status, err))
 		}
@@ -175,14 +175,21 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		// _is_total_size_needed mirrors get_subnets: detail_hosts is a second
 		// instance of the same truncation-as-total bug (500 fetched vs a real
 		// 548 — the model was reporting the _limit, not the tenant total).
-		body, status, err := s.Rest.GetEx("/api/infra/v1/detail_hosts",
-			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type", "_limit": "500",
+		body, status, err := s.Rest.GetExCtx(ctx, "/api/infra/v1/detail_hosts",
+			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type", "_limit": strconv.Itoa(aiHostLimit),
 				"_is_total_size_needed": "true"})
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("hosts", aiExDetail(status, err))
 		}
 		data := normHosts(rest.Unwrap(body))
-		total := pageTotalSize(body, len(data))
+		total := pageTotalSize(body, -1)
+		// Part of the tenant only: more hosts exist than were read, or the page is
+		// full and no total came back to say whether more exist.
+		checked := len(data)
+		partial := total > checked || (total < 0 && checked >= aiHostLimit)
+		if total < 0 {
+			total = checked
+		}
 		noun := "hosts"
 		// A FILTER IS NOT A TRUNCATION. total came from page.total_size, i.e. every
 		// host in the tenant; filtering by status then leaves fewer rows, and
@@ -198,6 +205,9 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 					filtered = append(filtered, h)
 				}
 			}
+			if partial {
+				return jstr(partialHosts(filtered, st, checked, total))
+			}
 			data = filtered
 			total = len(filtered)
 			noun = "hosts with status " + st
@@ -208,12 +218,12 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		return jstr(cappedPayloadWithTotal(data, aiSampleCap, total, noun))
 
 	case "get_dns":
-		viewsD, viewsErr := s.Rest.GetStrict("/api/ddi/v1/dns/view",
+		viewsD, viewsErr := s.restRows(ctx, "/api/ddi/v1/dns/view",
 			map[string]string{"_fields": "id,name,comment", "_limit": "5000"})
 		if viewsErr != nil {
 			return aiReadFailed("DNS views", viewsErr)
 		}
-		zonesD, zonesErr := s.Rest.GetStrict("/api/ddi/v1/dns/auth_zone",
+		zonesD, zonesErr := s.restRows(ctx, "/api/ddi/v1/dns/auth_zone",
 			map[string]string{"_fields": "fqdn,view,zone_authority", "_limit": "5000"})
 		if zonesErr != nil {
 			return aiReadFailed("DNS zones", zonesErr)
@@ -229,7 +239,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		})
 
 	case "get_dhcp_leases":
-		rows, err := s.Rest.GetStrict("/api/ddi/v1/dhcp/lease",
+		rows, err := s.restRows(ctx, "/api/ddi/v1/dhcp/lease",
 			map[string]string{"_fields": "address,hostname,state", "_limit": "5000"})
 		if err != nil {
 			return aiReadFailed("DHCP leases", err)
@@ -256,7 +266,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		return jstr(cappedPayload(data, aiSampleCap, noun))
 
 	case "get_threat_feeds":
-		rows, err := s.Rest.GetStrict("/api/atcfw/v1/named_lists",
+		rows, err := s.restRows(ctx, "/api/atcfw/v1/named_lists",
 			map[string]string{"_fields": "name,threat_level,item_count", "_limit": "200"})
 		if err != nil {
 			return aiReadFailed("threat feeds", err)
@@ -269,7 +279,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 
 	case "get_audit_logs":
 		limit := aiClampInt(args["limit"], ai.AuditLogLimitDefault, ai.AuditLogLimitMin, ai.AuditLogLimitMax)
-		rows, err := s.Rest.GetStrict("/api/auditlog/v1/logs",
+		rows, err := s.restRows(ctx, "/api/auditlog/v1/logs",
 			map[string]string{"_limit": strconv.Itoa(limit), "_order_by": "created_at desc"})
 		if err != nil {
 			return aiReadFailed("audit log entries", err)
@@ -293,7 +303,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 			"order": map[string]any{"DnsActivityV1.total_query_count": "desc"},
 			"limit": limit,
 		})
-		body, status, err := s.Rest.GetEx("/api/cubejs/v1/query", map[string]string{"query": string(q)})
+		body, status, err := s.Rest.GetExCtx(ctx, "/api/cubejs/v1/query", map[string]string{"query": string(q)})
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("DNS analytics data", aiExDetail(status, err))
 		}
@@ -606,6 +616,33 @@ func pageTotalSize(body any, fallback int) int {
 	return n
 }
 
+// aiHostLimit is how many hosts one get_hosts read asks for.
+const aiHostLimit = 500
+
+// partialHosts is get_hosts' answer when a status filter ran over part of the
+// host list. It has no total_count, which the model takes as exact.
+func partialHosts(matched []map[string]any, status string, checked, total int) any {
+	sample := capMaps(matched, aiSampleCap)
+	noun := countedNoun(len(matched), "hosts with status "+status)
+	summary := fmt.Sprintf("%d %s among the %d checked; Infoblox did not report how many hosts there are.", len(matched), noun, checked)
+	if total > checked {
+		summary = fmt.Sprintf("%d %s among the %d checked of %d; the other %d were not checked.",
+			len(matched), noun, checked, total, total-checked)
+	}
+	if len(sample) < len(matched) {
+		summary += fmt.Sprintf(" The %d below are a sample, not the full list.", len(sample))
+	}
+	return struct {
+		Summary   string           `json:"summary"`
+		Untrusted string           `json:"UNTRUSTED_DATA_NOTICE"`
+		Matched   int              `json:"matched_among_checked"`
+		Checked   int              `json:"hosts_checked"`
+		Returned  int              `json:"returned"`
+		Truncated bool             `json:"truncated"`
+		Sample    []map[string]any `json:"sample"`
+	}{summary, untrustedNotice, len(matched), checked, len(sample), true, sample}
+}
+
 // countedNoun keeps "1 hosts exist" from reaching either the model or the
 // operator. It only has to handle the fixed set of nouns this file passes in.
 func countedNoun(n int, noun string) string {
@@ -679,4 +716,11 @@ func aiInt(v any) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// restRows is GetStrict tied to the question's context: once Ask AI's Stop
+// ends it, no further Infoblox call starts, and one on its way is dropped.
+func (s *Service) restRows(ctx context.Context, path string, params map[string]string) ([]any, error) {
+	rows, _, err := s.Rest.GetPageStrictCtx(ctx, path, params)
+	return rows, err
 }

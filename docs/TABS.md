@@ -5,7 +5,7 @@ What each tab in Bloxsmith does, what it reads, and what it can change.
 Tabs fall into two groups:
 
 - **Read-only**: Overview, Daily, Value, Network, DNS, Security, Infra, Assets, Incidents, Audit, Changes. They refresh on a timer and only show data. They never write to Infoblox. Assets is the exception to the timer: it reads again only when you ask, for the reason given in its own section. The refresh times on this page are the normal ones. The list at the top of the screen can slow them to 1, 5 or 15 minutes or turn them off, and the round arrow beside it reloads the page now. Connection status and job progress keep updating whatever the list says.
-- **Can make changes**: Provision, Get an address, Editor and Demo server. These create, change or delete real objects in your tenant. Compare to template and AI sit in between. Compare to template only reads. AI reads, and has one action that writes: blocking a domain.
+- **Can make changes**: Automate and Demo server. These create, change or delete real objects in your tenant. Compare to template and Ask AI sit in between. Both only read. Blocking a domain is on the search result you get from the search box at the top.
 
 Almost every panel follows one rule: information that failed to load never looks like information that loaded and came back empty. When a request fails, times out, or returns something the panel can't trust, the panel says so. You see "feed unavailable", a warning, or a line naming the error, never the blank state of a healthy, empty tenant. So a panel with no rows means there are no rows.
 
@@ -15,10 +15,9 @@ After the first Infoblox key is saved, the dashboard opens with a **Finish setti
 
 | Item | What it sets up |
 |---|---|
-| AI answers | The provider for the AI tab. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
+| AI answers | The provider for the Ask AI page. Buttons fill in the address and model for Groq, Claude, Gemini, OpenAI or Ollama on this computer; paste a key, press **Test**, then **Save**. |
 | Demo server | The Demo server page's settings: the Proxmox login, demo network, NIOS-X image and join token. The Docker version of Bloxsmith cannot run the demo server, so there it says so instead. |
 | Logo and company name | Opens the logo and name window, the same one the logo at the top left opens. |
-| Site templates | Read-only: which site templates are installed. They come with each release. |
 
 Each item shows whether it is already set. **Do this later** closes an item, and **Finish** closes the list with items left. **Setup checklist** at the top of **Settings** > **Connections** opens it again any time.
 
@@ -37,11 +36,11 @@ The flow enforces three rules, so you don't have to remember them:
 
 If a preview looks wrong, it is wrong. Fix the input and preview again.
 
-One limit: Provision streams its plan from the server, and the server plans again when you press Apply. Provision promises that your inputs are the same between preview and apply, not that the plan is byte for byte the same. Get an address and Editor send exactly the request you reviewed.
+One limit: the full forms under **More options** on Make a new network, Set up a branch office and Get a demo ready stream their plan from the server, and the server plans again when you press Apply. They promise that your inputs are the same between preview and apply, not that the plan is byte for byte the same. Every other job on Automate sends exactly the request you reviewed.
 
-Actions that delete things have extra safeguards. Teardown needs an admin token and a typed confirmation. Editor's Delete is a separate button with its own confirm box, and it never goes through preview.
+Actions that delete things have extra safeguards. Teardown needs an admin token and a typed confirmation. Edit anything else's Delete is a separate button with its own confirm box, and it never goes through preview.
 
-If the tenant you are using is read-only, the buttons that would write are greyed out and the panel says why. Preview still works on Get an address and Editor.
+If the tenant you are using is read-only, the buttons that would write are greyed out and the panel says why. Preview still works on Automate.
 
 | Tab | Writes? | Purpose |
 |---|---|---|
@@ -55,17 +54,15 @@ If the tenant you are using is read-only, the buttons that would write are greye
 | [Incidents](#incidents) | no | The IQ for Threat Defense action queue |
 | [Audit](#audit) | no | Who changed what |
 | [Changes](#changes) | no | What changed in the last 24 hours |
-| [Provision](#provision) | **yes** | Build subnets, sites and demo networks |
-| [Get an address](#get-an-address) | **yes** | Take an address, add a DNS record, edit or remove either |
-| [Editor](#editor) | **yes** | Create, update or delete one object directly |
+| [Automate](#automate) | **yes** | Every job that makes, changes or removes something, in one list |
 | [Compare to template](#compare-to-template) | no | Your template compared with what is really there |
 | [Demo server](#demo-server) | **yes** | Build a NIOS-X server on Proxmox for a demo, then remove it |
-| [AI](#ai) | one action | Ask questions, look up threats |
+| [Ask AI](#ask-ai) | one action | Ask questions, look up threats |
 | [Build a chart](#build-a-chart) | no | Make a DNS or security chart by picking from menus |
 
 ## Rearranging panels
 
-You can rearrange every tab, and each tab remembers its own layout. Moving a panel on Network changes nothing on DNS. Provision keeps three layouts, one each for Subnet, Full site and Demo data, because those are three different pages behind one tab.
+You can rearrange every tab, and each tab remembers its own layout. Moving a panel on Network changes nothing on DNS. Automate keeps three layouts, one each for the full forms of Make a new network, Set up a branch office and Get a demo ready.
 
 - **Move**: open the ⋯ menu in a panel's header and drag **Move**. Press Escape while dragging to cancel. Without a mouse, Tab to ⋯ and press Enter, Tab to **Move** and press Enter, move with ← and →, then press Enter to keep the new place or Escape to put it back.
 - **Resize**: drag a panel's right edge. Press Escape while dragging to keep the old width. When moving with the keyboard, ↑ and ↓ resize.
@@ -73,9 +70,9 @@ You can rearrange every tab, and each tab remembers its own layout. Moving a pan
 - **Arrange panels**: a button above the panels opens a window called "Arrange this page". It lists what is on the page, in the order you see it, and lists separately anything you took off. Drag a row up or down, or use its **Move up** and **Move down** buttons. **Take off the page** and **Put back on the page** hide a panel and bring it back. A panel you put back goes to the *end* of the page, not where it was before, and the window says so. The window also explains all of this in words, for anyone who hasn't used a ⠿ grip before.
 - **Saving**: there is no Save button. Every move, resize and hide is saved as soon as you let go, the page tells you it saved, and the layout is still there on your next visit and after a server restart.
 
-Four tabs are forms, not panels: **Get an address**, **Editor**, **Compare to template** and **Build a chart**. They have no ⠿, ✕, ⓘ or **Arrange panels**. What you fill in is on the left, and what it produces (a preview, a result or a chart) is on the right, beside the button that made it. On a narrow screen the two stack, form first.
+**Compare to template** and **Build a chart** are forms, not panels, and so are Automate's jobs. They have no ⠿, ✕, ⓘ or **Arrange panels**. On Compare to template and Build a chart, what you fill in is on the left, and what it produces (a preview, a result or a chart) is on the right, beside the button that made it; on a narrow screen the two stack, form first. On Automate the job list is on the left, and each job's preview sits under its form.
 
-On wide screens, Provision and Demo server also have an **On this page** list on the left. It names every panel on the page, and clicking a name jumps to that panel. The panel you are looking at is marked. The list keeps up as the page changes, for example when you switch Provision between Subnet, Full site and Demo data.
+On wide screens, Demo server, and Automate's full forms under **More options**, also have an **On this page** list. It names every panel on the page, and clicking a name jumps to that panel. The panel you are looking at is marked. The list keeps up as the page changes.
 
 You can't add or delete panels. Each tab has a fixed set that comes with the app, and **Take off the page** only hides one. If a panel is missing and you didn't hide it, the service behind it wasn't found on this tenant. The tab says so, in a row that offers to show the panel anyway.
 
@@ -83,14 +80,14 @@ You can't add or delete panels. Each tab has a fixed set that comes with the app
 
 ## Moving around
 
-The app opens on **Overview**. Every page is in the menu down the left side. The everyday jobs, **Overview**, **Get an address**, **Automate**, **Daily report** and **Charts**, are on top. Below them, the other pages sit in five groups: **Status**, **Inventory**, **Risk**, **Change** and **Ask**. Click a group's name to open or close it, and the app remembers which ones you left open. On a phone the everyday jobs are a bar along the bottom, and every other page is under **All pages** at the top left.
+The app opens on **Overview**. Every page is in the menu down the left side. The everyday jobs, **Overview**, **Automate**, **Daily report** and **Build a chart**, are on top. Below them, the other pages sit in five groups: **Status**, **Inventory**, **Risk**, **Change** and **Ask**. Click a group's name to open or close it, and the app remembers which ones you left open. On a phone the everyday jobs are a bar along the bottom, and every other page is under **All pages** at the top left.
 
 The box at the top takes two kinds of input:
 
-- **Something to look up**: an IP address, a subnet like `10.0.0.0/24`, or a host name. Press Enter to see what Infoblox knows about it. For an IP address, the **Traffic (Kentik)** row also shows what Kentik saw it send and receive in the last hour: its total in and out, then its busiest conversations. That needs a Kentik login saved under ⋯ Settings, Integrations; without one the row says so, and never claims there was no traffic.
+- **Something to look up**: an IP address, a subnet like `10.0.0.0/24`, a host name, or one word that reads like a device name, with a digit or a hyphen in it, such as `printer-02`. Press Enter to see what Infoblox knows about it. For an IP address, the **Traffic (Kentik)** row also shows what Kentik saw it send and receive in the last hour: its total in and out, then its busiest conversations. That needs a Kentik login saved under ⋯ Settings, Integrations; without one the row says so, and never claims there was no traffic.
 - **A question**: anything else. Enter opens the AI and asks it straight away. The **Ask why** links on Overview do the same.
 
-Asking for an address ("give me an address in Dublin") opens Get an address, and asking for a chart opens Build a chart. Before you press Enter, the box tells you where Enter will take you. A network that can't exist, like `10.0.0.0/33`, is not searched or sent to the AI; the box says it is not a valid network. Write the size as `/24`, not as a mask like `255.255.255.0`. Cmd+K (Ctrl+K on Windows) opens the same search from anywhere, and on a phone the Search button does. There, matching page names come first.
+Asking for an address ("give me an address in Dublin") opens Get an IP address on Automate, and asking for a chart opens Build a chart. Before you press Enter, the box tells you where Enter will take you. A network that can't exist, like `10.0.0.0/33`, is not searched or sent to the AI; the box says it is not a valid network. Write the size as `/24`, not as a mask like `255.255.255.0`. Cmd+K (Ctrl+K on Windows) opens the same search from anywhere, and on a phone the Search button does. There, matching page names come first, then matching Automate jobs. The old page names still find their jobs: "provision" finds Make a new network, Set up a branch office and Get a demo ready, and "editor" finds Edit anything else.
 
 ## Overview
 
@@ -148,8 +145,8 @@ The rules come from a colleague's Infoblox CSP tool for Claude, used with his pe
 Results from Infoblox and Bloxsmith over the last 30 days, on one screen. This page is read-only.
 
 - **Security results — 30 days**: lookups Infoblox blocked (known threats, and lookups stopped by your policy and content rules), with a chart of each day you can read by pointer, tap or arrow keys, domains it caught as zero-day threats before other feeds listed them, and domains it rated suspicious that were later confirmed malicious.
-- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned show **Not available** for now.
-- **Bloxsmith activity — 30 days**: the jobs Bloxsmith finished on this tenant, by page (Automate, Get an address, Site lists and the Editor), and the items they made in Infoblox. Deletes, and jobs later undone with Remove, are not counted. **Time saved** is an estimate: 10 minutes for each job done by hand in the Infoblox Portal. Jobs are counted in the whole days (UTC) the page names, so this panel and the printed report always match. Jobs recorded before 13 November 2026 have no account on record; they are left out, and the panel says how many. Jobs made on another tenant are not counted, and the panel says how many of those there are too.
+- **Platform performance — 30 days**: how much DNS work your servers did and how well: queries answered, answers from cache, and roaming devices protected. DNS server uptime and DHCP addresses assigned are left out, here and on the printed report, while Infoblox does not offer them.
+- **Bloxsmith activity — 30 days**: the jobs Bloxsmith finished on this tenant, by job or page (Automate's recorded builds, Get an IP address, Add a DNS name, Edit anything else, and Site lists), and the items they made in Infoblox. Deletes, and jobs later undone with Remove, are not counted. **Time saved** is an estimate: 10 minutes for each job done by hand in the Infoblox Portal. Jobs are counted in the whole days (UTC) the page names, so this panel and the printed report always match. Jobs recorded before 13 November 2026 have no account on record; they are left out, and the panel says how many. Jobs made on another tenant are not counted, and the panel says how many of those there are too.
 
 A number that could not be read says "not checked", never 0.
 
@@ -161,7 +158,7 @@ IP addresses and DHCP in detail.
 
 - **Utilization Distribution**: how many subnets fall in each fullness band.
 - **IPAM Spaces — Top Used**: addresses used in each IP space.
-- **Overlapping ranges**: address ranges used in more than one IP space, the most spaces first. Click a row to see each space and its own ranges there. Each space name opens that space in the Infoblox Portal in a new tab, and each range opens the Editor with that block or subnet picked. A row is ranges that touch, so two of its spaces need not overlap each other. Read once when the page opens; it changes nothing in Infoblox.
+- **Overlapping ranges**: address ranges used in more than one IP space, the most spaces first. Click a row to see each space and its own ranges there. Each space name opens that space in the Infoblox Portal in a new tab, and each range opens Edit anything else on Automate with that block or subnet picked. A row is ranges that touch, so two of its spaces need not overlap each other. Read once when the page opens; it changes nothing in Infoblox.
 - **DHCP Leases**: a lease table you can filter.
 - **DHCP Requests**: how many times devices asked your DHCP servers for an address (DHCP DISCOVER), and how many of those requests got no address, each as a total for today and for the last 30 days (which ends with yesterday). Infoblox counts these every 5 minutes and the panel adds the counts up. If your DHCP servers run in HA pairs, both answer each request, so these counts can be up to twice the devices asking. A number that could not be read says "not checked", and "no readings" means Infoblox had none for that time, or some were missing, so a total would be too low.
 - **Subnet table**: the full list, without /29 to /32 links unless you tick **/29–/32 links**. Those small links are nearly always full, so they would bury the real subnets. The ≥90% counts on Overview, Daily and the tile above include them, and clicking one of those counts opens the list with them ticked.
@@ -266,7 +263,7 @@ The IQ for Threat Defense action queue. Refreshes every 20 seconds.
 
 Who changed what. The Audit Log comes first, with the Activity Summary beside it on wide screens.
 
-- **Audit Log**: actions taken *through Bloxsmith*, from this app's own log. Each entry carries a hash of the one before it and an HMAC signature made with a key kept outside the log's folder, and a separately sealed count says how many entries there should be. The box at the top of the page shows the result of checking all this. It says the log is intact, or tampered with (naming the entry where it broke **and why**: a forged entry, missing entries at the end, or a changed seal), or that it could not be verified (**with the reason**: a file that can't be read, or a key this copy of the app doesn't have). A check that fails to run says "Not verified", never "Intact", because a broken check must not look like a clean result. A lost or replaced key also gives "Not verified", never "Tampered". The log may be fine, the app just can't check it, and saying otherwise would accuse someone with no evidence. What the key does and doesn't protect against is in [DEPLOYMENT.md](DEPLOYMENT.md#the-audit-chains-key). The panel loads the newest 2,000 entries. If the log is longer, a line says how many are shown, and **Load older** fetches the ones before. The filter box only searches what has loaded.
+- **Audit Log**: actions taken *through Bloxsmith*, from this app's own log. Each entry carries a hash of the one before it and an HMAC signature made with a key kept outside the log's folder, and a separately sealed count says how many entries there should be. The box at the top of the page shows the result of checking all this. It says the log is intact, or tampered with (naming the entry where it broke **and why**: a forged entry, missing entries at the end, or a changed seal), or that it could not be verified (**with the reason**: a file that can't be read, or a key this copy of the app doesn't have). A check that fails to run says "Not verified", never "Intact", because a broken check must not look like a clean result. A lost or replaced key also gives "Not verified", never "Tampered". The log may be fine, the app just can't check it, and saying otherwise would accuse someone with no evidence. What the key does and doesn't protect against is in [DEPLOYMENT.md](DEPLOYMENT.md#the-audit-chains-key). The panel loads the newest 2,000 entries. If the log is longer, a line says how many are shown, and **Load older** fetches the ones before. The filter box only searches what has loaded. Nightly update checks that found nothing to install share one line, such as "30 nightly checks, nothing new"; click it to list them. Failed checks and real updates keep their own rows, filtering lists every match, and the counts still include every entry.
 - **Activity Summary**: recent event counts.
 - **CSP Portal Audit**: activity in the Infoblox Portal itself, from the Portal's audit log. Changes made outside Bloxsmith show up here, not in the Bloxsmith log. It loads the latest activity as soon as you open the tab, and the search box filters that list. You don't have to search before anything appears.
 
@@ -278,54 +275,83 @@ There are two logs on purpose: one records what this app did, the other what eve
 
 What changed in the Portal in the last 24 hours. It reads the same Portal audit log as the Audit tab's Portal panel, limited to one day and grouped by what was changed.
 
-- **Worth a look**: four questions about the day: anything deleted, any failed changes, changes made out of hours, and anyone new making changes. Each question gets an answer, None, or Unknown when the data can't tell. Someone counts as new if they made changes in the later half of the 24 hours and none in the earlier half. There is no history before that to check.
-- **Changed objects**: the changes grouped by the object they touched, newest group first. Deletions and failures are red.
+- **Worth a look**: four questions about the changes people made that day: anything deleted, any failed changes, changes made out of hours, and anyone new making changes. Automated accounts, meaning services and devices, are left out, and these four counts come from their own read, so they cover the whole 24 hours even when the list below does not. Each question gets an answer, None, or Unknown when the data can't tell. Someone counts as new if they made changes in the later half of the 24 hours and none in the earlier half. There is no history before that to check.
+- **Changed objects**: the changes grouped by the object they touched, newest group first, by people and automated accounts alike. Deletions and failures are red. A line above the list says how many of the changes shown are automated, such as "434 of these 500 are automated".
 
-It shows at most the 500 latest events from the last 24 hours. The Portal returns no more than that in one request, so on a busy day the oldest changes are left out. When that happens the page says so, and the box at the top shows how far back the list really reaches instead of "Last 24 hours".
+The list shows at most the 500 latest changes from the last 24 hours, so on a busy day the oldest are left out. When that happens the list says so, and the box at the top shows how far back the list really reaches instead of "Last 24 hours". The four counts look through up to 10,000 changes, leaving out known automated account names first, and count at most the 500 newest by people. When that was not enough to reach the start of the 24 hours, a note under them says so, a count reads "6+", and a count that would be 0 reads Unknown.
 
 ---
 
 ## Automate
 
-The quick way to make a change. Pick a job on the left, answer its questions, and press **Preview** to see what will be made. Nothing is created until you press **Build it**.
+**Writes to Infoblox.** Every job that makes, changes or removes something, in one list down the left:
 
-Everything built here can be removed from **Made here**. The full Provision, Get an address and Demo server pages are still in the page menu, under **Change**.
+- **Make**: Get an IP address, Add a DNS name, Make a new network, Set up a branch office, Get a demo ready.
+- **Change or remove**: Give back an address, Change a DNS record, Edit anything else.
+- **What was made**: Made with Bloxsmith, which opens [its own page](#made-with-bloxsmith).
+
+Pick a job, answer its questions, and press **Preview** to see what will happen. Nothing changes until you press the button under the preview. The job you are on is marked in the list, and its name is read out when you pick it. Jobs you looked at keep what you typed while you look at another. On a phone the list folds away: the page shows the job you are on and **Pick another job**, which opens the list.
+
+Get an address, Provision and the Editor used to be pages of their own. Since 1 December 2026 they are jobs here, and their old links still work: `#selfservice` opens Get an IP address, `#selfservice?task=record` Add a DNS name, `?task=records` Change a DNS record and `?task=addresses` Give back an address; `#provision` opens Make a new network with **More options** open; and `#editor?…` opens Edit anything else. Each keeps what the link filled in.
 
 | Job | What it asks | What it makes |
 |---|---|---|
-| Get an IP address | An IP space, a network, and what the address is for | Reserves the next free address in that network |
-| Add a DNS name | A zone, the name, the kind of record (A, AAAA, CNAME or TXT) and what it points to | One DNS record |
-| Make a new network | An IP space, an address block, a size and a name | The next free network of that size in the block |
-| Set up a branch office | A site template, a site name and an IP space | The template's networks, DHCP ranges, DNS zone and hosts |
-| Get a demo ready | An IP space, the customer or call name, a region, and whether to include a demo server | A site from the region's lab template, five sample DNS names (www, mail, app, vpn, files) and, if picked, a demo DNS server |
+| Get an IP address | An IP space, a network, how many, and a name. Under **More options**: an address block, **Lock to one device (MAC address)** and **Also give it a DNS name** | The next free addresses in that network, a DHCP reservation for one device, or an address with its DNS name |
+| Add a DNS name | A zone, the name, the kind of record and what it points to. Under **More options**: a TTL | One DNS record |
+| Make a new network | An IP space, an address block, a size and a name. **More options** opens the full form | The next free network of that size in the block |
+| Set up a branch office | A site template, a site name and an IP space. **More options** opens the full form | The template's networks, DHCP ranges, DNS zone and hosts |
+| Get a demo ready | An IP space, the customer or call name, a region, and whether to include a demo server. **More options** opens the full form | A site from the region's lab template, five sample DNS names (www, mail, app, vpn, files) and, if picked, a demo DNS server |
+| Give back an address | An IP space and a network | Nothing; releases the address you pick |
+| Change a DNS record | A zone | Nothing new; changes or deletes the record you pick |
+| Edit anything else | What kind of item, and which one | Creates, changes or deletes one DNS zone, network, address block, DHCP range, host or set of site tags |
 
 **Networks for a cloud.** Make a new network asks what the network is for: None, AWS, Azure or Google Cloud. Each cloud keeps a few addresses of every network for itself, counted from the network's first address. AWS keeps the next three (router, DNS, future use), Azure the next three (gateway and two for DNS), and Google Cloud the next one (gateway) and the second-to-last. For 10.0.0.32/28 that is .33, .34 and .35 on AWS, and .33 and .46 on Google Cloud. Preview lists them and how many addresses that leaves for devices. Build makes the network first, then reserves each of those addresses in Infoblox with a comment such as "Kept by AWS: router", so nobody hands one out by mistake. AWS does not allow a network smaller than /28 (16 addresses), so with AWS picked the smallest size is /28. If an address cannot be reserved, the network is still made and kept, and the message names each address that was not held so you can reserve it by hand. Remove deletes the reserved addresses first, then the network. None works as before and reserves nothing. The Ansible and Terraform copies make only the network, not the reservations.
 
-**Run it from Ansible.** After Preview, Get an IP address, Add a DNS name and Make a new network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it. Install the collection with `ansible-galaxy collection install infoblox.universal_ddi` and set `INFOBLOX_PORTAL_KEY` before running it. A change made from the playbook is not listed in Made here. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
+**Run it from Ansible.** After Preview, Get an IP address (one address, nothing under More options), Add a DNS name (no TTL or reverse record) and Make a new network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it. Install the collection with `ansible-galaxy collection install infoblox.universal_ddi` and set `INFOBLOX_PORTAL_KEY` before running it. A change made from the playbook is not listed in Made with Bloxsmith. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
 
-**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. Set `INFOBLOX_PORTAL_KEY` to your API key and `INFOBLOX_PORTAL_URL` to your portal, then run `terraform init` and `terraform apply`. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Made here. The branch office and demo jobs have no Terraform file either.
+**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. Set `INFOBLOX_PORTAL_KEY` to your API key and `INFOBLOX_PORTAL_URL` to your portal, then run `terraform init` and `terraform apply`. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Made with Bloxsmith. The branch office and demo jobs have no Terraform file either.
 
-**Demo servers.** Get a demo ready builds the demo server with the settings saved on the Demo server page, including its join token. It takes about 15 minutes and keeps going if you close the page; Made here shows how far it got. If the server never joins the Infoblox Portal, the join token may have expired: paste a new one on the Demo server page, then remove the demo and build it again. Demo servers made on the Demo server page are listed under Made here too, and are removed only when you press Remove.
+**Demo servers.** Get a demo ready builds the demo server with the settings saved on the Demo server page, including its join token. It takes about 15 minutes and keeps going if you close the page; **Made with Bloxsmith on this page** shows how far it got. If the server never joins the Infoblox Portal, the join token may have expired: paste a new one on the Demo server page, then remove the demo and build it again. Demo servers made on the Demo server page are listed on Made with Bloxsmith, and are removed only when you press Remove.
 
-**Find** at the top looks up an address, network or name across IPAM, DNS and the logs, and opens the search page. It changes nothing.
+To look something up, use the search box at the top of every page. It changes nothing.
 
-**Plan it** takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the AI page.
+**Describe a job**, the first row of the job list, takes one sentence, such as "set up a lab in Austin and a demo for acme-bank". Bloxsmith's AI suggests which jobs match and fills in the answers it can find in the sentence. Press **Plan it**. It never builds anything: press **Open this job** on each one, check the answers, then Preview and Build as usual. IP spaces, networks and zones are never taken from the sentence; you pick those in the form. Anything the AI could not match is listed under "Not planned". It uses the same AI key and daily token count as the Ask AI page.
 
-**IP space suggestions.** The three buttons above the IP space list are the best places to build. Spaces you have built in before come first, then spaces named for the person signed in, then the spaces with the most free addresses. Each button says why it is suggested. You can still pick any space from the list.
+**IP space order.** The best places to build come first in the IP space list, and the first one is picked for you when it is yours. Spaces you have built in before come first, then spaces named for the person signed in, then the spaces with the most free addresses. The reason is shown beside each name. You can pick any space from the list. A list of nine or more is one box: click it or type in it, and the list under it narrows as you type. The arrow keys move through the list, Enter picks, and Escape puts back what was chosen.
 
-**Made here** lists everything built on this page, newest first. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left.
+**Made with Bloxsmith on this page** shows the newest three items built here that are still in this account, each with **Delete**. Above them are jobs still building or removing, and jobs that failed and still left something to remove, with their status, error and **Remove**. A failed job that left nothing behind, and a job made on another Infoblox account, are not pinned here; they are on Made with Bloxsmith. **See everything made** opens Made with Bloxsmith, which has **Remove** for every job. **Remove** first lists what is still there, then **Delete these** deletes exactly those items and nothing else. Bloxsmith keeps the exact Infoblox ID of everything it builds here, so Remove never touches anything it did not make. If an item cannot be deleted, the change says so, and Remove again retries only what is left. Remove works only on the Infoblox account the change was made on. On any other account, when the account was not recorded (changes before 13 November 2026), or when Bloxsmith cannot tell which account is in use, Remove is off and the row says why. A demo server made before its account was recorded can still be removed on any account Bloxsmith can identify, so it is never stranded. If an Automate change with no recorded account still has its demo server, the row points to **Tear down** on the Demo server page.
 
 Deleting a network or a DNS zone in Infoblox also deletes everything inside it. So Remove keeps a network that now holds addresses or DHCP ranges this change did not make, and a zone that holds records this change did not make, and says so. Remove those first, then press Remove again. A DNS zone that was already there before a branch office or demo was built is never removed.
 
-Changes made on the Provision, Get an address and Demo server pages are not listed here and cannot be removed from here.
+Changes made with the full forms under **More options**, and on the Demo server page, are not in this list and cannot be removed from it. Tear them down from the same form: **Tear down this site** or **Tear down demo**.
 
-## Provision
+### Get an IP address
 
-**Writes to Infoblox.** Builds real objects. Uses the [Preview and Apply flow](#the-write-flow), and shows progress line by line as the plan runs.
+Take the next free address, or several, from a subnet.
 
-Your role is shown at the top right (`VIEWER`, `OPERATOR` or `ADMIN`). Live teardown needs admin.
+1. Pick **IP space** (yours first), then **subnet**. An address block, to narrow the subnets, is under **More options**. To narrow a long list, type part of a name or address in its box. Leave the subnet on **Any network with room** to use the one with the most free addresses.
+2. Set how many addresses you want, and a name if you want one.
+3. **More options** holds the address block and the two choices below. It opens by itself when a link fills one in.
+4. To give a single address a DNS name too, tick **Also give it a DNS name** and pick the zone. Only forward zones are listed. The Name you typed becomes the DNS name, for example `printer-3.example.com`. Tick **Also create the reverse (PTR) record** if you want that as well. Infoblox makes it only when a reverse zone covers the address, so Preview checks first and shows an amber note when none does, or when it could not check. If the DNS record cannot be made, the address is handed back.
+5. To keep a single address for one device, tick **Lock to one device (MAC address)** and type the device's MAC address, such as `aa:bb:cc:dd:ee:ff`. DHCP then gives that address to that device only. Preview refuses a device that already has a reservation. **Reserve** takes the exact address the preview showed; if someone took it meanwhile, nothing is made and you preview again. With a DNS name as well, the reservation is made first, and it stays even if the DNS record fails.
+6. **Preview** shows which addresses it would take, in a sentence. **Allocate** (or **Reserve**) takes them and names the address you got.
 
-### Subnet
+### Add a DNS name
+
+Add a record to a zone you already have.
+
+1. Pick the **zone** and record **type**. The common types (A, AAAA, CNAME, TXT) come first; MX, SRV, PTR, NS and CAA are under **More types**. The zone list shows forward zones, or only reverse zones when the type is PTR. Type in its box to find a zone.
+2. Fill in the **name** (`@` for the zone itself) and the **value**. A TTL is under **More options** if you want one.
+3. For an A or AAAA record, tick **Also create the reverse (PTR) record** to make the matching reverse entry too. Infoblox makes it only if the reverse zone exists, so Preview checks and shows an amber note when no reverse zone covers the address.
+4. **Preview** sends it to the server to check and says in a sentence what it would make. If the same record (same name, type and value) is already there, it says so and nothing is created. **Create** writes it.
+
+The preview shows the record the way the *server* read it, which is often not how you typed it. For example, an SRV value of `10 5 5060 sip.example.com` comes back split into priority, weight, port and target. It is worth a look.
+
+### More options on Make a new network, Set up a branch office and Get a demo ready
+
+**More options** swaps the short form for the full one, which starts with what you typed. **Fewer options** goes back. The full forms use the [Preview and Apply flow](#the-write-flow) and show progress line by line as the plan runs. Your role is shown at the top right (`VIEWER`, `OPERATOR` or `ADMIN`). Live teardown needs admin.
+
+#### Make a new network
 
 Make one subnet inside an address block you already have.
 
@@ -336,7 +362,7 @@ Make one subnet inside an address block you already have.
 
 When it works you get the new subnet's ID and address.
 
-### Full site
+#### Set up a branch office
 
 Build a whole site from a template in your template library in one run: address block, DNS zone, subnets, DHCP ranges and hosts.
 
@@ -346,9 +372,9 @@ Build a whole site from a template in your template library in one run: address 
 
 **Tear down this site** deletes what that template built, for good. Preview it first like anything else. The live run needs admin and the site name typed in to confirm.
 
-If the template list is empty, no templates are installed. Run `scripts/fetch_templates.py`, or use the release download or container image, which include them.
+If the template list is empty, no templates are installed. The release download and the container image include them.
 
-### Demo data
+#### Get a demo ready
 
 Builds a full demo network in the regions you tick (AMER, EMEA, APAC) from the template library, all at once. Each region lists the sites it will build. Made for demos and lab tenants. You can also tick AWS, Azure and Google Cloud, which start unticked: each builds that cloud's demo sites in its own address block, and keeps hosts and DHCP ranges off the addresses the cloud keeps for itself.
 
@@ -358,48 +384,23 @@ Progress for each template adds up as `done/total`, and each failure is listed. 
 
 > Do not point Demo data at a production tenant. It writes many objects quickly, and teardown is the only way back.
 
-## Get an address
-
-**Writes to Infoblox.** Pick one of four jobs with the buttons at the top: two short forms for everyday requests, so people don't need the full Editor, and two lists for changing what already exists. Each form shows its preview to the right of the fields, with the button that applies it under the preview. Switching jobs keeps what you typed, and a link such as `#selfservice?task=record` opens one job directly. The forms use the [Preview and Apply flow](#the-write-flow). Changing or deleting records and giving back addresses have a simpler flow, described below.
-
-### Get an address
-
-Take the next free address, or several, from a subnet.
-
-1. Pick **IP space** (yours first), then **block** (optional), then **subnet**. Every list has a search box above it; type part of a name or address to narrow it. Leave the subnet on **Any network with room** to use the one with the most free addresses.
-2. Set how many addresses you want, and a name if you want one.
-3. To give a single address a DNS name too, tick **Also give it a DNS name** and pick the zone. Only forward zones are listed. The Name you typed becomes the DNS name, for example `printer-3.example.com`. Tick **Also create the reverse (PTR) record** if you want that as well. Infoblox makes it only when a reverse zone covers the address, so Preview checks first and shows an amber note when none does, or when it could not check. If the DNS record cannot be made, the address is handed back.
-4. To keep a single address for one device, tick **Lock it to one device** and type the device's MAC address, such as `aa:bb:cc:dd:ee:ff`. DHCP then gives that address to that device only. Preview refuses a device that already has a reservation. **Reserve** takes the exact address the preview showed; if someone took it meanwhile, nothing is made and you preview again. With a DNS name as well, the reservation is made first, and it stays even if the DNS record fails.
-5. **Preview** shows which addresses it would take, in a sentence. **Allocate** (or **Reserve**) takes them and names the address you got.
-
-### Create a DNS record
-
-Add a record to a zone you already have.
-
-1. Pick the **zone** and record **type**. The common types (A, AAAA, CNAME, TXT) come first; MX, SRV, PTR, NS and CAA are under **More types**. The zone list shows forward zones, or only reverse zones when the type is PTR. Type in the search box above it to find a zone.
-2. Fill in the **name** (`@` for the zone itself) and the **value**. A TTL is under **More options** if you want one.
-3. For an A or AAAA record, tick **Also create the reverse (PTR) record** to make the matching reverse entry too. Infoblox makes it only if the reverse zone exists, so Preview checks and shows an amber note when no reverse zone covers the address.
-4. **Preview** sends it to the server to check and says in a sentence what it would make. If the same record (same name, type and value) is already there, it says so and nothing is created. **Create** writes it.
-
-The preview shows the record the way the *server* read it, which is often not how you typed it. For example, an SRV value of `10 5 5060 sip.example.com` comes back split into priority, weight, port and target. It is worth a look.
-
-### Change or delete records
-
-Edit or delete a record that is already in a zone.
-
-Choose **Forward zones** or **Reverse zones**, then pick a **zone** (the search box above the list finds one by name). The list shows the first 200 records; type in **Find a record** to search by name or value, or press **Show 200 more**. Press **Edit** on any row you can change. Record types that can't be changed are marked, and have no Edit or Delete. Change the value, TTL or comment and press **Preview**, which checks it on the server just like the create form. **Update** reads the record again just before writing and compares it with the copy the preview used. If they differ, Update stops with "record changed since you previewed — preview again", so it never overwrites a change someone else made.
-
-**Delete** opens a confirm box that names the exact record as it is right now (`<type> <name> -> <value>`), with a red **Confirm delete** button and **Cancel**. The box stays until you choose. If the record can't be re-checked, or someone else already removed it, no box opens and the page says why.
-
 ### Give back an address
 
 Give an address back so it can be used again.
 
 Pick an **IP space**, then a **subnet**, to list its addresses. Find one by its full IP address or by a word in its comment, or press **Show 200 more**. **Release** works like Delete when changing records. It opens a confirm box naming the address, with a red **Confirm release** button and **Cancel**.
 
-## Editor
+### Change a DNS record
 
-**Writes to Infoblox.** Create, update and delete single objects directly. It is the blunt tool, so use Provision or Get an address when they can do the job.
+Edit or delete a record that is already in a zone.
+
+Choose **Forward zones** or **Reverse zones**, then pick a **zone** (type in the box to find one by name). The list shows the first 200 records; type in **Find a record** to search by name or value, or press **Show 200 more**. Press **Edit** on any row you can change. Record types that can't be changed are marked, and have no Edit or Delete. Change the value, TTL or comment and press **Preview**, which checks it on the server just like the create form. **Update** reads the record again just before writing and compares it with the copy the preview used. If they differ, Update stops with "record changed since you previewed — preview again", so it never overwrites a change someone else made.
+
+**Delete** opens a confirm box that names the exact record as it is right now (`<type> <name> -> <value>`), with a red **Confirm delete** button and **Cancel**. The box stays until you choose. If the record can't be re-checked, or someone else already removed it, no box opens and the page says why.
+
+### Edit anything else
+
+Create, update and delete single items directly. It is the blunt tool, so use the other jobs when they can do it.
 
 It handles six object types: DNS Zone, Subnet, Address Block, DHCP Range, Host, and Tags (set the site tags on an address block).
 
@@ -412,7 +413,7 @@ It handles six object types: DNS Zone, Subnet, Address Block, DHCP Range, Host, 
 
 **Delete** is separate and doesn't go through preview. It opens a confirm box with a red **Permanently delete** button and **Cancel**, and the box stays until you choose. Delete can't be undone.
 
-Other tabs can open Editor with the form filled in, using a link such as `#editor?type=subnet&id=abc123`.
+Other pages open this job with the form filled in, using a link such as `#automate?job=edit&type=subnet&id=abc123`.
 
 > Subnets and address blocks made here belong to no site template, so Compare to template will list them as extra.
 
@@ -461,17 +462,23 @@ If someone changes the policy between your Preview and **Add to policy**, nothin
 
 **Writes to Infoblox.** Lists everything Bloxsmith made and deleted, newest first, and deletes what you pick.
 
-- **What Bloxsmith made and deleted**: every change from Automate, Get an address, Site lists and the Editor, and every delete. Get an address, Site lists and the Editor also show their own under **Made here**.
+- **What Bloxsmith made and deleted**: every change from Automate and Site lists, and every delete. An Automate job also has **Remove**, which lists what is still there and then removes the whole job; see [Automate](#automate). Demo servers made on the Demo server page are listed below, with the same Remove.
+- **Made with Bloxsmith on this page**, on Automate and Site lists: the newest three items made there that are still in this account. Deleted items and items from another account are left out. **See everything made** opens this page.
 - **Delete something else**: pick what kind of item, type a name (or the full address for an IP address), and press **Find**. Up to 25 matches show.
 
 Every **Delete** asks once before it deletes. The question says either **Made by Bloxsmith on (date). Safe to delete.**, **Made by Bloxsmith, but it has changed since. Are you sure?**, or **Not made by Bloxsmith. Are you sure?** Only **Delete it** deletes.
 
+In the list, **Delete** shows only on items recorded on the account in use now.
+
 Some deletes are refused, and the page says why:
+- a DNS or IP item Bloxsmith made on another Infoblox account
+- a DNS or IP item from before Bloxsmith recorded the account (13 November 2026), when it is not found on the account in use now
+- a site in a list, when Bloxsmith made it but did not record the account
 - a custom list a policy still uses (delete its rule first)
 - a network or zone that holds things Bloxsmith did not make
 - a policy changed by someone else since you pressed Delete (press Delete again to check it afresh)
 
-What Bloxsmith makes carries the tag **made_by=bloxsmith** in Infoblox, where the item allows tags. Custom lists say "Made by Bloxsmith" in their description instead. The tag is only a label: Bloxsmith decides what it made from its own record of each item's exact ID, because Infoblox can copy tags down from a parent. Items made on Get an address and Site lists before 13 November 2026 are not in that record.
+What Bloxsmith makes carries the tag **made_by=bloxsmith** in Infoblox, where the item allows tags. Custom lists say "Made by Bloxsmith" in their description instead. The tag is only a label: Bloxsmith decides what it made from its own record of each item's exact ID, because Infoblox can copy tags down from a parent. Items made on Get an address (now Get an IP address and Add a DNS name on Automate) and Site lists before 13 November 2026 are not in that record.
 
 On a read-only tenant, **Delete** still shows the question, and **Delete it** is off.
 
@@ -487,25 +494,25 @@ Before the first run, Proxmox needs a private bridge for the demo network, and t
 
 Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, DNS service, name server group, zone and records the run made. It is also written into the VM's description and kept in a run record in the app's state folder.
 
-**Tear down** lists what it would remove first, and removes nothing until you confirm. Before deleting each item it checks that the item still belongs to the run: the VM's name, bridge, seed disk and description, and that the Portal host is still at the run's address. Anything that fails a check is left alone and named. The demo network stays for the next run.
+**Tear down** lists what it would remove first, and removes nothing until you confirm. Before deleting each item it checks that the item still belongs to the run: the VM's name, bridge, seed disk and description, and that the Portal host is still at the run's address. Anything that fails a check is left alone and named. The demo network stays for the next run. Tear down works only on the Infoblox account the run was built on, and is off when Bloxsmith cannot tell which account is in use. Runs built before the account was recorded can be torn down on any account Bloxsmith can identify.
 
-## AI
+## Ask AI
 
-**Reads, plus one action that writes.** Two separate panels, side by side on wide screens: Ask AI on the left and Threat lookup beside it. On a phone one sits above the other.
+**Reads only.** One chat in the middle of the page. Looking up one name, and blocking a domain, is on the search result: see [Look up a domain, IP or host](#look-up-a-domain-ip-or-host).
 
 ### Ask AI
 
-Ask questions about your own data in plain words, such as "which subnets are nearly full?" or "what changed in the last 24 hours?". It works like the chat boxes in Claude or ChatGPT: type in the box at the bottom, press Enter to send, and Shift+Enter for a new line. Suggested questions take one click. **New chat** clears the conversation. The AI sees your last three questions and answers, so a follow-up like "which of those is fullest?" works. The chat stays put when you visit another page and clears when you close the browser tab. Each Infoblox account has its own chat: switch accounts and you see only that account's chat, and nothing from one account is sent while you ask in another.
+Ask questions about your own data in plain words, such as "which subnets are nearly full?" or "what changed in the last 24 hours?". It works like the chat boxes in Claude or ChatGPT: type in the box at the top, press Enter to send, and Shift+Enter for a new line. Suggested questions take one click. While an answer is on its way, **Ask** becomes **Stop**: it ends the question, starts no more lookups, and puts your words back in the box. **New chat** clears the conversation. The AI sees your last three questions and answers, so a follow-up like "which of those is fullest?" works. The chat stays put when you visit another page and clears when you close the browser tab. Each Infoblox account has its own chat: switch accounts and you see only that account's chat, and nothing from one account is sent while you ask in another.
 
-Asked what Bloxsmith made, or whether a site matches its template, it names the page that shows it: Made with Bloxsmith or Compare to template. Each answer is one short sentence in the middle of the chat. Under it, a small line shows the numbers Bloxsmith counted itself, so you can check the answer against them; **How I got this** opens the lookups the AI made. Ask for a Visibility Assessment and **Download the assessment file** appears under the answer. Under **Ask next**, tap a question to ask it. It needs a key for an AI model that can use tools. See the AI query box section in the [README](../README.md). Without one, an error box says to add it in **Settings** > **Integrations** > **AI provider**, and the rest of the dashboard still works. If the AI provider fails or takes too long, **Try again** asks the same question once more. It is not offered when the provider says your limit for the day is used up. An answer too long for the AI to finish ends by saying it was cut short.
+Asked what Bloxsmith made, or whether a site matches its template, it names the page that shows it: Made with Bloxsmith or Compare to template. Each answer is one short sentence in the middle of the chat. Under it, a small line shows the numbers Bloxsmith counted itself, so you can check the answer against them; **How I got this** opens the lookups the AI made, and a link such as **See the hosts** opens the page that lists them. Ask for a Visibility Assessment and **Download the assessment file** appears under the answer. Under **Ask next**, tap a question to ask it. It needs a key for an AI model that can use tools. See the AI query box section in the [README](../README.md). Without one, an error box says to add it in **Settings** > **Integrations** > **AI provider**, and the rest of the dashboard still works. If the AI provider fails or takes too long, **Try again** asks the same question once more. It is not offered when the provider says your limit for the day is used up. An answer too long for the AI to finish ends by saying it was cut short.
 
 If the vault is locked, questions get "Vault locked — unlock to query."
 
-### Threat lookup
+### Look up a domain, IP or host
 
-Enter a domain, IP address or host. It returns the matching threat records and a summary page for what you looked up.
+Type it in the search box at the top of any page and press Enter. The result page shows **Threat record matches** and the threat details, beside what your assets, DNS and IP addresses say about the same name. **Look up again** asks once more. If that fails, the earlier answer stays, marked with its time. To look up a name the search box takes as a question, such as `printer02`, type it in the result page's own box. A network's page has a link to look for that network in the threat records.
 
-**Block domain** adds the domain you looked up to your blocking policy, which is a real change to your tenant. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
+**Block domain** adds the domain you looked up to your blocking policy, which is a real change to your account. It is off on a read-only account, and while an earlier answer is shown. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
 
 ### Infoblox AI connection (MCP)
 
@@ -519,10 +526,10 @@ These features need your Infoblox Portal user to be in the `ib-mcp-server-user` 
 | Read one action in full | Click its row in **IQ Actions** | `iq-actions_get_action` |
 | Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Infra** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
-| Look up a domain, IP or host in threat records | **AI** > **Threat lookup**. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
-| Block a bad domain | **Block domain** in **Threat lookup**. This changes your block list | `infoblox-portal_make_patch_request` |
-| Unblock it again | **Unblock** in **Threat lookup** | `infoblox-portal_make_delete_request` |
-| Ask a question in plain words | **AI** > **Ask AI**, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
+| Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
+| Block a bad domain | **Block domain** on that search result. This changes your block list | `infoblox-portal_make_patch_request` |
+| Unblock it again | **Unblock** on that search result | `infoblox-portal_make_delete_request` |
+| Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Count assets when Infoblox's direct data source fails | **Assets**, automatically, as a backup | `infoblox-portal_query_cube` |
 | Read a large backup answer in pieces | **Assets**, with the action above | `infoblox-portal_query_stored_data` |
 
@@ -635,26 +642,25 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Audit | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
 | Changes | Worth a look | the Infoblox audit log | No | how notable each change is, is worked out in the app |
 | Changes | Changed objects | the Infoblox audit log | No | it is a list, not a chart |
-| Provision | Subnet: Request | the Infoblox API | No | it is a form, not a chart |
-| Provision | Subnet: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Subnet: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Full site: Request | the Infoblox API | No | it is a form, not a chart |
-| Provision | Full site: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Full site: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Full site: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Full site: Tear down this site | the Infoblox API | No | it is a form, not a chart |
-| Provision | Full site: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Full site: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Demo data: Request | the Infoblox API | No | it is a form, not a chart |
-| Provision | Demo data: Progress | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Provision | Demo data: Tear down demo | the Infoblox API | No | it is a form, not a chart |
-| Provision | Demo data: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Provision | Demo data: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | The job you picked | the Infoblox API | No | it is a form, not a chart |
-| Automate | Made here | the app's own run records | No | it is a list, not a chart |
+| Automate | Make a new network: Request | the Infoblox API | No | it is a form, not a chart |
+| Automate | Make a new network: Live log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Make a new network: Result | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Set up a branch office: Request | the Infoblox API | No | it is a form, not a chart |
+| Automate | Set up a branch office: Live log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Set up a branch office: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Set up a branch office: Result | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Set up a branch office: Tear down this site | the Infoblox API | No | it is a form, not a chart |
+| Automate | Set up a branch office: Teardown log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Set up a branch office: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Get a demo ready: Request | the Infoblox API | No | it is a form, not a chart |
+| Automate | Get a demo ready: Progress | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Summary | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Get a demo ready: Tear down demo | the Infoblox API | No | it is a form, not a chart |
+| Automate | Get a demo ready: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Teardown log | the Infoblox API | No | it is a live log, not a chart |
+| Automate | Get a demo ready: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
+| Automate | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
 | Made with Bloxsmith | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
 | Made with Bloxsmith | Delete something else | the Infoblox API | No | it is a form, not a chart |
 | Best practices | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
@@ -665,14 +671,13 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Demo server | Build | Proxmox and the Infoblox API | No | it is a live log, not a chart |
 | Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
 | Demo server | Runs | the app's own run records | No | it is a list, not a chart |
-| AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
-| AI | Threat lookup | Infoblox's threat intelligence | No | it looks up one name at a time, not a chart |
+| Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
 <!-- panel-sources:end -->
 
 ---
 
 ## Security posture
 
-The five Provision and teardown streams (the subnet, site and seed runs on `#provision`, and their teardowns) are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those five routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
+The five build and teardown streams (the subnet, site and seed runs under **More options** on Automate, and their teardowns) are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those five routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
 
 The server also checks the `Host` header of every request against an allowed list (`localhost`, `127.0.0.1`, `[::1]`, and whatever address it listens on). A `Host` it doesn't recognise gets `421 Misdirected Request`, which stops DNS rebinding attacks. When it listens on every address (`HOST=0.0.0.0`, the Docker default) it can't know its own name, so this check is off until you set `ALLOWED_HOSTS`. The full list of settings and the rest of the security notes are in [docs/DEPLOYMENT.md](DEPLOYMENT.md#security-notes). This section only says what exists, not how to set it up.

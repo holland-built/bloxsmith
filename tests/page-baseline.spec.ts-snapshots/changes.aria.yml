@@ -5,12 +5,13 @@
   - heading "Worth a look" [level=2]
   - 'button "About: Worth a look"': "About: ⓘ"
   - 'button "Options: Worth a look"'
-  - text: /Deletions Needs action 1\+ at least 1; older changes not checked Check it was meant Failed Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours 2\+ \d+:\d+–\d+:\d+ local New accounts Unknown Not answered older changes not checked/
-  - status: /Based on the newest \d+ changes; older ones weren't checked/
+  - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
+  - status: /Based on the newest \d+ changes by people; older ones weren't checked/
   - heading "Changed objects" [level=2]
   - 'button "About: Changed objects"': "About: ⓘ"
   - 'button "Options: Changed objects"'
-  - text: /\d+ changes · \d+ objects · \d+:\d+:\d+–\d+:\d+:\d+ Deleted or failed Out of hours Everything else/
+  - status: /Based on the newest \d+ changes; older ones weren't checked/
+  - text: /\d+ changes · \d+ objects · \d+:\d+:\d+–\d+:\d+:\d+ \d+ of these \d+ are automated Deleted or failed Out of hours Everything else/
   - table "Changed objects, grouped by resource":
     - row "Severity Local time Action Result Who Type Flags":
       - columnheader "Severity"

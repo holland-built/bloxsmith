@@ -41,7 +41,7 @@ export function ConfirmStep({ warn, note, yesLabel, showYes = true, yesDisabled,
   )
 }
 
-export default function DeleteCheck({ kind, id, what, ro, onDone }) {
+export default function DeleteCheck({ kind, id, what, ro, onDone, asLink }) {
   const [check, setCheck] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -70,7 +70,8 @@ export default function DeleteCheck({ kind, id, what, ro, onDone }) {
     <div className="flex flex-col items-end gap-1" data-delete-check={id}>
       {!check && (
         <button type="button" disabled={busy} onClick={ask} aria-label={what ? `Delete ${what}` : undefined}
-          className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover">
+          className={asLink ? 'text-copy underline underline-offset-2' : 'text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover'}
+          style={asLink ? { color: COLORS.link } : undefined}>
           {busy ? 'Checking…' : 'Delete'}
         </button>
       )}

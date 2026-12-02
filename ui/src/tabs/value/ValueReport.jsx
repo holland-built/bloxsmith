@@ -1,7 +1,7 @@
 // The Monthly report. It stays hidden on screen and is what the browser prints
 // from the Value page (Value.css), so it needs no window or route of its own.
 import DayChart from './DayChart.jsx'
-import { answerSentence, BLOCKED_COUNTS, missedNote } from './valueModel.js'
+import { answerSentence, BLOCKED_COUNTS, isShown, missedNote } from './valueModel.js'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-US')
 
@@ -21,6 +21,7 @@ function Row({ s }) {
 }
 
 export default function ValueReport({ m }) {
+  const platform = [m.queries, m.cache_hit, m.uptime, m.dhcp_assigned].filter(isShown)
   const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
   return (
     <article className="vl-report" data-value-report="">
@@ -56,8 +57,8 @@ export default function ValueReport({ m }) {
         </section>
         <section>
           <h3>DNS and DHCP</h3>
-          <Missed stats={[m.queries, m.cache_hit, m.uptime, m.dhcp_assigned]} />
-          <table><tbody><Row s={m.queries} /><Row s={m.cache_hit} /><Row s={m.uptime} /><Row s={m.dhcp_assigned} /></tbody></table>
+          <Missed stats={platform} />
+          <table><tbody>{platform.map((s) => <Row key={s.key} s={s} />)}</tbody></table>
         </section>
       </div>
       <section>

@@ -36,7 +36,7 @@ test('a network name opens the network page, read by its id', async ({ page }) =
   await expect(item.locator('[data-item-details]')).toContainText('baseline-net-c');
   await expect(item.locator('[data-item-details]')).toContainText('Baseline Space');
   await expect(item.locator('[data-item-details]')).toContainText('98% used');
-  await expect(item.getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', '#editor?type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0');
+  await expect(item.getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', '#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0');
   await expect(item.getByRole('button', { name: 'Copy' })).toBeVisible();
   expect(seen.some((u) => u.pathname === '/api/item/network' && u.searchParams.get('id') === 'ipam/subnet/baseline-3')).toBe(true);
 });

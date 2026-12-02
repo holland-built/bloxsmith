@@ -57,8 +57,7 @@ async function stubSeedStream(page: import('@playwright/test').Page, body: strin
 // "applied" banner (the branch under test — a dry preview must never claim
 // "complete" regardless of outcome, so only apply's wording is asserted).
 async function seedApply(page: import('@playwright/test').Page) {
-  await page.goto('/#provision');
-  await page.getByRole('button', { name: 'Demo data', exact: true }).click();
+  await page.goto('/#automate?job=demo&more=1');
   // Both the seed and teardown-seed cards use the default "Preview" label —
   // the seed card renders first, so .first() targets it unambiguously.
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();

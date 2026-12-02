@@ -209,9 +209,10 @@ Any **OpenAI-compatible** provider works via three env vars (`LLM_API_KEY` overr
 GROQ_API_KEY=gsk_...
 LLM_MODEL=qwen/qwen3.8-27b
 
-# OpenAI
+# OpenAI (gpt-6-luna does lookups only with Effort set to None, which only Settings can set,
+# so set OpenAI up in Settings; gpt-4o-mini stops working on January 14, 2027)
 LLM_API_KEY=sk-...
-LLM_MODEL=gpt-4o-mini
+LLM_MODEL=gpt-6-luna
 LLM_BASE_URL=https://api.openai.com/v1
 
 # Google Gemini (free plan: Google may use what is sent to improve its products)
@@ -634,7 +635,7 @@ eleven tools the same path sends:
 | `dossier_lookup` / `lookalike_domains` / `asset_insights` | indicators, domains, device names |
 | `api_get` | up to 25 records from any of the read-only list paths in `go/internal/dashboard/ai_catalog.json` (zones, records, subnets, policies...); fields named like secret, password or token are hidden |
 
-The AI tab now names the destination host before you type anything, read from your
+The Ask AI page now names the destination host before you type anything, read from your
 configured `LLM_BASE_URL` rather than hardcoded — so a self-hosted or proxied endpoint
 reports itself honestly instead of being described as Groq. **The whole feature is
 off unless an LLM key is configured**, which is the only complete way to stop this.

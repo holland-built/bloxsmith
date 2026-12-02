@@ -11,7 +11,8 @@ const TABS = readFileSync(new URL('../../../docs/TABS.md', import.meta.url), 'ut
 // Every anchor a `Docs →` link can be written with today. If a tab is added,
 // add it here — a missing section is silently rendered as the whole document,
 // which is a fine fallback for a reader and a terrible one for a test.
-const ANCHORS = ['overview', 'provision', 'ai', 'get-an-address', 'compare-to-template', 'assets', 'editor']
+// Provision, Get an address and the Editor are under Automate since 2026-12-01.
+const ANCHORS = ['overview', 'automate', 'ask-ai', 'compare-to-template', 'assets']
 
 test('slugify matches the anchors the docs links are already written against', () => {
   assert.equal(slugify('Overview'), 'overview')
@@ -32,15 +33,15 @@ test('every tab that links to the docs has a section to land on', () => {
 })
 
 test('a section stops at the next tab, and keeps its own subsections', () => {
-  const provision = sectionFor(TABS, 'provision')
-  assert.equal(provision[0].text, 'Provision')
-  // Provision owns ### Subnet / ### Full site / ### Seed demo.
+  const automate = sectionFor(TABS, 'automate')
+  assert.equal(automate[0].text, 'Automate')
+  // Automate owns a ### section per job, and #### under More options.
   assert.ok(
-    provision.some((b) => b.type === 'heading' && b.level === 3),
-    'the level-3 subsections under Provision were cut off with it',
+    automate.some((b) => b.type === 'heading' && b.level === 3),
+    'the level-3 subsections under Automate were cut off with it',
   )
   assert.ok(
-    !provision.some((b) => b.type === 'heading' && b.level === 2 && b.slug !== 'provision'),
+    !automate.some((b) => b.type === 'heading' && b.level === 2 && b.slug !== 'automate'),
     'the section ran on into the next tab',
   )
 })
@@ -116,4 +117,10 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(b[0].text.includes('<script>'), 'the text was altered rather than left to React')
   const keys = new Set(Object.keys(b[0]))
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
+})
+
+test('the everyday jobs in the docs carry the menu names', () => {
+  const line = TABS.split('\n').find((l) => l.startsWith('The app opens on **Overview**'))
+  assert.match(line, /\*\*Daily report\*\* and \*\*Build a chart\*\*, are on top/)
+  assert.doesNotMatch(line, /\*\*Charts\*\*/)
 })

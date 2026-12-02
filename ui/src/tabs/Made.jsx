@@ -93,7 +93,7 @@ export default function Made() {
         <TabIntro>Everything Bloxsmith made and deleted, newest first. Bloxsmith marks the items it makes in Infoblox, where Infoblox allows it.</TabIntro>
       </div>
       <ReadOnlyNote ro={ro} what="Delete still shows what it would remove and whether Bloxsmith made it. The final Delete is off." />
-      <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from Automate, Get an address, Site lists and the Editor">
+      <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from Automate and Site lists">
         <MadeList ro={ro.readOnly} empty="Nothing made with Bloxsmith yet." />
       </Card>
       <FindOther ro={ro.readOnly} />

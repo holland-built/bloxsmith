@@ -34,7 +34,7 @@ test('Assets: a refused inventory read is a permission problem and names the rea
   await expect(list.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
 
-test('Threat lookup: a refused search names the reason, and Lookup runs it again', async ({ page }) => {
+test('Threat lookup: a refused search names the reason, and Look up again runs it again', async ({ page }) => {
   let calls = 0;
   await page.route('**/api/threat-lookup*', (route) => {
     calls += 1;
@@ -42,18 +42,16 @@ test('Threat lookup: a refused search names the reason, and Lookup runs it again
     return json(route, { entities: [], availability: 'ok' });
   });
 
-  await page.goto('/#ai');
-  const lookup = page.locator('[data-panel-id="ai-threat-lookup"]');
-  await lookup.getByPlaceholder('domain, IP, or host…').fill('example.com');
-  await lookup.getByRole('button', { name: 'Look up', exact: true }).click();
+  await page.goto('/#dossier?q=example.com');
+  const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText(REFUSED)).toBeVisible();
   await expect(lookup.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-  await lookup.getByRole('button', { name: 'Look up', exact: true }).click();
+  await lookup.getByRole('button', { name: 'Look up again' }).click();
   await expect(lookup.getByText('No matches')).toBeVisible();
   expect(calls).toBe(2);
 });
 
-test('Block on the Ask tab: a timed-out write says to check first, and only a click sends it again', async ({ page }) => {
+test('Block on the search result: a timed-out write says to check first, and only a click sends it again', async ({ page }) => {
   await page.route('**/api/threat-lookup*', (route) => json(route, { entities: [], availability: 'ok' }));
   let writes = 0;
   await page.route('**/api/block-domain', (route) => {
@@ -64,10 +62,8 @@ test('Block on the Ask tab: a timed-out write says to check first, and only a cl
     }, 502);
   });
 
-  await page.goto('/#ai');
-  const lookup = page.locator('[data-panel-id="ai-threat-lookup"]');
-  await lookup.getByPlaceholder('domain, IP, or host…').fill('bad.example.com');
-  await lookup.getByRole('button', { name: 'Look up', exact: true }).click();
+  await page.goto('/#dossier?q=bad.example.com');
+  const lookup = page.locator('[data-threat-lookup]');
   await lookup.getByRole('button', { name: 'Block domain' }).click();
   await expect(lookup.getByText(/did not answer within 12s/)).toBeVisible();
 
@@ -88,16 +84,14 @@ const UNCONFIRMED = {
   error: 'Infoblox did not answer within 12s. The change may already have applied: refresh and re-check before retrying.',
 };
 
-test('Unblock on the Ask tab: the button after a timeout says it sends the unblock again', async ({ page }) => {
+test('Unblock on the search result: the button after a timeout says it sends the unblock again', async ({ page }) => {
   await page.route('**/api/threat-lookup*', (route) => json(route, { entities: [], availability: 'ok' }));
   await page.route('**/api/block-domain', (route) => json(route, { ok: true }));
   let unblocks = 0;
   await page.route('**/api/unblock-domain', (route) => { unblocks += 1; return json(route, UNCONFIRMED, 502); });
 
-  await page.goto('/#ai');
-  const lookup = page.locator('[data-panel-id="ai-threat-lookup"]');
-  await lookup.getByPlaceholder('domain, IP, or host…').fill('bad.example.com');
-  await lookup.getByRole('button', { name: 'Look up', exact: true }).click();
+  await page.goto('/#dossier?q=bad.example.com');
+  const lookup = page.locator('[data-threat-lookup]');
   await lookup.getByRole('button', { name: 'Block domain' }).click();
   await lookup.getByRole('button', { name: 'Unblock' }).click();
   await expect(lookup.getByText(/refresh and re-check before retrying/)).toBeVisible();

@@ -67,7 +67,7 @@ func TestListsNeverAdd_RefusesWhatIsNotADomain(t *testing.T) {
 	if code, _ := neverAddPost(t, d, "google.com", "not a site"); code != 400 {
 		t.Fatalf("code %d, want 400", code)
 	}
-	if never, _ := d.neverAdd(); len(never) != 0 {
+	if never, _ := d.neverAdd(httptest.NewRequest("GET", "/", nil)); len(never) != 0 {
 		t.Fatalf("a refused save must not change the list: %v", never)
 	}
 }
@@ -98,7 +98,7 @@ func TestListsNeverAdd_SaveIsRefusedWhenTheAccountIsNotTheOneInUse(t *testing.T)
 			t.Errorf("%s: %d %v, want 409 not-sent", name, code, res)
 		}
 	}
-	if never, _ := d.neverAdd(); len(never) != 1 || never[0] != "kept.example.com" {
+	if never, _ := d.neverAdd(httptest.NewRequest("GET", "/", nil)); len(never) != 1 || never[0] != "kept.example.com" {
 		t.Fatalf("a refused save changed the list: %v", never)
 	}
 	if other, _ := d.siteState().NeverAdd("someone/else"); len(other) != 0 {

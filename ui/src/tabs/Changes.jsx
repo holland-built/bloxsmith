@@ -6,6 +6,7 @@ import {
   OOH_END_HOUR,
   OOH_START_HOUR,
   ROW_CAP,
+  automatedLine,
   capNotice,
   feedState,
   feedSummary,
@@ -17,6 +18,7 @@ import {
   isFailure,
   isOutOfHours,
   notability,
+  peopleCapNotice,
   shortActor,
   sinceIso,
   windowLabel,
@@ -42,7 +44,11 @@ import { PageTitle } from '../components/kit.jsx'
 // the grouping, the four notability categories, the cap — is proved by
 // ui/src/lib/changes.test.js under `npm test`; nothing is decided here.
 //
-// The one promise this page makes is FEED_PROMISE: the 500 most recent events
+// The four tiles count changes BY PEOPLE, from their own read (kind=people):
+// on a busy tenant the newest 500 rows are mostly one automated account, so
+// counting the list's rows left every tile Unknown.
+//
+// The one promise the list makes is FEED_PROMISE: the 500 most recent events
 // in the last 24 hours, newest first. It is NOT "everything that changed" —
 // CSPAudit caps at 500 rows with no paging parameter, so on a busy tenant the
 // oldest events inside the window are simply not fetchable from this route.
@@ -85,11 +91,18 @@ export default function Changes() {
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
   const { data, error, loading } = useApi(url, { poll: POLL_MS })
+  const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS })
 
   const rows = useMemo(() => withinWindow(data?.rows, nowMs), [data, nowMs])
   const truncated = data?.truncated === true
   const cap = capNotice(data)
-  const band = useMemo(() => notability(rows, { truncated }), [rows, truncated])
+  const automated = useMemo(() => automatedLine(rows), [rows])
+  const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
+  const peopleCut = people.data?.truncated === true
+  const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
+  const peopleState = feedState({ payload: people.data, error: people.error, loading: people.loading, rowsInWindow: peopleRows })
+  const peopleRefused = !people.error && people.data?.permission_denied === true
+  const peopleCap = peopleCapNotice(people.data, peopleRows.length)
   const groups = useMemo(() => groupByResource(rows), [rows])
   const summary = useMemo(() => feedSummary(rows), [rows])
   const state = feedState({ payload: data, error, loading, rowsInWindow: rows })
@@ -125,26 +138,29 @@ export default function Changes() {
         </div>
         <CardGrid layoutKey="changes">
           <Card panelId="changes-notability" span={6} title="Worth a look">
-            {state === 'loading' ? (
+            {peopleState === 'loading' ? (
               <Skeleton h={96} />
-            ) : state === 'unavailable' ? (
-              <FeedUnavailable label="The list of changes is unavailable" reason={refused ? NO_PERMISSION : "These counts aren't known until it can be read."} />
+            ) : peopleState === 'unavailable' ? (
+              <FeedUnavailable label="Changes by people are unavailable" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
             ) : (
-              <NotabilityBand band={band} listed={summary.listed} />
+              <NotabilityBand band={band} listed={peopleRows.length} />
             )}
+            <div data-changes-people-cap-region="" role="status" aria-live="polite">
+              {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
+            </div>
+          </Card>
+
+          <Card panelId="changes-changed-objects" span={6} title="Changed objects">
             {/* The live region is rendered in every state, empty, and filled when
                 the answer lands. A role="status" that is inserted already carrying
                 its text is announced unreliably — and this particular text is the
                 one that tells the operator they are NOT seeing everything that
                 changed, so a missed announcement is a missed 500-row cap. The
                 wrapper carries no spacing of its own, so while it is empty it
-                occupies no height and the band below is unmoved. */}
+                occupies no height and the list below is unmoved. */}
             <div data-changes-cap-region="" role="status" aria-live="polite">
-              {cap.capped && <CapNote text={cap.text} />}
+              {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Based on the newest {ROW_CAP} changes; older ones weren&apos;t checked</CapNote>}
             </div>
-          </Card>
-
-          <Card panelId="changes-changed-objects" span={6} title="Changed objects">
             {state === 'loading' ? (
               <Skeleton h={250} />
             ) : state === 'unavailable' ? (
@@ -154,6 +170,7 @@ export default function Changes() {
             ) : (
               <>
                 <SpanBar summary={summary} />
+                {automated && <div data-changes-automated="" className="chg-span">{automated}</div>}
                 <DotLegend />
                 <Feed groups={groups} />
               </>
@@ -188,10 +205,10 @@ function NotabilityBand({ band, listed }) {
 }
 
 const TILE_LABEL = {
-  deletions: 'Deletions',
-  failures: 'Failed',
-  outOfHours: 'Out of hours',
-  newActors: 'New accounts',
+  deletions: 'Deletions by people',
+  failures: 'Failed by people',
+  outOfHours: 'Out of hours by people',
+  newActors: 'New people',
 }
 
 // Deletions and failures are the two worth a look, so only they turn red when
@@ -206,11 +223,11 @@ const TILE_DO = {
 }
 
 function tileLine(cell, listed) {
-  if (cell.state === 'unknown') return cell.key === 'newActors' && !/cap/.test(cell.reason) ? 'too little history' : 'older changes not checked'
+  if (cell.state === 'unknown') return cell.key === 'newActors' && !/older/.test(cell.reason) ? 'too little history' : 'older changes not checked'
   if (cell.key === 'outOfHours') return `${OOH_START_HOUR}:00–0${OOH_END_HOUR}:00 local`
   if (cell.key === 'newActors') return cell.state === 'populated' ? cell.actors.map(shortActor).join(', ') : 'none in the recent half'
   if (cell.atLeast) return `at least ${cell.count}; older changes not checked`
-  return `of ${listed} ${listed === 1 ? 'change' : 'changes'}`
+  return `of ${listed} by people in 24 hours`
 }
 
 function BandCell({ cell, listed }) {
@@ -221,7 +238,7 @@ function BandCell({ cell, listed }) {
   const tip = (
     <>
       {unknown && <>{NOT_ENOUGH_HISTORY[0].toUpperCase() + NOT_ENOUGH_HISTORY.slice(1)}: {cell.reason}. </>}
-      {cell.atLeast && <>At least this many: only the newest {ROW_CAP} changes were checked, so older ones weren&apos;t. </>}
+      {cell.atLeast && <>At least this many: older changes by people weren&apos;t checked. </>}
       {cell.caption}
       {cell.key === 'newActors' && populated && <span className="ov-tip-sub">{cell.actors.join(', ')}</span>}
     </>
@@ -257,11 +274,11 @@ function BandCell({ cell, listed }) {
 
 // The row limit, in grey: it is a fact about the feed, not a problem in the
 // network. The full sentence is the tip.
-function CapNote({ text }) {
+function CapNote({ text, children, ...rest }) {
   return (
-    <Tip tip={text} className="chg-cap" data-changes-cap="">
+    <Tip tip={text} className="chg-cap" {...rest}>
       <span aria-hidden="true" className="chg-cap-i">i</span>
-      Based on the newest {ROW_CAP} changes; older ones weren&apos;t checked
+      {children}
       {/* The live region announces this note, so the whole sentence rides
           along for a screen reader, not only the short label. */}
       <span className="sr-only">. {text}</span>
@@ -366,7 +383,7 @@ function Feed({ groups }) {
 }
 
 // Counts describe the rows listed under this header. The band above counts
-// the same rows, all groups together.
+// changes by people, from its own read.
 function groupCounts(group) {
   const parts = [`${group.total} ${group.total === 1 ? 'change' : 'changes'}`]
   if (group.successes) parts.push(`${group.successes} worked`)

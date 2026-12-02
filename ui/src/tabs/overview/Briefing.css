@@ -51,8 +51,11 @@
 @media (pointer: coarse) { .br a.br-btn { min-height: 44px } }
 @media (max-width: 560px) {
   .br-fact { grid-template-columns: minmax(0, 1fr) }
-  .br-list li { grid-template-columns: 16px minmax(0, 1fr) }
-  .br-list .br-btn { grid-column: 2; justify-self: start }
+  /* The action is a plain link on the issue's own line. Its 44px height is the
+     row's height, so the row needs no padding of its own. */
+  .br-list li { padding-block: 0 }
+  .br-list .br-title { padding-block: 6px }
+  .br .br-list a.br-btn { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
 }
 
 /* The tiles and Services board below the briefing, kept readable on a phone:

@@ -98,12 +98,12 @@ const MIN_REAL_SWITCHES = 4;
 // immediately and sampling stops before the switch has happened at all.
 // Verified — with that weaker wait, the naive build passed too.
 const SWITCHES: [string, string, string][] = [
-  ['#overview', '#provision', 'Provision'],
-  ['#provision', '#security', 'Security'],
-  ['#security', '#ai', 'AI Assistant'],
+  ['#overview', '#automate?job=network&more=1', 'Automate'],
+  ['#automate?job=network&more=1', '#security', 'Security'],
+  ['#security', '#ai', 'Ask AI'],
   ['#ai', '#network', 'Network'],
-  ['#network', '#editor', 'Editor'],
-  ['#editor', '#overview', 'Overview'],
+  ['#network', '#automate?job=edit', 'Automate'],
+  ['#automate?job=edit', '#overview', 'Overview'],
 ];
 
 function isNoise(text: string) {

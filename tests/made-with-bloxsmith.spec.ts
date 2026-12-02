@@ -47,11 +47,13 @@ test('lists every change newest first, and a made item deletes after one check',
   await expect(runs).toHaveCount(4);
   await expect(runs.nth(0)).toContainText('Deleted web.example.com');
   await expect(runs.nth(0)).toContainText('Not made by Bloxsmith');
-  // Made on another tenant: listed, but no Delete, since its id means nothing here.
-  await expect(runs.nth(2)).toContainText('another tenant');
+  // Made on another account: listed, but no Delete, since its id means nothing here.
+  await expect(runs.nth(2)).toContainText('another account');
   await expect(runs.nth(2).getByRole('button', { name: 'Delete' })).toHaveCount(0);
-  // An older Automate run (no tenant recorded) keeps its Delete.
-  await expect(runs.nth(3).getByRole('button', { name: 'Delete' })).toHaveCount(1);
+  // An older run (no account recorded) could be from any account: no Delete.
+  await expect(runs.nth(3)).toContainText('Account not recorded. Remove it in the Infoblox Portal.');
+  await expect(runs.nth(3).getByRole('button', { name: 'Remove' })).toBeDisabled();
+  await expect(runs.nth(3).getByRole('button', { name: 'Delete' })).toHaveCount(0);
 
   const rule = page.locator('[data-delete-check="7/bloxsmith-test/action_log"]');
   await rule.getByRole('button', { name: 'Delete' }).click();
@@ -99,13 +101,16 @@ test('each page lists only what it made', async ({ page }) => {
   await stub(page, {});
   await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
   await page.goto('/#lists');
-  const made = page.locator('[data-made-run]');
-  await expect(made).toHaveCount(1);
-  await expect(made).toContainText('Site list bloxsmith-test');
+  const made = page.locator('[data-made-recent] li');
+  await expect(made).toHaveCount(2);
+  await expect(made.nth(0)).toContainText('Custom list: bloxsmith-test');
+  await expect(made.nth(1)).toContainText('Policy rule: bloxsmith-test, log, in policy 7');
 
+  // Automate's one item has no account recorded, so it is not listed here.
   await page.goto('/#automate');
-  await expect(page.locator('[data-run]')).toHaveCount(1);
-  await expect(page.locator('[data-run]')).toContainText('IP address');
+  await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
+  await expect(made).toHaveCount(0);
 });
 
 test('on a read-only tenant the check still runs, and only the final Delete is off', async ({ page }) => {
@@ -116,4 +121,141 @@ test('on a read-only tenant the check still runs, and only the final Delete is o
   await list.getByRole('button', { name: 'Delete' }).click();
   await expect(list).toContainText('Safe to delete.');
   await expect(list.getByRole('button', { name: 'Delete it' })).toBeDisabled();
+});
+
+test('no Delete on anything while the account in use is unknown', async ({ page }) => {
+  await stub(page, {});
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, tenant: '' })));
+  await page.goto('/#made');
+  const runs = page.locator('[data-made-run]');
+  await expect(runs).toHaveCount(4);
+  await expect(runs.nth(1)).toContainText('cannot tell which account this is');
+  await expect(runs.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+});
+
+// Owner's pick D 1: each page shows the newest three items that still exist,
+// counted one by one, then a link to everything.
+const PAGES = [
+  { hash: 'selfservice', source: 'address' }, { hash: 'automate?job=edit', source: 'editor' },
+  { hash: 'lists', source: 'lists' }, { hash: 'automate', source: undefined },
+];
+const item = (id: string, state = 'created') => ({ id: `dns/record/${id}`, kind: 'dns_record', label: id, state });
+const four = (source?: string) => ({
+  tenant: HERE,
+  runs: [
+    { id: 'r-9', title: 'Deleted x', created: '2026-11-25T12:00:00Z', source: 'delete', tenant: HERE, status: 'built', objects: [item('x', 'removed')] },
+    { id: 'r-8', title: 'Other account', created: '2026-11-24T12:00:00Z', source, tenant: 'tenant-b/-', status: 'built', objects: [item('other')] },
+    { id: 'r-7', title: 'Not recorded', created: '2026-11-23T12:00:00Z', source, status: 'built', objects: [item('unrecorded')] },
+    { id: 'r-6', title: 'Already deleted', created: '2026-11-22T12:00:00Z', source, tenant: HERE, status: 'built', objects: [item('was-deleted', 'removed'), item('was-gone', 'gone')] },
+    { id: 'r-5', title: 'Another page', created: '2026-11-21T12:00:00Z', source: source === 'lists' ? 'editor' : 'lists', tenant: HERE, status: 'built', objects: [item('elsewhere')] },
+    { id: 'r-4', title: 'Four names', created: '2026-11-20T12:00:00Z', source, tenant: HERE, status: 'built', objects: [item('one'), item('two'), item('three'), item('four')] },
+  ],
+});
+
+for (const { hash, source } of PAGES) {
+  test(`${hash} lists the newest three items still there, with a link to everything`, async ({ page }) => {
+    const live = await stub(page, { 'dns/record/two': { label: 'two', made: true } });
+    await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
+    await page.route('**/api/desk/runs', (r) => r.fulfill(json(four(source))));
+    await page.goto(`/#${hash}`);
+    await page.locator('h1').first().waitFor();
+    // As below: keep scrolling, because the form can grow after the first scroll.
+    await expect.poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      return page.locator('[data-made-recent] li').count();
+    }).toBe(3);
+    await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible();
+    const items = page.locator('[data-made-recent] li');
+    await expect(items).toHaveCount(3);
+    for (const [i, name] of ['one', 'two', 'three'].entries()) {
+      await expect(items.nth(i)).toContainText(`DNS name: ${name}`);
+      await expect(items.nth(i)).toContainText('Nov 20, 2026');
+    }
+    const two = items.nth(1);
+    await two.getByRole('button', { name: 'Delete two' }).click();
+    await expect(two).toContainText('Safe to delete.');
+    await two.getByRole('button', { name: 'Delete it' }).click();
+    await expect.poll(() => live.length).toBe(1);
+    expect(live[0].id).toBe('dns/record/two');
+
+    await page.getByRole('link', { name: 'See everything made' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
+    await expect(page.locator('[data-made-run]')).toHaveCount(6);
+  });
+
+  test(`${hash} with nothing still there shows one line and the link`, async ({ page }) => {
+    await stub(page, {});
+    await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
+    await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: four(source).runs.slice(0, 5) })));
+    await page.goto(`/#${hash}`);
+    await page.locator('h1').first().waitFor();
+    // The list loads when it scrolls into view, and a job's form can grow after
+    // the first scroll (Edit's DNS views arrive late), so keep scrolling.
+    const none = page.getByText('Nothing made on this page is still in this account.');
+    await expect.poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      return none.isVisible();
+    }).toBe(true);
+    await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
+    await expect(page.locator('[data-made-recent]')).toHaveCount(0);
+  });
+}
+
+test('Made with Bloxsmith removes a whole Automate job and an older demo server, each previewed first', async ({ page }) => {
+  await stub(page, {});
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: four().runs, older_demos: [
+    { change: 'c-20261101-100000', status: 'ready', ip: '10.99.0.5', created: '2026-11-01T10:00:00Z', tenant: '' }] })));
+  await page.route('**/api/desk/remove', (r) => {
+    const b = r.request().postDataJSON();
+    posts.push(b);
+    return r.fulfill(json({ dry_run: true, would_remove: b.demo_change
+      ? [{ id: 'c-20261101-100000', label: 'demo server 10.99.0.5', exists: true, parts: ['VM 211 (nios-demo) with its disk and seed', 'Reserved address 10.99.0.5'] }]
+      : [{ id: 'dns/record/one', label: 'one', exists: true }] }));
+  });
+  await page.goto('/#automate');
+  await page.getByRole('link', { name: 'See everything made' }).click();
+
+  const older = page.locator('[data-older-demos]');
+  await older.getByRole('button', { name: 'Remove' }).click();
+  await expect(older.locator('[data-remove-plan]')).toContainText('VM 211 (nios-demo) with its disk and seed');
+  const job = page.locator('[data-run="r-4"]');
+  await job.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(job.locator('[data-remove-plan]')).toContainText('one');
+  expect(posts).toEqual([{ demo_change: 'c-20261101-100000', dry: true }, { run: 'r-4', dry: true }]);
+  // Each item of the job still has its own Delete.
+  await expect(job.getByRole('button', { name: 'Delete four' })).toBeVisible();
+});
+
+test('a ready demo server counts as one of the newest three, with its removal preview', async ({ page }) => {
+  await stub(page, {});
+  const posts: Record<string, unknown>[] = [];
+  const server = (id: string) => ({ id, kind: 'demo_server', label: 'demo server', state: 'created' });
+  const row = (id: string, status: string) => ({ change: id, status, ip: '10.99.0.5', created: '2026-11-22T10:00:00Z', tenant: HERE });
+  let status = 'ready';
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [
+    { id: 'r-gone', title: 'Old demo', created: '2026-11-23T10:00:00Z', tenant: HERE, status: 'built', objects: [server('c-gone')] },
+    { id: 'r-kit', title: 'Demo for Example', created: '2026-11-22T10:00:00Z', tenant: HERE, status: 'built', objects: [server('c-1')] },
+    ...four().runs,
+  ], demo: { 'c-gone': row('c-gone', 'removed'), 'c-1': row('c-1', status) } })));
+  await page.route('**/api/desk/remove', (r) => {
+    const b = r.request().postDataJSON();
+    posts.push(b);
+    if (b.dry === false) { status = 'removed'; return r.fulfill(json({ ok: true })); }
+    return r.fulfill(json({ dry_run: true, would_remove: [{ id: 'c-1', label: 'demo server 10.99.0.5', exists: true, parts: ['VM 211 (nios-demo) with its disk and seed', 'Reserved address 10.99.0.5'] }] }));
+  });
+  await page.goto('/#automate');
+  const items = page.locator('[data-made-recent] > li');
+  await expect(items).toHaveCount(3);
+  const demo = items.first();
+  await expect(demo).toContainText('Demo server 10.99.0.5');
+  await expect(demo).toContainText('Nov 22, 2026');
+  await demo.getByRole('button', { name: 'Delete Demo server 10.99.0.5' }).click();
+  await expect(demo.locator('[data-remove-plan]')).toContainText('VM 211 (nios-demo) with its disk and seed');
+  expect(posts).toEqual([{ demo_change: 'c-1', dry: true }]);
+  await demo.getByRole('button', { name: 'Delete these' }).click();
+  await expect.poll(() => posts.at(-1)).toEqual({ demo_change: 'c-1', dry: false });
+  // Removed, it leaves the list and the next item takes its place.
+  await expect(items.first()).toContainText('DNS name: one');
+  await expect(items).toHaveCount(3);
 });

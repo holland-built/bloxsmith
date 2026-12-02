@@ -797,31 +797,18 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
     { method: 'GET', path: '/api/templates', body: TEMPLATES, required: true },
   ],
-  selfservice: [
+  // Automate opens on Get an IP address (2026-12-01): Get an address,
+  // Provision and the Editor are jobs on it now, and their addresses open it.
+  automate: [
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
     { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES, required: true },
-    { method: 'GET', path: '/api/dns/zones', body: DNS_ZONES_PICKER, required: true },
-    // The "Made here" list under the form (MadeList.jsx), 2026-11-13.
+    // Its recorded jobs, for the made list under the form.
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
-  ],
-  provision: [
-    { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
-    { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES, required: true },
-    // Fetched only once a space is chosen, so not required on page load. Shape
-    // read from the live server: { blocks: [...] }.
+    // The other jobs' lists, read only once that job is opened.
+    { method: 'GET', path: '/api/dns/zones', body: DNS_ZONES_PICKER },
     { method: 'GET', path: '/api/ipam/blocks', body: { blocks: [{ id: 'ipam/address_block/baseline-1', address: '10.10.0.0', cidr: 16, name: 'baseline-block' }] } },
-    { method: 'GET', path: '/api/whoami', body: WHOAMI, required: true },
+    { method: 'GET', path: '/api/whoami', body: WHOAMI },
     { method: 'GET', path: '/api/templates', body: TEMPLATES },
-  ],
-  editor: [
-    // The "Made here" list under the form (MadeList.jsx), 2026-11-13.
-    { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
-    // The pickers that replaced typed IDs (2026-11-25). The DNS zone form opens
-    // first, so only its view list is read on load.
-    { method: 'GET', path: '/api/dns/zones', body: DNS_ZONES_PICKER, required: true },
-    { method: 'GET', path: '/api/ipam/spaces', body: SPACES },
-    { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES },
-    { method: 'GET', path: '/api/ipam/blocks', body: { blocks: [{ id: 'ipam/address_block/baseline-1', address: '10.10.0.0', cidr: 16, name: 'baseline-block' }] } },
   ],
   overview: [
     { method: 'GET', path: '/api/csp-audit-count', body: CSP_AUDIT_COUNT, required: true },
@@ -924,8 +911,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/audit/log', body: AUDIT_LOG, required: true },
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
   ],
-  // The AI tab calls nothing of its own on load — /api/query, /api/dossier and
-  // /api/threat-lookup are all on submit. Measured by probe, and the opposite of
+  // The AI tab calls nothing of its own on load: /api/query is on submit. Measured by probe, and the opposite of
   // what a grep of Ai.jsx suggests.
   ai: [],
   // Build a chart: the menus on load, then one /api/chart per set of picks.
@@ -937,6 +923,7 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
   dossier: [
     { method: 'GET', path: '/api/dossier', body: DOSSIER, required: true },
+    { method: 'GET', path: '/api/threat-lookup', body: { entities: [], availability: 'ok' }, required: true },
     { method: 'GET', path: '/api/search/dns', body: SEARCH_DNS, required: true },
     { method: 'GET', path: '/api/csp/assets', body: ASSETS, required: true },
     // Not required: the baseline query is a hostname, so the Kentik row is not
@@ -965,10 +952,12 @@ const PER_PAGE: Record<string, Handler[]> = {
 // since 2026-11-11.
 const SHELL_EXEMPT: Record<string, string[]> = {
   dossier: ['GET /api/views'],
-  selfservice: ['GET /api/views'],
-  editor: ['GET /api/views'],
+  // Automate's panel grid is only its made list, fetched once it scrolls into view.
+  automate: ['GET /api/views'],
   drift: ['GET /api/views'],
   chart: ['GET /api/views'],
+  // One chat, no panel grid to arrange.
+  ai: ['GET /api/views'],
   // Site lists is a form page too: no panel grid to arrange.
   lists: ['GET /api/views'],
 };
@@ -1095,11 +1084,43 @@ export async function installFixtures(page: Page, pageId: string): Promise<Fixtu
   };
 }
 
-// Get an address shows one of four jobs at a time (2026-11-11); the others stay
-// mounted but hidden. This presses the job's button and returns its section,
-// which holds both the form and what it produced.
-const TASK_LABEL = { address: 'Get an address', record: 'Create a DNS record', records: 'Change or delete records', addresses: 'Give back an address' } as const;
-export async function openTask(page: Page, task: keyof typeof TASK_LABEL) {
-  await page.getByRole('group', { name: 'Task' }).getByRole('button', { name: TASK_LABEL[task], exact: true }).click();
-  return page.locator(`[data-task="${task}"]`);
+// Get an address's four jobs are jobs on Automate (2026-12-01). This picks
+// the job in Automate's list and returns its section, which holds both the form
+// and what it produced. Jobs opened before stay mounted but hidden.
+const TASK_JOB = {
+  address: ['ip', 'Get an IP address'],
+  record: ['dns', 'Add a DNS name'],
+  records: ['records', 'Change a DNS record'],
+  addresses: ['giveback', 'Give back an address'],
+} as const;
+export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
+  const [job, title] = TASK_JOB[task];
+  await openJob(page, title);
+  return page.locator(`[data-automate-job="${job}"]`);
 }
+
+/** Picks a job in Automate's list by its name and returns the job's section. */
+export async function openJob(page: Page, title: string) {
+  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
+  // The page loads after the app shell, so wait for the list to exist. On a
+  // phone it opens on request.
+  await page.locator('#automate-jobs').waitFor({ state: 'attached' });
+  if (!(await nav.isVisible())) await page.getByRole('button', { name: 'Pick another job' }).click();
+  await nav.getByRole('link', { name: title, exact: true }).click();
+  // Until the picked job shows, the job shown before it is still the visible one.
+  await page.getByRole('heading', { level: 2, name: title, exact: true }).waitFor();
+  return page.locator('[data-automate-job]:not([hidden])');
+}
+
+// Provision's three modes are the full forms under More options on three of
+// Automate's jobs (2026-12-01).
+const MODE_JOB = { Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as const;
+/** Opens the full form a Provision mode became, as a link would. */
+export async function openMode(page: Page, mode: keyof typeof MODE_JOB) {
+  const job = MODE_JOB[mode];
+  await page.evaluate((h) => { window.location.hash = h; }, `#automate?job=${job}&more=1`);
+  await page.locator(`[data-automate-job="${job}"] [data-provision-page]`).waitFor();
+}
+
+/** The job on screen now. */
+export const shownJob = (page: Page) => page.locator('[data-automate-job]:not([hidden])');

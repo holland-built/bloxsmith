@@ -4,12 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // md up, a bar along the bottom on a phone. Their names come from the page list
 // (TABS in App.jsx), so the side bar, the bottom bar and the All pages menu
 // cannot call one page two things.
-const JOB_IDS = new Set(['overview', 'selfservice', 'automate', 'daily', 'chart'])
+const JOB_IDS = new Set(['overview', 'automate', 'daily', 'chart'])
 const jobsOf = (tabs) => [...JOB_IDS].map((id) => ({ id, label: tabs.find((t) => t.id === id)?.label || id }))
 
 const ICONS = {
   overview: 'M2.5 2.5h4.5v5h-4.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4h-4.5z',
-  selfservice: 'M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14zM8 8.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4z',
   automate: 'M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z',
   daily: 'M3 2.5h10v11H3zM5.5 6h5M5.5 8.5h5M5.5 11h3',
   chart: 'M2.5 13.5h11M4.5 11V7.5M8 11V3.5M11.5 11V6',

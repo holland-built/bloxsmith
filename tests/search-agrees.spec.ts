@@ -18,7 +18,7 @@ async function openPalette(page: import('@playwright/test').Page) {
 
 const SAME: [string, string, RegExp][] = [
   ['Which hosts are offline?', 'Ask the AI', /#ai/],
-  ['give me an address in Dublin', 'Open Get an address', /#selfservice$/],
+  ['give me an address in Dublin', 'Get an IP address', /#automate\?job=ip$/],
   ['10.80.0.0/24', 'Look it up', /#dossier\?q=10\.80\.0\.0%2F24$/],
 ];
 

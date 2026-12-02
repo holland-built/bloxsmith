@@ -1,0 +1,70 @@
+- main "Automate tab":
+  - heading "Automate" [level=1]
+  - paragraph: Pick a job, answer a few questions, and check what will happen before anything changes.
+  - navigation "Automate jobs":
+    - list:
+      - listitem:
+        - link "Describe a job":
+          - /url: "#automate?job=describe"
+    - group "Make":
+      - list:
+        - listitem:
+          - link "Get an IP address":
+            - /url: "#automate?job=ip"
+        - listitem:
+          - link "Add a DNS name":
+            - /url: "#automate?job=dns"
+        - listitem:
+          - link "Make a new network":
+            - /url: "#automate?job=network"
+        - listitem:
+          - link "Set up a branch office":
+            - /url: "#automate?job=branch"
+        - listitem:
+          - link "Get a demo ready":
+            - /url: "#automate?job=demo"
+    - group "Change or remove":
+      - list:
+        - listitem:
+          - link "Give back an address":
+            - /url: "#automate?job=giveback"
+        - listitem:
+          - link "Change a DNS record":
+            - /url: "#automate?job=records"
+        - listitem:
+          - link "Edit anything else":
+            - /url: "#automate?job=edit"
+    - group "What was made":
+      - list:
+        - listitem:
+          - link "Made with Bloxsmith":
+            - /url: "#made"
+  - region "Get an IP address":
+    - heading "Get an IP address" [level=2]
+    - group "IP space":
+      - text: ""
+      - status
+      - combobox "IP space":
+        - option "Pick an IP space" [selected]
+        - option /Baseline Space \(\d+ of \d+ addresses free\)/
+    - group "Subnet":
+      - text: ""
+      - status
+      - combobox "Subnet" [disabled]:
+        - option "Pick an IP space first" [selected]
+    - text: How many addresses
+    - spinbutton "How many addresses": "1"
+    - text: Name (optional)
+    - textbox "Name (optional)":
+      - /placeholder: e.g. host-01
+    - group: More options
+    - button "Preview" [disabled]
+    - text: To preview, pick an IP space.
+    - region "Preview":
+      - paragraph: Pick a space and press Preview to see which address you would get. Nothing is taken until you press Allocate, which appears after Preview.
+  - heading "Made with Bloxsmith on this page" [level=2]
+  - 'button "About: Made with Bloxsmith on this page"': "About: ⓘ"
+  - paragraph: Cannot tell which account this is, so nothing is listed.
+  - paragraph:
+    - link "See everything made":
+      - /url: "#made"

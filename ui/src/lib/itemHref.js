@@ -43,12 +43,12 @@ export function itemHref({ kind, value, id, space, view } = {}) {
   return `#dossier?${p.toString()}`
 }
 
-/** An address block has no item page; its link opens it in the Editor. */
+/** An address block has no item page; its link opens it in Edit anything else. */
 export function blockHref({ value, id } = {}) {
   const q = clean(value)
   if (BLANKS.has(q)) return null
   const p = [['type', 'address_block'], ['id', clean(id)], ['q', q.split('/')[0]]].filter(([, v]) => v)
-  return `#editor?${p.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
+  return `#automate?job=edit&${p.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
 }
 
 /**

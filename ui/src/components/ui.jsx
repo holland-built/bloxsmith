@@ -1848,6 +1848,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     }
   }
   useLayoutEffect(placeButtons)
+  const hasTitle = !!title
   // The grid can widen a panel, or a late font reflow its header, with no new
   // render: the header's own size changing is what says to place them again.
   useEffect(() => {
@@ -1856,7 +1857,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     const ro = new ResizeObserver(placeButtons)
     ro.observe(head)
     return () => ro.disconnect()
-  }, [isHidden])
+  }, [isHidden, hasTitle])
 
   const evictRef = useRef(null)
   useLayoutEffect(() => {
@@ -3020,6 +3021,9 @@ export function needsSentence(needs) {
   return `To preview, ${list}.`
 }
 
+// A button that cannot be pressed yet: greyed, not faded, so it reads in both themes.
+export const GREYED = { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
+
 export function PreviewApply({
   status = 'idle', // 'idle' | 'busy' | 'previewed' | 'applied'
   stale = false,
@@ -3053,7 +3057,7 @@ export function PreviewApply({
       // theme. The field fill with dim words reads in both themes.
       className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:cursor-not-allowed"
       style={busy || disabled
-        ? { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
+        ? GREYED
         : { background: COLORS.accent, color: COLORS.onAccent }}
     >
       {busy ? busyLabel : previewLabel}

@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -622,5 +623,65 @@ func TestRunAITool_SearchEntity_GenuineEmptyKeepsAbsenceWording(t *testing.T) {
 	out := s.RunAITool(context.Background(), "search_entity", map[string]any{"query": "x"})
 	if out != "No entities found." {
 		t.Fatalf("got %q, want \"No entities found.\" for a genuine empty search", out)
+	}
+}
+
+// A status filter over a partial host list counts only the hosts that were
+// read. It must say so, and must not carry a total_count, which the model is
+// told to treat as exact.
+func TestRunAITool_GetHosts_StatusFilterOnPartialList(t *testing.T) {
+	hosts := func(n, offline int) []map[string]any {
+		rows := make([]map[string]any, n)
+		for i := range rows {
+			st := "online"
+			if i < offline {
+				st = "offline"
+			}
+			rows[i] = map[string]any{"display_name": fmt.Sprintf("host%d", i), "composite_status": st}
+		}
+		return rows
+	}
+	cases := []struct {
+		name     string
+		offline  int
+		page     any
+		want     string
+		returned int
+	}{
+		{"none among those read", 0, map[string]any{"total_size": "548"}, "0 hosts with status offline among the 500 checked of 548", 0},
+		{"some among those read", 30, map[string]any{"total_size": "548"}, "30 hosts with status offline among the 500 checked of 548", 25},
+		{"a full page and no total", 30, nil, "30 hosts with status offline among the 500 checked", 25},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				writeResultsWithPage(w, hosts(500, tc.offline), tc.page)
+			})
+			out := s.RunAITool(context.Background(), "get_hosts", map[string]any{"status": "offline"})
+			var p map[string]any
+			if err := json.Unmarshal([]byte(out), &p); err != nil {
+				t.Fatalf("not the envelope: %v (%s)", err, out)
+			}
+			if sum, _ := p["summary"].(string); !strings.Contains(sum, tc.want) || strings.Contains(sum, "in total") {
+				t.Errorf("summary = %q, want it to contain %q and claim no total", sum, tc.want)
+			}
+			if _, ok := p["total_count"]; ok {
+				t.Errorf("total_count present on a partial count: %v", p["total_count"])
+			}
+			if sample, ok := p["sample"].([]any); !ok || len(sample) != tc.returned || p["returned"] != float64(tc.returned) {
+				t.Errorf("sample/returned = %d/%v, want %d", len(sample), p["returned"], tc.returned)
+			}
+		})
+	}
+
+	// A complete list keeps the exact answers it had.
+	s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		writeResultsWithPage(w, hosts(500, 30), map[string]any{"total_size": "500"})
+	})
+	if out := s.RunAITool(context.Background(), "get_hosts", map[string]any{"status": "offline"}); !strings.Contains(out, `"total_count":30`) {
+		t.Errorf("a complete list lost its exact count: %s", out)
+	}
+	if out := s.RunAITool(context.Background(), "get_hosts", map[string]any{"status": "degraded"}); out != "No host data." {
+		t.Errorf("complete list, no match = %q", out)
 	}
 }

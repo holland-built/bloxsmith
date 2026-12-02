@@ -141,9 +141,9 @@ test.describe('Incidents → Triage panel (signals_degraded)', () => {
   });
 });
 
-// ---------- 5. AI → Threat lookup (ThreatLookup availability) ----------
+// ---------- 5. Search result → threat matches (ThreatLookup availability) ----------
 
-test.describe('AI → Threat lookup panel (entity_search)', () => {
+test.describe('Search result → threat matches (entity_search)', () => {
   const DEAD = {
     entities: [], query: 'evil.example.com', availability: 'error',
     reason: 'Search is unavailable.',
@@ -153,10 +153,8 @@ test.describe('AI → Threat lookup panel (entity_search)', () => {
   test('a failed search shows unavailable wording, not "No matches"', async ({ page }) => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, {}));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, DEAD));
-    await page.goto('/#ai');
-    const card = page.locator('text=Threat lookup').locator('..').locator('..');
-    await card.getByPlaceholder('domain, IP, or host…').fill('evil.example.com');
-    await card.getByRole('button', { name: 'Look up', exact: true }).click();
+    await page.goto('/#dossier?q=evil.example.com');
+    const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/threat lookup unavailable/i)).toBeVisible();
     await expect(card.getByText(/no matches/i)).toHaveCount(0);
   });
@@ -164,10 +162,8 @@ test.describe('AI → Threat lookup panel (entity_search)', () => {
   test('a genuine no-match search still renders "No matches"', async ({ page }) => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, {}));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, EMPTY_OK));
-    await page.goto('/#ai');
-    const card = page.locator('text=Threat lookup').locator('..').locator('..');
-    await card.getByPlaceholder('domain, IP, or host…').fill('benign.example.com');
-    await card.getByRole('button', { name: 'Look up', exact: true }).click();
+    await page.goto('/#dossier?q=benign.example.com');
+    const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/no matches/i)).toBeVisible();
     await expect(card.getByText(/threat lookup unavailable/i)).toHaveCount(0);
   });

@@ -520,11 +520,53 @@ func (d *Deps) demoServerPlan(r *http.Request, o runs.Object) map[string]any {
 	return row
 }
 
+// demoAccount is the account a demo server was built on: its own record, or the
+// Automate change that started it. "" when neither recorded one.
+func demoAccount(dr demo.Run, rs []runs.Run) string {
+	if dr.Tenant != "" {
+		return dr.Tenant
+	}
+	for _, run := range rs {
+		for _, o := range run.Objects {
+			if o.Kind == "demo_server" && o.ID == dr.Change {
+				return run.Tenant
+			}
+		}
+	}
+	return ""
+}
+
+// demoAccountRefusal says why a demo server must not be removed by this
+// request, or "". One with no recorded account stays removable on any known
+// account, because refusing it would strand a running server.
+func (d *Deps) demoAccountRefusal(r *http.Request, change string) string {
+	if _, unknown := d.requestIdentity(r); unknown != "" {
+		return d.accountRefusal(r, "", "")
+	}
+	dr, err := d.demoStore().Load(change)
+	if err != nil {
+		return "" // the caller says there is no such run
+	}
+	var rs []runs.Run
+	if l := d.ledger(); l != nil && dr.Tenant == "" {
+		if rs, err = l.List(); err != nil {
+			return "could not read the list of changes, so nothing was removed: " + err.Error()
+		}
+	}
+	if recorded := demoAccount(*dr, rs); recorded != "" {
+		return d.accountRefusal(r, recorded, "")
+	}
+	return ""
+}
+
 // removeDemoServer tears down one demo server run by its change ID, the same
 // teardown the Demo server page uses. "" means it is gone.
 func (d *Deps) removeDemoServer(r *http.Request, change string) string {
 	if dr, err := d.demoStore().Load(change); err == nil && dr.Status == "building" {
 		return "This demo server is still being built. Remove it once the build has finished."
+	}
+	if why := d.demoAccountRefusal(r, change); why != "" {
+		return why
 	}
 	dm, why := d.demoFor(r)
 	if why != "" {
@@ -569,7 +611,8 @@ func (d *Deps) deskDemoRuns(rs []runs.Run) (map[string]any, []any) {
 		}
 	}
 	for _, dr := range d.demoStore().List() {
-		row := map[string]any{"change": dr.Change, "created": dr.Created, "status": dr.Status, "error": dr.Error, "ip": dr.IP}
+		row := map[string]any{"change": dr.Change, "created": dr.Created, "status": dr.Status, "error": dr.Error, "ip": dr.IP,
+			"tenant": demoAccount(dr, rs)}
 		switch {
 		case linked[dr.Change]:
 			demos[dr.Change] = row

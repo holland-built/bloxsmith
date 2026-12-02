@@ -367,9 +367,9 @@ function spacePortalUrl(base, id) {
   return `${host}/#/perspective/ipam/address_space/ipam/ip_space/${encodeURIComponent(uuid)}`
 }
 
-// A range in Bloxsmith's Editor, with its block or subnet picked.
+// A range in Automate's Edit anything else, with its block or subnet picked.
 const editorUrl = (r) =>
-  `#editor?type=${r.kind}&id=${encodeURIComponent(r.id)}&q=${encodeURIComponent(r.prefix.split('/')[0])}`
+  `#automate?job=edit&type=${r.kind}&id=${encodeURIComponent(r.id)}&q=${encodeURIComponent(r.prefix.split('/')[0])}`
 const KIND_WORD = { address_block: 'address block', subnet: 'subnet' }
 
 // Does this space (by id or name) use a range in the group?
@@ -450,9 +450,9 @@ function Overlaps({ panelId, overlaps, only, hp }) {
                               {j > 0 && <span className="text-muted">, </span>}
                               {r.kind === 'address_block' ? (
                                 // An address block has its own menu (right-click or Shift+F10).
-                                <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in the Editor`} className="underline">{withSize(r.prefix)}</ItemLink>
+                                <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in Edit anything else`} className="underline">{withSize(r.prefix)}</ItemLink>
                               ) : (
-                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in the Editor`} className="text-link underline">{withSize(r.prefix)}</a>
+                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in Edit anything else`} className="text-link underline">{withSize(r.prefix)}</a>
                               )}
                             </span>
                           ))}

@@ -55,7 +55,7 @@ func (d *Deps) deskRuns(w http.ResponseWriter, r *http.Request) {
 	demos, older := d.deskDemoRuns(rs)
 	// tenant lets a page offer Delete only on what was made on the tenant in
 	// use now; a list id from another tenant could name a different list here.
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	d.json(w, r, 200, map[string]any{"runs": rs, "demo": demos, "older_demos": older, "tenant": tenant})
 }
 
@@ -186,7 +186,7 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 		return
 	}
 	title := job.title(in)
-	tenant, _ := d.writeIdentity()
+	tenant, _ := d.requestIdentity(r)
 	run := runs.Run{ID: runs.NewID(time.Now()), Job: jobID, Title: title, Space: inStr(in, "space"), Tenant: tenant,
 		Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Building, Objects: []runs.Object{}}
 	if err := l.Add(run); err != nil {
@@ -361,6 +361,39 @@ var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp
 var removeKinds = map[string]string{"dns_record": "dns/record", "address": "ipam/address", "subnet": "ipam/subnet",
 	"host": "ipam/host", "dhcp_range": "ipam/range", "dns_zone": "dns/auth_zone"}
 
+// accountRefusal says why something recorded on one account must not be removed
+// by this request, or "" when it was made on the account in use now. On any
+// other account the object is not there, and a 404 would wrongly mark it gone.
+// elsewhere says where to remove it when no account was recorded.
+func (d *Deps) accountRefusal(r *http.Request, recorded, elsewhere string) string {
+	now, unknown := d.requestIdentity(r)
+	switch {
+	case unknown != "":
+		return "Bloxsmith cannot tell which Infoblox account this is, so nothing was removed: " + unknown
+	case recorded == "":
+		return "Bloxsmith did not record which Infoblox account this was made on, so nothing was removed. " + elsewhere
+	case recorded != now:
+		return "This was made on another Infoblox account, so nothing was removed. Switch to that account to remove it."
+	}
+	return ""
+}
+
+const removeInPortal = "Remove it in the Infoblox Portal."
+
+// removeElsewhere is where to remove a run with no recorded account. The Portal
+// cannot remove a demo server's VM; the Demo server page can.
+func (d *Deps) removeElsewhere(run runs.Run) string {
+	for _, o := range run.Objects {
+		if o.Kind != "demo_server" || (o.State != runs.Created && o.State != runs.Error) {
+			continue
+		}
+		if dr, err := d.demoStore().Load(o.ID); err == nil && dr.Status != "removed" {
+			return "Tear down its demo server on the Demo server page."
+		}
+	}
+	return removeInPortal
+}
+
 // deskRemove previews (dry) or deletes everything a run made that is still
 // there. Running it again retries only what is left.
 func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]any) {
@@ -375,6 +408,10 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	if ch := anyStr(b["demo_change"]); ch != "" {
+		if why := d.demoAccountRefusal(r, ch); why != "" {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
+			return
+		}
 		d.removeOlderDemo(w, r, ch, b)
 		return
 	}
@@ -382,6 +419,10 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 	run, found, err := l.Get(id)
 	if err != nil || !found {
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "run not found"})
+		return
+	}
+	if why := d.accountRefusal(r, run.Tenant, d.removeElsewhere(run)); why != "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": why})
 		return
 	}
 	if run.Status == runs.Building || run.Status == runs.Removing {

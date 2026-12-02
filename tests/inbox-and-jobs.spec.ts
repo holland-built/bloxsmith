@@ -149,13 +149,14 @@ test('the box looks up an address, and asks the AI a question once', async ({ pa
   expect(asked).toBe(1);
 });
 
-test('the rail holds the five everyday jobs and marks where you are', async ({ page }) => {
+test('the rail holds the four everyday jobs and marks where you are', async ({ page }) => {
   await feeds(page, {});
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Get an address is a job on Automate since 2026-12-01; its address opens it.
   await page.goto('/#selfservice');
   const rail = page.locator('[data-job-rail]');
-  await expect(rail.getByRole('link')).toHaveText(['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart']);
-  await expect(rail.getByRole('link', { name: 'Get an address' })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
+  await expect(rail.getByRole('link', { name: 'Automate' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('header').getByRole('link', { name: /Provision/ })).toHaveCount(0);
 });
 
@@ -165,10 +166,11 @@ test('on a phone the jobs are a bar along the bottom, and All pages reaches ever
   await page.goto('/');
   const bar = page.locator('[data-job-bar]');
   await expect(bar).toBeVisible();
-  await expect(bar.getByRole('link')).toHaveText(['Overview', 'Get an address', 'Automate', 'Daily report', 'Build a chart']);
+  await expect(bar.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
   await expect(page.locator('[data-job-rail]')).toBeHidden();
   await page.getByRole('button', { name: 'All pages' }).click();
-  await expect(page.getByRole('menuitem')).toHaveCount(22);
+  // 22 until Get an address, Provision and the Editor became jobs on Automate (2026-12-01).
+  await expect(page.getByRole('menuitem')).toHaveCount(19);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
 });

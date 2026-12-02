@@ -1,6 +1,6 @@
 // What a job was opened with from a name's menu (lib/itemActions.js), read
-// from the hash: #automate?job=ip&space=…&subnet=…&network=…, and the same
-// words on #selfservice. Filling a job in never runs its Preview.
+// from the hash: #automate?job=ip&space=…&subnet=…&network=….
+// Filling a job in never runs its Preview.
 import { useApi } from './api.js'
 
 // An IP space named by id or by name, as the menu sends whichever it knew.

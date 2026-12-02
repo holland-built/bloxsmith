@@ -51,8 +51,8 @@ test('date helpers accept API values and show a dash for a bad one', () => {
 
 test('the Value row does not repeat a word', () => {
   const row = new Map(SOURCES.map(([s, ...rest]) => [s, rest]))
-  assert.deepEqual(row.get('address'), ['Get an address', 'item'])
-  assert.deepEqual(row.get('dns'), ['Get an address', 'DNS name'])
+  assert.deepEqual(row.get('address'), ['Get an IP address', 'item'])
+  assert.deepEqual(row.get('dns'), ['Add a DNS name', 'DNS name'])
   for (const [, label] of SOURCES) assert.ok(!label.includes(':'), `${label} has its own colon, so the line would have two`)
 })
 
@@ -129,9 +129,9 @@ test('every write failure goes through the shared helper', () => {
     '../components/TenantManager.jsx': "'switch account'",
     '../tabs/Security.jsx': "'apply this change'",
     '../tabs/SiteLists.jsx': "'save the watch setting'",
-    '../tabs/Ai.jsx': "'apply this action'",
+    '../components/DossierPage.jsx': "'apply this action'",
     '../tabs/Incidents.jsx': "'update this action'",
-    '../tabs/Automate.jsx': "'remove these items'",
+    '../components/RunRow.jsx': "'remove these items'",
     '../tabs/Editor.jsx': "'complete this change'",
   }
   for (const [file, what] of Object.entries(uses)) {

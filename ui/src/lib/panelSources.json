@@ -550,8 +550,8 @@
   },
   {
     "id": "provision-subnet-request",
-    "page": "Provision",
-    "name": "Subnet: Request",
+    "page": "Automate",
+    "name": "Make a new network: Request",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -559,8 +559,8 @@
   },
   {
     "id": "provision-subnet-log",
-    "page": "Provision",
-    "name": "Subnet: Live log",
+    "page": "Automate",
+    "name": "Make a new network: Live log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -568,8 +568,8 @@
   },
   {
     "id": "provision-subnet-result",
-    "page": "Provision",
-    "name": "Subnet: Result",
+    "page": "Automate",
+    "name": "Make a new network: Result",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -577,8 +577,8 @@
   },
   {
     "id": "provision-site-request",
-    "page": "Provision",
-    "name": "Full site: Request",
+    "page": "Automate",
+    "name": "Set up a branch office: Request",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -586,8 +586,8 @@
   },
   {
     "id": "provision-site-log",
-    "page": "Provision",
-    "name": "Full site: Live log",
+    "page": "Automate",
+    "name": "Set up a branch office: Live log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -595,8 +595,8 @@
   },
   {
     "id": "provision-site-dhcp-skips",
-    "page": "Provision",
-    "name": "Full site: DHCP ranges not created",
+    "page": "Automate",
+    "name": "Set up a branch office: DHCP ranges not created",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -604,8 +604,8 @@
   },
   {
     "id": "provision-site-result",
-    "page": "Provision",
-    "name": "Full site: Result",
+    "page": "Automate",
+    "name": "Set up a branch office: Result",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -613,8 +613,8 @@
   },
   {
     "id": "provision-site-teardown",
-    "page": "Provision",
-    "name": "Full site: Tear down this site",
+    "page": "Automate",
+    "name": "Set up a branch office: Tear down this site",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -622,8 +622,8 @@
   },
   {
     "id": "provision-site-teardown-log",
-    "page": "Provision",
-    "name": "Full site: Teardown log",
+    "page": "Automate",
+    "name": "Set up a branch office: Teardown log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -631,8 +631,8 @@
   },
   {
     "id": "provision-site-teardown-result",
-    "page": "Provision",
-    "name": "Full site: Teardown result",
+    "page": "Automate",
+    "name": "Set up a branch office: Teardown result",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -640,8 +640,8 @@
   },
   {
     "id": "provision-seed-request",
-    "page": "Provision",
-    "name": "Demo data: Request",
+    "page": "Automate",
+    "name": "Get a demo ready: Request",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -649,8 +649,8 @@
   },
   {
     "id": "provision-seed-progress",
-    "page": "Provision",
-    "name": "Demo data: Progress",
+    "page": "Automate",
+    "name": "Get a demo ready: Progress",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -658,8 +658,8 @@
   },
   {
     "id": "provision-seed-log",
-    "page": "Provision",
-    "name": "Demo data: Log",
+    "page": "Automate",
+    "name": "Get a demo ready: Log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -667,8 +667,8 @@
   },
   {
     "id": "provision-seed-summary",
-    "page": "Provision",
-    "name": "Demo data: Summary",
+    "page": "Automate",
+    "name": "Get a demo ready: Summary",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -676,8 +676,8 @@
   },
   {
     "id": "provision-seed-teardown",
-    "page": "Provision",
-    "name": "Demo data: Tear down demo",
+    "page": "Automate",
+    "name": "Get a demo ready: Tear down demo",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -685,8 +685,8 @@
   },
   {
     "id": "provision-seed-teardown-progress",
-    "page": "Provision",
-    "name": "Demo data: Teardown progress",
+    "page": "Automate",
+    "name": "Get a demo ready: Teardown progress",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -694,8 +694,8 @@
   },
   {
     "id": "provision-seed-teardown-log",
-    "page": "Provision",
-    "name": "Demo data: Teardown log",
+    "page": "Automate",
+    "name": "Get a demo ready: Teardown log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -703,26 +703,17 @@
   },
   {
     "id": "provision-seed-teardown-summary",
-    "page": "Provision",
-    "name": "Demo data: Teardown summary",
+    "page": "Automate",
+    "name": "Get a demo ready: Teardown summary",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
     "why": "it reports what a change did, not a chart"
   },
   {
-    "id": "automate-job",
-    "page": "Automate",
-    "name": "The job you picked",
-    "kind": "rest",
-    "source": "the Infoblox API",
-    "builder": "no",
-    "why": "it is a form, not a chart"
-  },
-  {
     "id": "automate-recent",
     "page": "Automate",
-    "name": "Made here",
+    "name": "Made with Bloxsmith on this page",
     "kind": "local",
     "source": "the app's own run records",
     "builder": "no",
@@ -820,20 +811,11 @@
   },
   {
     "id": "ai-ask",
-    "page": "AI",
+    "page": "Ask AI",
     "name": "Ask AI",
     "kind": "local",
     "source": "the AI model, reading the Infoblox API",
     "builder": "no",
     "why": "the AI writes the answer, and Build a chart uses no AI"
-  },
-  {
-    "id": "ai-threat-lookup",
-    "page": "AI",
-    "name": "Threat lookup",
-    "kind": "rest",
-    "source": "Infoblox's threat intelligence",
-    "builder": "no",
-    "why": "it looks up one name at a time, not a chart"
   }
 ]

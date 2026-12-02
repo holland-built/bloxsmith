@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { ColumnHeading, DevicesInput, FormColumns, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
+import { ColumnHeading, DevicesInput, FormColumns } from '../components/kit.jsx'
 import { PrefixInput } from '../components/PrefixInput.jsx'
-import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, PreviewApply, PreviewBox, TabIntro } from '../components/ui.jsx'
+import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, PreviewApply, PreviewBox } from '../components/ui.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { withSize } from '../lib/sizes.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { useReadOnly } from '../lib/writeTarget.js'
 import { tokenFetch } from '../lib/authFetch.js'
-import MadeList from '../components/MadeList.jsx'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import CheckedAgainst from '../components/CheckedAgainst.jsx'
 import { useNetworkPrefill } from '../lib/prefill.js'
-import { useHashParams } from '../lib/hash.js'
 import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
@@ -109,14 +106,15 @@ function PickField({ f, value, onChange, api, options, error, disabled, title, o
   const opts = value && !options.some((o) => o.value === value) ? [...options, { value, label: value }] : options
   // An empty required pick is marked on the list itself, as a typed box is:
   // aria-invalid (which also draws the red outline) and a link to the reason.
-  // FilterSelect takes no such props, so they are set on its list here.
+  // FilterSelect takes no such props, so they are set on its control here, again
+  // when the list's length changes, since a longer list is a different control.
   const ref = useRef(null)
   useEffect(() => {
-    const sel = ref.current?.querySelector('select')
+    const sel = ref.current?.querySelector('select, [role="combobox"]')
     if (!sel) return
     if (error) { sel.setAttribute('aria-invalid', 'true'); sel.setAttribute('aria-describedby', eid) }
     else { sel.removeAttribute('aria-invalid'); sel.removeAttribute('aria-describedby') }
-  }, [error, eid])
+  }, [error, eid, opts.length])
   return (
     <div ref={ref} data-field="" data-field-key={f.key} role="group" aria-labelledby={lid} title={title}
       className="text-note text-muted flex flex-col gap-1">
@@ -148,12 +146,6 @@ const FIND_HINT = {
 }
 const EDIT_DELETE_TYPES = ['dns_zone', 'subnet', 'dhcp_range', 'host', 'address_block']
 
-function hashParams() {
-  const hash = window.location.hash || ''
-  const q = hash.split('?')[1] || ''
-  return Object.fromEntries(new URLSearchParams(q))
-}
-
 function parseTags(str) {
   const out = {}
   String(str || '').split(',').forEach((pair) => {
@@ -181,7 +173,7 @@ function hostAddresses(raw, spaces) {
 }
 
 // Find an existing item by name, address or comment, instead of pasting its ID.
-// A deep link (#editor?type=&id=&q=) passes initialQ and pickId: the box starts
+// A deep link (#automate?job=edit&type=&id=&q=) passes initialQ and pickId: the box starts
 // with q typed in, and when that search answers, the item with that id is
 // picked as if clicked. No such item: the results stay up and nothing is picked.
 function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '', pickId = '' }) {
@@ -269,13 +261,13 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
   )
 }
 
-export default function Editor() {
-  const ro = useReadOnly()
-  const params = hashParams()
+// start is what Automate's address asked for (type, id, q and any field). It
+// changes in place only for a DHCP range; anything else is a fresh form.
+export default function Editor({ start: params = {} }) {
   const initialType = EDITOR_TYPES.some((t) => t.key === params.type) ? params.type : 'dns_zone'
 
   const [type, setType] = useState(initialType)
-  // #editor?type=&id=&q= from another page (Network's Overlapping ranges):
+  // type, id and q from another page (Network's Overlapping ranges):
   // search for q and pick id, exactly as typing q and clicking the item would.
   // Until that search answers nothing is picked, so an id that does not come
   // back leaves nothing picked. Dropped once the person picks another type.
@@ -315,13 +307,13 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type])
 
-  // #editor?type=dhcp_range&subnet=…&network=…, from a network's Add a DHCP
+  // type=dhcp_range with subnet and network, from a network's Add a DHCP
   // range: the range goes in that network's IP space, which Infoblox wants as
   // an id. A table row knows the network but not its space, so the network is
   // looked up (the same read its own page makes) and the space filled in.
-  // It follows the hash, so a second network's link while the Editor is open
+  // It follows the address, so a second network's link while this form is open
   // replaces the space the first lookup filled in, but never one typed by hand.
-  const live = useHashParams()
+  const live = params
   const rangeOn = live.type === 'dhcp_range'
   const rangeNet = rangeOn ? live.network || '' : ''
   const rangeLookup = useNetworkPrefill(rangeOn && !live.space ? { subnet: live.subnet, network: live.network } : {})
@@ -434,6 +426,19 @@ export default function Editor() {
     return body
   }
 
+  // What the last preview checked. When what would be written changes without
+  // a hand edit (a link filling the IP space in, say, while another job was
+  // shown), the preview is cleared, so Apply needs a fresh one. A hand edit
+  // already marks it stale.
+  const previewedKey = useRef('')
+  const writeKey = spec ? JSON.stringify([type, editId.trim(), buildBody()]) : ''
+  useEffect(() => {
+    if (status !== 'previewed' || stale || writeKey === previewedKey.current) return
+    setPreview(null)
+    setStatus('idle')
+    setResult(null)
+  }, [status, stale, writeKey])
+
   async function doFetch(url, method, body) {
     try {
       const res = await tokenFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -458,6 +463,7 @@ export default function Editor() {
     setMissingKey(null)
     const body = buildBody()
     const sent = fields
+    if (dry) previewedKey.current = JSON.stringify([type, editId.trim(), body])
     body.dry = dry
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
@@ -557,10 +563,8 @@ export default function Editor() {
   const previewBody = preview ? (preview.would_create || preview.would_update || preview) : null
 
   return (
-    <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Editor</PageTitle>
-      <TabIntro>Make, change or delete one DNS or DHCP item at a time.</TabIntro>
-      <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Apply and Delete are off." />
+    <div>
+      <p className="text-copy text-muted mb-3">Make, change or delete one DNS or DHCP item at a time.</p>
 
       <div className="flex flex-wrap gap-1.5 mb-4">
         {EDITOR_TYPES.map((t) => (
@@ -579,9 +583,8 @@ export default function Editor() {
         ))}
       </div>
 
-      {/* Inputs on the left, the preview and the button that applies it on the
-          right (owner, 2026-11-11). Below lg they stack, form first. */}
-      {spec ? <FormColumns form={
+      {/* The preview and the button that applies it sit under the inputs. */}
+      {spec ? <FormColumns cols="" form={
         <section aria-labelledby="editor-form-h" data-editor-form="" ref={formRef}>
         <ColumnHeading id="editor-form-h">{type === 'tags' ? 'Change the tags on address blocks' : isUpdate ? `Change this ${nounOf(spec.label)}` : `New ${nounOf(spec.label)}`}</ColumnHeading>
         <div data-form-cols="" className="flex flex-col gap-3">
@@ -726,11 +729,6 @@ export default function Editor() {
           </PreviewApply>
         </section>
       } /> : <Empty>unknown type</Empty>}
-      <section className="mt-8" aria-labelledby="editor-made-h">
-        <ColumnHeading id="editor-made-h">Made here</ColumnHeading>
-        <p className="text-note text-muted mb-2">Made in the Editor, newest first. Each delete asks first.</p>
-        <MadeList sources={['editor']} ro={ro.readOnly} empty="Nothing made here yet." />
-      </section>
     </div>
   )
 }

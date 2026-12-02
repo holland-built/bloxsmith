@@ -158,7 +158,7 @@ test('IP space: Add a network here and Build a site here open those jobs on that
   await page.goto('/#network');
   await pick(page, spaceLink(page), 'Add a network here');
   await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fbaseline-1$/);
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Make a new network');
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
 
@@ -197,19 +197,19 @@ test('address block: Add a network inside opens Make a new network on its space 
   await page.goto('/#network');
   await pick(page, await blockLink(page), 'Add a network inside');
   await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1$/);
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/a1');
 
   await page.goto('/#network');
   await pick(page, await blockLink(page), 'Open');
-  await expect(page).toHaveURL(/#editor\?type=address_block&id=ipam%2Faddress_block%2Fa1&q=10\.0\.0\.0$/);
+  await expect(page).toHaveURL(/#automate\?job=edit&type=address_block&id=ipam%2Faddress_block%2Fa1&q=10\.0\.0\.0$/);
 });
 
 test('network: Get a free address finds the space from the network and picks that network', async ({ page }) => {
   await page.goto('/#network');
   await pick(page, networkLink(page), 'Get a free address');
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Get an IP address');
   // The table row knew the network's id, not its space: the item lookup says Baseline Space.
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
@@ -219,31 +219,31 @@ test('network: Get a free address finds the space from the network and picks tha
 test('network: Reserve an address opens Get an address on that network, locked to a device', async ({ page }) => {
   await page.goto('/#network');
   await pick(page, networkLink(page), 'Reserve an address');
-  await expect(page).toHaveURL(/#selfservice\?subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24&reserve=1$/);
-  const panel = page.locator('[data-task="address"]');
+  await expect(page).toHaveURL(/#automate\?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24&reserve=1$/);
+  const panel = page.locator('[data-automate-job="ip"]');
   await expect(panel.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
   await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/baseline-3');
-  await expect(panel.getByRole('checkbox', { name: 'Lock it to one device' })).toBeChecked();
+  await expect(panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' })).toBeChecked();
 });
 
 test('network: Edit and Add a DHCP range open the Editor, filled in from the item page', async ({ page }) => {
   await page.goto('/#network');
   await pick(page, networkLink(page), 'Edit');
-  await expect(page).toHaveURL(/#editor\?type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10\.30\.0\.0$/);
+  await expect(page).toHaveURL(/#automate\?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10\.30\.0\.0$/);
 
   // The network's own page knows its space's id, which a DHCP range needs.
   await page.goto('/#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3');
   const item = page.locator('[data-item-page="network"]');
   await expect(item.locator('[data-item-details]')).toContainText('baseline-net-c');
   await item.getByRole('link', { name: 'Add a DHCP range' }).click();
-  await expect(page).toHaveURL(/#editor\?type=dhcp_range&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
+  await expect(page).toHaveURL(/#automate\?job=edit&type=dhcp_range&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
   await expect(page.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
 });
 
 test('address: Reserve it opens a new host in the Editor with the address filled in', async ({ page }) => {
   await page.goto('/#network');
   await pick(page, addressLink(page), 'Reserve it');
-  await expect(page).toHaveURL(/#editor\?type=host&addresses=10\.10\.0\.5$/);
+  await expect(page).toHaveURL(/#automate\?job=edit&type=host&addresses=10\.10\.0\.5$/);
   await expect(page.getByRole('textbox', { name: /Addresses/ })).toHaveValue('10.10.0.5');
 });
 
@@ -251,13 +251,13 @@ test('DNS zone: Add a record opens Add a DNS name with the zone picked; Edit ope
   await page.goto('/#dns');
   await pick(page, zoneLink(page), 'Add a record');
   await expect(page).toHaveURL(/#automate\?job=dns&zone=baseline\.example&zone_id=dns%2Fauth_zone%2Fbaseline-1$/);
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Add a DNS name');
   await expect(job.getByRole('combobox', { name: 'Zone' })).toHaveValue('dns/auth_zone/baseline-1');
 
   await page.goto('/#dns');
   await pick(page, zoneLink(page), 'Edit');
-  await expect(page).toHaveURL(/#editor\?type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1&q=baseline\.example$/);
+  await expect(page).toHaveURL(/#automate\?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1&q=baseline\.example$/);
 });
 
 test('Copy puts the name on the clipboard and says Copied', async ({ page, context }) => {
@@ -278,7 +278,7 @@ const setHash = (page: Page, h: string) => page.evaluate((x) => { location.hash 
 
 test('Automate: a plain visit after a prefilled link clears the prefill, keeps what was typed, and the link works again', async ({ page }) => {
   await page.goto('/#automate?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1');
-  const job = page.locator('[data-panel-id="automate-job"]');
+  const job = page.locator('[data-automate-job]:not([hidden])');
   const space = job.getByRole('combobox', { name: 'IP space' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/a1');
@@ -296,7 +296,7 @@ test('Automate: a plain visit after a prefilled link clears the prefill, keeps w
 
 test('Automate: a space picked by hand after the prefill stays when the prefill goes', async ({ page }) => {
   await page.goto('/#automate?job=network&space=ipam%2Fip_space%2Fa');
-  const space = page.locator('[data-panel-id="automate-job"]').getByRole('combobox', { name: 'IP space' });
+  const space = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await space.selectOption('ipam/ip_space/baseline-1');
   await setHash(page, '#automate');
@@ -306,10 +306,10 @@ test('Automate: a space picked by hand after the prefill stays when the prefill 
 test('Get an address: a plain visit after a prefilled link clears the prefill, keeps what was typed, and the link works again', async ({ page }) => {
   const link = '#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&reserve=1';
   await page.goto('/' + link);
-  const panel = page.locator('[data-task="address"]');
+  const panel = page.locator('[data-automate-job="ip"]');
   const space = panel.getByRole('combobox', { name: 'IP space' });
   const subnet = panel.getByRole('combobox', { name: 'Subnet' });
-  const lock = panel.getByRole('checkbox', { name: 'Lock it to one device' });
+  const lock = panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' });
   await expect(space).toHaveValue('ipam/ip_space/baseline-1');
   await expect(subnet).toHaveValue('ipam/subnet/baseline-3');
   await expect(lock).toBeChecked();
@@ -330,7 +330,7 @@ test('Get an address: a plain visit after a prefilled link clears the prefill, k
 test('network: Add a DHCP range from a table finds the IP space from the network', async ({ page }) => {
   await page.goto('/#network');
   await pick(page, networkLink(page), 'Add a DHCP range');
-  await expect(page).toHaveURL(/#editor\?type=dhcp_range&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
+  await expect(page).toHaveURL(/#automate\?job=edit&type=dhcp_range&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
   await expect(page.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
   await expect(page.locator('[data-editor-form]')).toContainText('For network 10.30.0.0/24');
 });
@@ -357,7 +357,7 @@ test('Get an address: following a second link with another space picks that link
       : [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, utilization: { free: 5 } }] }));
   });
   await page.goto('/#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
-  const panel = page.locator('[data-task="address"]');
+  const panel = page.locator('[data-automate-job="ip"]');
   await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/baseline-3');
 
   await setHash(page, '#selfservice?space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Ftwo-1');
@@ -368,8 +368,9 @@ test('Get an address: following a second link with another space picks that link
 test('Get an address: a Block picked by hand stays when a plain visit takes the link back', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/a', name: 'Corp' }] })));
   await page.goto('/#selfservice?space=ipam%2Fip_space%2Fa');
-  const panel = page.locator('[data-task="address"]');
+  const panel = page.locator('[data-automate-job="ip"]');
   const space = panel.getByRole('combobox', { name: 'IP space' });
+  await panel.getByText('More options').click();
   const block = panel.getByRole('combobox', { name: 'Address block' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await block.selectOption('ipam/address_block/a1');
@@ -405,4 +406,60 @@ test('Editor: an IP space picked by hand stays when the subnet in the hash chang
   await setHash(page, '#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fb');
   await page.waitForTimeout(500);
   await expect(box).toHaveValue('ipam/ip_space/baseline-1');
+});
+
+// Review finding: the Editor stays open while another job is shown, so a later
+// link could move a previewed DHCP range to another IP space, and Create would
+// write that space although only the first was previewed.
+test('Editor: a link that moves a previewed DHCP range to another IP space clears the preview', async ({ page }) => {
+  await rangeLookups(page);
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/edit/dhcp_range', (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    posts.push(body);
+    return r.fulfill(json({ ok: true, would_create: body }));
+  });
+  await page.goto('/#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fa');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/a');
+  await job.getByRole('textbox', { name: /Start address/ }).fill('10.9.0.100');
+  await job.getByRole('textbox', { name: /End address/ }).fill('10.9.0.200');
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await expect(job.getByRole('button', { name: 'Create' }).first()).toBeVisible();
+  await setHash(page, '#automate?job=ip');
+  await setHash(page, '#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fb');
+  await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/b');
+  await expect(job.getByRole('textbox', { name: /Start address/ })).toHaveValue('10.9.0.100');
+  // Only space a was previewed, so Create waits for a fresh preview.
+  await expect(job.getByRole('button', { name: 'Create' })).toHaveCount(0);
+  expect(posts.filter((p) => p.dry === false)).toEqual([]);
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await job.getByRole('button', { name: 'Create' }).first().click();
+  await expect.poll(() => posts.filter((p) => p.dry === false).map((p) => p.space)).toEqual(['ipam/ip_space/b']);
+  // This test previews and writes on purpose, against the fake route above.
+  writes = [];
+});
+
+// The same for Get an IP address, the other job that follows a link in place.
+test('Get an IP address: a link to another IP space after a preview hides Allocate until a fresh preview', async ({ page }) => {
+  await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [
+    { id: 'ipam/ip_space/a', name: 'Corp' }, { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space' }] })));
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    posts.push(body);
+    return r.fulfill(json({ ok: true, addresses: [{ address: '10.40.0.9' }] }));
+  });
+  await page.goto('/#selfservice?space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Fother');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await expect(job.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/a');
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await setHash(page, '#automate?job=dns');
+  await setHash(page, '#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
+  await expect(job.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/baseline-1');
+  await expect(job.getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  expect(posts.filter((p) => p.dry === false)).toEqual([]);
+  // This test previews on purpose, against the fake route above.
+  writes = [];
 });

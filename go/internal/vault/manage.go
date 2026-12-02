@@ -186,6 +186,7 @@ func (v *Vault) UnlockR(passphrase string) map[string]any {
 func (v *Vault) unlockSwitching(passphrase string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	if err := v.Unlock(passphrase); err != nil {
 		return fail(err.Error())
 	}
@@ -199,7 +200,9 @@ func (v *Vault) unlockSwitching(passphrase string) map[string]any {
 func (v *Vault) AddTenant(label, key string, groq *string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
-	res, rotate := v.addTenantLocked(label, key, groq, v.portalLabelToAdd(label, key))
+	name := v.portalLabelToAdd(label, key)
+	defer v.beginSwitch()()
+	res, rotate := v.addTenantLocked(label, key, groq, name)
 	if rotate {
 		v.rotateAuth()
 	}
@@ -267,6 +270,7 @@ func (v *Vault) addTenantLocked(label, key string, groq *string, portalLabel str
 func (v *Vault) RemoveTenant(tid string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	res, rotate := v.removeTenantLocked(tid)
 	if rotate {
 		v.rotateAuth()
@@ -313,7 +317,9 @@ func (v *Vault) removeTenantLocked(tid string) (map[string]any, bool) {
 func (v *Vault) UpdateTenant(tid, key string, label *string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
-	res, rotate := v.updateTenantLocked(tid, key, label, v.portalLabelToRekey(tid, key, label))
+	name := v.portalLabelToRekey(tid, key, label)
+	defer v.beginSwitch()()
+	res, rotate := v.updateTenantLocked(tid, key, label, name)
 	if rotate {
 		v.rotateAuth()
 	}
@@ -406,6 +412,19 @@ func (v *Vault) updateTenantLocked(tid, key string, label *string, portalLabel s
 	return map[string]any{"ok": true, "id": tid, "label": v.tenants[idx].Label}, activeKeyChanged
 }
 
+// Switches lets a caller read the active tenant's id and key as a pair without
+// holding any lock: they belong together when Switches is even and the same
+// before and after. Odd means a tenant switch, key add, lock or reset is under
+// way.
+func (v *Vault) Switches() uint64 { return v.switches.Load() }
+
+// beginSwitch marks a tenant transition as under way until the returned func
+// runs. The caller holds switchMu, so there is only ever one.
+func (v *Vault) beginSwitch() func() {
+	v.switches.Add(1)
+	return func() { v.switches.Add(1) }
+}
+
 // SetActive is vault_set_active (server.py:2933).
 // SetActive takes switchMu for the whole transition, then does the mutation
 // under mu and runs rotateAuth with mu RELEASED. rotateAuth's comment carries
@@ -414,6 +433,7 @@ func (v *Vault) updateTenantLocked(tid, key string, label *string, portalLabel s
 func (v *Vault) SetActive(tid string) map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	res, rotate := v.setActiveLocked(tid)
 	if rotate {
 		v.rotateAuth()
@@ -458,6 +478,7 @@ func (v *Vault) setActiveLocked(tid string) (map[string]any, bool) {
 func (v *Vault) LockR() map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	v.Lock()
 	v.rotateAuth()
 	return ok()
@@ -468,6 +489,7 @@ func (v *Vault) LockR() map[string]any {
 func (v *Vault) ResetR() map[string]any {
 	v.switchMu.Lock()
 	defer v.switchMu.Unlock()
+	defer v.beginSwitch()()
 	if err := v.Reset(); err != nil {
 		return fail(err.Error())
 	}
@@ -771,8 +793,9 @@ func llmHost(raw string) string {
 	return u.Hostname()
 }
 
-// LLMTest is vault_llm_test (server.py:3005): send a tiny completion to the
-// OpenAI-compatible provider (plain HTTP, no SDK — per plan). defaultModel is
+// LLMTest is vault_llm_test (server.py:3005): ask the OpenAI-compatible
+// provider for one call to a made-up tool, because Ask AI answers only through
+// tools (plain HTTP, no SDK — per plan). defaultModel is
 // the process LLM_MODEL fallback; defaultBase is the process LLM_BASE_URL
 // fallback (empty when unconfigured).
 //
@@ -790,6 +813,14 @@ func llmHost(raw string) string {
 func (v *Vault) LLMTest(key string, baseURL, model *string, defaultModel, defaultBase string) map[string]any {
 	return v.LLMTestEffort(key, baseURL, model, "", defaultModel, defaultBase)
 }
+
+// testToolName is the one tool Test offers. It exists nowhere else: a call to
+// it is only looked at, never run.
+const testToolName = "bloxsmith_test"
+
+// testTokens leaves a model that thinks first room to call the tool. It is the
+// same budget a question gets (ai.answerTokens).
+const testTokens = 1024
 
 // LLMTestEffort is LLMTest with a reasoning effort sent along, so Test fails
 // when the provider or model refuses that value.
@@ -815,10 +846,21 @@ func (v *Vault) LLMTestEffort(key string, baseURL, model *string, effort, defaul
 	}
 	v.mu.Unlock()
 	body := map[string]any{
-		"model":      mdl,
-		"max_tokens": 4,
-		"messages":   []map[string]string{{"role": "user", "content": "ping"}},
+		"model":    mdl,
+		"messages": []map[string]string{{"role": "user", "content": "Call the " + testToolName + " tool now. Do not write anything else."}},
+		"tools": []map[string]any{{"type": "function", "function": map[string]any{
+			"name": testToolName, "description": "Checks that tools can be called. Changes nothing.",
+			"parameters": map[string]any{"type": "object", "properties": map[string]any{}},
+		}}},
+		"tool_choice": "auto",
 	}
+	// The same field Ask sends (ai.tokenField): OpenAI's newer models refuse
+	// max_tokens, and other providers know only that one.
+	tokens := "max_tokens"
+	if strings.EqualFold(llmHost(base), "api.openai.com") {
+		tokens = "max_completion_tokens"
+	}
+	body[tokens] = testTokens
 	if effort != "" {
 		body["reasoning_effort"] = effort
 	}
@@ -834,7 +876,31 @@ func (v *Vault) LLMTestEffort(key string, baseURL, model *string, effort, defaul
 	if resp.StatusCode >= 400 {
 		return fail("LLM test failed")
 	}
-	return map[string]any{"ok": true, "model": mdl}
+	var out struct {
+		Choices []struct {
+			FinishReason string `json:"finish_reason"`
+			Message      struct {
+				ToolCalls []struct {
+					Function struct {
+						Name string `json:"name"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || len(out.Choices) == 0 {
+		return fail("LLM test failed")
+	}
+	for _, tc := range out.Choices[0].Message.ToolCalls {
+		if tc.Function.Name == testToolName {
+			return map[string]any{"ok": true, "model": mdl}
+		}
+	}
+	// Cut off before it could call anything says nothing about whether it can.
+	if out.Choices[0].FinishReason == "length" {
+		return fail("The model ran out of room before it did the test lookup. Pick a lower effort, or another model.")
+	}
+	return fail("The model answered but can't do lookups, so Ask AI would not work with it. Pick another model.")
 }
 
 // LLMModels lists the model names the provider offers, for the AI provider

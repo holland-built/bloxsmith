@@ -1,10 +1,40 @@
 package dashboard
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"bloxsmith/internal/mcp"
 )
+
+// A tool reply marked isError:true reads as it did unmarked: "none of [...]" is
+// the empty state, and any other text is an answer without settings, its
+// internal paths kept off the screen.
+func TestFetchHostConfig_IsErrorReplies(t *testing.T) {
+	for text, want := range map[string][2]string{
+		"none of [named.conf] present under s3://internal/path": {"empty", ""},
+		"could not read s3://internal/path":                     {"error", "Infoblox did not send this host's settings."},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Mcp-Session-Id", "s1")
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req["id"], "result": map[string]any{
+				"content": []any{map[string]any{"text": text}}, "isError": req["method"] == "tools/call"}})
+		}))
+		s := &Service{Mcp: mcp.New(srv.URL, func() string { return "Bearer t" })}
+		got := s.FetchHostConfig(context.Background(), "abc", "dns")
+		srv.Close()
+		if reason, _ := got["reason"].(string); got["status"] != want[0] || reason != want[1] {
+			t.Errorf("%q: got %v, want %v", text, got, want)
+		}
+	}
+}
 
 // fakeTSIG stands in for the live TSIG key every DNS sample carried. It is
 // made up; the real ones never go in the repo.

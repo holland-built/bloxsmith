@@ -68,6 +68,8 @@ test('R2-D4: Get an address and Provision label the box "IP space"', async ({ pa
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await expect(card.getByRole('combobox', { name: 'IP space', exact: true })).toBeVisible();
+  // The address block is under More options since 2026-12-01.
+  await card.getByText('More options').click();
   await expect(card.getByRole('combobox', { name: 'Address block', exact: true })).toBeVisible();
   await expect(card.getByText('Select space…')).toHaveCount(0);
   await expect(card.getByText(/DHCP reservation/)).toHaveCount(0);
@@ -80,12 +82,12 @@ test('R2-D4: Get an address and Provision label the box "IP space"', async ({ pa
   await expect(page.getByText('— template default —')).toHaveCount(0);
 });
 
-// R2-D5: Automate's Made here panel.
-test('R2-D5: Automate "Made here" uses the same words as the other pages', async ({ page }) => {
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
+// R2-D5: Automate's list of what was made.
+test('R2-D5: Automate\'s made list uses the same words as the other pages', async ({ page }) => {
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: 't/-', runs: [] })));
   await page.goto('/#automate');
-  await expect(page.getByText('Nothing made here yet.')).toBeVisible();
-  await expect(page.getByText('Changes made on this page. Each one can be removed.')).toBeVisible();
+  await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
 });
 
 // R2-D6: an account with no IP spaces says so in a sentence.
@@ -141,11 +143,9 @@ test('R2-E7: AI hides "Shift+Enter" on a phone', async ({ page }) => {
   await expect(page.getByText('Enter to send, Shift+Enter for a new line.')).toBeHidden();
 });
 
-// R2-E8, R2-E9: verb button, plain suggestions.
-test('R2-E8/E9: AI says "Look up" and asks plain questions', async ({ page }) => {
+// R2-E9: plain suggestions.
+test('R2-E9: AI asks plain questions', async ({ page }) => {
   await page.goto('/#ai');
-  await expect(page.getByRole('button', { name: 'Look up', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lookup', exact: true })).toHaveCount(0);
   await expect(page.getByText('Which address ranges are nearly full?')).toBeVisible();
   await expect(page.getByText(/threat feeds|misconfigured/)).toHaveCount(0);
 });

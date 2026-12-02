@@ -226,7 +226,7 @@ func (m *Manager) SwitchAccount(accountID string) (map[string]any, error) {
 		// tenant the operator just left — and clearing it afterwards is too late,
 		// because a request can pin it in between. Not retried with a fresh
 		// epoch either: the credential is wrong, not merely late.
-		if !m.auth.SetOverrideAt("Bearer "+jwt, epoch) {
+		if !m.auth.SetOverrideAt("Bearer "+jwt, accountID, epoch) {
 			return map[string]any{
 				"ok":    false,
 				"error": "the active tenant changed during the account switch; nothing was applied — switch again",

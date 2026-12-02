@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMode } from './page-fixtures';
 
 // A read-only tenant refuses every Apply before it starts, and EventSource
 // cannot read why. The page used to show only "Stream connection error". It now
@@ -28,7 +28,7 @@ test('on a read-only tenant Preview runs, and Apply says why instead of opening 
   await page.goto('/#provision');
   await expect(page.getByText('Baseline Tenant is read-only.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Demo data', exact: true }).click();
+  await openMode(page, 'Demo data');
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   await expect(page.getByRole('button', { name: 'Make demo data', exact: true })).toBeVisible();
   expect(seen).toHaveLength(1);

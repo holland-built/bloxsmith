@@ -20,18 +20,15 @@ const Assets = lazy(() => import('./tabs/Assets.jsx'))
 const Incidents = lazy(() => import('./tabs/Incidents.jsx'))
 const Audit = lazy(() => import('./tabs/Audit.jsx'))
 const Changes = lazy(() => import('./tabs/Changes.jsx'))
-const Provision = lazy(() => import('./tabs/Provision.jsx'))
-const Editor = lazy(() => import('./tabs/Editor.jsx'))
 const Drift = lazy(() => import('./tabs/Drift.jsx'))
 const SiteLists = lazy(() => import('./tabs/SiteLists.jsx'))
 const Made = lazy(() => import('./tabs/Made.jsx'))
 const BestPractices = lazy(() => import('./tabs/BestPractices.jsx'))
 const Value = lazy(() => import('./tabs/Value.jsx'))
-const SelfService = lazy(() => import('./tabs/SelfService.jsx'))
 const Ai = lazy(() => import('./tabs/Ai.jsx'))
 const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
 const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
-const Automate = lazy(() => import('./tabs/Automate.jsx'))
+const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
 import Palette, { OPEN_SEARCH } from './components/Palette.jsx'
@@ -49,6 +46,7 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 // late, it has to be asked for here or a saved Compact would wait for Settings
 // to be opened.
 import './lib/density.js'
+import { JOB_TITLES } from './lib/automateJobs.js'
 import HeaderHelp from './components/HeaderHelp.jsx'
 import OneBox from './components/OneBox.jsx'
 import { JobRail, JobBar, NavIcon } from './components/JobNav.jsx'
@@ -77,20 +75,17 @@ const TABS = [
   // with the write-capable tabs whose name it shares.
   { id: 'changes', label: 'Changes', el: Changes },
   { id: 'automate', label: 'Automate', el: Automate },
-  { id: 'provision', label: 'Provision', el: Provision },
-  { id: 'selfservice', label: 'Get an address', el: SelfService },
-  { id: 'editor', label: 'Editor', el: Editor },
   { id: 'drift', label: 'Compare to template', el: Drift },
   { id: 'lists', label: 'Site lists', el: SiteLists },
   { id: 'made', label: 'Made with Bloxsmith', el: Made },
   { id: 'demo', label: 'Demo server', el: DemoServer },
-  { id: 'ai', label: 'AI', el: Ai },
+  { id: 'ai', label: 'Ask AI', el: Ai },
   { id: 'chart', label: 'Build a chart', el: ChartBuilder },
 ]
 
 // Pages that are routable but are NOT in the nav and NOT in the palette's
 // tab-jump list. `#dossier?q=…` is reached from the palette's indicator row and
-// from the AI tab's lookup card; it is a view of one thing you searched for, so
+// from the Ask AI tab's lookup card; it is a view of one thing you searched for, so
 // there is nothing for a nav entry to point at until you have searched.
 //
 // The split matters, and it is the reason this is a second array rather than a
@@ -102,7 +97,7 @@ const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }
 const PAGES = [...TABS, ...HIDDEN_PAGES]
 
 function hashTab() {
-  // '#editor?type=subnet' deep-links: tab id is the part before '?'
+  // '#automate?job=ip' deep-links: tab id is the part before '?'
   const h = location.hash.replace('#', '').split('?')[0]
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
   return PAGES.some((t) => t.id === h) ? h : 'overview'
@@ -125,7 +120,7 @@ const GROUPS = [
   { id: 'status', label: 'Status', tabIds: ['overview', 'daily', 'best-practices', 'value'] },
   { id: 'inventory', label: 'Inventory', tabIds: ['network', 'dns', 'assets', 'infra'] },
   { id: 'risk', label: 'Risk', tabIds: ['security', 'incidents', 'audit', 'changes'] },
-  { id: 'change', label: 'Change', tabIds: ['automate', 'provision', 'selfservice', 'editor', 'drift', 'lists', 'made', 'demo'] },
+  { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'made', 'demo'] },
   { id: 'ask', label: 'Ask', tabIds: ['ai', 'chart'] },
 ]
 
@@ -144,6 +139,10 @@ if (import.meta.env?.DEV) {
     )
   }
 }
+
+// Cmd+K finds Automate's jobs by name, and by the page each used to be on.
+const OLD_WORDS = { ip: 'get an address', network: 'provision', branch: 'provision', demo: 'provision', edit: 'editor' }
+const JOB_PICKS = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: OLD_WORDS[id] || '' }))
 
 const groupOf = (tabId) => GROUPS.find((g) => g.tabIds.includes(tabId))?.id ?? null
 
@@ -642,7 +641,7 @@ export default function App() {
             </div>
             <JobBar tab={tab} tabs={TABS} pages={PAGES} />
           </div>
-          <Palette tabs={TABS} onPick={(id) => { location.hash = id }} />
+          <Palette tabs={TABS} jobs={JOB_PICKS} onPick={(id) => { location.hash = id }} />
         </div>
         {/* Said out loud on every tab change. Focus moving into <main> covers
             most screen readers on its own; this covers the ones that do not

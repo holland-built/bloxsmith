@@ -52,7 +52,9 @@
     - paragraph: Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.
     - button "Propose changes every day" [disabled]
     - text: To turn this on, press Get both lists, pick a list under Add to a list I have (make a new list first), pick a policy.
-  - region "Lists and rules made here":
-    - heading "Lists and rules made here" [level=2]
-    - paragraph: Newest first. Delete a rule before its list. Each delete asks first.
-    - text: Nothing made here yet.
+  - region "Made with Bloxsmith on this page":
+    - heading "Made with Bloxsmith on this page" [level=2]
+    - paragraph: Cannot tell which account this is, so nothing is listed.
+    - paragraph:
+      - link "See everything made":
+        - /url: "#made"

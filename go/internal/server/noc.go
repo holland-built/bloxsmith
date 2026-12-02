@@ -11,11 +11,10 @@ import (
 	"bloxsmith/internal/httpx"
 )
 
-// registerNOCRoutes wires the NOC-signal / analytics / sources surface
+// registerNOCRoutes wires the NOC-signal / analytics surface
 // (server.py do_GET 5054-5295): the incidents engine (/api/incidents +
-// drill-down), /api/actions, /api/insights, the source
-// registry (/api/sources + /api/source/<id>) and the analytics reads
-// (/api/dns-analytics, /api/host-metrics, /api/threat-lookup), and the Build a
+// drill-down), /api/actions, /api/insights, the analytics reads
+// (/api/dns-analytics, /api/host-metrics, /api/threat-lookup) and the Build a
 // chart tab's two reads (/api/chart/options, /api/chart).
 func (d *Deps) registerNOCRoutes(mux router) {
 	mux.HandleFunc("GET /api/actions", d.actions)
@@ -24,8 +23,6 @@ func (d *Deps) registerNOCRoutes(mux router) {
 	mux.HandleFunc("GET /api/incidents", d.incidents)
 	mux.HandleFunc("GET /api/incidents/{cat}", d.incidentsCategory)
 	mux.HandleFunc("GET /api/insights", d.insights)
-	mux.HandleFunc("GET /api/sources", d.sources)
-	mux.HandleFunc("GET /api/source/{sid}", d.sourceRows)
 	mux.HandleFunc("GET /api/dns-analytics", d.dnsAnalytics)
 	mux.HandleFunc("GET /api/host-metrics", d.hostMetrics)
 	mux.HandleFunc("GET /api/host-config", d.hostConfig)
@@ -231,25 +228,6 @@ func (d *Deps) insights(w http.ResponseWriter, r *http.Request) {
 	d.json(w, r, 200, d.dash(r).FetchInsights())
 }
 
-// sources is GET /api/sources (server.py:5054): registry META only.
-func (d *Deps) sources(w http.ResponseWriter, r *http.Request) {
-	defer d.recover500(w, r, "/api/sources")
-	d.json(w, r, 200, d.dash(r).SourcesMeta())
-}
-
-// sourceRows is GET /api/source/<id> (server.py:5285): normalized rows for one
-// source; 404 on an unknown id (matching Python's status mapping).
-func (d *Deps) sourceRows(w http.ResponseWriter, r *http.Request) {
-	sid := r.PathValue("sid")
-	defer d.recover500(w, r, "/api/source/"+sid)
-	result := d.dash(r).SourceRows(r.Context(), sid, queryMap(r))
-	status := 200
-	if result["error"] == "unknown source" {
-		status = 404
-	}
-	d.json(w, r, status, result)
-}
-
 // dnsAnalytics is GET /api/dns-analytics (server.py:5209).
 // Overall 15s deadline: the fetch chains several MCP calls (init + 3 cube
 // queries), each individually bounded at 12s (mcp.go post) — without a total
@@ -413,16 +391,4 @@ func getCat(m map[string]any) string {
 		return s
 	}
 	return ""
-}
-
-// queryMap flattens the query string to {k: first-value}, matching Python's
-// {k: v[0] for k, v in parse_qs(...)}.
-func queryMap(r *http.Request) map[string]string {
-	out := map[string]string{}
-	for k, vs := range r.URL.Query() {
-		if len(vs) > 0 {
-			out[k] = vs[0]
-		}
-	}
-	return out
 }

@@ -9,22 +9,21 @@
 // a user. NOTICE.md ships inside the release archive and the container image, and
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
-import { useReadOnly } from '../lib/writeTarget.js'
-import { ColumnHeading, FormColumns, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
-import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply, PreviewBox, TabIntro } from '../components/ui.jsx'
+import { FormColumns } from '../components/kit.jsx'
+// Fetched once a preview is shown.
+const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
+import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply, PreviewBox } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
-import { setHashParams, useHashParams } from '../lib/hash.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
-import MadeList from '../components/MadeList.jsx'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import CheckedAgainst from '../components/CheckedAgainst.jsx'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
@@ -104,7 +103,11 @@ function deleteFailure(status, data, what, notDone) {
   return writeFailureText(status, data, what)
 }
 
-function AllocatePanel() {
+// The form is one column and its preview sits under it, as in the picked
+// mockup (2026-12-01).
+const ONE_COL = ''
+
+export function AllocatePanel({ start = {} }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const spaceOpts = useSpaceOptions()
   const [space, setSpace] = useState('')
@@ -115,7 +118,7 @@ function AllocatePanel() {
   )
   const [subnetId, setSubnetId] = useState('')
   const [count, setCount] = useState(1)
-  const [name, setName] = useState('')
+  const [name, setName] = useState(start.name || '')
   // "Also give it a DNS name": the server reserves the address and makes the
   // record in one step, and hands the address back if the record fails.
   const [dnsOn, setDnsOn] = useState(false)
@@ -126,6 +129,8 @@ function AllocatePanel() {
   // "Lock it to a device": a DHCP reservation, so only that MAC address gets it.
   const [deviceOn, setDeviceOn] = useState(false)
   const [mac, setMac] = useState('')
+  // More options starts folded, and opens by itself when a link fills one in.
+  const [moreOpen, setMoreOpen] = useState(false)
 
   const flow = useWriteFlow('/api/selfservice/allocate')
 
@@ -140,15 +145,14 @@ function AllocatePanel() {
   // to one space, so a list for any other space never fills it.
   const tried = useRef(false)
   const pending = useRef(null)
-  // #selfservice?space=…&subnet=…&network=…&reserve=1, from a network's menu:
-  // that space and network, locked to a device when it was Reserve an address.
-  // It wins over the remembered pick. A later hash without it (a plain
-  // #selfservice) takes back what it filled in, unless the person has changed
+  // #automate?job=ip&space=…&subnet=…&network=…&reserve=1, from a network's
+  // menu: that space and network, locked to a device when it was Reserve an
+  // address. It wins over the remembered pick. A later address without it (a
+  // plain #automate) takes back what it filled in, unless the person has changed
   // that since, and following the link again fills it in again.
-  const hash = useHashParams()
   const hp = useMemo(
-    () => ({ space: hash.space || '', subnet: hash.subnet || '', network: hash.network || '', reserve: hash.reserve || '' }),
-    [hash.space, hash.subnet, hash.network, hash.reserve],
+    () => ({ space: start.space || '', subnet: start.subnet || '', network: start.network || '', reserve: start.reserve || '' }),
+    [start.space, start.subnet, start.network, start.reserve],
   )
   const preKey = [hp.space, hp.subnet, hp.network, hp.reserve].join('|')
   const opened = !!(hp.space || hp.subnet || hp.network)
@@ -180,7 +184,7 @@ function AllocatePanel() {
     const sp = findSpace(spacesApi.data.spaces, pre.space)
     if (sp) { filled.current.space = sp.id; preSpace.current = sp.id; setSpace(sp.id) }
     else preStep.current = 'done'
-    if (hp.reserve === '1') { filled.current.device = true; setDeviceOn(true) }
+    if (hp.reserve === '1') { filled.current.device = true; setDeviceOn(true); setMoreOpen(true) }
   }, [preKey, pre.pending, pre.space, spacesApi.data, hp.reserve])
   useEffect(() => {
     // Only the list for the space this link set: one still showing for the
@@ -260,10 +264,9 @@ function AllocatePanel() {
   }
 
   return (
-    <FormColumns form={
-    <section aria-labelledby="ss-allocate-h">
-      <ColumnHeading id="ss-allocate-h">Get an address</ColumnHeading>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+    <FormColumns cols={ONE_COL} form={
+    <div>
+      <div className="flex flex-col gap-3 mb-3">
         <Field label="IP space" group>
           <FilterSelect
             label="IP space"
@@ -275,17 +278,6 @@ function AllocatePanel() {
           {/* Each load error sits under the box it is about (audit R2-D1). */}
           <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
-        </Field>
-        <Field label="Address block" group>
-          <FilterSelect
-            label="Address block"
-            value={block}
-            onChange={(v) => { setBlock(v); setSubnetId(''); flow.markStale() }}
-            options={blocks.map((b) => ({ value: b.id, label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? ` — ${b.name}` : ''}` : b.name || b.id }))}
-            placeholder={space ? 'Any address block' : 'Pick an IP space first'}
-            disabled={!space}
-          />
-          <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
         </Field>
         <Field label="Subnet" group>
           <FilterSelect
@@ -317,7 +309,33 @@ function AllocatePanel() {
         </Field>
       </div>
 
-      <div className="flex flex-col gap-2 mb-3 text-copy">
+      <details className="mb-3" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-copy text-link">More options</summary>
+      <div className="flex flex-col gap-3 mt-3 text-copy">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={deviceOn} disabled={!single} onChange={(e) => { setDeviceOn(e.target.checked); flow.markStale() }} />
+          Lock to one device (MAC address)
+          {!single && <span className="text-note text-muted">(one address at a time)</span>}
+        </label>
+        {device && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
+            <div className="flex flex-col gap-1">
+            <Field label="Device MAC address">
+              <input {...MACHINE_TEXT}
+                className={inputCls}
+                value={mac}
+                onChange={(e) => { setMac(e.target.value); flow.markStale() }}
+                placeholder="e.g. aa:bb:cc:dd:ee:ff"
+                aria-invalid={macBad}
+                aria-describedby={macBad ? 'ss-mac-error' : undefined}
+              />
+            </Field>
+            {/* A bad MAC says why under the box, in red, linked to it (DESIGN.md Fields). */}
+            {macBad && <FieldError id="ss-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError>}
+            </div>
+            {!macBad && <p className="text-note text-muted self-end">Preview checks this device has no reservation yet.</p>}
+          </div>
+        )}
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={dnsOn} disabled={!single} onChange={(e) => { setDnsOn(e.target.checked); flow.markStale() }} />
           Also give it a DNS name
@@ -344,37 +362,24 @@ function AllocatePanel() {
             <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
           </div>
         )}
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={deviceOn} disabled={!single} onChange={(e) => { setDeviceOn(e.target.checked); flow.markStale() }} />
-          Lock it to one device
-          {!single && <span className="text-note text-muted">(one address at a time)</span>}
-        </label>
-        {device && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
-            <div className="flex flex-col gap-1">
-            <Field label="Device MAC address">
-              <input {...MACHINE_TEXT}
-                className={inputCls}
-                value={mac}
-                onChange={(e) => { setMac(e.target.value); flow.markStale() }}
-                placeholder="e.g. aa:bb:cc:dd:ee:ff"
-                aria-invalid={macBad}
-                aria-describedby={macBad ? 'ss-mac-error' : undefined}
-              />
-            </Field>
-            {/* A bad MAC says why under the box, in red, linked to it (DESIGN.md Fields). */}
-            {macBad && <FieldError id="ss-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError>}
-            </div>
-            {!macBad && <p className="text-note text-muted self-end">Preview checks this device has no reservation yet.</p>}
-          </div>
-        )}
+        <Field label="Address block" group>
+          <FilterSelect
+            label="Address block"
+            value={block}
+            onChange={(v) => { setBlock(v); setSubnetId(''); flow.markStale() }}
+            options={blocks.map((b) => ({ value: b.id, label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? ` — ${b.name}` : ''}` : b.name || b.id }))}
+            placeholder={space ? 'Any address block' : 'Pick an IP space first'}
+            disabled={!space}
+          />
+          <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
+        </Field>
       </div>
+      </details>
 
       <PreviewApply {...applyProps} part="start" />
-    </section>
+    </div>
     } result={
-    <section aria-labelledby="ss-allocate-result-h" data-result-of="allocate">
-      <ColumnHeading id="ss-allocate-result-h">Preview</ColumnHeading>
+    <section aria-label="Preview" data-result-of="allocate">
       <PreviewApply {...applyProps} part="outcome">
         {flow.preview ? (
           <>
@@ -387,6 +392,10 @@ function AllocatePanel() {
           </>
         ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press Allocate, which appears after Preview.</FormHint>}
       </PreviewApply>
+      {/* The recipes take one address and nothing else, so they are offered only for that. */}
+      {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
+        <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
+      )}
     </section>
     } />
   )
@@ -394,18 +403,36 @@ function AllocatePanel() {
 
 // ---------- dns ----------
 
-function DnsPanel() {
+export function DnsPanel({ start = {} }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState('')
-  const [name, setName] = useState('')
-  const [type, setType] = useState('A')
-  const [value, setValue] = useState('')
+  const [name, setName] = useState(start.name_in_zone || '')
+  const [type, setType] = useState(start.type || 'A')
+  const [value, setValue] = useState(start.value || '')
   const [ttl, setTtl] = useState('')
   const [ptr, setPtr] = useState(false)
 
   const flow = useWriteFlow('/api/dns/records')
 
-  const zones = zonesApi.data?.zones ?? []
+  const zones = useMemo(() => zonesApi.data?.zones ?? [], [zonesApi.data])
+  // A zone from a zone's menu (#automate?job=dns&zone=…&zone_id=…) or from Plan
+  // it is picked once the zones have loaded. The id tells two views' same-named
+  // zones apart. A later plain #automate (start.clear) takes it back out, unless
+  // another was picked since.
+  const filledZone = useRef('')
+  const wantZone = (start.zone_name || '').replace(/\.$/, '').toLowerCase()
+  useEffect(() => {
+    if ((!wantZone && !start.zone_id) || zoneId) return
+    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || zones.find((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+    if (z) { filledZone.current = z.id; setZoneId(z.id) }
+  }, [zones, wantZone, zoneId, start.zone_id])
+  useEffect(() => {
+    if (!start.clear || !filledZone.current) return
+    if (filledZone.current === zoneId) { setZoneId(''); flow.markStale() }
+    filledZone.current = ''
+    // Only a plain #automate matters here; the fields are read as they are now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start.clear])
   // A reverse record exists only for an address, so the box is offered for A and AAAA.
   const canPtr = type === 'A' || type === 'AAAA'
 
@@ -439,10 +466,9 @@ function DnsPanel() {
   }
 
   return (
-    <FormColumns form={
-    <section aria-labelledby="ss-record-h">
-      <ColumnHeading id="ss-record-h">Create a DNS record</ColumnHeading>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+    <FormColumns cols={ONE_COL} form={
+    <div>
+      <div className="flex flex-col gap-3 mb-3">
         <Field label={type === 'PTR' ? 'Zone (reverse zones)' : 'Zone'} group>
           <FilterSelect
             label="Zone"
@@ -472,9 +498,9 @@ function DnsPanel() {
           <input {...MACHINE_TEXT} className={inputCls} value={value} onChange={(e) => { setValue(e.target.value); flow.markStale() }} placeholder="e.g. 192.0.2.10" />
         </Field>
       </div>
-      <details className="mb-3 text-note text-muted" open={ttl !== ''}>
-        <summary className="cursor-pointer">More options</summary>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+      <details className="mb-3" open={ttl !== ''}>
+        <summary className="cursor-pointer text-copy text-link">More options</summary>
+        <div className="flex flex-col gap-3 mt-3">
           <Field label="TTL (optional)">
             <input {...MACHINE_TEXT} className={inputCls} type="number" min="0" value={ttl} onChange={(e) => { setTtl(e.target.value); flow.markStale() }} />
           </Field>
@@ -491,15 +517,18 @@ function DnsPanel() {
 
       <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
       {!zonesApi.loading && !zonesApi.error && zones.length === 0 && <Empty>no DNS zones</Empty>}
-    </section>
+    </div>
     } result={
-    <section aria-labelledby="ss-record-result-h" data-result-of="record">
-      <ColumnHeading id="ss-record-result-h">Preview</ColumnHeading>
+    <section aria-label="Preview" data-result-of="record">
       <PreviewApply {...applyProps} part="outcome">
         {flow.preview
           ? <><PreviewBox data={flow.preview} note="preview — the record has not been created yet" summary={sentence} />{!flow.stale && <CheckedAgainst res={flow.previewReply} />}</>
           : !flow.message && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Fill in the record and press Preview. Infoblox checks it first, and nothing is created until you press Create.</FormHint>}
       </PreviewApply>
+      {/* The recipes set no TTL and make no reverse record, so they are offered only without them. */}
+      {flow.status === 'previewed' && !flow.stale && ttl === '' && !(canPtr && ptr) && (
+        <div className="mt-3"><Suspense><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></Suspense></div>
+      )}
     </section>
     } />
   )
@@ -586,7 +615,7 @@ function useSearchTerm() {
   return { text, setText, term }
 }
 
-function ManageRecordsPanel() {
+export function ManageRecordsPanel() {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState('')
   const [reverse, setReverse] = useState(false)
@@ -809,9 +838,8 @@ function ManageRecordsPanel() {
   const note = truncNote(paged.extra.data ?? recordsApi.data, records)
 
   return (
-    <FormColumns form={
-    <section aria-labelledby="ss-records-h">
-      <ColumnHeading id="ss-records-h">Change or delete DNS records</ColumnHeading>
+    <FormColumns cols={ONE_COL} form={
+    <div>
       <div className="mb-3">
         <fieldset className="flex gap-4 mb-2 text-copy">
           <legend className="sr-only">Which zones to list</legend>
@@ -846,10 +874,9 @@ function ManageRecordsPanel() {
             onChange={(e) => search.setText(e.target.value)}
           />
       )}
-    </section>
+    </div>
     } result={
-    <section aria-labelledby="ss-records-result-h" data-result-of="records">
-      <ColumnHeading id="ss-records-result-h">Records</ColumnHeading>
+    <section aria-label="Records" data-result-of="records">
       {!zoneId && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Pick a zone to list its records. Each one can be changed or deleted here.</FormHint>}
       {zoneId && (
         <>
@@ -942,7 +969,7 @@ function ManageRecordsPanel() {
 
 // ---------- manage addresses ----------
 
-function ManageAddressesPanel() {
+export function ManageAddressesPanel() {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const [space, setSpace] = useState('')
   const subnetsApi = useApi(space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
@@ -1023,10 +1050,9 @@ function ManageAddressesPanel() {
   const note = truncNote(paged.extra.data ?? addressesApi.data, addresses)
 
   return (
-    <FormColumns form={
-    <section aria-labelledby="ss-addresses-h">
-      <ColumnHeading id="ss-addresses-h">Give back an address</ColumnHeading>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+    <FormColumns cols={ONE_COL} form={
+    <div>
+      <div className="flex flex-col gap-3 mb-3">
         <Field label="IP space" group>
           <FilterSelect
             label="IP space"
@@ -1061,10 +1087,9 @@ function ManageAddressesPanel() {
             onChange={(e) => search.setText(e.target.value)}
           />
       )}
-    </section>
+    </div>
     } result={
-    <section aria-labelledby="ss-addresses-result-h" data-result-of="addresses">
-      <ColumnHeading id="ss-addresses-result-h">Addresses</ColumnHeading>
+    <section aria-label="Addresses" data-result-of="addresses">
       {!subnetId && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and a subnet to list the addresses in use. Release one to give it back.</FormHint>}
       {subnetId && (
         <>
@@ -1109,56 +1134,5 @@ function ManageAddressesPanel() {
       )}
     </section>
     } />
-  )
-}
-
-// ---------- main ----------
-
-// The four jobs this page does, one at a time (owner, 2026-11-11). Each keeps
-// what was typed while another is open: all four stay mounted and the others
-// are hidden. #selfservice?task=record opens on one directly.
-const TASKS = [
-  { id: 'address', label: 'Get an address', el: AllocatePanel },
-  { id: 'record', label: 'Create a DNS record', el: DnsPanel },
-  { id: 'records', label: 'Change or delete records', el: ManageRecordsPanel },
-  { id: 'addresses', label: 'Give back an address', el: ManageAddressesPanel },
-]
-
-export default function SelfService() {
-  const ro = useReadOnly()
-  const hp = useHashParams()
-  const task = TASKS.some((t) => t.id === hp.task) ? hp.task : 'address'
-  return (
-    <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Get an address</PageTitle>
-      <TabIntro>Take the next free address from a subnet, or add a record to a DNS zone.</TabIntro>
-      <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Apply is off." />
-      <div role="group" aria-label="Task" className="flex flex-wrap gap-1.5 mb-5">
-        {TASKS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={task === t.id}
-            onClick={() => setHashParams('selfservice', { ...hp, task: t.id === 'address' ? undefined : t.id })}
-            className="px-2.5 py-1.5 rounded-control border text-copy"
-            style={task === t.id
-              ? { borderColor: COLORS.accent, background: 'var(--color-line-2)', color: 'var(--color-txt)' }
-              : { borderColor: 'var(--color-border)', background: 'var(--color-field)', color: 'var(--color-field-txt)' }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {TASKS.map(({ id, el: Task }) => (
-        <div key={id} data-task={id} hidden={task !== id}>
-          <Task />
-        </div>
-      ))}
-      <section className="mt-8" aria-labelledby="selfservice-made-h">
-        <ColumnHeading id="selfservice-made-h">Made here</ColumnHeading>
-        <p className="text-note text-muted mb-2">Addresses, reservations and DNS names made on this page, newest first. Each delete asks first.</p>
-        <MadeList sources={['address', 'dns']} ro={ro.readOnly} empty="Nothing made here yet." />
-      </section>
-    </div>
   )
 }

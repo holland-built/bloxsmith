@@ -43,6 +43,7 @@ type Demo struct {
 	API     API
 	Key     string
 	BaseURL string
+	Account string // where Key writes, recorded on each run
 	Cfg     Config
 	Now     func() time.Time
 	Sleep   func(time.Duration)
@@ -183,7 +184,7 @@ func (d *Demo) Build(ctx context.Context, emit func(Event)) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &Run{Change: ch, Created: d.Now().UTC(), Engine: "terraform", Status: "building",
+	r := &Run{Change: ch, Created: d.Now().UTC(), Engine: "terraform", Status: "building", Tenant: d.Account,
 		PVEName: d.Cfg.PVEName, PVEIP: d.Cfg.PVEIP, PVE: d.Cfg.PVE, Bridge: d.Cfg.Bridge,
 		Subnet: d.Cfg.Subnet, Gateway: d.Cfg.Gateway}
 	if err := d.Store.Save(r); err != nil {

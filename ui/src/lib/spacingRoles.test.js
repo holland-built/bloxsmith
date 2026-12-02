@@ -357,14 +357,14 @@ test('--sp-ledger-inset is declared, and every ledger cell uses it', () => {
 
   const dossier = stripJs(fs.readFileSync(path.join(REPO, 'ui/src/components/DossierPage.jsx'), 'utf8'))
   const used = (dossier.match(/px-\[var\(--sp-ledger-inset\)\]/g) || []).length
-  // SEVEN, counted: the field cell (CELL), the two ledger head cells, the
-  // threat-intel panel embedded below the last row, the plain answer above
+  // EIGHT, counted: the field cell (CELL), the two ledger head cells, the
+  // threat matches and the threat-intel panel embedded below the last row, the plain answer above
   // the ribbon, the "Where this came from" heading, and the Copy row under the
-  // query bar. All seven share one left edge, and that alignment is the whole
+  // query bar. All eight share one left edge, and that alignment is the whole
   // point of the ledger.
   assert.equal(
-    used, 7,
-    `expected 7 uses of --sp-ledger-inset in DossierPage.jsx, found ${used} — a ledger cell has drifted off the shared inset, which is how the four hand-written 11px values got out of step in the first place`
+    used, 8,
+    `expected 8 uses of --sp-ledger-inset in DossierPage.jsx, found ${used} — a ledger cell has drifted off the shared inset, which is how the four hand-written 11px values got out of step in the first place`
   )
   assert.equal(
     (dossier.match(/px-\[11px\]/g) || []).length, 0,

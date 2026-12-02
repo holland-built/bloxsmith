@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func askCut(t *testing.T, responses ...string) (map[string]any, []map[string]any
 	t.Helper()
 	srv, seen := chatScript(t, responses...)
 	svc := New(fakeCreds{base: srv.URL}, fakeToolRunner{}, newFakeBudget(func() string { return "2026-12-01" }))
-	return svc.HandleQuery("q", ""), *seen
+	return svc.HandleQuery(context.Background(), "q", ""), *seen
 }
 
 func TestCutTextRetriesOnceWithMoreRoom(t *testing.T) {

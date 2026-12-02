@@ -291,7 +291,7 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 		label := fmt.Sprintf("%s/%d", pyStr(subnet["address"]), scidr)
 		out["error"] = fmt.Sprintf("Infoblox picked %s, but %s, so it was removed. Preview again", label, reason)
 		if dpath, derr := ObjectPath("ipam/subnet", sid); derr != nil {
-			out["id"], out["error"] = sid, fmt.Sprintf("Infoblox picked %s, but %s. Remove it in the Editor", label, reason)
+			out["id"], out["error"] = sid, fmt.Sprintf("Infoblox picked %s, but %s. Remove it under Edit anything else on Automate", label, reason)
 		} else if _, dst, _ := c.Rest.Write("DELETE", dpath, nil, nil); dst != 200 && dst != 204 && dst != 404 {
 			out["id"], out["error"] = sid, fmt.Sprintf("Infoblox picked %s, but %s, and %s", label, reason, cleanupLeft(dst))
 		}
@@ -421,7 +421,7 @@ func (c *Client) replaceSharedSubnet(space string, block, made netip.Prefix, sid
 		}
 		// The shared pick may be gone or may not, so nothing is built on it.
 		return M{CreatedUnreadableKey: true, "pick_unknown": true, "id": sid, "address": made.String(), "error": fmt.Sprintf("Infoblox picked %s, which another IP space also uses, "+
-			"but it may or may not have been removed (%s). The clean %s was not made. Check it in the Editor",
+			"but it may or may not have been removed (%s). The clean %s was not made. Check it under Edit anything else on Automate",
 			made, statusPhrase(dst), clean)}, unclearStatus(dst), true
 	}
 	label := clean.String()
@@ -432,7 +432,7 @@ func (c *Client) replaceSharedSubnet(space string, block, made netip.Prefix, sid
 	}
 	if st != 200 && st != 201 && rest.UnclearFailure(st) {
 		return M{"ok": false, "error": fmt.Sprintf("Infoblox picked %s, which another IP space also uses, so it was removed; "+
-			"%s may have been created, but Infoblox's answer was lost (%s). Check for it in the Editor before trying again",
+			"%s may have been created, but Infoblox's answer was lost (%s). Check for it under Edit anything else on Automate before trying again",
 			made, label, statusPhrase(st)), "detail": resp}, unclearStatus(st), true
 	}
 	if st != 200 && st != 201 {
@@ -449,7 +449,7 @@ func (c *Client) replaceSharedSubnet(space string, block, made netip.Prefix, sid
 	if reason != "" {
 		out["error"] = fmt.Sprintf("%s was made in place of %s, but %s, so it was removed. Preview again", label, made, reason)
 		if dp, e := ObjectPath("ipam/subnet", nid); e != nil {
-			out["id"], out["error"] = nid, fmt.Sprintf("%s was made in place of %s, but %s. Remove it in the Editor", label, made, reason)
+			out["id"], out["error"] = nid, fmt.Sprintf("%s was made in place of %s, but %s. Remove it under Edit anything else on Automate", label, made, reason)
 		} else if _, dst, _ := c.Rest.Write("DELETE", dp, nil, nil); dst != 200 && dst != 204 && dst != 404 {
 			out["id"], out["error"] = nid, fmt.Sprintf("%s was made in place of %s, but %s, and %s", label, made, reason, cleanupLeft(dst))
 		}

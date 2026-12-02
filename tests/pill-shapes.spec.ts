@@ -41,7 +41,7 @@ for (const width of [1440, 390]) {
 test('Automate: the jobs are a plain list, with straight lines between them', async ({ page }) => {
   await installFixtures(page, 'automate');
   await page.goto('/#automate');
-  const jobs = page.getByRole('navigation', { name: 'Jobs to automate' }).getByRole('button');
+  const jobs = page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link');
   await expect(jobs.first()).toBeVisible({ timeout: 20_000 });
   for (const r of await jobs.evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopLeftRadius))) expect(r).toBe('0px');
 });

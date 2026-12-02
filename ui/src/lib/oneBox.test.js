@@ -11,8 +11,8 @@ test('an IP, a CIDR and a host name are looked up', () => {
 })
 
 test('asking for an address opens the address form', () => {
-  assert.equal(oneBoxTarget('Give me an address in default-Cummings').hash, 'selfservice')
-  assert.equal(oneBoxTarget('I need 2 addresses').hash, 'selfservice')
+  assert.equal(oneBoxTarget('Give me an address in default-Cummings').hash, 'automate?job=ip')
+  assert.equal(oneBoxTarget('I need 2 addresses').hash, 'automate?job=ip')
 })
 
 test('asking for a chart opens the chart builder', () => {
@@ -55,4 +55,10 @@ test('a question that mentions a network, or only looks like one, still goes to 
 test('nothing typed goes nowhere', () => {
   assert.equal(oneBoxTarget('   '), null)
   assert.equal(questionFromHash('#ai'), '')
+})
+
+// A single word that reads like a device name is looked up, never asked.
+test('one host-like word is looked up, and a plain word is still a question', () => {
+  for (const q of ['printer-02', 'sw1', 'core_rtr-3']) assert.equal(oneBoxTarget(q).hash, `dossier?q=${q}`, q)
+  for (const q of ['dhcp', 'why?', '2026', 'printer 02', '-x1']) assert.equal(oneBoxTarget(q).hash.startsWith('ai?'), true, q)
 })

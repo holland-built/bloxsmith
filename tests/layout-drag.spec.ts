@@ -707,12 +707,18 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   incidents: 5,
   audit: 3,
   changes: 2,
-  provision: 2,
+  // Provision's Subnet form, under More options on Make a new network since
+  // 2026-12-01: its two panels, plus Automate's made list below the job.
+  'automate?job=network&more=1': 3,
   // selfservice, editor and drift left this table on 2026-11-11, when those
   // pages became two-column forms with no panels. The one-panel shape they
   // used to prove is now made below by hiding one of #changes' two panels.
-  ai: 2,
+  // ai left this table on 2026-12-01: one chat, with nothing to arrange.
+  // tests/ask-desk.spec.ts checks that it grows no layout buttons.
 };
+
+// Panels that are not in the page's arrangeable grid: Automate's made list.
+const UNMANAGED: Record<string, number> = { 'automate?job=network&more=1': 1 };
 
 test('every tab grows exactly the layout chrome its panels entitle it to', async ({ page }) => {
   test.setTimeout(300_000);
@@ -768,7 +774,8 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
     // #drift did before this change. The hotspot and the hide count stay at
     // `panels` for every tab, because resizing and hiding do real work on a
     // one-panel grid and must keep doing it.
-    const expectedHandles = panels >= 2 ? panels : 0;
+    const managed = panels - (UNMANAGED[tabId] ?? 0);
+    const expectedHandles = managed >= 2 ? managed : 0;
     // THE STRIP RIDES THE SAME RULE AS THE HANDLE, and it is the same rule for
     // the same reason: `reorderable`. A tab showing one panel has nothing to
     // rearrange, and nothing is hidden anywhere in this run, so #editor and
@@ -776,13 +783,13 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
     // one, whether or not anything has ever been hidden on it. Before
     // 2026-08-09 this was `strips: 0` everywhere, because the strip only
     // existed after a panel had already been taken off the page.
-    const expectedStrips = panels >= 2 ? 1 : 0;
+    const expectedStrips = managed >= 2 ? 1 : 0;
 
     expect(seen[tabId], `#${tabId}`).toEqual({
       panels,
       handles: expectedHandles,
-      hotspots: panels,
-      hides: panels,
+      hotspots: managed,
+      hides: managed,
       live: 1,
       toasts: 1,
       grids: 1,
