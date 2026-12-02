@@ -167,6 +167,13 @@ func (d *Deps) registerCSPRoutes(mux router) {
 	mux.HandleFunc("GET /api/visibility-counts", func(w http.ResponseWriter, r *http.Request) {
 		defer d.recover500(w, r, "/api/visibility-counts")
 		f := d.dash(r).VisibilityCounts(r.Context())
+		if r.URL.Query().Get("format") == "csv" {
+			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="visibility-`+f.ReportDate+`.csv"`)
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(f.CSV())
+			return
+		}
 		body, err := json.MarshalIndent(f, "", "  ")
 		if err != nil {
 			d.json(w, r, 500, map[string]any{"error": "couldn't build the file"})

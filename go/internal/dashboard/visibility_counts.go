@@ -17,9 +17,11 @@ package dashboard
 
 import (
 	"context"
+	"encoding/csv"
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -346,4 +348,26 @@ func (s *Service) visibilityCountsTool(ctx context.Context) string {
 // visCountsRead is how many counts in f have a number, for tests and logs.
 func visCountsRead(f VisFile) int {
 	return len(slices.DeleteFunc(slices.Clone(f.Counts), func(c VisCount) bool { return c.Count == nil }))
+}
+
+// CSV is the same counts as a spreadsheet the Glean agent's reader takes
+// (build-report inputs.py read_table): a Finding and a Count column, the
+// exact finding names, and no blank rows, because a blank row ends its table.
+// A count that couldn't be read stays blank, never 0.
+func (f VisFile) CSV() []byte {
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	_ = w.Write([]string{"Finding", "Count", "Where to look", "Note"})
+	for _, c := range f.Counts {
+		if c.N < 1 || c.N > len(visFindings) {
+			continue
+		}
+		count := ""
+		if c.Count != nil {
+			count = strconv.Itoa(*c.Count)
+		}
+		_ = w.Write([]string{visFindings[c.N-1].Name, count, c.Ref, c.Note})
+	}
+	w.Flush()
+	return []byte(b.String())
 }
