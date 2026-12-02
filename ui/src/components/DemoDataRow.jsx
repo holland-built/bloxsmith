@@ -117,7 +117,14 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
   // With no line of its own, the one fallback line counts. With every line
   // kept there is nothing to do, so no button is offered.
   const count = shown.length ? tickedCount(shown) : 1
-  const nothing = count === 0
+  // The preview's button: none when everything is kept, Make for a set up,
+  // and red for a removal.
+  function stepButton() {
+    if (count === 0) return <p role="status" className="text-copy text-txt">Nothing to change: everything here is kept.</p>
+    const confirm = () => send(step.kind, { dry: false, confirm: step.res.confirm })
+    const cls = step.kind === 'make' ? PRIMARY : `${BTN} bg-crit text-on-crit`
+    return <button type="button" className={cls} disabled={!canWrite} onClick={confirm}>{changesLabel(count)}</button>
+  }
   return (
     <div data-demo-data="" data-demo-state={state} className="border border-card-border rounded-control px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -141,11 +148,7 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
             lines={shown.length ? shown : [{ key: 'all', fixed: true, title: `${step.kind === 'make' ? 'Make' : 'Delete'} everything named ${name}` }]}
             back={{ label: 'Cancel', onClick: () => setStep(null) }}
             tech={[step.kind === 'make' ? `Make the demo data named ${name}, marked as made by Bloxsmith` : `Delete the demo data named ${name}, only what Bloxsmith made`]}
-            apply={nothing
-              ? <p role="status" className="text-copy text-txt">Nothing to change: everything here is kept.</p>
-              : step.kind === 'make'
-                ? <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: false, confirm: step.res.confirm })}>{changesLabel(count)}</button>
-                : <button type="button" className={`${BTN} bg-crit text-on-crit`} disabled={!canWrite} onClick={() => send('remove', { dry: false, confirm: step.res.confirm })}>{changesLabel(count)}</button>} />
+            apply={stepButton()} />
         </div>
       )}
     </div>
