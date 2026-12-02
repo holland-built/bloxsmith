@@ -1,5 +1,5 @@
 import ItemLink from '../components/ItemLink.jsx'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 // FetchError is the same shared component SelfService.jsx uses — /api/templates
 // answers 500 and /api/ipam/spaces answers 502 on an upstream failure, and both
 // collapse into the same empty list a tenant that owns nothing produces.
@@ -36,8 +36,20 @@ export default function Drift() {
   const templates = (Array.isArray(templatesApi.data) ? templatesApi.data : []).filter((t) => !t.type || t.type === 'site')
   const spaces = spacesApi.data?.spaces ?? []
 
+  // An answer belongs to the template and IP space it was asked for. Changing
+  // either clears it, and a reply still on its way for the old choice is dropped.
+  const askSeq = useRef(0)
+  const pick = (set) => (v) => {
+    askSeq.current++
+    set(v)
+    setResult(null)
+    setErr(null)
+    setChecking(false)
+  }
+
   function check() {
     if (checking || !template) return
+    const seq = ++askSeq.current
     setChecking(true)
     setResult(null)
     setErr(null)
@@ -49,11 +61,16 @@ export default function Drift() {
       .then(async (r) => {
         let body = null
         try { body = await r.json() } catch { body = null }
+        if (seq !== askSeq.current) return
         if (!r.ok || body?.error) { setErr(body?.error || failureText(r.status, 'compare to the template')); setChecking(false); return }
         setResult(body)
         setChecking(false)
       })
-      .catch((e) => { setErr(String(e?.message || e)); setChecking(false) })
+      .catch((e) => {
+        if (seq !== askSeq.current) return
+        setErr(String(e?.message || e))
+        setChecking(false)
+      })
   }
 
   const groups = useMemo(() => {
@@ -91,7 +108,7 @@ export default function Drift() {
             <FilterSelect
               label="Template"
               value={template}
-              onChange={setTemplate}
+              onChange={pick(setTemplate)}
               options={templates.map((t) => {
                 // Only the parts a template has: no "name — /" for one with neither.
                 const where = [t.region, t.environment].filter(Boolean).join('/')
@@ -109,7 +126,7 @@ export default function Drift() {
           <FilterSelect
             label="IP space (optional)"
             value={ipSpace}
-            onChange={setIpSpace}
+            onChange={pick(setIpSpace)}
             options={spaces.map((sp) => ({ value: sp.name, label: sp.name }))}
             placeholder="The template's own IP space"
           />

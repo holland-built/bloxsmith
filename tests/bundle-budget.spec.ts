@@ -72,7 +72,7 @@ import { test, expect } from './fixtures';
 // entry chunk 150,295 -> 150,905 B (the Card header code in ui.jsx that keeps
 // a panel's About and menu buttons on the title line, which every tab shares).
 // vendor-react did not move and no charts chunk is on the route.
-const BUDGET_BYTES = 405 * 1024; // 414,720 B
+const BUDGET_BYTES = 406 * 1024; // 415,744 B
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
@@ -81,6 +81,11 @@ const BUDGET_BYTES = 405 * 1024; // 414,720 B
 // failed, the header naming which lists did not load, and one shared look for
 // a failed panel. Base had 194 B of headroom. No charts chunk is on the route,
 // and the shared table code is its own chunk, not loaded by #provision.
+//
+// RAISED 405 -> 406 KB on 2026-12-01, with the chunk that grew identified: the
+// entry chunk 154,382 -> 154,652 B, for one search rule shared by the header and
+// Cmd+K, and a reason when a typed network is not valid. vendor-react did not
+// move and no charts chunk is on the route.
 test('#provision downloads less JavaScript than the committed budget', async ({ page }) => {
   const bytes = new Map<string, number>();
   const pending: Promise<unknown>[] = [];

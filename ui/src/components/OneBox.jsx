@@ -15,7 +15,7 @@ export default function OneBox() {
       aria-label="Search or ask"
       onSubmit={(e) => {
         e.preventDefault()
-        if (target) location.hash = target.hash
+        if (target?.hash) location.hash = target.hash
       }}
       className="w-full"
     >
@@ -33,9 +33,9 @@ export default function OneBox() {
         {target && (
           <span
             id={`${id}-hint`}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-note text-link pointer-events-none"
+            className={`absolute right-3 top-1/2 -translate-y-1/2 text-note pointer-events-none ${target.hash ? 'text-link' : 'text-crit'}`}
           >
-            Enter: {target.says}
+            {target.hash ? `Enter: ${target.says}` : target.says}
           </span>
         )}
       </div>

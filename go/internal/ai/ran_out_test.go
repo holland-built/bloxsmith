@@ -36,7 +36,7 @@ func TestRoundsUsedUpAsksForAnAnswerWithoutTools(t *testing.T) {
 
 	svc := New(fakeCreds{base: srv.URL}, countingTools{calls: map[string]int{}}, newFakeBudget(func() string { return "2026-10-26" }))
 	var trace []map[string]any
-	got := svc.runLoop("which subnets are nearly full?", "", &trace)
+	got, _ := svc.runLoop("which subnets are nearly full?", "", &trace)
 
 	if lastHadTools {
 		t.Fatal("the last call still offered tools; it must ask for an answer only")
@@ -64,7 +64,7 @@ func TestRoundsUsedUpWithNoAnswerSaysSoPlainly(t *testing.T) {
 
 	svc := New(fakeCreds{base: srv.URL}, countingTools{calls: map[string]int{}}, newFakeBudget(func() string { return "2026-10-26" }))
 	var trace []map[string]any
-	got := svc.runLoop("which subnets are nearly full?", "", &trace)
+	got, _ := svc.runLoop("which subnets are nearly full?", "", &trace)
 	if strings.Contains(got, "No response.") || !strings.Contains(got, "couldn't put an answer together") {
 		t.Fatalf("want the plain ran-out answer, got %s", got)
 	}

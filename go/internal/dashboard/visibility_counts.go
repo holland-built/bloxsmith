@@ -4,9 +4,9 @@ package dashboard
 // exact data.json shape the Glean "Visibility Assessment Tech Debt" agent
 // takes (build-report SKILL.md section 3, Portal variant in the
 // visibility-collect skill). Built here in Go from the typed readers, never
-// by the AI: the model only gets a short summary and the download link
-// (/api/visibility-counts), because an 18-row file is longer than its answer
-// budget and a copied number could drift.
+// by the AI: the model only gets a short summary, because an 18-row file is
+// longer than its answer budget and a copied number could drift. The Ask AI
+// page shows the download link (/api/visibility-counts) itself.
 //
 // The agent refuses to build the customer page when any of counts 1 to 17 is
 // blank, so every count this app can't read is null with a note that says
@@ -298,7 +298,7 @@ func assembleVisibility(in visInputs, date string) (f VisFile, whole bool) {
 }
 
 // VisibilityCounts runs the assessment inside visBudget. A whole result is
-// cached briefly, so the AI tool and the download link it hands out read the
+// cached briefly, so the AI tool and the page's download link read the
 // same numbers without asking Infoblox twice.
 func (s *Service) VisibilityCounts(ctx context.Context) VisFile {
 	key := cache.Key("visibility-counts", s.Rest.TenantTag(), nil, false)
@@ -318,8 +318,9 @@ func (s *Service) VisibilityCounts(ctx context.Context) VisFile {
 	return f
 }
 
-// visibilityCountsTool gives the model a short summary and the link, never
-// the whole file.
+// visibilityCountsTool gives the model a short summary, never the whole file
+// and never an address: links in an answer are stripped, so the page shows the
+// Download link when this tool's summary is in the trace (Ai.jsx).
 func (s *Service) visibilityCountsTool(ctx context.Context) string {
 	f := s.VisibilityCounts(ctx)
 	read := 0
@@ -336,9 +337,8 @@ func (s *Service) visibilityCountsTool(ctx context.Context) string {
 		summary += " Not read (the file says why and which Portal screen to check): " + strings.Join(missing, "; ") + "."
 	}
 	return jstr(map[string]any{
-		"summary":  summary,
-		"download": "/api/visibility-counts",
-		"how_to_use": "Give the user the download as a markdown link. They upload the file to the Glean Visibility " +
+		"summary": summary,
+		"how_to_use": "The page shows a Download link under your answer, so never write a link or an address. They upload the file to the Glean Visibility " +
 			"Assessment Tech Debt agent and enter the customer name and region there. Do not list the counts.",
 	})
 }

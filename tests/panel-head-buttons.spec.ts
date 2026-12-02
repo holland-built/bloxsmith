@@ -72,6 +72,26 @@ for (const hash of ['assets', 'network', 'infra'] as const) {
   });
 }
 
+// The grid can widen a panel after it has drawn, with no new render (GitHub's
+// wider Linux letters did it to this one). The controls then move up beside the
+// title, making that line taller, and the buttons must follow.
+test('#network: the buttons stay on the title line when the panel is widened later', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#network');
+  const card = page.locator('[data-panel-id="network-exhaustion"]');
+  await expect(card.locator('h2')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  for (const width of ['700px', '1300px', '700px', '1300px']) {
+    await card.evaluate((el, w) => { (el.querySelector('h2')!.parentElement as HTMLElement).style.width = w; }, width);
+    await expect.poll(() => card.evaluate((el) => {
+      const t = el.querySelector('h2')!.getBoundingClientRect();
+      const b = el.querySelector('[data-panel-menu-toggle]')!.getBoundingClientRect();
+      return Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
+    }), `header ${width} wide`).toBeLessThanOrEqual(2);
+  }
+});
+
 // On a touch phone the buttons are 44px, taller than a one-line title, and the
 // row under the title may use the width beside them. It must start below them.
 test('#assets on a touch phone: the search row never sits under the buttons', async ({ browser }) => {

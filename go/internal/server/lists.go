@@ -131,17 +131,23 @@ func (d *Deps) siteState() *sitelists.State {
 
 // neverAdd is the never-add list of the tenant in use.
 func (d *Deps) neverAdd() ([]string, error) {
+	tenant, _ := d.writeIdentity()
+	return d.neverAddOf(tenant)
+}
+
+func (d *Deps) neverAddOf(tenant string) ([]string, error) {
 	st := d.siteState()
 	if st == nil {
 		return nil, nil
 	}
-	tenant, _ := d.writeIdentity()
 	return st.NeverAdd(tenant)
 }
 
-// listsNeverAddGet is GET /api/lists/never-add.
+// listsNeverAddGet is GET /api/lists/never-add. tenant is the account the list
+// belongs to; a save sends it back (listsNeverAddSet).
 func (d *Deps) listsNeverAddGet(w http.ResponseWriter, r *http.Request) {
-	never, err := d.neverAdd()
+	tenant, _ := d.writeIdentity()
+	never, err := d.neverAddOf(tenant)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list"})
 		return
@@ -149,10 +155,12 @@ func (d *Deps) listsNeverAddGet(w http.ResponseWriter, r *http.Request) {
 	if never == nil {
 		never = []string{}
 	}
-	d.json(w, r, 200, map[string]any{"ok": true, "sites": never})
+	d.json(w, r, 200, map[string]any{"ok": true, "sites": never, "tenant": tenant})
 }
 
-// listsNeverAddSet is POST /api/lists/never-add {sites}: replaces the list.
+// listsNeverAddSet is POST /api/lists/never-add {sites, tenant}: replaces the
+// list. tenant must be the account in use, so a page still showing another
+// account's list, after a switch in another browser tab, cannot replace this one.
 // It is Bloxsmith's own file, so it is allowed on read-only tenants too.
 func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	if !d.roleGate(r, "operator") {
@@ -162,6 +170,18 @@ func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[st
 	st := d.siteState()
 	if st == nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "outcome": "not-sent", "error": "there is nowhere to keep the list, so nothing was changed"})
+		return
+	}
+	tenant, unknown := d.writeIdentity()
+	switch sent, _ := b["tenant"].(string); {
+	case unknown != "":
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "Bloxsmith cannot tell which account is in use, so nothing was changed. Reload this page and try again."})
+		return
+	case sent == "":
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "Bloxsmith cannot tell which account this list is for, so nothing was changed. Reload this page and try again."})
+		return
+	case sent != tenant:
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "You switched accounts, so nothing was changed. Reload this page to see this account's list."})
 		return
 	}
 	raw, ok := b["sites"].([]any)
@@ -189,7 +209,7 @@ func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[st
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "these are not domain names: " + strings.Join(bad, ", ")})
 		return
 	}
-	tenant, _ := d.writeIdentity()
+	// Written to the account checked above, even if it is switched meanwhile.
 	saved, err := st.SetNeverAdd(tenant, sites)
 	if err != nil {
 		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not save the never-add list"})

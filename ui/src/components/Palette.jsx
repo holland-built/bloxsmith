@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { classifyIndicator } from '../lib/indicator.js'
+import { oneBoxTarget } from '../lib/oneBox.js'
 import { FOCUS_RING } from './ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 /**
- * ⌘K command palette — tab jump, plus estate search. Fixed overlay, escapes all
- * card clipping.
+ * ⌘K command palette — tab jump, plus what the header's search-or-ask box would
+ * do. Fixed overlay, escapes all card clipping.
  *
- * The only thing that changed for estate search is the RESULT LIST. Opening,
- * closing, focus, ↑/↓ and Enter are untouched, and so is the tab filter: an
- * empty query still lists every tab, and a tab-name query still returns exactly
- * the tabs it used to. The indicator row is PREPENDED and only when
- * classifyIndicator() recognises the trimmed query as an IP or a hostname —
- * which is why typing "dns" or "overview" cannot produce one (see
- * lib/indicator.test.js, where every tab-shaped string is asserted to classify
- * as null).
+ * An empty query lists every tab. Anything typed lists the tabs whose name
+ * matches, then one row for where lib/oneBox.js sends it (look it up, a form,
+ * or the AI), so this and the header box always agree. A network that is not
+ * valid has no row; the list says why instead.
  */
 // The event the top bar's Search button sends to open this, the same as Cmd+K.
 export const OPEN_SEARCH = 'bloxsmith:open-search'
@@ -64,20 +60,21 @@ export default function Palette({ tabs, onPick }) {
     }
   }, [open])
 
+  const target = oneBoxTarget(q)
   const hits = useMemo(() => {
     const raw = q.trim()
     const s = raw.toLowerCase()
     const tabHits = tabs.filter((t) => !s || t.label.toLowerCase().includes(s) || t.id.includes(s))
-    const kind = classifyIndicator(raw)
-    if (!kind) return tabHits
+    const to = oneBoxTarget(raw)
+    if (!to?.hash) return tabHits
     return [
+      ...tabHits,
       {
         id: 'search-everything',
-        label: `Search everything for ${raw}`,
-        note: kind.label,
-        hash: `dossier?q=${encodeURIComponent(raw)}`,
+        label: to.hash.startsWith('dossier?') ? `Search everything for ${raw}` : raw,
+        note: to.says,
+        hash: to.hash,
       },
-      ...tabHits,
     ]
   }, [tabs, q])
 
@@ -93,7 +90,7 @@ export default function Palette({ tabs, onPick }) {
     pickedRef.current = true
     setOpen(false)
     // A tab still goes through onPick, so App.jsx keeps owning tab navigation.
-    // Only the indicator row carries its own hash, and only it bypasses onPick.
+    // Only the search-or-ask row carries its own hash, and only it bypasses onPick.
     if (t.hash) window.location.hash = t.hash
     else onPick(t.id)
   }
@@ -132,7 +129,7 @@ export default function Palette({ tabs, onPick }) {
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
-          {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">no match</div>}
+          {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{target?.says ?? 'no match'}</div>}
           {hits.map((t, i) => (
             <button
               key={t.id}

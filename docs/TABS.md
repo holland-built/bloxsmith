@@ -90,7 +90,7 @@ The box at the top takes two kinds of input:
 - **Something to look up**: an IP address, a subnet like `10.0.0.0/24`, or a host name. Press Enter to see what Infoblox knows about it. For an IP address, the **Traffic (Kentik)** row also shows what Kentik saw it send and receive in the last hour: its total in and out, then its busiest conversations. That needs a Kentik login saved under ⋯ Settings, Integrations; without one the row says so, and never claims there was no traffic.
 - **A question**: anything else. Enter opens the AI and asks it straight away. The **Ask why** links on Overview do the same.
 
-Asking for an address ("give me an address in Dublin") opens Get an address, and asking for a chart opens Build a chart. Before you press Enter, the box tells you where Enter will take you. Cmd+K (Ctrl+K on Windows) opens the same search from anywhere.
+Asking for an address ("give me an address in Dublin") opens Get an address, and asking for a chart opens Build a chart. Before you press Enter, the box tells you where Enter will take you. A network that can't exist, like `10.0.0.0/33`, is not searched or sent to the AI; the box says it is not a valid network. Write the size as `/24`, not as a mask like `255.255.255.0`. Cmd+K (Ctrl+K on Windows) opens the same search from anywhere, and on a phone the Search button does. There, matching page names come first.
 
 ## Overview
 
@@ -423,6 +423,8 @@ Other tabs can open Editor with the form filled in, using a link such as `#edito
 1. Pick a **template**. You can choose a different **IP space** from the one the template uses.
 2. Press **Compare**.
 
+Changing the template or the IP space clears the last result.
+
 The result is either `✓ Matches the template` or a count of differences, grouped by kind, worst first. Each difference is marked:
 
 - **missing**: the template has it and Infoblox doesn't.
@@ -440,7 +442,7 @@ Compare to template never fixes anything. To close a gap, provision the site aga
    - **A CSV file**: one site per row, in the first column. A header row is skipped.
    - **Paste them in**: one per line, or separated by commas.
    Anything that is not a site name is listed and left out.
-   **Sites never to add** holds sites to leave out whatever the source, kept for this tenant. Press **Save never-add list** after changing it; saving works on read-only tenants too. A site is also left out when it is under a never-add site, or would cover one: google.com is left out if www.google.com is on the list, because a list entry covers the names under it. The page says how many are left out, and so does the preview.
+   **Sites never to add** holds sites to leave out whatever the source, kept for this tenant. Press **Save never-add list** after changing it; saving works on read-only tenants too. The box stays off until the saved list has loaded, because Save replaces the whole list. If you switched accounts in another browser tab, Save is refused and asks you to reload the page. A site is also left out when it is under a never-add site, or would cover one: google.com is left out if www.google.com is on the list, because a list entry covers the names under it. The page says how many are left out, and so does the preview.
 2. Pick the list: **Make a new list** and name it, or **Add to a list I have**. Adding never removes what the list already holds.
 3. Pick the **policy**, what it does with the sites (**Block**, **Allow**, **Log only**, **Redirect**, **Block without logging** or **Redirect without logging**), and where the rule goes. Rules are checked from the top, so a rule higher up wins.
 4. **Preview** says what will change and shows the policy's rules in their new order, with the new one marked. It also warns when the list is used by other policies, because new sites take effect there too.
@@ -493,9 +495,9 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 
 ### Ask AI
 
-Ask questions about your own data in plain words, such as "which subnets are nearly full?" or "what changed in the last 24 hours?". It works like the chat boxes in Claude or ChatGPT: type in the box at the bottom, press Enter to send, and Shift+Enter for a new line. Suggested questions take one click. **New chat** clears the conversation. The AI sees your last three questions and answers, so a follow-up like "which of those is fullest?" works. The chat stays put when you visit another page and clears when you close the browser tab.
+Ask questions about your own data in plain words, such as "which subnets are nearly full?" or "what changed in the last 24 hours?". It works like the chat boxes in Claude or ChatGPT: type in the box at the bottom, press Enter to send, and Shift+Enter for a new line. Suggested questions take one click. **New chat** clears the conversation. The AI sees your last three questions and answers, so a follow-up like "which of those is fullest?" works. The chat stays put when you visit another page and clears when you close the browser tab. Each Infoblox account has its own chat: switch accounts and you see only that account's chat, and nothing from one account is sent while you ask in another.
 
-Each answer is one short sentence in the middle of the chat. Under it, a small line shows the numbers Bloxsmith counted itself, so you can check the answer against them; **How I got this** opens the lookups the AI made. Under **Ask next**, tap a question to ask it. It needs a key for an AI model that can use tools. See the AI query box section in the [README](../README.md). Without one, this panel shows an error and the rest of the dashboard still works.
+Asked what Bloxsmith made, or whether a site matches its template, it names the page that shows it: Made with Bloxsmith or Compare to template. Each answer is one short sentence in the middle of the chat. Under it, a small line shows the numbers Bloxsmith counted itself, so you can check the answer against them; **How I got this** opens the lookups the AI made. Ask for a Visibility Assessment and **Download the assessment file** appears under the answer. Under **Ask next**, tap a question to ask it. It needs a key for an AI model that can use tools. See the AI query box section in the [README](../README.md). Without one, an error box says to add it in **Settings** > **Integrations** > **AI provider**, and the rest of the dashboard still works. If the AI provider fails or takes too long, **Try again** asks the same question once more. It is not offered when the provider says your limit for the day is used up. An answer too long for the AI to finish ends by saying it was cut short.
 
 If the vault is locked, questions get "Vault locked — unlock to query."
 
@@ -557,6 +559,8 @@ The picks decide the chart type, and the sentence above the chart says what it s
 **Open these assets in Infoblox** appears under an asset chart. It opens the Asset Inventory in the Infoblox Portal in a new tab with the same filter filled in. Press **Apply** there. Click a bar, or open **Open one of the bars**, to see only that bar's assets. The Portal opens on whichever account your browser used last, so switch it to the same account as this app or the counts won't match. Bars for a blank value ("Not reported"), and splits the Portal can't filter on (Category, Region), have no link.
 
 **Add to a page** puts the chart on Overview, DNS, Security, Network or Infra under a name you choose. There it becomes a normal panel. Arrange panels moves or hides it, and **Remove from this page** in its About (ⓘ) takes it off. Only the picks are saved, so the chart is drawn again from your Infoblox account each time the page opens, using whichever account is active. Saved charts are stored on this computer with the panel layouts, and every account sees the same ones.
+
+**Chart other Infoblox data** lets you chart any data set Infoblox lists. Those charts can't be saved, so it isn't offered while you change a saved chart or replace a panel.
 
 **Show technical names** swaps the plain names for the technical data and field names, for anyone who wants to copy them. This browser remembers the setting.
 
