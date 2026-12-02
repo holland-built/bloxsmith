@@ -159,7 +159,11 @@ for (const { hash, source } of PAGES) {
     await page.route('**/api/desk/runs', (r) => r.fulfill(json(four(source))));
     await page.goto(`/#${hash}`);
     await page.locator('h1').first().waitFor();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    // As below: keep scrolling, because the form can grow after the first scroll.
+    await expect.poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      return page.locator('[data-made-recent] li').count();
+    }).toBe(3);
     await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible();
     const items = page.locator('[data-made-recent] li');
     await expect(items).toHaveCount(3);
@@ -185,8 +189,13 @@ for (const { hash, source } of PAGES) {
     await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: four(source).runs.slice(0, 5) })));
     await page.goto(`/#${hash}`);
     await page.locator('h1').first().waitFor();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
+    // The list loads when it scrolls into view, and a job's form can grow after
+    // the first scroll (Edit's DNS views arrive late), so keep scrolling.
+    const none = page.getByText('Nothing made on this page is still in this account.');
+    await expect.poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      return none.isVisible();
+    }).toBe(true);
     await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
     await expect(page.locator('[data-made-recent]')).toHaveCount(0);
   });

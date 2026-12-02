@@ -27,8 +27,11 @@ const RUN = {
 
 // The made list under the form is fetched once it scrolls into view.
 async function madeList(page: import('@playwright/test').Page) {
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  return page.locator('[data-panel-id="automate-recent"]');
+  // Scroll the list itself into view: a form that grows after a scroll to the
+  // bottom would push it out of view again, and then it never loads.
+  const list = page.locator('[data-panel-id="automate-recent"]');
+  await list.scrollIntoViewIfNeeded();
+  return list;
 }
 
 const BLOCKS = { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] };
