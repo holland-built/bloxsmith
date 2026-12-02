@@ -22,6 +22,8 @@ const QUESTIONS = [
   'Which sites are on known-bad lists?',
   'Any lookalike domains of my brand?',
   'Are any of my DNS zones set up wrong?',
+  'Which hosts are offline?',
+  'What changed in the last 24 hours?',
 ]
 const EXAMPLE_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-2 mt-3.5'
 
@@ -670,8 +672,8 @@ function ChatCard({ panelId }) {
           </p>
         )}
         {accepted(egress) ? null : notice}
-        {items.length === 0 ? (
-          <>
+        {/* The examples stay under the box once a chat starts (mockup C 1); the conversation follows below them. */}
+        <>
             <div role="group" aria-labelledby="ask-jobs">
               <p id="ask-jobs" className="mt-4 font-semibold text-txt text-copy">Do a job</p>
               <div className={EXAMPLE_GRID}>
@@ -694,8 +696,8 @@ function ChatCard({ panelId }) {
                 ))}
               </div>
             </div>
-          </>
-        ) : (
+        </>
+        {items.length > 0 && (
           <>
             <div className="flex justify-end mt-2">
               <button
@@ -707,7 +709,7 @@ function ChatCard({ panelId }) {
                 New chat
               </button>
             </div>
-            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 overflow-y-auto">
+            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 min-h-0 overflow-y-auto">
               <div className="flex flex-col gap-5 py-2">
                 {items.map((it, i) => <Message key={i} item={it} onRetry={busy ? null : submit} onAsk={busy ? null : submit} />)}
               </div>

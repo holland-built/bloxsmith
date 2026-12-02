@@ -18,6 +18,8 @@
     - button "Which sites are on known-bad lists?"
     - button "Any lookalike domains of my brand?"
     - button "Are any of my DNS zones set up wrong?"
+    - button "Which hosts are offline?"
+    - button /What changed in the last \d+ hours\?/
   - paragraph:
     - text: Questions send details from this account to Groq.
     - button "Details"

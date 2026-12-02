@@ -82,6 +82,7 @@ test('the two example groups render under the box: Do a job, then Ask about your
   await expect(questions.getByRole('button')).toHaveText([
     'Which subnets are over 80% full?', 'Which sites are on known-bad lists?',
     'Any lookalike domains of my brand?', 'Are any of my DNS zones set up wrong?',
+    'Which hosts are offline?', 'What changed in the last 24 hours?',
   ]);
   const y = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!.y;
   expect(await y(jobs)).toBeGreaterThan(await y(box));
@@ -114,6 +115,28 @@ test('clicking a job example shows its filled form in the chat, with Preview, an
   await expect(job.getByRole('button', { name: 'Preview' }).first()).toBeVisible();
   expect(calls.queries).toEqual([]);
   expect(calls.allocate).toEqual([]);
+});
+
+test('after a chat starts, both example groups stay under the box and the conversation follows below them; New chat still clears it', async ({ page }) => {
+  await world(page, { purpose: 'demo' });
+  await page.goto('/#ai');
+  await page.getByRole('button', { name: VOIP }).click();
+  const log = page.getByRole('log');
+  await expect(chatJob(page)).toBeVisible();
+  const jobs = page.getByRole('group', { name: 'Do a job' });
+  const questions = page.getByRole('group', { name: 'Ask about your network' });
+  await expect(jobs).toBeVisible();
+  await expect(questions.getByRole('button')).toHaveCount(6);
+  const y = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!.y;
+  expect(await y(questions)).toBeGreaterThan(await y(jobs));
+  expect(await y(log)).toBeGreaterThan(await y(questions));
+  // The conversation scrolls inside itself; the page does not grow past the window.
+  expect(await log.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+  await page.getByRole('button', { name: 'Add www pointing to 10.250.1.10' }).click();
+  await expect(log.locator('[data-chat-job]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await expect(log).toHaveCount(0);
+  await expect(jobs).toBeVisible();
 });
 
 test('Preview in the chat sends the same request and shows the same preview as on Automate', async ({ page }) => {
@@ -208,7 +231,7 @@ test('with no AI key the page says typed asks need one, and the job examples sti
   const calls = await world(page, { purpose: 'demo', noKey: true });
   await page.goto('/#ai');
   await expect(page.getByText('Typing your own ask, and the questions under Ask about your network, need an AI key. Add one in Settings, Integrations, AI provider. The Do a job examples work without one.')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Ask about your network' }).getByRole('button')).toHaveCount(4);
+  await expect(page.getByRole('group', { name: 'Ask about your network' }).getByRole('button')).toHaveCount(6);
   await page.getByRole('button', { name: WWW }).click();
   const job = chatJob(page);
   await expect(job.getByRole('heading', { name: 'Add a DNS name' })).toBeVisible();
@@ -222,7 +245,7 @@ test('the keyboard reaches every example, opens a job, and reaches its form and 
   const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.focus();
   const names: string[] = [];
-  for (let i = 0; i < 12 && names.length < 6; i++) {
+  for (let i = 0; i < 14 && names.length < 8; i++) {
     await page.keyboard.press('Tab');
     const t = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;
@@ -231,7 +254,8 @@ test('the keyboard reaches every example, opens a job, and reaches its form and 
     if (t) names.push(t);
   }
   expect(names).toEqual([VOIP, WWW, 'Which subnets are over 80% full?', 'Which sites are on known-bad lists?',
-    'Any lookalike domains of my brand?', 'Are any of my DNS zones set up wrong?']);
+    'Any lookalike domains of my brand?', 'Are any of my DNS zones set up wrong?',
+    'Which hosts are offline?', 'What changed in the last 24 hours?']);
   await page.getByRole('button', { name: VOIP }).focus();
   await page.keyboard.press('Enter');
   const job = chatJob(page);

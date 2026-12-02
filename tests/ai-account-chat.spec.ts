@@ -30,8 +30,6 @@ const ask = async (page: Page, q: string) => {
   await box.fill(q);
   await box.press('Enter');
 };
-// Only an empty chat offers the first ideas.
-const empty = (page: Page) => page.getByRole('button', { name: 'Which sites are on known-bad lists?' });
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
@@ -46,7 +44,7 @@ for (const [a, b, what] of [['t1/-', 't2/-', 'another connection'], ['t1/-', 't1
 
     acct.id = b;
     await page.reload();
-    await expect(empty(page)).toBeVisible();
+    await expect(page.getByRole('log')).toHaveCount(0);
     await ask(page, 'question in B');
     await expect(page.getByRole('log')).toContainText('answer 2');
     expect(JSON.stringify(bodies[1])).not.toContain('secret question in A');
@@ -124,7 +122,7 @@ test('coming back to the window after a switch empties the chat and the box', as
   await page.getByRole('textbox', { name: 'Ask a question or describe a job' }).fill('half typed about A');
   acct.id = 't2/-';
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(empty(page)).toBeVisible();
+  await expect(page.getByRole('log')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toHaveValue('');
 });
 
@@ -133,7 +131,7 @@ test('an answer that lands after the account changed is not kept', async ({ page
   await page.route('**/api/query', (r) => { acct.id = 't2/-'; return r.fulfill({ json: { answer: 'from who knows where' } }); });
   await page.goto('/#ai');
   await ask(page, 'asked in A');
-  await expect(empty(page)).toBeVisible();
+  await expect(page.getByRole('log')).toHaveCount(0);
   const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }));
   expect(stored).not.toContain('from who knows where');
 });
@@ -146,7 +144,7 @@ test('while the account is unknown the chat is empty and nothing is sent', async
   await expect(page.getByRole('log')).toContainText('answer 1');
   acct.id = null;
   await page.reload();
-  await expect(empty(page)).toBeVisible();
+  await expect(page.getByRole('log')).toHaveCount(0);
   await ask(page, 'asked blind');
   await expect(page.getByText("Couldn't tell which Infoblox account is in use, so this was not asked.")).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toHaveValue('asked blind');
@@ -166,7 +164,7 @@ test('a chat saved before chats had an account is dropped', async ({ page }) => 
     { role: 'user', text: 'old question' }, { role: 'assistant', text: 'old answer', question: 'old question' },
   ])));
   await page.goto('/#ai');
-  await expect(empty(page)).toBeVisible();
+  await expect(page.getByRole('log')).toHaveCount(0);
   await ask(page, 'new question');
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].context).toBe('');

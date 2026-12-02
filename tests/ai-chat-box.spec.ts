@@ -24,9 +24,9 @@ test('Enter sends, Shift+Enter adds a line, New chat starts over', async ({ page
   await expect(box).toHaveValue('');
 
   await page.getByRole('button', { name: 'New chat' }).click();
-  await expect(page.getByRole('button', { name: 'Which sites are on known-bad lists?' })).toBeVisible();
+  await expect(page.getByRole('log')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Which sites are on known-bad lists?' })).toBeVisible();
+  await expect(page.getByRole('log')).toHaveCount(0);
 });
 
 test('a suggestion is asked with one click', async ({ page }) => {
