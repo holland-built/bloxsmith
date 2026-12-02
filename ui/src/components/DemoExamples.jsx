@@ -16,8 +16,8 @@ export default function DemoExamples({ job, onPick }) {
   const { state } = demoState(demo.data)
   const list = examplesFor(job, demo.data)
   return (
-    <details data-demo-examples="" className="border border-card-border rounded-lg mt-2 mb-3">
-      <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-lg ${FOCUS_RING}`}>Show 3 examples, in your demo data</summary>
+    <details data-demo-examples="" className="border border-card-border rounded-control mt-2 mb-3">
+      <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-control ${FOCUS_RING}`}>Show 3 examples, in your demo data</summary>
       {state === 'ready' ? (
         <ul className="border-t border-card-border">
           {list.map((ex, i) => (

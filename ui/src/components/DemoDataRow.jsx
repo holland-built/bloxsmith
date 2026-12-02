@@ -11,13 +11,13 @@ import { useReadOnly } from '../lib/writeTarget.js'
 // previews what it would delete, then deletes exactly that. Choosing My real
 // network never removes it; only Remove does.
 
-export const BTN = 'px-[18px] py-2 rounded-lg text-copy font-medium disabled:opacity-50 disabled:cursor-not-allowed'
+export const BTN = 'px-4 py-2 rounded-control text-copy font-medium disabled:opacity-50 disabled:cursor-not-allowed'
 const PRIMARY = `${BTN} bg-accent text-on-accent`
 const SECOND = `${BTN} bg-line text-txt`
 const LINK = 'text-copy text-link underline underline-offset-2'
 
 export function Code({ children }) {
-  return <code className="font-mono text-[13px] text-txt bg-line px-1.5 py-0.5 rounded">{children}</code>
+  return <code className="font-mono text-copy text-txt bg-line px-1.5 py-0.5 rounded-mark">{children}</code>
 }
 
 // What a preview says it would make or delete, as lines.
@@ -94,7 +94,7 @@ export default function DemoDataRow({ removable = false }) {
 
   const shown = step && lines(step.res)
   return (
-    <div data-demo-data="" data-demo-state={state} className="border border-card-border rounded-lg px-3.5 py-3">
+    <div data-demo-data="" data-demo-state={state} className="border border-card-border rounded-control px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
           <strong className="text-copy font-semibold text-txt">{title}</strong>

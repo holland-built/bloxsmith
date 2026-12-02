@@ -5,6 +5,9 @@ import { setPurpose, usePurpose } from '../lib/purpose.js'
 // large choices side by side). The same question in Finish setting up and in
 // Settings; both change the one saved answer (lib/purpose.js).
 
+// The page title's size (kit.jsx PageTitle): this question stands in for one.
+const TITLE = { fontSize: 20, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-.01em' }
+
 const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 
 const CHOICES = [
@@ -19,17 +22,17 @@ export default function PurposeChoice({ idPrefix, removable = false, headingLeve
     <div className="flex flex-col gap-3" data-purpose-choice="">
       <fieldset className="min-w-0">
         <legend className="contents">
-          <H id={`${idPrefix}-title`} className="text-[20px] leading-tight font-semibold text-txt m-0">What is this Bloxsmith for?</H>
+          <H id={`${idPrefix}-title`} className="text-txt m-0" style={TITLE}>What is this Bloxsmith for?</H>
         </legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3.5 max-w-[760px]">
           {CHOICES.map(([id, title, says]) => {
             const on = purpose === id
             return (
               <label key={id}
-                className={`block cursor-pointer rounded-[10px] border bg-card p-4 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link ${on ? 'border-accent ring-1 ring-accent' : 'border-border'}`}>
+                className={`block cursor-pointer rounded-control border bg-card p-4 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link ${on ? 'border-accent ring-1 ring-accent' : 'border-border'}`}>
                 <input type="radio" name={`${idPrefix}-purpose`} value={id} checked={on} onChange={() => setPurpose(id)}
                   className="sr-only" aria-labelledby={`${idPrefix}-${id}-name`} aria-describedby={`${idPrefix}-${id}-says`} />
-                <strong id={`${idPrefix}-${id}-name`} className="block text-[16px] font-semibold text-txt mb-1">{title}</strong>
+                <strong id={`${idPrefix}-${id}-name`} className="block text-copy font-semibold text-txt mb-1">{title}</strong>
                 <span id={`${idPrefix}-${id}-says`} className="text-copy text-muted">{says}</span>
               </label>
             )
