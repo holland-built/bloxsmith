@@ -48,7 +48,7 @@ test.beforeEach(async ({ page }) => {
 async function fillNetwork(page: import('@playwright/test').Page) {
   await page.goto('/#automate?job=network');
   const job = shownJob(page);
-  await expect(job.locator('[data-space-suggestions]')).toBeVisible();
+  await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
@@ -201,7 +201,7 @@ test('make a new network: pick a block and say how many devices need an address'
   });
   await page.goto('/#automate');
   const job = await openJob(page, 'Make a new network');
-  await expect(job.locator('[data-space-suggestions]')).toBeVisible();
+  await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
   await expect(job.getByRole('option', { name: '10.9.0.0/16 (65,536 addresses), lab-block' })).toBeAttached();
@@ -240,7 +240,7 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   });
   await page.goto('/#automate');
   const job = await openJob(page, 'Make a new network');
-  await expect(job.locator('[data-space-suggestions]')).toBeVisible();
+  await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
   const devices = job.getByRole('spinbutton', { name: 'How many devices need an address?' });
@@ -319,7 +319,7 @@ test('set up a branch office: preview lists what the template will make', async 
   await page.goto('/#automate');
   await openJob(page, 'Set up a branch office');
   const job = page.locator('[data-automate-job]:not([hidden])');
-  await expect(job.locator('[data-space-suggestions]')).toBeVisible();
+  await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await expect(job.getByRole('combobox', { name: 'Site template' }).locator('option')).toHaveCount(2); // placeholder + the one site template
   await job.getByRole('combobox', { name: 'Site template' }).selectOption('amer/lab/site-amer-lab.yaml');
   await job.getByRole('textbox', { name: 'Site name' }).fill('Acme Boston');
@@ -345,7 +345,7 @@ test('get a demo ready: preview lists sample names and says when the server cann
   await page.goto('/#automate');
   await openJob(page, 'Get a demo ready');
   const job = page.locator('[data-automate-job]:not([hidden])');
-  await expect(job.locator('[data-space-suggestions]')).toBeVisible();
+  await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('textbox', { name: 'Customer or call name' }).fill('acme-bank');
   await job.getByRole('radio', { name: 'Europe' }).check();

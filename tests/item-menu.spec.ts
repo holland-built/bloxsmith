@@ -407,3 +407,59 @@ test('Editor: an IP space picked by hand stays when the subnet in the hash chang
   await page.waitForTimeout(500);
   await expect(box).toHaveValue('ipam/ip_space/baseline-1');
 });
+
+// Review finding: the Editor stays open while another job is shown, so a later
+// link could move a previewed DHCP range to another IP space, and Create would
+// write that space although only the first was previewed.
+test('Editor: a link that moves a previewed DHCP range to another IP space clears the preview', async ({ page }) => {
+  await rangeLookups(page);
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/edit/dhcp_range', (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    posts.push(body);
+    return r.fulfill(json({ ok: true, would_create: body }));
+  });
+  await page.goto('/#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fa');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/a');
+  await job.getByRole('textbox', { name: /Start address/ }).fill('10.9.0.100');
+  await job.getByRole('textbox', { name: /End address/ }).fill('10.9.0.200');
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await expect(job.getByRole('button', { name: 'Create' }).first()).toBeVisible();
+  await setHash(page, '#automate?job=ip');
+  await setHash(page, '#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fb');
+  await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/b');
+  await expect(job.getByRole('textbox', { name: /Start address/ })).toHaveValue('10.9.0.100');
+  // Only space a was previewed, so Create waits for a fresh preview.
+  await expect(job.getByRole('button', { name: 'Create' })).toHaveCount(0);
+  expect(posts.filter((p) => p.dry === false)).toEqual([]);
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await job.getByRole('button', { name: 'Create' }).first().click();
+  await expect.poll(() => posts.filter((p) => p.dry === false).map((p) => p.space)).toEqual(['ipam/ip_space/b']);
+  // This test previews and writes on purpose, against the fake route above.
+  writes = [];
+});
+
+// The same for Get an IP address, the other job that follows a link in place.
+test('Get an IP address: a link to another IP space after a preview hides Allocate until a fresh preview', async ({ page }) => {
+  await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [
+    { id: 'ipam/ip_space/a', name: 'Corp' }, { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space' }] })));
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    posts.push(body);
+    return r.fulfill(json({ ok: true, addresses: [{ address: '10.40.0.9' }] }));
+  });
+  await page.goto('/#selfservice?space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Fother');
+  const job = page.locator('[data-automate-job]:not([hidden])');
+  await expect(job.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/a');
+  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await expect(job.getByRole('button', { name: 'Allocate' }).first()).toBeVisible();
+  await setHash(page, '#automate?job=dns');
+  await setHash(page, '#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
+  await expect(job.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/baseline-1');
+  await expect(job.getByRole('button', { name: 'Allocate' })).toHaveCount(0);
+  expect(posts.filter((p) => p.dry === false)).toEqual([]);
+  // This test previews on purpose, against the fake route above.
+  writes = [];
+});

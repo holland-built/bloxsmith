@@ -426,6 +426,19 @@ export default function Editor({ start: params = {} }) {
     return body
   }
 
+  // What the last preview checked. When what would be written changes without
+  // a hand edit (a link filling the IP space in, say, while another job was
+  // shown), the preview is cleared, so Apply needs a fresh one. A hand edit
+  // already marks it stale.
+  const previewedKey = useRef('')
+  const writeKey = spec ? JSON.stringify([type, editId.trim(), buildBody()]) : ''
+  useEffect(() => {
+    if (status !== 'previewed' || stale || writeKey === previewedKey.current) return
+    setPreview(null)
+    setStatus('idle')
+    setResult(null)
+  }, [status, stale, writeKey])
+
   async function doFetch(url, method, body) {
     try {
       const res = await tokenFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -450,6 +463,7 @@ export default function Editor({ start: params = {} }) {
     setMissingKey(null)
     const body = buildBody()
     const sent = fields
+    if (dry) previewedKey.current = JSON.stringify([type, editId.trim(), body])
     body.dry = dry
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
