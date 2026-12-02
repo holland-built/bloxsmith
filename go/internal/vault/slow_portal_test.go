@@ -16,7 +16,14 @@ type slowPortal struct {
 	arrived chan struct{}
 	release chan struct{}
 	once    sync.Once
+	// work is the vault calls a test leaves waiting on the portal. Cleanup
+	// waits for them, so none still runs when the next test changes the
+	// package's KDF settings.
+	work sync.WaitGroup
 }
+
+// start runs fn in the background until the portal is released.
+func (p *slowPortal) start(fn func()) { p.work.Go(fn) }
 
 func newSlowPortal(t *testing.T) (*slowPortal, *httptest.Server) {
 	t.Helper()
@@ -29,7 +36,7 @@ func newSlowPortal(t *testing.T) (*slowPortal, *httptest.Server) {
 		}
 		_, _ = w.Write([]byte(`{"results":[]}`))
 	}))
-	t.Cleanup(func() { close(p.release); srv.Close() })
+	t.Cleanup(func() { close(p.release); p.work.Wait(); srv.Close() })
 	return p, srv
 }
 
@@ -89,7 +96,7 @@ func TestAddTenantDoesNotHoldTheVaultLockOnTheNetwork(t *testing.T) {
 	p, srv := newSlowPortal(t)
 	v := unlockedVault(t, srv.URL)
 
-	go v.AddTenant("", "Token k", nil)
+	p.start(func() { v.AddTenant("", "Token k", nil) })
 	p.waitForRequest(t)
 
 	if !finishesWithin(time.Second, func() { v.ActiveKey() }) {
@@ -117,7 +124,8 @@ func TestUpdateTenantDoesNotHoldTheVaultLockOnTheNetwork(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"results":[]}`))
 	}))
-	t.Cleanup(func() { close(slow); srv.Close() })
+	var work sync.WaitGroup
+	t.Cleanup(func() { close(slow); work.Wait(); srv.Close() })
 	v := unlockedVault(t, srv.URL)
 
 	res := v.AddTenant("one", "Token a", nil)
@@ -129,7 +137,7 @@ func TestUpdateTenantDoesNotHoldTheVaultLockOnTheNetwork(t *testing.T) {
 	slowOn = true
 	gate.Unlock()
 
-	go v.UpdateTenant(tid, "Token b", nil)
+	work.Go(func() { v.UpdateTenant(tid, "Token b", nil) })
 	select {
 	case <-arrived:
 	case <-time.After(5 * time.Second):
@@ -164,7 +172,7 @@ func TestUnlockDoesNotHoldTheSwitchLockWhileNamesRefresh(t *testing.T) {
 	}
 	v.Lock()
 
-	go v.UnlockR("correct horse battery")
+	p.start(func() { v.UnlockR("correct horse battery") })
 	p.waitForRequest(t)
 
 	if !finishesWithin(time.Second, func() { v.SetActive(tidB) }) {
