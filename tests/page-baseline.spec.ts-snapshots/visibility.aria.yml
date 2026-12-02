@@ -2,10 +2,9 @@
   - heading "Visibility Assessment" [level=1]
   - strong: Baseline Tenant
   - text: /· Report Jan 1, \d+ Updated \d+:\d+ PM/
-  - button "Refresh"
-  - link "Download for Glean (JSON)":
+  - link "Glean report file":
     - /url: /api/visibility-counts
-  - link "Download CSV":
+  - link "Counts (CSV)":
     - /url: /api/visibility-counts?format=csv
   - button /Security risk \d+ items found · 5 checks · 1 not read/ [pressed]
   - button /Exposure \d+ items found · 2 checks/

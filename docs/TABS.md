@@ -174,7 +174,7 @@ The findings of the Glean "Visibility Assessment Tech Debt" report, read live fr
 
 The assessment takes up to 25 seconds to read. **Refresh** reads it again and keeps the last result on screen until the new one arrives; if the refresh fails, the last result stays and the page says it was not updated.
 
-**Download for Glean (JSON)** saves the file to upload to the Glean agent. **Download CSV** saves the same counts as a spreadsheet with Finding, Count, Where to look and Note columns; an unread count is left blank.
+**Glean report file** saves the file to upload to the Glean agent; it carries the charts too. **Counts (CSV)** saves the same counts as a spreadsheet with Finding, Count, Where to look and Note columns; an unread count is left blank.
 
 ## Network
 
