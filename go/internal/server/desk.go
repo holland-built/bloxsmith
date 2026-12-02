@@ -357,11 +357,11 @@ func allocatedObjects(res map[string]any) ([]runs.Object, string) {
 // network and zone is checked for leftovers only after this run's own
 // contents are gone. A DNS view and an IP space (Set up demo data) go last,
 // once the zones and networks inside them are gone.
-var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp_range", "dns_zone", "subnet", "dns_view", "ip_space"}
+var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp_range", "dns_zone", "subnet", "address_block", "dns_view", "ip_space"}
 
 var removeKinds = map[string]string{"dns_record": "dns/record", "address": "ipam/address", "subnet": "ipam/subnet",
 	"host": "ipam/host", "dhcp_range": "ipam/range", "dns_zone": "dns/auth_zone",
-	"dns_view": "dns/view", "ip_space": "ipam/ip_space"}
+	"address_block": "ipam/address_block", "dns_view": "dns/view", "ip_space": "ipam/ip_space"}
 
 // accountRefusal says why something recorded on one account must not be removed
 // by this request, or "" when it was made on the account in use now. On any
@@ -656,6 +656,9 @@ func runCheck(cli *edit.Client, o runs.Object, ours map[string]bool) (why string
 		return zoneBlocker(cli, o.ID)
 	case "ip_space":
 		return containerBlocker(cli, "ipam/ip_space", o.ID, ours, "space", "IP space",
+			[]string{"ipam/subnet", "network(s)"}, []string{"ipam/address_block", "address block(s)"})
+	case "address_block":
+		return containerBlocker(cli, "ipam/address_block", o.ID, ours, "parent", "address block",
 			[]string{"ipam/subnet", "network(s)"}, []string{"ipam/address_block", "address block(s)"})
 	case "dns_view":
 		return containerBlocker(cli, "dns/view", o.ID, ours, "view", "DNS view",

@@ -39,9 +39,12 @@ const (
 	// separate address worlds, so every person can use the same range. It is
 	// outside the Demo server page's default 10.99.0.0/24, which may share
 	// the space.
-	demoNet      = "10.250.1.0"
-	demoCIDR     = 24
-	demoOwnerTag = "bloxsmith_demo_owner"
+	demoNet  = "10.250.1.0"
+	demoCIDR = 24
+	// demoBlock holds demoNet, so "Make a new network" has room for examples.
+	demoBlock     = "10.250.0.0"
+	demoBlockCIDR = 16
+	demoOwnerTag  = "bloxsmith_demo_owner"
 )
 
 // signedInEmail is the email of the person the request's key belongs to, from
@@ -71,7 +74,7 @@ func (d *Deps) signedInEmail(c *rest.Client) string {
 }
 
 // demoFound is what of one person's demo data exists now. nil means missing.
-type demoFound struct{ space, view, zone, subnet map[string]any }
+type demoFound struct{ space, block, view, zone, subnet map[string]any }
 
 func (f demoFound) parts() []struct {
 	kind string
@@ -80,7 +83,7 @@ func (f demoFound) parts() []struct {
 	return []struct {
 		kind string
 		obj  map[string]any
-	}{{"ip_space", f.space}, {"dns_view", f.view}, {"dns_zone", f.zone}, {"subnet", f.subnet}}
+	}{{"ip_space", f.space}, {"address_block", f.block}, {"dns_view", f.view}, {"dns_zone", f.zone}, {"subnet", f.subnet}}
 }
 
 // demoLookup reads the person's demo data by name. A read that fails is an
@@ -115,7 +118,11 @@ func demoLookup(c *rest.Client, p demo.Person) (demoFound, error) {
 		}
 	}
 	if f.space != nil {
-		filter := fmt.Sprintf(`space=="%s" and address=="%s" and cidr==%d`, q(anyStr(f.space["id"])), demoNet, demoCIDR)
+		filter := fmt.Sprintf(`space=="%s" and address=="%s" and cidr==%d`, q(anyStr(f.space["id"])), demoBlock, demoBlockCIDR)
+		if f.block, err = one("/api/ddi/v1/ipam/address_block", filter); err != nil {
+			return f, err
+		}
+		filter = fmt.Sprintf(`space=="%s" and address=="%s" and cidr==%d`, q(anyStr(f.space["id"])), demoNet, demoCIDR)
 		if f.subnet, err = one("/api/ddi/v1/ipam/subnet", filter); err != nil {
 			return f, err
 		}
@@ -142,7 +149,7 @@ func demoConflict(f demoFound, p demo.Person) string {
 	return ""
 }
 
-var kindWords = map[string]string{"ip_space": "IP space", "dns_view": "DNS view", "dns_zone": "DNS zone", "subnet": "network",
+var kindWords = map[string]string{"ip_space": "IP space", "dns_view": "DNS view", "dns_zone": "DNS zone", "subnet": "network", "address_block": "address block",
 	"dns_record": "DNS record", "address": "IP address", "dhcp_range": "DHCP range"}
 
 // demoRun is the person's current demo-data run on this account: the newest
@@ -180,9 +187,11 @@ func demoStatus(p demo.Person, f demoFound, run *runs.Run) map[string]any {
 		}
 		return map[string]any{"id": anyStr(m["id"]), field: anyStr(m[field])}
 	}
-	var subnet any
-	if f.subnet != nil {
-		subnet = map[string]any{"id": anyStr(f.subnet["id"]), "cidr": fmt.Sprintf("%v/%v", f.subnet["address"], numStr(f.subnet["cidr"]))}
+	cidrOf := func(m map[string]any) any {
+		if m == nil {
+			return nil
+		}
+		return map[string]any{"id": anyStr(m["id"]), "cidr": fmt.Sprintf("%v/%v", m["address"], numStr(m["cidr"]))}
 	}
 	var missing []string
 	for _, x := range f.parts() {
@@ -190,16 +199,16 @@ func demoStatus(p demo.Person, f demoFound, run *runs.Run) map[string]any {
 			missing = append(missing, kindWords[x.kind])
 		}
 	}
-	ready, partial := len(missing) == 0, len(missing) > 0 && len(missing) < 4
+	ready, partial := len(missing) == 0, len(missing) > 0 && len(missing) < len(f.parts())
 	reason := ""
 	switch {
 	case !ready && !partial:
-		reason = "Your demo data is not set up yet. Set it up to get your own IP space, DNS view, zone and example network."
+		reason = "Your demo data is not set up yet. Set it up to get your own IP space, DNS view, zone, address block and example network."
 	case partial:
 		reason = "Setup stopped partway: the " + strings.Join(missing, ", ") + " is missing. Set up again to finish it."
 	}
 	out := map[string]any{"ok": true, "who": p.Who, "name": p.Name, "ready": ready, "partial": partial,
-		"space": idName(f.space, "name"), "view": idName(f.view, "name"), "zone": idName(f.zone, "fqdn"), "subnet": subnet}
+		"space": idName(f.space, "name"), "view": idName(f.view, "name"), "zone": idName(f.zone, "fqdn"), "subnet": cidrOf(f.subnet), "block": cidrOf(f.block)}
 	if reason != "" {
 		out["reason"] = reason
 	}
@@ -324,7 +333,8 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 
 	if dry {
 		would := []map[string]any{}
-		names := map[string]string{"ip_space": p.Name, "dns_view": p.Name, "dns_zone": p.Zone, "subnet": fmt.Sprintf("%s/%d", demoNet, demoCIDR)}
+		names := map[string]string{"ip_space": p.Name, "dns_view": p.Name, "dns_zone": p.Zone, "subnet": fmt.Sprintf("%s/%d", demoNet, demoCIDR),
+			"address_block": fmt.Sprintf("%s/%d", demoBlock, demoBlockCIDR)}
 		for _, x := range f.parts() {
 			if x.obj == nil {
 				would = append(would, map[string]any{"kind": x.kind, "name": names[x.kind]})
@@ -416,6 +426,10 @@ func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[strin
 		{"ip_space", &f.space, "/api/ddi/v1/ipam/ip_space", func() map[string]any {
 			return map[string]any{"name": p.Name, "comment": comment, "tags": tags}
 		}},
+		{"address_block", &f.block, "/api/ddi/v1/ipam/address_block", func() map[string]any {
+			return map[string]any{"space": anyStr(f.space["id"]), "address": demoBlock, "cidr": demoBlockCIDR,
+				"name": p.Name + "-examples", "comment": comment, "tags": tags}
+		}},
 		{"dns_view", &f.view, "/api/ddi/v1/dns/view", func() map[string]any {
 			return map[string]any{"name": p.Name, "comment": comment, "tags": tags}
 		}},
@@ -503,6 +517,8 @@ func demoObject(kind string, obj map[string]any, p demo.Person) runs.Object {
 		label = kindWords[kind] + " " + p.Zone
 	case "subnet":
 		label = fmt.Sprintf("Network %s/%d", demoNet, demoCIDR)
+	case "address_block":
+		label = fmt.Sprintf("Address block %s/%d", demoBlock, demoBlockCIDR)
 	}
 	return runs.Object{ID: anyStr(obj["id"]), Kind: kind, Label: label, State: runs.Created}
 }
@@ -569,9 +585,9 @@ func demoRemovePlan(cli *edit.Client, run *runs.Run) ([]demoRow, error) {
 		rows = append(rows, row)
 	}
 	for i := range rows {
-		// The space and view must hold nothing else. The zone and network are
+		// The space, view and block must hold nothing else. The zone and network are
 		// checked live, after their examples are gone.
-		if k := rows[i].obj.Kind; rows[i].exists && (k == "ip_space" || k == "dns_view") {
+		if k := rows[i].obj.Kind; rows[i].exists && (k == "ip_space" || k == "dns_view" || k == "address_block") {
 			rows[i].blocked, _ = runCheck(cli, rows[i].obj, ours)
 		}
 	}
