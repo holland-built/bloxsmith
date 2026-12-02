@@ -25,31 +25,45 @@ test('the DNS form says a record already exists, and offers no Create', async ({
   await expect(panel.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
 });
 
-test('the DNS form offers the reverse record for A and AAAA only, and sends it', async ({ page }) => {
+test('the DNS form offers the reverse record in the preview, and sends it only when ticked', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(ZONES)));
   const sent: Record<string, unknown>[] = [];
   await page.route('**/api/dns/records', (r) => {
     const b = r.request().postDataJSON();
     sent.push(b);
-    return r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } }));
+    return r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' }, reverse_zone: 'found' }));
   });
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'record');
-  const ptr = panel.getByRole('checkbox', { name: 'Also create the reverse (PTR) record' });
-  await expect(ptr).toBeVisible();
-  await panel.getByRole('combobox', { name: 'Type' }).selectOption('CNAME');
-  await expect(ptr).toHaveCount(0);
-  await panel.getByRole('combobox', { name: 'Type' }).selectOption('A');
+  // The reverse record is offered in the preview now, not on the form.
+  await expect(panel.getByRole('checkbox', { name: 'Also create the reverse (PTR) record' })).toHaveCount(0);
 
   await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
   await panel.getByPlaceholder('host or @').fill('host1');
   await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
-  await ptr.check();
   await panel.getByRole('button', { name: 'Preview' }).click();
-  await expect(panel.getByText('This will create A host1.example.com → 10.0.0.5, with a reverse record. No identical record exists.')).toBeVisible();
-  expect(sent.at(-1)).toMatchObject({ create_ptr: true, dry: true, type: 'A' });
+  const preview = panel.locator('[data-write-preview]');
+  await expect(preview).toContainText('Add DNS name host1.example.com pointing to 10.0.0.5');
+  await expect(preview.locator('[data-checked-against]')).toHaveText(/No identical record exists in example\.com\./);
+  expect(sent.at(-1)).toMatchObject({ dry: true, type: 'A' });
+  expect(sent.at(-1)!.create_ptr).toBeUndefined();
+  await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\) for 10\.0\.0\.5/ }).check();
+  await preview.getByRole('button', { name: 'Make these 2 changes' }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent.at(-1)).toMatchObject({ dry: false, type: 'A', create_ptr: true });
+});
 
-  // An edit after Preview: the sentence must not vouch for a record nobody checked.
+test('a DNS form edit after Preview takes the preview away', async ({ page }) => {
+  await page.route('**/api/dns/zones*', (r) => r.fulfill(json(ZONES)));
+  await page.route('**/api/dns/records', (r) => r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } })));
+  await page.goto('/#selfservice');
+  const panel = await openTask(page, 'record');
+  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await panel.getByPlaceholder('host or @').fill('host1');
+  await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
+  await panel.getByRole('button', { name: 'Preview' }).click();
+  await expect(panel.getByText(/No identical record exists/)).toBeVisible();
+  // The sentence must not vouch for a record nobody checked.
   await panel.getByPlaceholder('host or @').fill('host2');
   await expect(panel.getByText(/No identical record exists/)).toHaveCount(0);
   await expect(panel.getByText(/host2\.example\.com/)).toHaveCount(0);
@@ -85,10 +99,15 @@ test('Get an address can give the address its DNS name in the same step', async 
   await expect(panel.getByRole('button', { name: 'Preview' })).toBeDisabled();
   await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
   await expect(panel.getByText('It will be printer-3.example.com.')).toBeVisible();
-  await panel.getByRole('checkbox', { name: 'Also create the reverse (PTR) record' }).check();
   await panel.getByRole('button', { name: 'Preview' }).click();
-  await expect(panel.getByText(/This will take 10\.0\.42\.1 in subnet 10\.0\.42\.0\/24 \(256 addresses\) — site-42, named printer-3\. It will also point printer-3\.example\.com to it, with a reverse record\./)).toBeVisible();
-  expect(sent.at(-1)).toMatchObject({ dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A', create_ptr: true } });
+  const preview = panel.locator('[data-write-preview]');
+  await expect(preview).toContainText('Take 10.0.42.1 and name it printer-3');
+  await expect(preview).toContainText('Add DNS name printer-3.example.com pointing to 10.0.42.1');
+  expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A' } });
+  await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ }).check();
+  await preview.getByRole('button', { name: 'Make these 3 changes' }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A', create_ptr: true } });
 });
 
 // Forward and reverse zones in one list made it too long to search (owner,

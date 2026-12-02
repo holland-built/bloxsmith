@@ -17,7 +17,7 @@ import { withSize } from '../lib/sizes.js'
 import { FormColumns } from '../components/kit.jsx'
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
-import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply, PreviewBox } from '../components/ui.jsx'
+import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
@@ -25,7 +25,8 @@ import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
-import CheckedAgainst from '../components/CheckedAgainst.jsx'
+import WritePreview from '../components/WritePreview.jsx'
+import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 
 const inputCls = FIELD_CLS
@@ -79,20 +80,6 @@ const zoneOptions = (zones, reverse) => zones.filter((z) => isReverseZone(z) ===
 
 const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? ` — ${s.name}` : '')
 
-// The preview said what it would do as raw JSON. Say it as a sentence; the
-// JSON stays under Details for anyone checking the ids.
-function allocateSentence(preview, subnet, name, dnsName, ptr, mac) {
-  const rows = Array.isArray(preview) ? preview : null
-  const addrs = rows?.map((r) => r?.address).filter(Boolean) ?? []
-  if (!addrs.length) return null
-  const list = addrs.length === 1 ? addrs[0] : `${addrs.length} addresses (${addrs.join(', ')})`
-  const where = subnet ? ` in subnet ${subnetLabel(subnet)}` : ''
-  const called = name.trim() ? `, named ${name.trim()}` : ''
-  const dns = dnsName ? ` It will also point ${dnsName} to it${ptr ? ', with a reverse record' : ''}.` : ''
-  const device = mac ? ` Only the device ${mac} will get it from DHCP.` : ''
-  return `This will take ${list}${where}${called}.${device}${dns}`
-}
-
 // A refused delete keeps the server's reason and says the item was not changed.
 function deleteFailure(status, data, what, notDone) {
   if (isNoPermission({ status })) {
@@ -121,16 +108,24 @@ export function AllocatePanel({ start = {} }) {
   const [name, setName] = useState(start.name || '')
   // "Also give it a DNS name": the server reserves the address and makes the
   // record in one step, and hands the address back if the record fails.
-  const [dnsOn, setDnsOn] = useState(false)
+  const [dnsOn, setDnsOn] = useState(!!start.dns_zone)
   const [zoneId, setZoneId] = useState('')
-  const [ptr, setPtr] = useState(false)
+  // The preview's ticks (WritePreview.jsx): the DNS name starts ticked when the
+  // form asked for one; the reverse record starts unticked.
+  const [ticks, setTicks] = useState({ dns: true, ptr: false })
   const zonesApi = useApi(dnsOn ? '/api/dns/zones' : null, SHARE_PICKER)
-  const zones = zonesApi.data?.zones ?? []
+  const zones = useMemo(() => zonesApi.data?.zones ?? [], [zonesApi.data])
   // "Lock it to a device": a DHCP reservation, so only that MAC address gets it.
   const [deviceOn, setDeviceOn] = useState(false)
   const [mac, setMac] = useState(start.mac || '')
   // More options starts folded, and opens by itself when a link fills one in.
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(!!start.dns_zone)
+  // A demo example names its zone by ID (start.dns_zone); it is picked once
+  // the zone list holds it.
+  useEffect(() => {
+    if (!start.dns_zone || zoneId) return
+    if (zones.some((z) => z.id === start.dns_zone)) setZoneId(start.dns_zone)
+  }, [zones, start.dns_zone, zoneId])
 
   const flow = useWriteFlow('/api/selfservice/allocate')
 
@@ -232,11 +227,21 @@ export function AllocatePanel({ start = {} }) {
   // Reserve takes the exact address the preview showed, so what is reserved is
   // what was previewed; the server refuses if it was taken meanwhile.
   const previewed = flow.stale ? '' : flow.previewReply?.fixed_address?.address || ''
+  const rtype = String(targetSubnet?.address || '').includes(':') ? 'AAAA' : 'A'
+  // A changed form hides the preview: it no longer says what would be sent.
+  const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
+  // The preview's lines, and the same ticks decide what Make sends: an
+  // unticked DNS name is left out of the request, and the reverse record is
+  // asked for only when ticked and a reverse zone can hold it.
+  const plan = allocateLines({ reply, subnet: targetSubnet, name: name.trim(), mac: mac.trim(), dnsName, zone, rtype, ticks,
+    spaceName: (spaces.find((s) => s.id === space) || {}).name || space })
+  // Preview always asks with the DNS name, so its line can be offered.
+  const wantDns = (apply) => !!dnsName && (!apply || plan.dnsOn)
   const body = (apply) => ({
     subnet_id: target,
     count: Number(count) || 1,
     name,
-    ...(dnsName ? { dns: { zone_id: zoneId, name: name.trim(), type: String(targetSubnet?.address || '').includes(':') ? 'AAAA' : 'A', create_ptr: ptr } } : {}),
+    ...(wantDns(apply) ? { dns: { zone_id: zoneId, name: name.trim(), type: rtype, ...(apply && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
     ...(device ? { dhcp: { mac: mac.trim(), name: name.trim(), ...(apply && previewed ? { address: previewed } : {}) } } : {}),
   })
 
@@ -256,11 +261,12 @@ export function AllocatePanel({ start = {} }) {
       device && !mac.trim() && "type the device's MAC address",
       device && mac.trim() && !macOk && 'fix the MAC address',
     ],
-    onPreview: () => { if (!subnetId && target) setSubnetId(target); flow.runPreview(body(false), device ? 'Reserve' : 'Allocate') },
-    onApply: () => flow.runApply(body(true), (j) => { saveLast(tenant, space, target); return allocatedMsg(j, dnsName) }),
-    applyLabel: device ? 'Reserve' : 'Allocate',
+    onPreview: () => { if (!subnetId && target) setSubnetId(target); setTicks({ dns: true, ptr: false }); flow.runPreview(body(false), device ? 'Reserve' : 'Allocate') },
+    onApply: () => flow.runApply(body(true), (j) => { saveLast(tenant, space, target); return allocatedMsg(j, plan.dnsOn ? dnsName : '') }),
+    applyLabel: changesLabel(tickedCount(plan.lines)),
     error: flow.error,
-    message: flow.message,
+    // The preview says itself that nothing has changed yet.
+    message: flow.status === 'previewed' ? null : flow.message,
   }
 
   return (
@@ -355,10 +361,6 @@ export function AllocatePanel({ start = {} }) {
             <p className="text-note text-muted self-end">
               {dnsName ? `It will be ${dnsName}.` : name.trim() ? 'Pick the zone the name goes in.' : 'Type a Name above; it becomes the DNS name.'}
             </p>
-            <label className="flex items-center gap-2 sm:col-span-2">
-              <input type="checkbox" checked={ptr} onChange={(e) => { setPtr(e.target.checked); flow.markStale() }} />
-              Also create the reverse (PTR) record
-            </label>
             <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
           </div>
         )}
@@ -381,16 +383,10 @@ export function AllocatePanel({ start = {} }) {
     } result={
     <section aria-label="Preview" data-result-of="allocate">
       <PreviewApply {...applyProps} part="outcome">
-        {flow.preview ? (
-          <>
-            <PreviewBox
-              data={flow.preview}
-              note="preview — no address has been taken yet"
-              summary={flow.stale ? null : allocateSentence(flow.preview, targetSubnet, name, dnsName, ptr, device ? flow.previewReply?.fixed_address?.mac : '')}
-            />
-            <CheckedAgainst res={flow.previewReply} />
-          </>
-        ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press Allocate, which appears after Preview.</FormHint>}
+        {(apply) => (reply && plan.lines.length ? (
+          <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))}
+            checkedRes={reply} about={plan.about} tech={plan.tech} apply={apply} />
+        ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.</FormHint>)}
       </PreviewApply>
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
       {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
@@ -410,7 +406,8 @@ export function DnsPanel({ start = {} }) {
   const [type, setType] = useState(start.type || 'A')
   const [value, setValue] = useState(start.value || '')
   const [ttl, setTtl] = useState('')
-  const [ptr, setPtr] = useState(false)
+  // The preview's reverse record box (WritePreview.jsx); starts unticked.
+  const [ticks, setTicks] = useState({ ptr: false })
 
   const flow = useWriteFlow('/api/dns/records')
 
@@ -436,33 +433,35 @@ export function DnsPanel({ start = {} }) {
   // A reverse record exists only for an address, so the box is offered for A and AAAA.
   const canPtr = type === 'A' || type === 'AAAA'
 
-  function body() {
-    const b = { zone_id: zoneId, name_in_zone: name, type, value }
-    if (ttl !== '') b.ttl = Number(ttl)
-    if (canPtr && ptr) b.create_ptr = true
-    return b
-  }
-
-  // The preview as a sentence; the record itself stays under Details.
   const zone = zones.find((z) => z.id === zoneId)
   const fqdn = zone ? String(zone.fqdn || zone.name || '').replace(/\.$/, '') : ''
   const owner = !name.trim() || name.trim() === '@' ? fqdn : `${name.trim()}.${fqdn}`
-  // After an edit the old preview no longer matches the form, so it says nothing.
-  const sentence = flow.preview && !flow.stale
-    ? `This will create ${type} ${owner} → ${value.trim()}${canPtr && ptr ? ', with a reverse record' : ''}.` +
-      (flow.previewReply?.duplicate_check === 'unavailable' ? " It could not check whether this record already exists." : ' No identical record exists.')
-    : null
+  // The preview's lines (lib/writeLines.js): the record, and for an address its
+  // reverse record, which Create asks for only when ticked.
+  // A changed form hides the preview: it no longer says what would be sent.
+  const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
+  const plan = recordLines({ reply, type, owner, value: value.trim(), zone, ticks })
+  const ptr = canPtr && plan.ptrOn
+
+  function body(apply) {
+    const b = { zone_id: zoneId, name_in_zone: name, type, value }
+    if (ttl !== '') b.ttl = Number(ttl)
+    if (apply && ptr) b.create_ptr = true
+    return b
+  }
+  const unchecked = reply?.duplicate_check === 'unavailable'
 
   const applyProps = {
     status: flow.status,
     stale: flow.stale,
     disabled: !zoneId || !value,
     needs: [!zoneId && 'pick a zone', !value && 'type a value'],
-    onPreview: () => flow.runPreview(body(), 'Create'),
-    onApply: () => flow.runApply(body(), () => `Done. ${owner} now points to ${value.trim()}${canPtr && ptr ? ', and its reverse record is made' : ''}.`),
-    applyLabel: 'Create',
+    onPreview: () => { setTicks({ ptr: false }); flow.runPreview(body(false), 'Create') },
+    onApply: () => flow.runApply(body(true), () => `Done. ${owner} now points to ${value.trim()}${ptr ? ', and its reverse record is made' : ''}.`),
+    applyLabel: changesLabel(tickedCount(plan.lines)),
     error: flow.error,
-    message: flow.message,
+    // The preview says itself that nothing has changed yet.
+    message: flow.status === 'previewed' ? null : flow.message,
   }
 
   return (
@@ -506,13 +505,6 @@ export function DnsPanel({ start = {} }) {
           </Field>
         </div>
       </details>
-      {canPtr && (
-        <label className="flex items-center gap-2 mb-3 text-copy">
-          <input type="checkbox" checked={ptr} onChange={(e) => { setPtr(e.target.checked); flow.markStale() }} />
-          Also create the reverse (PTR) record
-        </label>
-      )}
-
       <PreviewApply {...applyProps} part="start" />
 
       <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
@@ -521,12 +513,17 @@ export function DnsPanel({ start = {} }) {
     } result={
     <section aria-label="Preview" data-result-of="record">
       <PreviewApply {...applyProps} part="outcome">
-        {flow.preview
-          ? <><PreviewBox data={flow.preview} note="preview — the record has not been created yet" summary={sentence} />{!flow.stale && <CheckedAgainst res={flow.previewReply} />}</>
-          : !flow.message && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Fill in the record and press Preview. Infoblox checks it first, and nothing is created until you press Create.</FormHint>}
+        {(apply) => (reply
+          ? (
+            <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))} tech={plan.tech} apply={apply}
+              checked={unchecked ? null : `No identical record exists in ${fqdn}.`}>
+              {unchecked && <p className="mb-3 text-note text-warn">It could not check whether this record already exists.</p>}
+            </WritePreview>
+          )
+          : !flow.message && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Fill in the record and press Preview. Infoblox checks it first, and nothing is created until you press the button that appears after Preview.</FormHint>)}
       </PreviewApply>
       {/* The recipes set no TTL and make no reverse record, so they are offered only without them. */}
-      {flow.status === 'previewed' && !flow.stale && ttl === '' && !(canPtr && ptr) && (
+      {flow.status === 'previewed' && !flow.stale && ttl === '' && !ptr && (
         <div className="mt-3"><Suspense><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></Suspense></div>
       )}
     </section>
@@ -947,11 +944,24 @@ export function ManageRecordsPanel({ start = {} }) {
                           stale={stale}
                           onPreview={runPreview}
                           onApply={runApply}
-                          applyLabel="Update"
+                          applyLabel={changesLabel(1)}
                           error={error}
-                          message={message}
+                          message={status === 'previewed' ? null : message}
                         >
-                          <PreviewBox data={preview} note="preview — the record has not been changed yet" />
+                          {(apply) => status === 'previewed' && preview && held && (() => {
+                            const sent = buildBody(held)
+                            const owner = `${row.name_in_zone || '@'} ${row.type}`
+                            const what = [
+                              sent.value !== undefined && `value to ${sent.value}`,
+                              sent.ttl !== undefined && (sent.ttl === '' ? 'clear the TTL' : `TTL to ${sent.ttl}`),
+                              sent.comment !== undefined && (sent.comment === '' ? 'clear the comment' : `comment to ${sent.comment}`),
+                            ].filter(Boolean)
+                            return (
+                              <WritePreview apply={apply}
+                                lines={[{ key: 'update', fixed: true, title: `Change DNS record ${owner}`, sub: what.length ? `Set ${what.join(', ')}.` : 'Nothing changed on the form yet.' }]}
+                                tech={[`Update DNS record ${owner} (${row.id})`, `Only if it still holds ${held.value ?? ''}, TTL ${held.ttl ?? 'default'}`]} />
+                            )
+                          })()}
                         </PreviewApply>
                       </div>
                     )}

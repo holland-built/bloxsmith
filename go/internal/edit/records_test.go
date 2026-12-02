@@ -24,6 +24,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -75,7 +76,14 @@ func recordsServer(t *testing.T, status int, resp any) *recordsFake {
 				_ = json.NewEncoder(w).Encode(resp)
 			}
 		case http.MethodGet:
-			// The duplicate lookup. The only read the create path may make.
+			// An A or AAAA preview also reads the zone's view and looks for a
+			// reverse zone (reverse.go); answered with nothing found.
+			if strings.HasPrefix(r.URL.Path, "/api/ddi/v1/dns/auth_zone") {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(M{"results": []any{}})
+				return
+			}
+			// The duplicate lookup. The only other read the create path may make.
 			if r.URL.Path != "/api/ddi/v1/dns/record" {
 				t.Errorf("GET to unexpected path %q", r.URL.Path)
 				w.WriteHeader(http.StatusNotFound)

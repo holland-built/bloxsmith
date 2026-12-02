@@ -9,7 +9,7 @@ const MOCK = {
 
 test('the approved mock, word for word', () => {
   const w = checkedWords(MOCK)
-  assert.equal(w.checked, 'Checked against: networks in 3 IP spaces, 14 DHCP ranges, 212 reservations and hosts.')
+  assert.equal(w.checked, 'Nothing else uses it: no network, DHCP range, reservation or host overlaps it.')
   assert.deepEqual(w.skips, ['Skipped 10.16.8.0/24 because a DHCP range in corp-amer already uses 10.16.8.10 to 10.16.8.200.'])
   assert.equal(w.more, '')
   assert.equal(w.age, '')
@@ -21,16 +21,25 @@ test('no skips: just the checked line', () => {
   assert.equal(w.more, '')
 })
 
-test('counts use thousands separators, and one is singular', () => {
-  const w = checkedWords({ checked: { spaces: 1, networks: 9, ranges: 1, reservations: 1200, hosts: 34 } })
-  assert.equal(w.checked, 'Checked against: networks in 1 IP space, 1 DHCP range, 1,234 reservations and hosts.')
-  const one = checkedWords({ checked: { spaces: 2, networks: 3, ranges: 1234, reservations: 1, hosts: 0 } })
-  assert.equal(one.checked, 'Checked against: networks in 2 IP spaces, 1,234 DHCP ranges, 1 reservation or host.')
+// The checked line is one plain sentence about what is being made, not a
+// count of what was read (owner's pick, mockup A 1, 2026-12-02).
+test('an address in a subnet, with nothing in it yet, reads plainly', () => {
+  const w = checkedWords({ checked: { spaces: 1, networks: 0, ranges: 0, reservations: 0, hosts: 0 } },
+    { what: '10.250.1.1', where: '10.250.1.0/24' })
+  assert.equal(w.checked, 'Nothing in 10.250.1.0/24 uses 10.250.1.1: no DHCP range, reservation or host overlaps it.')
+  assert.doesNotMatch(w.checked, /Checked against| 0 /)
 })
 
-test('an address-only check leaves networks out', () => {
-  const w = checkedWords({ checked: { spaces: 4, networks: 0, ranges: 2, reservations: 3, hosts: 4 } })
-  assert.equal(w.checked, 'Checked against: 2 DHCP ranges, 7 reservations and hosts.')
+test('a network check names networks too', () => {
+  const w = checkedWords({ checked: { spaces: 4, networks: 9, ranges: 2, reservations: 3, hosts: 4 } },
+    { what: '10.4.0.0/24', where: 'IP space lab' })
+  assert.equal(w.checked, 'Nothing in IP space lab uses 10.4.0.0/24: no network, DHCP range, reservation or host overlaps it.')
+})
+
+test('several addresses: "them"', () => {
+  const w = checkedWords({ checked: { spaces: 1, networks: 0, ranges: 3, reservations: 1, hosts: 0 } },
+    { what: ['10.0.0.5', '10.0.0.6'], where: '10.0.0.0/24' })
+  assert.equal(w.checked, 'Nothing in 10.0.0.0/24 uses 10.0.0.5 or 10.0.0.6: no DHCP range, reservation or host overlaps them.')
 })
 
 test('a long skip list shows the first 3 and says how many more', () => {
@@ -74,7 +83,7 @@ test('a network inside another space\'s block: "sits inside", "pick a different 
     warnings: [{ candidate: '10.4.0.0/24', space: 'default-TK-lab', object: '10.0.0.0/8', kind: 'address block', contains: true }] })
   assert.deepEqual(w.shared, ['Also used in another IP space. 10.4.0.0/24 sits inside 10.0.0.0/8 in IP space default-TK-lab. ' +
     SHARED_TAIL + ' pick a different network.'])
-  assert.equal(w.checked, 'Checked against: networks in 3 IP spaces, 14 DHCP ranges, 212 reservations and hosts, 1 shared with other IP spaces.')
+  assert.equal(w.checked, 'Nothing in this IP space uses it: no network, DHCP range, reservation or host overlaps it.')
 })
 
 test('a network that only overlaps: "overlaps"', () => {
@@ -109,5 +118,5 @@ test('one warning block per candidate; none when there are no warnings or no sha
   assert.equal(w.shared.length, 2)
   assert.deepEqual(checkedWords(MOCK).shared, [])
   assert.equal(checkedWords({ checked: { ...MOCK.checked, shared: 0 } }).checked,
-    'Checked against: networks in 3 IP spaces, 14 DHCP ranges, 212 reservations and hosts.')
+    'Nothing else uses it: no network, DHCP range, reservation or host overlaps it.')
 })

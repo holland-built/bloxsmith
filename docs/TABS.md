@@ -35,7 +35,9 @@ Each item shows whether it is already set. **Do this later** closes an item, and
 Every page that writes to Infoblox uses the same two buttons, in the same order:
 
 1. **Preview** sends the request to the server marked as a trial run. Nothing is written. The server checks it and shows you exactly what it would do.
-2. **Apply** appears only after a preview that worked, and makes the change. The button is named for the job: Create, Allocate, Provision, Tear down.
+2. **Apply** appears only after a preview that worked, and makes the change.
+
+The preview looks the same everywhere it is a list of changes: it starts "Preview. Nothing has been changed yet." and gives each change Bloxsmith will make its own line with a box, with a short second line under it. Changes the job always makes are ticked and greyed. Extra ones you can choose, such as a DNS name or a reverse (PTR) record for a new address, can be ticked or unticked, and what you tick is what gets sent. A line that cannot be made, such as a reverse record with no reverse zone to hold it, says why and cannot be ticked. Under the lines, a green tick says in a sentence what was checked, such as "Nothing in 10.250.1.0/24 uses 10.250.1.1: no DHCP range, reservation or host overlaps it." **What Bloxsmith sends to Infoblox** opens a plain list of the requests. The button counts what is ticked: **Make this change** or **Make these 2 changes**. **Change the form** takes you back to the form (a delete has **Cancel** instead).
 
 The flow enforces three rules, so you don't have to remember them:
 
@@ -356,9 +358,9 @@ Take the next free address, or several, from a subnet.
 1. Pick **IP space** (yours first), then **subnet**. An address block, to narrow the subnets, is under **More options**. To narrow a long list, type part of a name or address in its box. Leave the subnet on **Any network with room** to use the one with the most free addresses.
 2. Set how many addresses you want, and a name if you want one.
 3. **More options** holds the address block and the two choices below. It opens by itself when a link fills one in.
-4. To give a single address a DNS name too, tick **Also give it a DNS name** and pick the zone. Only forward zones are listed. The Name you typed becomes the DNS name, for example `printer-3.example.com`. Tick **Also create the reverse (PTR) record** if you want that as well. Infoblox makes it only when a reverse zone covers the address, so Preview checks first and shows an amber note when none does, or when it could not check. If the DNS record cannot be made, the address is handed back.
-5. To keep a single address for one device, tick **Lock to one device (MAC address)** and type the device's MAC address, such as `aa:bb:cc:dd:ee:ff`. DHCP then gives that address to that device only. Preview refuses a device that already has a reservation. **Reserve** takes the exact address the preview showed; if someone took it meanwhile, nothing is made and you preview again. With a DNS name as well, the reservation is made first, and it stays even if the DNS record fails.
-6. **Preview** shows which addresses it would take, in a sentence. **Allocate** (or **Reserve**) takes them and names the address you got.
+4. To give a single address a DNS name too, tick **Also give it a DNS name** and pick the zone. Only forward zones are listed. The Name you typed becomes the DNS name, for example `printer-3.example.com`. The preview then offers the reverse (PTR) record as a line you can tick. Infoblox makes it only when a reverse zone covers the address, so Preview checks first: with no reverse zone, the line says so and cannot be ticked, and when the check could not run, it says that too. If the DNS record cannot be made, the address is handed back.
+5. To keep a single address for one device, tick **Lock to one device (MAC address)** and type the device's MAC address, such as `aa:bb:cc:dd:ee:ff`. DHCP then gives that address to that device only. Preview refuses a device that already has a reservation. The button under the preview takes the exact address it showed; if someone took it meanwhile, nothing is made and you preview again. With a DNS name as well, the reservation is made first, and it stays even if the DNS record fails.
+6. **Preview** lists each change: the address it would take (or reserve), and the DNS name and reverse record when asked for. Untick the DNS name to leave it out. The button counts the ticked lines, and it takes the addresses and names the one you got.
 
 ### Add a DNS name
 
@@ -366,8 +368,8 @@ Add a record to a zone you already have.
 
 1. Pick the **zone** and record **type**. The common types (A, AAAA, CNAME, TXT) come first; MX, SRV, PTR, NS and CAA are under **More types**. The zone list shows forward zones, or only reverse zones when the type is PTR. Type in its box to find a zone.
 2. Fill in the **name** (`@` for the zone itself) and the **value**. A TTL is under **More options** if you want one.
-3. For an A or AAAA record, tick **Also create the reverse (PTR) record** to make the matching reverse entry too. Infoblox makes it only if the reverse zone exists, so Preview checks and shows an amber note when no reverse zone covers the address.
-4. **Preview** sends it to the server to check and says in a sentence what it would make. If the same record (same name, type and value) is already there, it says so and nothing is created. **Create** writes it.
+3. **Preview** sends it to the server to check and lists the record it would make. If the same record (same name, type and value) is already there, it says so and nothing is created.
+4. For an A or AAAA record, the preview offers the matching reverse (PTR) record as a line you can tick. Infoblox makes it only if a reverse zone covers the address, so with none the line says so and cannot be ticked. **Make this change** (or **Make these 2 changes**) writes it.
 
 The preview shows the record the way the *server* read it, which is often not how you typed it. For example, an SRV value of `10 5 5060 sip.example.com` comes back split into priority, weight, port and target. It is worth a look.
 
@@ -382,7 +384,7 @@ Make one subnet inside an address block you already have.
 1. Pick an **IP space**, then a **block** inside it. Spaces you built in before, or named for you, are listed first, and the top one is picked for you.
 2. Set the **Size** (the prefix, such as `24` for 256 addresses; the size in addresses is shown under it), a **name**, and a comment if you want one.
 3. Tick **Create matching DNS zone** if you want one.
-4. Press **Preview** to see the plan without writing anything. Then press **Provision**.
+4. Press **Preview** to see the plan without writing anything. Then press the button under it.
 
 When it works you get the new subnet's ID and address.
 
@@ -391,7 +393,7 @@ When it works you get the new subnet's ID and address.
 Build a whole site from a template in your template library in one run: address block, DNS zone, subnets, DHCP ranges and hosts.
 
 1. Pick a **template**. Only site templates are listed, by a plain name such as "Americas lab"; the file name is shown under the list. You can choose a different **IP space** from the one the template uses.
-2. Press **Preview**, read the plan, then press **Provision site**.
+2. Press **Preview**, read the plan, then press the button under it.
 3. If the site already exists, the run says *skipped* and why, instead of making a second copy.
 
 **Tear down this site** deletes what that template built, for good. Preview it first like anything else. The live run needs admin and the site name typed in to confirm.
@@ -433,7 +435,7 @@ It handles six object types: DNS Zone, Subnet, Address Block, DHCP Range, Host, 
 - Leave the search and the ID box empty and the form **creates** a new object.
 - You can still paste an object's ID into the ID box instead.
 
-**Then:** press **Preview** to see the exact request it will send. If it is right, press **Create** (or **Update**). See [the write flow](#the-write-flow).
+**Then:** press **Preview** to see the exact request it will send. If it is right, press **Make this change**. See [the write flow](#the-write-flow).
 
 **Delete** is separate and doesn't go through preview. It opens a confirm box with a red **Permanently delete** button and **Cancel**, and the box stays until you choose. Delete can't be undone.
 
@@ -470,17 +472,17 @@ Compare to template never fixes anything. To close a gap, provision the site aga
    **Sites never to add** holds sites to leave out whatever the source, kept for this tenant. Press **Save never-add list** after changing it; saving works on read-only tenants too. The box stays off until the saved list has loaded, because Save replaces the whole list. If you switched accounts in another browser tab, Save is refused and asks you to reload the page. A site is also left out when it is under a never-add site, or would cover one: google.com is left out if www.google.com is on the list, because a list entry covers the names under it. The page says how many are left out, and so does the preview.
 2. Pick the list: **Make a new list** and name it, or **Add to a list I have**. Adding never removes what the list already holds.
 3. Pick the **policy**, what it does with the sites (**Block**, **Allow**, **Log only**, **Redirect**, **Block without logging** or **Redirect without logging**), and where the rule goes. Rules are checked from the top, so a rule higher up wins.
-4. **Preview** says what will change and shows the policy's rules in their new order, with the new one marked. It also warns when the list is used by other policies, because new sites take effect there too.
+4. **Preview** lists what will change (the list, and the policy's new rule) and shows the policy's rules in their new order, with the new one marked. It also warns when the list is used by other policies, because new sites take effect there too.
    Preview also checks every site about to be added against Infoblox's threat data, 100 at a time. A site listed as a threat is shown with its threat type and level and left out; tick **Add anyway** and preview again to put it in. If the check cannot look sites up, they are left out too and the preview says why; tick **Add them without the check** to add them anyway. **Add to policy** checks again, and if the answer changed since the preview, nothing is written and you preview again.
-5. **Add to policy** makes the change.
+5. The button under the preview, such as **Make these 2 changes**, makes the change.
 
 Some things are refused before anything changes: a new list name that is already taken, and a policy that already uses the list with a different action. If the policy already uses the list with the same action, only the list gets the new sites.
 
 **Sites in this list** appears under the form once you pick a list under **Add to a list I have**. It lists the list's sites, 100 at a time, with a search box when there are more. **Delete** takes one site out of the list after one check, the same check as on [Made with Bloxsmith](#made-with-bloxsmith): a site in a list Bloxsmith made says "In a list Bloxsmith made", any other asks "Are you sure?". The change takes effect in every policy that uses the list. Afterwards Bloxsmith reads the list back to see the site went.
 
-**Daily proposals** keeps a list in step with the top sites. Set the form up with **Top sites**, a list under **Add to a list I have** and a policy, then press **Propose changes to (list) every day**. Once a day, while Bloxsmith is running, it works out which of the top sites the list is missing, and which sites it added earlier have left the top. It never proposes dropping a site it did not add. Sites on the never-add list are left out, and so are sites the threat check flags or cannot look up; the proposal names them, and you can add one with the form. A waiting proposal shows here and on **Overview**, under Security. Nothing changes until you press **Preview** and then **Approve**. **Stop** turns a list's daily proposal off. Turning it on or off works on read-only tenants; **Approve** does not.
+**Daily proposals** keeps a list in step with the top sites. Set the form up with **Top sites**, a list under **Add to a list I have** and a policy, then press **Propose changes to (list) every day**. Once a day, while Bloxsmith is running, it works out which of the top sites the list is missing, and which sites it added earlier have left the top. It never proposes dropping a site it did not add. Sites on the never-add list are left out, and so are sites the threat check flags or cannot look up; the proposal names them, and you can add one with the form. A waiting proposal shows here and on **Overview**, under Security. Nothing changes until you press **Preview** and then the button under the list of changes. **Stop** turns a list's daily proposal off. Turning it on or off works on read-only tenants; approving does not.
 
-If someone changes the policy between your Preview and **Add to policy**, nothing is written to the policy and you preview again. After the change, the page reads the policy back and tells you if any rule it had before is missing.
+If someone changes the policy between your Preview and the button under it, nothing is written to the policy and you preview again. After the change, the page reads the policy back and tells you if any rule it had before is missing.
 
 ## Made with Bloxsmith
 

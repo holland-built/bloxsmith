@@ -139,7 +139,7 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
   await job.getByPlaceholder('host-01').fill('printer-3');
   await job.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:01');
   await job.getByRole('button', { name: 'Preview' }).click();
-  await expect(job.getByText(/Only the device aa:bb:cc:dd:ee:01 will get it from DHCP/)).toBeVisible();
+  await expect(job.getByText(/DHCP gives it only to aa:bb:cc:dd:ee:01/)).toBeVisible();
   return sent;
 }
 

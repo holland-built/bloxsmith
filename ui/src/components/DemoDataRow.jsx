@@ -4,6 +4,8 @@ import { demoDataChanged, useDemoData } from '../lib/demoData.js'
 import { demoName, demoState } from '../lib/demoExamples.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { changesLabel, tickedCount } from '../lib/writeLines.js'
+import WritePreview from './WritePreview.jsx'
 
 // "Your demo data": the one IP space, DNS view, zone and network named after
 // the person (mockup demo.html, C 1). Set up previews first, then makes it, and
@@ -14,21 +16,26 @@ import { useReadOnly } from '../lib/writeTarget.js'
 export const BTN = 'px-4 py-2 rounded-control text-copy font-medium disabled:opacity-50 disabled:cursor-not-allowed'
 const PRIMARY = `${BTN} bg-accent text-on-accent`
 const SECOND = `${BTN} bg-line text-txt`
-const LINK = 'text-copy text-link underline underline-offset-2'
 
 export function Code({ children }) {
   return <code className="font-mono text-copy text-txt bg-line px-1.5 py-0.5 rounded-mark">{children}</code>
 }
 
 // What a preview says it would make (would_make: {kind, name}) or delete
-// (would_remove: {kind, label, blocked}), as lines.
-const KIND = { ip_space: 'IP space', view: 'DNS view', dns_view: 'DNS view', zone: 'DNS zone', auth_zone: 'DNS zone', subnet: 'Network', address_block: 'Address block' }
-function lines(res) {
+// (would_remove: {kind, label, blocked}), one line each in the preview look
+// (WritePreview.jsx, mockup A 1). Something kept is greyed and unticked.
+const KIND = { ip_space: 'IP space', view: 'DNS view', dns_view: 'DNS view', zone: 'DNS zone', auth_zone: 'DNS zone',
+  reverse_zone: 'Reverse zone', subnet: 'Network', address_block: 'Address block' }
+function lines(res, kind) {
   const list = [res?.would_make, res?.would_remove].find(Array.isArray) || []
-  return list.map((x) => {
-    if (typeof x === 'string') return x
+  const verb = kind === 'make' ? 'Make' : 'Delete'
+  return list.map((x, i) => {
+    if (typeof x === 'string') return { key: `l${i}`, fixed: true, title: x }
     const what = `${KIND[x?.kind] || x?.kind || ''} ${x?.name || x?.label || x?.id || ''}`.trim()
-    return x?.blocked ? `${what} (kept: ${typeof x.blocked === 'string' ? x.blocked : 'something else still uses it'})` : what
+    if (!what) return null
+    return x?.blocked
+      ? { key: `l${i}`, title: `${verb} ${what}`, off: `Kept: ${typeof x.blocked === 'string' ? x.blocked : 'something else still uses it'}` }
+      : { key: `l${i}`, fixed: true, title: `${verb} ${what}` }
   }).filter(Boolean)
 }
 
@@ -106,7 +113,7 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
     action = <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: true })}>Set up demo data</button>
   }
 
-  const shown = step && lines(step.res)
+  const shown = step ? lines(step.res, step.kind) : []
   return (
     <div data-demo-data="" data-demo-state={state} className="border border-card-border rounded-control px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -125,17 +132,14 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
       {error && <p role="alert" className="text-copy text-crit mt-2">{error}</p>}
       {done && <p role="status" className="text-copy text-ok mt-2">{done}</p>}
       {step && (
-        <div className="mt-3 pt-3 border-t border-card-border flex flex-col gap-2">
-          <p className="text-copy text-txt">{step.kind === 'make' ? 'This will make:' : 'This will delete:'}</p>
-          {shown.length > 0
-            ? <ul className="list-disc pl-5 text-copy text-txt">{shown.map((l) => <li key={l}>{l}</li>)}</ul>
-            : <p className="text-copy text-muted">Everything named <Code>{name}</Code>.</p>}
-          <div className="flex flex-wrap items-center gap-4 mt-1">
-            {step.kind === 'make'
-              ? <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: false, confirm: step.res.confirm })}>Make it</button>
-              : <button type="button" className={`${BTN} bg-crit text-on-crit`} disabled={!canWrite} onClick={() => send('remove', { dry: false, confirm: step.res.confirm })}>Delete demo data</button>}
-            <button type="button" className={LINK} disabled={busy} onClick={() => setStep(null)}>Cancel</button>
-          </div>
+        <div className="mt-3 pt-3 border-t border-card-border">
+          <WritePreview
+            lines={shown.length ? shown : [{ key: 'all', fixed: true, title: `${step.kind === 'make' ? 'Make' : 'Delete'} everything named ${name}` }]}
+            back={{ label: 'Cancel', onClick: () => setStep(null) }}
+            tech={[step.kind === 'make' ? `Make the demo data named ${name}, marked as made by Bloxsmith` : `Delete the demo data named ${name}, only what Bloxsmith made`]}
+            apply={step.kind === 'make'
+              ? <button type="button" className={PRIMARY} disabled={!canWrite} onClick={() => send('make', { dry: false, confirm: step.res.confirm })}>{changesLabel(tickedCount(shown) || 1)}</button>
+              : <button type="button" className={`${BTN} bg-crit text-on-crit`} disabled={!canWrite} onClick={() => send('remove', { dry: false, confirm: step.res.confirm })}>{changesLabel(tickedCount(shown) || 1)}</button>} />
         </div>
       )}
     </div>

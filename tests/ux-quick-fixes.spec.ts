@@ -41,7 +41,7 @@ test('chart bars carry their numbers, and a short top 10 says why it is short', 
   await expect(card.locator('svg text', { hasText: '9,120' })).toBeVisible();
 });
 
-test('a subnet is found by typing, and the preview is a sentence', async ({ page }) => {
+test('a subnet is found by typing, and the preview lists the change in words', async ({ page }) => {
   const subnets = Array.from({ length: 300 }, (_, i) => ({ id: `ipam/subnet/${i}`, address: `10.${i >> 8}.${i & 255}.0`, cidr: 24, name: `site-${i}` }));
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [] })));
@@ -56,9 +56,10 @@ test('a subnet is found by typing, and the preview is a sentence', async ({ page
   await panel.getByRole('option', { name: '10.0.42.0/24 (256 addresses) — site-42', exact: true }).click();
   await panel.getByPlaceholder('host-01').fill('printer-3');
   await panel.getByRole('button', { name: 'Preview' }).click();
-  await expect(panel.getByText('This will take 10.0.42.1 in subnet 10.0.42.0/24 (256 addresses) — site-42, named printer-3.')).toBeVisible();
-  // The raw reply is still there for anyone checking ids, folded away.
-  await expect(panel.getByText('ipam/address/00000000')).toBeHidden();
-  await panel.getByText('Details', { exact: true }).click();
-  await expect(panel.getByText(/ipam\/address\/00000000/)).toBeVisible();
+  const line = panel.locator('[data-write-line="take"]');
+  await expect(line).toContainText('Take 10.0.42.1 and name it printer-3');
+  await expect(line).toContainText('The next free address in 10.0.42.0/24.');
+  // The raw reply is never shown: what is sent is a plain list (mockup A 1).
+  await expect(panel).not.toContainText('ipam/address/00000000');
+  await expect(panel.locator('pre')).toHaveCount(0);
 });

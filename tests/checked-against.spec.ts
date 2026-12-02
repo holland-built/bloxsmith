@@ -12,12 +12,14 @@ const sse = (...frames: unknown[]) => frames.map((f) => `data: ${JSON.stringify(
 
 const CHECKED = { spaces: 3, networks: 40, ranges: 14, reservations: 200, hosts: 12, read_at: '2026-11-17T10:00:00Z', age_seconds: 40 };
 const SKIP = { candidate: '10.16.8.0/24', reason: 'a DHCP range in corp-amer already uses 10.16.8.10 to 10.16.8.200' };
-const LINE = 'Checked against: networks in 3 IP spaces, 14 DHCP ranges, 212 reservations and hosts. Checked 40 seconds ago.';
+// The plain sentence (mockup A 1, 2026-12-02): what the check proved, not counts.
+const LINE = 'no network, DHCP range, reservation or host overlaps it. Checked 40 seconds ago.';
 const WHY = 'Skipped 10.16.8.0/24 because a DHCP range in corp-amer already uses 10.16.8.10 to 10.16.8.200.';
 
 async function expectChecked(scope: import('@playwright/test').Locator) {
   const box = scope.locator('[data-checked-against]');
   await expect(box).toContainText(LINE);
+  await expect(box).not.toContainText('Checked against');
   await expect(box).toContainText(WHY);
 }
 
@@ -92,7 +94,7 @@ test('Get an address: the preview says what it checked, and a fresh read gives n
   await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
   await panel.getByRole('button', { name: 'Preview' }).click();
   const box = panel.locator('[data-checked-against]');
-  await expect(box).toContainText('Checked against: 14 DHCP ranges, 212 reservations and hosts.');
+  await expect(box).toContainText('Nothing in 10.0.42.0/24 uses 10.0.42.7: no DHCP range, reservation or host overlaps it.');
   await expect(box).not.toContainText('ago');
   await expect(box).toContainText('Skipped 10.0.42.5 because a reservation in acme-systems already uses 10.0.42.5.');
 });
@@ -117,7 +119,7 @@ test('Provision subnet preview warns when another IP space also uses the network
     `${LAB_TAIL} pick a different network.`);
   await expect(warn).toHaveClass(/text-warn/);
   await expect(panel.locator('[data-checked-against]')).toContainText(
-    'Checked against: networks in 3 IP spaces, 14 DHCP ranges, 212 reservations and hosts, 1 shared with other IP spaces.');
+    'Nothing in this IP space uses 10.4.0.0/24: no network, DHCP range, reservation or host overlaps it.');
 });
 
 test('Get an address preview warns when another IP space also uses the address', async ({ page }) => {
@@ -139,5 +141,5 @@ test('Get an address preview warns when another IP space also uses the address',
   await expect(panel.locator('[data-shared-warning]')).toHaveText('Also used in another IP space. 10.0.42.7 sits inside ' +
     `10.0.42.1 to 10.0.42.99 and 10.0.42.7 in IP spaces lab and dev. ${LAB_TAIL} pick a different address.`);
   await expect(panel.locator('[data-checked-against]')).toContainText(
-    'Checked against: 14 DHCP ranges, 212 reservations and hosts, 1 shared with other IP spaces.');
+    'uses 10.0.42.7: no DHCP range, reservation or host overlaps it.');
 });

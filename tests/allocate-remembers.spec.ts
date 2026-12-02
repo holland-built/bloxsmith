@@ -63,14 +63,14 @@ test('another tenant\'s last pick is not used', async ({ page }) => {
 });
 
 test('a successful Allocate is what gets remembered, not a pick', async ({ page }) => {
-  await page.route('**/api/selfservice/allocate*', (route) => json(route, [{ address: '10.2.1.5' }]));
+  await page.route('**/api/selfservice/allocate*', (route) => json(route, route.request().postDataJSON().dry ? { ok: true, dry_run: true, addresses: [{ address: '10.2.1.5' }] } : [{ address: '10.2.1.5' }]));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
   await panel.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Berlin Office' });
   await panel.getByRole('combobox', { name: 'Subnet' }).selectOption({ label: '10.2.1.0/24 (256 addresses) — office-b' });
   expect(await page.evaluate(() => localStorage.getItem('bloxsmith.allocate.last'))).toBeNull();
   await panel.getByRole('button', { name: 'Preview' }).click();
-  await panel.getByRole('button', { name: 'Allocate', exact: true }).click();
+  await panel.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect(panel.getByText('Address allocated.')).toBeVisible();
   const saved = JSON.parse((await page.evaluate(() => localStorage.getItem('bloxsmith.allocate.last'))) || '{}');
   expect(saved[await tenantId(page)]).toEqual({ space: 'ipam/ip_space/b', subnet: 'ipam/subnet/s2' });

@@ -55,11 +55,12 @@ test('pasted sites go into a new list, placed where asked, with the action asked
   await page.getByRole('combobox', { name: /Where the rule goes/ }).selectOption({ label: 'After rule 1: Base (named feed), Block' });
 
   await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByText('This will make a new list, top-sites, with 2 sites. Office will use it as Allow, rule 2 of 3.')).toBeVisible();
+  await expect(page.locator('[data-write-line="list"]')).toHaveText('Make the list top-sites with 2 sites');
+  await expect(page.locator('[data-write-line="rule"]')).toHaveText('Add a rule to Office: Allow for top-sitesRule 2 of 3.');
   await expect(page.getByRole('listitem').filter({ hasText: 'top-sites, Allow (new)' })).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: true, domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 
-  await page.getByRole('button', { name: 'Add to policy' }).click();
+  await page.getByRole('button', { name: 'Make these 2 changes' }).click();
   await expect(page.getByText('Done. top-sites gained 2 sites, and Office now uses it (rule 2).')).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, fingerprint: 'fp-1' });
 });
@@ -266,7 +267,9 @@ test('the preview warns when other policies use the list', async ({ page }) => {
   await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
   await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByText('This will add 1 site to vip (1 site already there is left as it is). Office already uses it (rule 2), so the policy does not change.')).toBeVisible();
+  await expect(page.locator('[data-write-line="list"]')).toHaveText('Add 1 site to vip1 site already there is left as it is.');
+  await expect(page.getByText('Office already uses vip (rule 2), so the policy does not change.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make this change' })).toBeVisible();
   await expect(page.getByText('vip is also used by Lab. The new sites take effect there too.')).toBeVisible();
 });
 
@@ -296,11 +299,11 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
   expect(sent[0]).toMatchObject({ risky_ok: [], unchecked_ok: false });
 
   await threats.getByRole('checkbox', { name: /bad\.example/ }).check();
-  await expect(page.getByRole('button', { name: 'Add to policy' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ dry: true, risky_ok: ['bad.example'] });
-  await page.getByRole('button', { name: 'Add to policy' }).click();
+  await page.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[2]).toMatchObject({ dry: false, risky_ok: ['bad.example'], fingerprint: 'fp-2' });
 });
@@ -378,7 +381,8 @@ test('a daily proposal is turned on from the form, then previewed and approved',
   await expect(prop).toContainText('vip: 2 sites to add, 1 site to drop');
   await expect(prop).toContainText('1 site left out by the threat check: bad.com (Scam)');
   await prop.getByRole('button', { name: 'Preview' }).click();
-  await prop.getByRole('button', { name: 'Approve' }).click();
+  await expect(prop.locator('[data-write-line]')).toHaveText(['Add 2 sites to vip', /^Drop 1 site from vip/]);
+  await prop.getByRole('button', { name: 'Make these 2 changes' }).click();
   await expect(prop).toContainText('Done. vip: 2 sites added, 1 site dropped.');
   expect(applied).toEqual([{ list_id: 5, at: 't-1', dry: true }, { list_id: 5, at: 't-1', fingerprint: 'fp-9', dry: false }]);
 });
