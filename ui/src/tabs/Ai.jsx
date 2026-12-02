@@ -428,8 +428,9 @@ function ChatCard({ panelId }) {
     const context = chatContext(chatRef.current.items)
     append(account, { role: 'user', text: q })
     // The question stays in the box while it is answered, selected, so typing
-    // the next one replaces it.
-    setInput(q)
+    // the next one replaces it. A pressed suggestion fills an empty box; what
+    // was typed after asking is never replaced.
+    if (!inputNow.current.trim()) setInput(q)
     // A pressed suggestion leaves the page with the empty view; put the cursor
     // in the box. Only when nothing else has it: the question waits on a check
     // first, and someone who has moved on to another box meanwhile keeps their

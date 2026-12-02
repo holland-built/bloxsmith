@@ -187,6 +187,23 @@ test('typing while an answer is on its way replaces the waiting question, and th
   await expect(box(page)).toHaveValue('next question');
 });
 
+test('a question typed while the one before is still being checked is never replaced', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'answer A' } }));
+  await page.goto('/#ai');
+  await expect(box(page)).toBeEnabled();
+  // Holds the checks that run before question A is sent.
+  await page.route('**/api/vault/status', async (route) => { await gate; await route.fallback(); });
+  await ask(page, 'question A');
+  await page.keyboard.type('question B');
+  await expect(box(page)).toHaveValue('question B');
+  release();
+  await expect(page.getByRole('log')).toContainText('answer A');
+  await page.waitForTimeout(300);
+  await expect(box(page)).toHaveValue('question B');
+});
+
 test('after an answer the cursor goes from Stop back to the box', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>((r) => { release = r; });
