@@ -89,12 +89,14 @@ func (c *Client) zoneView(zoneID string) (string, error) {
 	return view, nil
 }
 
-// ptrNote is what a preview says about the reverse (PTR) record it would ask
-// for: "" when a reverse zone covers address, else one plain sentence.
-func (c *Client) ptrNote(zoneID, address string) string {
+// ptrCheck is what a preview says about the reverse (PTR) record for address:
+// kind is "found" when a reverse zone covers it, "none" when none does, and
+// "unknown" when that could not be read; note is one plain sentence for the
+// last two ("" for "found").
+func (c *Client) ptrCheck(zoneID, address string) (kind, note string) {
 	ip, err := netip.ParseAddr(strings.TrimSpace(address))
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	view, err := c.zoneView(zoneID)
 	zone := ""
@@ -103,23 +105,35 @@ func (c *Client) ptrNote(zoneID, address string) string {
 	}
 	switch {
 	case err != nil:
-		return fmt.Sprintf("Could not check whether a reverse zone covers %s, so the reverse (PTR) record may not be made.", ip)
+		return "unknown", fmt.Sprintf("Could not check whether a reverse zone covers %s, so the reverse (PTR) record may not be made.", ip)
 	case zone == "":
-		return fmt.Sprintf("No reverse zone covers %s, so no reverse (PTR) record will be made.", ip)
+		return "none", fmt.Sprintf("No reverse zone covers %s, so no reverse (PTR) record will be made.", ip)
 	}
-	return ""
+	return "found", ""
 }
 
-// addPTRNote puts ptrNote on a preview reply when dns asks for a PTR.
+// setPTRCheck puts reverse_zone on a preview reply for an A or AAAA record,
+// ticked or not, so the preview can offer the reverse record or say why it
+// cannot be made. reverse_note is added only when the PTR was asked for.
+func (c *Client) setPTRCheck(out M, zoneID, address string, asked bool) {
+	kind, note := c.ptrCheck(zoneID, address)
+	if kind == "" {
+		return
+	}
+	out["reverse_zone"] = kind
+	if asked && note != "" {
+		out["reverse_note"] = note
+	}
+}
+
+// addPTRNote is setPTRCheck for the DNS name an address preview would make.
 func (c *Client) addPTRNote(out M, dns M, address string) {
 	rtype := strings.ToUpper(pyStrOr(dns, "type", "A"))
-	if dns == nil || !truthy(dns["create_ptr"], false) || (rtype != "A" && rtype != "AAAA") {
+	if dns == nil || (rtype != "A" && rtype != "AAAA") {
 		return
 	}
 	if v := strings.TrimSpace(pyStr(dns["value"])); v != "" {
 		address = v
 	}
-	if note := c.ptrNote(pyStr(dns["zone_id"]), address); note != "" {
-		out["reverse_note"] = note
-	}
+	c.setPTRCheck(out, pyStr(dns["zone_id"]), address, truthy(dns["create_ptr"], false))
 }
