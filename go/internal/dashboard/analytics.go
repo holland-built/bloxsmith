@@ -469,12 +469,7 @@ func (s *Service) cubeQuery(query map[string]any) []map[string]any {
 	if errored(st, err) {
 		return nil
 	}
-	raw := cubeData(body)
-	out := make([]map[string]any, 0, len(raw))
-	for _, item := range raw {
-		out = append(out, cubeRow(asMap(item)))
-	}
-	return out
+	return strictCubeRows(body)
 }
 
 // FetchDNSAnalytics is fetch_dns_analytics: three DnsActivityV1 cube

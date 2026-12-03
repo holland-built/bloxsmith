@@ -426,3 +426,18 @@ func TestFetchInsights_UnusableListIsUnavailableAndNotCached(t *testing.T) {
 		})
 	}
 }
+
+func TestAuditCF2CubeContinueWait(t *testing.T) {
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/cubejs/v1/query" {
+			_, _ = w.Write([]byte(`{"error":"Continue wait"}`))
+		} else {
+			_, _ = w.Write([]byte(`{"results":[],"page":{"total_size":0}}`))
+		}
+	})
+	for name, got := range map[string]map[string]any{"dns": s.FetchDNSAnalytics(context.Background()), "hosts": s.FetchHostMetrics(context.Background())} {
+		if got["availability"] != "error" {
+			t.Errorf("%s availability = %v, want error", name, got["availability"])
+		}
+	}
+}
