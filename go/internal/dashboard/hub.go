@@ -758,6 +758,11 @@ func (s *Service) fetchHubDomains() map[string]any {
 		"host_inventory":    hostInventory,
 		"availability":      availability,
 	}
+	for _, state := range availability {
+		if state == "error" {
+			return result
+		}
+	}
 	s.Cache.SetGen(ck, result, g)
 	return result
 }

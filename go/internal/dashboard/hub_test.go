@@ -784,3 +784,43 @@ func TestHubDomainsRoamingTotalAndIncompleteStatuses(t *testing.T) {
 		})
 	}
 }
+
+func TestHubDomainsErrorIsNotCached(t *testing.T) {
+	for _, path := range []string{"/api/atcfw/v1/security_policies", "/api/atcfw/v1/threat_feeds", "/api/atcfw/v1/named_lists", "/api/atcep/v1/roaming_devices", "/api/anycast/v1/accm/ac_runtime_statuses", "/api/atcdfp/v1/dfp_services", "/api/infra/v1/detail_hosts"} {
+		t.Run(path, func(t *testing.T) {
+			var fail atomic.Bool
+			var calls atomic.Int32
+			fail.Store(true)
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.URL.Path == path && fail.Load() {
+					w.WriteHeader(400)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{}, "total_result_count": 0})
+			})
+			first := s.FetchHubDomains()
+			found := false
+			for _, a := range asMap(first["availability"]) {
+				if a == "error" {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatal("fixture did not return an error")
+			}
+			fail.Store(false)
+			second := s.FetchHubDomains()
+			for section, a := range asMap(second["availability"]) {
+				if a == "error" {
+					t.Errorf("%s still cached error after recovery", section)
+				}
+			}
+			before := calls.Load()
+			s.FetchHubDomains()
+			if calls.Load() != before {
+				t.Error("successful result was not cached")
+			}
+		})
+	}
+}
