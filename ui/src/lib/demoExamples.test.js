@@ -71,6 +71,8 @@ test('a tiny real network listed first does not hide the examples: a bigger one 
     assert.equal(examples.length, 3, job)
   }
   assert.equal(examplesFor('dns', null, { ...REAL, subnets: [tiny, REAL.subnets[1]] })[0].answers.value, '10.2.1.10')
+  // A /29 has room for the Edit range too.
+  assert.equal(examplesFor('edit', null, { ...REAL, subnets: [tiny, { ...REAL.subnets[1], cidr: 29 }] }).length, 3)
 })
 
 test('real records are used only for read-only accounts without ready demo data', () => {

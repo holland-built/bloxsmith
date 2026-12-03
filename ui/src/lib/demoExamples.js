@@ -106,9 +106,9 @@ function realData(job, { spaces = [], subnets = [], zones = [], blocks = [] }) {
     return block ? { space, block } : null
   }
   const fits = (s) => s.id && Number(s.utilization?.free) >= (job === 'ip' ? 3 : 1) && addressIn(`${s.address}/${s.cidr}`, 1)
-  // A network of 16 or more addresses first, so a tiny one listed first
-  // (a /30 link) does not leave the Edit DHCP range example with no room.
-  const subnet = subnets.find((s) => fits(s) && Number(s.cidr) <= 28) || subnets.find(fits)
+  // The biggest network that fits, so a tiny one listed first (a /30 link)
+  // does not leave the Edit DHCP range example with no room.
+  const subnet = subnets.filter(fits).sort((a, b) => Number(a.cidr) - Number(b.cidr))[0]
   const forward = zones.filter((z) => z.id && bare(z.fqdn) && !/(^|\.)(in-addr|ip6)\.arpa$/i.test(bare(z.fqdn)))
   const zone = forward.find((z) => z.id.startsWith('dns/auth_zone/')) || forward[0]
   if (!subnet || !zone || (job === 'edit' && !zone.view)) return null
