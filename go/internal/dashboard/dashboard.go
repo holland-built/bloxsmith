@@ -290,6 +290,7 @@ func (s *Service) fetchAtRiskSubnets() (rows []any, total int, totalOK bool, deg
 			"_filter":               "utilization.utilization>=70",
 			"_limit":                "5000",
 			"_offset":               strconv.Itoa(offset),
+			"_order_by":             "id",
 			"_is_total_size_needed": "true",
 		})
 		if err != nil || http >= 400 {
