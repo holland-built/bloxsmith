@@ -274,6 +274,9 @@ func (s *Service) readCloudZoneOverlap(ctx context.Context) Metric {
 		rows, body, err := s.Rest.GetPageStrictCtx(ctx, "/api/ddi/v1/dns/auth_zone", map[string]string{
 			"_fields": "id,fqdn,tags", "_limit": fmt.Sprint(pageSize),
 			"_offset": fmt.Sprint(off), "_is_total_size_needed": "true",
+			// A stable order, as overlaps.go reads: without one the Portal can
+			// return overlapping pages, so zones go missing and the count is unread.
+			"_order_by": "id",
 		})
 		if err != nil {
 			return readFailure(ctx, 0, err)
