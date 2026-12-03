@@ -261,7 +261,7 @@ function QpsHero({ panelId, qps }) {
       panelId={panelId}
       span={4}
       title="DNS Query Rate — 24h"
-      right={<span className="flex items-center gap-1.5 text-note text-muted"><i className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.series }} />queries per second{qps.error && qps.data ? ' · last check failed, showing data from before' : ''}</span>}
+      right={<span className="flex items-center gap-1.5 text-note text-muted"><i className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.series }} />queries per second{qps.error && qps.data && !qps.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}
     >
       {qps.loading ? (
         <Skeleton h={250} />
@@ -578,7 +578,7 @@ function DnsServices({ panelId, services }) {
   ]
 
   return (
-    <Card panelId={panelId} span={2} title="DNS Services" right={<span className="text-note text-muted">{rows.length ? countOf(rows.length, 'service') : ''}{services.error && services.data ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={2} title="DNS Services" right={<span className="text-note text-muted">{rows.length ? countOf(rows.length, 'service') : ''}{services.error && services.data && !services.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {services.loading ? (
         <Skeleton h={180} />
       ) : (services.error && !services.data) || status === 'error' ? (
@@ -1022,7 +1022,7 @@ function RpzPanel({ panelId, rpz }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Blocklist zones" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'zone') : ''}{rpz.error && rpz.data ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={3} title="Blocklist zones" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'zone') : ''}{rpz.error && rpz.data && !rpz.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {rpz.loading ? (
         <Skeleton h={200} />
       ) : (rpz.error && !rpz.data) || status === 'error' ? (
@@ -1063,7 +1063,7 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Load-balanced names" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'name') : ''}{dtcLbdn.error && dtcLbdn.data ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={3} title="Load-balanced names" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'name') : ''}{dtcLbdn.error && dtcLbdn.data && !dtcLbdn.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {dtcLbdn.loading ? (
         <Skeleton h={200} />
       ) : (dtcLbdn.error && !dtcLbdn.data) || status === 'error' ? (

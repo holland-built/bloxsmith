@@ -393,7 +393,7 @@ function Overlaps({ panelId, overlaps, only, hp }) {
   const maxSpaces = Math.max(1, ...groups.map((g) => g.spaces))
 
   return (
-    <Card panelId={panelId} span={2} title="Overlapping ranges" right={<span className="text-note text-muted">IP spaces using each range{overlaps.error && overlaps.data ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={2} title="Overlapping ranges" right={<span className="text-note text-muted">IP spaces using each range{overlaps.error && overlaps.data && !overlaps.loading && !failed ? ' · last check failed, showing data from before' : ''}</span>}>
       {overlaps.loading ? (
         <Skeleton h={220} />
       ) : failed ? (

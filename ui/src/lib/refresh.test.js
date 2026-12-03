@@ -186,3 +186,29 @@ test('held DHCP lease headline survives a failed refresh', async () => {
   assert.equal(count({ status: 'error', count: 12 }), null)
   assert.equal(count(null), null)
 })
+
+// Evaluate the note's actual JSX condition, so an unavailable panel cannot
+// claim to be displaying a held result.
+for (const [page, feed, scope, good, bad] of [
+  ['Security', 'exposures', 'availability', 'ok', 'error'],
+  ['Dns', 'qps', 'status', 'ok', 'error'],
+  ['Dns', 'services', 'status', 'ok', 'error'],
+  ['Dns', 'rpz', 'status', 'ok', 'error'],
+  ['Dns', 'dtcLbdn', 'status', 'ok', 'error'],
+  ['Network', 'overlaps', 'failed', false, true],
+  ['overview/Briefing', 'dns', 'trend', { state: 'ok' }, { state: 'error' }],
+  ['overview/Briefing', 'audit', 'changes', { state: 'ok' }, { state: 'unavailable' }],
+]) {
+  test(`${page} ${feed} only labels displayed data as held`, () => {
+    const src = readFileSync(new URL(`../tabs/${page}.jsx`, import.meta.url), 'utf8')
+    const line = src.split('\n').find((s) => s.includes(`${feed}.error && ${feed}.data`) && s.includes('showing data from before'))
+    assert.ok(line)
+    const condition = line.slice(line.indexOf(`{${feed}.error`) + 1).split(/\s\?\s|\s&&\s<span/)[0]
+    const shown = new Function(feed, scope, `return !!(${condition})`)
+    const held = { error: new Error('refresh failed'), data: {}, loading: false }
+    assert.equal(shown(held, good), true)
+    assert.equal(shown(held, bad), false)
+    assert.equal(shown({ ...held, data: null }, good), false)
+    assert.equal(shown({ ...held, loading: true }, good), false)
+  })
+}

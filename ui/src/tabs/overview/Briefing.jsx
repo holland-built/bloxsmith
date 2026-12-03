@@ -109,8 +109,8 @@ export default function Briefing({ board, services, dns, licenses, updated }) {
           <section aria-labelledby="br-since">
             <h2 id="br-since">Last few hours</h2>
             <ul className="br-facts">
-              <Fact label="DNS traffic">{trendWords(trend)}{dns.error && dns.data ? ' · last check failed, showing data from before' : ''}</Fact>
-              <Fact label="Changes" tip={changes.tip}>{changeWords(changes)}{audit.error && audit.data ? ' · last check failed, showing data from before' : ''}</Fact>
+              <Fact label="DNS traffic">{trendWords(trend)}{dns.error && dns.data && !dns.loading && trend.state !== 'error' ? ' · last check failed, showing data from before' : ''}</Fact>
+              <Fact label="Changes" tip={changes.tip}>{changeWords(changes)}{audit.error && audit.data && !audit.loading && changes.state !== 'unavailable' ? ' · last check failed, showing data from before' : ''}</Fact>
               <Fact label="New issues" tip="Issues are dated from when this system first detected them, so 24 hours of history are required to identify new issues.">
                 {newIssuesWords({ problems, allRead: board.allRead, reading: board.reading, nowS: nowMs / 1000 })}
               </Fact>

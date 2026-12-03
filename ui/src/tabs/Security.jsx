@@ -963,7 +963,7 @@ function ExposuresPanel({ panelId, exposures }) {
         : count ? <span className="text-note text-muted">{count.toLocaleString()}</span> : null
 
   return (
-    <Card panelId={panelId} span={4} title="Exposures" right={<>{rightNode}{exposures.error && exposures.data && <span className="text-note text-muted"> · last check failed; showing data from before</span>}</>}>
+    <Card panelId={panelId} span={4} title="Exposures" right={<>{rightNode}{exposures.error && exposures.data && !exposures.loading && availability !== 'error' && <span className="text-note text-muted"> · last check failed; showing data from before</span>}</>}>
       {exposures.loading ? <Skeleton h={260} /> : availability === 'error' ? (
         <FeedUnavailable reason={payload.reason} label="Exposure information is unavailable" />
       ) : exposures.error && !exposures.data ? (
