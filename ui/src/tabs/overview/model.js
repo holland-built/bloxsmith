@@ -169,7 +169,7 @@ export function dnsTrend(dns) {
   if (dns.loading && !dns.data) return { state: 'loading' }
   if (failed) return { state: 'error' }
   const rows = (dns.data?.rows ?? []).filter((r) => Number.isFinite(Number(r.avg_value)))
-  if (!rows.length) return { state: 'empty', stale: !!licenses.error }
+  if (!rows.length) return { state: 'empty' }
   const now = Number(rows.at(-1).avg_value)
   const was = rows.length > 1 ? Number(rows[0].avg_value) : null
   const hours = rows.length > 1 ? Math.round((new Date(rows.at(-1).hour) - new Date(rows[0].hour)) / 3600000) : null
@@ -252,7 +252,7 @@ export function licenseSummary(licenses, nowMs) {
   // change, only one read of them failed (owner saw "unavailable", 2026-12-03).
   if ((licenses.error && !licenses.data) || licenses.data?.status === 'error') return { state: 'error' }
   const rows = licenses.data?.licenses ?? []
-  if (!rows.length) return { state: 'empty' }
+  if (!rows.length) return { state: 'empty', stale: !!licenses.error }
   const days = rows.map((l) => {
     const t = l.expiry ? Date.parse(l.expiry) : NaN
     return Number.isNaN(t) ? null : (t - nowMs) / 86400000
