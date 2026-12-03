@@ -975,7 +975,7 @@ const CLAIMS = [
   },
   {
     panel: 'security-lookalike-domains',
-    says: /If a refresh fails to load, the last count stays and says so\./,
+    says: /If a later refresh fails to load, a count already shown stays and says so\./,
     file: SECURITY,
     proofs: [
       { re: /\{rows\.length\} detected\{lookalikes\.error \? ' · last check failed, showing data from before' : ''\}/, expect: 'a failed load (lookalikes.error) over a held count adds the note; an unavailable answer clears counted instead' },
