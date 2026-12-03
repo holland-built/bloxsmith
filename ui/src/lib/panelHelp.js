@@ -169,7 +169,7 @@ export const PANEL_HELP = {
   },
   'security-lookalike-domains': {
     what: 'Domains somebody else registered that are spelled to look like yours, and which of your real domains each one imitates.',
-    look: 'A red "yes" means it was judged suspicious. No count means the source was not reached; 0 means checked and none found. If a later refresh fails to load, a count already shown stays and says so.',
+    look: 'A red "yes" means it was judged suspicious. No count means the source was not reached; 0 means checked and none found.',
   },
   'security-axur-incidents': {
     what: 'Security problems Axur found in the suppliers you depend on — exposed logins, dark-web mentions, weak certificates. Axur is a separate service.',

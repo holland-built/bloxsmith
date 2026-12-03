@@ -974,14 +974,6 @@ const CLAIMS = [
     ],
   },
   {
-    panel: 'security-lookalike-domains',
-    says: /If a later refresh fails to load, a count already shown stays and says so\./,
-    file: SECURITY,
-    proofs: [
-      { re: /\{rows\.length\} detected\{lookalikes\.error \? ' · last check failed, showing data from before' : ''\}/, expect: 'a failed load (lookalikes.error) over a held count adds the note; an unavailable answer clears counted instead' },
-    ],
-  },
-  {
     panel: 'infra-host-status',
     says: /When those two numbers differ, a line under the list says so\./,
     file: INFRA,
