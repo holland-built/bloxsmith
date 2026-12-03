@@ -858,3 +858,66 @@ func TestAxurFailedDiscoveryLogsEveryProbe(t *testing.T) {
 		t.Errorf("want all three probe failures logged in full, got: %q", out)
 	}
 }
+
+func TestAxurDiscoveryRecoversAfterOutage(t *testing.T) {
+	for _, mode := range []string{"outage", "permission_then_outage", "malformed"} {
+		t.Run(mode, func(t *testing.T) {
+			var failed atomic.Bool
+			failed.Store(true)
+			probe := func(w http.ResponseWriter, r *http.Request) {
+				if failed.Load() {
+					switch {
+					case mode == "permission_then_outage" && r.URL.Path == axurHistoryPath:
+						w.WriteHeader(http.StatusForbidden)
+					case mode == "malformed":
+						_, _ = w.Write([]byte("not json"))
+					default:
+						w.WriteHeader(http.StatusServiceUnavailable)
+					}
+					return
+				}
+				if r.URL.Path == axurAssetsPath {
+					jsonHandler(oneAsset)(w, r)
+					return
+				}
+				jsonHandler(`{"data":[]}`)(w, r)
+			}
+			s, _ := axurMux(t, map[string]http.HandlerFunc{
+				axurHistoryPath: probe, axurAssetsPath: probe, axurCustomersPath: probe,
+				"/vendor-monitor/customer-vendors-api/customer/ACME/indicators": indicatorsFor(`[]`),
+			})
+			if got := s.FetchAxurVendors(); got["unavailable"] == nil {
+				t.Fatalf("outage did not report unavailable: %v", got)
+			}
+			failed.Store(false)
+			if got := s.FetchAxurVendors(); got["customer"] != "ACME" || got["unavailable"] != nil {
+				t.Fatalf("recovered lookup = %v, want ACME without an error", got)
+			}
+		})
+	}
+}
+
+func TestAxurDiscoveryCachesUnauthorizedLikeForbidden(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			var calls atomic.Int32
+			denied := func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(status) }
+			s, _ := axurMux(t, map[string]http.HandlerFunc{axurHistoryPath: denied, axurAssetsPath: denied, axurCustomersPath: denied})
+			first := s.FetchAxurVendors()
+			if first["unavailable"] == nil {
+				t.Fatalf("permission error not reported: %v", first)
+			}
+			before := calls.Load()
+			if before != 3 {
+				t.Fatalf("probe count = %d, want 3", before)
+			}
+			second := s.FetchAxurVendors()
+			if second["unavailable"] != first["unavailable"] {
+				t.Errorf("cached failure changed: %v", second)
+			}
+			if n := calls.Load(); n != before {
+				t.Errorf("permission failure repeated probes: %d then %d", before, n)
+			}
+		})
+	}
+}

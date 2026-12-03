@@ -1,9 +1,13 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"reflect"
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -550,4 +554,273 @@ func TestFetchHubHealth_TruncatedEmptyGroupHasNoNotRunningList(t *testing.T) {
 		return
 	}
 	t.Fatal("no DHCP bucket")
+}
+
+func TestHubReadsRecoverAfterFailure(t *testing.T) {
+	for _, kind := range []string{"health", "inventory", "security"} {
+		t.Run(kind, func(t *testing.T) {
+			var failed atomic.Bool
+			failed.Store(true)
+			var hits atomic.Int32
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				if failed.Load() {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				writeResults(w, nil)
+			})
+			read := func() any {
+				switch kind {
+				case "health":
+					return s.FetchHubHealth()[0]["availability"]
+				case "inventory":
+					return s.FetchServiceInventory()["availability"]
+				default:
+					return s.FetchHubSecurity(3600, 50)["availability"]
+				}
+			}
+			if got := read(); got != "error" {
+				t.Fatalf("failed read availability = %v, want error", got)
+			}
+			failed.Store(false)
+			if got := read(); got != "ok" {
+				t.Fatalf("recovered read availability = %v, want ok", got)
+			}
+			before := hits.Load()
+			if got := read(); got != "ok" || hits.Load() != before {
+				t.Fatalf("successful answer was not cached: availability=%v, hits=%d then %d", got, before, hits.Load())
+			}
+		})
+	}
+}
+
+// These fixtures enforce the endpoint contracts measured by the live probes.
+func TestHubDomainsLivePagingContracts(t *testing.T) {
+	var calls sync.Map
+	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		counter, _ := calls.LoadOrStore(path, new(atomic.Int32))
+		counter.(*atomic.Int32).Add(1)
+		q := r.URL.Query()
+		offset, _ := strconv.Atoi(q.Get("_offset"))
+		limit, _ := strconv.Atoi(q.Get("_limit"))
+		total, key := 1005, "id"
+		switch path {
+		case "/api/infra/v1/detail_hosts":
+			writeResults(w, nil)
+			return
+		case "/api/atcep/v1/roaming_devices":
+			if q.Has("_order_by") {
+				http.Error(w, "Invalid order_by field: 'id'", 400)
+				return
+			}
+			key = "client_id"
+		case "/api/atcfw/v1/threat_feeds":
+			total, key = 92, "key"
+			if q.Has("_order_by") || q.Has("_offset") {
+				t.Errorf("threat feeds query = %s", r.URL.RawQuery)
+			}
+		case "/api/anycast/v1/accm/ac_runtime_statuses":
+			if q.Get("_limit") != "100" || len(q) != 1 {
+				t.Errorf("anycast query = %s", r.URL.RawQuery)
+			}
+			// The API ignores all pagination, returning the whole inventory.
+			offset, limit, total = 0, 1031, 1031
+		default:
+			if q.Get("_order_by") != "id" {
+				t.Errorf("%s needs id order", path)
+			}
+		}
+		if path != "/api/anycast/v1/accm/ac_runtime_statuses" && limit != 1000 {
+			t.Errorf("%s limit = %d, want 1000", path, limit)
+		}
+		rows := []map[string]any{}
+		for i := offset; i < total && i < offset+limit; i++ {
+			rows = append(rows, map[string]any{key: fmt.Sprint(i), "name": fmt.Sprint(i), "display_status": "online"})
+		}
+		body := map[string]any{"results": rows}
+		if key == "client_id" {
+			body["total_result_count"] = total
+			body["page_info"] = map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(body)
+	})
+	got := s.FetchHubDomains()
+	for section, want := range map[string]int{"security_policies": 1005, "named_lists": 1005, "dfp_services": 1005, "threat_feeds": 92, "anycast_ha": 1031} {
+		if n := len(anyToMaps(got[section])); n != want {
+			t.Errorf("%s count = %d, want %d", section, n, want)
+		}
+		if a := asMap(got["availability"])[section]; a != "ok" {
+			t.Errorf("%s availability = %v", section, a)
+		}
+	}
+	roaming := asMap(got["roaming_endpoints"])
+	if roaming["total"] != 1005 || roaming["by_status"].(map[string]int)["online"] != 1005 {
+		t.Errorf("roaming = %v, want 1005 total and online", roaming)
+	}
+	calls.Range(func(k, v any) bool {
+		want := int32(2)
+		if k == "/api/infra/v1/detail_hosts" || k == "/api/atcfw/v1/threat_feeds" || k == "/api/anycast/v1/accm/ac_runtime_statuses" {
+			want = 1
+		}
+		if n := v.(*atomic.Int32).Load(); n != want {
+			t.Errorf("%s calls = %d, want %d", k, n, want)
+		}
+		return true
+	})
+}
+
+func TestHubDomainsIncompleteInventoryIsUnavailable(t *testing.T) {
+	for _, mode := range []string{"page_failure", "repeated_page"} {
+		t.Run(mode, func(t *testing.T) {
+			var calls atomic.Int32
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/atcfw/v1/named_lists" {
+					writeResults(w, nil)
+					return
+				}
+				calls.Add(1)
+				if r.URL.Query().Get("_offset") != "0" && mode == "page_failure" {
+					w.WriteHeader(400)
+					return
+				}
+				rows := []map[string]any{}
+				for i := 0; i < 1000; i++ {
+					rows = append(rows, map[string]any{"id": fmt.Sprint(i)})
+				}
+				writeResults(w, rows)
+			})
+			got := s.FetchHubDomains()
+			if a := asMap(got["availability"])["named_lists"]; a != "error" {
+				t.Errorf("availability = %v, want error", a)
+			}
+			if n := calls.Load(); n != 2 {
+				t.Errorf("calls = %d, want 2", n)
+			}
+		})
+	}
+}
+
+func TestHubDomainsThreatFeedCapIsIncomplete(t *testing.T) {
+	var calls atomic.Int32
+	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/atcfw/v1/threat_feeds" {
+			writeResults(w, nil)
+			return
+		}
+		calls.Add(1)
+		rows := []map[string]any{}
+		for i := 0; i < 1000; i++ {
+			rows = append(rows, map[string]any{"key": fmt.Sprint(i)})
+		}
+		writeResults(w, rows)
+	})
+	got := s.FetchHubDomains()
+	if a := asMap(got["availability"])["threat_feeds"]; a != "partial" {
+		t.Errorf("availability = %v, want partial", a)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("calls = %d, want 1", n)
+	}
+}
+
+func TestHubDomainsRoamingTotalAndIncompleteStatuses(t *testing.T) {
+	for _, mode := range []string{"short", "repeat", "failure", "exact"} {
+		t.Run(mode, func(t *testing.T) {
+			var calls atomic.Int32
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/atcep/v1/roaming_devices" {
+					writeResults(w, nil)
+					return
+				}
+				n := calls.Add(1)
+				if r.URL.Query().Has("_order_by") {
+					http.Error(w, "Invalid order_by field: 'id'", 400)
+					return
+				}
+				if n > 1 && mode == "failure" {
+					w.WriteHeader(400)
+					return
+				}
+				count, total := 1000, 1005
+				if mode == "short" {
+					count = 15
+				}
+				if mode == "exact" {
+					total = 1000
+				}
+				rows := []map[string]any{}
+				for i := 0; i < count; i++ {
+					rows = append(rows, map[string]any{"client_id": fmt.Sprint(i), "display_status": "online"})
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"results": rows, "total_result_count": total, "page_info": map[string]any{}})
+			})
+			got := s.FetchHubDomains()
+			roaming := asMap(got["roaming_endpoints"])
+			total, wantCalls := 1005, int32(2)
+			if mode == "short" {
+				wantCalls = 1
+			}
+			if mode == "exact" {
+				total = 1000
+				wantCalls = 1
+			} else if roaming["truncated"] != true {
+				t.Errorf("statuses not marked incomplete: %v", roaming)
+			}
+			if roaming["total"] != total {
+				t.Errorf("total = %v, want %d", roaming["total"], total)
+			}
+			count := 1000
+			if mode == "short" {
+				count = 15
+			}
+			if roaming["by_status"].(map[string]int)["online"] != count {
+				t.Errorf("status counts = %v", roaming["by_status"])
+			}
+			if n := calls.Load(); n != wantCalls {
+				t.Errorf("calls = %d, want %d", n, wantCalls)
+			}
+		})
+	}
+}
+
+func TestHubDomainsErrorIsNotCached(t *testing.T) {
+	for _, path := range []string{"/api/atcfw/v1/security_policies", "/api/atcfw/v1/threat_feeds", "/api/atcfw/v1/named_lists", "/api/atcep/v1/roaming_devices", "/api/anycast/v1/accm/ac_runtime_statuses", "/api/atcdfp/v1/dfp_services", "/api/infra/v1/detail_hosts"} {
+		t.Run(path, func(t *testing.T) {
+			var fail atomic.Bool
+			var calls atomic.Int32
+			fail.Store(true)
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.URL.Path == path && fail.Load() {
+					w.WriteHeader(400)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{}, "total_result_count": 0})
+			})
+			first := s.FetchHubDomains()
+			found := false
+			for _, a := range asMap(first["availability"]) {
+				if a == "error" {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatal("fixture did not return an error")
+			}
+			fail.Store(false)
+			second := s.FetchHubDomains()
+			for section, a := range asMap(second["availability"]) {
+				if a == "error" {
+					t.Errorf("%s still cached error after recovery", section)
+				}
+			}
+			before := calls.Load()
+			s.FetchHubDomains()
+			if calls.Load() != before {
+				t.Error("successful result was not cached")
+			}
+		})
+	}
 }

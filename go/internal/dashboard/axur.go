@@ -276,11 +276,8 @@ func axurIndicatorValue(v any) int {
 // axurCustomerKey resolves the customer key for the indicators path, returning
 // (key, nil) on success or ("", degradeShape) with the reason.
 //
-// The cache holds either the resolved key or the FAILURE. Caching the failure
-// is deliberate and is not an accident of reuse: without it every dashboard
-// refresh re-runs both discovery calls, turning a permission problem into a
-// steady stream of 403s against a third party's API. The classification is
-// preserved, so the cached answer is the same answer, only cheaper.
+// The cache holds resolved keys, configuration answers and permission-only
+// failures, avoiding repeated 403s. Outages are retried on the next read.
 //
 // The cache key carries the credential fingerprint, so a key discovered under
 // one credential can never be used in the path while a different credential
@@ -300,10 +297,12 @@ func (s *Service) axurCustomerKey(client *rest.Client, cred string) (string, map
 			return key, nil
 		}
 	}
-	key, degraded := s.axurDiscoverCustomer(client)
 	g := s.Cache.Gen()
+	key, degraded, cacheFailure := s.axurDiscoverCustomer(client)
 	if degraded != nil {
-		s.Cache.SetGen(ck, degraded, g)
+		if cacheFailure {
+			s.Cache.SetGen(ck, degraded, g)
+		}
 		return "", degraded
 	}
 	s.Cache.SetGen(ck, key, g)
@@ -327,7 +326,8 @@ func (s *Service) axurCustomerKey(client *rest.Client, cred string) (string, map
 // cannot reach was unhappy. The failure is still LOGGED either way, at the
 // point it is captured rather than at the point it wins, so the body that
 // explains it never depends on which outcome came out on top.
-func (s *Service) axurDiscoverCustomer(client *rest.Client) (string, map[string]any) {
+func (s *Service) axurDiscoverCustomer(client *rest.Client) (string, map[string]any, bool) {
+	cacheFailure := true
 	var firstErr error
 	var failures []probeFailure
 	anySucceeded := false
@@ -370,6 +370,9 @@ func (s *Service) axurDiscoverCustomer(client *rest.Client) (string, map[string]
 			// below, in full when discovery FAILED and as one quiet line when it
 			// succeeded anyway.
 			failures = append(failures, probeFailure{path: probe.path, err: err})
+			if ue, ok := err.(*rest.UpstreamError); !ok || (ue.Status != 401 && ue.Status != 403) {
+				cacheFailure = false
+			}
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -402,15 +405,15 @@ func (s *Service) axurDiscoverCustomer(client *rest.Client) (string, map[string]
 	}
 	switch {
 	case len(unique) == 1:
-		return unique[0], nil
+		return unique[0], nil, false
 	case len(unique) > 1:
 		log.Printf("axur: discovery saw %d distinct customer keys; refusing to guess", len(unique))
 		return "", axurNeedsCustomerKey(fmt.Sprintf(
-			"This Axur key can see %d accounts, so Bloxsmith cannot tell which one to read.", len(unique)))
+			"This Axur key can see %d accounts, so Bloxsmith cannot tell which one to read.", len(unique))), cacheFailure
 	case anySucceeded:
 		// A clean answer that simply carried no code. Actionable, and it beats
 		// reporting a sibling probe's failure.
-		return "", axurNeedsCustomerKey("Axur did not report an account code for this key.")
+		return "", axurNeedsCustomerKey("Axur did not report an account code for this key."), cacheFailure
 	}
 	// EVERY probe failed. An outage or an entitlement problem, not a
 	// configuration one, and it keeps its own category — telling an operator to
@@ -420,7 +423,7 @@ func (s *Service) axurDiscoverCustomer(client *rest.Client) (string, map[string]
 		degraded["unavailable"] = "Could not look up the Axur account code. " + r +
 			" Set AXUR_CUSTOMER_KEY to skip the lookup."
 	}
-	return "", degraded
+	return "", degraded, cacheFailure
 }
 
 // probeFailure holds a failed probe until the outcome is known, so the log can
