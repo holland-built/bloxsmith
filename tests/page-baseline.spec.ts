@@ -167,14 +167,19 @@ for (const id of HAS_FIXTURES) {
     await page.goto(id === 'dossier' ? `/#${DOSSIER_QUERY}` : `/#${id}`);
     const main = await readyMain(page, id);
 
+    // A panel that was deleted stops calling its endpoint. The snapshot would
+    // change too, but this names the cause instead of leaving someone to diff
+    // YAML and guess. It waits, because a page can show its heading before a
+    // part of it that loads from its own file has asked for anything: Automate's
+    // form did, and on slow CI machines this failed by chance (2026-12-02).
+    await expect
+      .poll(() => fx.neverCalled(), { message: 'fixtures that were never requested — did a panel disappear?' })
+      .toEqual([]);
     // Every /api/ call the page made was one this fixture set knows about. An
     // unmatched request means the page asked for something new — a real change
     // worth failing on, and one a snapshot alone would not necessarily show.
+    // Checked after the wait above, so calls from late-loading parts count too.
     expect(fx.unmatched(), 'unmatched /api/ requests — add them to tests/page-fixtures.ts').toEqual([]);
-    // And the reverse: a panel that was deleted stops calling its endpoint. The
-    // snapshot would change too, but this names the cause instead of leaving
-    // someone to diff YAML and guess.
-    expect(fx.neverCalled(), 'fixtures that were never requested — did a panel disappear?').toEqual([]);
 
     // With every feed reporting ok, the failure copy that tier-1 baselines are
     // full of must be absent. This is the guard tier 1 could not have: it is
