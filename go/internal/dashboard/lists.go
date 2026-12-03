@@ -110,7 +110,7 @@ func (s *Service) ListTargets() (map[string]any, error) {
 	}
 	redirects, err := s.Rest.GetStrict(atcfw+"/custom_redirects", map[string]string{"_fields": "name", "_limit": "1000"})
 	if err != nil {
-		return nil, err
+		redirects = nil
 	}
 	names := []string{}
 	for _, r := range redirects {

@@ -413,3 +413,30 @@ func TestPreviewRefusesANewListWhenTheTenantIsFull(t *testing.T) {
 		t.Fatalf("99 lists should leave room for one more, got %d", status)
 	}
 }
+
+func TestListTargetsRedirectFailureKeepsListsAndPolicies(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusServiceUnavailable} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == atcfw+"/custom_redirects" {
+					w.WriteHeader(status)
+					return
+				}
+				writeResults(w, []map[string]any{{"id": 7, "name": r.URL.Path}})
+			})
+			got, err := s.ListTargets()
+			if err != nil {
+				t.Fatalf("ListTargets failed despite available lists and policies: %v", err)
+			}
+			for _, field := range []string{"lists", "policies"} {
+				rows := got[field].([]any)
+				if len(rows) != 1 || asMap(rows[0])["id"] != float64(7) {
+					t.Errorf("%s = %v, want the available row", field, rows)
+				}
+			}
+			if names, ok := got["redirects"].([]string); !ok || names == nil || len(names) != 0 {
+				t.Errorf("redirects = %#v, want empty array", got["redirects"])
+			}
+		})
+	}
+}
