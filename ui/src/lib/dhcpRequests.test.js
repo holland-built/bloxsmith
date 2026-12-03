@@ -31,3 +31,8 @@ test('a real zero is shown', () => {
 test('loading', () => {
   assert.equal(dhcpTotal({ loading: true, data: null }, 'discover', 'today').state, 'loading')
 })
+
+test('held DHCP totals survive a failed refresh', () => {
+  const f = feed({ discover: { today: { status: 'ok', value: 123 } } }, { error: new Error('refresh failed') })
+  assert.equal(dhcpTotal(f, 'discover', 'today').text, '123')
+})

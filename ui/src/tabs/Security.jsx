@@ -155,7 +155,7 @@ function SeverityHero({ panelId, hub, events }) {
   // hub.error covers the transport path (any non-2xx, or the 12s abort in
   // lib/api.js) — availability:"error" alone only covers the upstream-
   // reported failure, missing the case where the fetch itself never completed.
-  const unavailable = hub.data?.availability === 'error' || !!hub.error
+  const unavailable = hub.data?.availability === 'error' || (!!hub.error && !hub.data)
   const hourly = useMemo(() => {
     const buckets = new Array(24).fill(0)
     let any = false
@@ -271,7 +271,7 @@ function KpiStack({ panelId, hub, events, acks }) {
 
   return (
     <Card panelId={panelId} span={2} title="Response summary">
-      {hub.loading ? <Skeleton h={200} /> : hub.data?.availability === 'error' || hub.error ? (
+      {hub.loading ? <Skeleton h={200} /> : hub.data?.availability === 'error' || (hub.error && !hub.data) ? (
         <FeedUnavailable reason={hub.data?.reason} label="Threat information is unavailable" />
       ) : (
         <>
@@ -419,7 +419,7 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
   // hub.error covers the transport path (any non-2xx, or the 12s abort in
   // lib/api.js) — availability:"error" alone only covers the upstream-
   // reported failure, missing the case where the fetch itself never completed.
-  const unavailable = hub.data?.availability === 'error' || !!hub.error
+  const unavailable = hub.data?.availability === 'error' || (!!hub.error && !hub.data)
 
   const filtered = useMemo(() => {
     if (landing) return events.filter((e) => sevRank(e.severity) <= 1)
@@ -610,11 +610,11 @@ function LookalikeTable({ panelId, lookalikes }) {
 
   // "0 detected" is a measurement. When the fetch failed, or upstream declared
   // itself unavailable, nothing was measured — the count is unknown, not zero.
-  const counted = !lookalikes.error && !d.unavailable
+  const counted = (!lookalikes.error || !!lookalikes.data) && !d.unavailable
 
   return (
-    <Card panelId={panelId} span={3} title="Lookalike domains" right={counted ? <span className="text-note text-muted">{rows.length} detected</span> : null}>
-      {lookalikes.loading ? <Skeleton h={220} /> : lookalikes.error ? (
+    <Card panelId={panelId} span={3} title="Lookalike domains" right={counted ? <span className="text-note text-muted">{rows.length} detected{lookalikes.error ? ' · last check failed, showing data from before' : ''}</span> : null}>
+      {lookalikes.loading ? <Skeleton h={220} /> : lookalikes.error && !lookalikes.data ? (
         // Previously byte-identical to a genuinely empty result ("no data") —
         // a dead feed read as a clean estate.
         <FeedUnavailable reason={lookalikes.error.message || undefined} label="Lookalike domain information is unavailable" />
@@ -688,7 +688,7 @@ function AxurPanel({ panelId, axur }) {
 
   // Same rule as LookalikeTable: a total is a measurement, and nothing was
   // measured when the fetch failed or upstream declared itself unavailable.
-  const counted = !axur.error && !d.unavailable && d.configured !== false
+  const counted = (!axur.error || !!axur.data) && !d.unavailable && d.configured !== false
 
   return (
     <Card
@@ -698,11 +698,11 @@ function AxurPanel({ panelId, axur }) {
       // No count at all when nothing was read: a dash there read as one (GUI audit R2-C9).
       right={counted ? (
         <span className="text-note text-muted">
-          {`${(d.total_credentials ?? 0).toLocaleString()} credentials · ${rows.length} suppliers`}
+          {`${(d.total_credentials ?? 0).toLocaleString()} credentials · ${rows.length} suppliers`}{axur.error ? ' · last check failed, showing data from before' : ''}
         </span>
       ) : null}
     >
-      {axur.loading ? <Skeleton h={220} /> : axur.error ? (
+      {axur.loading ? <Skeleton h={220} /> : axur.error && !axur.data ? (
         <FeedUnavailable reason={axur.error.message || undefined} label="Axur information is unavailable" />
       ) : d.configured === false ? (
         // Names both places a key can go, Settings first: that is a box on this
@@ -963,10 +963,10 @@ function ExposuresPanel({ panelId, exposures }) {
         : count ? <span className="text-note text-muted">{count.toLocaleString()}</span> : null
 
   return (
-    <Card panelId={panelId} span={4} title="Exposures" right={rightNode}>
+    <Card panelId={panelId} span={4} title="Exposures" right={<>{rightNode}{exposures.error && exposures.data && !exposures.loading && availability !== 'error' && <span className="text-note text-muted"> · last check failed; showing data from before</span>}</>}>
       {exposures.loading ? <Skeleton h={260} /> : availability === 'error' ? (
         <FeedUnavailable reason={payload.reason} label="Exposure information is unavailable" />
-      ) : exposures.error ? (
+      ) : exposures.error && !exposures.data ? (
         // A transport failure/500/abort used to fall into "no exposures
         // reported" — an all-clear attack surface produced by a dead fetch.
         <FeedUnavailable reason={exposures.error.message || undefined} label="Exposure information is unavailable" />

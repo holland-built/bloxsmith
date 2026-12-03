@@ -204,9 +204,9 @@ export function feedSummary(rows) {
  * the upstream read fails, and rendering that as "nothing changed" would
  * report a broken feed as a quiet tenant.
  */
-export function feedState({ payload, error, loading = false, rowsInWindow = [] } = {}) {
+export function feedState({ payload, loading = false, rowsInWindow = [] } = {}) {
   if (loading) return 'loading'
-  if (error || !payload || payload.status === 'error') return 'unavailable'
+  if (!payload || payload.status === 'error') return 'unavailable'
   return rowsInWindow.length > 0 ? 'ok' : 'empty'
 }
 

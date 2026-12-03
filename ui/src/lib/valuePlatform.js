@@ -36,7 +36,7 @@ export const PLATFORM_ROWS = [
 /** One metric as { state, value, text }. state: loading, ok, empty, error or unavailable. */
 export function platformMetric(feed, key) {
   if (feed?.loading && !feed?.data) return { state: 'loading', value: null, text: 'Loading…' }
-  const m = feed?.error ? null : feed?.data?.metrics?.[key]
+  const m = feed?.data?.metrics?.[key]
   if (!m || m.status === 'error') return { state: 'error', value: null, text: NOT_CHECKED }
   if (m.status === 'unavailable') {
     return { state: 'unavailable', value: null, text: m.reason || 'Not available on this tenant.' }
@@ -50,7 +50,7 @@ export function platformMetric(feed, key) {
 
 /** The uptime per-host list as [{ name, text }], sorted as the server sent it. */
 export function uptimeHosts(feed) {
-  const m = feed?.error ? null : feed?.data?.metrics?.uptime
+  const m = feed?.data?.metrics?.uptime
   if (!m || m.status !== 'ok') return []
   return (m.hosts ?? []).map((h) => {
     const v = reading(h.value)

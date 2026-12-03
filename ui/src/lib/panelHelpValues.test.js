@@ -957,8 +957,8 @@ const CLAIMS = [
     file: SECURITY,
     proofs: [
       {
-        re: /const counted = !axur\.error && !d\.unavailable && d\.configured !== false/,
-        expect: 'a total is only claimed when the fetch worked, upstream did not declare itself unavailable, and a key is configured',
+        re: /const counted = \(!axur\.error \|\| !!axur\.data\) && !d\.unavailable && d\.configured !== false/,
+        expect: 'a total is only claimed when a fetch worked (now or held from before), upstream did not declare itself unavailable, and a key is configured',
       },
       { re: /right=\{counted \? \(/, expect: 'the header shows a total only when counted' },
       { re: /\) : null\}\s*>\s*\{axur\.loading/, expect: 'otherwise the header shows nothing, never 0 or a dash' },
@@ -966,11 +966,11 @@ const CLAIMS = [
   },
   {
     panel: 'security-lookalike-domains',
-    says: /When the source could not be reached no count is shown, because nothing was checked; 0 means checked and none found\./,
+    says: /No count means the source was not reached; 0 means checked and none found\./,
     file: SECURITY,
     proofs: [
-      { re: /const counted = !lookalikes\.error && !d\.unavailable/, expect: 'a count is only claimed when the fetch worked and upstream did not declare itself unavailable' },
-      { re: /right=\{counted \? <span className="text-note text-muted">\{rows\.length\} detected<\/span> : null\}/, expect: 'otherwise the header shows nothing, never 0 or a dash' },
+      { re: /const counted = \(!lookalikes\.error \|\| !!lookalikes\.data\) && !d\.unavailable/, expect: 'a count is only claimed when a fetch worked (now or held from before) and upstream did not declare itself unavailable' },
+      { re: /right=\{counted \? <span className="text-note text-muted">\{rows\.length\} detected[^\n]*<\/span> : null\}/, expect: 'with no count the header shows nothing, never 0 or a dash' },
     ],
   },
   {

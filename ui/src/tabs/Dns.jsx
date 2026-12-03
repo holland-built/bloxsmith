@@ -69,7 +69,7 @@ function signing(dnssec) {
   const rows = dnssec.data?.rows ?? []
   // CSPDnssec returns status:"error" at HTTP 200 on an upstream failure — the
   // fetch itself never errors, so `dnssec.error` alone never catches this.
-  const failed = !!dnssec.error || dnssec.data?.status === 'error'
+  const failed = (!!dnssec.error && !dnssec.data) || dnssec.data?.status === 'error'
   const publicRows = rows.filter((r) => r.public_name)
   return {
     rows,
@@ -87,7 +87,7 @@ function signing(dnssec) {
 // publish no TTL were never checked, so the zone tile names the population it
 // covers. Colour only where something needs a look.
 function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoading, dnssec }) {
-  const qpsOk = !qps.loading && !qps.error && qps.data?.status !== 'error'
+  const qpsOk = !qps.loading && (!qps.error || !!qps.data) && qps.data?.status !== 'error'
   const rows = qpsOk ? qps.data?.rows ?? [] : []
   // A missing latest reading is a dash, never 0.
   const last = rows.length ? reading(rows[rows.length - 1].avg_value) : null
@@ -109,7 +109,7 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
     : sg.unsigned > 0 ? [SEV_WORD.warn, 'warn'] : sg.publicRows.length ? ['Healthy', 'ok'] : ['', 'none']
 
   const svc = services.data?.rows
-  const svcOk = !services.loading && !services.error && services.data?.status !== 'error' && Array.isArray(svc)
+  const svcOk = !services.loading && (!services.error || !!services.data) && services.data?.status !== 'error' && Array.isArray(svc)
   const svcCapped = svcOk && svc.length >= SERVICES_LIMIT
 
   return [
@@ -261,11 +261,11 @@ function QpsHero({ panelId, qps }) {
       panelId={panelId}
       span={4}
       title="DNS Query Rate — 24h"
-      right={<span className="flex items-center gap-1.5 text-note text-muted"><i className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.series }} />queries per second</span>}
+      right={<span className="flex items-center gap-1.5 text-note text-muted"><i className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.series }} />queries per second{qps.error && qps.data && !qps.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}
     >
       {qps.loading ? (
         <Skeleton h={250} />
-      ) : qps.error || status === 'error' ? (
+      ) : (qps.error && !qps.data) || status === 'error' ? (
         <FeedUnavailable label="DNS Query Rate unavailable" reason={failReason(qps)} />
       ) : chartData.length === 0 ? (
         <Empty>No DNS query rate readings for this period</Empty>
@@ -324,7 +324,7 @@ const ANSWER_SHARES = [
 ]
 
 function DnsAnswers({ panelId, health }) {
-  const dead = !health.loading && (!!health.error || health.data?.status === 'error')
+  const dead = !health.loading && ((!!health.error && !health.data) || health.data?.status === 'error')
   const stat = ([key, label, tip]) => {
     const m = healthMetric(health, key)
     return (
@@ -434,7 +434,7 @@ function FailedLookups({ panelId }) {
             </div>
           )}
           {v.note && <div className="text-copy text-muted mt-2" data-failed-note="">{v.note}</div>}
-          {v.source && <div className="text-note text-muted mt-2" data-failed-source="">{v.source}</div>}
+          {v.source && <div className="text-note text-muted mt-2" data-failed-source="">{v.source}{feed.error && feed.data ? ' Last check failed; showing data from before.' : ''}</div>}
           </>}
         </>
       )}
@@ -578,10 +578,10 @@ function DnsServices({ panelId, services }) {
   ]
 
   return (
-    <Card panelId={panelId} span={2} title="DNS Services" right={<span className="text-note text-muted">{rows.length ? countOf(rows.length, 'service') : ''}</span>}>
+    <Card panelId={panelId} span={2} title="DNS Services" right={<span className="text-note text-muted">{rows.length ? countOf(rows.length, 'service') : ''}{services.error && services.data && !services.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {services.loading ? (
         <Skeleton h={180} />
-      ) : services.error || status === 'error' ? (
+      ) : (services.error && !services.data) || status === 'error' ? (
         <FeedUnavailable label="DNS Services unavailable" reason={failReason(services)} />
       ) : rows.length === 0 ? (
         <Empty>No DNS services found</Empty>
@@ -601,7 +601,7 @@ function QueryVolume7d({ panelId, analytics }) {
   // error or an explicit availability:"error" from the backend (a dead
   // cubejs) counts as broken; a genuinely empty "ok" fetch does not.
   const volume = analytics.data?.volume ?? []
-  const broken = !!analytics.error || analytics.data?.availability === 'error'
+  const broken = (!!analytics.error && !analytics.data) || analytics.data?.availability === 'error'
   // `r.hour ?? i` was reading a field these rows have never carried. Verified
   // against the live feed on 2026-08-07: each row is
   // {timestamp, "timestamp.day", total_query_count} — no `hour` anywhere, so
@@ -668,7 +668,7 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
   // feed, because only that feed marks which names are public.
   const notSigned = issuesOnly === 'dnssec'
   const kind = issuesOnly && issuesOnly !== '1' && !notSigned ? issuesOnly : null
-  const signingFailed = !!dnssec.error || dnssec.data?.status === 'error'
+  const signingFailed = (!!dnssec.error && !dnssec.data) || dnssec.data?.status === 'error'
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase()
@@ -1022,10 +1022,10 @@ function RpzPanel({ panelId, rpz }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Blocklist zones" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'zone') : ''}</span>}>
+    <Card panelId={panelId} span={3} title="Blocklist zones" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'zone') : ''}{rpz.error && rpz.data && !rpz.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {rpz.loading ? (
         <Skeleton h={200} />
-      ) : rpz.error || status === 'error' ? (
+      ) : (rpz.error && !rpz.data) || status === 'error' ? (
         <FeedUnavailable label="Blocklist zones unavailable" reason={failReason(rpz)} />
       ) : rows.length === 0 ? (
         <Empty>No blocklist zones</Empty>
@@ -1063,10 +1063,10 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Load-balanced names" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'name') : ''}</span>}>
+    <Card panelId={panelId} span={3} title="Load-balanced names" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'name') : ''}{dtcLbdn.error && dtcLbdn.data && !dtcLbdn.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {dtcLbdn.loading ? (
         <Skeleton h={200} />
-      ) : dtcLbdn.error || status === 'error' ? (
+      ) : (dtcLbdn.error && !dtcLbdn.data) || status === 'error' ? (
         <FeedUnavailable label="Load-balanced names unavailable" reason={failReason(dtcLbdn)} />
       ) : rows.length === 0 ? (
         <Empty>No load-balanced names</Empty>

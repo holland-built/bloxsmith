@@ -46,7 +46,7 @@ function fmtDate(v) {
 // skeleton rather than accusing the feed.
 function feedStatus(api, name) {
   if (api.loading && !api.data) return undefined
-  if (api.error || !api.data) return 'error'
+  if (!api.data) return 'error'
   return sliceState(api.data, name).status
 }
 
@@ -233,7 +233,7 @@ const SERVICE_DOWN_COLUMNS = [
 function servicesDownLine(service, feed) {
   if (feed.loading && !feed.data) return { state: 'loading', line: `Checking ${service} services…` }
   const bucket = Array.isArray(feed.data) ? feed.data.find((b) => b.name === service) : null
-  if (feed.error || !Array.isArray(feed.data) || bucket?.availability === 'error') {
+  if (!Array.isArray(feed.data) || bucket?.availability === 'error') {
     return { state: 'failed', line: `${service} services could not be loaded, so it is not known which are down.` }
   }
   if (!bucket) return { state: 'failed', line: `There is no service group called ${service}.` }
@@ -270,7 +270,7 @@ function ServicesDown({ service, feed }) {
   return (
     <section ref={ref} tabIndex={-1} aria-labelledby={headingId} data-services-down={service} className={`bg-card border border-card-border rounded-surface p-3 mb-4 scroll-mt-[72px] outline-none ${FOCUS_RING}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-copy font-semibold text-txt min-w-0"><span role="status">{view.line}</span></h2>
+        <h2 id={headingId} className="text-copy font-semibold text-txt min-w-0"><span role="status">{view.line}{feed.error && feed.data && view.state !== 'failed' ? ' The last check failed; showing the list from before.' : ''}</span></h2>
         <button type="button" onClick={() => { location.hash = 'infra' }} className={`text-copy font-medium text-link px-2 py-1 rounded-control cursor-pointer outline-none ${FOCUS_RING}`}>
           Show all
         </button>
@@ -403,7 +403,7 @@ const DNS_HOST_METRICS = [
 
 function HostLoad({ hostMetrics, dnsHealth }) {
   if (!hostMetrics || (hostMetrics.loading && !hostMetrics.data)) return <Skeleton h={60} />
-  const failed = !!hostMetrics.error || hostMetrics.data?.availability !== 'ok'
+  const failed = (!!hostMetrics.error && !hostMetrics.data) || hostMetrics.data?.availability !== 'ok'
   // Per metric: a metric with host rows gets a column; one Infoblox reports
   // only for the whole account keeps its all-hosts line below the table.
   const { perHost, accountWide } = splitPerHost(dnsHealth, DNS_HOST_METRICS.map(([k]) => k))
@@ -758,7 +758,7 @@ function ServiceHealth({ panelId, feed }) {
   // Every bucket carries its own availability, and the whole feed is dead only
   // when all of them say so — which is exactly how the Go side marks a failed
   // detail_services read. A transport failure has no body at all.
-  const dead = !feed.loading && (!!feed.error || (rows.length > 0 && rows.every((b) => b.availability === 'error')))
+  const dead = !feed.loading && ((!!feed.error && !feed.data) || (rows.length > 0 && rows.every((b) => b.availability === 'error')))
 
   const pill = (status) => {
     if (status === 'ok') return { background: theme.pillOkBg, color: theme.pillOkFg }

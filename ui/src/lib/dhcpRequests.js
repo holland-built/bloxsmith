@@ -25,7 +25,7 @@ export const HA_NOTE = 'If your DHCP servers work in pairs, one backing up the o
 /** One total: { state, value, text }. state is 'loading', 'ok', 'empty' or 'error'. */
 export function dhcpTotal(feed, metric, window) {
   if (feed?.loading && !feed?.data) return { state: 'loading', value: null, text: 'Loading…' }
-  const t = feed?.error ? null : feed?.data?.metrics?.[metric]?.[window]
+  const t = feed?.data?.metrics?.[metric]?.[window]
   if (!t || t.status === 'error') return { state: 'error', value: null, text: NOT_CHECKED }
   const v = reading(t.value)
   if (t.status !== 'ok' || v == null) return { state: 'empty', value: null, text: NO_READINGS }

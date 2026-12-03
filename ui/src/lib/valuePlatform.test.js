@@ -32,7 +32,9 @@ test('a failed read says not checked, never 0', () => {
   const f = feed({ ...live, queries: { status: 'error', value: null, unit: 'queries' } })
   assert.deepEqual(platformMetric(f, 'queries'), { state: 'error', value: null, text: NOT_CHECKED })
   assert.equal(platformMetric(feed({}), 'roaming').text, NOT_CHECKED)
-  assert.equal(platformMetric({ error: 'boom', data: { metrics: live } }, 'cache_hit').text, NOT_CHECKED)
+  // Report E row 13: a failed refresh keeps the previously read value.
+  assert.equal(platformMetric({ error: 'boom', data: { metrics: live } }, 'cache_hit').text, '45%')
+  assert.equal(platformMetric({ error: 'boom', data: null }, 'cache_hit').text, NOT_CHECKED)
 })
 
 test('ok with a null or non-numeric value is no readings, not 0', () => {
@@ -73,4 +75,12 @@ test('rows come in order with the HA note on DHCP only', () => {
   assert.deepEqual(rows.map((r) => r.key), ['queries', 'cache_hit', 'uptime', 'dhcp_assigned', 'roaming'])
   assert.equal(rows[3].note, DHCP_HA_NOTE)
   assert.equal(rows.filter((r) => r.note).length, 1)
+})
+
+test('held platform metrics survive a failed refresh', () => {
+  assert.equal(platformMetric(feed(live, { error: new Error('refresh failed') }), 'queries').text, '25.4 million')
+})
+test('held uptime hosts survive a failed refresh', () => {
+  const f = feed({ uptime: { status: 'ok', unit: 'percent', hosts: [{ host: 'a', value: 98 }] } }, { error: new Error('refresh failed') })
+  assert.deepEqual(uptimeHosts(f), [{ name: 'a', text: '98%' }])
 })

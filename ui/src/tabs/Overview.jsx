@@ -89,11 +89,13 @@ export default function Overview() {
   // tile's detail and under the DNS chart. Read once a minute: a day's
   // average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000 })
-  const board = useBoard(dns, health)
+  // The whole last 24 hours counted on the server, not the newest 500 rows.
+  const audit = useApi('/api/csp-audit-count', { poll: 60000 })
+  const board = useBoard(dns, health, licenses, audit)
 
   return (
     <div className="w-full px-6 py-5">
-      <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} updated={<Updated board={board} />} />
+      <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
       <h2 className="text-copy font-semibold mb-2">Service details</h2>
       <div className="ov-look">
         <Tiles board={board} dns={dns} health={health} />
@@ -111,7 +113,7 @@ export default function Overview() {
 
 // ---------- the board's data ----------
 
-function useBoard(dns, dnsHealth) {
+function useBoard(dns, dnsHealth, licenses, audit) {
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
   // first's result instead of fetching 294KB again.
@@ -126,15 +128,15 @@ function useBoard(dns, dnsHealth) {
   // A failed /api/data has no payload at all, so every slice would read as
   // [] — "you have none" over a dead backend. Requested but missing is an
   // error, never an empty estate (the rule lib/data.js gives the other tabs).
-  const feedDown = !data.loading && (!!data.error || data.data == null)
+  const feedDown = !data.loading && (data.data == null)
   const sliceOk = (name) => !data.loading && !feedDown && meta[name] !== 'error'
   const hosts = data.data?.hosts ?? []
   const subnets = data.data?.subnets ?? []
   const leases = data.data?.leases ?? []
 
-  const secOk = !sec.loading && !sec.error && sec.data?.availability === 'ok'
+  const secOk = !sec.loading && (!sec.error || !!sec.data) && sec.data?.availability === 'ok'
   const secCounts = secOk ? { critical: sec.data.counts?.critical ?? 0, high: sec.data.counts?.high ?? 0, note: sec.data.truncated ? `in the latest ${n0(countedOf(sec.data))} events` : '' } : null
-  const incOk = !inc.loading && !inc.error && Array.isArray(inc.data?.incidents)
+  const incOk = !inc.loading && (!inc.error || !!inc.data) && Array.isArray(inc.data?.incidents)
   const incidents = incOk ? inc.data.incidents : []
   const firstSeen = Object.fromEntries(incidents.map((i) => [i.key || i.category, i.first_detected_at]))
   const now = Date.now() / 1000
@@ -152,12 +154,12 @@ function useBoard(dns, dnsHealth) {
     }
   }
 
-  const svcRows = health.loading || health.error || !Array.isArray(health.data) ? [] : health.data
+  const svcRows = health.loading || (health.error && !health.data) || !Array.isArray(health.data) ? [] : health.data
   const svc = Object.fromEntries(svcRows.map((s) => [s.name, s]))
-  const svcState = (name) => (health.loading ? { loading: true } : health.error ? { failed: true } : svc[name] ?? null)
+  const svcState = (name) => (health.loading ? { loading: true } : health.error && !health.data ? { failed: true } : svc[name] ?? null)
 
   const rows = dns.data?.rows ?? []
-  const dnsOk = !dns.loading && !dns.error && dns.data?.status !== 'error'
+  const dnsOk = !dns.loading && (!dns.error || !!dns.data) && dns.data?.status !== 'error'
   const qps = dnsOk && rows.length ? Number(rows[rows.length - 1].avg_value) : null
   const offline = sliceOk('hosts') ? hosts.filter((h) => statusBucket(h.status) === 'offline').length : null
   const activeLeases = sliceOk('leases') ? leases.filter((l) => l.state === 'active').length : null
@@ -224,9 +226,12 @@ function useBoard(dns, dnsHealth) {
   // Whether the briefing may say no issue is new: every source answered, in
   // full. A partial service list or a sampled feed could be hiding one.
   const reading = health.loading || sitelists.loading || Object.values(issuesChecked).includes('loading')
-  const allRead = !health.error && !sitelists.error && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
+  const stale = [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
+  // The pill's time is when the inventory arrived, so it can only date a failure of the inventory itself.
+  const inventoryStale = !!data.error && !!data.data && !data.loading
+  const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading }
+  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale }
 }
 
 // ---------- the top of the page: tiles, the chosen tile's chart, the board ----------
@@ -517,10 +522,10 @@ function ServiceBoard({ board, dns }) {
 // "Updated 11:02 PM" from when the inventory arrived, not when the page drew.
 // Its tip is the coverage line: what was loaded, and what could not be.
 function Updated({ board }) {
-  const label = board.feedDown ? 'Information is unavailable' : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
+  const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">
-      <span className={`ov-live ${board.feedDown ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}
+      <span className={`ov-live ${board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}
     </Tip>
   )
 }
@@ -711,7 +716,7 @@ function DnsHero({ dns, health, panelId }) {
     >
       {dns.loading ? (
         <Skeleton h={250} />
-      ) : dns.error || status === 'error' ? (
+      ) : (dns.error && !dns.data) || status === 'error' ? (
         <FeedUnavailable label="DNS query rate information is unavailable" />
       ) : chartData.length === 0 ? (
         <Empty>No DNS query rate readings for this period</Empty>

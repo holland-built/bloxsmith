@@ -22,6 +22,6 @@ export function useDemoData(on = true) {
     return () => window.removeEventListener(CHANGED, again)
   }, [on, refetch])
   // A failed read is told apart from "not set up": it says why, and offers nothing to run.
-  const data = api.error ? { ok: false, error: api.error.message || String(api.error) } : api.data
+  const data = api.error && !api.data ? { ok: false, error: api.error.message || String(api.error) } : api.data
   return { ...api, data }
 }

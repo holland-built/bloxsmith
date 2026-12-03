@@ -276,13 +276,13 @@ function ActivitySummary({ raw, entries, chain, panelId }) {
       // this chip and the log are the same number and no note renders.
       // No count beside a read that failed: "0 recorded events" next to "Audit
       // log unavailable" says nothing happened when nothing was read (C9).
-      right={chain.error || (total === 0 && readShortfall(chain.data)) ? null : <span className="text-note text-muted">{total.toLocaleString()} recorded {total === 1 ? 'event' : 'events'}</span>}
+      right={(chain.error && !chain.data) || (total === 0 && readShortfall(chain.data)) ? null : <span className="text-note text-muted">{total.toLocaleString()} recorded {total === 1 ? 'event' : 'events'}</span>}
     >
       <ShortRead chain={chain} />
       <TruncationNote chain={chain} loaded={entries.length} />
       {chain.loading ? (
         <Skeleton h={200} />
-      ) : chain.error || (total === 0 && readShortfall(chain.data)) ? (
+      ) : (chain.error && !chain.data) || (total === 0 && readShortfall(chain.data)) ? (
         <FeedUnavailable label="Audit log unavailable" />
       ) : total === 0 ? (
         <Empty>No audit entries yet</Empty>
@@ -359,10 +359,10 @@ function EventPill({ event }) {
 // broken_reason distinguishes a forged entry from a truncated tail.
 function verdictOf(result, error, loading) {
   if (loading && !result && !error) return { state: 'wait', word: 'Checking…' }
-  if (error || result == null || result.chain_verify_error) {
-    return { state: 'warn', word: 'Not verified', why: error ? 'The check could not be loaded' : result?.chain_verify_error }
+  if (result == null || result.chain_verify_error) {
+    return { state: 'warn', word: 'Not verified', why: result?.chain_verify_error || (error ? 'The check could not be loaded' : undefined) }
   }
-  if (result.chain_valid === true) return { state: 'ok', word: 'Intact' }
+  if (result.chain_valid === true) return { state: error ? 'warn' : 'ok', word: 'Intact' }
   if (result.chain_valid === false && result.broken_index != null) {
     return { state: 'crit', word: 'Tampered', at: result.broken_index, why: result.broken_reason }
   }
@@ -415,6 +415,7 @@ function TrustStrip({ chain, entries }) {
           <div className="au-in">
             <span className="ov-kpi-top"><span>Audit log</span></span>
             <span className="au-word"><Mark state={v.state} /><span>{v.word}</span></span>
+            {chain.error && chain.data && <span className="au-sub au-why">The latest check could not be loaded. Showing the verdict from before.</span>}
             {v.state === 'ok' ? (
               <span className="au-sub">
                 <Tip tip="Every entry's signature, the link to the entry before it, and the sealed count of entries were checked.">
@@ -655,7 +656,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       <LoadOlder more={more} />
       {chain.loading ? (
         <Skeleton h={250} />
-      ) : chain.error || (entries.length === 0 && readShortfall(chain.data)) ? (
+      ) : (chain.error && !chain.data) || (entries.length === 0 && readShortfall(chain.data)) ? (
         <FeedUnavailable label="Audit log unavailable" />
       ) : entries.length === 0 ? (
         <Empty>No audit entries yet</Empty>

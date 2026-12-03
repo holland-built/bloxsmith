@@ -186,3 +186,17 @@ test('Print report has nothing to print only when every figure failed', async ()
     runs: dead,
   })), true)
 })
+
+test('held daily series survives a failed refresh', () => {
+  const data = { status: 'ok', days: [{ day: '2026-11-20', value: 12 }] }
+  assert.equal(dailyModel({ data, error: new Error('refresh failed') }).peak.value, 12)
+  assert.equal(dailyModel({ data: { status: 'error' }, error: new Error('refresh failed') }).state, 'error')
+})
+test('held account name survives a failed refresh', () => {
+  assert.equal(accountName({ data: { active: 'a', tenants: [{ id: 'a', label: 'Example' }] }, error: new Error('refresh failed') }), 'Example')
+})
+test('held job counts survive a failed refresh', () => {
+  const m = model({ runs: { data: { tenant: 't', runs: [] }, error: new Error('refresh failed') } })
+  assert.equal(m.work.state, 'none')
+  assert.equal(m.workCount.jobs, 0)
+})

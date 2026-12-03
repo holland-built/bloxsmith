@@ -88,3 +88,12 @@ test('a host with DNS readings but no CPU or memory row is still listed', () => 
   assert.deepEqual(rows[1], { host: 'dns-only', host_name: 'ns9', cpu: null, memory: null })
   assert.equal(hostMetricText(f, 'answer_time', [rows[1].host, rows[1].host_name]), '40 ms')
 })
+
+test('held DNS health survives a failed refresh', () => {
+  const f = feed({ success: { status: 'ok', unit: 'percent', value: 98 } }, { error: new Error('refresh failed') })
+  assert.equal(healthMetric(f, 'success').text, '98%')
+})
+test('held DNS host readings survive a failed refresh', () => {
+  const f = feed({ success: { status: 'ok', unit: 'percent', hosts: [{ host: 'a', value: 98 }] } }, { error: new Error('refresh failed') })
+  assert.equal(hostMetricText(f, 'success', ['a']), '98%')
+})

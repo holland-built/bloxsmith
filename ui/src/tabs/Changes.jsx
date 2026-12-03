@@ -100,12 +100,12 @@ export default function Changes() {
   const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
   const peopleCut = people.data?.truncated === true
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
-  const peopleState = feedState({ payload: people.data, error: people.error, loading: people.loading, rowsInWindow: peopleRows })
+  const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
   const groups = useMemo(() => groupByResource(rows), [rows])
   const summary = useMemo(() => feedSummary(rows), [rows])
-  const state = feedState({ payload: data, error, loading, rowsInWindow: rows })
+  const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
   const win = windowLabel({ truncated, rows, nowMs })
   // When the payload arrived, not when this render ran: the half-minute

@@ -97,3 +97,9 @@ test('no days held, or coverage not checked, never shows a trend', () => {
 test('a whole window keeps the trend', () => {
   assert.equal(blockedNote({ ...win, covered: true }, 900), 'Up 800% from the previous 30 days')
 })
+
+test('held security metrics survive a failed refresh', () => {
+  const v = byKey(feed(live, { error: new Error('refresh failed') }))
+  assert.equal(v.blocked.text, (393407).toLocaleString())
+  assert.equal(v.zero_day.text, '19')
+})

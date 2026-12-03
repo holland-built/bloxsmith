@@ -80,7 +80,7 @@ export function valueSecurity(feed) {
   return VALUE_SECURITY_ITEMS.map(({ key, label }) => {
     const base = { key, label, note: null }
     if (feed?.loading && !feed?.data) return { ...base, state: 'loading', text: 'Loading…' }
-    const m = feed?.error ? null : feed?.data?.metrics?.[key]
+    const m = feed?.data?.metrics?.[key]
     if (!m || m.status === 'error') return { ...base, state: 'error', text: NOT_CHECKED }
     if (m.status === 'unavailable') return { ...base, state: 'unavailable', text: NOT_AVAILABLE }
     const v = reading(m.value)

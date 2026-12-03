@@ -140,3 +140,32 @@ test('the attacks tile carries no caveat for a complete hour', () => {
   assert.equal(t.attacks.value, 21)
   assert.equal(t.attacks.right, null)
 })
+
+for (const [key, value] of [['attacks', 3], ['blocked', 12], ['lookalikes', 2], ['exposures', 40], ['credentials', 9]]) {
+  test(`held ${key} count survives a failed refresh`, () => {
+    const stale = (feed) => ({ ...feed, error: new Error('refresh failed') })
+    const tiles = byKey({ hub: stale(HUB), lookalikes: stale(LOOK), exposures: stale(EXP), axur: stale(AXUR) })
+    assert.equal(tiles[key].state, 'ok')
+    assert.equal(tiles[key].value, value)
+  })
+}
+
+test('held empty exposures and unconfigured credentials keep their meaning', () => {
+  const error = new Error('refresh failed')
+  const tiles = byKey({ hub: HUB, lookalikes: LOOK,
+    exposures: { ...ok({ availability: 'ok', data: { rows: [] } }), error },
+    axur: { ...ok({ configured: false }), error } })
+  assert.equal(tiles.exposures.state, 'noneReported')
+  assert.equal(tiles.credentials.state, 'notSetUp')
+})
+
+test('held upstream failures remain unavailable after refresh failure', () => {
+  const error = new Error('refresh failed')
+  const tiles = byKey({
+    hub: { ...HUB, data: { ...HUB.data, availability: 'error' }, error },
+    lookalikes: { ...LOOK, data: { ...LOOK.data, unavailable: true }, error },
+    exposures: { ...EXP, data: { ...EXP.data, availability: 'error' }, error },
+    axur: { ...AXUR, data: { ...AXUR.data, unavailable: true }, error },
+  })
+  for (const tile of Object.values(tiles)) assert.equal(tile.state, 'failed', tile.key)
+})

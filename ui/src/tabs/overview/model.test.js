@@ -196,3 +196,14 @@ test('the list heading carries the verdict and the counts', () => {
   const ok = listHeading({ tone: 'ok', word: 'All services healthy', line: 'All 5 services checked' }, [], services)
   assert.deepEqual([ok.word, ok.detail], ['All services healthy', 'All 5 services checked'])
 })
+
+test('held change count survives a failed refresh', () => {
+  const error = new Error('refresh failed')
+  assert.equal(changeSummary({ data: { status: 'ok', total: 12, complete: true }, error }).total, 12)
+  assert.equal(changeSummary({ data: { status: 'ok', total: 0, complete: true }, error }).state, 'empty')
+  assert.equal(changeSummary({ data: { status: 'error', total: 12 }, error }).state, 'unavailable')
+})
+test('held DNS trend survives a failed refresh', () => {
+  const data = { status: 'ok', rows: [{ hour: '2026-11-20T13:00:00Z', avg_value: 10 }] }
+  assert.equal(dnsTrend({ data, error: new Error('refresh failed') }).now, 10)
+})
