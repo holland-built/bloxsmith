@@ -542,3 +542,10 @@ test('long machine account ids are shortened, short names are left alone', () =>
   assert.equal(shortActor(id), 'federation.host.jb…qcaiba')
   assert.equal(shortActor(null), '')
 })
+
+test('held changes survive a failed refresh', () => {
+  const error = new Error('refresh failed')
+  assert.equal(feedState({ payload: { status: 'ok' }, error, rowsInWindow: [{}] }), 'ok')
+  assert.equal(feedState({ payload: { status: 'ok' }, error }), 'empty')
+  assert.equal(feedState({ payload: { status: 'error' }, error }), 'unavailable')
+})

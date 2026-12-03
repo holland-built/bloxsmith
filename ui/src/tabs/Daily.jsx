@@ -34,7 +34,7 @@ import './Overview.css'
 // skeleton rather than accusing the feed.
 function feedStatus(api, name) {
   if (api.loading && !api.data) return undefined
-  if (api.error || !api.data) return 'error'
+  if (!api.data) return 'error'
   return sliceState(api.data, name).status
 }
 

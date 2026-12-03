@@ -126,15 +126,15 @@ function useBoard(dns, dnsHealth) {
   // A failed /api/data has no payload at all, so every slice would read as
   // [] — "you have none" over a dead backend. Requested but missing is an
   // error, never an empty estate (the rule lib/data.js gives the other tabs).
-  const feedDown = !data.loading && (!!data.error || data.data == null)
+  const feedDown = !data.loading && (data.data == null)
   const sliceOk = (name) => !data.loading && !feedDown && meta[name] !== 'error'
   const hosts = data.data?.hosts ?? []
   const subnets = data.data?.subnets ?? []
   const leases = data.data?.leases ?? []
 
-  const secOk = !sec.loading && !sec.error && sec.data?.availability === 'ok'
+  const secOk = !sec.loading && (!sec.error || !!sec.data) && sec.data?.availability === 'ok'
   const secCounts = secOk ? { critical: sec.data.counts?.critical ?? 0, high: sec.data.counts?.high ?? 0, note: sec.data.truncated ? `in the latest ${n0(countedOf(sec.data))} events` : '' } : null
-  const incOk = !inc.loading && !inc.error && Array.isArray(inc.data?.incidents)
+  const incOk = !inc.loading && (!inc.error || !!inc.data) && Array.isArray(inc.data?.incidents)
   const incidents = incOk ? inc.data.incidents : []
   const firstSeen = Object.fromEntries(incidents.map((i) => [i.key || i.category, i.first_detected_at]))
   const now = Date.now() / 1000
@@ -152,12 +152,12 @@ function useBoard(dns, dnsHealth) {
     }
   }
 
-  const svcRows = health.loading || health.error || !Array.isArray(health.data) ? [] : health.data
+  const svcRows = health.loading || (health.error && !health.data) || !Array.isArray(health.data) ? [] : health.data
   const svc = Object.fromEntries(svcRows.map((s) => [s.name, s]))
-  const svcState = (name) => (health.loading ? { loading: true } : health.error ? { failed: true } : svc[name] ?? null)
+  const svcState = (name) => (health.loading ? { loading: true } : health.error && !health.data ? { failed: true } : svc[name] ?? null)
 
   const rows = dns.data?.rows ?? []
-  const dnsOk = !dns.loading && !dns.error && dns.data?.status !== 'error'
+  const dnsOk = !dns.loading && (!dns.error || !!dns.data) && dns.data?.status !== 'error'
   const qps = dnsOk && rows.length ? Number(rows[rows.length - 1].avg_value) : null
   const offline = sliceOk('hosts') ? hosts.filter((h) => statusBucket(h.status) === 'offline').length : null
   const activeLeases = sliceOk('leases') ? leases.filter((l) => l.state === 'active').length : null
@@ -711,7 +711,7 @@ function DnsHero({ dns, health, panelId }) {
     >
       {dns.loading ? (
         <Skeleton h={250} />
-      ) : dns.error || status === 'error' ? (
+      ) : (dns.error && !dns.data) || status === 'error' ? (
         <FeedUnavailable label="DNS query rate information is unavailable" />
       ) : chartData.length === 0 ? (
         <Empty>No DNS query rate readings for this period</Empty>

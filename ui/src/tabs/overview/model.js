@@ -165,7 +165,7 @@ export function vsWords(hours) {
 
 /** DNS traffic now against the oldest hour in the feed, with the real gap. */
 export function dnsTrend(dns) {
-  const failed = !!dns.error || dns.data?.status === 'error'
+  const failed = (!!dns.error && !dns.data) || dns.data?.status === 'error'
   if (dns.loading && !dns.data) return { state: 'loading' }
   if (failed) return { state: 'error' }
   const rows = (dns.data?.rows ?? []).filter((r) => Number.isFinite(Number(r.avg_value)))
@@ -201,7 +201,7 @@ export function trendWords(t) {
 export function changeSummary(count) {
   if (count.loading && !count.data) return { state: 'loading' }
   const d = count.data
-  if (count.error || !d || d.status !== 'ok' || !Number.isFinite(d.total)) return { state: 'unavailable' }
+  if (!d || d.status !== 'ok' || !Number.isFinite(d.total)) return { state: 'unavailable' }
   if (d.complete === true && d.total === 0) return { state: 'empty' }
   const complete = d.complete === true
   const more = !complete && d.more === true

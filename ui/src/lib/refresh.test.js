@@ -108,3 +108,31 @@ test('connection and job progress feeds are marked live', () => {
   assert.match(read('../components/MadeList.jsx'), /useApi\('\/api\/desk\/runs', \{[^}]*live: true/)
   assert.match(read('../components/MadeRecent.jsx'), /useApi\('\/api\/desk\/runs', \{[^}]*live: true/)
 })
+
+// Exercise the page-local pure readers without loading React or a browser.
+function pageReader(file, name, scope = {}) {
+  const src = readFileSync(new URL(file, import.meta.url), 'utf8')
+  const fn = src.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))?.[0]
+  assert.ok(fn, `${name} exists in ${file}`)
+  return new Function(...Object.keys(scope), `${fn}; return ${name}`)(...Object.values(scope))
+}
+
+for (const page of ['Infra', 'Daily']) {
+  test(`held ${page} slices survive a failed refresh`, () => {
+    const sliceState = pageReader('./data.js', 'sliceState')
+    const feedStatus = pageReader(`../tabs/${page}.jsx`, 'feedStatus', { sliceState })
+    const error = new Error('refresh failed')
+    assert.equal(feedStatus({ data: { hosts: [], _meta: { hosts: 'empty' } }, error }, 'hosts'), 'empty')
+    assert.equal(feedStatus({ data: { hosts: [], _meta: { hosts: 'error' } }, error }, 'hosts'), 'error')
+    assert.equal(feedStatus({ data: null, error }, 'hosts'), 'error')
+  })
+}
+
+test('held down services survive a failed refresh', () => {
+  const read = pageReader('../tabs/Infra.jsx', 'servicesDownLine')
+  const error = new Error('refresh failed')
+  const data = [{ name: 'DNS', availability: 'ok', not_running: [{ name: 'ns1' }] }]
+  assert.equal(read('DNS', { data, error }).state, 'ok')
+  assert.equal(read('DNS', { data: [{ ...data[0], availability: 'error' }], error }).state, 'failed')
+})
+
