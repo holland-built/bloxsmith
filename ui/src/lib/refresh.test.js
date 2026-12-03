@@ -262,3 +262,23 @@ test('Audit summary count, summary body and log retain held entries', async () =
     assert.equal(check({ data: { read_error: 'unreadable' }, error }, 0, [], readShortfall), true)
   }
 })
+
+test('Overview Updated pill marks held results as a failed refresh', () => {
+  const src = readFileSync(new URL('../tabs/Overview.jsx', import.meta.url), 'utf8')
+  const expression = src.match(/function Updated[^]*?const label = ([^\n]+)/)?.[1]
+  const label = new Function('board', 'formatTime', `return ${expression}`)
+  assert.equal(label({ stale: true, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh · 12:00 PM")
+  assert.equal(label({ stale: false, fetchedAt: 123 }, () => '12:00 PM'), 'Updated 12:00 PM')
+  assert.equal(label({ feedDown: true }, String), 'Information is unavailable')
+})
+
+test('each Overview source can mark the page stale', () => {
+  const names = ['data', 'sec', 'inc', 'health', 'sitelists', 'dns', 'dnsHealth', 'licenses', 'audit']
+  const fresh = Object.fromEntries(names.map((name) => [name, { data: {}, error: null, loading: false }]))
+  const pattern = /const stale = ([^\n]+)/
+  for (const name of names) {
+    assert.equal(pageExpression('Overview', pattern, { ...fresh, [name]: { data: {}, error: new Error('refresh failed'), loading: false } }), true, name)
+  }
+  assert.equal(pageExpression('Overview', pattern, fresh), false)
+  assert.equal(pageExpression('Overview', pattern, { ...fresh, data: { data: null, error: new Error('first read failed') } }), false)
+})

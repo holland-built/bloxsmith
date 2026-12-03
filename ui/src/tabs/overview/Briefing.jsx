@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { retryFailedFeeds, useApi, useFeedRecovery } from '../../lib/api.js'
+import { retryFailedFeeds, useFeedRecovery } from '../../lib/api.js'
 import Tip from '../../components/Tip.jsx'
 import { changeSummary, changeWords, dnsTrend, emptyListWords, licenseSummary, listHeading, newIssuesWords, pageVerdict, rankProblems, trendWords } from './model.js'
 import './Briefing.css'
@@ -65,9 +65,7 @@ function InventoryDown() {
   )
 }
 
-export default function Briefing({ board, services, dns, licenses, updated }) {
-  // The whole last 24 hours counted on the server, not the newest 500 rows.
-  const audit = useApi('/api/csp-audit-count', { poll: 60000 })
+export default function Briefing({ board, services, dns, licenses, audit, updated }) {
   const clock = useClock()
   const nowMs = Date.now()
   const verdict = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)

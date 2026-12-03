@@ -89,11 +89,13 @@ export default function Overview() {
   // tile's detail and under the DNS chart. Read once a minute: a day's
   // average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000 })
-  const board = useBoard(dns, health)
+  // The whole last 24 hours counted on the server, not the newest 500 rows.
+  const audit = useApi('/api/csp-audit-count', { poll: 60000 })
+  const board = useBoard(dns, health, licenses, audit)
 
   return (
     <div className="w-full px-6 py-5">
-      <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} updated={<Updated board={board} />} />
+      <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
       <h2 className="text-copy font-semibold mb-2">Service details</h2>
       <div className="ov-look">
         <Tiles board={board} dns={dns} health={health} />
@@ -111,7 +113,7 @@ export default function Overview() {
 
 // ---------- the board's data ----------
 
-function useBoard(dns, dnsHealth) {
+function useBoard(dns, dnsHealth, licenses, audit) {
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
   // first's result instead of fetching 294KB again.
@@ -224,9 +226,10 @@ function useBoard(dns, dnsHealth) {
   // Whether the briefing may say no issue is new: every source answered, in
   // full. A partial service list or a sampled feed could be hiding one.
   const reading = health.loading || sitelists.loading || Object.values(issuesChecked).includes('loading')
+  const stale = [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading }
+  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale }
 }
 
 // ---------- the top of the page: tiles, the chosen tile's chart, the board ----------
@@ -517,10 +520,10 @@ function ServiceBoard({ board, dns }) {
 // "Updated 11:02 PM" from when the inventory arrived, not when the page drew.
 // Its tip is the coverage line: what was loaded, and what could not be.
 function Updated({ board }) {
-  const label = board.feedDown ? 'Information is unavailable' : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
+  const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">
-      <span className={`ov-live ${board.feedDown ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}
+      <span className={`ov-live ${board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}
     </Tip>
   )
 }
