@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"bloxsmith/internal/mcp"
 	"bloxsmith/internal/rest"
@@ -172,7 +173,7 @@ func assertNoWrite(t *testing.T, rec *callRecorder) {
 	}
 }
 
-// namedListBody builds the read-back fixture shape verified live: a "result"
+// namedListBody builds the read-back fixture shape verified live: a "results"
 // object carrying items (domain strings) and item_count.
 func namedListBody(w http.ResponseWriter, items ...string) {
 	w.Header().Set("Content-Type", "application/json")
@@ -181,7 +182,7 @@ func namedListBody(w http.ResponseWriter, items ...string) {
 		anyItems[i] = it
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"result": map[string]any{
+		"results": map[string]any{
 			"items":      anyItems,
 			"item_count": len(items),
 		},
@@ -421,5 +422,21 @@ func TestCanonDomain_CanonicalisationEquivalents(t *testing.T) {
 		if a != b {
 			t.Errorf("canonDomain(%q)=%q != canonDomain(%q)=%q", c[0], a, c[1], b)
 		}
+	}
+}
+
+func TestAuditCF1RealNamedListWrapper(t *testing.T) {
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"results":{"items":["Evil.Example.com."]}}`)
+	})
+	got, err := s.namedListItems(testBlockListID, time.Second)
+	if err != nil || len(got) != 1 || got[0] != "evil.example.com" {
+		t.Fatalf("read-back items = %v, error = %v", got, err)
+	}
+	if !s.verifyState(testBlockListID, "evil.example.com", true) {
+		t.Error("present domain did not verify as blocked")
+	}
+	if s.verifyState(testBlockListID, "evil.example.com", false) {
+		t.Error("present domain incorrectly verified as unblocked")
 	}
 }

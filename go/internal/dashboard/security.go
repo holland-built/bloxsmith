@@ -101,7 +101,9 @@ func (s *Service) namedListItems(blockListID string, timeout time.Duration) ([]s
 			return nil, fmt.Errorf("named list read-back: http %d", r.status)
 		}
 		m := asMap(r.body)
-		if inner, ok := m["result"].(map[string]any); ok {
+		if inner, ok := m["results"].(map[string]any); ok {
+			m = inner
+		} else if inner, ok := m["result"].(map[string]any); ok {
 			m = inner
 		}
 		raw := asSlice(m["items"])
