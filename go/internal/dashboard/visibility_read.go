@@ -266,6 +266,7 @@ func (s *Service) readCloudZoneOverlap(ctx context.Context) Metric {
 	const pageSize, rowCap = 1000, 20000
 	seen := map[string]bool{}
 	clouds := map[string]map[string]bool{}
+	first := -1
 	for off := 0; ; {
 		if ctx.Err() != nil {
 			return metricFail(MetricUnknown, reasonTimeUp)
@@ -280,6 +281,13 @@ func (s *Service) readCloudZoneOverlap(ctx context.Context) Metric {
 		total := pageTotalSize(body, -1)
 		if total < 0 {
 			return metricFail(MetricUnknown, "Infoblox didn't send a total for the DNS zone list.")
+		}
+		// A total that moves between pages means zones were added or removed
+		// mid-read, so a page may have skipped one: the count could be wrong.
+		if first < 0 {
+			first = total
+		} else if total != first {
+			return metricFail(MetricIncomplete, "Infoblox's DNS zone list changed while it was being read, so the overlap count could be wrong.")
 		}
 		if total > rowCap {
 			return metricFail(MetricIncomplete, fmt.Sprintf("There are more than %d DNS zones, more than this assessment reads.", rowCap))

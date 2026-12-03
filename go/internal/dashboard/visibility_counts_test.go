@@ -255,6 +255,43 @@ func TestVisibilityCounts_CloudZoneFailureIsUnreadAndNotCached(t *testing.T) {
 	}
 }
 
+// A first page that reads fine, then a second that fails or tells a different
+// total, must leave row 19 unread and uncached: the first page alone proves nothing.
+func TestVisibilityCounts_CloudZoneLaterPageIsUnread(t *testing.T) {
+	page1 := `{"results":[{"id":"a","fqdn":"example.com.","tags":{"external_provider/aws":"true"}}],"page":{"total_size":"3"}}`
+	for _, tc := range []struct {
+		name, reason string
+		status       int
+		body         string
+	}{
+		{"second page fails", "HTTP 500", 500, `{}`},
+		{"total shrinks", "changed while it was being read", 200, `{"results":[{"id":"c","fqdn":"example.com.","tags":{"external_provider/azure":"true"}}],"page":{"total_size":"2"}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ten := visTenantFull()
+			ten.Fail = func(r *http.Request) (int, string) {
+				if r.URL.Path != "/api/ddi/v1/dns/auth_zone" {
+					return 0, ""
+				}
+				if r.URL.Query().Get("_offset") == "0" {
+					return 200, page1
+				}
+				return tc.status, tc.body
+			}
+			s := ten.service(t)
+			f := s.VisibilityCounts(context.Background())
+			if countN(f, 19) != nil || !strings.Contains(f.Counts[18].Note, tc.reason) {
+				t.Fatalf("row 19: want unread with reason %q, got %+v", tc.reason, f.Counts[18])
+			}
+			before := ten.calls("/api/ddi/v1/dns/auth_zone")
+			s.VisibilityCounts(context.Background())
+			if ten.calls("/api/ddi/v1/dns/auth_zone") == before {
+				t.Fatal("a partial zone read must not be cached")
+			}
+		})
+	}
+}
+
 func TestVisibilityCounts_CloudZoneDeadlineIsUnread(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
