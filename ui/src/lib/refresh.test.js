@@ -212,3 +212,53 @@ for (const [page, feed, scope, good, bad] of [
     assert.equal(shown({ ...held, loading: true }, good), false)
   })
 }
+
+function pageExpression(page, pattern, scope) {
+  const src = readFileSync(new URL(`../tabs/${page}.jsx`, import.meta.url), 'utf8')
+  const expression = src.match(pattern)?.[1]
+  assert.ok(expression, `${page}: ${pattern}`)
+  return new Function(...Object.keys(scope), `return !!(${expression})`)(...Object.values(scope))
+}
+
+for (const [page, name, feedName, data, badData] of [
+  ['Infra', 'failed', 'hostMetrics', { availability: 'ok', metrics: [{}] }, { availability: 'error' }],
+  ['Infra', 'dead', 'feed', [{ availability: 'ok' }], [{ availability: 'error' }]],
+  ['Daily', 'secDead', 'sec', { availability: 'ok' }, { availability: 'error' }],
+]) {
+  test(`${page} ${feedName} retains held data but rejects failed payloads`, () => {
+    const pattern = new RegExp(`const ${name} = (${name === 'dead' ? '!feed.loading' : ''}[^\\n]+)`)
+    const check = (data) => pageExpression(page, pattern, {
+      [feedName]: { data, error: new Error('refresh failed'), loading: false },
+      rows: Array.isArray(data) ? data : [],
+    })
+    assert.equal(check(data), false)
+    assert.equal(check(badData), true)
+    assert.equal(check(null), true)
+  })
+}
+
+test('Overview allRead accepts held complete sources', () => {
+  const check = (data) => pageExpression('Overview', /const allRead = ([^]*?)\n  return/, {
+    health: { data, error: new Error('refresh failed') },
+    sitelists: { data, error: new Error('refresh failed') },
+    HAS_HEALTH: ['DNS'], svc: { DNS: { availability: 'ok' } },
+    issuesChecked: { DNS: true }, board: [],
+  })
+  assert.equal(check({}), true)
+  assert.equal(check(null), false)
+})
+
+test('Audit summary count, summary body and log retain held entries', async () => {
+  const { readShortfall } = await import('./auditChain.js')
+  const src = readFileSync(new URL('../tabs/Audit.jsx', import.meta.url), 'utf8')
+  const lines = src.split('\n').filter((line) => line.includes('readShortfall(chain.data)) ?'))
+  assert.equal(lines.length, 3)
+  for (const line of lines) {
+    const expression = line.replace(/^.*?(?:right=\{|\) : )/, '').split(' ?')[0]
+    const check = new Function('chain', 'total', 'entries', 'readShortfall', `return !!(${expression})`)
+    const error = new Error('refresh failed')
+    assert.equal(check({ data: { entries: [{}] }, error }, 1, [{}], readShortfall), false)
+    assert.equal(check({ data: null, error }, 0, [], readShortfall), true)
+    assert.equal(check({ data: { read_error: 'unreadable' }, error }, 0, [], readShortfall), true)
+  }
+})

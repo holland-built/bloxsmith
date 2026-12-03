@@ -27,7 +27,7 @@ function feedState(feed, dead, usable) {
 // Critical and high events, from the same counts the severity legend shows.
 function attacks(hub) {
   const d = hub.data ?? {}
-  const state = feedState(hub, !!hub.error || d.availability === 'error', fin(d.counts?.critical) && fin(d.counts?.high))
+  const state = feedState(hub, (!!hub.error && !hub.data) || d.availability === 'error', fin(d.counts?.critical) && fin(d.counts?.high))
   const value = state === 'ok' ? d.counts.critical + d.counts.high : null
   const sample = state === 'ok' && isSample(d)
   return {
@@ -51,7 +51,7 @@ function attacks(hub) {
 // Threat events the policy blocked. Good news, so it is never coloured.
 function blocked(hub) {
   const d = hub.data ?? {}
-  const state = feedState(hub, !!hub.error || d.availability === 'error', fin(d.blocked))
+  const state = feedState(hub, (!!hub.error && !hub.data) || d.availability === 'error', fin(d.blocked))
   return {
     key: 'blocked',
     panelId: 'security-response-summary',
@@ -69,7 +69,7 @@ function blocked(hub) {
 function lookalikes(feed) {
   const d = feed.data ?? {}
   const rows = Array.isArray(d.domains) ? d.domains : []
-  const state = feedState(feed, !!feed.error || !!d.unavailable, Array.isArray(d.domains))
+  const state = feedState(feed, (!!feed.error && !feed.data) || !!d.unavailable, Array.isArray(d.domains))
   const value = state === 'ok' ? rows.filter((r) => r.suspicious).length : null
   return {
     key: 'lookalikes',
@@ -98,8 +98,8 @@ function exposures(feed) {
   // rows reads "No exposures found". Without a total, the tile says the
   // same thing in grey ("None reported") rather than Unknown or a 0.
   const noRows = !Array.isArray(rows) || rows.length === 0
-  let state = feedState(feed, !!feed.error || p.availability === 'error', fin(total) || !noRows)
-  if (state === 'failed' && isObj(feed.data) && !feed.error && p.availability !== 'error') state = 'noneReported'
+  let state = feedState(feed, (!!feed.error && !feed.data) || p.availability === 'error', fin(total) || !noRows)
+  if (state === 'failed' && isObj(feed.data) && p.availability !== 'error') state = 'noneReported'
   const known = state === 'ok' && p.availability === 'ok' && fin(total)
   const value = state !== 'ok' ? null : known ? total : loaded ?? total
   return {
@@ -118,8 +118,8 @@ function exposures(feed) {
 // Supplier credentials exposed, from Axur. Not set up is its own word.
 function credentials(feed) {
   const d = feed.data ?? {}
-  const notSetUp = !feed.error && d.configured === false
-  const state = notSetUp ? 'notSetUp' : feedState(feed, !!feed.error || !!d.unavailable, fin(d.total_credentials))
+  const notSetUp = d.configured === false && !d.unavailable
+  const state = notSetUp ? 'notSetUp' : feedState(feed, (!!feed.error && !feed.data) || !!d.unavailable, fin(d.total_credentials))
   return {
     key: 'credentials',
     panelId: 'security-axur-incidents',

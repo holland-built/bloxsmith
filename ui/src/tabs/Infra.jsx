@@ -403,7 +403,7 @@ const DNS_HOST_METRICS = [
 
 function HostLoad({ hostMetrics, dnsHealth }) {
   if (!hostMetrics || (hostMetrics.loading && !hostMetrics.data)) return <Skeleton h={60} />
-  const failed = !!hostMetrics.error || hostMetrics.data?.availability !== 'ok'
+  const failed = (!!hostMetrics.error && !hostMetrics.data) || hostMetrics.data?.availability !== 'ok'
   // Per metric: a metric with host rows gets a column; one Infoblox reports
   // only for the whole account keeps its all-hosts line below the table.
   const { perHost, accountWide } = splitPerHost(dnsHealth, DNS_HOST_METRICS.map(([k]) => k))
@@ -758,7 +758,7 @@ function ServiceHealth({ panelId, feed }) {
   // Every bucket carries its own availability, and the whole feed is dead only
   // when all of them say so — which is exactly how the Go side marks a failed
   // detail_services read. A transport failure has no body at all.
-  const dead = !feed.loading && (!!feed.error || (rows.length > 0 && rows.every((b) => b.availability === 'error')))
+  const dead = !feed.loading && ((!!feed.error && !feed.data) || (rows.length > 0 && rows.every((b) => b.availability === 'error')))
 
   const pill = (status) => {
     if (status === 'ok') return { background: theme.pillOkBg, color: theme.pillOkFg }

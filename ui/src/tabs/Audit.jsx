@@ -276,13 +276,13 @@ function ActivitySummary({ raw, entries, chain, panelId }) {
       // this chip and the log are the same number and no note renders.
       // No count beside a read that failed: "0 recorded events" next to "Audit
       // log unavailable" says nothing happened when nothing was read (C9).
-      right={chain.error || (total === 0 && readShortfall(chain.data)) ? null : <span className="text-note text-muted">{total.toLocaleString()} recorded {total === 1 ? 'event' : 'events'}</span>}
+      right={(chain.error && !chain.data) || (total === 0 && readShortfall(chain.data)) ? null : <span className="text-note text-muted">{total.toLocaleString()} recorded {total === 1 ? 'event' : 'events'}</span>}
     >
       <ShortRead chain={chain} />
       <TruncationNote chain={chain} loaded={entries.length} />
       {chain.loading ? (
         <Skeleton h={200} />
-      ) : chain.error || (total === 0 && readShortfall(chain.data)) ? (
+      ) : (chain.error && !chain.data) || (total === 0 && readShortfall(chain.data)) ? (
         <FeedUnavailable label="Audit log unavailable" />
       ) : total === 0 ? (
         <Empty>No audit entries yet</Empty>
@@ -656,7 +656,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       <LoadOlder more={more} />
       {chain.loading ? (
         <Skeleton h={250} />
-      ) : chain.error || (entries.length === 0 && readShortfall(chain.data)) ? (
+      ) : (chain.error && !chain.data) || (entries.length === 0 && readShortfall(chain.data)) ? (
         <FeedUnavailable label="Audit log unavailable" />
       ) : entries.length === 0 ? (
         <Empty>No audit entries yet</Empty>

@@ -232,7 +232,7 @@ function SecurityToday({ sec, panelId }) {
   // A dead threat feed is not a quiet day. The fetch failing, or finishing with
   // no body at all, is the same "we do not know" as an explicit
   // availability:"error" — never four zeros and "0 events".
-  const secDead = !sec.loading && (!!sec.error || !sec.data || sec.data.availability === 'error')
+  const secDead = !sec.loading && (!sec.data || sec.data.availability === 'error')
 
   // The four chips are counted from the rows the server had in hand, and until
   // 2026-08-20 nothing said so: the feed is fetched with a row limit, and on a
