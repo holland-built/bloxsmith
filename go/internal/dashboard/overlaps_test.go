@@ -280,3 +280,29 @@ func TestFetchOverlaps_EachRangeCarriesItsIDAndKind(t *testing.T) {
 		t.Fatalf("portal = %v, want this server's Infoblox address", res["portal"])
 	}
 }
+
+func TestFetchOverlaps_NameFailureKeepsGroups(t *testing.T) {
+	upstream := overlapUpstream(
+		[]map[string]any{row("n1", "sB", "10.1.0.0", 16)}, 1,
+		[]map[string]any{row("b1", "sA", "10.0.0.0", 8)})
+	s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/ipam/ip_space") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		upstream(w, r)
+	})
+	res := s.FetchOverlaps()
+	if res["status"] != "ok" {
+		t.Fatalf("name failure hid overlaps: %v", res)
+	}
+	groups := res["groups"].([]OverlapGroup)
+	if len(groups) != 1 || groups[0].Spaces != 2 {
+		t.Fatalf("want one group with both spaces, got %+v", groups)
+	}
+	for _, member := range groups[0].Members {
+		if member.Name != member.ID {
+			t.Errorf("name = %q, want space id %q", member.Name, member.ID)
+		}
+	}
+}

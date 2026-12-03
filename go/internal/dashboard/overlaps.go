@@ -346,7 +346,7 @@ func (s *Service) FetchOverlaps() map[string]any {
 			}
 			return map[string]any{"status": "error", "error": msg}
 		}
-		for _, err := range []error{sErr, bErr, nErr} {
+		for _, err := range []error{sErr, bErr} {
 			if err != nil {
 				return fail(err)
 			}
@@ -360,6 +360,9 @@ func (s *Service) FetchOverlaps() map[string]any {
 			return fail(err)
 		}
 		items = append(items, more...)
+		if nErr != nil {
+			spaces = nil
+		}
 		names := map[string]string{}
 		for _, r := range spaces {
 			m := asMap(r)
