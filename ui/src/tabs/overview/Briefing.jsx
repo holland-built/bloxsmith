@@ -41,7 +41,7 @@ function Fact({ label, children, tip }) {
 function licenseWords(l) {
   if (l.state === 'loading') return 'Loading…'
   if (l.state === 'error') return 'License information is unavailable'
-  if (l.state === 'empty') return 'No licenses reported'
+  if (l.state === 'empty') return l.stale ? 'No licenses reported. The last check failed, so this is the list from before.' : 'No licenses reported'
   const bits = []
   if (l.expired) bits.push(`${l.expired} expired`)
   if (l.soon) bits.push(`${l.soon} expiring within 90 days`)
