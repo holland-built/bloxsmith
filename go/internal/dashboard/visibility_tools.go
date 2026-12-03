@@ -550,7 +550,7 @@ func (s *Service) readSubnetClouds(ctx context.Context) subnetCloudSummary {
 	}
 	runBounded(tasks...)
 
-	bad := out.Total
+	bad := metricOK(0)
 	for _, m := range ms {
 		if !m.OK() && bad.OK() {
 			bad = m
@@ -601,6 +601,9 @@ func (s *Service) readSubnetClouds(ctx context.Context) subnetCloudSummary {
 			Subnets: metricOK(n[0]), Underutilized: metricOK(n[1]), Overutilized: metricOK(n[2])})
 	}
 	out.Unconfirmed = metricOK(unknown)
-	out.NotCloud = metricOK(max(0, out.Total.N()-inCloud))
+	out.NotCloud = out.Total
+	if out.Total.OK() {
+		out.NotCloud = metricOK(max(0, out.Total.N()-inCloud))
+	}
 	return out
 }
