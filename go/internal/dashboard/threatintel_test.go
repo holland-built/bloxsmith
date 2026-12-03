@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"bloxsmith/internal/mcp"
 	"context"
 	"net/http"
 	"strings"
@@ -295,5 +296,24 @@ func TestAuditCF5LookalikeRecovery(t *testing.T) {
 				t.Fatalf("recovery hidden by cache: %v", got)
 			}
 		})
+	}
+}
+
+func TestAuditCF6AssetsRecovery(t *testing.T) {
+	failed := true
+	s, srv := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if failed {
+			w.WriteHeader(503)
+			return
+		}
+		_, _ = w.Write([]byte(`{"result":{"data":[]}}`))
+	})
+	s.Mcp = mcp.New(srv.URL+"/mcp", func() string { return "Token test" })
+	if got := s.FetchAssets(context.Background()); got["unavailable"] == nil {
+		t.Fatal("expected initial failure")
+	}
+	failed = false
+	if got := s.FetchAssets(context.Background()); got["unavailable"] != nil {
+		t.Fatalf("recovery hidden by cache: %v", got)
 	}
 }

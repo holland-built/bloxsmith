@@ -563,7 +563,9 @@ func (s *Service) FetchAssets(ctx context.Context) map[string]any {
 			})
 	}
 	result := assembleAssetsResult(mcpOK, invD, rollupD, trendD)
-	s.Cache.SetGen(ck, result, g)
+	if result["unavailable"] == nil {
+		s.Cache.SetGen(ck, result, g)
+	}
 	return result
 }
 
