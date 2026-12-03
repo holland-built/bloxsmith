@@ -165,10 +165,11 @@ A number that could not be read says "not checked", never 0.
 
 ## Visibility
 
-The findings of the Glean "Visibility Assessment Tech Debt" report, read live from this tenant. It shows counts only, never a dollar value. This page is read-only: opening it, refreshing it and downloading from it change nothing in Infoblox.
+The findings of the Glean "Visibility Assessment Tech Debt" report, read live from this tenant. It shows 19 findings as counts only, never a dollar value. This page is read-only: opening it, refreshing it and downloading from it change nothing in Infoblox.
 
 - Four tiles at the top add up the findings in each category: **Security risk**, **Exposure**, **Cost** and **Effort**. They count items found, not assets, because one asset can appear in more than one finding. A count that could not be read is left out of its tile, and the tile says how many were not read.
 - Under each category is one panel per finding group (High-risk DNS records, Non-compliant assets, Zombie cloud assets, CMDB gaps, Subnet use, Missing DNS records). Each row shows the count and what fixing it brings, such as "Takeover path closed". **Why it matters** and **How to fix it** open a short note.
+- **Overlapping cloud DNS zones**, in High-risk DNS records, counts each zone name hosted in two or more clouds once. Uppercase letters and a trailing dot make no difference; several accounts in one cloud do not count as an overlap. Zones with no cloud are left out. An incomplete zone list says **Not read**. Its outcome is "One answer for each name".
 - A count Bloxsmith could not read says **Not read**, never 0, with the reason and the Portal screen to read it from. A real 0 is shown in grey.
 - The line under each panel says whether its reads came from the Infoblox MCP or the Infoblox API, and why.
 
@@ -734,7 +735,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Value | Security results — 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
 | Value | Platform performance — 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
 | Value | Bloxsmith activity — 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
-| Visibility | High-risk DNS records | Infoblox's DNS record classifications | No | it counts the Visibility Assessment's findings, worked out in the app |
+| Visibility | High-risk DNS records | Infoblox's DNS record classifications and DNS zones | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | Non-compliant assets | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | Zombie cloud assets | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | CMDB gaps | Infoblox's asset records and discovery connections | No | it counts the Visibility Assessment's findings, worked out in the app |

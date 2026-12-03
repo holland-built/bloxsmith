@@ -41,6 +41,7 @@ type fakeSubnet struct {
 
 type visTenant struct {
 	Assets     []fakeAsset
+	Zones      []map[string]any
 	Records    []fakeRecord
 	Subnets    []fakeSubnet
 	Connectors []map[string]any
@@ -75,6 +76,12 @@ func (f *visTenant) handle(t *testing.T) http.HandlerFunc {
 			f.cube(t, w, r)
 		case "/api/ddi/v1/ipam/subnet":
 			f.subnets(t, w, r)
+		case "/api/ddi/v1/dns/auth_zone":
+			rows := f.Zones
+			if rows == nil {
+				rows = []map[string]any{}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": rows, "page": map[string]any{"total_size": strconv.Itoa(len(rows))}})
 		case connectorPath:
 			writeResults(w, f.Connectors)
 		default:

@@ -41,6 +41,11 @@ func TestVisibilityCounts_SaysWhichWayEachGroupWent(t *testing.T) {
 			t.Errorf("%s: %+v, want every read on the API because %q", g, v, want)
 		}
 	}
+	// Each known DNS flag, the other-flags read, and the zone list must all
+	// belong to this panel's trace, including a complete empty zone list.
+	if v := f.ReadVia[visDNSRisk]; v.API != len(dnsKnownFlags)+2 {
+		t.Errorf("DNS risk trace: got %d API reads, want %d including zones", v.API, len(dnsKnownFlags)+2)
+	}
 	total := 0
 	for _, v := range f.ReadVia {
 		total += v.API

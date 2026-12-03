@@ -108,7 +108,7 @@ function Row({ r, sec, portal }) {
         <Count r={r} />
       </div>
       {/* The outcome always shows, so a group with every count unread still says what fixing it brings. */}
-      <div className="vis-ex">{sec.out[0]}</div>
+      <div className="vis-ex">{sec.outcomes?.[r.n] ?? sec.out[0]}</div>
       {kind === 'unread' ? (
         <div className="vis-where">
           {where || 'Bloxsmith could not read this count.'}{' '}

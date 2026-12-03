@@ -62,6 +62,7 @@ func TestCloudOfZone(t *testing.T) {
 		{"cloudflare is not one of the three", "", "", map[string]any{
 			"external_provider_LAYER8cf/nameservers": `["amber.ns.cloudflare.com"]`,
 			"external_provider_LAYER8cf/zone_id":     "c42d68243890cdac3ec61ae8984d901e"}},
+		{"oci tag", "OCI", "", map[string]any{"external_provider/oci": "true"}},
 		{"plain zone", "", "", map[string]any{"Owner": "jbrockway", "nios/grid_name": "x"}},
 	}
 	for _, c := range cases {

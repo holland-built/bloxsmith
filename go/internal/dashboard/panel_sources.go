@@ -199,7 +199,7 @@ var panelSources = []PanelSource{
 	// ---- Visibility ----
 	// The Visibility Assessment's finding groups (visibility_counts.go), in
 	// the Glean report's categories. Counts only, never a dollar figure.
-	{ID: "vis-dns-risk", Page: "Visibility", Name: "High-risk DNS records", Kind: "cube", Source: "Infoblox's DNS record classifications", Builder: "no", Why: whyFindings},
+	{ID: "vis-dns-risk", Page: "Visibility", Name: "High-risk DNS records", Kind: "cube", Source: "Infoblox's DNS record classifications and DNS zones", Builder: "no", Why: whyFindings},
 	{ID: "vis-noncompliant", Page: "Visibility", Name: "Non-compliant assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
 	{ID: "vis-zombie", Page: "Visibility", Name: "Zombie cloud assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
 	{ID: "vis-cmdb", Page: "Visibility", Name: "CMDB gaps", Kind: "cube", Source: "Infoblox's asset records and discovery connections", Builder: "no", Why: whyFindings},

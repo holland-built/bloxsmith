@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"bloxsmith/internal/rest"
 )
@@ -257,4 +258,72 @@ func parseFlagList(s string) []string {
 		}
 	}
 	return out
+}
+
+// readCloudZoneOverlap uses the existing auth-zone API and cloudOfZone rules.
+// Only a complete list can prove that a name is hosted in just one cloud.
+func (s *Service) readCloudZoneOverlap(ctx context.Context) Metric {
+	const pageSize, rowCap = 1000, 20000
+	seen := map[string]bool{}
+	clouds := map[string]map[string]bool{}
+	first := -1
+	for off := 0; ; {
+		if ctx.Err() != nil {
+			return metricFail(MetricUnknown, reasonTimeUp)
+		}
+		rows, body, err := s.Rest.GetPageStrictCtx(ctx, "/api/ddi/v1/dns/auth_zone", map[string]string{
+			"_fields": "id,fqdn,tags", "_limit": fmt.Sprint(pageSize),
+			"_offset": fmt.Sprint(off), "_is_total_size_needed": "true",
+		})
+		if err != nil {
+			return readFailure(ctx, 0, err)
+		}
+		total := pageTotalSize(body, -1)
+		if total < 0 {
+			return metricFail(MetricUnknown, "Infoblox didn't send a total for the DNS zone list.")
+		}
+		// A total that moves between pages means zones were added or removed
+		// mid-read, so a page may have skipped one: the count could be wrong.
+		if first < 0 {
+			first = total
+		} else if total != first {
+			return metricFail(MetricIncomplete, "Infoblox's DNS zone list changed while it was being read, so the overlap count could be wrong.")
+		}
+		if total > rowCap {
+			return metricFail(MetricIncomplete, fmt.Sprintf("There are more than %d DNS zones, more than this assessment reads.", rowCap))
+		}
+		before := len(seen)
+		for _, row := range rows {
+			z := asMap(row)
+			id := getStr(z["id"])
+			name := strings.TrimSuffix(strings.ToLower(getStr(z["fqdn"])), ".")
+			if id == "" || getStr(z["fqdn"]) == "" {
+				return metricFail(MetricUnknown, "Infoblox sent a DNS zone without an id or name, so the overlap count could not be read.")
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			cloud, _ := cloudOfZone(asMap(z["tags"]))
+			if cloud != "" {
+				if clouds[name] == nil {
+					clouds[name] = map[string]bool{}
+				}
+				clouds[name][cloud] = true
+			}
+		}
+		if len(seen) == total {
+			n := 0
+			for _, providers := range clouds {
+				if len(providers) >= 2 {
+					n++
+				}
+			}
+			return metricOK(n)
+		}
+		if len(seen) > total || len(seen) == before {
+			return metricFail(MetricIncomplete, "Infoblox's DNS zone pages did not match its total, so the overlap count could be too low.")
+		}
+		off += len(rows)
+	}
 }

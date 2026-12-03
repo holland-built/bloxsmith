@@ -43,7 +43,7 @@ func TestVisibilityCountsRoute_Download(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &f); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Counts) != 18 || f.Source["kind"] != "bloxsmith" {
+	if len(f.Counts) != 19 || f.Source["kind"] != "bloxsmith" {
 		t.Fatalf("got %d counts, source %v", len(f.Counts), f.Source)
 	}
 }
@@ -80,11 +80,11 @@ func TestVisibilityCountsRoute_CSV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 19 || rows[0][0] != "Finding" || rows[0][1] != "Count" {
+	if len(rows) != 20 || rows[0][0] != "Finding" || rows[0][1] != "Count" {
 		t.Fatalf("got %d rows, header %v", len(rows), rows[0])
 	}
-	if rows[1][0] != "Detached storage volumes" || rows[18][0] != "Stale DNS records" {
-		t.Fatalf("names: %q ... %q", rows[1][0], rows[18][0])
+	if rows[1][0] != "Detached storage volumes" || rows[19][0] != "Overlapping cloud DNS zones" {
+		t.Fatalf("names: %q ... %q", rows[1][0], rows[19][0])
 	}
 	blank := false
 	for _, r := range rows[1:] {
@@ -102,7 +102,7 @@ func TestVisibilityCountsRoute_CSV(t *testing.T) {
 	}
 }
 
-// ?view=page is what the Visibility page reads: the same 18 counts, as JSON to
+// ?view=page is what the Visibility page reads: the same 19 counts, as JSON to
 // show rather than a file to save, with which way each finding group's reads
 // went. The download stays the Glean file and carries no "via".
 func TestVisibilityCountsRoute_Page(t *testing.T) {
@@ -131,7 +131,7 @@ func TestVisibilityCountsRoute_Page(t *testing.T) {
 		t.Fatal(err)
 	}
 	counts, _ := p["counts"].([]any)
-	if len(counts) != 18 {
+	if len(counts) != 19 {
 		t.Fatalf("got %d counts", len(counts))
 	}
 	if portal, _ := p["portal"].(string); !strings.HasPrefix(portal, "http") {

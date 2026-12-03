@@ -4,7 +4,7 @@ import { test, expect } from './fixtures';
 // (the text can come from the customer's own data), so the page shows its own
 // Download link, at a fixed address, when the server's trace says the tool ran.
 
-const FACT = 'Read 14 of 18 Visibility Assessment counts.';
+const FACT = 'Read 15 of 19 Visibility Assessment counts.';
 
 async function answer(page: import('@playwright/test').Page, body: unknown) {
   await page.route('**/api/query', (r) => r.fulfill({ json: body }));

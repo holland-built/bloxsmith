@@ -1,10 +1,10 @@
 package dashboard
 
-// visibility_counts: the 18 counts of the IT Visibility Assessment, in the
+// visibility_counts: the 19 counts of the IT Visibility Assessment, in the
 // exact data.json shape the Glean "Visibility Assessment Tech Debt" agent
 // takes (build-report SKILL.md section 3, Portal variant in the
 // visibility-collect skill). Built here in Go from the typed readers, never
-// by the AI: the model only gets a short summary, because an 18-row file is
+// by the AI: the model only gets a short summary, because a 19-row file is
 // longer than its answer budget and a copied number could drift. The Ask AI
 // page shows the download link (/api/visibility-counts) itself.
 //
@@ -92,19 +92,19 @@ type VisPage struct {
 }
 
 // The finding groups on the Visibility page, as the Glean report groups the
-// 18 counts. Each group's reads keep their own via record.
+// 19 counts. Each group's reads keep their own via record.
 const (
 	visZombie       = "zombie"       // counts 1 to 4
 	visNoncompliant = "noncompliant" // 5 and 6
 	visCmdb         = "cmdb"         // 7 and 8
 	visDNSMissing   = "dnsMissing"   // 9 and 10
 	visSubnets      = "subnets"      // 11 to 13
-	visDNSRisk      = "dnsRisk"      // 14 to 18
+	visDNSRisk      = "dnsRisk"      // 14 to 19
 )
 
-// visFindings names the 18 rows and the Portal screen each is read from
+// visFindings names the 19 rows and the Portal screen each is read from
 // (visibility-collect skill), so a null count can say where to look.
-var visFindings = [18]struct{ Name, Ref string }{
+var visFindings = [19]struct{ Name, Ref string }{
 	{"Detached storage volumes", "Inventory: Zombie + Storage Volume"},
 	{"Orphan public IPs", "Inventory: Zombie + Public IP Address"},
 	{"Underutilized virtual machines", "Inventory: Zombie + Virtual Machine"},
@@ -123,11 +123,12 @@ var visFindings = [18]struct{ Name, Ref string }{
 	{"Untrusted DNS records", "UDDI DDI: DNS Record Classifications"},
 	{"Other high-risk DNS records", "UDDI DDI: DNS Record Classifications"},
 	{"Stale DNS records", "UDDI DDI: DNS Record Classifications"},
+	{"Overlapping cloud DNS zones", "UDDI DDI: DNS Zones, compare cloud providers for each name"},
 }
 
 const reasonOverlap = "Bloxsmith's overlap check (ranges used in more than one IP space) is not confirmed to count what the Portal's Overlapping IP Blocks card counts."
 
-// visInputs is every read the assessment makes, count-only.
+// visInputs is every read the assessment makes, for its counts and charts.
 type visInputs struct {
 	Zombie        [4]Metric
 	Noncompliant  Metric
@@ -142,6 +143,7 @@ type visInputs struct {
 	OverSmall     Metric
 	DNS           map[string]Metric
 	OtherFlags    map[string]int
+	ZoneOverlap   Metric
 	OtherM        Metric
 	Types         []chartItem
 	TypesComplete bool
@@ -191,6 +193,7 @@ func (s *Service) readVisibility(ctx context.Context) visInputs {
 			in.OverSmall = ss.restCountCtx(sctx, subnetPath, subnetFilter(subnetOverFilter, subnetSmallFilter))
 		},
 		func() { in.OtherFlags, in.OtherM = rs.readDNSOtherFlags(rctx) },
+		func() { in.ZoneOverlap = rs.readCloudZoneOverlap(rctx) },
 		// The asset-type chart belongs to no group: the request's trace only.
 		func() {
 			in.Types, in.TypesComplete, in.TypesM = s.assetSplit(ctx, "taxonomy_type_label", visTypesTop)
@@ -323,6 +326,8 @@ func assembleVisibility(in visInputs, date string) (f VisFile, whole bool) {
 	}
 	set(18, in.DNS["Stale"], "Records Infoblox flags Stale (not looked up in 180 days, internal primary zones only).")
 
+	set(19, in.ZoneOverlap, "Distinct zone names hosted in two or more clouds; case and the trailing dot are ignored, and accounts in the same cloud count once.")
+
 	if in.TypesM.OK() {
 		f.Charts.AssetTypes = in.Types
 		if !in.TypesComplete {
@@ -389,7 +394,7 @@ func (s *Service) visibilityCountsTool(ctx context.Context) string {
 		}
 		missing = append(missing, fmt.Sprintf("%d %s", c.N, visFindings[c.N-1].Name))
 	}
-	summary := fmt.Sprintf("Read %d of 18 Visibility Assessment counts.", read)
+	summary := fmt.Sprintf("Read %d of %d Visibility Assessment counts.", read, len(visFindings))
 	if len(missing) > 0 {
 		summary += " Not read (the file says why and which Portal screen to check): " + strings.Join(missing, "; ") + "."
 	}

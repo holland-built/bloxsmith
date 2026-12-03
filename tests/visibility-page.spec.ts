@@ -34,6 +34,10 @@ for (const [name, width] of [['desktop', 1440], ['phone', 390]] as const) {
     await expect(page.getByRole('link', { name: 'Glean report file' })).toHaveAttribute('href', '/api/visibility-counts');
     await expect(page.getByRole('link', { name: 'Counts (CSV)' })).toHaveAttribute('href', '/api/visibility-counts?format=csv');
     await expect(row(page, 18)).toContainText('Not read');
+    await expect(page.locator('[data-panel-id="vis-dns-risk"] [data-finding="19"]')).toBeVisible();
+    await expect(row(page, 19)).toContainText('Overlapping cloud DNS zones');
+    await expect(row(page, 19).locator('.vis-ct')).toHaveText('2');
+    await expect(row(page, 19).locator('.vis-ex')).toHaveText('One answer for each name');
     // Every panel says which way its reads went.
     for (const id of ['vis-dns-risk', 'vis-noncompliant', 'vis-zombie', 'vis-cmdb', 'vis-subnets', 'vis-dns-missing']) {
       await expect(page.locator(`[data-panel-id="${id}"] [data-via]`)).toHaveCount(1);
@@ -87,9 +91,9 @@ test('each row shows its group outcome under the name (B2), an unread row too', 
 
 test('tiles add up only the counts that were read, say items found, and say how many were not read', async ({ page }) => {
   await open(page);
-  // Security risk is counts 14-18: 55 + 4 + 18 + 0, and 18 not read.
-  await expect(tile(page, 'Security risk')).toContainText('77');
-  await expect(tile(page, 'Security risk')).toContainText('items found · 5 checks · 1 not read');
+  // Security risk is counts 14-19: 55 + 4 + 18 + 0 + 2, and 18 not read.
+  await expect(tile(page, 'Security risk')).toContainText('79');
+  await expect(tile(page, 'Security risk')).toContainText('items found · 6 checks · 1 not read');
   // Cost is counts 1-4: 41 + 9 + 3 + 12.
   await expect(tile(page, 'Cost')).toContainText('65');
   await expect(tile(page, 'Cost')).toContainText('items found · 4 checks');
@@ -123,7 +127,7 @@ test('first load shows the wait, then the numbers', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: 'This takes up to 25 seconds' })).toBeVisible();
   await expect(page.locator('[data-finding]')).toHaveCount(0);
   release();
-  await expect(page.locator('[data-finding]')).toHaveCount(18);
+  await expect(page.locator('[data-finding]')).toHaveCount(19);
 });
 
 test('refresh keeps the last result on screen while it reads, then shows the new one', async ({ page }) => {
@@ -201,12 +205,24 @@ test('both downloads answer from the server as files, with no dollar sign', asyn
   expect(file.status()).toBe(200);
   expect(file.headers()['content-disposition']).toMatch(/^attachment; filename="visibility-\d{4}-\d{2}-\d{2}\.json"$/);
   const body = await file.json();
-  expect(body.counts).toHaveLength(18);
+  expect(body.counts).toHaveLength(19);
   expect(JSON.stringify(body)).not.toContain('$');
   const csv = await request.get('/api/visibility-counts?format=csv');
   expect(csv.status()).toBe(200);
   expect(csv.headers()['content-type']).toBe('text/csv; charset=utf-8');
   const text = await csv.text();
   expect(text.split('\n')[0].trim()).toBe('Finding,Count,Where to look,Note');
+  expect(text).toContain('Overlapping cloud DNS zones,');
   expect(text).not.toContain('$');
+});
+
+test('an unread cloud zone overlap count keeps its outcome and reason', async ({ page }) => {
+  await open(page, 1440, () => page.route('**/api/visibility-counts*', (r) => json(r, {
+    ...VISIBILITY,
+    counts: VISIBILITY.counts.map((c) => c.n === 19 ? { ...c, count: null, raw: '', note: "Infoblox didn't send a total for the DNS zone list." } : c),
+  })));
+  await expect(row(page, 19).locator('.vis-ct')).toHaveText('Not read');
+  await expect(row(page, 19).locator('.vis-ex')).toHaveText('One answer for each name');
+  await expect(row(page, 19).locator('.vis-where')).toContainText("Infoblox didn't send a total");
+  await expect(row(page, 19).locator('.vis-where')).toContainText('UDDI DDI: DNS Zones');
 });

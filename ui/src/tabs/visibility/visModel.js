@@ -11,7 +11,7 @@ export const NAMES = [
   'Public access assets', 'Unencrypted assets', 'Assets missing from CMDB', 'Assets orphaned in CMDB',
   'Missing DNS forward records', 'Missing DNS pointer records', 'Underutilized subnets', 'Overutilized subnets',
   'Overlapping subnets', 'Dangling DNS records', 'Abandoned DNS records', 'Untrusted DNS records',
-  'Other high-risk DNS records', 'Stale DNS records',
+  'Other high-risk DNS records', 'Stale DNS records', 'Overlapping cloud DNS zones',
 ]
 
 // The report's order. `key` is the server's group (visibility_counts.go).
@@ -29,10 +29,11 @@ export const SECS = [
     fix: ['Open the link for assets missing from CMDB and press Apply.', 'Open the Universal Asset Insights Reconciliation Monitor in the Portal. It compares the CMDB with the network and changes nothing.', 'Add the assets missing from the CMDB, and review the records the network no longer sees.'],
   },
   {
-    key: 'dnsRisk', name: 'High-risk DNS records', cat: 'Security risk', rows: [14, 15, 16, 17, 18],
-    portal: 'Ghost › Dangling', out: ['Takeover path closed', 'No route to phishing or malware on your domain.'],
-    why: 'When a resource is deleted but a DNS record still points at it, someone else may be able to claim it and serve content on your domain. Check where each record points to confirm.',
-    fix: ['Open the Ghost assets link and press Apply. It lists deleted assets that leave dangling and untrusted records.', 'For each dangling record, remove the CNAME or point it at a live resource.'],
+    key: 'dnsRisk', name: 'High-risk DNS records', cat: 'Security risk', rows: [14, 15, 16, 17, 18, 19],
+    outcomes: { 19: 'One answer for each name' },
+    portal: 'Ghost › Dangling; UDDI DDI › DNS Zones', out: ['Takeover path closed', 'No route to phishing or malware on your domain.'],
+    why: 'When a resource is deleted but a DNS record still points at it, someone else may be able to claim it and serve content on your domain. Check where each record points to confirm. The same zone name in different clouds can give different answers.',
+    fix: ['Open the Ghost assets link and press Apply. It lists deleted assets that leave dangling and untrusted records.', 'For each dangling record, remove the CNAME or point it at a live resource.', 'In UDDI DDI DNS Zones, compare cloud providers for each zone name. Check which cloud should host it before removing a duplicate.'],
   },
   {
     key: 'noncompliant', name: 'Non-compliant assets', cat: 'Exposure', rows: [5, 6],
