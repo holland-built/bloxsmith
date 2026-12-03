@@ -101,6 +101,17 @@ test('licenses: expired, due soon and unreadable dates are counted apart', () =>
   assert.deepEqual([s.expired, s.soon, s.undated, s.total], [1, 1, 1, 4])
 })
 
+test('licenses: one failed refresh keeps the last good list on screen', () => {
+  const held = { data: { status: 'ok', licenses: [{ expiry: '2099-01-01T00:00:00Z' }] }, error: new Error('timed out') }
+  const s = licenseSummary(held, NOW * 1000)
+  assert.equal(s.state, 'ok')
+  assert.equal(s.total, 1)
+  assert.equal(s.stale, true)
+  assert.equal(licenseSummary({ data: held.data }, NOW * 1000).stale, false)
+  assert.equal(licenseSummary({ data: { status: 'empty', licenses: [] }, error: new Error('x') }, NOW * 1000).stale, true)
+  assert.equal(licenseSummary({ data: null, error: new Error('timed out') }, NOW * 1000).state, 'error')
+})
+
 test('an empty attention list never reads as fine when no service could be checked', () => {
   const dead = [svc('Unavailable', 'none'), svc('Not checked', 'none')]
   assert.equal(emptyListWords(dead, pageVerdict(dead)), 'No services could be checked, so issues may be missing from this list.')

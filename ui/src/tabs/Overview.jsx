@@ -541,7 +541,8 @@ function formatRemaining(days) {
 function LicenseInventory({ licenses, panelId }) {
   const { COLORS } = useChartTheme()
   const rows = licenses.data?.licenses ?? []
-  const unavailable = !!licenses.error || licenses.data?.status === 'error'
+  // Same rule as licenseSummary: a failed refresh keeps the last good list.
+  const unavailable = (!!licenses.error && !licenses.data) || licenses.data?.status === 'error'
 
   const columns = [
     { key: 'name', label: 'Name', grow: true },
@@ -625,7 +626,7 @@ function LicenseInventory({ licenses, panelId }) {
       // right. Full width removes both the clip and the dead space.
       span={6}
       title="License inventory"
-      right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses</span>}
+      right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses{licenses.error ? ' · last check failed, showing the list from before' : ''}</span>}
     >
       {licenses.loading ? (
         <Skeleton h={220} />

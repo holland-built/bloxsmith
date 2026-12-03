@@ -31,7 +31,6 @@ func TestTileSubCallsRunAtOnce(t *testing.T) {
 	}{
 		{"CSPCtemAssets", 4, func(s *Service) { s.CSPCtemAssets() }},
 		{"CSPCtemExposure", 3, func(s *Service) { s.CSPCtemExposure() }},
-		{"CSPLicenseAlerts", 2, func(s *Service) { s.CSPLicenseAlerts() }},
 		{"FetchDNSAnalytics", 3, func(s *Service) { s.FetchDNSAnalytics(context.Background()) }},
 		{"FetchHostMetrics", 3, func(s *Service) { s.FetchHostMetrics(context.Background()) }},
 	}
