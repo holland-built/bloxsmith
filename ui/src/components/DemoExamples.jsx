@@ -18,7 +18,7 @@ export default function DemoExamples({ job, onPick }) {
   const real = readOnly && demoState(demo.data).state !== 'ready'
   const realJob = real && ['ip', 'dns', 'network', 'edit'].includes(job)
   const spacesApi = useApi(realJob ? '/api/desk/spaces' : null, SHARE_PICKER)
-  const space = !spacesApi.error && spacesApi.data?.spaces?.[0]?.id
+  const space = spacesApi.data?.spaces?.[0]?.id
   const subnetsApi = useApi(realJob && job !== 'network' && space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
   const blocksApi = useApi(realJob && job === 'network' && space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
   // A zone example fills the zone by ID, so that ID must be in the zone list
@@ -29,16 +29,16 @@ export default function DemoExamples({ job, onPick }) {
   let missing = ''
   if (!real && state === 'ready' && ZONE_JOBS.includes(job)) {
     const fqdn = String(demo.data.zone.fqdn || '').replace(/\.$/, '')
-    if (zonesApi.error) missing = `Bloxsmith could not load the zone list to find your demo zone, ${fqdn}.`
+    if (zonesApi.error && !zonesApi.data) missing = `Bloxsmith could not load the zone list to find your demo zone, ${fqdn}.`
     else if (!zonesApi.data) state = 'checking'
     else if (!(zonesApi.data.zones ?? []).some((z) => z.id === demo.data.zone.id)) missing = `Your demo zone, ${fqdn}, is not in the zone list.`
   }
   const list = examplesFor(job, demo.data, {
     readOnly,
-    spaces: spacesApi.error ? [] : spacesApi.data?.spaces,
-    subnets: subnetsApi.error ? [] : subnetsApi.data?.subnets,
-    zones: zonesApi.error ? [] : zonesApi.data?.zones,
-    blocks: blocksApi.error ? [] : blocksApi.data?.blocks,
+    spaces: spacesApi.data?.spaces,
+    subnets: subnetsApi.data?.subnets,
+    zones: zonesApi.data?.zones,
+    blocks: blocksApi.data?.blocks,
   })
   if (real && !list.length) return null
   return (
