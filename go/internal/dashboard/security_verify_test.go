@@ -440,3 +440,30 @@ func TestAuditCF1RealNamedListWrapper(t *testing.T) {
 		t.Error("present domain incorrectly verified as unblocked")
 	}
 }
+
+func TestAuditCF1UnblockReadBackShape(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		body    string
+		outcome string
+		ok      bool
+	}{
+		{"empty reply", `{}`, "unverified", false},
+		{"unexpected wrapper", `{"data":{"items":[]}}`, "unverified", false},
+		{"non-object wrappers", `{"results":[],"result":null}`, "unverified", false},
+		{"results omits items", `{"results":{}}`, "verified", true},
+		{"result omits items", `{"result":{}}`, "verified", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, rec := newSecurityTestService(t, http.StatusOK, `{"message":"patched"}`, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, tc.body)
+			})
+			got := s.UnblockDomain(context.Background(), "evil.example.com", testBlockListID)
+			if got["outcome"] != tc.outcome || got["ok"] != tc.ok {
+				t.Errorf("outcome = %v, ok = %v; want %s, %v", got["outcome"], got["ok"], tc.outcome, tc.ok)
+			}
+			assertUnblockWrite(t, rec, "evil.example.com", testBlockListID)
+		})
+	}
+}

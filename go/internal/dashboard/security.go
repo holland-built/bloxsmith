@@ -105,6 +105,8 @@ func (s *Service) namedListItems(blockListID string, timeout time.Duration) ([]s
 			m = inner
 		} else if inner, ok := m["result"].(map[string]any); ok {
 			m = inner
+		} else {
+			return nil, errors.New("named list read-back: missing results or result object")
 		}
 		raw := asSlice(m["items"])
 		if len(raw) > verifyMaxItems {
