@@ -378,7 +378,9 @@ func (s *Service) fetchLookalikes() map[string]any {
 	default:
 		result = normLookalikes(rawBody(domRows, domBody), rawBody(tgtRows, tgtBody))
 	}
-	s.Cache.SetGen(ck, result, g)
+	if (domErr == nil && tgtErr == nil) || result["not_entitled"] == true {
+		s.Cache.SetGen(ck, result, g)
+	}
 	return result
 }
 

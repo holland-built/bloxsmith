@@ -275,3 +275,25 @@ func TestAuditCF4DossierRecovery(t *testing.T) {
 		t.Fatalf("recovery hidden by cache: %v", got)
 	}
 }
+
+func TestAuditCF5LookalikeRecovery(t *testing.T) {
+	for _, path := range []string{"lookalike_domains", "lookalike_targets"} {
+		t.Run(path, func(t *testing.T) {
+			failed := true
+			s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if failed && strings.HasSuffix(r.URL.Path, path) {
+					w.WriteHeader(503)
+					return
+				}
+				_, _ = w.Write([]byte(`{"results":[]}`))
+			})
+			if got := s.FetchLookalikes(); got["unavailable"] == nil {
+				t.Fatal("expected initial failure")
+			}
+			failed = false
+			if got := s.FetchLookalikes(); got["unavailable"] != nil {
+				t.Fatalf("recovery hidden by cache: %v", got)
+			}
+		})
+	}
+}
