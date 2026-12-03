@@ -106,7 +106,9 @@ func (s *Service) CSPDiscoveryStatus(ctx context.Context) map[string]any {
 	// The replacement says only what is true: this tile asks for one number.
 	result := s.scalarCount(ctx, "AssetDiscoveryStatus", "AssetDiscoveryStatus.count",
 		"Total only — this tile does not request a per-status breakdown.")
-	s.Cache.SetGen(ck, result, g)
+	if result["status"] != "error" {
+		s.Cache.SetGen(ck, result, g)
+	}
 	return result
 }
 
@@ -123,6 +125,8 @@ func (s *Service) CSPAssetInsights(ctx context.Context) map[string]any {
 	// so the honest note claims nothing about it either way.
 	result := s.scalarCount(ctx, "AssetInsight", "AssetInsight.count",
 		"Total only — this tile does not request a per-severity breakdown.")
-	s.Cache.SetGen(ck, result, g)
+	if result["status"] != "error" {
+		s.Cache.SetGen(ck, result, g)
+	}
 	return result
 }

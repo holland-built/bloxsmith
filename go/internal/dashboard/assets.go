@@ -291,7 +291,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
 		res := s.assetInventoryUncached(ctx, aq)
-		if res["availability"] == "error" {
+		if res["availability"] == "error" || res["total"] == nil {
 			return res, errAssetFeedDegraded
 		}
 		return res, nil
@@ -620,7 +620,7 @@ func (s *Service) FetchAssetFilters(ctx context.Context) map[string]any {
 	ck := cache.Key("assets", "filters", nil, false)
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
 		res := s.assetFiltersUncached(ctx)
-		if res["availability"] == "error" {
+		if res["availability"] == "error" || res["total"] == nil {
 			return res, errAssetFeedDegraded
 		}
 		return res, nil
