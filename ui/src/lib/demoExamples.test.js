@@ -64,6 +64,15 @@ test('real-data mode skips subnets with too little room or no usable IPv4 addres
   assert.deepEqual(examplesFor('edit', null, { ...REAL, subnets: [{ ...REAL.subnets[1], cidr: 30 }] }), [])
 })
 
+test('a tiny real network listed first does not hide the examples: a bigger one is picked', () => {
+  const tiny = { id: 'ipam/subnet/link', address: '10.2.9.0', cidr: 30, utilization: { free: 2 } }
+  for (const job of ['dns', 'edit']) {
+    const examples = examplesFor(job, null, { ...REAL, subnets: [tiny, REAL.subnets[1]] })
+    assert.equal(examples.length, 3, job)
+  }
+  assert.equal(examplesFor('dns', null, { ...REAL, subnets: [tiny, REAL.subnets[1]] })[0].answers.value, '10.2.1.10')
+})
+
 test('real records are used only for read-only accounts without ready demo data', () => {
   for (const job of EXAMPLE_JOBS) {
     assert.deepEqual(examplesFor(job, DEMO, REAL), examplesFor(job, DEMO))
