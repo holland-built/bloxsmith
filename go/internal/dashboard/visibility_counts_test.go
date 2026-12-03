@@ -68,7 +68,7 @@ func kindOf(v any) string {
 
 // The file has exactly the shape of the build-report skill's example
 // data.json (testdata/visibility-example.json, copied verbatim): the same
-// top-level fields, the same fields on every count and chart bar, 18 counts
+// top-level fields, the same fields on every count and chart bar, 19 counts
 // in order, and every unread count null with a note.
 func TestVisibilityCounts_MatchesSchemaExample(t *testing.T) {
 	raw, err := os.ReadFile("testdata/visibility-example.json")
@@ -115,8 +115,8 @@ func TestVisibilityCounts_MatchesSchemaExample(t *testing.T) {
 
 	wantCountKeys := visKeys(example["counts"].([]any)[0].(map[string]any))
 	counts := got["counts"].([]any)
-	if len(counts) != 18 {
-		t.Fatalf("want 18 counts, got %d", len(counts))
+	if len(counts) != 19 {
+		t.Fatalf("want 19 counts, got %d", len(counts))
 	}
 	for i, c := range counts {
 		m := c.(map[string]any)
@@ -165,9 +165,108 @@ func TestVisibilityCounts_MatchesSchemaExample(t *testing.T) {
 
 func countN(f VisFile, n int) *int { return f.Counts[n-1].Count }
 
+func TestVisibilityCounts_CloudZoneOverlap(t *testing.T) {
+	zone := func(id, name, cloud string) map[string]any {
+		return map[string]any{"id": id, "fqdn": name, "tags": map[string]any{"external_provider/" + cloud: "true"}}
+	}
+	for _, tc := range []struct {
+		name  string
+		zones []map[string]any
+		want  int
+	}{
+		{"AWS and Azure count once", []map[string]any{zone("a", "Example.COM.", "aws"), zone("b", "example.com", "azure"), zone("c", "example.com.", "gcp")}, 1},
+		{"same cloud accounts do not overlap", []map[string]any{zone("a", "example.com.", "aws"), zone("b", "EXAMPLE.COM", "aws")}, 0},
+		{"unknown clouds do not count", []map[string]any{zone("a", "example.com.", "aws"), zone("b", "example.com.", "msad"), zone("c", "other.com.", "azure")}, 0},
+		{"GCP and OCI overlap", []map[string]any{zone("a", "one.com.", "gcp"), zone("b", "one.com.", "oci"), zone("c", "two.com.", "aws"), zone("d", "two.com.", "azure")}, 2},
+		{"empty list", nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ten := visTenantFull()
+			ten.Zones = tc.zones
+			f := ten.service(t).VisibilityCounts(context.Background())
+			if c := countN(f, 19); c == nil || *c != tc.want {
+				t.Fatalf("row 19: want %d, got %v (%s)", tc.want, c, f.Counts[18].Note)
+			}
+			if !strings.Contains(string(f.CSV()), "Overlapping cloud DNS zones,") {
+				t.Fatal("CSV is missing row 19")
+			}
+		})
+	}
+}
+
+func TestVisibilityCounts_CloudZonesPageUntilComplete(t *testing.T) {
+	ten := visTenantFull()
+	ten.Fail = func(r *http.Request) (int, string) {
+		if r.URL.Path != "/api/ddi/v1/dns/auth_zone" {
+			return 0, ""
+		}
+		switch r.URL.Query().Get("_offset") {
+		case "0":
+			return 200, `{"results":[{"id":"a","fqdn":"Example.COM.","tags":{"external_provider/aws":"true"}}],"page":{"total_size":"2"}}`
+		case "1":
+			return 200, `{"results":[{"id":"b","fqdn":"example.com","tags":{"external_provider/azure":"true"}}],"page":{"total_size":"2"}}`
+		default:
+			t.Errorf("unexpected zone offset %s", r.URL.Query().Get("_offset"))
+			return 500, ""
+		}
+	}
+	f := ten.service(t).VisibilityCounts(context.Background())
+	if c := countN(f, 19); c == nil || *c != 1 {
+		t.Fatalf("row 19 must count across pages: %v (%s)", c, f.Counts[18].Note)
+	}
+}
+
+func TestVisibilityCounts_CloudZoneFailureIsUnreadAndNotCached(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, reason string
+		status             int
+	}{
+		{"forbidden", `{}`, "HTTP 403", 403},
+		{"server error", `{}`, "HTTP 500", 500},
+		{"bad reply", `not JSON`, "Couldn't reach Infoblox", 200},
+		{"missing total", `{"results":[]}`, "didn't send a total", 200},
+		{"early end", `{"results":[],"page":{"total_size":"2"}}`, "pages did not match", 200},
+		{"repeated page", `{"results":[{"id":"a","fqdn":"example.com."}],"page":{"total_size":"2"}}`, "pages did not match", 200},
+		{"row cap", `{"results":[],"page":{"total_size":"20001"}}`, "more than 20000", 200},
+		{"missing name", `{"results":[{"id":"a"}],"page":{"total_size":"1"}}`, "without an id or name", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ten := visTenantFull()
+			ten.Fail = func(r *http.Request) (int, string) {
+				if r.URL.Path == "/api/ddi/v1/dns/auth_zone" {
+					return tc.status, tc.body
+				}
+				return 0, ""
+			}
+			s := ten.service(t)
+			f := s.VisibilityCounts(context.Background())
+			if countN(f, 19) != nil || !strings.Contains(f.Counts[18].Note, tc.reason) {
+				t.Fatalf("row 19: want unread with reason %q, got %+v", tc.reason, f.Counts[18])
+			}
+			if !strings.Contains(s.visibilityCountsTool(context.Background()), "19 Overlapping cloud DNS zones") {
+				t.Fatal("Ask AI's missing rows must include row 19")
+			}
+			before := ten.calls("/api/ddi/v1/dns/auth_zone")
+			s.VisibilityCounts(context.Background())
+			if ten.calls("/api/ddi/v1/dns/auth_zone") == before {
+				t.Fatal("a partial zone read must not be cached")
+			}
+		})
+	}
+}
+
+func TestVisibilityCounts_CloudZoneDeadlineIsUnread(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	m := visTenantFull().service(t).readCloudZoneOverlap(ctx)
+	if m.OK() || m.Count != nil || m.Reason != reasonTimeUp {
+		t.Fatalf("stopped zone read: %+v", m)
+	}
+}
+
 func TestVisibilityCounts_Values(t *testing.T) {
 	f := visTenantFull().service(t).VisibilityCounts(context.Background())
-	want := map[int]int{1: 2, 2: 1, 3: 1, 4: 0, 7: 6, 9: 1, 10: 2, 11: 3, 12: 3, 14: 1, 15: 1, 16: 2, 17: 0, 18: 2}
+	want := map[int]int{1: 2, 2: 1, 3: 1, 4: 0, 7: 6, 9: 1, 10: 2, 11: 3, 12: 3, 14: 1, 15: 1, 16: 2, 17: 0, 18: 2, 19: 0}
 	for n, w := range want {
 		if c := countN(f, n); c == nil || *c != w {
 			t.Errorf("count %d: want %d, got %v (%s)", n, w, c, f.Counts[n-1].Note)
@@ -193,8 +292,8 @@ func TestVisibilityCounts_Values(t *testing.T) {
 	if len(f.Charts.AssetTypes) == 0 || f.Charts.AssetTypes[0] != (chartItem{"Storage Volume", 2}) && f.Charts.AssetTypes[0].Value != 2 {
 		t.Errorf("assetTypes: %v", f.Charts.AssetTypes)
 	}
-	if visCountsRead(f) != 14 {
-		t.Errorf("want 14 counts read, got %d", visCountsRead(f))
+	if visCountsRead(f) != 15 {
+		t.Errorf("want 15 counts read, got %d", visCountsRead(f))
 	}
 	if len(f.Notes) != 4 {
 		t.Errorf("want one note per null count (4), got %v", f.Notes)
@@ -294,7 +393,7 @@ func TestVisibilityCountsTool_SummaryOnly(t *testing.T) {
 		t.Fatalf("the tool still hands the model a link: %v", out)
 	}
 	sum := out["summary"].(string)
-	if !strings.HasPrefix(sum, "Read 14 of 18") || !strings.Contains(sum, "5 Public access assets") {
+	if !strings.HasPrefix(sum, "Read 15 of 19") || !strings.Contains(sum, "5 Public access assets") {
 		t.Fatalf("summary: %s", sum)
 	}
 	if _, ok := out["counts"]; ok {

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Which public cloud a network or zone came from: "AWS", "Azure", "GCP", or ""
+// Which public cloud a network or zone came from: "AWS", "Azure", "GCP", "OCI", or ""
 // for anything else (NIOS imports, Microsoft AD, Cloudflare, hand-made rows).
 // The second value is a short hover line naming the account where the tags
 // carry one: the Azure subscription and resource group, the GCP project. AWS
@@ -89,7 +89,7 @@ func cloudOfZone(tags map[string]any) (string, string) {
 	// A plain external_provider/<cloud> tag names the cloud but no connection;
 	// the detail then comes from a connection that reads as that cloud, or
 	// from the only connection there is.
-	for _, c := range []string{"AWS", "Azure", "GCP"} {
+	for _, c := range []string{"AWS", "Azure", "GCP", "OCI"} {
 		if !hasKey(tags, "external_provider/"+strings.ToLower(c)) {
 			continue
 		}

@@ -791,7 +791,7 @@ const DEMO_STATUS = {
   runs: [],
 };
 
-// The Visibility page's read (GET /api/visibility-counts?view=page): the 18
+// The Visibility page's read (GET /api/visibility-counts?view=page): the 19
 // counts in data.json's shape, plus which way each finding group's reads went
 // (go/internal/dashboard/visibility_counts.go VisPage). Every number is
 // invented. Count 18 was not read and count 13 is a real 0, so the page shows
@@ -804,8 +804,9 @@ const VIS_REFS = [
   'Networked Assets: Assets with Missing Records', 'UDDI DDI: Subnet Utilization, 0-20% bar', 'UDDI DDI: Subnet Utilization, 80-100% bar',
   'UDDI DDI: Overlapping IP Blocks', 'UDDI DDI: DNS Record Classifications', 'UDDI DDI: DNS Record Classifications',
   'UDDI DDI: DNS Record Classifications', 'UDDI DDI: DNS Record Classifications', 'UDDI DDI: DNS Record Classifications',
+  'UDDI DDI: DNS Zones, compare cloud providers for each name',
 ];
-const VIS_COUNTS = [41, 9, 3, 12, 58, 20, 3400, 5120, 64, 70, 120, 2, 0, 55, 4, 18, 0, null];
+const VIS_COUNTS = [41, 9, 3, 12, 58, 20, 3400, 5120, 64, 70, 120, 2, 0, 55, 4, 18, 0, null, 2];
 export const VISIBILITY = {
   customer: '',
   region: '',

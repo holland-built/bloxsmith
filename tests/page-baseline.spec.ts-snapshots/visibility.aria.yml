@@ -6,7 +6,7 @@
     - /url: /api/visibility-counts
   - link "Counts (CSV)":
     - /url: /api/visibility-counts?format=csv
-  - button /Security risk \d+ items found · 5 checks · 1 not read/ [pressed]
+  - button /Security risk \d+ items found · 6 checks · 1 not read/ [pressed]
   - button /Exposure \d+ items found · 2 checks/
   - button /Cost \d+ items found · 4 checks/
   - button /Effort \d+,\d+ items found · 7 checks/
@@ -17,6 +17,7 @@
     - text: "/Why it matters How to fix it Dangling DNS records \\d+ Takeover path closed Abandoned DNS records 4 Takeover path closed Untrusted DNS records \\d+ Takeover path closed Other high-risk DNS records 0 Takeover path closed Stale DNS records Not read Takeover path closed Bloxsmith's time limit ran out before Infoblox answered\\. Read it on the Portal: UDDI DDI: DNS Record Classifications\\./"
     - link "Open the Portal":
       - /url: https://csp.infoblox.com
+    - text: Overlapping cloud DNS zones 2 One answer for each name
     - paragraph: "Partly from the Infoblox MCP. Used the Infoblox API for the rest: the MCP didn't answer"
   - heading "Exposure" [level=3]
   - text: /\d+ items found/
