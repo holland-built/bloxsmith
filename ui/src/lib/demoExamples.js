@@ -2,8 +2,8 @@
 // data is made. The demo data comes from GET /api/demo-data: one IP space, DNS
 // view, zone, address block and network named after the person (bloxsmith-demo-<who>).
 //
-// Every value an example fills in is taken from that demo data, so an example
-// can only act inside it. An example only fills the form; nothing is written
+// Read-only accounts without ready demo data use their real records instead.
+// An example only fills the form; nothing is written
 // until the person presses Preview and then the job's own button.
 //
 // Two jobs have no examples: Set up a branch office and Get a demo ready build
@@ -95,10 +95,37 @@ export const EXAMPLE_JOBS = Object.keys(BUILD)
 /** The jobs whose examples need the demo zone to be in the zone list. */
 export const ZONE_JOBS = ['ip', 'dns', 'records', 'edit']
 
-/** The three examples for one job, or none when the job has none or the demo data is not all there. */
-export function examplesFor(job, d) {
-  if (!Object.hasOwn(BUILD, job) || demoState(d).state !== 'ready') return []
-  const list = BUILD[job](d, bare(d.zone.fqdn))
+// Subnets and blocks are fetched with ?space=<the first ranked space's ID>.
+// DNS zones carry their view ID, so Edit needs no separate view request.
+function realData(job, { spaces = [], subnets = [], zones = [], blocks = [] }) {
+  if (!['ip', 'dns', 'network', 'edit'].includes(job)) return null
+  const space = spaces[0]
+  if (!space?.id) return null
+  if (job === 'network') {
+    const block = blocks.find((b) => b.id && Number(b.cidr) <= 26)
+    return block ? { space, block } : null
+  }
+  const subnet = subnets.find((s) => s.id && Number(s.utilization?.free) >= (job === 'ip' ? 3 : 1) && addressIn(`${s.address}/${s.cidr}`, 1))
+  const forward = zones.filter((z) => z.id && bare(z.fqdn) && !/(^|\.)(in-addr|ip6)\.arpa$/i.test(bare(z.fqdn)))
+  const zone = forward.find((z) => z.id.startsWith('dns/auth_zone/')) || forward[0]
+  if (!subnet || !zone || (job === 'edit' && !zone.view)) return null
+  return { space, subnet: { ...subnet, cidr: `${subnet.address}/${subnet.cidr}` }, zone, view: { id: zone.view } }
+}
+
+/** Three examples from ready demo data, or real records when the account is read-only. */
+export function examplesFor(job, d, { readOnly = false, ...records } = {}) {
+  if (!Object.hasOwn(BUILD, job)) return []
+  const real = readOnly && demoState(d).state !== 'ready'
+  if (real) d = realData(job, records)
+  else if (demoState(d).state !== 'ready') return []
+  if (!d) return []
+  const list = BUILD[job](d, bare(d.zone?.fqdn))
+  if (real) {
+    if (job === 'dns') list[0].answers.value = addressIn(d.subnet.cidr, 10) || addressIn(d.subnet.cidr, 1)
+    // Keep the same names and fields, without calling the person's records demo data.
+    if (list.some((e) => Object.values(e.answers).some((v) => v === '' || v == null))) return []
+    return list.map((e) => ({ ...e, says: e.says.replaceAll('your demo', 'your real') }))
+  }
   // An example whose address does not fit the demo network is left out
   // rather than sent half filled in.
   return list.filter((e) => Object.values(e.answers).every((v) => v !== ''))

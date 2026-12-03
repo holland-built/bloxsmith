@@ -296,6 +296,62 @@ test('check 8b: no demo data yet says so on the job too', async ({ page }) => {
   await expect(examples(page).locator('[data-demo-example]')).toHaveCount(0);
 });
 
+test('read-only without demo data uses real records and a click only fills the form', async ({ page }) => {
+  const calls = await world(page, { purpose: 'demo', demo: NONE, writable: false });
+  const subnetSpaces: string[] = [];
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.pathname === '/api/ipam/subnets') subnetSpaces.push(url.searchParams.get('space') ?? '');
+  });
+  await page.goto('/#automate');
+  await openJob(page, 'Get an IP address');
+  const box = examples(page);
+  await expect(box.locator('summary')).toHaveText('Show 3 examples, in your real data');
+  await box.locator('summary').click();
+  await expect(box).toContainText('This account is read-only, so these use your real records. Preview shows what would happen; nothing is changed.');
+  await expect(box.locator('[data-demo-example]')).toHaveCount(3);
+  expect(subnetSpaces).toContain(REAL_SPACE.id);
+  expect(subnetSpaces).not.toContain('');
+  await box.getByRole('button', { name: /printer-02/ }).click();
+  const job = shownJob(page);
+  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(REAL_SPACE.name);
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.0.42.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Zone', exact: true }))).toContain('corp.example');
+  expect(calls.posts).toEqual([]);
+  expect(calls.writes).toEqual([]);
+  for (const title of ['Give back an address', 'Change a DNS record']) {
+    await openJob(page, title);
+    await expect(examples(page)).toHaveCount(0);
+  }
+});
+
+test('read-only with ready demo data keeps its demo examples', async ({ page }) => {
+  await world(page, { purpose: 'demo', writable: false });
+  await page.goto('/#automate');
+  await openJob(page, 'Get an IP address');
+  await expect(examples(page).locator('summary')).toHaveText('Show 3 examples, in your demo data');
+  await examples(page).locator('summary').click();
+  await examples(page).getByRole('button', { name: /printer-02/ }).click();
+  await expect.poll(() => picked(shownJob(page).getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
+});
+
+for (const unavailable of ['spaces', 'subnets', 'zones']) {
+  for (const failed of [false, true]) {
+    test(`read-only hides examples when ${unavailable} ${failed ? 'cannot load' : 'is empty'}`, async ({ page }) => {
+      await world(page, { purpose: 'demo', demo: NONE, writable: false });
+      const path = unavailable === 'spaces' ? 'desk/spaces' : unavailable === 'subnets' ? 'ipam/subnets' : 'dns/zones';
+      await page.route(`**/api/${path}*`, (r) => json(r, failed ? { error: 'Cannot load this list.' } : { [unavailable]: [] }, failed ? 403 : 200));
+      const listRead = page.waitForResponse((r) => r.url().includes(`/api/${path}`));
+      await page.goto('/#automate');
+      await openJob(page, 'Get an IP address');
+      await listRead;
+      await expect(shownJob(page).getByLabel('Name (optional)')).toBeVisible();
+      await expect(examples(page)).toHaveCount(0);
+    });
+  }
+}
+
 test('check 8c: a demo name that belongs to someone else says so and offers no Set up and no examples', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo', demo: { ...NONE, conflict: true, reason: 'bloxsmith-demo-sholland already belongs to someone else on this account.' } });
   await page.goto('/#automate');

@@ -1,5 +1,6 @@
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useDemoData } from '../lib/demoData.js'
+import { useReadOnly } from '../lib/writeTarget.js'
 import { demoState, EXAMPLE_JOBS, examplesFor, ZONE_JOBS } from '../lib/demoExamples.js'
 import { FOCUS_RING } from './ui.jsx'
 import DemoDataRow from './DemoDataRow.jsx'
@@ -8,30 +9,45 @@ import DemoDataRow from './DemoDataRow.jsx'
 // folded list, shut at first). A click fills the form through the same path as
 // Plan it, which starts the form afresh with those answers, so any earlier
 // preview is gone and Run needs a new Preview. Until the demo data is all
-// there, the list says what is missing and offers Set up demo data instead.
+// there, writable accounts offer setup; read-only accounts use real records.
 // Loaded only in demo mode, so My real network never fetches it.
 
 export default function DemoExamples({ job, onPick }) {
   const demo = useDemoData()
+  const { readOnly } = useReadOnly()
+  const real = readOnly && demoState(demo.data).state !== 'ready'
+  const realJob = real && ['ip', 'dns', 'network', 'edit'].includes(job)
+  const spacesApi = useApi(realJob ? '/api/desk/spaces' : null, SHARE_PICKER)
+  const space = !spacesApi.error && spacesApi.data?.spaces?.[0]?.id
+  const subnetsApi = useApi(realJob && job !== 'network' && space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
+  const blocksApi = useApi(realJob && job === 'network' && space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
   // A zone example fills the zone by ID, so that ID must be in the zone list
   // the form picks from; if it is not, nothing is filled.
   const zonesApi = useApi(ZONE_JOBS.includes(job) ? '/api/dns/zones' : null, SHARE_PICKER)
   if (!EXAMPLE_JOBS.includes(job)) return null
   let { state } = demoState(demo.data)
   let missing = ''
-  if (state === 'ready' && ZONE_JOBS.includes(job)) {
+  if (!real && state === 'ready' && ZONE_JOBS.includes(job)) {
     const fqdn = String(demo.data.zone.fqdn || '').replace(/\.$/, '')
     if (zonesApi.error) missing = `Bloxsmith could not load the zone list to find your demo zone, ${fqdn}.`
     else if (!zonesApi.data) state = 'checking'
     else if (!(zonesApi.data.zones ?? []).some((z) => z.id === demo.data.zone.id)) missing = `Your demo zone, ${fqdn}, is not in the zone list.`
   }
-  const list = examplesFor(job, demo.data)
+  const list = examplesFor(job, demo.data, {
+    readOnly,
+    spaces: spacesApi.error ? [] : spacesApi.data?.spaces,
+    subnets: subnetsApi.error ? [] : subnetsApi.data?.subnets,
+    zones: zonesApi.error ? [] : zonesApi.data?.zones,
+    blocks: blocksApi.error ? [] : blocksApi.data?.blocks,
+  })
+  if (real && !list.length) return null
   return (
     <details data-demo-examples="" className="border border-card-border rounded-control mt-2 mb-3">
-      <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-control ${FOCUS_RING}`}>Show 3 examples, in your demo data</summary>
-      {state === 'checking' && demo.data ? (
+      <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-control ${FOCUS_RING}`}>Show 3 examples, in your {real ? 'real' : 'demo'} data</summary>
+      {real && <p className="border-t border-card-border p-3 text-copy text-muted">This account is read-only, so these use your real records. Preview shows what would happen; nothing is changed.</p>}
+      {!real && state === 'checking' && demo.data ? (
         <p className="border-t border-card-border p-3 text-copy text-muted">Checking your demo data…</p>
-      ) : state === 'ready' && !missing ? (
+      ) : real || (state === 'ready' && !missing) ? (
         <ul className="border-t border-card-border">
           {list.map((ex, i) => (
             <li key={ex.name} className={i ? 'border-t border-card-border' : ''}>
