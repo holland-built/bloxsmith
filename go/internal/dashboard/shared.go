@@ -26,6 +26,8 @@ const TileTTL = 30 * time.Second
 // attack-surface tiles' one-hour 403 memory (entitlement.go) the thing that
 // answers a refused feed: it answers locally, without an upstream call.
 //
+// Results with names_unavailable=true keep their groups but are not cached.
+//
 // route must already carry any query parameters the read depends on.
 func (s *Service) CachedRead(route string, fn func() map[string]any) map[string]any {
 	if s == nil || s.Cache == nil {
@@ -34,7 +36,7 @@ func (s *Service) CachedRead(route string, fn func() map[string]any) map[string]
 	key := TileCachePrefix + s.Rest.TenantTag() + "|" + route
 	v, _ := s.Cache.DoTTL(key, TileTTL, func() (any, error) {
 		res := fn()
-		if res["status"] == "error" || res["availability"] == "error" {
+		if res["status"] == "error" || res["availability"] == "error" || res["names_unavailable"] == true {
 			return res, errReadFailed
 		}
 		return res, nil

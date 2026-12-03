@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -285,8 +286,9 @@ func TestFetchOverlaps_NameFailureKeepsGroups(t *testing.T) {
 	upstream := overlapUpstream(
 		[]map[string]any{row("n1", "sB", "10.1.0.0", 16)}, 1,
 		[]map[string]any{row("b1", "sA", "10.0.0.0", 8)})
+	var namesAvailable atomic.Bool
 	s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/ipam/ip_space") {
+		if strings.HasSuffix(r.URL.Path, "/ipam/ip_space") && !namesAvailable.Load() {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -295,6 +297,9 @@ func TestFetchOverlaps_NameFailureKeepsGroups(t *testing.T) {
 	res := s.FetchOverlaps()
 	if res["status"] != "ok" {
 		t.Fatalf("name failure hid overlaps: %v", res)
+	}
+	if res["names_unavailable"] != true {
+		t.Errorf("want names_unavailable=true, got %v", res["names_unavailable"])
 	}
 	groups := res["groups"].([]OverlapGroup)
 	if len(groups) != 1 || groups[0].Spaces != 2 {
@@ -305,4 +310,14 @@ func TestFetchOverlaps_NameFailureKeepsGroups(t *testing.T) {
 			t.Errorf("name = %q, want space id %q", member.Name, member.ID)
 		}
 	}
+	tool := s.overlapsTool()
+	if strings.Contains(tool, "space name") || !strings.Contains(tool, "space ID") {
+		t.Errorf("AI must identify unavailable names as IDs, got %s", tool)
+	}
+	namesAvailable.Store(true)
+	recovered := s.FetchOverlaps()
+	if recovered["names_unavailable"] == true || recovered["spaces"] != 2 {
+		t.Errorf("name failure must retry before tile TTL, got %v", recovered)
+	}
+
 }
