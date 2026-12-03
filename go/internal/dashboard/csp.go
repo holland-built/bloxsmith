@@ -428,14 +428,14 @@ func normExposedIPs(body any) []map[string]any {
 	return out
 }
 
-// normLicenseAlerts shapes /licensing/v1/licenses + user_alerts. The live
+// normLicenses shapes /licensing/v1/licenses. The live
 // license payload's real column set is: account_id, amended_at, guardrails,
 // id, name, packages, security_facets, sku, state — but "sku" is itself a
 // nested object ({sku, end_date, start_date, quantity, evaluation, ...}),
 // not a string. Expiry lives at sku.end_date, which is why it is absent from
 // the flat top-level column list. amended_at/guardrails/security_facets are
 // frequently null in live data.
-func normLicenseAlerts(licenses, alerts []any) ([]map[string]any, []map[string]any) {
+func normLicenses(licenses []any) []map[string]any {
 	lic := make([]map[string]any, 0, len(licenses))
 	for _, item := range licenses {
 		l := asMap(item)
@@ -452,17 +452,7 @@ func normLicenseAlerts(licenses, alerts []any) ([]map[string]any, []map[string]a
 			"evaluation": truthy(sku["evaluation"]),
 		})
 	}
-	al := make([]map[string]any, 0, len(alerts))
-	for _, item := range alerts {
-		a := asMap(item)
-		al = append(al, map[string]any{
-			"id":         idOf(a["id"]),
-			"title":      orStr(a["title"], a["message"], ""),
-			"severity":   getStr(a["severity"]),
-			"created_at": getStr(a["created_at"]),
-		})
-	}
-	return lic, al
+	return lic
 }
 
 // joinPackages renders the license "packages" field for display: a list of
@@ -1056,27 +1046,21 @@ func (s *Service) CSPExposedIPs() map[string]any {
 	return exposureFeedResp(rows, total, ok)
 }
 
-// CSPLicenseAlerts merges licenses + user_alerts; any sub-error → status=error.
-// Run at once, like CSPCtemExposure.
+// CSPLicenseAlerts reads the license list; an upstream error → status=error.
+// It used to fetch every user alert too (about 1,000 rows, 146 KB on the SE
+// tenant), which no screen showed and which could fail the whole answer, so
+// the Overview said "License information is unavailable" (2026-12-03).
 func (s *Service) CSPLicenseAlerts() map[string]any {
-	var (
-		licB, alB any
-		licH, alH int
-		le, ae    error
-	)
-	mustFanOut(
-		func() { licB, licH, le = s.Rest.GetEx("/licensing/v1/licenses", map[string]string{"state": "all"}) },
-		func() { alB, alH, ae = s.Rest.GetEx("/atlas-notifications-mailbox/v1/user_alerts", nil) },
-	)
-	if errored(licH, le) || errored(alH, ae) {
-		return map[string]any{"licenses": []any{}, "alerts": []any{}, "status": "error"}
+	licB, licH, le := s.Rest.GetEx("/licensing/v1/licenses", map[string]string{"state": "all"})
+	if errored(licH, le) {
+		return map[string]any{"licenses": []any{}, "status": "error"}
 	}
-	lic, al := normLicenseAlerts(rest.Unwrap(licB), rest.Unwrap(alB))
+	lic := normLicenses(rest.Unwrap(licB))
 	st := "empty"
-	if len(lic) > 0 || len(al) > 0 {
+	if len(lic) > 0 {
 		st = "ok"
 	}
-	return map[string]any{"licenses": lic, "alerts": al, "status": st}
+	return map[string]any{"licenses": lic, "status": st}
 }
 
 // --- /api/csp-audit (server.py:5143) ----------------------------------------

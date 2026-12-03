@@ -541,7 +541,8 @@ function formatRemaining(days) {
 function LicenseInventory({ licenses, panelId }) {
   const { COLORS } = useChartTheme()
   const rows = licenses.data?.licenses ?? []
-  const unavailable = !!licenses.error || licenses.data?.status === 'error'
+  // Same rule as licenseSummary: a failed refresh keeps the last good list.
+  const unavailable = (!!licenses.error && !licenses.data) || licenses.data?.status === 'error'
 
   const columns = [
     { key: 'name', label: 'Name', grow: true },

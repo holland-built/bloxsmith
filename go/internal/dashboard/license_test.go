@@ -6,8 +6,8 @@ import (
 )
 
 // TestCSPLicenseAlerts_UpstreamFailure_YieldsErrorEmptyLists pins the failure
-// branch (csp.go:788): either sub-fetch erroring must report status="error"
-// with BOTH lists empty (not nil, not omitted) — this is what tells a caller
+// branch (csp.go:788): the license fetch erroring must report status="error"
+// with the list empty (not nil, not omitted) — this is what tells a caller
 // "we don't know" rather than "there is nothing to show".
 func TestCSPLicenseAlerts_UpstreamFailure_YieldsErrorEmptyLists(t *testing.T) {
 	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
@@ -28,15 +28,11 @@ func TestCSPLicenseAlerts_UpstreamFailure_YieldsErrorEmptyLists(t *testing.T) {
 	if !ok || len(lic) != 0 {
 		t.Fatalf("licenses = %v (%T), want empty slice", got["licenses"], got["licenses"])
 	}
-	al, ok := got["alerts"].([]any)
-	if !ok || len(al) != 0 {
-		t.Fatalf("alerts = %v (%T), want empty slice", got["alerts"], got["alerts"])
-	}
 }
 
 // TestCSPLicenseAlerts_GenuineEmpty_YieldsEmptyStatusNotError pins the
 // distinction the failure branch above depends on: a well-formed upstream
-// response with zero licenses and zero alerts is a genuinely empty feed, not
+// response with zero licenses is a genuinely empty feed, not
 // a failure, and must report status="empty" — never "error", which would
 // make an operator think the fetch itself broke.
 func TestCSPLicenseAlerts_GenuineEmpty_YieldsEmptyStatusNotError(t *testing.T) {
@@ -54,24 +50,20 @@ func TestCSPLicenseAlerts_GenuineEmpty_YieldsEmptyStatusNotError(t *testing.T) {
 	if !ok || len(lic) != 0 {
 		t.Fatalf("licenses = %v (%T), want empty slice", got["licenses"], got["licenses"])
 	}
-	al, ok := got["alerts"].([]map[string]any)
-	if !ok || len(al) != 0 {
-		t.Fatalf("alerts = %v (%T), want empty slice", got["alerts"], got["alerts"])
-	}
 }
 
-// TestCSPLicenseAlerts_WithLicensesAndAlerts_YieldsOkWithPayload pins the
-// normal success path: real rows on both sub-fetches produce status="ok" and
-// the shaped payload (see normLicenseAlerts / TestNormLicenseAlertsRealColumns
+// TestCSPLicenseAlerts_WithLicenses_YieldsOkWithoutAlerts pins the
+// normal success path: real license rows produce status="ok" and
+// the shaped payload (see normLicenses / TestNormLicenseAlertsRealColumns
 // for the field-level shaping contract).
-func TestCSPLicenseAlerts_WithLicensesAndAlerts_YieldsOkWithPayload(t *testing.T) {
+func TestCSPLicenseAlerts_WithLicenses_YieldsOkWithoutAlerts(t *testing.T) {
 	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/licensing/v1/licenses":
 			_, _ = w.Write([]byte(`{"result":[{"id":"lic-1","name":"BloxOne DDI","state":"active"}]}`))
 		case "/atlas-notifications-mailbox/v1/user_alerts":
-			_, _ = w.Write([]byte(`{"result":[{"id":"alert-1","title":"Expiring soon","severity":"warning"}]}`))
+			t.Errorf("user alerts were fetched; no screen shows them")
 		default:
 			_, _ = w.Write([]byte(`{"result":[]}`))
 		}
@@ -89,12 +81,8 @@ func TestCSPLicenseAlerts_WithLicensesAndAlerts_YieldsOkWithPayload(t *testing.T
 	if lic[0]["name"] != "BloxOne DDI" {
 		t.Fatalf("license name = %v, want BloxOne DDI", lic[0]["name"])
 	}
-	al, ok := got["alerts"].([]map[string]any)
-	if !ok || len(al) != 1 {
-		t.Fatalf("alerts = %v (%T), want 1 row", got["alerts"], got["alerts"])
-	}
-	if al[0]["title"] != "Expiring soon" {
-		t.Fatalf("alert title = %v, want Expiring soon", al[0]["title"])
+	if _, has := got["alerts"]; has {
+		t.Fatalf("alerts = %v, want no alerts key: no screen shows them", got["alerts"])
 	}
 }
 
@@ -145,7 +133,7 @@ func TestNormLicenseAlertsRealColumns(t *testing.T) {
 		},
 	}
 
-	lic, _ := normLicenseAlerts(licenses, nil)
+	lic := normLicenses(licenses)
 	if len(lic) != 2 {
 		t.Fatalf("expected 2 license rows, got %d", len(lic))
 	}

@@ -248,7 +248,9 @@ export function listHeading(verdict, problems, services) {
 /** Licenses that run out within 90 days. An unreadable date is not "fine". */
 export function licenseSummary(licenses, nowMs) {
   if (licenses.loading && !licenses.data) return { state: 'loading' }
-  if (licenses.error || licenses.data?.status === 'error') return { state: 'error' }
+  // A failed 30-second refresh keeps the last good list: the licenses did not
+  // change, only one read of them failed (owner saw "unavailable", 2026-12-03).
+  if ((licenses.error && !licenses.data) || licenses.data?.status === 'error') return { state: 'error' }
   const rows = licenses.data?.licenses ?? []
   if (!rows.length) return { state: 'empty' }
   const days = rows.map((l) => {
