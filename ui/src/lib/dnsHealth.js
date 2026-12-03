@@ -46,7 +46,7 @@ const FORMAT = { seconds: fmtAnswerTime, percent: fmtShare, per_second: fmtPerSe
  */
 export function healthMetric(feed, key) {
   if (feed?.loading && !feed?.data) return { state: 'loading', value: null, text: 'Loading…' }
-  const m = feed?.error ? null : feed?.data?.metrics?.[key]
+  const m = feed?.data?.metrics?.[key]
   if (!m || m.status === 'error') return { state: 'error', value: null, text: NOT_CHECKED }
   const v = reading(m.value)
   if (m.status !== 'ok' || v == null) return { state: 'empty', value: null, text: NO_READINGS }
@@ -58,7 +58,7 @@ export function healthMetric(feed, key) {
 /** A per-host reading (from metrics[key].hosts) by host id or name, as text. */
 export function hostMetricText(feed, key, hostIds) {
   const m = feed?.data?.metrics?.[key]
-  if (!m || m.status === 'error' || feed?.error) return NOT_CHECKED
+  if (!m || m.status === 'error') return NOT_CHECKED
   const row = (m.hosts ?? []).find((h) => hostIds.includes(h.host) || hostIds.includes(h.host_name))
   const v = reading(row?.value)
   if (v == null) return NO_READINGS

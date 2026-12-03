@@ -180,7 +180,7 @@ function headlines(subnets, totals, subnetsStatus, dhcp) {
     util.filter((u) => utilBand(u) !== 'ok').length >= t.subnetsWarn
   const scope = subOk && !complete ? ' (of loaded)' : ''
   const leases = dhcp.data?.count
-  const leasesOk = !dhcp.loading && !dhcp.error && dhcp.data?.status !== 'error' && Number.isFinite(leases)
+  const leasesOk = !dhcp.loading && (!dhcp.error || !!dhcp.data) && dhcp.data?.status !== 'error' && Number.isFinite(leases)
   const fmt = (v) => (v == null ? null : v.toLocaleString())
   const over = band((u) => utilBand(u) === 'crit')
   const mid = band((u) => utilBand(u) === 'warn')
@@ -389,11 +389,11 @@ function Overlaps({ panelId, overlaps, only, hp }) {
   // ranges that space shares with another.
   const groups = useMemo(() => (only ? all.filter((g) => usesSpace(g, only)) : all), [all, only])
   const onlyName = only ? (all.flatMap((g) => g.members).find((m) => m.id === only)?.name || only) : ''
-  const failed = !!overlaps.error || (!overlaps.loading && overlaps.data?.status !== 'ok')
+  const failed = (!!overlaps.error && !overlaps.data) || (!overlaps.loading && overlaps.data?.status !== 'ok')
   const maxSpaces = Math.max(1, ...groups.map((g) => g.spaces))
 
   return (
-    <Card panelId={panelId} span={2} title="Overlapping ranges" right={<span className="text-note text-muted">IP spaces using each range</span>}>
+    <Card panelId={panelId} span={2} title="Overlapping ranges" right={<span className="text-note text-muted">IP spaces using each range{overlaps.error && overlaps.data ? ' · last check failed, showing data from before' : ''}</span>}>
       {overlaps.loading ? (
         <Skeleton h={220} />
       ) : failed ? (
@@ -555,7 +555,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
         <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
           {/* Last on a phone, beside the state picker, not alone left of the
               search box (B15). A failed or unfinished read has no count (B2). */}
-          <span className="text-note text-muted max-md:order-last">{dhcp.loading || dhcp.error || status === 'error' ? '—' : `${filtered.length.toLocaleString()} of ${rows.length.toLocaleString()}`}</span>
+          <span className="text-note text-muted max-md:order-last">{dhcp.loading || (dhcp.error && !dhcp.data) || status === 'error' ? '—' : `${filtered.length.toLocaleString()} of ${rows.length.toLocaleString()}${dhcp.error ? ' · last check failed, showing data from before' : ''}`}</span>
           <input {...MACHINE_TEXT}
             aria-label="Search address, hostname, MAC"
             placeholder="Address, name or hardware"
@@ -579,7 +579,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
     >
       {dhcp.loading ? (
         <Skeleton h={200} />
-      ) : dhcp.error || status === 'error' ? (
+      ) : (dhcp.error && !dhcp.data) || status === 'error' ? (
         <FeedUnavailable label="DHCP Leases unavailable" reason={failReason(dhcp)} />
       ) : rows.length === 0 ? (
         <Empty>No DHCP leases found</Empty>

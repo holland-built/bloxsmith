@@ -84,3 +84,9 @@ test('the window is remembered, and a bad or missing one falls back to Today', (
 test('the url carries the window', () => {
   assert.equal(failuresUrl('this week'), '/api/csp/dns-failures?window=this%20week')
 })
+
+test('held DNS failures survive a failed refresh in the same window', () => {
+  const f = feed(ok(), { error: new Error('refresh failed') })
+  assert.equal(failuresView(f, 'today').total.text, '539,374')
+  assert.equal(failuresView(f, 'yesterday').state, 'error')
+})

@@ -81,7 +81,7 @@ export function fmtCount(n) {
  */
 export function failuresView(feed, window) {
   if (feed?.loading && !feed?.data) return { state: 'loading' }
-  const d = feed?.error ? null : feed?.data
+  const d = feed?.data
   // An answer for another window (or none) is not this window's answer.
   const mine = d && d.window === window ? d : null
   const codesOk = mine && mine.codes_status === 'ok'

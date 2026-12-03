@@ -136,3 +136,40 @@ test('held down services survive a failed refresh', () => {
   assert.equal(read('DNS', { data: [{ ...data[0], availability: 'error' }], error }).state, 'failed')
 })
 
+test('held DNS signing counts survive a failed refresh', () => {
+  const signing = pageReader('../tabs/Dns.jsx', 'signing')
+  const error = new Error('refresh failed')
+  const data = { status: 'ok', rows: [{ public_name: true, dnssec_status: 'SIGNED' }] }
+  assert.equal(signing({ data, error }).failed, false)
+  assert.equal(signing({ data, error }).signed, 1)
+  assert.equal(signing({ data: { ...data, status: 'error' }, error }).failed, true)
+})
+
+test('held DNS headlines survive a failed refresh', async () => {
+  const compare = await import('./dnsCompare.js')
+  const severity = await import('./severity.js')
+  const headlines = pageReader('../tabs/Dns.jsx', 'headlines', {
+    ...compare, ...severity, signing: pageReader('../tabs/Dns.jsx', 'signing'),
+    ttlChecked: pageReader('../tabs/Dns.jsx', 'ttlChecked'),
+    hasIssues: () => false, clock: String, fmtQps: String, SERVICES_LIMIT: 200,
+  })
+  const error = new Error('refresh failed')
+  const rows = headlines({
+    qps: { data: { status: 'ok', rows: [{ hour: '2026-11-20T13:00:00Z', avg_value: 12 }] }, error },
+    services: { data: { status: 'ok', rows: [{ name: 'dns1' }] }, error },
+    dnssec: { data: { status: 'ok', rows: [] } }, zones: [], zonesStatus: 'empty',
+  })
+  assert.equal(rows.find((r) => r.key === 'queries').value, '12')
+  assert.equal(rows.find((r) => r.key === 'services').value, '1')
+})
+
+test('held DHCP lease headline survives a failed refresh', async () => {
+  const headlines = pageReader('../tabs/Network.jsx', 'headlines', {
+    ...await import('./measured.js'), ...await import('./utilBands.js'), ...await import('./severity.js'),
+  })
+  const error = new Error('refresh failed')
+  const count = (data) => headlines([], {}, 'empty', { data, error }).find((r) => r.label === 'Leases').value
+  assert.equal(count({ status: 'ok', count: 12 }), '12')
+  assert.equal(count({ status: 'error', count: 12 }), null)
+  assert.equal(count(null), null)
+})
