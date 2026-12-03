@@ -370,7 +370,7 @@ func (s *Service) axurDiscoverCustomer(client *rest.Client) (string, map[string]
 			// below, in full when discovery FAILED and as one quiet line when it
 			// succeeded anyway.
 			failures = append(failures, probeFailure{path: probe.path, err: err})
-			if ue, ok := err.(*rest.UpstreamError); !ok || ue.Status != 403 {
+			if ue, ok := err.(*rest.UpstreamError); !ok || (ue.Status != 401 && ue.Status != 403) {
 				cacheFailure = false
 			}
 			if firstErr == nil {

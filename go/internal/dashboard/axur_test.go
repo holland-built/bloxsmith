@@ -896,3 +896,28 @@ func TestAxurDiscoveryRecoversAfterOutage(t *testing.T) {
 		})
 	}
 }
+
+func TestAxurDiscoveryCachesUnauthorizedLikeForbidden(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			var calls atomic.Int32
+			denied := func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(status) }
+			s, _ := axurMux(t, map[string]http.HandlerFunc{axurHistoryPath: denied, axurAssetsPath: denied, axurCustomersPath: denied})
+			first := s.FetchAxurVendors()
+			if first["unavailable"] == nil {
+				t.Fatalf("permission error not reported: %v", first)
+			}
+			before := calls.Load()
+			if before != 3 {
+				t.Fatalf("probe count = %d, want 3", before)
+			}
+			second := s.FetchAxurVendors()
+			if second["unavailable"] != first["unavailable"] {
+				t.Errorf("cached failure changed: %v", second)
+			}
+			if n := calls.Load(); n != before {
+				t.Errorf("permission failure repeated probes: %d then %d", before, n)
+			}
+		})
+	}
+}
