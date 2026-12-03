@@ -66,7 +66,6 @@ func (s *Service) fetchHubHealth() []map[string]any {
 				"availability": "error", "reason": "Service inventory information is unavailable",
 			})
 		}
-		s.Cache.SetGen(ck, rollup, g)
 		return rollup
 	}
 	// The SAME truncation test FetchServiceInventory applies to the SAME feed at
@@ -271,7 +270,6 @@ func (s *Service) fetchServiceInventory() map[string]any {
 			"availability":  "error",
 			"reason":        "Service inventory information is unavailable",
 		}
-		s.Cache.SetGen(ck, result, g)
 		return result
 	}
 
@@ -360,7 +358,6 @@ func (s *Service) fetchHubSecurity(windowSecs, limit int) map[string]any {
 			"availability": "error",
 			"reason":       "Threat event information is unavailable",
 		}
-		s.Cache.SetGen(ck, result, g)
 		return result
 	}
 	// The row past the cap, if it came, is proof and not content: it is dropped

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"sync/atomic"
 	"testing"
 )
 
@@ -550,4 +551,43 @@ func TestFetchHubHealth_TruncatedEmptyGroupHasNoNotRunningList(t *testing.T) {
 		return
 	}
 	t.Fatal("no DHCP bucket")
+}
+
+func TestHubReadsRecoverAfterFailure(t *testing.T) {
+	for _, kind := range []string{"health", "inventory", "security"} {
+		t.Run(kind, func(t *testing.T) {
+			var failed atomic.Bool
+			failed.Store(true)
+			var hits atomic.Int32
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				if failed.Load() {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				writeResults(w, nil)
+			})
+			read := func() any {
+				switch kind {
+				case "health":
+					return s.FetchHubHealth()[0]["availability"]
+				case "inventory":
+					return s.FetchServiceInventory()["availability"]
+				default:
+					return s.FetchHubSecurity(3600, 50)["availability"]
+				}
+			}
+			if got := read(); got != "error" {
+				t.Fatalf("failed read availability = %v, want error", got)
+			}
+			failed.Store(false)
+			if got := read(); got != "ok" {
+				t.Fatalf("recovered read availability = %v, want ok", got)
+			}
+			before := hits.Load()
+			if got := read(); got != "ok" || hits.Load() != before {
+				t.Fatalf("successful answer was not cached: availability=%v, hits=%d then %d", got, before, hits.Load())
+			}
+		})
+	}
 }
