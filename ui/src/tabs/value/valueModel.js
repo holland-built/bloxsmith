@@ -96,7 +96,7 @@ export function rangeLabel(range) {
 /** The day-by-day series with its busiest day. */
 export function dailyModel(feed) {
   if (feed?.loading && !feed?.data) return { state: 'loading' }
-  if (feed?.error || !feed?.data || feed.data.status === 'error') return { state: 'error' }
+  if (!feed?.data || feed.data.status === 'error') return { state: 'error' }
   if (feed.data.status !== 'ok' || !Array.isArray(feed.data.days)) return { state: 'empty' }
   const days = feed.data.days.map((d) => ({ day: d.day, value: d.value, label: fmtDay(d.day) }))
   const held = days.filter((d) => d.value != null)
@@ -109,7 +109,7 @@ export function dailyModel(feed) {
 
 /** The active account's own name for the report header. Never an id or the "Tenant 2" placeholder. */
 export function accountName(vault) {
-  const v = vault?.error ? null : vault?.data
+  const v = vault?.data
   const t = v?.tenants?.find?.((x) => x.id === v.active)
   const label = typeof t?.label === 'string' ? t.label.trim() : ''
   return label && label !== t.id && !/^Tenant \d+$/.test(label) ? label : null
@@ -130,7 +130,7 @@ export function buildModel({ security, platform, runs, daily, vault }) {
   const sec = Object.fromEntries(valueSecurity(security).map((x) => [x.key, x]))
   const plat = Object.fromEntries(platformRows(platform).map((x) => [x.key, x]))
   const range = security?.data?.metrics?.blocked?.window_range
-  const counted = runs?.error ? null : countWork(runs?.data, range)
+  const counted = countWork(runs?.data, range)
   const m = {
     blocked: stat('blocked', sec.blocked),
     zero_day: stat('zero_day', sec.zero_day),

@@ -34,7 +34,7 @@ export default function Value() {
         <div>
           <PageTitle className="mb-1">Value</PageTitle>
           <TabIntro>Results from Infoblox and Bloxsmith over the last 30 days. This page is read-only.</TabIntro>
-          {m.range && <p className="vl-range">{m.range}</p>}
+          {m.range && <p className="vl-range">{m.range}{[security, platform, daily, runs, vault].some((f) => f.error && f.data) ? ' · last check failed for some data; showing the readings from before' : ''}</p>}
         </div>
         <span className="inline-flex flex-wrap items-center gap-2">
           {/* display: contents keeps the pill in this row while .ov-look
