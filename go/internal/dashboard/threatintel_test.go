@@ -253,3 +253,25 @@ func TestFetchLookalikes_BothSucceedZeroDomains_NoUnavailable(t *testing.T) {
 		t.Fatalf("domains = %v, want empty slice", got["domains"])
 	}
 }
+
+func TestAuditCF4DossierRecovery(t *testing.T) {
+	failed := true
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/indicator/") {
+			_, _ = w.Write([]byte(`{"job_id":"job"}`))
+			return
+		}
+		if failed {
+			w.WriteHeader(503)
+			return
+		}
+		_, _ = w.Write([]byte(`{"results":[{"params":{"source":"atp"},"data":{"records":[{"threat_level":0}]}}]}`))
+	})
+	if got := s.FetchDossier("example.com", "host"); got["unavailable"] == nil {
+		t.Fatal("expected initial failure")
+	}
+	failed = false
+	if got := s.FetchDossier("example.com", "host"); got["unavailable"] != nil {
+		t.Fatalf("recovery hidden by cache: %v", got)
+	}
+}
