@@ -85,3 +85,54 @@ test('a table wider than the chat column scrolls instead of being cut off on the
   const [w, t] = [(await wrap.boundingBox())!, (await tables.nth(1).boundingBox())!];
   expect(t.x, 'the table starts inside its scroll box').toBeGreaterThanOrEqual(w.x - 1);
 });
+
+test('an answer table downloads as CSV and JSON with the words the screen shows', async ({ page }) => {
+  const log = page.getByRole('log');
+  const day = new Date().toISOString().slice(0, 10);
+
+  const [csv] = await Promise.all([page.waitForEvent('download'), log.getByRole('button', { name: 'Download as CSV' }).click()]);
+  expect(csv.suggestedFilename()).toBe(`bloxsmith-answer-${day}.csv`);
+  const csvText = await (await csv.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'));
+  expect(csvText).toBe("Zone type,Count\r\nAuthoritative,\"1,447\"\r\nForward,160\r\nStub,Couldn't check\r\nTotal,\"1,607+\"\r\n");
+
+  const [json] = await Promise.all([page.waitForEvent('download'), log.getByRole('button', { name: 'Download as JSON' }).click()]);
+  expect(json.suggestedFilename()).toBe(`bloxsmith-answer-${day}.json`);
+  const rows = JSON.parse(await (await json.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
+  expect(rows).toEqual([
+    { 'Zone type': 'Authoritative', Count: '1,447' },
+    { 'Zone type': 'Forward', Count: '160' },
+    { 'Zone type': 'Stub', Count: "Couldn't check" },
+    { 'Zone type': 'Total', Count: '1,607+' },
+  ]);
+});
+
+test('an answer with no table offers no download', async ({ page }) => {
+  await page.route('**/api/query', (r) => r.fulfill(json({ answer: '**You have 3 hosts.**', trace: [], suggestions: [] })));
+  const box = page.getByPlaceholder('Ask a question or describe a job');
+  await box.fill('how many hosts');
+  await box.press('Enter');
+  const log = page.getByRole('log');
+  await expect(log.getByText('You have 3 hosts.')).toBeVisible();
+  // The earlier answer's table still has its own pair; the new answer adds none.
+  await expect(log.getByRole('button', { name: 'Download as CSV' })).toHaveCount(1);
+  await expect(log.getByRole('button', { name: 'Download as JSON' })).toHaveCount(1);
+});
+
+test('two tables in one answer each save only their own rows, the second with -2 in its name', async ({ page }) => {
+  const two = ['**Two lists.**', '| Zone | Count |', '|---|---|', '| a | 1 |', '', 'Second:', '', '| Host | State |', '|---|---|', '| h1 | up |'].join('\n');
+  await page.route('**/api/query', (r) => r.fulfill(json({ answer: two, trace: [], suggestions: [] })));
+  const box = page.getByPlaceholder('Ask a question or describe a job');
+  await box.fill('two tables');
+  await box.press('Enter');
+  const log = page.getByRole('log');
+  await expect(log.getByText('Two lists.')).toBeVisible();
+  const csvLinks = log.getByRole('button', { name: 'Download as CSV' });
+  await expect(csvLinks).toHaveCount(3);
+  const day = new Date().toISOString().slice(0, 10);
+  const read = async (n: number) => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), csvLinks.nth(n).click()]);
+    return [dl.suggestedFilename(), Buffer.concat(await (await dl.createReadStream()).toArray()).toString('utf8')];
+  };
+  expect(await read(1)).toEqual([`bloxsmith-answer-${day}.csv`, 'Zone,Count\r\na,1\r\n']);
+  expect(await read(2)).toEqual([`bloxsmith-answer-${day}-2.csv`, 'Host,State\r\nh1,up\r\n']);
+});

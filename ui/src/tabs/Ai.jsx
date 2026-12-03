@@ -5,7 +5,7 @@ import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
 import { useChartTheme, Card, CardGrid, TabIntro } from '../components/ui.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
 import { parseInline } from '../lib/markdown.js'
-import { answerBlocks } from '../lib/aiAnswer.js'
+import { answerBlocks, tableExport } from '../lib/aiAnswer.js'
 import { failureText } from '../lib/api.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { ASK_JOBS, FORMS } from '../components/jobForms.js'
@@ -197,7 +197,32 @@ function AnswerInline({ text }) {
 const NUMBER = /^[<>~≈]?\s*-?[\d,.]+\s*[%+]?$/
 const MISSING = /^(couldn't check|could not check|not checked)$/i
 
+// Saves an answer's table as a file, the way Build a chart's CSV export does.
+function saveFile(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function TableDownloads({ table, name }) {
+  const save = (kind) => {
+    const file = tableExport(table)
+    saveFile(file[kind], `${name}.${kind}`, kind === 'csv' ? 'text/csv' : 'application/json')
+  }
+  return (
+    <div className="mt-1.5 flex justify-center gap-4 text-copy" data-answer-downloads="">
+      <button type="button" onClick={() => save('csv')} className="py-1 text-link underline underline-offset-2">Download as CSV</button>
+      <button type="button" onClick={() => save('json')} className="py-1 text-link underline underline-offset-2">Download as JSON</button>
+    </div>
+  )
+}
+
 function AnswerText({ text }) {
+  const day = new Date().toISOString().slice(0, 10)
+  let tables = 0
   return answerBlocks(text).map((b, i) => {
     // The answer's first line is the answer: large, bold, centred.
     if (i === 0 && b.type === 'para') {
@@ -212,32 +237,36 @@ function AnswerText({ text }) {
         const cells = b.body.map((r) => plain(r[m] ?? '')).filter((c) => c && !MISSING.test(c))
         return cells.length > 0 && cells.every((c) => NUMBER.test(c))
       })
+      tables += 1
       return (
-        <div key={i} className="overflow-x-auto my-3 w-fit max-w-full mx-auto">
-          <table className="border-collapse text-copy">
-            <thead>
-              <tr>
-                {b.head.map((h, n) => (
-                  <th key={n} className={`${numCol[n] ? 'text-right' : 'text-left'} text-note font-medium text-muted border-b border-border px-2 py-1`}><AnswerInline text={h} /></th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {b.body.map((row, n) => (
-                <tr key={n} className={/^total\b/i.test(plain(row[0] ?? '')) ? 'font-semibold' : undefined}>
-                  {row.map((c, m) => (
-                    <td
-                      key={m}
-                      className={`align-top border-b border-border px-2 py-1 ${numCol[m] ? 'text-right tabular-nums' : 'text-left'}`}
-                      style={MISSING.test(plain(c)) ? { color: 'var(--color-warn)' } : undefined}
-                    >
-                      <AnswerInline text={c} />
-                    </td>
+        <div key={i} className="my-3">
+          <div className="overflow-x-auto w-fit max-w-full mx-auto">
+            <table className="border-collapse text-copy">
+              <thead>
+                <tr>
+                  {b.head.map((h, n) => (
+                    <th key={n} className={`${numCol[n] ? 'text-right' : 'text-left'} text-note font-medium text-muted border-b border-border px-2 py-1`}><AnswerInline text={h} /></th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {b.body.map((row, n) => (
+                  <tr key={n} className={/^total\b/i.test(plain(row[0] ?? '')) ? 'font-semibold' : undefined}>
+                    {row.map((c, m) => (
+                      <td
+                        key={m}
+                        className={`align-top border-b border-border px-2 py-1 ${numCol[m] ? 'text-right tabular-nums' : 'text-left'}`}
+                        style={MISSING.test(plain(c)) ? { color: 'var(--color-warn)' } : undefined}
+                      >
+                        <AnswerInline text={c} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <TableDownloads table={b} name={`bloxsmith-answer-${day}${tables > 1 ? `-${tables}` : ''}`} />
         </div>
       )
     }
