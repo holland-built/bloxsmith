@@ -200,6 +200,9 @@ func TestVisibilityCounts_CloudZonesPageUntilComplete(t *testing.T) {
 		if r.URL.Path != "/api/ddi/v1/dns/auth_zone" {
 			return 0, ""
 		}
+		if got := r.URL.Query().Get("_order_by"); got != "id" {
+			t.Errorf("zone pages must be read in a stable order: _order_by=%q", got)
+		}
 		switch r.URL.Query().Get("_offset") {
 		case "0":
 			return 200, `{"results":[{"id":"a","fqdn":"Example.COM.","tags":{"external_provider/aws":"true"}}],"page":{"total_size":"2"}}`
