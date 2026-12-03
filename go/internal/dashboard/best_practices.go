@@ -57,7 +57,7 @@ func (s *Service) BestPractices(ctx context.Context) map[string]any {
 
 // bestPractices is BestPractices without the single-flight wrapper (shared.go).
 func (s *Service) bestPractices(ctx context.Context) map[string]any {
-	ck := cache.Key("best-practices", "", nil, false)
+	ck := cache.Key("best-practices", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

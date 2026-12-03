@@ -350,7 +350,7 @@ func (s *Service) FetchInsights() map[string]any {
 
 // fetchInsights is FetchInsights without the single-flight wrapper (shared.go).
 func (s *Service) fetchInsights() map[string]any {
-	ck := cache.Key("insights", "", nil, false)
+	ck := cache.Key("insights", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

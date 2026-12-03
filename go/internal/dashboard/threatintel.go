@@ -122,7 +122,7 @@ func (s *Service) fetchDossier(q, itype string) map[string]any {
 			return dossierUnavail(q, itype, "invalid domain indicator")
 		}
 	}
-	ck := cache.Key("dossier", itype, map[string]string{"q": q}, false)
+	ck := cache.Key("dossier", s.Rest.TenantTag()+"|"+itype, map[string]string{"q": q}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -351,7 +351,7 @@ func (s *Service) FetchLookalikes() map[string]any {
 
 // fetchLookalikes is FetchLookalikes without the single-flight wrapper (shared.go).
 func (s *Service) fetchLookalikes() map[string]any {
-	ck := cache.Key("lookalikes", "", nil, false)
+	ck := cache.Key("lookalikes", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -524,7 +524,7 @@ var assetInsightDims = []string{
 // can differ slightly from the inventory, which is keyed on assetCqid. Degrades to unavailable when the
 // tenant has no security-action assets.
 func (s *Service) FetchAssets(ctx context.Context) map[string]any {
-	ck := cache.Key("assets", "", nil, false)
+	ck := cache.Key("assets", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
