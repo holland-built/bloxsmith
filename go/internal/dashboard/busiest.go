@@ -61,6 +61,9 @@ func (s *Service) BusiestSites(n int) (map[string]any, error) {
 		if errored(st, err) {
 			return nil, fmt.Errorf("Infoblox did not answer the DNS traffic query (%s)", httpWord(st))
 		}
+		if strictCubeRows(body) == nil {
+			return nil, fmt.Errorf("Infoblox did not finish the DNS traffic query")
+		}
 		rows := cubeData(body)
 		return foldSites(rows), nil
 	})
