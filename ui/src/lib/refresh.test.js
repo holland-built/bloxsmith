@@ -284,3 +284,13 @@ test('each Overview source can mark the page stale', () => {
   assert.equal(pageExpression('Overview', pattern, fresh), false)
   assert.equal(pageExpression('Overview', pattern, { ...fresh, data: { data: null, error: new Error('first read failed') } }), false)
 })
+
+test('the Overview pill dates a failure only when the inventory itself failed', () => {
+  const fresh = { data: {}, error: null, loading: false }
+  const failed = { data: {}, error: new Error('refresh failed'), loading: false }
+  const pattern = /const inventoryStale = ([^\n]+)/
+  assert.equal(pageExpression('Overview', pattern, { data: failed }), true)
+  // The inventory recovered while another feed stays down: still stale, but no time to show.
+  assert.equal(pageExpression('Overview', pattern, { data: fresh }), false)
+  assert.equal(pageExpression('Overview', pattern, { data: { data: null, error: new Error('first read failed') } }), false)
+})
