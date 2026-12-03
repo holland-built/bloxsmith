@@ -70,7 +70,7 @@ var panelSources = []PanelSource{
 	// ---- Overview ----
 	{ID: "dns-hero", Page: "Overview", Name: "DNS Query Rate — 24h", Kind: "cube", Source: srcQps, Builder: "copy",
 		Why: "the latest-hour figure and the comparison beside it are worked out in the app", Picks: picksQps},
-	restPanel("license-inventory", "Overview", "License Inventory", "the licence list and account alerts", whyList),
+	restPanel("license-inventory", "Overview", "License Inventory", "the licence list", whyList),
 
 	// ---- Daily ----
 	restPanel("daily-open-issues", "Daily", "Open Issues", "the subnet, host and zone lists", "the issues are worked out in the app"),

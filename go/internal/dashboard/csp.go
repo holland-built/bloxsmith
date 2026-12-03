@@ -898,17 +898,17 @@ func (s *Service) CSPDHCPLeases() map[string]any {
 	return rowsResp(normDHCPLeases(rest.Unwrap(body)))
 }
 
-// CSPCtemExposure merges 3 sub-calls; any sub-error → status=error.
+// CSPCtemExposure merges 3 sub-calls; only counts and matrix are required.
 // The sub-calls are independent, so they run at once (fanOut); a panic in one
 // still reaches the handler's recover, as it did when they ran in turn.
 func (s *Service) CSPCtemExposure() map[string]any {
 	var (
 		statsB, expB, matB any
-		statsH, expH, matH int
-		e1, e2, e3         error
+		expH, matH         int
+		e2, e3             error
 	)
 	mustFanOut(
-		func() { statsB, statsH, e1 = s.Rest.GetEx("/api/attack-surface/v1/account/stats", nil) },
+		func() { statsB, _, _ = s.Rest.GetEx("/api/attack-surface/v1/account/stats", nil) },
 		func() {
 			expB, expH, e2 = s.Rest.GetEx("/api/attack-surface/v1/exposures/metrics/counts-by-period", nil)
 		},
@@ -916,7 +916,7 @@ func (s *Service) CSPCtemExposure() map[string]any {
 			matB, matH, e3 = s.Rest.GetEx("/api/attack-surface/v1/exposures/metrics/severity-priority-matrix", nil)
 		},
 	)
-	if errored(statsH, e1) || errored(expH, e2) || errored(matH, e3) {
+	if errored(expH, e2) || errored(matH, e3) {
 		return map[string]any{"data": map[string]any{}, "status": "error"}
 	}
 	data := normCtemExposure(statsB, expB, matB)

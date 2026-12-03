@@ -433,5 +433,5 @@ test('an open About ends with how the panel is built and whether Build a chart c
   const licences = page.getByRole('button', { name: 'About: License inventory', exact: true });
   await licences.click();
   const licencesBody = page.locator(`#${await licences.getAttribute('aria-controls')}`);
-  await expect(licencesBody.locator('[data-panel-built]')).toHaveText("Built from the licence list and account alerts. Build a chart can't redraw it: it is a list, not a chart.");
+  await expect(licencesBody.locator('[data-panel-built]')).toHaveText("Built from the licence list. Build a chart can't redraw it: it is a list, not a chart.");
 });

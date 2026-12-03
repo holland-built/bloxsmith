@@ -122,7 +122,7 @@ func (s *Service) fetchDossier(q, itype string) map[string]any {
 			return dossierUnavail(q, itype, "invalid domain indicator")
 		}
 	}
-	ck := cache.Key("dossier", itype, map[string]string{"q": q}, false)
+	ck := cache.Key("dossier", s.Rest.TenantTag()+"|"+itype, map[string]string{"q": q}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -147,10 +147,8 @@ func (s *Service) fetchDossier(q, itype string) map[string]any {
 	// is indistinguishable from a genuinely clean indicator — the DEFECT 1
 	// bug where a dead lookup rendered as a green CLEAN verdict. On failure
 	// we emit dossierUnavail instead: no verdict fields at all, so
-	// DossierPanel's existing `unavailable` escape hatch fires. The failure
-	// result (not a fabricated clean one) is what gets cached, matching this
-	// package's existing convention (see hub.go FetchHubHealth) of caching
-	// an explicit "unavailable" state rather than skipping the cache.
+	// DossierPanel's existing `unavailable` escape hatch fires. Transient
+	// failures are not cached, so the next lookup can recover.
 	//
 	// This arm alone does NOT close DEFECT 1 — it only guarantees that a
 	// results read which FAILED never reaches normDossier. A results read
@@ -163,9 +161,7 @@ func (s *Service) fetchDossier(q, itype string) map[string]any {
 	results, err := s.Rest.GetStrict("/tide/api/services/intel/lookup/jobs/"+jobID+"/results", nil)
 	if err != nil {
 		log.Printf("dossier: TIDE results fetch failed for %s indicator %q: %v", itype, q, err)
-		res := dossierUnavail(q, itype, "Dossier results fetch failed")
-		s.Cache.SetGen(ck, res, g)
-		return res
+		return dossierUnavail(q, itype, "Dossier results fetch failed")
 	}
 	out := normDossier(q, itype, results)
 	s.Cache.SetGen(ck, out, g)
@@ -355,7 +351,7 @@ func (s *Service) FetchLookalikes() map[string]any {
 
 // fetchLookalikes is FetchLookalikes without the single-flight wrapper (shared.go).
 func (s *Service) fetchLookalikes() map[string]any {
-	ck := cache.Key("lookalikes", "", nil, false)
+	ck := cache.Key("lookalikes", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -382,7 +378,9 @@ func (s *Service) fetchLookalikes() map[string]any {
 	default:
 		result = normLookalikes(rawBody(domRows, domBody), rawBody(tgtRows, tgtBody))
 	}
-	s.Cache.SetGen(ck, result, g)
+	if (domErr == nil && tgtErr == nil) || result["not_entitled"] == true {
+		s.Cache.SetGen(ck, result, g)
+	}
 	return result
 }
 
@@ -526,7 +524,7 @@ var assetInsightDims = []string{
 // can differ slightly from the inventory, which is keyed on assetCqid. Degrades to unavailable when the
 // tenant has no security-action assets.
 func (s *Service) FetchAssets(ctx context.Context) map[string]any {
-	ck := cache.Key("assets", "", nil, false)
+	ck := cache.Key("assets", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -565,7 +563,9 @@ func (s *Service) FetchAssets(ctx context.Context) map[string]any {
 			})
 	}
 	result := assembleAssetsResult(mcpOK, invD, rollupD, trendD)
-	s.Cache.SetGen(ck, result, g)
+	if result["unavailable"] == nil {
+		s.Cache.SetGen(ck, result, g)
+	}
 	return result
 }
 

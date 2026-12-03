@@ -93,3 +93,22 @@ func TestNeverAddLeavesOutTheSiteAndAnythingItCovers(t *testing.T) {
 		t.Fatalf("keep %v left %v", keep, left)
 	}
 }
+
+func TestAuditCF3BusiestContinueWaitNotCached(t *testing.T) {
+	waiting := true
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if waiting {
+			_, _ = io.WriteString(w, `{"error":"Continue wait"}`)
+		} else {
+			_, _ = io.WriteString(w, `{"result":{"data":[{"DnsActivityV1.qname":"example.com","DnsActivityV1.total_query_count":"9"}]}}`)
+		}
+	})
+	if _, err := s.BusiestSites(1); err == nil {
+		t.Error("Continue wait returned success")
+	}
+	waiting = false
+	got, err := s.BusiestSites(1)
+	if err != nil || len(got["domains"].([]string)) != 1 {
+		t.Fatalf("recovered query: %v, %v", got, err)
+	}
+}

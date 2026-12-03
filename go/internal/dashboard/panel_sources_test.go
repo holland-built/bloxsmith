@@ -133,3 +133,15 @@ func TestPanelSources_MatchTheDocs(t *testing.T) {
 		t.Fatalf("the table in %s is out of date; run with UPDATE_PANEL_SOURCES=1", path)
 	}
 }
+
+func TestAuditANoteLicenseSource(t *testing.T) {
+	for _, p := range PanelSources() {
+		if p.ID == "license-inventory" {
+			if p.Source != "the licence list" {
+				t.Fatalf("source = %q, want the licence list", p.Source)
+			}
+			return
+		}
+	}
+	t.Fatal("license-inventory missing")
+}
