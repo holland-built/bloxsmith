@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -594,71 +595,191 @@ func TestHubReadsRecoverAfterFailure(t *testing.T) {
 	}
 }
 
-func TestHubDomainsCountsEveryInventoryPage(t *testing.T) {
-	for _, withTotal := range []bool{true, false} {
-		t.Run(fmt.Sprintf("total_%v", withTotal), func(t *testing.T) {
-			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/api/infra/v1/detail_hosts" {
-					writeResults(w, nil)
-					return
-				}
-				q := r.URL.Query()
-				if q.Get("_order_by") != "id" {
-					t.Errorf("%s order = %q, want id", r.URL.Path, q.Get("_order_by"))
-				}
-				if q.Get("_is_total_size_needed") != "true" {
-					t.Errorf("%s did not request the reported total", r.URL.Path)
-				}
-				offset, _ := strconv.Atoi(q.Get("_offset"))
-				limit, _ := strconv.Atoi(q.Get("_limit"))
-				rows := []map[string]any{}
-				for i := offset; i < 205 && i < offset+limit; i++ {
-					rows = append(rows, map[string]any{"id": fmt.Sprint(i), "name": fmt.Sprint(i), "display_status": "online"})
-				}
-				body := map[string]any{"results": rows}
-				if withTotal {
-					body["page"] = map[string]any{"total_size": "205"}
-				}
-				_ = json.NewEncoder(w).Encode(body)
-			})
-			got := s.FetchHubDomains()
-			for _, section := range []string{"security_policies", "threat_feeds", "named_lists", "anycast_ha", "dfp_services"} {
-				if n := len(anyToMaps(got[section])); n != 205 {
-					t.Errorf("%s count = %d, want 205", section, n)
-				}
+// These fixtures enforce the endpoint contracts measured by the live probes.
+func TestHubDomainsLivePagingContracts(t *testing.T) {
+	var calls sync.Map
+	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		counter, _ := calls.LoadOrStore(path, new(atomic.Int32))
+		counter.(*atomic.Int32).Add(1)
+		q := r.URL.Query()
+		offset, _ := strconv.Atoi(q.Get("_offset"))
+		limit, _ := strconv.Atoi(q.Get("_limit"))
+		total, key := 1005, "id"
+		switch path {
+		case "/api/infra/v1/detail_hosts":
+			writeResults(w, nil)
+			return
+		case "/api/atcep/v1/roaming_devices":
+			if q.Has("_order_by") {
+				http.Error(w, "Invalid order_by field: 'id'", 400)
+				return
 			}
-			roaming := asMap(got["roaming_endpoints"])
-			if roaming["total"] != 205 {
-				t.Errorf("roaming total = %v, want 205", roaming["total"])
+			key = "client_id"
+		case "/api/atcfw/v1/threat_feeds":
+			total, key = 92, "key"
+			if q.Has("_order_by") || q.Has("_offset") {
+				t.Errorf("threat feeds query = %s", r.URL.RawQuery)
 			}
-		})
+		case "/api/anycast/v1/accm/ac_runtime_statuses":
+			if q.Get("_limit") != "100" || len(q) != 1 {
+				t.Errorf("anycast query = %s", r.URL.RawQuery)
+			}
+			// The API ignores all pagination, returning the whole inventory.
+			offset, limit, total = 0, 1031, 1031
+		default:
+			if q.Get("_order_by") != "id" {
+				t.Errorf("%s needs id order", path)
+			}
+		}
+		if path != "/api/anycast/v1/accm/ac_runtime_statuses" && limit != 1000 {
+			t.Errorf("%s limit = %d, want 1000", path, limit)
+		}
+		rows := []map[string]any{}
+		for i := offset; i < total && i < offset+limit; i++ {
+			rows = append(rows, map[string]any{key: fmt.Sprint(i), "name": fmt.Sprint(i), "display_status": "online"})
+		}
+		body := map[string]any{"results": rows}
+		if key == "client_id" {
+			body["total_result_count"] = total
+			body["page_info"] = map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(body)
+	})
+	got := s.FetchHubDomains()
+	for section, want := range map[string]int{"security_policies": 1005, "named_lists": 1005, "dfp_services": 1005, "threat_feeds": 92, "anycast_ha": 1031} {
+		if n := len(anyToMaps(got[section])); n != want {
+			t.Errorf("%s count = %d, want %d", section, n, want)
+		}
+		if a := asMap(got["availability"])[section]; a != "ok" {
+			t.Errorf("%s availability = %v", section, a)
+		}
 	}
+	roaming := asMap(got["roaming_endpoints"])
+	if roaming["total"] != 1005 || roaming["by_status"].(map[string]int)["online"] != 1005 {
+		t.Errorf("roaming = %v, want 1005 total and online", roaming)
+	}
+	calls.Range(func(k, v any) bool {
+		want := int32(2)
+		if k == "/api/infra/v1/detail_hosts" || k == "/api/atcfw/v1/threat_feeds" || k == "/api/anycast/v1/accm/ac_runtime_statuses" {
+			want = 1
+		}
+		if n := v.(*atomic.Int32).Load(); n != want {
+			t.Errorf("%s calls = %d, want %d", k, n, want)
+		}
+		return true
+	})
 }
 
 func TestHubDomainsIncompleteInventoryIsUnavailable(t *testing.T) {
-	for _, mode := range []string{"page_failure", "repeated_page", "early_end"} {
+	for _, mode := range []string{"page_failure", "repeated_page"} {
 		t.Run(mode, func(t *testing.T) {
+			var calls atomic.Int32
 			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/api/atcfw/v1/named_lists" {
 					writeResults(w, nil)
 					return
 				}
-				offset, _ := strconv.Atoi(r.URL.Query().Get("_offset"))
-				if offset > 0 && mode == "page_failure" {
-					w.WriteHeader(http.StatusServiceUnavailable)
+				calls.Add(1)
+				if r.URL.Query().Get("_offset") != "0" && mode == "page_failure" {
+					w.WriteHeader(400)
 					return
 				}
 				rows := []map[string]any{}
-				if offset == 0 || mode == "repeated_page" {
-					for i := 0; i < 100; i++ {
-						rows = append(rows, map[string]any{"id": fmt.Sprint(i)})
-					}
+				for i := 0; i < 1000; i++ {
+					rows = append(rows, map[string]any{"id": fmt.Sprint(i)})
 				}
-				_ = json.NewEncoder(w).Encode(map[string]any{"results": rows, "page": map[string]any{"total_size": "205"}})
+				writeResults(w, rows)
 			})
 			got := s.FetchHubDomains()
-			if availability := asMap(got["availability"])["named_lists"]; availability != "error" {
-				t.Fatalf("incomplete named lists availability = %v, want error", availability)
+			if a := asMap(got["availability"])["named_lists"]; a != "error" {
+				t.Errorf("availability = %v, want error", a)
+			}
+			if n := calls.Load(); n != 2 {
+				t.Errorf("calls = %d, want 2", n)
+			}
+		})
+	}
+}
+
+func TestHubDomainsThreatFeedCapIsIncomplete(t *testing.T) {
+	var calls atomic.Int32
+	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/atcfw/v1/threat_feeds" {
+			writeResults(w, nil)
+			return
+		}
+		calls.Add(1)
+		rows := []map[string]any{}
+		for i := 0; i < 1000; i++ {
+			rows = append(rows, map[string]any{"key": fmt.Sprint(i)})
+		}
+		writeResults(w, rows)
+	})
+	got := s.FetchHubDomains()
+	if a := asMap(got["availability"])["threat_feeds"]; a != "partial" {
+		t.Errorf("availability = %v, want partial", a)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("calls = %d, want 1", n)
+	}
+}
+
+func TestHubDomainsRoamingTotalAndIncompleteStatuses(t *testing.T) {
+	for _, mode := range []string{"short", "repeat", "failure", "exact"} {
+		t.Run(mode, func(t *testing.T) {
+			var calls atomic.Int32
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/atcep/v1/roaming_devices" {
+					writeResults(w, nil)
+					return
+				}
+				n := calls.Add(1)
+				if r.URL.Query().Has("_order_by") {
+					http.Error(w, "Invalid order_by field: 'id'", 400)
+					return
+				}
+				if n > 1 && mode == "failure" {
+					w.WriteHeader(400)
+					return
+				}
+				count, total := 1000, 1005
+				if mode == "short" {
+					count = 15
+				}
+				if mode == "exact" {
+					total = 1000
+				}
+				rows := []map[string]any{}
+				for i := 0; i < count; i++ {
+					rows = append(rows, map[string]any{"client_id": fmt.Sprint(i), "display_status": "online"})
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"results": rows, "total_result_count": total, "page_info": map[string]any{}})
+			})
+			got := s.FetchHubDomains()
+			roaming := asMap(got["roaming_endpoints"])
+			total, wantCalls := 1005, int32(2)
+			if mode == "short" {
+				wantCalls = 1
+			}
+			if mode == "exact" {
+				total = 1000
+				wantCalls = 1
+			} else if roaming["truncated"] != true {
+				t.Errorf("statuses not marked incomplete: %v", roaming)
+			}
+			if roaming["total"] != total {
+				t.Errorf("total = %v, want %d", roaming["total"], total)
+			}
+			count := 1000
+			if mode == "short" {
+				count = 15
+			}
+			if roaming["by_status"].(map[string]int)["online"] != count {
+				t.Errorf("status counts = %v", roaming["by_status"])
+			}
+			if n := calls.Load(); n != wantCalls {
+				t.Errorf("calls = %d, want %d", n, wantCalls)
 			}
 		})
 	}

@@ -3,6 +3,7 @@ package dashboard
 import (
 	"fmt"
 	"log"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -451,7 +452,7 @@ func (s *Service) fetchHubSecurity(windowSecs, limit int) map[string]any {
 // all of them at once: they are seven different upstream collections and this
 // endpoint's whole latency is one round trip once they overlap. dashboardFanOut
 // is smaller because buildAggregate's tasks include multi-page pagers that would
-// otherwise open many connections each; nothing here pages.
+// otherwise open many connections each; inventory reads here page sequentially.
 const hubDomainsFanOut = 7
 
 // counter preserves first-seen order so ties break the way collections.Counter
@@ -545,26 +546,27 @@ func (s *Service) fetchHubDomains() map[string]any {
 		errPolicies, errFeeds, errNamed, errRoaming          error
 		errAnycast, errDfp, errHosts                         error
 		hostsTotal                                           int
+		roamingTotal                                         = -1
 		hostsTotalOK                                         bool
 	)
 	panicked := fanOut(hubDomainsFanOut,
 		func() {
-			policies, errPolicies = s.fetchHubInventoryRows("/api/atcfw/v1/security_policies", 100)
+			policies, _, errPolicies = s.fetchHubInventoryRows("/api/atcfw/v1/security_policies", false)
 		},
 		func() {
-			feeds, errFeeds = s.fetchHubInventoryRows("/api/atcfw/v1/threat_feeds", 100)
+			feeds, errFeeds = s.Rest.GetStrict("/api/atcfw/v1/threat_feeds", map[string]string{"_limit": "1000"})
 		},
 		func() {
-			named, errNamed = s.fetchHubInventoryRows("/api/atcfw/v1/named_lists", 100)
+			named, _, errNamed = s.fetchHubInventoryRows("/api/atcfw/v1/named_lists", false)
 		},
 		func() {
-			roaming, errRoaming = s.fetchHubInventoryRows("/api/atcep/v1/roaming_devices", 200)
+			roaming, roamingTotal, errRoaming = s.fetchHubInventoryRows("/api/atcep/v1/roaming_devices", true)
 		},
 		func() {
-			anycast, errAnycast = s.fetchHubInventoryRows("/api/anycast/v1/accm/ac_runtime_statuses", 100)
+			anycast, errAnycast = s.Rest.GetStrict("/api/anycast/v1/accm/ac_runtime_statuses", map[string]string{"_limit": "100"})
 		},
 		func() {
-			dfp, errDfp = s.fetchHubInventoryRows("/api/atcdfp/v1/dfp_services", 100)
+			dfp, _, errDfp = s.fetchHubInventoryRows("/api/atcdfp/v1/dfp_services", false)
 		},
 		func() { hosts, hostsTotal, hostsTotalOK, errHosts = s.fetchHosts("") },
 	)
@@ -607,6 +609,9 @@ func (s *Service) fetchHubDomains() map[string]any {
 	noteAvailability("anycast_ha", errAnycast)
 	noteAvailability("dfp_services", errDfp)
 	noteAvailability("host_inventory", errHosts)
+	if errFeeds == nil && len(feeds) >= 1000 {
+		availability["threat_feeds"] = "partial"
+	}
 
 	threatFeeds := make([]map[string]any, 0, len(feeds))
 	for _, item := range feeds {
@@ -656,9 +661,19 @@ func (s *Service) fetchHubDomains() map[string]any {
 		}
 	}
 	roamingEndpoints := map[string]any{
-		"total":         len(roaming),
 		"by_status":     statusCounts.dict(),
 		"top_countries": countries.mostCommon(5),
+	}
+
+	if roamingTotal >= 0 {
+		roamingEndpoints["total"] = roamingTotal
+	}
+	if errRoaming != nil || roamingTotal < 0 || len(roaming) != roamingTotal {
+		roamingEndpoints["truncated"] = true
+		roamingEndpoints["reason"] = "Only part of the device status list is available."
+		if errRoaming == nil {
+			availability["roaming_endpoints"] = "partial"
+		}
 	}
 
 	anycastHA := normAnycast(anycast)
@@ -747,38 +762,42 @@ func (s *Service) fetchHubDomains() map[string]any {
 	return result
 }
 
-// These sections expose arrays whose lengths are the UI's counts, and roaming
-// also derives status counts from its rows. Read every page to keep both exact.
-func (s *Service) fetchHubInventoryRows(path string, limit int) ([]any, error) {
+// The sorted inventories have no total. Roaming instead supplies a numeric
+// total_result_count and rejects sorting; stop as soon as its total is read.
+func (s *Service) fetchHubInventoryRows(path string, roaming bool) ([]any, int, error) {
+	const limit = 1000
 	rows := []any{}
-	seen := map[string]bool{}
+	total := -1
+	var previousFirst any
 	for page := 0; page < 1000; page++ {
-		batch, body, err := s.Rest.GetPageStrict(path, map[string]string{
-			"_limit": fmt.Sprint(limit), "_offset": fmt.Sprint(len(rows)),
-			"_order_by": "id", "_is_total_size_needed": "true",
-		})
-		if err != nil {
-			return nil, err
+		params := map[string]string{"_limit": "1000", "_offset": fmt.Sprint(len(rows))}
+		if roaming {
+			params["_is_total_size_needed"] = "true"
+		} else {
+			params["_order_by"] = "id"
 		}
-		for _, row := range batch {
-			if id := vToStr(asMap(row)["id"]); id != "" {
-				if seen[id] {
-					return nil, fmt.Errorf("inventory page repeated an id")
-				}
-				seen[id] = true
+		batch, body, err := s.Rest.GetPageStrict(path, params)
+		if err != nil {
+			return rows, total, err
+		}
+		if roaming {
+			if n, ok := asMap(body)["total_result_count"].(float64); ok && n >= 0 && n == float64(int(n)) {
+				total = int(n)
 			}
+		}
+		if len(batch) > 0 {
+			if previousFirst != nil && reflect.DeepEqual(previousFirst, batch[0]) {
+				return rows, total, fmt.Errorf("inventory page repeated its first row")
+			}
+			previousFirst = batch[0]
 		}
 		rows = append(rows, batch...)
-		if total := pageTotalSize(body, -1); total >= 0 {
-			switch {
-			case total == len(rows):
-				return rows, nil
-			case total < len(rows) || len(batch) == 0:
-				return nil, fmt.Errorf("inventory pages disagree with the reported total")
-			}
-		} else if len(batch) < limit {
-			return rows, nil
+		if roaming && total >= 0 && len(rows) >= total {
+			return rows, total, nil
+		}
+		if len(batch) < limit {
+			return rows, total, nil
 		}
 	}
-	return nil, fmt.Errorf("inventory paging did not finish")
+	return rows, total, fmt.Errorf("inventory paging did not finish")
 }
