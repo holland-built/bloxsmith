@@ -294,6 +294,26 @@ func TestSubnetRowsAll_EmptyPageEarlyIsIncomplete(t *testing.T) {
 	}
 }
 
+func TestSubnetRowsAll_ChangedTotalIsIncomplete(t *testing.T) {
+	for _, laterTotal := range []int{2, 4} {
+		t.Run(strconv.Itoa(laterTotal), func(t *testing.T) {
+			s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				off, _ := strconv.Atoi(r.URL.Query().Get("_offset"))
+				total := 3
+				if off > 0 {
+					total = laterTotal
+				}
+				rows := []map[string]any{{"id": "subnet/" + strconv.Itoa(off)}}
+				writeResultsWithPage(w, rows, map[string]any{"total_size": strconv.Itoa(total)})
+			})
+			rows, m := s.subnetRowsAll(context.Background(), nil)
+			if m.Status != MetricIncomplete || !strings.Contains(m.Reason, "changed") || rows != nil {
+				t.Fatalf("want incomplete changed-list reason and no rows, got %d rows %+v", len(rows), m)
+			}
+		})
+	}
+}
+
 func TestSubnetClouds_TotalFailureKeepsCloudRows(t *testing.T) {
 	f := &visTenant{Subnets: cloudSubnets(), Fail: func(r *http.Request) (int, string) {
 		q := r.URL.Query()

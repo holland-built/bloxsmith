@@ -480,6 +480,7 @@ const (
 func (s *Service) subnetRowsAll(ctx context.Context, params map[string]string) ([]map[string]any, Metric) {
 	var out []map[string]any
 	seen := map[string]bool{}
+	first := -1
 	for off := 0; ; {
 		p := map[string]string{"_fields": "id,cidr,utilization,tags,discovery_metadata",
 			"_limit": fmt.Sprint(subnetCloudPage), "_offset": fmt.Sprint(off), "_order_by": "id", "_is_total_size_needed": "true"}
@@ -496,6 +497,11 @@ func (s *Service) subnetRowsAll(ctx context.Context, params map[string]string) (
 		total := pageTotalSize(body, -1)
 		if total < 0 {
 			return nil, metricFail(MetricUnknown, "Infoblox didn't send a total for the subnet list.")
+		}
+		if first < 0 {
+			first = total
+		} else if total != first {
+			return nil, metricFail(MetricIncomplete, "Infoblox's subnet list changed while it was being read, so the cloud counts could be wrong.")
 		}
 		if total > subnetCloudRowCap {
 			return nil, metricFail(MetricIncomplete, fmt.Sprintf("There are more than %d cloud subnets, more than this summary reads.", subnetCloudRowCap))
