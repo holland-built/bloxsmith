@@ -966,11 +966,19 @@ const CLAIMS = [
   },
   {
     panel: 'security-lookalike-domains',
-    says: /When the source has never been reached no count is shown, because nothing was checked; 0 means checked and none found\. If a later check fails, the last count stays and says so\./,
+    says: /No count means the source was never reached; 0 means checked and none found\./,
     file: SECURITY,
     proofs: [
       { re: /const counted = \(!lookalikes\.error \|\| !!lookalikes\.data\) && !d\.unavailable/, expect: 'a count is only claimed when a fetch worked (now or held from before) and upstream did not declare itself unavailable' },
-      { re: /right=\{counted \? <span className="text-note text-muted">\{rows\.length\} detected\{lookalikes\.error \? ' · last check failed, showing data from before' : ''\}<\/span> : null\}/, expect: 'a held count says the last check failed; with no count the header shows nothing, never 0 or a dash' },
+      { re: /right=\{counted \? <span className="text-note text-muted">\{rows\.length\} detected[^\n]*<\/span> : null\}/, expect: 'with no count the header shows nothing, never 0 or a dash' },
+    ],
+  },
+  {
+    panel: 'security-lookalike-domains',
+    says: /A failed later check keeps the last count and says so\./,
+    file: SECURITY,
+    proofs: [
+      { re: /\{rows\.length\} detected\{lookalikes\.error \? ' · last check failed, showing data from before' : ''\}/, expect: 'a held count carries a note that the last check failed' },
     ],
   },
   {
