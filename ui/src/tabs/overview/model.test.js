@@ -106,6 +106,8 @@ test('licenses: one failed refresh keeps the last good list on screen', () => {
   const s = licenseSummary(held, NOW * 1000)
   assert.equal(s.state, 'ok')
   assert.equal(s.total, 1)
+  assert.equal(s.stale, true)
+  assert.equal(licenseSummary({ data: held.data }, NOW * 1000).stale, false)
   assert.equal(licenseSummary({ data: null, error: new Error('timed out') }, NOW * 1000).state, 'error')
 })
 

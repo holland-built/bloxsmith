@@ -626,7 +626,7 @@ function LicenseInventory({ licenses, panelId }) {
       // right. Full width removes both the clip and the dead space.
       span={6}
       title="License inventory"
-      right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses</span>}
+      right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses{licenses.error ? ' · last check failed, showing the list from before' : ''}</span>}
     >
       {licenses.loading ? (
         <Skeleton h={220} />

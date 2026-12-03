@@ -259,6 +259,7 @@ export function licenseSummary(licenses, nowMs) {
   })
   return {
     state: 'ok',
+    stale: !!licenses.error,
     total: rows.length,
     expired: days.filter((d) => d !== null && d < 0).length,
     soon: days.filter((d) => d !== null && d >= 0 && d <= 90).length,

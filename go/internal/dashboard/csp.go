@@ -1048,8 +1048,8 @@ func (s *Service) CSPExposedIPs() map[string]any {
 
 // CSPLicenseAlerts reads the license list; an upstream error → status=error.
 // It used to fetch every user alert too (about 1,000 rows, 146 KB on the SE
-// tenant), which no screen showed and which could fail the whole answer, so
-// the Overview said "License information is unavailable" (2026-12-03).
+// tenant), which no screen showed, and any failure of it failed the whole
+// answer, so it was dropped (2026-12-03).
 func (s *Service) CSPLicenseAlerts() map[string]any {
 	licB, licH, le := s.Rest.GetEx("/licensing/v1/licenses", map[string]string{"state": "all"})
 	if errored(licH, le) {

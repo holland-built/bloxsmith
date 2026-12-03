@@ -46,7 +46,8 @@ function licenseWords(l) {
   if (l.expired) bits.push(`${l.expired} expired`)
   if (l.soon) bits.push(`${l.soon} expiring within 90 days`)
   if (l.undated) bits.push(`${l.undated} without a valid expiration date`)
-  return bits.length ? bits.join(', ') : `No licenses expiring within 90 days (${l.total} total)`
+  const words = bits.length ? bits.join(', ') : `No licenses expiring within 90 days (${l.total} total)`
+  return l.stale ? `${words}. The last check failed, so this is the list from before.` : words
 }
 
 // The inventory failed: say what that means, that Bloxsmith keeps trying, and
@@ -78,7 +79,7 @@ export default function Briefing({ board, services, dns, licenses, updated }) {
   const checking = verdict.checking > 0
   const fine = services.filter((s) => s.v.sev === 'ok')
   const unchecked = services.filter((s) => s.v.sev === 'none' && s.v.word !== 'Checking')
-  const licenseFine = license.state === 'ok' && !license.expired && !license.soon && !license.undated
+  const licenseFine = license.state === 'ok' && !license.stale && !license.expired && !license.soon && !license.undated
   return (
     <>
       {board.feedDown && <InventoryDown />}
