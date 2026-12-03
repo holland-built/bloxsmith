@@ -1,8 +1,7 @@
 // Run with: npm test  (node --test)
 //
-// The examples on Automate's jobs in demo mode. Every value an example fills in
-// must sit inside the person's own demo data, so a click can never point a
-// write at their real network.
+// Demo examples stay inside demo data. Read-only accounts without it can
+// fill the same forms from real records for a preview.
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -18,6 +17,94 @@ const DEMO = {
 }
 
 const inSubnet = (ip) => /^10\.250\.1\.\d+$/.test(ip)
+
+// Subnets and blocks are the lists fetched for spaces[0], not tenant-wide lists.
+const REAL = {
+  readOnly: true,
+  spaces: [{ id: 'ipam/ip_space/roomiest' }, { id: 'ipam/ip_space/second' }],
+  subnets: [
+    { id: 'ipam/subnet/full', address: '10.2.0.0', cidr: 24, utilization: { free: 0 } },
+    { id: 'ipam/subnet/room', address: '10.2.1.0', cidr: 24, utilization: { free: 100 } },
+  ],
+  zones: [
+    { id: 'dns/auth_zone/reverse', fqdn: '2.10.in-addr.arpa.', view: 'dns/view/real' },
+    { id: 'dns/forward_zone/other', fqdn: 'other.example.' },
+    { id: 'dns/auth_zone/real', fqdn: 'corp.example.', view: 'dns/view/real' },
+  ],
+  blocks: [{ id: 'ipam/address_block/real', address: '10.2.0.0', cidr: 16 }],
+}
+
+test('read-only examples use the first ranked space and its available subnet, forward zone and block', () => {
+  for (const job of ['ip', 'dns', 'network', 'edit']) {
+    const examples = examplesFor(job, null, REAL)
+    assert.equal(examples.length, 3, job)
+    for (const { answers: a, says } of examples) {
+      if ('space' in a) assert.equal(a.space, REAL.spaces[0].id)
+      if ('subnet' in a) assert.equal(a.subnet, REAL.subnets[1].id)
+      if ('dns_zone' in a) assert.equal(a.dns_zone, REAL.zones[2].id)
+      if ('zone_id' in a) assert.equal(a.zone_id, REAL.zones[2].id)
+      if ('block' in a) assert.equal(a.block, REAL.blocks[0].id)
+      if ('view' in a) assert.equal(a.view, REAL.zones[2].view)
+      assert.doesNotMatch(says, /your demo/)
+    }
+  }
+  assert.equal(examplesFor('dns', null, REAL)[0].answers.value, '10.2.1.10')
+  assert.equal(examplesFor('dns', null, REAL)[1].answers.value, 'www.corp.example')
+})
+
+test('a small real subnet still supplies an address inside it for www', () => {
+  const examples = examplesFor('dns', null, { ...REAL, subnets: [{ ...REAL.subnets[1], cidr: 29 }] })
+  assert.equal(examples.length, 3)
+  assert.equal(examples[0].answers.value, '10.2.1.1')
+})
+
+test('real-data mode skips subnets with too little room or no usable IPv4 address', () => {
+  assert.deepEqual(examplesFor('ip', null, { ...REAL, subnets: [{ ...REAL.subnets[1], utilization: { free: 2 } }] }), [])
+  assert.deepEqual(examplesFor('dns', null, { ...REAL, subnets: [{ ...REAL.subnets[1], address: 'fd00::', cidr: 64 }] }), [])
+  assert.deepEqual(examplesFor('edit', null, { ...REAL, subnets: [{ ...REAL.subnets[1], cidr: 30 }] }), [])
+})
+
+test('a tiny real network listed first does not hide the examples: a bigger one is picked', () => {
+  const tiny = { id: 'ipam/subnet/link', address: '10.2.9.0', cidr: 30, utilization: { free: 2 } }
+  for (const job of ['dns', 'edit']) {
+    const examples = examplesFor(job, null, { ...REAL, subnets: [tiny, REAL.subnets[1]] })
+    assert.equal(examples.length, 3, job)
+  }
+  assert.equal(examplesFor('dns', null, { ...REAL, subnets: [tiny, REAL.subnets[1]] })[0].answers.value, '10.2.1.10')
+  // A /29 has room for the Edit range too.
+  assert.equal(examplesFor('edit', null, { ...REAL, subnets: [tiny, { ...REAL.subnets[1], cidr: 29 }] }).length, 3)
+})
+
+test('real records are used only for read-only accounts without ready demo data', () => {
+  for (const job of EXAMPLE_JOBS) {
+    assert.deepEqual(examplesFor(job, DEMO, REAL), examplesFor(job, DEMO))
+    assert.deepEqual(examplesFor(job, DEMO, { ...REAL, readOnly: false }), examplesFor(job, DEMO))
+    assert.deepEqual(examplesFor(job, null, { ...REAL, readOnly: false }), [])
+  }
+  assert.equal(examplesFor('ip', { ...DEMO, ready: false, partial: true }, REAL).length, 3)
+})
+
+test('real-data mode never searches for names that an example would have made', () => {
+  for (const job of ['giveback', 'records', 'branch', 'demo', 'describe']) {
+    assert.deepEqual(examplesFor(job, null, REAL), [], job)
+  }
+})
+
+test('missing required lists give no real-data examples, but unrelated lists are not needed', () => {
+  for (const job of ['ip', 'dns', 'network', 'edit']) {
+    const needed = job === 'network' ? ['spaces', 'blocks'] : ['spaces', 'subnets', 'zones']
+    for (const key of needed) {
+      assert.deepEqual(examplesFor(job, null, { ...REAL, [key]: [] }), [], `${job}: ${key}`)
+      assert.deepEqual(examplesFor(job, null, { ...REAL, [key]: undefined }), [], `${job}: unloaded ${key}`)
+    }
+  }
+  assert.equal(examplesFor('network', null, { ...REAL, subnets: [], zones: [] }).length, 3)
+  assert.equal(examplesFor('ip', null, { ...REAL, blocks: [] }).length, 3)
+  assert.deepEqual(examplesFor('ip', null, { ...REAL, subnets: [REAL.subnets[0]] }), [])
+  assert.deepEqual(examplesFor('dns', null, { ...REAL, zones: [REAL.zones[0], { id: 'dns/auth_zone/v6', fqdn: '0.ip6.arpa.' }] }), [])
+  assert.deepEqual(examplesFor('edit', null, { ...REAL, zones: [{ id: 'dns/auth_zone/no-view', fqdn: 'corp.example.' }] }), [])
+  assert.deepEqual(examplesFor('network', null, { ...REAL, blocks: [{ ...REAL.blocks[0], cidr: 28 }] }), [])
+})
 
 test('every job with examples has exactly three, each with a name and a line', () => {
   for (const job of EXAMPLE_JOBS) {

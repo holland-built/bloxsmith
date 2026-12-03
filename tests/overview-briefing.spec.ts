@@ -46,6 +46,19 @@ test('a warning incident outside the five services asks for review', async ({ pa
   await expect(verdict(page)).toHaveText('Review recommended');
 });
 
+test('no healthy services explains that every checked service has an issue above', async ({ page }) => {
+  await healthyWorld(page, []);
+  await page.route('**/api/hub/health*', (r) => json(r, HEALTHY.map((s) => ({ ...s, status: 'crit', statusLabel: 'critical', meta: '0/2 up' }))));
+  await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 1, high: 0 } }));
+  await page.route('**/api/data', (r) => json(r, {
+    _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' },
+    _totals: { hosts: 1, subnets: 10, subnetsCrit: 1, subnetsWarn: 1 },
+    hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
+  }));
+  await page.goto('/#overview');
+  await expect(fact(page, 'Healthy services').locator('> span:last-child')).toHaveText('None: every service has an issue above', { timeout: 20_000 });
+});
+
 test('"None" is said when every source was read and every open problem has a date', async ({ page }) => {
   await healthyWorld(page, [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY)]);
   await page.goto('/#overview');
