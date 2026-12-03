@@ -28,6 +28,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -110,7 +111,7 @@ func (s *Service) ListTargets() (map[string]any, error) {
 	}
 	redirects, err := s.Rest.GetStrict(atcfw+"/custom_redirects", map[string]string{"_fields": "name", "_limit": "1000"})
 	if err != nil {
-		redirects = nil
+		log.Printf("lists: custom_redirects fetch failed: %v", err)
 	}
 	names := []string{}
 	for _, r := range redirects {
@@ -118,7 +119,11 @@ func (s *Service) ListTargets() (map[string]any, error) {
 			names = append(names, n)
 		}
 	}
-	return map[string]any{"lists": lists, "policies": policies, "redirects": names}, nil
+	result := map[string]any{"lists": lists, "policies": policies, "redirects": names}
+	if err != nil {
+		result["redirects_unavailable"] = true
+	}
+	return result, nil
 }
 
 // ListPlan is one request to put domains into a list and the list into a policy.
