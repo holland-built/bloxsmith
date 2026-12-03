@@ -316,3 +316,22 @@ func TestSubnetClouds_TotalFailureKeepsCloudRows(t *testing.T) {
 		t.Errorf("independent counts lost: unknown %+v, under %+v, over %+v", sum.Unconfirmed, sum.Underutilized, sum.Overutilized)
 	}
 }
+
+func TestSubnetRowsAll_StableOrderOnEveryPage(t *testing.T) {
+	s, paths := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("_order_by") != "id" {
+			t.Errorf("offset %s: _order_by = %q, want id", q.Get("_offset"), q.Get("_order_by"))
+		}
+		off, _ := strconv.Atoi(q.Get("_offset"))
+		rows := []map[string]any{}
+		for i := off; i < 5 && i < off+2; i++ {
+			rows = append(rows, map[string]any{"id": "subnet/" + strconv.Itoa(i)})
+		}
+		writeResultsWithPage(w, rows, map[string]any{"total_size": "5"})
+	})
+	rows, m := s.subnetRowsAll(context.Background(), subnetFilter("parent==null"))
+	if !m.OK() || len(rows) != 5 || len(*paths) != 3 {
+		t.Fatalf("want all 5 subnets over 3 sorted pages, got %d rows, %d pages, %+v", len(rows), len(*paths), m)
+	}
+}

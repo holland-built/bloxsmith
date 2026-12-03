@@ -482,7 +482,7 @@ func (s *Service) subnetRowsAll(ctx context.Context, params map[string]string) (
 	seen := map[string]bool{}
 	for off := 0; ; {
 		p := map[string]string{"_fields": "id,cidr,utilization,tags,discovery_metadata",
-			"_limit": fmt.Sprint(subnetCloudPage), "_offset": fmt.Sprint(off), "_is_total_size_needed": "true"}
+			"_limit": fmt.Sprint(subnetCloudPage), "_offset": fmt.Sprint(off), "_order_by": "id", "_is_total_size_needed": "true"}
 		for k, v := range params {
 			p[k] = v
 		}
