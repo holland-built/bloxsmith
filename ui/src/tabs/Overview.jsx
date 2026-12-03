@@ -227,9 +227,11 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // full. A partial service list or a sampled feed could be hiding one.
   const reading = health.loading || sitelists.loading || Object.values(issuesChecked).includes('loading')
   const stale = [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
+  // The pill's time is when the inventory arrived, so it can only date a failure of the inventory itself.
+  const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale }
+  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale }
 }
 
 // ---------- the top of the page: tiles, the chosen tile's chart, the board ----------
@@ -520,7 +522,7 @@ function ServiceBoard({ board, dns }) {
 // "Updated 11:02 PM" from when the inventory arrived, not when the page drew.
 // Its tip is the coverage line: what was loaded, and what could not be.
 function Updated({ board }) {
-  const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
+  const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">
       <span className={`ov-live ${board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}

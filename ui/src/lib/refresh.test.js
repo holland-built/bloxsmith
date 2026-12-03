@@ -267,7 +267,9 @@ test('Overview Updated pill marks held results as a failed refresh', () => {
   const src = readFileSync(new URL('../tabs/Overview.jsx', import.meta.url), 'utf8')
   const expression = src.match(/function Updated[^]*?const label = ([^\n]+)/)?.[1]
   const label = new Function('board', 'formatTime', `return ${expression}`)
-  assert.equal(label({ stale: true, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh · 12:00 PM")
+  assert.equal(label({ stale: true, inventoryStale: true, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh · 12:00 PM")
+  // Another feed failed while the inventory kept refreshing: its time is not when anything stopped.
+  assert.equal(label({ stale: true, inventoryStale: false, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh")
   assert.equal(label({ stale: false, fetchedAt: 123 }, () => '12:00 PM'), 'Updated 12:00 PM')
   assert.equal(label({ feedDown: true }, String), 'Information is unavailable')
 })
