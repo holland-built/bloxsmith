@@ -1,9 +1,11 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"reflect"
+	"strconv"
 	"sync/atomic"
 	"testing"
 )
@@ -587,6 +589,76 @@ func TestHubReadsRecoverAfterFailure(t *testing.T) {
 			before := hits.Load()
 			if got := read(); got != "ok" || hits.Load() != before {
 				t.Fatalf("successful answer was not cached: availability=%v, hits=%d then %d", got, before, hits.Load())
+			}
+		})
+	}
+}
+
+func TestHubDomainsCountsEveryInventoryPage(t *testing.T) {
+	for _, withTotal := range []bool{true, false} {
+		t.Run(fmt.Sprintf("total_%v", withTotal), func(t *testing.T) {
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/infra/v1/detail_hosts" {
+					writeResults(w, nil)
+					return
+				}
+				q := r.URL.Query()
+				if q.Get("_order_by") != "id" {
+					t.Errorf("%s order = %q, want id", r.URL.Path, q.Get("_order_by"))
+				}
+				if q.Get("_is_total_size_needed") != "true" {
+					t.Errorf("%s did not request the reported total", r.URL.Path)
+				}
+				offset, _ := strconv.Atoi(q.Get("_offset"))
+				limit, _ := strconv.Atoi(q.Get("_limit"))
+				rows := []map[string]any{}
+				for i := offset; i < 205 && i < offset+limit; i++ {
+					rows = append(rows, map[string]any{"id": fmt.Sprint(i), "name": fmt.Sprint(i), "display_status": "online"})
+				}
+				body := map[string]any{"results": rows}
+				if withTotal {
+					body["page"] = map[string]any{"total_size": "205"}
+				}
+				_ = json.NewEncoder(w).Encode(body)
+			})
+			got := s.FetchHubDomains()
+			for _, section := range []string{"security_policies", "threat_feeds", "named_lists", "anycast_ha", "dfp_services"} {
+				if n := len(anyToMaps(got[section])); n != 205 {
+					t.Errorf("%s count = %d, want 205", section, n)
+				}
+			}
+			roaming := asMap(got["roaming_endpoints"])
+			if roaming["total"] != 205 {
+				t.Errorf("roaming total = %v, want 205", roaming["total"])
+			}
+		})
+	}
+}
+
+func TestHubDomainsIncompleteInventoryIsUnavailable(t *testing.T) {
+	for _, mode := range []string{"page_failure", "repeated_page", "early_end"} {
+		t.Run(mode, func(t *testing.T) {
+			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/atcfw/v1/named_lists" {
+					writeResults(w, nil)
+					return
+				}
+				offset, _ := strconv.Atoi(r.URL.Query().Get("_offset"))
+				if offset > 0 && mode == "page_failure" {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				rows := []map[string]any{}
+				if offset == 0 || mode == "repeated_page" {
+					for i := 0; i < 100; i++ {
+						rows = append(rows, map[string]any{"id": fmt.Sprint(i)})
+					}
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"results": rows, "page": map[string]any{"total_size": "205"}})
+			})
+			got := s.FetchHubDomains()
+			if availability := asMap(got["availability"])["named_lists"]; availability != "error" {
+				t.Fatalf("incomplete named lists availability = %v, want error", availability)
 			}
 		})
 	}

@@ -549,22 +549,22 @@ func (s *Service) fetchHubDomains() map[string]any {
 	)
 	panicked := fanOut(hubDomainsFanOut,
 		func() {
-			policies, errPolicies = s.Rest.GetStrict("/api/atcfw/v1/security_policies", map[string]string{"_limit": "100"})
+			policies, errPolicies = s.fetchHubInventoryRows("/api/atcfw/v1/security_policies", 100)
 		},
 		func() {
-			feeds, errFeeds = s.Rest.GetStrict("/api/atcfw/v1/threat_feeds", map[string]string{"_limit": "100"})
+			feeds, errFeeds = s.fetchHubInventoryRows("/api/atcfw/v1/threat_feeds", 100)
 		},
 		func() {
-			named, errNamed = s.Rest.GetStrict("/api/atcfw/v1/named_lists", map[string]string{"_limit": "100"})
+			named, errNamed = s.fetchHubInventoryRows("/api/atcfw/v1/named_lists", 100)
 		},
 		func() {
-			roaming, errRoaming = s.Rest.GetStrict("/api/atcep/v1/roaming_devices", map[string]string{"_limit": "200"})
+			roaming, errRoaming = s.fetchHubInventoryRows("/api/atcep/v1/roaming_devices", 200)
 		},
 		func() {
-			anycast, errAnycast = s.Rest.GetStrict("/api/anycast/v1/accm/ac_runtime_statuses", map[string]string{"_limit": "100"})
+			anycast, errAnycast = s.fetchHubInventoryRows("/api/anycast/v1/accm/ac_runtime_statuses", 100)
 		},
 		func() {
-			dfp, errDfp = s.Rest.GetStrict("/api/atcdfp/v1/dfp_services", map[string]string{"_limit": "100"})
+			dfp, errDfp = s.fetchHubInventoryRows("/api/atcdfp/v1/dfp_services", 100)
 		},
 		func() { hosts, hostsTotal, hostsTotalOK, errHosts = s.fetchHosts("") },
 	)
@@ -745,4 +745,40 @@ func (s *Service) fetchHubDomains() map[string]any {
 	}
 	s.Cache.SetGen(ck, result, g)
 	return result
+}
+
+// These sections expose arrays whose lengths are the UI's counts, and roaming
+// also derives status counts from its rows. Read every page to keep both exact.
+func (s *Service) fetchHubInventoryRows(path string, limit int) ([]any, error) {
+	rows := []any{}
+	seen := map[string]bool{}
+	for page := 0; page < 1000; page++ {
+		batch, body, err := s.Rest.GetPageStrict(path, map[string]string{
+			"_limit": fmt.Sprint(limit), "_offset": fmt.Sprint(len(rows)),
+			"_order_by": "id", "_is_total_size_needed": "true",
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range batch {
+			if id := vToStr(asMap(row)["id"]); id != "" {
+				if seen[id] {
+					return nil, fmt.Errorf("inventory page repeated an id")
+				}
+				seen[id] = true
+			}
+		}
+		rows = append(rows, batch...)
+		if total := pageTotalSize(body, -1); total >= 0 {
+			switch {
+			case total == len(rows):
+				return rows, nil
+			case total < len(rows) || len(batch) == 0:
+				return nil, fmt.Errorf("inventory pages disagree with the reported total")
+			}
+		} else if len(batch) < limit {
+			return rows, nil
+		}
+	}
+	return nil, fmt.Errorf("inventory paging did not finish")
 }
