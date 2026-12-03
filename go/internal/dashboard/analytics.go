@@ -461,8 +461,9 @@ func normInsights(raw []any) []any {
 
 // cubeQuery runs one cubejs REST query (the same /api/cubejs/v1/query path
 // CSPDNSQps/CSPThreats use) and returns its rows, normalized to plain
-// (non-prefixed) keys via cubeRow. On any upstream error it returns an empty
-// slice — never panics into the route.
+// (non-prefixed) keys via cubeRow. Upstream errors, "Continue wait", and
+// malformed replies return nil; successful replies return a non-nil slice,
+// which may be empty. Callers use this distinction to report availability.
 func (s *Service) cubeQuery(query map[string]any) []map[string]any {
 	q, _ := json.Marshal(query)
 	body, st, err := s.Rest.GetEx("/api/cubejs/v1/query", map[string]string{"query": string(q)})
