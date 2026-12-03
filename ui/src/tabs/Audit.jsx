@@ -359,8 +359,8 @@ function EventPill({ event }) {
 // broken_reason distinguishes a forged entry from a truncated tail.
 function verdictOf(result, error, loading) {
   if (loading && !result && !error) return { state: 'wait', word: 'Checking…' }
-  if (error || result == null || result.chain_verify_error) {
-    return { state: 'warn', word: 'Not verified', why: error ? 'The check could not be loaded' : result?.chain_verify_error }
+  if (result == null || result.chain_verify_error) {
+    return { state: 'warn', word: 'Not verified', why: result?.chain_verify_error || (error ? 'The check could not be loaded' : undefined) }
   }
   if (result.chain_valid === true) return { state: 'ok', word: 'Intact' }
   if (result.chain_valid === false && result.broken_index != null) {
@@ -415,6 +415,7 @@ function TrustStrip({ chain, entries }) {
           <div className="au-in">
             <span className="ov-kpi-top"><span>Audit log</span></span>
             <span className="au-word"><Mark state={v.state} /><span>{v.word}</span></span>
+            {chain.error && chain.data && <span className="au-sub au-why">The latest check could not be loaded. Showing the verdict from before.</span>}
             {v.state === 'ok' ? (
               <span className="au-sub">
                 <Tip tip="Every entry's signature, the link to the entry before it, and the sealed count of entries were checked.">

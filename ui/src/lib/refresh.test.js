@@ -145,6 +145,17 @@ test('held DNS signing counts survive a failed refresh', () => {
   assert.equal(signing({ data: { ...data, status: 'error' }, error }).failed, true)
 })
 
+test('held audit verdict survives a failed refresh with a visible warning', () => {
+  const verdictOf = pageReader('../tabs/Audit.jsx', 'verdictOf')
+  const error = new Error('refresh failed')
+  assert.equal(verdictOf({ chain_valid: true }, error, false).word, 'Intact')
+  assert.equal(verdictOf({ chain_valid: false, broken_index: 4 }, error, false).word, 'Tampered')
+  assert.equal(verdictOf({ chain_verify_error: 'key lost' }, error, false).why, 'key lost')
+  assert.equal(verdictOf(null, error, false).word, 'Not verified')
+  const src = readFileSync(new URL('../tabs/Audit.jsx', import.meta.url), 'utf8')
+  assert.match(src, /\{chain\.error && chain\.data && <span[^>]*>The latest check could not be loaded\. Showing the verdict from before\.<\/span>\}/)
+})
+
 test('held DNS headlines survive a failed refresh', async () => {
   const compare = await import('./dnsCompare.js')
   const severity = await import('./severity.js')
