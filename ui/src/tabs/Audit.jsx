@@ -362,7 +362,7 @@ function verdictOf(result, error, loading) {
   if (result == null || result.chain_verify_error) {
     return { state: 'warn', word: 'Not verified', why: result?.chain_verify_error || (error ? 'The check could not be loaded' : undefined) }
   }
-  if (result.chain_valid === true) return { state: 'ok', word: 'Intact' }
+  if (result.chain_valid === true) return { state: error ? 'warn' : 'ok', word: 'Intact' }
   if (result.chain_valid === false && result.broken_index != null) {
     return { state: 'crit', word: 'Tampered', at: result.broken_index, why: result.broken_reason }
   }

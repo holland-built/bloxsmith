@@ -149,6 +149,8 @@ test('held audit verdict survives a failed refresh with a visible warning', () =
   const verdictOf = pageReader('../tabs/Audit.jsx', 'verdictOf')
   const error = new Error('refresh failed')
   assert.equal(verdictOf({ chain_valid: true }, error, false).word, 'Intact')
+  assert.equal(verdictOf({ chain_valid: true }, error, false).state, 'warn')
+  assert.equal(verdictOf({ chain_valid: true }, null, false).state, 'ok')
   assert.equal(verdictOf({ chain_valid: false, broken_index: 4 }, error, false).word, 'Tampered')
   assert.equal(verdictOf({ chain_verify_error: 'key lost' }, error, false).why, 'key lost')
   assert.equal(verdictOf(null, error, false).word, 'Not verified')
