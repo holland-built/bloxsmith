@@ -290,6 +290,7 @@ func (s *Service) fetchAtRiskSubnets() (rows []any, total int, totalOK bool, deg
 			"_filter":               "utilization.utilization>=70",
 			"_limit":                "5000",
 			"_offset":               strconv.Itoa(offset),
+			"_order_by":             "id",
 			"_is_total_size_needed": "true",
 		})
 		if err != nil || http >= 400 {
@@ -605,9 +606,10 @@ func (s *Service) buildAggregate(ss sliceSet) map[string]any {
 	for i := range subnetPageCount {
 		want("subnets", func() {
 			params := map[string]string{
-				"_fields": subnetFields,
-				"_limit":  strconv.Itoa(subnetPageSize),
-				"_offset": strconv.Itoa(i * subnetPageSize),
+				"_fields":   subnetFields,
+				"_limit":    strconv.Itoa(subnetPageSize),
+				"_offset":   strconv.Itoa(i * subnetPageSize),
+				"_order_by": "id",
 			}
 			// Splitting one request into ten means roughly ten times the
 			// chance that some page fails and, by assembleSubnetPages'

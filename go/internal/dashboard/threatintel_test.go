@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"bloxsmith/internal/mcp"
 	"context"
 	"net/http"
 	"strings"
@@ -251,5 +252,68 @@ func TestFetchLookalikes_BothSucceedZeroDomains_NoUnavailable(t *testing.T) {
 	domains, ok := got["domains"].([]any)
 	if !ok || len(domains) != 0 {
 		t.Fatalf("domains = %v, want empty slice", got["domains"])
+	}
+}
+
+func TestAuditCF4DossierRecovery(t *testing.T) {
+	failed := true
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/indicator/") {
+			_, _ = w.Write([]byte(`{"job_id":"job"}`))
+			return
+		}
+		if failed {
+			w.WriteHeader(503)
+			return
+		}
+		_, _ = w.Write([]byte(`{"results":[{"params":{"source":"atp"},"data":{"records":[{"threat_level":0}]}}]}`))
+	})
+	if got := s.FetchDossier("example.com", "host"); got["unavailable"] == nil {
+		t.Fatal("expected initial failure")
+	}
+	failed = false
+	if got := s.FetchDossier("example.com", "host"); got["unavailable"] != nil {
+		t.Fatalf("recovery hidden by cache: %v", got)
+	}
+}
+
+func TestAuditCF5LookalikeRecovery(t *testing.T) {
+	for _, path := range []string{"lookalike_domains", "lookalike_targets"} {
+		t.Run(path, func(t *testing.T) {
+			failed := true
+			s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				if failed && strings.HasSuffix(r.URL.Path, path) {
+					w.WriteHeader(503)
+					return
+				}
+				_, _ = w.Write([]byte(`{"results":[]}`))
+			})
+			if got := s.FetchLookalikes(); got["unavailable"] == nil {
+				t.Fatal("expected initial failure")
+			}
+			failed = false
+			if got := s.FetchLookalikes(); got["unavailable"] != nil {
+				t.Fatalf("recovery hidden by cache: %v", got)
+			}
+		})
+	}
+}
+
+func TestAuditCF6AssetsRecovery(t *testing.T) {
+	failed := true
+	s, srv := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if failed {
+			w.WriteHeader(503)
+			return
+		}
+		_, _ = w.Write([]byte(`{"result":{"data":[]}}`))
+	})
+	s.Mcp = mcp.New(srv.URL+"/mcp", func() string { return "Token test" })
+	if got := s.FetchAssets(context.Background()); got["unavailable"] == nil {
+		t.Fatal("expected initial failure")
+	}
+	failed = false
+	if got := s.FetchAssets(context.Background()); got["unavailable"] != nil {
+		t.Fatalf("recovery hidden by cache: %v", got)
 	}
 }

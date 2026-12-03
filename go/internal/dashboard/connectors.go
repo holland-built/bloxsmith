@@ -112,7 +112,7 @@ func (s *Service) FetchConnectorHealth(ctx context.Context) map[string]any {
 	if s.Rest == nil {
 		return assembleConnectors(nil, nil)
 	}
-	v, _ := s.Cache.DoFreshCtx(ctx, cache.Key("assets", "connectors", nil, false), func() (any, error) {
+	v, _ := s.Cache.DoFreshCtx(ctx, cache.Key("assets", s.Rest.TenantTag()+"|connectors", nil, false), func() (any, error) {
 		rows, err := s.Rest.GetStrictCtx(ctx, connectorPath, map[string]string{"_limit": strconv.Itoa(connectorLimit)})
 		res := assembleConnectors(rows, err)
 		if res["availability"] == "error" {

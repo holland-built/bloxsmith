@@ -653,7 +653,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
 | Overview | DNS Query Rate — 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
-| Overview | License Inventory | the licence list and account alerts | No | it is a list, not a chart |
+| Overview | License Inventory | the licence list | No | it is a list, not a chart |
 | Daily | Open Issues | the subnet, host and zone lists | No | the issues are worked out in the app |
 | Daily | Security Today | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
 | Daily | Top Capacity Risks | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |

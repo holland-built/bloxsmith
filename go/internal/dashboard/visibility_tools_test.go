@@ -293,3 +293,65 @@ func TestSubnetRowsAll_EmptyPageEarlyIsIncomplete(t *testing.T) {
 		t.Fatalf("want incomplete with a reason, got %+v", m)
 	}
 }
+
+func TestSubnetRowsAll_ChangedTotalIsIncomplete(t *testing.T) {
+	for _, laterTotal := range []int{2, 4} {
+		t.Run(strconv.Itoa(laterTotal), func(t *testing.T) {
+			s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+				off, _ := strconv.Atoi(r.URL.Query().Get("_offset"))
+				total := 3
+				if off > 0 {
+					total = laterTotal
+				}
+				rows := []map[string]any{{"id": "subnet/" + strconv.Itoa(off)}}
+				writeResultsWithPage(w, rows, map[string]any{"total_size": strconv.Itoa(total)})
+			})
+			rows, m := s.subnetRowsAll(context.Background(), nil)
+			if m.Status != MetricIncomplete || !strings.Contains(m.Reason, "changed") || rows != nil {
+				t.Fatalf("want incomplete changed-list reason and no rows, got %d rows %+v", len(rows), m)
+			}
+		})
+	}
+}
+
+func TestSubnetClouds_TotalFailureKeepsCloudRows(t *testing.T) {
+	f := &visTenant{Subnets: cloudSubnets(), Fail: func(r *http.Request) (int, string) {
+		q := r.URL.Query()
+		if q.Get("_limit") == "1" && q.Get("_filter") == "" && q.Get("_tfilter") == "" {
+			return http.StatusForbidden, ""
+		}
+		return 0, ""
+	}}
+	sum := f.service(t).readSubnetClouds(context.Background())
+	if sum.Total.OK() || sum.NotCloud.OK() || sum.NotCloud.Status != sum.Total.Status || sum.NotCloud.Reason != sum.Total.Reason {
+		t.Errorf("total failure must reach only dependent counts: total %+v, not cloud %+v", sum.Total, sum.NotCloud)
+	}
+	for i, want := range [][3]int{{3, 1, 1}, {1, 1, 0}, {1, 0, 1}} {
+		got := sum.Clouds[i]
+		if !got.Subnets.OK() || !got.Underutilized.OK() || !got.Overutilized.OK() || got.Subnets.N() != want[0] || got.Underutilized.N() != want[1] || got.Overutilized.N() != want[2] {
+			t.Errorf("cloud row lost independent counts: %+v, want %v", got, want)
+		}
+	}
+	if !sum.Unconfirmed.OK() || sum.Unconfirmed.N() != 0 || !sum.Underutilized.OK() || sum.Underutilized.N() != 3 || !sum.Overutilized.OK() || sum.Overutilized.N() != 3 {
+		t.Errorf("independent counts lost: unknown %+v, under %+v, over %+v", sum.Unconfirmed, sum.Underutilized, sum.Overutilized)
+	}
+}
+
+func TestSubnetRowsAll_StableOrderOnEveryPage(t *testing.T) {
+	s, paths := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("_order_by") != "id" {
+			t.Errorf("offset %s: _order_by = %q, want id", q.Get("_offset"), q.Get("_order_by"))
+		}
+		off, _ := strconv.Atoi(q.Get("_offset"))
+		rows := []map[string]any{}
+		for i := off; i < 5 && i < off+2; i++ {
+			rows = append(rows, map[string]any{"id": "subnet/" + strconv.Itoa(i)})
+		}
+		writeResultsWithPage(w, rows, map[string]any{"total_size": "5"})
+	})
+	rows, m := s.subnetRowsAll(context.Background(), subnetFilter("parent==null"))
+	if !m.OK() || len(rows) != 5 || len(*paths) != 3 {
+		t.Fatalf("want all 5 subnets over 3 sorted pages, got %d rows, %d pages, %+v", len(rows), len(*paths), m)
+	}
+}

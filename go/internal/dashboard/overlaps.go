@@ -346,7 +346,7 @@ func (s *Service) FetchOverlaps() map[string]any {
 			}
 			return map[string]any{"status": "error", "error": msg}
 		}
-		for _, err := range []error{sErr, bErr, nErr} {
+		for _, err := range []error{sErr, bErr} {
 			if err != nil {
 				return fail(err)
 			}
@@ -360,6 +360,10 @@ func (s *Service) FetchOverlaps() map[string]any {
 			return fail(err)
 		}
 		items = append(items, more...)
+		if nErr != nil {
+			log.Printf("[overlaps] %v", nErr)
+			spaces = nil
+		}
 		names := map[string]string{}
 		for _, r := range spaces {
 			m := asMap(r)
@@ -371,8 +375,12 @@ func (s *Service) FetchOverlaps() map[string]any {
 		}
 		// portal is this server's Infoblox address (INFOBLOX_URL), so a space
 		// link opens the tenant's own region, as Build a chart's links do.
-		return map[string]any{"status": "ok", "groups": groups,
+		result := map[string]any{"status": "ok", "groups": groups,
 			"blocks": len(blocks), "subnets": len(subnets), "spaces": len(spaces), "portal": s.Rest.BaseURL()}
+		if nErr != nil {
+			result["names_unavailable"] = true
+		}
+		return result
 	})
 }
 
@@ -455,5 +463,10 @@ func (s *Service) overlapsTool() string {
 	if len(groups) == 0 {
 		return "No address range is used in more than one IP space."
 	}
-	return jstr(overlapsForAI(groups))
+	out := overlapsForAI(groups)
+	if res["names_unavailable"] == true {
+		out.Meaning = strings.Replace(out.Meaning, "a space name", "a space ID", 1) +
+			" Space names could not be read; space IDs are shown instead."
+	}
+	return jstr(out)
 }

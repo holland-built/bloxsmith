@@ -20,7 +20,7 @@
     "page": "Overview",
     "name": "License Inventory",
     "kind": "rest",
-    "source": "the licence list and account alerts",
+    "source": "the licence list",
     "builder": "no",
     "why": "it is a list, not a chart"
   },

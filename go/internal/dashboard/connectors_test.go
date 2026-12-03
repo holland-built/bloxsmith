@@ -153,3 +153,19 @@ func TestFetchConnectorHealth_ReadsTheWholeRecordAndCachesOnlySuccess(t *testing
 		t.Errorf("%d calls, want 3", n)
 	}
 }
+
+func TestAuditAF6ConnectorTenantCache(t *testing.T) {
+	a, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[{"name":"tenant-a","status":"Synced"}]}`))
+	})
+	b, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[{"name":"tenant-b","status":"Synced"}]}`))
+	})
+	b.Cache = a.Cache
+	a.Cache.Rotate()
+	a.FetchConnectorHealth(context.Background())
+	got := b.FetchConnectorHealth(context.Background())["connectors"].([]map[string]any)
+	if len(got) != 1 || got[0]["name"] != "tenant-b" {
+		t.Fatalf("tenant B got %v", got)
+	}
+}

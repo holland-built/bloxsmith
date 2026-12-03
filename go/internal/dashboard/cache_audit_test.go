@@ -179,3 +179,20 @@ func TestCubeSecurityFallbackIsPerQuery(t *testing.T) {
 		t.Fatalf("query B went %v, want the security service first", order)
 	}
 }
+
+func TestAuditAF2OptionalStatsFailure(t *testing.T) {
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/attack-surface/v1/account/stats":
+			w.WriteHeader(503)
+		case "/api/attack-surface/v1/exposures/metrics/counts-by-period":
+			_, _ = w.Write([]byte(`{"count_7d":7,"count_24h":2}`))
+		default:
+			_, _ = w.Write([]byte(`{"matrix":[{"severity":"high","priority":"high","count":7}]}`))
+		}
+	})
+	got := s.CSPCtemExposure()
+	if got["status"] != "ok" || asMap(got["data"])["total_exposures"] != 7 {
+		t.Fatalf("optional stats failure hid exposure data: %v", got)
+	}
+}

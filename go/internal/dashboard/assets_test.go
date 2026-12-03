@@ -1,7 +1,15 @@
 package dashboard
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+
+	"bloxsmith/internal/cache"
+	"bloxsmith/internal/mcp"
 )
 
 // Every test here drives a PURE assembler. Service.Mcp is a concrete
@@ -575,5 +583,66 @@ func TestUnusableAssetRow_ReportsWhichRowAndWhy(t *testing.T) {
 	blank := listRow("", "n", "Laptop", "Jamf", "Apple", "2026-08-05")
 	if _, why, _ := unusableAssetRow([]map[string]any{blank}); why != "an empty cqid" {
 		t.Errorf("why = %q, want the empty-value wording — absent and blank are different evidence", why)
+	}
+}
+
+func TestAssets_FailedCountIsRetried(t *testing.T) {
+	for _, tc := range []struct {
+		name, rowsKey string
+		fetch         func(*Service, context.Context) map[string]any
+	}{
+		{"inventory", "rows", func(s *Service, ctx context.Context) map[string]any {
+			return s.FetchAssetInventory(ctx, "", "", "", "", 0, "")
+		}},
+		{"filters", "types", (*Service).FetchAssetFilters},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var recovered atomic.Bool
+			var calls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/cubejs/v1/query" {
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				calls.Add(1)
+				var body struct{ Query string }
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				var q fakeQuery
+				if err := json.Unmarshal([]byte(body.Query), &q); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				rows := []map[string]any{listRow("cq-1", "laptop", "Laptop", "AWS", "vendor", "2026-12-01")}
+				if len(q.Dimensions) == 0 {
+					if !recovered.Load() {
+						w.WriteHeader(http.StatusForbidden)
+						return
+					}
+					rows = countRows("7")
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"data": rows}})
+			}))
+			t.Cleanup(srv.Close)
+			s := &Service{Mcp: mcp.New(srv.URL+"/mcp", func() string { return "Token k" }), Cache: cache.New()}
+			ctx := context.Background()
+			first := tc.fetch(s, ctx)
+			rows, _ := first[tc.rowsKey].([]any)
+			if first["availability"] != "ok" || first["total"] != nil || len(rows) != 1 {
+				t.Fatalf("count failure must preserve the row with no total: %v", first)
+			}
+			recovered.Store(true)
+			if got := tc.fetch(s, ctx); got["availability"] != "ok" || got["total"] != 7 {
+				t.Fatalf("recovered read = %v, want ok with total 7", got)
+			}
+			before := calls.Load()
+			if got := tc.fetch(s, ctx); got["total"] != 7 || calls.Load() != before {
+				t.Fatalf("complete answer was not cached: %v, calls %d -> %d", got, before, calls.Load())
+			}
+		})
 	}
 }
