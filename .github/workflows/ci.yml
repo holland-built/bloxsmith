@@ -10,6 +10,12 @@ on:
   pull_request:
     branches: [master]
 
+# A newer push to the same branch or PR cancels the run still going for the old
+# one, so outdated runs stop holding runners (macOS ones above all).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -553,8 +559,15 @@ jobs:
   # The general form of the lesson: a check that only runs on one OS can be broken
   # on another and pass silently. That is how a dead privacy scan went unnoticed in
   # ~/.claude for weeks.
+  #
+  # PUSH TO MASTER ONLY (2026-12-04). The hosted macOS pool gave this job no
+  # runner about half the time, and it was cancelled at 15 minutes, forcing
+  # reruns on every PR. The darwin keychain tests still run on every merge.
+  # timeout-minutes caps a job that did get a runner but hangs.
   macos:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1359,7 +1372,7 @@ jobs:
       # scripts/e2e.sh passes its arguments straight through to
       # `npx playwright test`, so --shard needs no change to the script.
       - name: Run the e2e suite against a fresh build of this tree
-        run: E2E_SKIP_LIVE=1 bash scripts/e2e.sh --shard=${{ matrix.shard }}/4
+        run: E2E_SKIP_LIVE=1 E2E_WORKERS=2 bash scripts/e2e.sh --shard=${{ matrix.shard }}/4
 
       # The shard number is in the artifact name because upload-artifact
       # refuses to write a name that already exists — four shards uploading
