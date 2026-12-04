@@ -13,7 +13,8 @@ stale=$(diff -r ui/dist go/web 2>&1 | grep -v '^Only in go/web' || true)
 [ -z "$stale" ] && { echo "check-ui-dist: go/web is up to date"; exit 0; }
 echo "$stale"
 if [ "${1:-}" = --fix ]; then
-  cp -R ui/dist/* go/web/ && echo "check-ui-dist: copied ui/dist into go/web; commit go/web"
+  cp -R ui/dist/* go/web/ || { echo "check-ui-dist: copy into go/web failed" >&2; exit 1; }
+  echo "check-ui-dist: copied ui/dist into go/web; commit go/web"
   exit 0
 fi
 echo "check-ui-dist: go/web is stale; run: bash scripts/check-ui-dist.sh --fix" >&2

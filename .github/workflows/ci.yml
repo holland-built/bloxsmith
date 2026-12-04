@@ -1372,7 +1372,7 @@ jobs:
       # scripts/e2e.sh passes its arguments straight through to
       # `npx playwright test`, so --shard needs no change to the script.
       - name: Run the e2e suite against a fresh build of this tree
-        run: E2E_SKIP_LIVE=1 E2E_WORKERS=2 bash scripts/e2e.sh --shard=${{ matrix.shard }}/4
+        run: E2E_SKIP_LIVE=1 bash scripts/e2e.sh --shard=${{ matrix.shard }}/4
 
       # The shard number is in the artifact name because upload-artifact
       # refuses to write a name that already exists — four shards uploading

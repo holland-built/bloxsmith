@@ -130,7 +130,7 @@ export default defineConfig({
   // The targeted fix, if the wall-clock cost of this ever becomes a problem,
   // is a second Playwright project holding only the restart spec, run after
   // the parallel one — more config than the current runtime justifies.
-  // E2E_WORKERS raises this for CI only (ci.yml sets 2 under E2E_SKIP_LIVE,
+  // E2E_WORKERS raises this for CI only (not used in CI yet: chart-edit and chart-saved share saved views,
   // where the restart spec skips itself). Local runs stay at 1.
   workers: Number(process.env.E2E_WORKERS) || 1,
   // 'html' always writes playwright-report/ (not just on failure) so CI has
