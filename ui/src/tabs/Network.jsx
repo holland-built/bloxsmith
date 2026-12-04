@@ -99,7 +99,7 @@ export default function Network() {
   // vocabulary stays exactly ok / empty / error.
   //
   // Not while loading: a request still in flight is a Skeleton, not a failure.
-  const feedDown = !data.loading && (!!data.error || data.data == null)
+  const feedDown = !data.loading && data.data == null
   const subnetsStatus = feedDown ? 'error' : meta.subnets
 
   const leasesRef = useRef(null)
@@ -307,10 +307,10 @@ function IpamSpaces({ panelId, ipam }) {
   const status = ipam.data?.status
 
   return (
-    <Card panelId={panelId} span={2} title="IP spaces — most used" right={<span className="text-note text-muted">addresses used{capLabel ? ` · ${capLabel}` : ''}</span>}>
+    <Card panelId={panelId} span={2} title="IP spaces — most used" right={<span className="text-note text-muted">addresses used{capLabel ? ` · ${capLabel}` : ''}{ipam.error && ipam.data && !ipam.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {ipam.loading ? (
         <Skeleton h={220} />
-      ) : ipam.error || status === 'error' ? (
+      ) : (ipam.error && !ipam.data) || status === 'error' ? (
         <FeedUnavailable label="IP spaces unavailable" reason={failReason(ipam)} />
       ) : rows.length === 0 ? (
         <Empty>{ipam.data?.rows?.length > 0 ? 'No IP spaces report how full they are' : 'No IP spaces found'}</Empty>
@@ -741,7 +741,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
     jumpToPanel(panelId)
   }, [landing, loading, panelId])
   const landingWhat = `subnets ${minUtil}% full or more${links ? '' : ', not counting tiny networks'}`
-  const listFailed = !!readFailed || subnetsStatus === 'error'
+  const listFailed = subnetsStatus === 'error'
   // The rows hold every subnet at 70% or more only when the server's capped
   // pager finished and they reach its count (the same test as the headlines).
   const atRisk = subnets.filter((s) => { const u = num(s.util); return u !== null && u >= UTIL_WARN }).length
@@ -753,7 +753,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
     : sorted.length === 0 ? (filter.trim() || site ? `None of the ${landingWhat} match your search.`
       : listComplete ? `No ${landingWhat}.`
       : `None found in the subnets loaded. Not every subnet could be read, so some may be ${minUtil}% full or more.`)
-    : `Showing ${sorted.length > EXHAUSTION_CAP ? `the fullest ${EXHAUSTION_CAP} of ${sorted.length.toLocaleString()}` : sorted.length.toLocaleString()} ${sorted.length === 1 ? landingWhat.replace('subnets', 'subnet') : landingWhat}, fullest first.${listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every subnet could be read, so there may be more.'}`
+    : `Showing ${sorted.length > EXHAUSTION_CAP ? `the fullest ${EXHAUSTION_CAP} of ${sorted.length.toLocaleString()}` : sorted.length.toLocaleString()} ${sorted.length === 1 ? landingWhat.replace('subnets', 'subnet') : landingWhat}, fullest first.${readFailed || listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every subnet could be read, so there may be more.'}`
 
   // NO cap is applied here, deliberately. This used to be `sorted.slice(0, 20)`,
   // and the 20 was invisible: DataTable only prints its "showing N of M" footer
