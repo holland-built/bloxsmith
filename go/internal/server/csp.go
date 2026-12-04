@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -90,7 +91,8 @@ func (d *Deps) registerCSPRoutes(mux router) {
 		defer d.recover500(w, r, "/api/csp-audit-count")
 		svc := d.dash(r)
 		d.json(w, r, 200, svc.CachedRead("/api/csp-audit-count", func() map[string]any {
-			return svc.CSPAuditCount(r.Context(), time.Now())
+			// A closed tab must not cancel the count shared by other callers.
+			return svc.CSPAuditCount(context.Background(), time.Now())
 		}))
 	})
 
