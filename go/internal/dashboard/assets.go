@@ -329,9 +329,11 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 		filters = append(filters, f)
 	}
 
+	// Cube uses JSON key order for sort priority; a map would sort cqid first.
+	order := json.RawMessage("{" + strconv.Quote(assetSortDims[aq.Sort]) + ":" + strconv.Quote(aq.Dir) + "," + strconv.Quote(assetsCube+".cqid") + `:"asc"}`)
 	listOpts := map[string]any{
 		"dimensions": assetListDims,
-		"order":      map[string]any{assetSortDims[aq.Sort]: aq.Dir},
+		"order":      order,
 		"limit":      assetsPageSize,
 		"offset":     aq.Page * assetsPageSize,
 	}
