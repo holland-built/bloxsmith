@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bloxsmith/internal/dashboard"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/rest"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func protectedCall(t *testing.T, d *Deps, path string, b map[string]any) (map[string]any, int) {
@@ -141,10 +143,13 @@ func TestProtected24DemoReadOnlyLock(t *testing.T) {
 }
 
 func TestProtected25SuccessfulApplyUndoAuditAndReload(t *testing.T) {
-	testProtected25RoundTrip(t, false)
+	testProtected25RoundTrip(t, "")
 }
-func TestProtected25LostPatchUndoAudit(t *testing.T) { testProtected25RoundTrip(t, true) }
-func testProtected25RoundTrip(t *testing.T, lostPatch bool) {
+func TestProtected25LostPatchUndoAudit(t *testing.T)       { testProtected25RoundTrip(t, "patch") }
+func TestReview7RecoveredListSurvivesPreview(t *testing.T) { testProtected25RoundTrip(t, "create") }
+func testProtected25RoundTrip(t *testing.T, lostReply string) {
+	lostPatch := lostReply == "patch"
+	creates := 0
 	rules := []any{map[string]any{"type": "named_feed", "data": "Original", "action": "action_block"}}
 	var list map[string]any
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -178,7 +183,12 @@ func testProtected25RoundTrip(t *testing.T, lostPatch bool) {
 				for _, v := range b["items_described"].([]any) {
 					items = append(items, v.(map[string]any)["item"])
 				}
-				list = map[string]any{"id": 901, "name": b["name"], "type": "custom_list", "items": items}
+				list = map[string]any{"id": 901, "name": b["name"], "type": "custom_list", "items": items, "description": b["description"]}
+				creates++
+				if lostReply == "create" && creates == 1 {
+					w.WriteHeader(503)
+					return
+				}
 				out(list)
 			} else {
 				rows := []any{}
@@ -221,6 +231,20 @@ func testProtected25RoundTrip(t *testing.T, lostPatch bool) {
 	}
 	b["fingerprint"] = pre["fingerprint"]
 	res, st := protectedCall(t, d, "/api/protected-names/apply", b)
+	if lostReply == "create" {
+		if st != 502 || res["outcome"] != "unknown" {
+			t.Fatal(st, res)
+		}
+		pre, st = protectedCall(t, d, "/api/protected-names/preview", b)
+		if st != 200 {
+			t.Fatal(st, pre)
+		}
+		b["fingerprint"] = pre["fingerprint"]
+		res, st = protectedCall(t, d, "/api/protected-names/apply", b)
+		if creates != 1 {
+			t.Fatalf("created %d lists", creates)
+		}
+	}
 	if st != 200 || res["ok"] != true {
 		t.Fatal(st, res)
 	}
@@ -258,7 +282,7 @@ func testProtected25RoundTrip(t *testing.T, lostPatch bool) {
 	for _, event := range []string{"protected-names-apply", "protected-names-undo"} {
 		rows := auditEntries(t, logPath, event)
 		wantRows := 1
-		if lostPatch && event == "protected-names-apply" {
+		if lostReply != "" && event == "protected-names-apply" {
 			wantRows = 2
 		}
 		if len(rows) != wantRows {
@@ -271,5 +295,99 @@ func testProtected25RoundTrip(t *testing.T, lostPatch bool) {
 		if !strings.Contains(fmt.Sprint(detail["names"]), "wpad.corp.example") || fmt.Sprint(detail["policy_id"]) != "7" || detail["outcome"] == nil {
 			t.Fatal(event, detail)
 		}
+	}
+}
+
+func TestReview4ReportsAndPreviewsDoNotHoldGlobalLock(t *testing.T) {
+	for _, preview := range []bool{false, true} {
+		t.Run(fmt.Sprint(preview), func(t *testing.T) {
+			entered := make(chan struct{}, 20)
+			release := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/ddi/v1/dns/auth_zone" {
+					entered <- struct{}{}
+					<-release
+				}
+				fmt.Fprint(w, `{"results":[]}`)
+			}))
+			defer srv.Close()
+			d, _ := newListsDeps(t, func(w http.ResponseWriter, r *http.Request) { t.Error("wrong upstream") })
+			d.Rest = rest.New(srv.URL, rest.NewAuth("fake", nil))
+			d.Dashboard.Rest = d.Rest
+			d.StateDir = t.TempDir()
+			done := make(chan struct{}, 2)
+			call := func() {
+				defer func() { done <- struct{}{} }()
+				rr := httptest.NewRecorder()
+				r := httptest.NewRequest("GET", "/api/protected-names", nil)
+				if preview {
+					d.protectedPreview(rr, r, map[string]any{"names": []any{"wpad"}, "policy_id": 7})
+				} else {
+					d.protectedGet(rr, r)
+				}
+			}
+			go call()
+			select {
+			case <-entered:
+			case <-time.After(time.Second):
+				close(release)
+				t.Fatal("first read did not start")
+			}
+			go call()
+			select {
+			case <-entered:
+			case <-time.After(300 * time.Millisecond):
+				t.Error("second read blocked behind the first")
+			}
+			close(release)
+			<-done
+			<-done
+		})
+	}
+}
+
+func TestReview5LargeProtectedBody(t *testing.T) {
+	d, _ := newListsDeps(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{"results":[]}`) })
+	names := []any{}
+	for i := 0; i < 2000; i++ {
+		names = append(names, fmt.Sprintf("wpad.department-%05d.example.company", i))
+	}
+	_, st := protectedCall(t, d, "/api/protected-names/preview", map[string]any{"demo": true, "names": names, "policy_id": 7})
+	if st == 413 {
+		t.Fatal("500-zone default selection exceeds request limit")
+	}
+}
+
+func TestReview7PendingPreviewWaitsForSameAccountWrite(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	d, _ := newListsDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		fmt.Fprint(w, `{"results":[]}`)
+	})
+	d.StateDir = t.TempDir()
+	r := httptest.NewRequest("POST", "/api/protected-names/preview", nil)
+	account, _ := d.requestIdentity(r)
+	if err := d.protectedSave(&dashboard.ProtectedRecord{Account: account, At: "pending-test", Pending: true}); err != nil {
+		t.Fatal(err)
+	}
+	unlock := d.lockProtectedAccount(account)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		d.protectedPreview(httptest.NewRecorder(), r, map[string]any{"names": []any{"wpad"}, "policy_id": 7})
+	}()
+	select {
+	case <-entered:
+		t.Error("recovery read the upstream before the pending create finished")
+	case <-time.After(200 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the pending preview did not resume")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"bloxsmith/internal/dashboard"
@@ -30,22 +31,29 @@ func protectedValidDemo(b map[string]any) bool {
 	return b["demo"] == nil || b["demo"] == false || b["demo"] == float64(0) || b["demo"] == "0" || protectedDemoFlag(b)
 }
 
-// The lock and handler parse the very same flag. Demo calls have no REST path.
-func protectedDemoRequest(r *http.Request) bool {
-	if r.Method != "POST" || (r.URL.Path != "/api/protected-names/apply" && r.URL.Path != "/api/protected-names/undo") {
+// The write guard and handler decode the same bounded JSON. Only explicit
+// previews and in-memory demo calls can pass the read-only guard.
+func protectedReadOnlyRequest(r *http.Request) bool {
+	limit := requestBodyLimit(r.URL.Path)
+	if r.Body == nil || r.ContentLength > int64(limit) {
 		return false
 	}
-	if r.Body == nil {
-		return false
-	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, int64(limit)+1))
 	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
-	if err != nil || len(raw) > maxBody {
+	if err != nil || len(raw) > limit {
 		return false
 	}
 	var b map[string]any
-	return json.Unmarshal(raw, &b) == nil && protectedDemoFlag(b)
+	return json.Unmarshal(raw, &b) == nil && (b["dry"] == true || protectedDemoFlag(b))
 }
+
+func (d *Deps) lockProtectedAccount(account string) func() {
+	value, _ := d.protectedWrites.LoadOrStore(account, &sync.Mutex{})
+	mu := value.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
 func (d *Deps) protectedDemoFor(r *http.Request) *dashboard.ProtectedDemo {
 	account, _ := d.requestIdentity(r)
 	owner := d.restFor(r).TenantTag()
@@ -124,9 +132,9 @@ func (d *Deps) protectedSave(rec *dashboard.ProtectedRecord) error {
 }
 func (d *Deps) protectedGet(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/protected-names")
-	d.protectedMu.Lock()
-	defer d.protectedMu.Unlock()
 	if r.URL.Query().Get("demo") == "1" {
+		d.protectedDemoMu.Lock()
+		defer d.protectedDemoMu.Unlock()
 		d.json(w, r, 200, d.protectedDemoFor(r).Report())
 		return
 	}
@@ -136,17 +144,17 @@ func (d *Deps) protectedGet(w http.ResponseWriter, r *http.Request) {
 		d.json(w, r, 502, dashboard.ProtectedUnavailable("Could not check the saved account record"))
 		return
 	}
-	d.json(w, r, 200, d.dash(r).ProtectedReport(rec))
+	d.json(w, r, 200, d.dash(r).ProtectedReport(r.Context(), rec))
 }
 func (d *Deps) protectedPreview(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	defer d.recover500(w, r, "/api/protected-names/preview")
-	d.protectedMu.Lock()
-	defer d.protectedMu.Unlock()
 	if !protectedValidDemo(b) {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "demo must be true or false"})
 		return
 	}
 	if protectedDemoFlag(b) {
+		d.protectedDemoMu.Lock()
+		defer d.protectedDemoMu.Unlock()
 		res, st := d.protectedDemoFor(r).Preview(b)
 		d.json(w, r, st, res)
 		return
@@ -162,7 +170,25 @@ func (d *Deps) protectedPreview(w http.ResponseWriter, r *http.Request, b map[st
 		d.json(w, r, 502, map[string]any{"ok": false, "error": "Could not check the never-add list"})
 		return
 	}
+	if rec != nil && rec.Pending && !rec.Gone {
+		// An earlier create may still be in flight. Read it back only after
+		// that write finishes, then save any recovered ownership.
+		unlock := d.lockProtectedAccount(account)
+		defer unlock()
+		rec, err = d.protectedLoad(account)
+		if err != nil {
+			d.json(w, r, 502, map[string]any{"ok": false, "error": "Could not check the account's Undo record"})
+			return
+		}
+	}
+	pending := rec != nil && rec.Pending && !rec.Gone
 	res, st := d.dash(r).ProtectedPreview(b, account, rec, never)
+	if pending && !rec.Pending {
+		if err := d.protectedSave(rec); err != nil {
+			d.json(w, r, 500, map[string]any{"ok": false, "error": "Could not save the recovered Undo record"})
+			return
+		}
+	}
 	d.json(w, r, st, res)
 }
 func (d *Deps) protectedApply(w http.ResponseWriter, r *http.Request, b map[string]any) {
@@ -176,8 +202,6 @@ func (d *Deps) protectedApply(w http.ResponseWriter, r *http.Request, b map[stri
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/protected-names/apply")
-	d.protectedMu.Lock()
-	defer d.protectedMu.Unlock()
 	res := map[string]any{"ok": false, "outcome": "not-sent", "error": "Could not check the account's Undo record", "test_lookup": "not tested"}
 	st := 409
 	if !protectedDemoFlag(b) {
@@ -191,11 +215,14 @@ func (d *Deps) protectedApply(w http.ResponseWriter, r *http.Request, b map[stri
 		return
 	}
 	if protectedDemoFlag(b) {
+		d.protectedDemoMu.Lock()
+		defer d.protectedDemoMu.Unlock()
 		res, st = d.protectedDemoFor(r).Apply(b)
 		d.json(w, r, st, res)
 		return
 	}
 	account, unknown := d.requestIdentity(r)
+	defer d.lockProtectedAccount(account)()
 	rec, err := d.protectedLoad(account)
 	if err == nil && unknown == "" {
 		never, e := d.neverAddOf(account)
@@ -213,8 +240,6 @@ func (d *Deps) protectedUndo(w http.ResponseWriter, r *http.Request, b map[strin
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/protected-names/undo")
-	d.protectedMu.Lock()
-	defer d.protectedMu.Unlock()
 	res := map[string]any{"ok": false, "outcome": "not-sent", "error": "Could not check the account's Undo record"}
 	st := 409
 	names := []string{}
@@ -230,11 +255,16 @@ func (d *Deps) protectedUndo(w http.ResponseWriter, r *http.Request, b map[strin
 		return
 	}
 	if protectedDemoFlag(b) {
+		d.protectedDemoMu.Lock()
+		defer d.protectedDemoMu.Unlock()
 		res, st = d.protectedDemoFor(r).Undo(b)
 		d.json(w, r, st, res)
 		return
 	}
 	account, unknown := d.requestIdentity(r)
+	if b["dry"] == false {
+		defer d.lockProtectedAccount(account)()
+	}
 	rec, err := d.protectedLoad(account)
 	if rec != nil {
 		names = rec.Names
@@ -254,8 +284,8 @@ func (d *Deps) protectedDemoAction(w http.ResponseWriter, r *http.Request, b map
 		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator required"})
 		return
 	}
-	d.protectedMu.Lock()
-	defer d.protectedMu.Unlock()
+	d.protectedDemoMu.Lock()
+	defer d.protectedDemoMu.Unlock()
 	res, st := d.protectedDemoFor(r).Action(anyStr(b["action"]))
 	d.json(w, r, st, res)
 }

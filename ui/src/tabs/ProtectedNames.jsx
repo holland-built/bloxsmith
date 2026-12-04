@@ -4,7 +4,7 @@ import { authFetch } from '../lib/authFetch.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { getPurpose } from '../lib/purpose.js'
-import { reportCsv, reportSummary, ruleText, stateText, tileText } from '../lib/protectedNames.js'
+import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, selectedNames, undoResult } from '../lib/protectedNames.js'
 import { ReadOnlyNote } from '../components/kit.jsx'
 import './ProtectedNames.css'
 
@@ -73,7 +73,8 @@ function ProtectedNamesPage({ demo, setDemo }) {
 
   const report = !api.error && Array.isArray(api.data?.groups) ? api.data : null
   const rows = (report?.groups || []).flatMap((group) => group.rows || [])
-  const names = [...new Set(rows.filter((row) => row.can_block && (selection === null ? row.preticked : selection.includes(row.name))).map((row) => row.name))]
+  const names = selectedNames(rows, selection)
+  const nameSet = new Set(names)
   const policy = report?.policies?.find((p) => String(p.id) === policyId)
   // useApi keeps the last report during a manual refresh. Hold actions and
   // exports until that particular read answers, rather than printing old data.
@@ -87,8 +88,9 @@ function ProtectedNamesPage({ demo, setDemo }) {
   useEffect(() => { if (plan || undoPlan) previewPanel.current?.focus() }, [plan, undoPlan])
 
   function clearPreview() { setPreview(null); setUndo(null) }
-  function select(name, checked) {
-    setSelection(checked ? [...names, name] : names.filter((n) => n !== name))
+  function select(row, checked) {
+    const targets = new Set(rowNames(row))
+    setSelection(checked ? [...new Set([...names, ...targets])] : names.filter(n => !targets.has(n)))
     clearPreview()
   }
 
@@ -134,7 +136,8 @@ function ProtectedNamesPage({ demo, setDemo }) {
     if (writeOff) return
     clearPreview()
     const data = await post('undo', { demo, dry: true, fingerprint: '' })
-    if (data) setUndo({ source: report, data })
+    if (data?.outcome === 'already gone') { setResult(undoResult(data)); refreshReport() }
+    else if (data) setUndo({ source: report, data })
   }
 
   async function applyUndo() {
@@ -142,7 +145,7 @@ function ProtectedNamesPage({ demo, setDemo }) {
     clearPreview()
     const data = await post('undo', { demo, dry: false, fingerprint: undoPlan.data.fingerprint }, true)
     if (!alive.current) return
-    if (data) setResult({ outcome: data.outcome, message: data.outcome === 'undone' ? 'Undone.' : `Undo result: ${data.outcome || 'check the report below'}.`, changes: data.changes })
+    if (data) setResult(undoResult(data))
     refreshReport()
   }
 
@@ -181,7 +184,7 @@ function ProtectedNamesPage({ demo, setDemo }) {
           <button type="button" className="pn-primary" disabled={off} onClick={check}>{checking ? 'Checking…' : 'Run check'}</button>
         </div>
       </header>
-      <p>{report?.checked_at ? `Last checked ${new Date(report.checked_at).toLocaleString()}. ` : ''}Checking changes nothing.{demo ? ' Showing sample data.' : ''}</p>
+      <p>{report?.checked_at ? `Last checked ${new Date(report.checked_at).toLocaleString()}. ` : ''}Checking does not change Infoblox.{demo ? ' Showing sample data.' : ''}</p>
       {!demo && <ReadOnlyNote ro={ro} what="Preview works. Apply and Undo are off." />}
       {(api.error || (!api.loading && !report)) && <p role="alert">Could not check. {isNoPermission(api.error) ? noPermissionText(api.error) : `${api.error?.message || 'No report was returned.'} Run check to try again.`}</p>}
       {report?.errors?.length > 0 && <div className="pn-notice" role="status"><strong>Could not check everything.</strong><ul>{report.errors.map((error, i) => <li key={i}>{error}</li>)}</ul></div>}
@@ -190,7 +193,7 @@ function ProtectedNamesPage({ demo, setDemo }) {
         <div className="pn-row pn-spread"><h2>Demo mode</h2><label className="pn-row"><input type="checkbox" checked={demo} disabled={!!busy} onChange={(e) => setDemo(e.target.checked)} />Use sample data</label></div>
         <p>The demo uses sample data kept in Bloxsmith. It never changes your real network.</p>
         {demo && <table><thead><tr><th scope="col">Step</th><th scope="col">What happens</th><th scope="col">Action</th></tr></thead><tbody>
-          <tr><td>1. Plant a rogue device</td><td>A sample device takes wpad at 192.0.2.7.</td><td><button type="button" className="pn-primary" disabled={off} onClick={() => runDemo('plant')}>Plant a rogue device</button></td></tr>
+          <tr><td>1. Plant a rogue device</td><td>A sample device takes wpad at 192.0.2.66.</td><td><button type="button" className="pn-primary" disabled={off} onClick={() => runDemo('plant')}>Plant a rogue device</button></td></tr>
           <tr><td>2. Run the check</td><td>Find who holds the name.</td><td><button type="button" disabled={off} onClick={check}>Run the check</button></td></tr>
           <tr><td>3. Block it</td><td>Choose a policy below, preview, then Apply.</td><td><button type="button" disabled={!canPreview} onClick={previewChanges}>Block it</button></td></tr>
           <tr><td>4. Prove it</td><td>Read the sample lookup result in Lookups blocked.</td><td><button type="button" disabled={off || !report?.applied} onClick={check}>Prove it</button></td></tr>
@@ -218,8 +221,8 @@ function ProtectedNamesPage({ demo, setDemo }) {
             <h2>{group.title}</h2>
             {group.rows?.length ? <table><thead><tr><th scope="col">Name</th><th scope="col">Who has it</th><th scope="col">State</th><th scope="col">Suggested</th></tr></thead>
               <tbody>{group.rows.map((row, i) => <tr key={`${row.name}-${row.view}-${i}`}>
-                <td><label className="pn-name"><input type="checkbox" aria-label={`Select ${row.name}${row.view ? ` in ${row.view}` : ''}`} disabled={off || !row.can_block} checked={names.includes(row.name) && !!row.can_block} onChange={(e) => select(row.name, e.target.checked)} /><span>{row.name}</span></label>
-                  {(row.zone || row.view) && <p className="pn-context">{[row.zone, row.view].filter(Boolean).join(' · ')}</p>}</td>
+                <td><label className="pn-name"><input type="checkbox" aria-label={`Select ${row.name}${row.view ? ` in ${row.view}` : ''}`} disabled={off || !row.can_block} checked={rowNames(row).every(name => nameSet.has(name)) && !!row.can_block} onChange={(e) => select(row, e.target.checked)} /><span>{row.name}</span></label>
+                  {row.domains?.length ? <details className="pn-context"><summary>{row.domains.length} domains</summary>{row.domains.join(', ')}</details> : (row.zone || row.view) && <p className="pn-context">{[row.zone, row.view].filter(Boolean).join(' · ')}</p>}</td>
                 <td>{row.holder || (row.state === 'unchecked' ? 'Could not check' : row.state === 'open' ? 'Nobody' : 'No holder reported')}</td>
                 <td><span className={`pn-state pn-${row.state}`}>{stateText(row)}</span></td>
                 <td>{row.suggested}{row.note && <p>{row.note}</p>}</td>
@@ -239,7 +242,8 @@ function ProtectedNamesPage({ demo, setDemo }) {
         {plan && <section className="pn-box pn-preview" aria-label="Preview changes" tabIndex={-1} ref={previewPanel}>
           <h2>Preview: {plan.data.names?.length || 0} names</h2>
           <p>{plan.data.list.new ? 'Make' : 'Use'} the list <strong>{plan.data.list.name}</strong>.</p>
-          <ul>{plan.data.names?.map((name) => <li key={name}>{name}</li>)}</ul>
+          <ul>{plan.data.names?.slice(0, 20).map((name) => <li key={name}>{name}</li>)}</ul>
+          {plan.data.names?.length > 20 && <p>{plan.data.names.length - 20} more selected names; Download list contains every domain.</p>}
           <p>Add the block rule at the top of policy <strong>{plan.data.policy.name}</strong>. Existing rules stay in the same order.</p>
           <div className="pn-notice"><p>{REGISTER_WARNING}</p><ul>{plan.data.warnings?.filter((warning) => warning !== REGISTER_WARNING).map((warning, i) => <li key={i}>{warning}</li>)}</ul></div>
           {plan.data.dropped?.length > 0 && <div><h3>Names not blocked</h3><ul>{plan.data.dropped.map((row, i) => <li key={i}>{row.name}: not blocked. {row.why}</li>)}</ul></div>}

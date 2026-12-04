@@ -12,6 +12,7 @@ import (
 )
 
 type protectedFake struct {
+	ruleDefaults                              bool
 	patchReject                               bool
 	deleteRace                                bool
 	zones, records, policies, lists, internal []any
@@ -87,7 +88,7 @@ func (f *protectedFake) handler(w http.ResponseWriter, r *http.Request) {
 	var b map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&b)
 	if p == atcfw+"/named_lists" && r.Method == "POST" {
-		l := map[string]any{"id": 901, "name": b["name"], "type": "custom_list", "items": itemsOf(b["items_described"]), "policies": []any{}}
+		l := map[string]any{"id": 901, "name": b["name"], "type": "custom_list", "description": b["description"], "items": itemsOf(b["items_described"]), "policies": []any{}}
 		f.lists = append(f.lists, l)
 		if f.lostCreate {
 			w.WriteHeader(503)
@@ -104,6 +105,18 @@ func (f *protectedFake) handler(w http.ResponseWriter, r *http.Request) {
 		if f.putCode != 0 {
 			w.WriteHeader(f.putCode)
 			return
+		}
+		if f.ruleDefaults {
+			for _, r := range asSlice(b["rules"]) {
+				m := asMap(r)
+				m["default_extra"] = false
+				if m["redirect_name"] == nil {
+					m["redirect_name"] = ""
+				}
+				if m["description"] == nil {
+					m["description"] = ""
+				}
+			}
 		}
 		if f.dropRule {
 			b["rules"] = asSlice(b["rules"])[:1]
@@ -203,7 +216,7 @@ func protectedApplied(t *testing.T, f *protectedFake) (*Service, *ProtectedRecor
 
 func TestProtected01ReadOnly(t *testing.T) {
 	f := protectedFixture()
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if res["ok"] != true || len(f.writes) != 0 {
 		t.Fatalf("report %v writes %v", res, f.writes)
 	}
@@ -218,7 +231,7 @@ func TestProtected02Unreadable(t *testing.T) {
 				} else {
 					f.malformed = path
 				}
-				res := f.service(t).ProtectedReport(nil)
+				res := f.service(t).ProtectedReport(t.Context(), nil)
 				tiles := asMap(res["tiles"])
 				if tiles["open"] != nil || tiles["in_use"] != nil {
 					t.Fatalf("false healthy tiles: %v", res)
@@ -235,7 +248,7 @@ func TestProtected02Unreadable(t *testing.T) {
 func TestProtected03CaseAndDot(t *testing.T) {
 	f := protectedFixture()
 	f.records = []any{map[string]any{"id": "r1", "absolute_name_spec": "WpAd.Corp.Example.", "zone": "dns/auth_zone/1", "source": []any{"DYNAMIC"}, "rdata": map[string]any{"address": "192.0.2.9"}}}
-	r := protectedRow(t, f.service(t).ProtectedReport(nil), "wpad.corp.example")
+	r := protectedRow(t, f.service(t).ProtectedReport(t.Context(), nil), "wpad.corp.example")
 	if r["state"] != "in_use" || !strings.Contains(fmt.Sprint(r["holder"]), "192.0.2.9") {
 		t.Fatal(r)
 	}
@@ -245,7 +258,7 @@ func TestProtected04Leftmost(t *testing.T) {
 	for i, n := range []string{"wpad.sub.corp.example", "mywpad.corp.example", "wpad-old.corp.example"} {
 		f.records = append(f.records, map[string]any{"id": fmt.Sprint(i), "absolute_name_spec": n, "zone": "dns/auth_zone/1", "source": []any{"DYNAMIC"}})
 	}
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if protectedRow(t, res, "wpad.sub.corp.example")["state"] != "in_use" {
 		t.Fatal(res)
 	}
@@ -268,7 +281,7 @@ func TestProtected05OwnZones(t *testing.T) {
 		}
 		f.zones = append(f.zones, z)
 	}
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if fmt.Sprint(res["own_domains"]) != "[corp.example]" {
 		t.Fatal(res["own_domains"])
 	}
@@ -276,7 +289,7 @@ func TestProtected05OwnZones(t *testing.T) {
 func TestProtected06Wildcard(t *testing.T) {
 	f := protectedFixture()
 	f.records = []any{map[string]any{"id": "wild", "name_in_zone": "*", "zone": "dns/auth_zone/1", "source": []any{"STATIC"}, "dns_rdata": "192.0.2.8"}}
-	r := protectedRow(t, f.service(t).ProtectedReport(nil), "wpad.corp.example")
+	r := protectedRow(t, f.service(t).ProtectedReport(t.Context(), nil), "wpad.corp.example")
 	if r["state"] == "open" || !strings.Contains(fmt.Sprint(r["note"]), "Wildcard") {
 		t.Fatal(r)
 	}
@@ -289,7 +302,7 @@ func TestProtected07Views(t *testing.T) {
 	}
 	n := 0
 	holders := map[string]bool{}
-	for _, r := range protectedRows(f.service(t).ProtectedReport(nil)) {
+	for _, r := range protectedRows(f.service(t).ProtectedReport(t.Context(), nil)) {
 		if r["name"] == "wpad.corp.example" {
 			n++
 			holders[fmt.Sprint(r["holder"])] = true
@@ -305,14 +318,14 @@ func TestProtected07Views(t *testing.T) {
 func TestProtected08ListedIsNotBlocked(t *testing.T) {
 	f := protectedFixture()
 	s, rec := protectedApplied(t, f)
-	res := s.ProtectedReport(rec)
+	res := s.ProtectedReport(t.Context(), rec)
 	if asMap(res["tiles"])["blocked"] != nil || res["listed_not_tested"] != 1 || protectedRow(t, res, "wpad.corp.example")["state"] != "listed" {
 		t.Fatal(res)
 	}
 }
 func TestProtected09Tiles(t *testing.T) {
 	f := protectedFixture()
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	tiles := asMap(res["tiles"])
 	sum := 0
 	for _, k := range []string{"in_use", "open", "blocked", "unchecked"} {
@@ -654,7 +667,7 @@ func TestProtected33DemoNeverDefault(t *testing.T) {
 func TestProtected02MissingPolicyRules(t *testing.T) {
 	f := protectedFixture()
 	delete(asMap(f.policies[0]), "rules")
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if res["ok"] == true || asMap(res["tiles"])["open"] != nil {
 		t.Fatal("missing rules reported as healthy", res["tiles"])
 	}
@@ -663,7 +676,7 @@ func TestProtected02UnlistedListItems(t *testing.T) {
 	f := protectedFixture()
 	f.lists = []any{map[string]any{"id": 90, "name": "Already blocks", "type": "custom_list", "item_count": 1}}
 	asMap(f.policies[0])["rules"] = []any{map[string]any{"type": "custom_list", "data": "Already blocks", "action": "action_block"}}
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if res["ok"] == true || asMap(res["tiles"])["open"] != nil {
 		t.Fatal("unreadable list items reported as open", res["tiles"])
 	}
@@ -675,11 +688,11 @@ func TestProtected02PagesAndRepeatedIDs(t *testing.T) {
 	}
 	f.records[1000] = map[string]any{"id": "last", "name_in_zone": "wpad", "zone": "dns/auth_zone/1", "source": []any{"DYNAMIC"}}
 	s := f.service(t)
-	if protectedRow(t, s.ProtectedReport(nil), "wpad.corp.example")["state"] != "in_use" {
+	if protectedRow(t, s.ProtectedReport(t.Context(), nil), "wpad.corp.example")["state"] != "in_use" {
 		t.Fatal("last page missed")
 	}
 	f.records[1000] = f.records[0]
-	res := s.ProtectedReport(nil)
+	res := s.ProtectedReport(t.Context(), nil)
 	if res["ok"] == true {
 		t.Fatal("repeated id accepted")
 	}
@@ -711,7 +724,7 @@ func TestProtected06NestedWildcardAndHandBuiltName(t *testing.T) {
 	f := protectedFixture()
 	f.records = []any{map[string]any{"id": "wild", "name_in_zone": "*.sub", "zone": "dns/auth_zone/1", "source": []any{"STATIC"}, "dns_rdata": "192.0.2.8"}}
 	s := f.service(t)
-	r := protectedRow(t, s.ProtectedReport(nil), "wpad.sub.corp.example")
+	r := protectedRow(t, s.ProtectedReport(t.Context(), nil), "wpad.sub.corp.example")
 	if r["state"] != "owned" {
 		t.Fatal(r)
 	}
@@ -794,7 +807,7 @@ func TestProtected02TruncatedListItems(t *testing.T) {
 	f := protectedFixture()
 	f.lists = []any{map[string]any{"id": 90, "name": "Already blocks", "type": "custom_list", "item_count": 2, "items": []any{"isatap"}}}
 	asMap(f.policies[0])["rules"] = []any{map[string]any{"type": "custom_list", "data": "Already blocks", "action": "action_block"}}
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if res["ok"] == true || asMap(res["tiles"])["open"] != nil {
 		t.Fatal("truncated list reported as open", res["tiles"])
 	}
@@ -803,7 +816,7 @@ func TestProtected02TruncatedListItems(t *testing.T) {
 func TestProtected02RecordWithoutZone(t *testing.T) {
 	f := protectedFixture()
 	f.records = []any{map[string]any{"id": "r", "absolute_name_spec": "wpad.corp.example", "source": []any{"DYNAMIC"}}}
-	res := f.service(t).ProtectedReport(nil)
+	res := f.service(t).ProtectedReport(t.Context(), nil)
 	if res["ok"] == true || asMap(res["tiles"])["open"] != nil {
 		t.Fatal("record without a zone was silently skipped", res["tiles"])
 	}

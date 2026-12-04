@@ -17,11 +17,33 @@ export function tileText(key, report, demo) {
 
 const sameName = (name) => String(name).toLowerCase().replace(/\.$/, '')
 
+export function rowNames(row) { return row.names?.length ? row.names : [row.name] }
+
+export function selectedNames(rows, selection) {
+  const selected = selection === null ? null : new Set(selection)
+  return [...new Set(rows.filter(row => row.can_block).flatMap(row =>
+    rowNames(row).filter(name => selected ? selected.has(name) : row.preticked)))]
+}
+
+export function undoResult(data) {
+  return { outcome: data.outcome, error: data.error,
+    message: data.outcome === 'already gone' ? 'Already gone.' : data.outcome === 'undone' ? 'Undone.' : `Undo result: ${data.outcome || 'check the report below'}.`,
+    changes: data.changes }
+}
+
+function expandedRows(group) {
+  return (group.rows || []).flatMap(row => {
+    if (!row.names?.length) return [row]
+    const contexts = row.contexts || row.names.map((name, i) => ({ name, zone: row.domains?.[i] || '', view: '' }))
+    return contexts.map(context => ({ ...row, ...context, state_text: row.state === 'open' ? STATES.open : row.state_text }))
+  })
+}
+
 // Download and print share these readings so an unreadable name cannot look
 // healthy in one report while the page says it could not be checked.
 export function reportRows(report) {
   const changed = new Set((report?.applied?.names || []).map(sameName))
-  return (report?.groups || []).flatMap((group) => (group.rows || []).map((row) => ({
+  return (report?.groups || []).flatMap((group) => expandedRows(group).map((row) => ({
     ...row, group: group.title, stateText: stateText(row),
     changed: changed.has(sameName(row.name)) ? `List recorded for policy ${report.applied.policy}; ${row.state === 'blocked' ? 'lookup blocked' : 'not tested'}` : 'No change recorded',
     stillOpen: ({

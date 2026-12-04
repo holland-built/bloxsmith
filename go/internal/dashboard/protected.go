@@ -3,13 +3,16 @@ package dashboard
 // Protected names shares Site lists' list format and policy helpers, but never
 // sends internal names to the threat service or adopts a customer's list.
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -73,10 +76,23 @@ func protectedFailure(status int, outcome, message string) (map[string]any, int)
 // A full last page is not proof that the read ended. Page to the end and fail
 // closed on repeated ids, malformed pages, explicit truncation or the cap.
 func (s *Service) protectedPages(path string) ([]any, error) {
+	query := map[string]string{"_limit": "1000", "_order_by": "id"}
+	if path == "/api/ddi/v1/dns/record" {
+		labels := []string{}
+		for _, g := range protectedGroups {
+			for _, label := range g.labels {
+				labels = append(labels, strings.ToLower(label))
+			}
+		}
+		query["_filter"] = `name_in_zone~"^((` + strings.Join(labels, "|") + `|[*])([.].*)?|@)$"`
+		query["_fields"] = "name_in_zone,zone,view,type,source,rdata,dns_rdata,absolute_name_spec"
+	}
+
 	out := []any{}
 	seen := map[string]bool{}
 	for page := 0; page < 50; page++ {
-		b, st, err := s.Rest.GetEx(path, map[string]string{"_limit": "1000", "_offset": strconv.Itoa(page * 1000), "_order_by": "id"})
+		query["_offset"] = strconv.Itoa(page * 1000)
+		b, st, err := s.Rest.GetEx(path, query)
 		if err != nil || st != 200 {
 			return nil, fmt.Errorf("Could not check %s (%s)", path, httpWord(st))
 		}
@@ -108,20 +124,29 @@ func (s *Service) protectedRead() protectedSnapshot {
 		x.errors = append(x.errors, "Could not check Infoblox: no connection")
 		return x
 	}
-	for _, q := range []struct {
+	queries := []struct {
 		path string
 		dst  *[]any
-	}{{"/api/ddi/v1/dns/auth_zone", &x.zones}, {"/api/ddi/v1/dns/record", &x.records}, {atcfw + "/named_lists", &x.lists}, {atcfw + "/security_policies", &x.policies}, {atcfw + "/internal_domain_lists", &x.internal}} {
-		rows, err := s.protectedPages(q.path)
+	}{
+		{"/api/ddi/v1/dns/auth_zone", &x.zones}, {"/api/ddi/v1/dns/record", &x.records}, {atcfw + "/named_lists", &x.lists}, {atcfw + "/security_policies", &x.policies}, {atcfw + "/internal_domain_lists", &x.internal},
+	}
+	errs := make([]error, len(queries))
+	var wg sync.WaitGroup
+	for i, q := range queries {
+		wg.Add(1)
+		go func(i int, path string, dst *[]any) { defer wg.Done(); *dst, errs[i] = s.protectedPages(path) }(i, q.path, q.dst)
+	}
+	wg.Wait()
+	for _, err := range errs {
 		if err != nil {
 			x.errors = append(x.errors, err.Error())
 		}
-		*q.dst = rows
 	}
 	for _, v := range x.zones {
 		z := asMap(v)
 		if protectedText(z["fqdn"]) == "" || protectedText(z["primary_type"]) == "" {
 			x.errors = append(x.errors, "Could not check the zone's authority")
+			break
 		}
 	}
 	for _, v := range x.records {
@@ -206,29 +231,105 @@ func protectedFullRules(pol map[string]any) ([]any, bool) {
 	rs, ok := pol["rules"].([]any)
 	return rs, ok
 }
-func protectedListed(x protectedSnapshot, name string) bool {
+
+// Build each block list's set once, then check suffixes in constant time per label.
+func (x protectedSnapshot) blockedItems() map[string]bool {
+	used, items := map[string]bool{}, map[string]bool{}
 	for _, p := range x.policies {
 		for _, r := range asSlice(asMap(p)["rules"]) {
-			rule := asMap(r)
-			if rule["type"] != "custom_list" || (rule["action"] != "action_block" && rule["action"] != "action_block_nolog") {
-				continue
-			}
-			for _, l := range x.lists {
-				lm := asMap(l)
-				if lm["name"] != rule["data"] {
-					continue
-				}
-				for item := range itemSet(lm) {
-					if protectedUnder(name, item) {
-						return true
-					}
-				}
+			m := asMap(r)
+			if m["type"] == "custom_list" && (m["action"] == "action_block" || m["action"] == "action_block_nolog") {
+				used[protectedText(m["data"])] = true
 			}
 		}
 	}
-	return false
+	for _, l := range x.lists {
+		m := asMap(l)
+		if used[protectedText(m["name"])] {
+			for n := range itemSet(m) {
+				items[n] = true
+			}
+		}
+	}
+	return items
+}
+func protectedListed(items map[string]bool, name string) bool {
+	for {
+		if items[name] {
+			return true
+		}
+		_, tail, ok := strings.Cut(name, ".")
+		if !ok {
+			return false
+		}
+		name = tail
+	}
+}
+func (x protectedSnapshot) recordIndex() map[string]map[string][]map[string]any {
+	zones := map[string]map[string]any{}
+	for _, z := range x.zones {
+		m := asMap(z)
+		zones[protectedText(m["id"])] = m
+	}
+	index := map[string]map[string][]map[string]any{}
+	for _, v := range x.records {
+		r := asMap(v)
+		id := protectedText(r["zone"])
+		label := strings.Split(protectedRecordName(r, zones[id]), ".")[0]
+		if index[id] == nil {
+			index[id] = map[string][]map[string]any{}
+		}
+		index[id][label] = append(index[id][label], r)
+	}
+	return index
+}
+func protectedAddress(r map[string]any) string {
+	typ := protectedText(r["type"])
+	if typ != "" && typ != "A" && typ != "AAAA" {
+		return ""
+	}
+	addr := protectedText(asMap(r["rdata"])["address"])
+	if addr == "" {
+		addr = protectedText(r["dns_rdata"])
+	}
+	if _, err := netip.ParseAddr(addr); err != nil {
+		return ""
+	}
+	return addr
+}
+func protectedRuleKey(r any) string {
+	m := asMap(r)
+	key := map[string]any{"type": protectedText(m["type"]), "data": protectedText(m["data"]), "action": protectedText(m["action"])}
+	for _, k := range []string{"redirect_name", "tag_scope", "tags"} {
+		v := m[k]
+		empty := v == nil || protectedText(v) == ""
+		switch a := v.(type) {
+		case []any:
+			empty = len(a) == 0
+		case map[string]any:
+			empty = len(a) == 0
+		}
+		if !empty {
+			key[k] = v
+		}
+	}
+	return protectedHash(key)
+}
+func protectedRulesEqual(a, b any) bool {
+	left, lok := a.([]any)
+	right, rok := b.([]any)
+	if !lok || !rok || len(left) != len(right) {
+		return false
+	}
+	for i, r := range left {
+		if protectedRuleKey(r) != protectedRuleKey(right[i]) {
+			return false
+		}
+	}
+	return true
 }
 func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
+	index, blocked := x.recordIndex(), x.blockedItems()
 	domains := []string{}
 	domainSeen := map[string]bool{}
 	zones := []map[string]any{}
@@ -251,7 +352,9 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 		for _, label := range g.labels {
 			lower := strings.ToLower(label)
 			contexts := append([]map[string]any{}, zones...)
-			contexts = append(contexts, map[string]any{})
+			if protectedOutside(lower) {
+				contexts = append(contexts, map[string]any{})
+			}
 			for _, z := range contexts {
 				zone := protectedName(z["fqdn"])
 				base := lower
@@ -263,8 +366,7 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 				records := map[string][]map[string]any{}
 				wild := []map[string]any{}
 				if zone != "" {
-					for _, v := range x.records {
-						r := asMap(v)
+					for _, r := range append(append([]map[string]any{}, index[protectedText(z["id"])][lower]...), index[protectedText(z["id"])]["*"]...) {
 						if protectedText(r["zone"]) != protectedText(z["id"]) {
 							continue
 						}
@@ -313,17 +415,15 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 								dynamic = true
 							}
 						}
-						addr := protectedText(asMap(r["rdata"])["address"])
-						if addr == "" {
-							addr = protectedText(r["dns_rdata"])
+						if addr := protectedAddress(r); addr != "" {
+							holders = append(holders, addr)
 						}
-						if addr == "" {
-							addr = "Device name unknown"
-						}
-						holders = append(holders, addr)
 					}
 					if len(found) > 0 {
 						holder = strings.Join(holders, ", ")
+						if holder == "" {
+							holder = "Device name unknown"
+						}
 						state, text = "owned", "Owned"
 						if dynamic {
 							state, text = "in_use", "In use by a device"
@@ -332,13 +432,25 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 							state, text = "unchecked", "Could not check"
 						}
 					}
-					allowed := g.key != "servers" && (zone != "" || protectedOutside(lower)) && (g.key != "network" || len(found) == 0)
+					allowed := !unknown && g.key != "servers" && (zone != "" || protectedOutside(lower)) && (g.key != "network" || len(found) == 0)
 					if len(x.errors) > 0 {
 						state, text = "unchecked", "Could not check"
 						allowed = false
 					}
-					// These are findings about registration, even when a block list exists.
-					// Listed names remain untested; a policy is not a DNS test result.
+					if zone == "" {
+						state, text = "unchecked", "Could not check"
+						holder = "Not checked"
+						note = "Infoblox accepting a one-word entry is not tested."
+					}
+					listedHere := len(x.errors) == 0 && !unknown && protectedListed(blocked, name)
+					if listedHere {
+						listed++
+						if state == "open" {
+							state, text = "listed", "Listed; lookups not tested"
+						} else {
+							note = strings.TrimSpace(note + " Listed; lookups not tested.")
+						}
+					}
 					switch state {
 					case "in_use":
 						inUse++
@@ -346,10 +458,6 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 						open++
 					case "unchecked":
 						unchecked++
-					}
-					if state != "unchecked" && protectedListed(x, name) {
-						state, text = "listed", "Listed; lookups not tested"
-						listed++
 					}
 					suggested := "Leave"
 					if allowed {
@@ -361,11 +469,11 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 					if g.key == "network" && len(found) > 0 {
 						suggested = "Review device"
 					}
-					rows = append(rows, map[string]any{"name": name, "label": label, "zone": zone, "view": protectedText(z["view"]), "holder": holder, "state": state, "state_text": text, "suggested": suggested, "can_block": allowed, "preticked": allowed && g.key == "rare", "note": note})
+					rows = append(rows, map[string]any{"name": name, "label": label, "zone": zone, "view": protectedText(z["view"]), "holder": holder, "state": state, "state_text": text, "suggested": suggested, "can_block": allowed, "preticked": allowed && zone != "" && !listedHere && g.key == "rare", "note": note, "has_record": len(found) > 0, "listed": listedHere})
 				}
 			}
 		}
-		groups = append(groups, map[string]any{"key": g.key, "title": g.title, "default": g.defaults, "rows": rows})
+		groups = append(groups, map[string]any{"key": g.key, "title": g.title, "default": g.defaults, "rows": protectedCompactRows(rows)})
 	}
 	tiles := map[string]any{"in_use": inUse, "open": open, "blocked": nil, "unchecked": unchecked}
 	if len(x.errors) > 0 {
@@ -383,13 +491,124 @@ func (x protectedSnapshot) report(rec *ProtectedRecord) map[string]any {
 	return map[string]any{"ok": len(x.errors) == 0, "checked_at": time.Now().UTC().Format(time.RFC3339), "own_domains": domains, "errors": x.errors, "tiles": tiles, "listed_not_tested": listed, "groups": groups, "policies": policies, "applied": applied}
 }
 
+// Empty domains share one checkbox. Keep each concrete name for writes and exports.
+func protectedCompactRows(rows []any) []any {
+	out := []any{}
+	buckets := map[string][]map[string]any{}
+	order := []string{}
+	for _, v := range rows {
+		r := asMap(v)
+		if r["has_record"] == true || r["zone"] == "" {
+			out = append(out, r)
+			continue
+		}
+		key := protectedText(r["label"]) + "/" + protectedText(r["state"])
+		if buckets[key] == nil {
+			order = append(order, key)
+		}
+		buckets[key] = append(buckets[key], r)
+	}
+	for _, key := range order {
+		rs := buckets[key]
+		if len(rs) == 1 {
+			out = append(out, rs[0])
+			continue
+		}
+		row := rs[0]
+		names, domains, contexts := []string{}, []string{}, []any{}
+		seen := map[string]bool{}
+		for _, r := range rs {
+			n := protectedText(r["name"])
+			if !seen[n] {
+				names = append(names, n)
+				domains = append(domains, protectedText(r["zone"]))
+				seen[n] = true
+			}
+			contexts = append(contexts, map[string]any{"name": r["name"], "zone": r["zone"], "view": r["view"]})
+		}
+		row["name"], row["names"], row["domains"], row["contexts"], row["zone"], row["view"] = strings.ToLower(protectedText(row["label"])), names, domains, contexts, strings.Join(domains, ", "), ""
+		if row["state"] == "open" {
+			row["state_text"] = fmt.Sprintf("Open in %d domains", len(domains))
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
 // ProtectedUnavailable keeps the report shape when local state cannot be read.
 func ProtectedUnavailable(message string) map[string]any {
 	return (protectedSnapshot{errors: []string{message}}).report(nil)
 }
 
-func (s *Service) ProtectedReport(rec *ProtectedRecord) map[string]any {
-	return s.protectedRead().report(rec)
+func (s *Service) ProtectedReport(ctx context.Context, rec *ProtectedRecord) map[string]any {
+	x := s.protectedRead()
+	// Resolve view IDs only for the report; preview fingerprints use original zones.
+	views := map[string]string{}
+	needViews := false
+	for _, z := range x.zones {
+		if strings.HasPrefix(protectedText(asMap(z)["view"]), "dns/view/") {
+			needViews = true
+		}
+	}
+	if needViews {
+		if rows, err := s.protectedPages("/api/ddi/v1/dns/view"); err == nil {
+			for _, v := range rows {
+				m := asMap(v)
+				views[protectedText(m["id"])] = protectedText(m["name"])
+			}
+		}
+	}
+	for _, z := range x.zones {
+		m := asMap(z)
+		id := protectedText(m["view"])
+		if strings.HasPrefix(id, "dns/view/") {
+			m["view"] = views[id]
+			if m["view"] == "" {
+				m["view"] = "View name unavailable"
+			}
+		}
+	}
+	res := x.report(rec)
+	// DNS ownership is known without DHCP enrichment. Return the address if
+	// device names cannot be read within the report's remaining time.
+	leaseCtx, cancelLeases := context.WithTimeout(ctx, 2*time.Second)
+	defer cancelLeases()
+	leases := map[string]string{}
+	for _, g := range asSlice(res["groups"]) {
+		for _, v := range asSlice(asMap(g)["rows"]) {
+			r := asMap(v)
+			if r["state"] != "in_use" {
+				continue
+			}
+			holders := []string{}
+			for _, addr := range strings.Split(protectedText(r["holder"]), ", ") {
+				if _, err := netip.ParseAddr(addr); err != nil {
+					continue
+				}
+				holder, seen := leases[addr]
+				if !seen {
+					holder = addr
+					if len(leases) < 50 && leaseCtx.Err() == nil {
+						body, st, err := s.Rest.GetExCtx(leaseCtx, "/api/ddi/v1/dhcp/lease", map[string]string{"_filter": `address=="` + addr + `"`, "_limit": "1"})
+						if err == nil && st == 200 {
+							for _, l := range asSlice(asMap(body)["results"]) {
+								if hostname := protectedText(asMap(l)["hostname"]); hostname != "" {
+									holder = hostname + ", " + addr
+									break
+								}
+							}
+						}
+						leases[addr] = holder
+					}
+				}
+				holders = append(holders, holder)
+			}
+			if len(holders) > 0 {
+				r["holder"] = strings.Join(holders, "; ")
+			}
+		}
+	}
+	return res
 }
 
 type protectedPlan struct {
@@ -423,8 +642,8 @@ func (s *Service) protectedPlan(b map[string]any, account string, rec *Protected
 		return fail(400, "Pick a policy")
 	}
 	raw, ok := b["names"].([]any)
-	if !ok || len(raw) == 0 || len(raw) > 1000 {
-		return fail(400, "Pick between 1 and 1000 names")
+	if !ok || len(raw) == 0 || len(raw) > MaxListDomains {
+		return fail(400, fmt.Sprintf("One list can hold at most %d names. Pick between 1 and %d names", MaxListDomains, MaxListDomains))
 	}
 	p := &protectedPlan{id: id, dropped: []any{}, names: []string{}, requested: []string{}, warnings: []string{"Blocking lookups does not stop a device registering the name again.", "A list entry may also block names beneath it.", "Real test lookup: not tested. This affects only clients using the selected policy."}}
 	seen := map[string]bool{}
@@ -448,13 +667,8 @@ func (s *Service) protectedPlan(b map[string]any, account string, rec *Protected
 	if len(p.snapshot.errors) > 0 {
 		return fail(502, strings.Join(p.snapshot.errors, "; "))
 	}
-	report := p.snapshot.report(rec)
-	rows := []map[string]any{}
-	for _, g := range asSlice(report["groups"]) {
-		for _, r := range asSlice(asMap(g)["rows"]) {
-			rows = append(rows, asMap(r))
-		}
-	}
+	index := p.snapshot.recordIndex()
+	relevantZones, relevantRecords := map[string]any{}, map[string]any{}
 	for _, name := range p.requested {
 		label := strings.Split(name, ".")[0]
 		group := ""
@@ -475,25 +689,18 @@ func (s *Service) protectedPlan(b map[string]any, account string, rec *Protected
 		if group == "" || group == "servers" || (!own && !protectedOutside(label)) {
 			return fail(400, name+" cannot be blocked here")
 		}
-		for _, r := range rows {
-			if r["name"] == name && r["can_block"] != true {
-				return fail(400, name+" is in use or could not be checked; it cannot be blocked here")
-			}
-		}
-		// Hand-built names need the same occupancy check as visible rows,
-		// including names answered by a wildcard deeper inside an own zone.
 		for _, zv := range p.snapshot.zones {
 			z := asMap(zv)
-			for _, rv := range p.snapshot.records {
-				r := asMap(rv)
-				if protectedText(r["zone"]) != protectedText(z["id"]) {
-					continue
-				}
+			zid := protectedText(z["id"])
+			if protectedUnder(name, protectedName(z["fqdn"])) && protectedOwn(z) {
+				relevantZones[zid] = z
+			}
+			for _, r := range append(append([]map[string]any{}, index[zid][label]...), index[zid]["*"]...) {
 				rn := protectedRecordName(r, z)
-				matches := rn == name || (strings.HasPrefix(rn, "*.") && protectedUnder(name, strings.TrimPrefix(rn, "*.")))
-				if !matches {
+				if rn != name && !(strings.HasPrefix(rn, "*.") && name != strings.TrimPrefix(rn, "*.") && protectedUnder(name, strings.TrimPrefix(rn, "*."))) {
 					continue
 				}
+				relevantRecords[protectedHash(r)] = r
 				src, readable := r["source"].([]any)
 				if group == "network" || !readable || len(src) == 0 {
 					return fail(400, name+" is in use or could not be checked; it cannot be blocked here")
@@ -566,13 +773,20 @@ func (s *Service) protectedPlan(b map[string]any, account string, rec *Protected
 			}
 		}
 	}
+	total := itemSet(p.list)
+	for _, n := range p.names {
+		total[n] = true
+	}
+	if len(total) > MaxListDomains {
+		return fail(400, fmt.Sprintf("One list can hold at most %d names; undo or reduce the selection first", MaxListDomains))
+	}
 	p.after = append([]any{protectedRule()}, p.before...)
 	found := 0
 	for index, r := range p.before {
 		m := asMap(r)
 		if m["type"] == "custom_list" && m["data"] == ProtectedListName {
 			found++
-			if index != 0 || rec == nil || protectedHash(m) != protectedHash(rec.Rule) {
+			if index != 0 || rec == nil || protectedRuleKey(m) != protectedRuleKey(rec.Rule) {
 				return fail(409, "The rule changed, check in Infoblox")
 			}
 			p.after = p.before
@@ -594,13 +808,22 @@ func (s *Service) protectedPlan(b map[string]any, account string, rec *Protected
 			}
 		}
 	}
-	p.fingerprint = protectedHash([]any{account, p.requested, p.names, p.dropped, id, "action_block", 0, p.policy, p.etag, p.list, p.snapshot.zones, p.snapshot.records, p.snapshot.lists, p.snapshot.policies, p.snapshot.internal})
+	savedAt := ""
+	if rec != nil {
+		savedAt = rec.At
+	}
+	p.fingerprint = protectedHash([]any{account, savedAt, p.requested, p.names, p.dropped, id, "action_block", 0, p.policy, p.etag, p.list, relevantZones, relevantRecords})
 	return p, 200, nil
 }
 func (p *protectedPlan) preview() map[string]any {
 	return map[string]any{"ok": true, "fingerprint": p.fingerprint, "names": p.names, "dropped": p.dropped, "list": map[string]any{"name": ProtectedListName, "new": p.list == nil}, "policy": map[string]any{"id": p.id, "name": p.policy["name"], "before": p.before, "after": p.after}, "warnings": p.warnings, "error": ""}
 }
 func (s *Service) ProtectedPreview(b map[string]any, account string, rec *ProtectedRecord, never []string) (map[string]any, int) {
+	if rec != nil && rec.Pending && !rec.Gone {
+		if err := s.protectedRecover(account, rec); err != nil {
+			return protectedFailure(409, "unknown", err.Error())
+		}
+	}
 	p, st, err := s.protectedPlan(b, account, rec, never)
 	if err != nil {
 		if p != nil {
@@ -611,6 +834,45 @@ func (s *Service) ProtectedPreview(b map[string]any, account string, rec *Protec
 		return protectedFailure(st, "not-sent", err.Error())
 	}
 	return p.preview(), 200
+}
+func protectedListDescription(rec *ProtectedRecord) string {
+	return "Made by Bloxsmith Protected names (" + protectedHash([]string{rec.Account, rec.At})[:16] + ")"
+}
+
+func (s *Service) protectedRecover(account string, rec *ProtectedRecord) error {
+	message := "A previous creation is unknown. Check Bloxsmith protected names in Infoblox. The recorded creation and names must match before Bloxsmith can use the list."
+	if rec.Account != account || rec.Made {
+		return fmt.Errorf("%s", message)
+	}
+	lists, err := s.protectedPages(atcfw + "/named_lists")
+	if err != nil {
+		return err
+	}
+	matches := []map[string]any{}
+	for _, v := range lists {
+		l := asMap(v)
+		if l["name"] == ProtectedListName {
+			matches = append(matches, l)
+		}
+	}
+	if len(matches) == 0 {
+		rec.Pending = false
+		rec.Gone = true
+		return nil
+	}
+	if len(matches) != 1 {
+		return fmt.Errorf("%s", message)
+	}
+	id, ok := intOf(matches[0]["id"])
+	if !ok || id <= 0 {
+		return fmt.Errorf("%s", message)
+	}
+	l, st, err := s.readList(id)
+	if err != nil || st != 200 || l["description"] != protectedListDescription(rec) || !protectedSameList(l, rec) {
+		return fmt.Errorf("%s", message)
+	}
+	rec.ListID, rec.Made, rec.Pending = id, true, false
+	return nil
 }
 func protectedListReadable(l map[string]any) bool {
 	items, ok := l["items"].([]any)
@@ -705,7 +967,7 @@ func (s *Service) ProtectedApply(b map[string]any, account string, rec *Protecte
 		if save == nil || save(rec) != nil {
 			return protectedFailure(500, "not-sent", "Could not save the Undo record; nothing was sent")
 		}
-		resp, st, err := s.Rest.Write("POST", atcfw+"/named_lists", map[string]any{"name": ProtectedListName, "type": "custom_list", "description": "Made by Bloxsmith", "items_described": described(p.names)}, nil)
+		resp, st, err := s.Rest.Write("POST", atcfw+"/named_lists", map[string]any{"name": ProtectedListName, "type": "custom_list", "description": protectedListDescription(rec), "items_described": described(p.names)}, nil)
 		id, ok := intOf(asMap(asMap(resp)["results"])["id"])
 		if err != nil || st == 0 || st >= 500 || ((st == 200 || st == 201) && (!ok || id <= 0)) {
 			return protectedFailure(502, "unknown", "The creation reply is unknown; look for the list Bloxsmith protected names in Infoblox. Retrying will not create another list")
@@ -771,7 +1033,7 @@ func (s *Service) ProtectedApply(b map[string]any, account string, rec *Protecte
 		}
 	}
 	got, _, err := s.readPolicy(p.id)
-	if err != nil || protectedHash(got["rules"]) != protectedHash(p.after) {
+	if err != nil || !protectedRulesEqual(got["rules"], p.after) {
 		return protectedFailure(502, "unverified", "Reading the policy back did not preserve every rule in order; check in Infoblox")
 	}
 	res := p.preview()
@@ -780,13 +1042,10 @@ func (s *Service) ProtectedApply(b map[string]any, account string, rec *Protecte
 }
 
 func (s *Service) ProtectedUndo(b map[string]any, account string, rec *ProtectedRecord, save func(*ProtectedRecord) error) (map[string]any, int) {
-	if rec == nil {
-		return map[string]any{"ok": true, "outcome": "already gone", "changes": []any{}, "fingerprint": ""}, 200
-	}
-	if rec.Account != account || !rec.Made {
+	if rec != nil && (rec.Account != account || (!rec.Made && !rec.Gone)) {
 		return protectedFailure(409, "not-sent", "This account has no record that Bloxsmith made these objects")
 	}
-	if rec.Gone {
+	if rec == nil || rec.Gone {
 		return map[string]any{"ok": true, "outcome": "already gone", "changes": []any{}, "fingerprint": ""}, 200
 	}
 	l, ls, err := s.readList(rec.ListID)
@@ -811,7 +1070,7 @@ func (s *Service) ProtectedUndo(b map[string]any, account string, rec *Protected
 	for _, r := range rules {
 		m := asMap(r)
 		if m["type"] == "custom_list" && m["data"] == ProtectedListName {
-			if !rec.RuleWritten || protectedHash(m) != protectedHash(rec.Rule) {
+			if !rec.RuleWritten || protectedRuleKey(m) != protectedRuleKey(rec.Rule) {
 				return protectedFailure(409, "not-sent", "The rule changed, check in Infoblox")
 			}
 			matches++
@@ -862,7 +1121,7 @@ func (s *Service) ProtectedUndo(b map[string]any, account string, rec *Protected
 			return protectedFailure(502, "partial", "The rule removal was not confirmed; the list was kept")
 		}
 		got, _, err := s.readPolicy(rec.PolicyID)
-		if err != nil || protectedHash(got["rules"]) != protectedHash(keep) {
+		if err != nil || !protectedRulesEqual(got["rules"], keep) {
 			return protectedFailure(502, "partial", "The remaining rules did not read back in order; the list was kept")
 		}
 	}
@@ -980,17 +1239,10 @@ func (d *ProtectedDemo) Report() map[string]any {
 	for _, g := range asSlice(res["groups"]) {
 		for _, v := range asSlice(asMap(g)["rows"]) {
 			r := asMap(v)
-			if r["state"] == "listed" && d.lookup(protectedText(r["name"])) == "blocked" {
+			if r["listed"] == true && d.lookup(protectedText(r["name"])) == "blocked" {
 				r["state"], r["state_text"], r["note"] = "blocked", "Sample lookup blocked", "In-memory demo result; this is not a real DNS test."
 				blocked++
-				key := "open"
-				if r["holder"] != "Nobody" {
-					key = "in_use"
-				}
-				n, _ := intOf(tiles[key])
-				if n > 0 {
-					tiles[key] = n - 1
-				}
+
 			}
 		}
 	}
@@ -1034,7 +1286,7 @@ func (d *ProtectedDemo) Preview(b map[string]any) (map[string]any, int) {
 		}
 	}
 	raw, ok := b["names"].([]any)
-	if !ok || len(raw) == 0 || len(raw) > 1000 {
+	if !ok || len(raw) == 0 || len(raw) > MaxListDomains {
 		return protectedFailure(400, "not-sent", "Pick names from the report")
 	}
 	allowed := map[string]bool{}
@@ -1042,6 +1294,11 @@ func (d *ProtectedDemo) Preview(b map[string]any) (map[string]any, int) {
 		for _, v := range asSlice(asMap(g)["rows"]) {
 			r := asMap(v)
 			allowed[protectedText(r["name"])] = r["can_block"] == true
+			if names, ok := r["names"].([]string); ok {
+				for _, n := range names {
+					allowed[n] = r["can_block"] == true
+				}
+			}
 		}
 	}
 	names := []string{}
@@ -1076,7 +1333,7 @@ func (d *ProtectedDemo) Apply(b map[string]any) (map[string]any, int) {
 	names := pre["names"].([]string)
 	items := []any{}
 	seen := map[string]bool{}
-	if d.record != nil {
+	if d.record != nil && !d.record.Gone {
 		for _, n := range d.record.Names {
 			seen[n] = true
 			items = append(items, n)

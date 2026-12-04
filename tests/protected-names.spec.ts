@@ -204,7 +204,13 @@ for (const width of [1280, 390]) {
     const groups = await page.locator('.pn-groups').boundingBox();
     const panel = await page.getByRole('region', { name: 'Preview changes' }).boundingBox();
     if (width > 800) expect(panel!.x).toBeGreaterThan(groups!.x + groups!.width);
-    else expect(panel!.y).toBeGreaterThan(groups!.y);
+    else {
+      expect(panel!.y).toBeGreaterThan(groups!.y);
+      const firstTile = await page.locator('[data-tile="in_use"]').boundingBox();
+      const nextTile = await page.locator('[data-tile="open"]').boundingBox();
+      expect(nextTile!.y).toBeGreaterThan(firstTile!.y);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath(`protected-names-${width}.png`), fullPage: true });
   });
 }

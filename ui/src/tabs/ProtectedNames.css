@@ -27,6 +27,7 @@
 .pn-page th, .pn-page td { text-align: left; padding: 8px; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; vertical-align: top }
 .pn-page th { color: var(--color-muted); font-weight: 500 }
 .pn-page th:first-child { width: 31% }
+main .pn-page tr:has(input[type="checkbox"]:checked) > td { background: transparent; box-shadow: none }
 .pn-name { display: flex; align-items: start; gap: 6px }
 .pn-name span { min-width: 0; overflow-wrap: anywhere }
 .pn-page .pn-context { font-size: 12px; margin-left: 22px }
@@ -44,6 +45,7 @@
 .pn-print { display: none }
 @media (max-width: 800px) {
   .pn-page { padding: 16px }
+  .pn-tiles { grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr)) }
   .pn-split { grid-template-columns: minmax(0, 1fr) }
   .pn-page th, .pn-page td { padding: 6px 4px }
   .pn-box { padding: 10px }

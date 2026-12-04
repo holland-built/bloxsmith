@@ -235,8 +235,8 @@ var dryPreviewStreams = map[string]bool{
 // Any other parse would open a gap: a request this function called dry that
 // the handler then ran live.
 func isDryPreview(r *http.Request, path string) bool {
-	if protectedDemoRequest(r) {
-		return true
+	if r.Method == http.MethodPost && (path == "/api/protected-names/apply" || path == "/api/protected-names/undo") {
+		return protectedReadOnlyRequest(r)
 	}
 	if isDryPreviewForm(r.Method, path) {
 		return bodyDryTrue(r)

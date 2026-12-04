@@ -85,8 +85,9 @@ type Deps struct {
 	// presses cannot make the same space twice.
 	demoDataMu sync.Mutex
 
-	protectedMu    sync.Mutex
-	protectedDemos map[string]*dashboard.ProtectedDemo
+	protectedWrites sync.Map // account ID → *sync.Mutex
+	protectedDemoMu sync.Mutex
+	protectedDemos  map[string]*dashboard.ProtectedDemo
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -532,20 +533,31 @@ func (d *Deps) lockAuthorized(r *http.Request) bool {
 
 // --- POST body handling (server.py:6005-6015) --------------------------------
 
-// body wraps a POST handler with Content-Length validation, the 64 KB cap, and
-// JSON parsing — mirroring do_POST's preamble. An empty body parses to {}.
+func requestBodyLimit(path string) int {
+	switch path {
+	case "/api/protected-names/preview", "/api/protected-names/apply":
+		// One JSON string per DNS name, including quotes, a comma and an optional final dot.
+		return dashboard.MaxListDomains*257 + 4096
+	default:
+		return maxBody
+	}
+}
+
+// body wraps a POST handler with Content-Length validation, a size cap, and
+// JSON parsing. An empty body parses to {}.
 func (d *Deps) body(fn func(http.ResponseWriter, *http.Request, map[string]any)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.ContentLength > maxBody {
+		limit := requestBodyLimit(r.URL.Path)
+		if r.ContentLength > int64(limit) {
 			http.Error(w, "Request Too Large", http.StatusRequestEntityTooLarge)
 			return
 		}
-		raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+		raw, err := io.ReadAll(io.LimitReader(r.Body, int64(limit)+1))
 		if err != nil {
 			d.json(w, r, 400, map[string]any{"error": "invalid Content-Length"})
 			return
 		}
-		if len(raw) > maxBody {
+		if len(raw) > limit {
 			http.Error(w, "Request Too Large", http.StatusRequestEntityTooLarge)
 			return
 		}

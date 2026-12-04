@@ -68,3 +68,30 @@ test('checks 23 and 34 (page): a recorded list does not claim that its policy wr
   assert.match(summary.changed.text, /Recorded list/)
   assert.doesNotMatch(summary.changed.text, /used by|now uses|blocked/)
 })
+
+test('review 5: combined selection expands every domain and exports/prints all names', async () => {
+  const lib = await import('./protectedNames.js')
+  const row = { name: 'wpad', label: 'wpad', names: ['wpad.a.example', 'wpad.b.example'], domains: ['a.example', 'b.example'], state: 'open', state_text: 'Open in 2 domains', can_block: true, preticked: true }
+  assert.equal(typeof lib.selectedNames, 'function')
+  assert.deepEqual(lib.selectedNames([row], null), row.names)
+  assert.deepEqual(lib.selectedNames([row], []), [])
+  const data = { groups: [{title:'Names',rows:[row]}] }
+  const csv = lib.reportCsv(data)
+  for (const n of row.names) assert.ok(csv.includes(n))
+  assert.deepEqual(lib.reportSummary(data).found.map(r => r.name), row.names)
+})
+
+test('review 8: undo keeps the server explanation and already-gone message', async () => {
+  const lib = await import('./protectedNames.js')
+  assert.equal(typeof lib.undoResult, 'function')
+  assert.equal(lib.undoResult({outcome:'partial',error:'The list is still used by Office and was kept'}).error, 'The list is still used by Office and was kept')
+  assert.equal(lib.undoResult({outcome:'already gone'}).message, 'Already gone.')
+})
+
+test('review 8: page states the actual demo address and read-only behavior', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../tabs/ProtectedNames.jsx', import.meta.url), 'utf8')
+  assert.match(src, /192\.0\.2\.66/)
+  assert.doesNotMatch(src, /192\.0\.2\.7/)
+  assert.match(src, /Checking does not change Infoblox/)
+})
