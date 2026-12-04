@@ -34,3 +34,8 @@ test('the subnet landing keeps held empty results after a failed refresh', () =>
   assert.equal(check('ok'), false)
   assert.equal(check('error'), true)
 })
+test('an empty subnet list from before says it may be out of date', () => {
+  const src = source()
+  assert.match(src, /listComplete \? `No \$\{landingWhat\}\.\$\{readFailed \? ' The latest read failed, so this may be out of date\.' : ''\}`/)
+  assert.match(src, /some may be \$\{minUtil\}% full or more\.\$\{readFailed \? ' The latest read failed, so this may be out of date\.' : ''\}`/)
+})

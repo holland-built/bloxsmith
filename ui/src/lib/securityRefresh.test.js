@@ -48,7 +48,7 @@ for (const [feed, guard, good, bad] of [
   ['hostnames', 'hDead', false, true], ['ips', 'iDead', false, true], ['hub', 'dead', false, true],
 ]) {
   test(`${feed} labels only displayed held data as from before`, () => {
-    const pattern = new RegExp(`\\{(${feed}\\.error && ${feed}\\.data[^?]+) \\? ' · last check failed, showing data from before'`)
+    const pattern = new RegExp(`\\{(${feed}\\.error && ${feed}\\.data[^?]+) \\? (?:'|<span className="text-note text-muted">) · last check failed, showing data from before`)
     const check = (data, loading, failed, error = new Error('refresh failed')) => expression(pattern, { [feed]: { data, loading, error }, [guard]: failed })
     assert.equal(check({}, false, good), true)
     assert.equal(check({}, false, bad), false)
@@ -57,3 +57,7 @@ for (const [feed, guard, good, bad] of [
     assert.equal(check({}, false, good, null), false)
   })
 }
+test('the Exposure-by-severity from-before note uses the note style', () => {
+  const src = readFileSync(new URL('../tabs/Security.jsx', import.meta.url), 'utf8')
+  assert.match(src, /ctem\.error && ctem\.data && !ctem\.loading && status !== 'error' \? <span className="text-note text-muted"> · last check failed, showing data from before<\/span> : null/)
+})

@@ -764,7 +764,7 @@ function CtemPanel({ panelId, ctem }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Exposure by severity" right={<>{ctemRecent(d)}{ctem.error && ctem.data && !ctem.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</>}>
+    <Card panelId={panelId} span={3} title="Exposure by severity" right={<>{ctemRecent(d)}{ctem.error && ctem.data && !ctem.loading && status !== 'error' ? <span className="text-note text-muted"> · last check failed, showing data from before</span> : null}</>}>
       {ctem.loading ? <Skeleton h={220} /> : (ctem.error && !ctem.data) || status === 'error' ? (
         <FeedUnavailable label="Exposure counts are unavailable" />
       ) : empty ? <Empty>No exposures found</Empty> : (
