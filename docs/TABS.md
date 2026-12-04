@@ -498,6 +498,16 @@ Some things are refused before anything changes: a new list name that is already
 
 If someone changes the policy between your Preview and the button under it, nothing is written to the policy and you preview again. After the change, the page reads the policy back and tells you if any rule it had before is missing.
 
+## Protected names
+
+Find devices holding names such as **wpad** and **isatap**. **Run check** only reads; it changes nothing. Names are grouped by their purpose, with the holder, DNS zone and view, state and suggested action. **Could not check** means data could not be read, never a healthy zero. **Lookups blocked** says **Not tested** on a real network: saving a list and rule does not prove a lookup is blocked.
+
+1. Select names and choose a **Policy**. Nothing is preselected in the policy menu. Names that must not be blocked cannot be selected. The safest group starts ticked, including an in-use wpad, so review who holds it before applying.
+2. **Preview changes** shows the dedicated **Bloxsmith protected names** list, the complete policy rule order before and after, names left out, and warnings. The block rule goes at the top. It can override Allow rules; internal-domain bypass lists may prevent it working; a list entry may block names beneath it. Blocking lookups does **not** stop a device registering the name again.
+3. **Apply** sends the preview's exact names and policy for the server to check again, then refreshes the report. A changed preview is refused. **Undo** first shows what would be removed, then **Undo these changes** removes only unchanged items Bloxsmith recorded as its own. A list used by another policy stays. A read-only account can check and preview, but Apply and Undo are off.
+4. **Download list** includes every finding, recorded change and open issue as CSV. **Print report** gives a short report with **Found**, **Changed** and **Still open**; extra names remain in the download. Unreadable names and untested lookups stay explicit in both.
+5. **Use sample data** opens the demo steps on this page: plant a fake wpad device, check, preview and apply, read the sample lookup result, then clean up. All of this demo stays in Bloxsmith's memory. It never writes to a real tenant. Cleanup removes only the sample objects it made.
+
 ## Made with Bloxsmith
 
 **Writes to Infoblox.** Lists everything Bloxsmith made and deleted, newest first, and deletes what you pick.

@@ -17,7 +17,7 @@ const PAGES: Record<string, string[]> = {
   Status: ['Best practices', 'Value', 'Visibility'],
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
-  Change: ['Compare to template', 'Site lists', 'Made with Bloxsmith', 'Demo server'],
+  Change: ['Compare to template', 'Site lists', 'Protected names', 'Made with Bloxsmith', 'Demo server'],
   Ask: ['Ask AI'],
 };
 

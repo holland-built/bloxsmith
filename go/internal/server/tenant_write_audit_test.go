@@ -109,6 +109,9 @@ var tenantWriteAuditEvents = map[string][]string{
 	"PATCH /api/edit/":               {"edit-*-update", "edit-*-update-unreadable"},
 	"DELETE /api/edit/":              {"edit-*-delete", "edit-*-delete-error"},
 
+	"POST /api/protected-names/apply": {"protected-names-apply"},
+	"POST /api/protected-names/undo":  {"protected-names-undo"},
+
 	// --- security policy -----------------------------------------------------
 	"POST /api/block-domain":   {"block-domain"},
 	"POST /api/unblock-domain": {"unblock-domain"},
