@@ -764,8 +764,8 @@ function CtemPanel({ panelId, ctem }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Exposure by severity" right={ctemRecent(d)}>
-      {ctem.loading ? <Skeleton h={220} /> : ctem.error || status === 'error' ? (
+    <Card panelId={panelId} span={3} title="Exposure by severity" right={<>{ctemRecent(d)}{ctem.error && ctem.data && !ctem.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</>}>
+      {ctem.loading ? <Skeleton h={220} /> : (ctem.error && !ctem.data) || status === 'error' ? (
         <FeedUnavailable label="Exposure counts are unavailable" />
       ) : empty ? <Empty>No exposures found</Empty> : (
         <DataTable rows={matrix} columns={columns} maxHeight={320} rowCap={150} />
@@ -821,7 +821,7 @@ function ThreatFeed({ panelId, threats }) {
 
   return (
     <Card panelId={panelId} span={3} title="Threat feed activity">
-      {threats.loading ? <Skeleton h={220} /> : threats.error || status === 'error' ? (
+      {threats.loading ? <Skeleton h={220} /> : (threats.error && !threats.data) || status === 'error' ? (
         <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Threat feed activity is unavailable" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
@@ -852,7 +852,7 @@ function InsightsPanel({ panelId, insights }) {
   // FetchInsights returns {"data":[],"unavailable":"…","availability":"error"}
   // on a dead upstream — reading only d.data (or d directly) can't distinguish
   // that from a genuine empty result, both render as "no data".
-  const unavailable = !!insights.error || (d && !Array.isArray(d) && d.availability === 'error')
+  const unavailable = (!!insights.error && !insights.data) || (d && !Array.isArray(d) && d.availability === 'error')
   const rows = Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : Array.isArray(d?.data) ? d.data : NO_ROWS
 
   // Columns are named explicitly. They used to be Object.keys(rows[0]).slice(0, 4)
@@ -895,7 +895,7 @@ function InsightsPanel({ panelId, insights }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Threat insights" right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}</span> : null}>
+    <Card panelId={panelId} span={3} title="Threat insights" right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}{insights.error && insights.data && !insights.loading && !unavailable ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {insights.loading ? <Skeleton h={220} /> : unavailable ? (
         <FeedUnavailable reason={typeof d?.unavailable === 'string' ? d.unavailable : undefined} label="Threat insights unavailable" />
       ) : rows.length === 0 ? <Empty>No threat insights found</Empty> : (
@@ -914,7 +914,7 @@ function AssetInsights({ panelId, assetInsights }) {
 
   return (
     <Card panelId={panelId} span={3} title="Asset insights">
-      {assetInsights.loading ? <Skeleton h={220} /> : assetInsights.error || status === 'error' ? (
+      {assetInsights.loading ? <Skeleton h={220} /> : (assetInsights.error && !assetInsights.data) || status === 'error' ? (
         <FeedUnavailable label="Asset insights unavailable" />
       ) : status === 'empty' || !hasTotal ? (
         <Empty>No asset insights found</Empty>
@@ -1011,8 +1011,8 @@ function AssetRiskPanel({ panelId, assetRisk }) {
   ]
 
   return (
-    <Card panelId={panelId} span={4} title="Asset risk" right={count ? <span className="text-note text-muted">{count.toLocaleString()}</span> : null}>
-      {assetRisk.loading ? <Skeleton h={260} /> : assetRisk.error || status === 'error' ? (
+    <Card panelId={panelId} span={4} title="Asset risk" right={count ? <span className="text-note text-muted">{count.toLocaleString()}{assetRisk.error && assetRisk.data && !assetRisk.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}>
+      {assetRisk.loading ? <Skeleton h={260} /> : (assetRisk.error && !assetRisk.data) || status === 'error' ? (
         <FeedUnavailable label="Asset risk information is unavailable" />
       ) : rows.length === 0 ? (
         <Empty>No asset risk scores found</Empty>
@@ -1038,8 +1038,8 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
   const loading = hostnames.loading || ips.loading
   // A request that failed outright has no payload at all, so it is dead too:
   // its empty rows are not "no hostnames found".
-  const hDead = !!hostnames.error || hAvail === 'error'
-  const iDead = !!ips.error || iAvail === 'error'
+  const hDead = (!!hostnames.error && !hostnames.data) || hAvail === 'error'
+  const iDead = (!!ips.error && !ips.data) || iAvail === 'error'
   const bothDead = hDead && iDead
   // A request that failed outright has no payload reason; its own error does.
   const hReason = hPayload.reason || hostnames.error?.message
@@ -1062,9 +1062,9 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
       right={
         loading || bothDead ? null : (
           <span className="text-note text-muted">
-            {hDead ? 'hostnames unavailable' : `${countLabel(hCount, hAvail)} hostnames`}
+            {hDead ? 'hostnames unavailable' : `${countLabel(hCount, hAvail)} hostnames`}{hostnames.error && hostnames.data && !hostnames.loading && !hDead ? ' · last check failed, showing data from before' : ''}
             {' · '}
-            {iDead ? 'IPs unavailable' : `${countLabel(iCount, iAvail)} IPs`}
+            {iDead ? 'IPs unavailable' : `${countLabel(iCount, iAvail)} IPs`}{ips.error && ips.data && !ips.loading && !iDead ? ' · last check failed, showing data from before' : ''}
           </span>
         )
       }
@@ -1139,9 +1139,9 @@ function CtemAssetsPanel({ panelId, ctemAssets }) {
       panelId={panelId}
       span={4}
       title="Assets checked for exposure"
-      right={assetCount ? <span className="text-note text-muted">{assetCount.toLocaleString()} assets</span> : null}
+      right={assetCount ? <span className="text-note text-muted">{assetCount.toLocaleString()} assets{ctemAssets.error && ctemAssets.data && !ctemAssets.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}
     >
-      {ctemAssets.loading ? <Skeleton h={260} /> : ctemAssets.error || status === 'error' ? (
+      {ctemAssets.loading ? <Skeleton h={260} /> : (ctemAssets.error && !ctemAssets.data) || status === 'error' ? (
         <FeedUnavailable label="Asset exposure information is unavailable" />
       ) : empty ? (
         <Empty>No assets found</Empty>
@@ -1198,10 +1198,10 @@ function SecurityInventory({ panelId, hub }) {
   const body = hub.data ?? null
   // Whole-request failure. Per-section failures are handled per row, which is
   // the point of the availability map.
-  const dead = !hub.loading && (!!hub.error || body === null)
+  const dead = !hub.loading && (body === null || body.availability === 'error')
 
   return (
-    <Card panelId={panelId} span={2} title="Security inventory" note="what is configured">
+    <Card panelId={panelId} span={2} title="Security inventory" note={<>what is configured{hub.error && hub.data && !hub.loading && !dead ? ' · last check failed, showing data from before' : ''}</>}>
       {hub.loading ? (
         <Skeleton h={200} />
       ) : dead ? (
