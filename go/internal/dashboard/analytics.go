@@ -54,7 +54,7 @@ func (s *Service) FetchActions(ctx context.Context) map[string]any {
 	return data
 }
 
-// actionsMaxFetch caps the total actions merged across pages, protecting
+// actionsMaxFetch caps the total actions read across pages, protecting
 // against a runaway upstream (e.g. has_more never going false).
 const actionsMaxFetch = 500
 
@@ -76,6 +76,8 @@ func (s *Service) actionsAsync(ctx context.Context) (any, bool, error) {
 		return nil, false, err
 	}
 	merged := []any{}
+	seen := map[any]bool{}
+	fetched := 0
 	var last map[string]any
 	// TRUNCATED UNTIL PROVEN OTHERWISE. The loop below has five exits and only
 	// ONE of them means "this is the whole set": upstream answering
@@ -110,7 +112,22 @@ func (s *Service) actionsAsync(ctx context.Context) (any, bool, error) {
 			break
 		}
 		last = page
-		merged = append(merged, asSlice(page["actions"])...)
+		rows := asSlice(page["actions"])
+		fetched += len(rows)
+		for _, row := range rows {
+			id := asMap(row)["id"]
+			switch id.(type) {
+			case string, float64:
+				if id == "" {
+					break
+				}
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+			}
+			merged = append(merged, row)
+		}
 
 		hasMore := false
 		if pg, ok := page["pagination"].(map[string]any); ok {
@@ -123,7 +140,7 @@ func (s *Service) actionsAsync(ctx context.Context) (any, bool, error) {
 			truncated = false
 			break
 		}
-		if len(merged) >= actionsMaxFetch {
+		if fetched >= actionsMaxFetch {
 			break
 		}
 		offset += actionsPageSize
