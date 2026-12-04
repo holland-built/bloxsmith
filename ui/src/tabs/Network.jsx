@@ -750,7 +750,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
     : Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets)
   const landingLine = loading && !subnets.length ? `Checking ${landingWhat}…`
     : sorted.length === 0 && listFailed ? `Could not load subnets, so the ${landingWhat} are not known.`
-    : sorted.length === 0 ? (filter.trim() || site ? `None of the ${landingWhat} match your search.`
+    : sorted.length === 0 ? (filter.trim() || site ? `None of the ${landingWhat} match your search.${readFailed ? ' The latest read failed, so this may be out of date.' : ''}`
       : listComplete ? `No ${landingWhat}.${readFailed ? ' The latest read failed, so this may be out of date.' : ''}`
       : `None found in the subnets loaded. Not every subnet could be read, so some may be ${minUtil}% full or more.${readFailed ? ' The latest read failed, so this may be out of date.' : ''}`)
     : `Showing ${sorted.length > EXHAUSTION_CAP ? `the fullest ${EXHAUSTION_CAP} of ${sorted.length.toLocaleString()}` : sorted.length.toLocaleString()} ${sorted.length === 1 ? landingWhat.replace('subnets', 'subnet') : landingWhat}, fullest first.${readFailed || listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every subnet could be read, so there may be more.'}`

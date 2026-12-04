@@ -39,3 +39,6 @@ test('an empty subnet list from before says it may be out of date', () => {
   assert.match(src, /listComplete \? `No \$\{landingWhat\}\.\$\{readFailed \? ' The latest read failed, so this may be out of date\.' : ''\}`/)
   assert.match(src, /some may be \$\{minUtil\}% full or more\.\$\{readFailed \? ' The latest read failed, so this may be out of date\.' : ''\}`/)
 })
+test('a search over subnets from before says it may be out of date', () => {
+  assert.match(source(), /`None of the \$\{landingWhat\} match your search\.\$\{readFailed \? ' The latest read failed, so this may be out of date\.' : ''\}`/)
+})
