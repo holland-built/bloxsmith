@@ -78,7 +78,7 @@ export default function SavedChart({ panelId, chart, onRemoved }) {
       ) : status === 'invalid' ? (
         // The catalog changed under it: these picks are no longer offered.
         <FeedUnavailable label="Build a chart no longer offers these choices" reason={result.data?.reason} />
-      ) : options.error || !options.data?.combos || result.error || status === 'error' ? (
+      ) : (options.error && !options.data) || !options.data?.combos || (result.error && !result.data) || status === 'error' ? (
         <FeedUnavailable label="This chart could not be drawn" reason={result.data?.reason} />
       ) : status === 'empty' ? (
         <Empty>Infoblox has no activity to count for this chart.</Empty>

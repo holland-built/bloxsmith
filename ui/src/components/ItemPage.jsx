@@ -162,7 +162,7 @@ export default function ItemPage({ kind, q, space, view, id }) {
   const showMore = <ShowMore paging={paging} busy={more.busy} error={more.error} onMore={loadMore} />
   const word = ITEM_WORDS[kind]
   const scope = space || view
-  const failed = !!api.error || (body && body.availability !== 'ok' && body.availability !== 'empty')
+  const failed = (!!api.error && !body) || (body && body.availability !== 'ok' && body.availability !== 'empty')
 
   let content
   if (!q && !id) content = <Empty>Nothing to show: this link names no {word.toLowerCase()}.</Empty>

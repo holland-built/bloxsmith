@@ -689,6 +689,7 @@ function CspAuditTable({ panelId }) {
   const { COLORS } = useChartTheme()
   const [q, setQ] = useState('')
   const [result, setResult] = useState(null)
+  const [resultQuery, setResultQuery] = useState(null)
   // Starts true: the mount-time load below fires before first paint reads it,
   // so the panel shows the loading skeleton instead of a flash of "enter a
   // search" while that first fetch is in flight.
@@ -708,7 +709,7 @@ function CspAuditTable({ panelId }) {
     if (searched) params.set('q', searched)
     fetch(`/api/csp-audit?${params.toString()}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error(failureText(r.status, 'search the portal audit log', { retryShown: true })), { status: r.status }))))
-      .then((j) => setResult(j))
+      .then((j) => { setResultQuery(searched); setResult(j) })
       .catch((e) => setError(e))
       .finally(() => setLoading(false))
   }
@@ -762,7 +763,7 @@ function CspAuditTable({ panelId }) {
       via={result?._via ?? null}
       span={6}
       title="Infoblox Portal audit"
-      note="From the Infoblox Portal"
+      note={<>From the Infoblox Portal{error && result && !loading && resultQuery === lastQuery && result.status !== 'error' ? ' · last check failed, showing data from before' : ''}</>}
       right={
         <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
           <input {...MACHINE_TEXT}
@@ -798,7 +799,7 @@ function CspAuditTable({ panelId }) {
     >
       {loading ? (
         <Skeleton h={250} />
-      ) : error ? (
+      ) : error && (!result || resultQuery !== lastQuery) ? (
         // The same words the branch below uses for a search the server could
         // not run: a request that failed outright is that case too.
         // onRetry because this search is its own fetch: the page-wide Try again
