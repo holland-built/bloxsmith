@@ -99,7 +99,7 @@ export default function Network() {
   // vocabulary stays exactly ok / empty / error.
   //
   // Not while loading: a request still in flight is a Skeleton, not a failure.
-  const feedDown = !data.loading && (!!data.error || data.data == null)
+  const feedDown = !data.loading && data.data == null
   const subnetsStatus = feedDown ? 'error' : meta.subnets
 
   const leasesRef = useRef(null)
@@ -307,10 +307,10 @@ function IpamSpaces({ panelId, ipam }) {
   const status = ipam.data?.status
 
   return (
-    <Card panelId={panelId} span={2} title="IP spaces — most used" right={<span className="text-note text-muted">addresses used{capLabel ? ` · ${capLabel}` : ''}</span>}>
+    <Card panelId={panelId} span={2} title="IP spaces — most used" right={<span className="text-note text-muted">addresses used{capLabel ? ` · ${capLabel}` : ''}{ipam.error && ipam.data && !ipam.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {ipam.loading ? (
         <Skeleton h={220} />
-      ) : ipam.error || status === 'error' ? (
+      ) : (ipam.error && !ipam.data) || status === 'error' ? (
         <FeedUnavailable label="IP spaces unavailable" reason={failReason(ipam)} />
       ) : rows.length === 0 ? (
         <Empty>{ipam.data?.rows?.length > 0 ? 'No IP spaces report how full they are' : 'No IP spaces found'}</Empty>
@@ -926,7 +926,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
       ) : !unused && loading && subnets.length === 0 ? (
         <Skeleton />
       ) : base.length === 0 ? (
-        subnetsStatus === 'error' && !unused ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
+        listFailed && !unused ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
           : <Empty>{unused ? 'No unused networks found' : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
       ) : tableRows.length === 0 ? (
         landing && listFailed ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />

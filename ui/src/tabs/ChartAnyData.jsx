@@ -34,7 +34,7 @@ export function AnyPickers({ opts, any: { list, set, fields, picks, setPicks }, 
     </button>
   )
   if (list.loading) return <div className="flex flex-col gap-3"><Skeleton h={120} />{back}</div>
-  if (list.error || list.data?.status !== 'ok') {
+  if ((list.error && !list.data) || list.data?.status !== 'ok') {
     return (
       <div className="flex flex-col gap-3">
         <FeedUnavailable label="Could not load the list of Infoblox data" reason={list.data?.reason} />
@@ -63,7 +63,7 @@ export function AnyPickers({ opts, any: { list, set, fields, picks, setPicks }, 
           className={`${FIELD_CLS} w-full`}
         />
         <p className="text-note text-muted" aria-live="polite">
-          {find ? `${found.length} of ${cubes.length} match` : `${cubes.length} to choose from`}
+          {find ? `${found.length} of ${cubes.length} match` : `${cubes.length} to choose from`}{list.error && list.data && !list.loading && list.data.status === 'ok' ? ' · last check failed, showing data from before' : ''}
         </p>
       </div>
       <Select id="chart-any-cube" text="Data" value={picks.cube} onChange={(v) => setPicks({ cube: v })}>
@@ -143,7 +143,7 @@ export function AnyResult({ any: { set, picks, result }, cube }) {
   const status = result.data?.status
   if (!set) return <Empty>Choose the data to chart.</Empty>
   if (result.loading) return <Skeleton h={220} />
-  if (result.error || status === 'error') return <FeedUnavailable label="This chart could not be drawn" reason={result.data?.reason} />
+  if ((result.error && !result.data) || status === 'error') return <FeedUnavailable label="This chart could not be drawn" reason={result.data?.reason} />
   if (status === 'empty') return <Empty>Infoblox has nothing to count for these choices.</Empty>
   return <AnyChart set={set} picks={picks} rows={result.data?.rows ?? []} cube={cube} />
 }

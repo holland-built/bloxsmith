@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { inboxRows } from '../lib/inboxRows.js'
-import { useApi } from '../lib/api.js'
+import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { healthMetric } from '../lib/dnsHealth.js'
 import { Card, CardGrid, Empty, FeedUnavailable, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
@@ -90,7 +90,7 @@ export default function Overview() {
   // average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000 })
   // The whole last 24 hours counted on the server, not the newest 500 rows.
-  const audit = useApi('/api/csp-audit-count', { poll: 60000 })
+  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   const board = useBoard(dns, health, licenses, audit)
 
   return (

@@ -131,8 +131,8 @@ export default function Changes() {
               </Tip>
             )}
             <span className="ov-pill" data-updated="">
-              <span aria-hidden="true" className={`ov-live${state === 'unavailable' ? ' down' : state === 'loading' ? ' wait' : ''}`} />
-              {state === 'loading' ? 'Checking…' : state === 'unavailable' ? (fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable') : `Updated ${fetchedAt ? formatTime(fetchedAt) : ''}`}
+              <span aria-hidden="true" className={`ov-live${state === 'unavailable' || (error && state !== 'loading') ? ' down' : state === 'loading' ? ' wait' : ''}`} />
+              {state === 'loading' ? 'Checking…' : state === 'unavailable' || error ? (fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable') : `Updated ${fetchedAt ? formatTime(fetchedAt) : ''}`}
             </span>
           </span>
         </div>
