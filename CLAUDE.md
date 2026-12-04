@@ -72,6 +72,17 @@ E2E_SKIP_LIVE=1 npx playwright test
 `tests/layout-persist.spec.ts` finds a server by `pgrep` across the whole machine and SIGTERMs
 it. A worktree does not protect the owner's `:8090` from that; only the flag does.
 
+## Before pushing a UI change
+
+```bash
+bash scripts/check-ui-dist.sh        # the same "UI dist up to date" check CI runs
+bash scripts/check-ui-dist.sh --fix  # copy ui/dist into go/web, then commit go/web
+```
+
+Six CI runs failed on that check because `go/web` was not rebuilt before the push.
+
+Browser tests run on the test server: `~/.claude/shared/pw-remote.sh scripts/e2e.sh tests/<spec>`.
+
 ## Agent skills
 
 ### Issue tracker
