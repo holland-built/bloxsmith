@@ -84,6 +84,9 @@ type Deps struct {
 	// demoDataMu lets one Set up or Remove demo data run at a time, so two
 	// presses cannot make the same space twice.
 	demoDataMu sync.Mutex
+
+	protectedMu    sync.Mutex
+	protectedDemos map[string]*dashboard.ProtectedDemo
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -189,6 +192,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerBrandRoutes(mux)
 	d.registerSecurityWriteRoutes(mux)
 	d.registerListRoutes(mux)
+	d.registerProtectedRoutes(mux)
 	d.registerSyncRoutes(mux)
 	d.registerDemoRoutes(mux)
 	d.registerDemoDataRoutes(mux)

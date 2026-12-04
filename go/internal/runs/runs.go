@@ -84,6 +84,8 @@ type Run struct {
 	Error   string   `json:"error,omitempty"`
 	Note    string   `json:"note,omitempty"`
 	Objects []Object `json:"objects"`
+
+	Protected json.RawMessage `json:"protected,omitempty"` // Protected names ownership and Undo state.
 }
 
 // Ledger is the runs file, desk_runs.json in the state directory.

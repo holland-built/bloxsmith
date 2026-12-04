@@ -75,6 +75,9 @@ var tenantWritePaths = map[string]bool{
 	"/api/lists/apply":          true,
 	"/api/lists/proposal/apply": true,
 
+	"/api/protected-names/apply": true,
+	"/api/protected-names/undo":  true,
+
 	// The job desk: Build and Remove (server/desk.go). Previews too, like the
 	// Self-Service POSTs they wrap.
 	"/api/desk/run":    true,
@@ -142,6 +145,9 @@ var tenantWritePrefixes = []string{
 //	/api/lists/watch     turns a list's daily proposal on or off, in the same
 //	                     file. It never calls Infoblox; approving is gated.
 var nonTenantWritePaths = map[string]bool{
+	"/api/protected-names/preview": true, // Reads only.
+	"/api/protected-names/demo":    true, // In-memory sample objects only.
+
 	"/api/views":              true,
 	"/api/views/import":       true,
 	"/api/alerts/snooze":      true,
@@ -229,6 +235,9 @@ var dryPreviewStreams = map[string]bool{
 // Any other parse would open a gap: a request this function called dry that
 // the handler then ran live.
 func isDryPreview(r *http.Request, path string) bool {
+	if protectedDemoRequest(r) {
+		return true
+	}
 	if isDryPreviewForm(r.Method, path) {
 		return bodyDryTrue(r)
 	}
@@ -257,9 +266,13 @@ var dryPreviewPosts = map[string]bool{
 	"/api/dns/records":          true,
 	"/api/lists/apply":          true,
 	"/api/lists/proposal/apply": true,
-	"/api/desk/run":             true,
-	"/api/desk/remove":          true,
-	"/api/made/delete":          true,
+
+	"/api/protected-names/apply": true,
+	"/api/protected-names/undo":  true,
+
+	"/api/desk/run":    true,
+	"/api/desk/remove": true,
+	"/api/made/delete": true,
 }
 
 // isDryPreviewForm reports whether a request at this method and path is one
