@@ -926,7 +926,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
       ) : !unused && loading && subnets.length === 0 ? (
         <Skeleton />
       ) : base.length === 0 ? (
-        subnetsStatus === 'error' && !unused ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
+        listFailed && !unused ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
           : <Empty>{unused ? 'No unused networks found' : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
       ) : tableRows.length === 0 ? (
         landing && listFailed ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
