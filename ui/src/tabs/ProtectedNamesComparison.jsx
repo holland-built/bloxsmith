@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { workbookNames, searchNames, exampleSites, exampleStates } from '../lib/protectedNamesComparison.js'
+import { MACHINE_TEXT } from '../lib/machineText.js'
 import './ProtectedNamesComparison.css'
 
 function ExampleState({ value }) {
@@ -22,7 +23,7 @@ export default function ProtectedNamesComparison() {
   const rows = searchNames(query)
   const search = <div className="pn-compare-search">
     <label>{overview ? 'Find a protected name' : 'Find a name'}
-      <input type="search" value={query} onChange={event => (overview ? setSiteQuery : setGridQuery)(event.target.value)} />
+      <input {...MACHINE_TEXT} type="search" value={query} onChange={event => (overview ? setSiteQuery : setGridQuery)(event.target.value)} />
     </label>
     <span role="status">{rows.length} of {workbookNames.length} entries</span>
   </div>

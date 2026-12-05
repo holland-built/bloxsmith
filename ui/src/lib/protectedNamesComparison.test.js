@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
+import { MACHINE_TEXT } from './machineText.js'
 
 test('comparison preserves all 213 workbook rows, including duplicate names and source fields', async () => {
   const { workbookNames } = await import('./protectedNamesComparison.js')
@@ -36,7 +37,7 @@ test('comparison controls change only local state and cannot call the live page 
   const data = await import('./protectedNamesComparison.js')
   const source = readFileSync(new URL('../tabs/ProtectedNamesComparison.jsx', import.meta.url), 'utf8')
   const imports = [...source.matchAll(/^import .+ from '([^']+)'|^import '([^']+)'/gm)].map(match => match[1] || match[2])
-  assert.deepEqual(imports, ['react', '../lib/protectedNamesComparison.js', './ProtectedNamesComparison.css'])
+  assert.deepEqual(imports, ['react', '../lib/protectedNamesComparison.js', '../lib/machineText.js', './ProtectedNamesComparison.css'])
   const helper = readFileSync(new URL('./protectedNamesComparison.js', import.meta.url), 'utf8')
   assert.doesNotMatch(helper, /\bimport\b/)
   for (const code of [source, helper]) {
@@ -60,7 +61,7 @@ test('comparison controls change only local state and cannot call the live page 
   })
   assert.deepEqual(errors, [])
   const Component = vm.runInNewContext(`${code.replace('export default ', '')}\nProtectedNamesComparison`, {
-    ...data, useState,
+    ...data, useState, MACHINE_TEXT,
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
     fetch: forbiddenRequest, XMLHttpRequest: forbiddenRequest, WebSocket: forbiddenRequest,
     navigator: { sendBeacon: forbiddenRequest },
