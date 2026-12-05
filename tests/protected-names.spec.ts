@@ -76,6 +76,15 @@ async function preview(page: Page) {
   await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
 }
 
+test('the site comparison is open and leads the Protected Names page', async ({ page }) => {
+  await world(page);
+  const comparison = page.locator('.pn-compare');
+  await expect(comparison).toHaveJSProperty('open', true);
+  const compareBox = await comparison.boundingBox();
+  const demoBox = await page.getByRole('region', { name: 'Demo mode' }).boundingBox();
+  expect(compareBox!.y).toBeLessThan(demoBox!.y);
+});
+
 test('check 34: download and print show found, changed, still open and unreadable names; no NIOS control', async ({ page }) => {
   const calls = await world(page, { applied: true });
   const root = page.locator('.pn-page');
@@ -216,7 +225,10 @@ for (const width of [1280, 390]) {
 }
 
 async function openComparison(page: Page) {
-  await page.locator('summary').filter({ hasText: 'Site comparison · Sample data' }).click();
+  const section = page.locator('.pn-compare');
+  if (!(await section.evaluate(element => (element as HTMLDetailsElement).open))) {
+    await page.locator('summary').filter({ hasText: 'Site comparison · Sample data' }).click();
+  }
   const comparison = page.getByRole('region', { name: 'Sample site comparison', exact: true });
   await expect(comparison).toBeVisible();
   return comparison;
@@ -234,6 +246,10 @@ test('comparison: all workbook rows are searchable, sites change example details
   await expect(comparison).toContainText('Demo data only');
   await expect(comparison).toContainText('No live NIOS checks');
   const sites = comparison.getByRole('table', { name: 'Example sites', exact: true });
+  await expect(sites).toContainText('Needs review');
+  for (const [site, count] of [['Boston', '2 names'], ['Chicago', '2 names'], ['London', '5 names']]) {
+    await expect(sites.getByRole('row').filter({ hasText: site })).toContainText(count);
+  }
   for (const site of ['Boston', 'Chicago', 'London']) {
     const row = sites.getByRole('row').filter({ hasText: site });
     await expect(row).toContainText('Example · NIOS Grid');
@@ -248,6 +264,7 @@ test('comparison: all workbook rows are searchable, sites change example details
   await sites.getByRole('button', { name: 'Chicago', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(comparison.getByRole('heading', { name: 'Chicago · Protected names' })).toBeVisible();
+  await expect(comparison.getByRole('region', { name: 'Selected site details' })).toBeInViewport();
   await expect(details).toContainText('Example · Open');
   await expect(details).toContainText('Example · Protected');
   await expect(details).not.toContainText('WEB-22');
@@ -287,6 +304,15 @@ for (const width of [1440, 900, 700, 390, 320]) {
     else expect(details!.y).toBeGreaterThanOrEqual(sites!.y + sites!.height);
     for (const view of ['Site overview', 'Name grid']) {
       await comparison.getByRole('button', { name: view, exact: true }).click();
+      if (width <= 700 && view === 'Site overview') {
+        const nameList = comparison.locator('[aria-label="Selected site details"] .pn-compare-scroll').first();
+        const sizes = await nameList.evaluate(element => ({
+          clientHeight: (element as HTMLElement).clientHeight,
+          scrollHeight: (element as HTMLElement).scrollHeight,
+        }));
+        expect(sizes.clientHeight).toBeLessThanOrEqual(430);
+        expect(sizes.scrollHeight).toBeGreaterThan(sizes.clientHeight);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(await comparison.evaluate(element => [...element.querySelectorAll('.pn-compare-scroll')]
         .filter(el => (el as HTMLElement).offsetWidth > 0)

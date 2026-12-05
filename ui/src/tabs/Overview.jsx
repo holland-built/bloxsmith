@@ -14,6 +14,7 @@ import './Overview.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { noun } from '../lib/plainWords.js'
 import { SEV_WORD } from '../lib/severity.js'
+import { useUpdate } from '../lib/updateState.js'
 
 // OVERVIEW IS A SERVICE BOARD, NOT A PANEL WALL (2026-11-09).
 //
@@ -521,11 +522,28 @@ function ServiceBoard({ board, dns }) {
 
 // "Updated 11:02 PM" from when the inventory arrived, not when the page drew.
 // Its tip is the coverage line: what was loaded, and what could not be.
+function appVersionLabel(info, installedVersion, checkError) {
+  const current = String(info?.current || installedVersion || '').replace(/^v/, '')
+  const latest = String(info?.latest || '').replace(/^v/, '')
+  if (!current) return 'Version unknown'
+  if (current.startsWith('dev-')) return `Version ${current} (development build)`
+  if (checkError || info?.error) return `Version ${current} (latest unchecked)`
+  if (info?.checkDisabled) return `Version ${current} (update check off)`
+  if (info?.available && latest) return `Version ${current} (update ${latest} available)`
+  if (latest === current) return `Version ${current} (latest)`
+  if (latest) return `Version ${current} (latest release ${latest})`
+  return `Version ${current}`
+}
+
 function Updated({ board }) {
+  const { info, checkError, checkPending } = useUpdate()
+  const { data: appStatus } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
   const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
+  const versionLabel = appVersionLabel(info, appStatus?.version, checkError || !navigator.onLine || checkPending)
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">
       <span className={`ov-live ${board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}
+      {versionLabel && <span data-app-version="">{versionLabel}</span>}
     </Tip>
   )
 }

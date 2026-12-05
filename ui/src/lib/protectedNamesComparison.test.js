@@ -31,6 +31,11 @@ test('comparison searches every workbook entry and reference field, preserving d
   assert.deepEqual(searchNames('no-such-workbook-name'), [])
 })
 
+test('site review counts match the sample names marked Open or In use', async () => {
+  const { exampleSites, needsReviewCount } = await import('./protectedNamesComparison.js')
+  assert.deepEqual(exampleSites.map(site => needsReviewCount(site.name)), [2, 2, 5])
+})
+
 // Exercise the component's real event handlers in memory, without a browser or
 // server. The hook stand-in only supplies local state; DOM/layout remain E2E checks.
 test('comparison controls change only local state and cannot call the live page actions', async () => {
@@ -56,12 +61,13 @@ test('comparison controls change only local state and cannot call the live page 
     if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial
     return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next }]
   }
+  const useRef = initial => ({ current: initial })
   const { code, errors } = transformSync('ProtectedNamesComparison.jsx', source.replace(/^import .*\n/gm, ''), {
     jsx: { runtime: 'classic', pragma: 'element' },
   })
   assert.deepEqual(errors, [])
   const Component = vm.runInNewContext(`${code.replace('export default ', '')}\nProtectedNamesComparison`, {
-    ...data, useState, MACHINE_TEXT,
+    ...data, useState, useRef, MACHINE_TEXT,
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
     fetch: forbiddenRequest, XMLHttpRequest: forbiddenRequest, WebSocket: forbiddenRequest,
     navigator: { sendBeacon: forbiddenRequest },
