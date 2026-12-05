@@ -14,6 +14,7 @@
 .pn-compare .pn-compare-table th:first-child { width: 30% }
 .pn-compare .pn-compare-matrix th:first-child { width: 22% }
 .pn-compare .pn-compare-table tbody th { color: var(--color-txt); font-weight: 400 }
+.pn-compare .pn-compare-table tbody th[scope="row"] { border-radius: 0 }
 .pn-compare-table tbody th strong { font-weight: 600 }
 .pn-compare-table tbody th p { font-size: 12px }
 .pn-compare-selected { background: var(--color-field) }
