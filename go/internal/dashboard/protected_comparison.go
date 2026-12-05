@@ -39,6 +39,7 @@ func (s *Service) ProtectedComparison(ctx context.Context, selected string) map[
 		names[strings.ToLower(row.Name)] = true
 	}
 	result["distinct_names"] = len(names)
+	policySnapshot := s.protectedRead()
 	views, _, viewErr := s.Rest.GetPageStrictCtx(ctx, "/api/ddi/v1/dns/view", map[string]string{"_limit": "1000", "_is_total_size_needed": "true"})
 	zones, _, zoneErr := s.Rest.GetPageStrictCtx(ctx, "/api/ddi/v1/dns/auth_zone", map[string]string{"_limit": "1000", "_is_total_size_needed": "true"})
 	labels := make([]string, 0, len(names))
@@ -99,11 +100,14 @@ func (s *Service) ProtectedComparison(ctx context.Context, selected string) map[
 				} else if len(found) > 0 {
 					recordStatus = "found"
 				}
-				policyStatus := "unchecked"
+				policy := map[string]any{"status": "unchecked", "detail": "Policy scope could not be verified for this DNS zone."}
+				if platform == "uddi" {
+					policy = comparisonPolicyEvidence(policySnapshot, wb.Name)
+				}
 				rows = append(rows, map[string]any{
 					"row": wb.Row, "name": wb.Name, "category": wb.Category, "risk": wb.Risk, "risk_type": wb.RiskType, "usedBy": wb.UsedBy,
 					"scope":   map[string]any{"id": protectedText(zone["id"]), "platform": platform, "grid": grid, "view": viewName, "view_id": viewID, "zone": zoneName},
-					"records": map[string]any{"status": recordStatus, "items": found}, "policy": map[string]any{"status": policyStatus, "detail": "Policy scope could not be verified for this DNS zone."},
+					"records": map[string]any{"status": recordStatus, "items": found}, "policy": policy,
 					"rpz": map[string]any{"status": "unchecked", "detail": "RPZ scope could not be verified for this DNS zone."}, "next_steps": fmt.Sprintf("Review %s in this view and zone. Confirm the service is not needed before changing DNS.", wb.Name), "mitigation": wb.Mitigation,
 				})
 			}
@@ -112,4 +116,40 @@ func (s *Service) ProtectedComparison(ctx context.Context, selected string) map[
 	result["rows"], result["errors"] = rows, errors
 	result["ok"] = len(errors) == 0 && len(rows) > 0
 	return result
+}
+
+func comparisonPolicyEvidence(snapshot protectedSnapshot, name string) map[string]any {
+	if len(snapshot.errors) > 0 {
+		return map[string]any{"status": "unchecked", "detail": "Could not read all policy and list settings."}
+	}
+	lists := map[string]map[string]any{}
+	for _, value := range snapshot.lists {
+		list := asMap(value)
+		lists[protectedText(list["name"])] = list
+	}
+	items := []any{}
+	for _, value := range snapshot.policies {
+		policy := asMap(value)
+		for _, ruleValue := range asSlice(policy["rules"]) {
+			rule := asMap(ruleValue)
+			if rule["type"] != "custom_list" || (rule["action"] != "action_block" && rule["action"] != "action_block_nolog") {
+				continue
+			}
+			listName := protectedText(rule["data"])
+			list, ok := lists[listName]
+			if !ok {
+				return map[string]any{"status": "unchecked", "detail": "A policy list was not returned."}
+			}
+			if !protectedListReadable(list) {
+				return map[string]any{"status": "unchecked", "detail": "A policy list was incomplete."}
+			}
+			if protectedListed(itemSet(list), protectedName(name)) {
+				items = append(items, map[string]any{"name": protectedText(policy["name"]), "list": listName, "action": protectedText(rule["action"])})
+			}
+		}
+	}
+	if len(items) > 0 {
+		return map[string]any{"status": "found", "detail": "A block rule includes this name. Client scope and live enforcement are not proven.", "items": items}
+	}
+	return map[string]any{"status": "none", "detail": "No matching block rule was found in the readable Universal DDI policies."}
 }

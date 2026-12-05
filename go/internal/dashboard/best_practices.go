@@ -146,7 +146,13 @@ func collectDDNSSettings(value any, source string, items *[]map[string]any) {
 				break
 			}
 		}
-		for key, child := range object {
+		keys := make([]string, 0, len(object))
+		for key := range object {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			child := object[key]
 			if strings.Contains(strings.ToLower(key), "ddns") {
 				raw, err := json.Marshal(child)
 				if err == nil {
