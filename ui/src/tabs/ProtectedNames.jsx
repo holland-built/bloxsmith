@@ -43,6 +43,12 @@ function PrintReport({ report, demo, result }) {
 
 // Account changes remount production results so findings cannot cross accounts.
 export default function ProtectedNames() {
+  return location.hash.endsWith('-demo')
+    ? <ProtectedNamesDemo />
+    : <ProtectedNamesProduction />
+}
+
+function ProtectedNamesProduction() {
   const [account, setAccount] = useState(0)
   useEffect(() => {
     const reset = () => setAccount((n) => n + 1)

@@ -80,7 +80,7 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 	failed = failed || as.Status == "unknown"
 
 	ddns := s.ddnsPostureCheck(ctx)
-	failed = failed || ddns.Status == "unknown"
+	failed = failed || ddns.partial
 	checks := []bpCheck{
 		hostsDownCheck(hosts, hostsOK, hostsWhole),
 		gmResilienceCheck(hosts, hostsOK, hostsWhole),
@@ -125,6 +125,7 @@ func (s *Service) ddnsPostureCheck(ctx context.Context) bpCheck {
 	if len(readErrors) > 0 {
 		c.Reason = "Couldn't read all DHCP DDNS settings from Portal."
 		c.Note = "Could not read: " + strings.Join(readErrors, ", ")
+		c.partial = true
 	} else if len(c.Items) == 0 {
 		c.Reason = "Portal returned no DDNS fields from these DHCP settings, so the effective update behavior is unknown."
 	} else {
