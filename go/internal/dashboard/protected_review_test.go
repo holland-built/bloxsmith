@@ -70,7 +70,7 @@ func TestReview3RecordQuery(t *testing.T) {
 	defer srv.Close()
 	s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("fake", nil))}
 	s.ProtectedReport(t.Context(), nil)
-	if !strings.Contains(query.Get("_filter"), "wpad|isatap") || !strings.Contains(query.Get("_filter"), "[*]") || query.Get("_fields") != "name_in_zone,zone,view,type,source,rdata,dns_rdata,absolute_name_spec" {
+	if !strings.Contains(query.Get("_filter"), "wpad|isatap") || !strings.Contains(query.Get("_filter"), "[*]") || query.Get("_fields") != "id,name_in_zone,zone,view,type,source,rdata,dns_rdata,absolute_name_spec" {
 		t.Fatalf("unbounded query: %v", query)
 	}
 }

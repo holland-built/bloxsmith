@@ -28,6 +28,24 @@ func protectedFixture() *protectedFake {
 		policies: []any{map[string]any{"id": 7, "name": "Office", "is_default": false, "rules": []any{map[string]any{"type": "custom_list", "data": "Allow office", "action": "action_allow", "description": "keep me", "redirect_name": "original"}, map[string]any{"type": "named_feed", "data": "Base", "action": "action_block"}}}},
 	}
 }
+
+func TestProtectedRecordReadRequestsIdentity(t *testing.T) {
+	f := protectedFixture()
+	f.records = []any{map[string]any{"id": "dns/record/wpad", "zone": "dns/auth_zone/1", "name_in_zone": "wpad", "source": []any{"DYNAMIC"}}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/ddi/v1/dns/record" && !strings.Contains(","+r.URL.Query().Get("_fields")+",", ",id,") {
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{map[string]any{"zone": "dns/auth_zone/1", "name_in_zone": "wpad"}}})
+			return
+		}
+		f.handler(w, r)
+	}))
+	defer srv.Close()
+	s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("fake", nil))}
+	report := s.ProtectedReport(t.Context(), nil)
+	if row := protectedRow(t, report, "wpad.corp.example"); row["state"] != "in_use" {
+		t.Fatalf("record identity must be requested: state=%v errors=%v", row["state"], report["errors"])
+	}
+}
 func (f *protectedFake) handler(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	if r.Method != "GET" {

@@ -31,46 +31,35 @@ test('comparison searches every workbook entry and reference field, preserving d
   assert.deepEqual(searchNames('no-such-workbook-name'), [])
 })
 
-test('site review counts match the sample names marked Open or In use', async () => {
-  const { exampleSites, needsReviewCount } = await import('./protectedNamesComparison.js')
-  assert.deepEqual(exampleSites.map(site => needsReviewCount(site.name)), [2, 2, 5])
-})
 
-// Exercise the component's real event handlers in memory, without a browser or
-// server. The hook stand-in only supplies local state; DOM/layout remain E2E checks.
-test('comparison controls change only local state and cannot call the live page actions', async () => {
+// Exercise actual handlers with state/effect hooks; browser checks cover layout.
+async function mountComparison() {
   const data = await import('./protectedNamesComparison.js')
   const source = readFileSync(new URL('../tabs/ProtectedNamesComparison.jsx', import.meta.url), 'utf8')
-  const imports = [...source.matchAll(/^import .+ from '([^']+)'|^import '([^']+)'/gm)].map(match => match[1] || match[2])
-  assert.deepEqual(imports, ['react', '../lib/protectedNamesComparison.js', '../lib/machineText.js', './ProtectedNamesComparison.css'])
-  const helper = readFileSync(new URL('./protectedNamesComparison.js', import.meta.url), 'utf8')
-  assert.doesNotMatch(helper, /\bimport\b/)
-  for (const code of [source, helper]) {
-    assert.doesNotMatch(code, /\b(?:fetch|authFetch|useApi|XMLHttpRequest|WebSocket|sendBeacon|window|document|navigator|globalThis|eval)\b|\/api\//)
-  }
-  const parent = readFileSync(new URL('../tabs/ProtectedNames.jsx', import.meta.url), 'utf8')
-  assert.equal((parent.match(/<ProtectedNamesComparison\b/g) || []).length, 1)
-  assert.match(parent, /<ProtectedNamesComparison \/>/, 'no live action or parent state is passed into the comparison')
-
-  const requests = []
-  const forbiddenRequest = (...args) => { requests.push(args); throw new Error('Comparison attempted network access') }
   let cursor = 0
-  const state = []
+  const slots = [], effects = [], calls = []
   const useState = initial => {
-    const index = cursor++
-    if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial
-    return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next }]
+    const i = cursor++
+    if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial
+    return [slots[i], next => { slots[i] = typeof next === 'function' ? next(slots[i]) : next }]
   }
-  const useRef = initial => ({ current: initial })
+  const useRef = initial => { const i = cursor++; return slots[i] ||= { current: initial } }
+  const useEffect = (fn, deps) => {
+    const i = cursor++
+    if (!slots[i] || deps.some((dep, j) => dep !== slots[i].deps[j])) {
+      slots[i]?.cleanup?.()
+      slots[i] = { deps }
+      effects.push(() => { slots[i].cleanup = fn() })
+    }
+  }
+  const authFetch = (url, options) => new Promise(resolve => { calls.push({ url, options, resolve }) })
   const { code, errors } = transformSync('ProtectedNamesComparison.jsx', source.replace(/^import .*\n/gm, ''), {
     jsx: { runtime: 'classic', pragma: 'element' },
   })
   assert.deepEqual(errors, [])
   const Component = vm.runInNewContext(`${code.replace('export default ', '')}\nProtectedNamesComparison`, {
-    ...data, useState, useRef, MACHINE_TEXT,
+    ...data, useState, useRef, useEffect, authFetch, MACHINE_TEXT, AbortController, React: { Fragment: 'fragment' },
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
-    fetch: forbiddenRequest, XMLHttpRequest: forbiddenRequest, WebSocket: forbiddenRequest,
-    navigator: { sendBeacon: forbiddenRequest },
   })
   let nodes = []
   const walk = node => {
@@ -80,41 +69,93 @@ test('comparison controls change only local state and cannot call the live page 
     nodes.push(node)
     walk(node.props.children)
   }
-  const render = () => { cursor = 0; nodes = []; walk(Component()) }
-  const text = node => Array.isArray(node) ? node.map(text).join('') : typeof node === 'object' && node
+  const text = node => Array.isArray(node) ? node.map(text).join(' ') : typeof node === 'object' && node
     ? text(typeof node.type === 'function' ? node.type(node.props) : node.props.children) : String(node ?? '')
-  const find = predicate => { const node = nodes.find(predicate); assert.ok(node, 'expected comparison control'); return node }
-  const label = value => find(node => node.props['aria-label'] === value)
-  const click = value => { find(node => node.type === 'button' && text(node) === value).props.onClick(); render() }
-  const search = value => { find(node => node.type === 'input').props.onChange({ target: { value } }); render() }
-  const rowCount = () => nodes.filter(node => node.type === 'tbody').at(-1).props.children.flat(Infinity).filter(Boolean).length
+  const render = () => { cursor = 0; nodes = []; walk(Component()); effects.splice(0).forEach(fn => fn()) }
+  const find = predicate => { const node = nodes.find(predicate); assert.ok(node, 'expected production control'); return node }
+  render()
+  return {
+    calls, render,
+    text: () => nodes.map(text).join(' '),
+    find,
+    search(value) { find(n => n.type === 'input' && n.props.type === 'search').props.onChange({ target: { value } }); render() },
+    submit() { find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); render() },
+    async answer(index, body, ok = true) { calls[index].resolve({ ok, status: ok ? 200 : 403, data: body }); await new Promise(resolve => setImmediate(resolve)); render() },
+    unmount() { slots.forEach(slot => slot?.cleanup?.()) },
+  }
+}
 
-  render()
-  assert.match(text(label('Sample site comparison')), /Demo data only.*No live NIOS checks/s)
-  assert.equal(rowCount(), 213)
-  search('  WPAD  ')
-  assert.equal(rowCount(), 1)
-  assert.match(text(label('Selected site example names')), /Example · In use · WEB-22/)
-  click('Chicago')
-  assert.match(text(label('Selected site example names')), /Example · Open.*Example · Protected/s)
-  assert.doesNotMatch(text(label('Selected site example names')), /WEB-22/)
-  label('Selected example site').props.onChange({ target: { value: 'London' } })
-  render()
-  assert.match(text(label('Selected site example names')), /Example · Demo only/)
-  search('does-not-exist')
-  assert.match(text(find(node => node.props.role === 'status')), /0 of 213 entries/)
-  assert.match(text(label('Selected site example names')), /No matching workbook entries/)
-  search('')
-  assert.equal(rowCount(), 213)
-  click('Name grid')
-  assert.equal(rowCount(), 213)
-  assert.equal(nodes.filter(node => node.type === 'th' && text(node) === 'NIOS').length, 3)
-  assert.equal(nodes.filter(node => node.type === 'th' && text(node) === 'UDDI').length, 3)
-  search('wpad')
-  assert.equal(rowCount(), 1)
-  assert.equal(nodes.filter(node => node.type === 'td' && text(node).startsWith('Example ·')).length, 6)
-  click('Site overview')
-  assert.equal(label('Selected example site').props.value, 'London')
-  assert.ok(nodes.filter(node => node.type === 'button').every(node => node.props.type === 'button'), 'comparison buttons cannot submit a surrounding form')
-  assert.deepEqual(requests, [])
+const evidence = (status, detail = '') => ({ status, detail, items: [] })
+const fixture = (name = 'wpad', extra = {}) => ({
+  ok: true, checked_at: '2026-12-05T12:00:00Z', errors: [], workbook_rows: 213, distinct_names: 211,
+  rows: [
+    { row: 2, name, risk: 'Critical', category: 'Proxy', usedBy: 'WinHTTP', scope: { id: 'dns/auth_zone/one', platform: 'nios', grid: 'Real Grid One', view: 'Shared', view_id: 'dns/view/one', zone: 'corp.example', zone_id: 'dns/auth_zone/one' }, records: evidence('found', 'record-one'), policy: evidence('unchecked'), rpz: evidence('unchecked', 'RPZ details unavailable'), next_steps: 'Review in the NIOS Grid.' },
+    { row: 2, name, risk: 'Critical', category: 'Proxy', usedBy: 'WinHTTP', scope: { id: 'dns/auth_zone/two', platform: 'nios', grid: 'Real Grid Two', view: 'Shared', view_id: 'dns/view/two', zone: 'corp.example', zone_id: 'dns/auth_zone/two' }, records: evidence('none'), policy: evidence('unchecked'), rpz: evidence('unchecked'), next_steps: 'Review in the NIOS Grid.' },
+  ], ...extra,
+})
+
+test('production checks all names or one canonical workbook name using GET only, with real scopes', async () => {
+  const page = await mountComparison()
+  assert.equal(page.calls.length, 1)
+  assert.equal(page.calls[0].url, '/api/protected-names/comparison')
+  await page.answer(0, fixture())
+  assert.match(page.text(), /Real Grid One/)
+  assert.match(page.text(), /Real Grid Two/)
+  assert.match(page.text(), /Could not check/)
+  assert.doesNotMatch(page.text(), /Boston|Chicago|London|Example ·|Lookups blocked|Open to anyone/)
+  page.search('  WPAD  ')
+  page.submit()
+  assert.equal(page.calls[1].url, '/api/protected-names/comparison?name=wpad')
+  await page.answer(1, fixture())
+  page.search('metadata.google.internal')
+  page.submit()
+  assert.equal(page.calls[2].url, '/api/protected-names/comparison?name=metadata.google.internal')
+  assert.ok(page.calls.every(call => call.options.method === 'GET'))
+  page.unmount()
+})
+
+test('metadata search helps select an exact name and never sends free text to Portal', async () => {
+  const page = await mountComparison()
+  await page.answer(0, fixture())
+  page.search('WinHTTP')
+  assert.match(page.text(), /wpad/)
+  page.submit()
+  assert.equal(page.calls.length, 1)
+  assert.match(page.text(), /Choose one workbook name/)
+  page.unmount()
+})
+
+test('failed, incomplete, empty and malformed reports never become no findings', async () => {
+  for (const [body, ok] of [[{ error: 'Access denied' }, false], [fixture('wpad', { ok: false, rows: [], errors: ['Records incomplete'] }), true], [fixture('wpad', { rows: [] }), true], [{ ok: true, rows: [{}], errors: [] }, true]]) {
+    const page = await mountComparison()
+    await page.answer(0, body, ok)
+    assert.match(page.text(), /Could not check/)
+    assert.doesNotMatch(page.text(), /No matching record|No matching rule|0 findings|No open findings/)
+    page.unmount()
+  }
+})
+
+test('older name reads and unmounted account responses cannot replace the current report', async () => {
+  const page = await mountComparison()
+  page.search('wpad'); page.submit()
+  page.search('isatap'); page.submit()
+  await page.answer(2, fixture('isatap'))
+  await page.answer(1, fixture('stale-wpad'))
+  assert.doesNotMatch(page.text(), /stale-wpad/)
+  page.unmount()
+  await page.answer(0, fixture('old-account-name'))
+  assert.doesNotMatch(page.text(), /old-account-name/)
+})
+
+test('production search and demo sandbox are separate pages', () => {
+  const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../tabs/ProtectedNames.jsx', import.meta.url), 'utf8')
+  assert.match(app, /id: 'protected-names', label: 'Protected names'/)
+  assert.match(app, /id: 'protected-names-demo', label: 'Demo sandbox'/)
+  assert.match(source, /export function ProtectedNamesDemo\(/)
+  assert.doesNotMatch(source, /role="tablist"|Production check/)
+  assert.match(source, /demo=1/)
+  assert.match(source, /demo: true/)
+  assert.doesNotMatch(source, /Use sample data|setDemo/)
+  assert.match(source, /bx:tenant-changed/)
 })
