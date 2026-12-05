@@ -67,6 +67,8 @@ If the tenant you are using is read-only, the buttons that would write are greye
 | [Changes](#changes) | no | What changed in the last 24 hours |
 | [Automate](#automate) | **yes** | Every job that makes, changes or removes something, in one list |
 | [Compare to template](#compare-to-template) | no | Your template compared with what is really there |
+| [Protected names](#protected-names) | no | Search risky DNS names across Portal scopes and review returned records and rules |
+| [Demo sandbox](#demo-sandbox) | sample only | Try the protected-name workflow with sample data on a separate page |
 | [Demo server](#demo-server) | **yes** | Build a NIOS-X server on Proxmox for a demo, then remove it |
 | [Ask AI](#ask-ai) | one action | Ask questions, look up threats |
 | [Build a chart](#build-a-chart) | no | Make a DNS or security chart by picking from menus |
@@ -143,6 +145,7 @@ The checks:
 - **On-prem hosts offline or in error**, from the host list. Infoblox-managed hosts aren't in that list, so they aren't checked.
 - **Grid Masters with no HA and no candidate.** Losing such a Grid Master leaves the grid unmanaged until it's rebuilt from backup. A grid is only judged when all of its members are visible in the Portal, because otherwise a candidate could exist that the Portal doesn't show. Those grids are counted under the check instead.
 - **DHCP HA groups in Advanced Active/Passive mode.** That mode is deprecated and doesn't support DHCPv6.
+- **DDNS update settings.** Shows DDNS fields Portal returns from global DHCP settings, configuration profiles and subnet profiles. It says **Couldn't tell** when a read fails or when those values do not prove the effective inherited setting.
 - **Risky DNS records**, four checks, from the records Infoblox already flags (the DNS Record Classification in the Portal). A record with two flags is listed under both checks. Each record shows its full name, type, zone, where it points, and the day it was last looked up, or "no lookup on record" when Infoblox has none. A long list shows the first 50 and says how many more.
   - **Points at something that no longer exists** (Infoblox calls these Dangling), high. Someone else can claim the name it points at and take over your subdomain.
   - **Points at something that doesn't answer** (Abandoned), high. The address or name is there but nothing answers.
@@ -500,13 +503,13 @@ If someone changes the policy between your Preview and the button under it, noth
 
 ## Protected names
 
-Find devices holding names such as **wpad** and **isatap**. **Run check** only reads; it changes nothing. Names are grouped by their purpose, with the holder, DNS zone and view, state and suggested action. **Could not check** means data could not be read, never a healthy zero. **Lookups blocked** says **Not tested** on a real network: saving a list and rule does not prove a lookup is blocked.
+Search the workbook's risky DNS names, including **wpad**, against the selected Portal account. Leave the name blank to check all names, or choose a workbook name to check one. Filter results by Universal DDI or an imported NIOS Grid. This page reads DNS data and does not change settings.
 
-1. Select names and choose a **Policy**. Nothing is preselected in the policy menu. Names that must not be blocked cannot be selected. The safest group starts ticked, including an in-use wpad, so review who holds it before applying.
-2. **Preview changes** shows the dedicated **Bloxsmith protected names** list, the complete policy rule order before and after, names left out, and warnings. The block rule goes at the top. It can override Allow rules; internal-domain bypass lists may prevent it working; a list entry may block names beneath it. Blocking lookups does **not** stop a device registering the name again.
-3. **Apply** sends the preview's exact names and policy for the server to check again, then refreshes the report. A changed preview is refused. **Undo** first shows what would be removed, then **Undo these changes** removes only unchanged items Bloxsmith recorded as its own. A list used by another policy stays. A read-only account can check and preview, but Apply and Undo are off.
-4. **Download list** includes every finding, recorded change and open issue as CSV. **Print report** gives a short report with **Found**, **Changed** and **Still open**; extra names remain in the download. Unreadable names and untested lookups stay explicit in both.
-5. **Use sample data** opens the demo steps on this page: plant a fake wpad device, check, preview and apply, read the sample lookup result, then clean up. All of this demo stays in Bloxsmith's memory. It never writes to a real tenant. Cleanup removes only the sample objects it made.
+Each result shows the actual Portal scope, matching records, and any Universal DDI block rule the app can verify. NIOS RPZ and any policy the Portal cannot map to the DNS scope say **Could not verify**. A configured rule does not prove that clients use it or that a live lookup is blocked. Review the owner and whether the service is needed before changing anything. See [Demo sandbox](#demo-sandbox) to try the workflow with sample objects.
+
+## Demo sandbox
+
+This is a separate page from the production search. It uses sample objects only and labels every check as sample data. **Create sample conflict** plants a fake WPAD record, **Run demo check** shows it in the report, and **Reset demo data** removes only the sample objects created by the demo. Preview and Apply demonstrate a Universal DDI policy change inside the sandbox; none of these actions changes a customer account.
 
 ## Made with Bloxsmith
 

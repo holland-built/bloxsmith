@@ -19,10 +19,22 @@ import (
 
 func (d *Deps) registerProtectedRoutes(mux router) {
 	mux.HandleFunc("GET /api/protected-names", d.protectedGet)
+	mux.HandleFunc("GET /api/protected-names/comparison", d.protectedComparison)
 	mux.HandleFunc("POST /api/protected-names/preview", d.body(d.protectedPreview))
 	mux.HandleFunc("POST /api/protected-names/apply", d.body(d.protectedApply))
 	mux.HandleFunc("POST /api/protected-names/undo", d.body(d.protectedUndo))
 	mux.HandleFunc("POST /api/protected-names/demo", d.body(d.protectedDemoAction))
+}
+
+func (d *Deps) protectedComparison(w http.ResponseWriter, r *http.Request) {
+	defer d.recover500(w, r, "/api/protected-names/comparison")
+	account, unknown := d.requestIdentity(r)
+	if unknown != "" || account == "" {
+		d.json(w, r, 200, map[string]any{"ok": false, "rows": []any{}, "errors": []string{"Could not identify the selected Portal account"}})
+		return
+	}
+	name := r.URL.Query().Get("name")
+	d.json(w, r, 200, d.dash(r).ProtectedComparison(r.Context(), name))
 }
 func protectedDemoFlag(b map[string]any) bool {
 	return b["demo"] == true || b["demo"] == float64(1) || b["demo"] == "1"

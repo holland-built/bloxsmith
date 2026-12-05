@@ -1,108 +1,100 @@
-import { useRef, useState } from 'react'
-import { workbookNames, searchNames, exampleSites, exampleStates, needsReviewCount } from '../lib/protectedNamesComparison.js'
+import { useEffect, useRef, useState } from 'react'
+import { authFetch } from '../lib/authFetch.js'
+import { workbookNames, searchNames } from '../lib/protectedNamesComparison.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import './ProtectedNamesComparison.css'
 
-function ExampleState({ value }) {
-  const tone = value.startsWith('In use') ? 'in_use' : value === 'Open' ? 'open' : value === 'Protected' ? 'owned' : 'unchecked'
-  return <span className={`pn-compare-state pn-${tone}`}>Example · {value}</span>
-}
-
-function WorkbookName({ row }) {
-  return <th scope="row"><strong>{row.name}</strong><p>{row.category} · Workbook row {row.row}</p></th>
-}
-
-// Self-contained sample view: no account, report, or write handlers are accepted.
-export default function ProtectedNamesComparison() {
-  const [view, setView] = useState('overview')
-  const [site, setSite] = useState('Boston')
-  const detailsRef = useRef(null)
-  const [siteQuery, setSiteQuery] = useState('')
-  const [gridQuery, setGridQuery] = useState('')
-  const overview = view === 'overview'
-  const query = overview ? siteQuery : gridQuery
-  const rows = searchNames(query)
-  const search = <div className="pn-compare-search">
-    <label>{overview ? 'Find a protected name' : 'Find a name'}
-      <input {...MACHINE_TEXT} type="search" value={query} onChange={event => (overview ? setSiteQuery : setGridQuery)(event.target.value)} />
-    </label>
-    <span role="status">{rows.length} of {workbookNames.length} entries</span>
+function Evidence({ value, kind }) {
+  const status = ['found', 'none'].includes(value?.status) ? value.status : 'unchecked'
+  const text = status === 'unchecked' ? 'Could not check' : kind === 'records'
+    ? status === 'found' ? 'Record found' : 'No matching record'
+    : status === 'found' ? 'Rule found' : 'No matching rule'
+  return <div className="pn-evidence">
+    <span className={`pn-state pn-${status === 'found' ? kind === 'records' ? 'in_use' : 'owned' : status === 'none' ? 'open' : 'unchecked'}`}>{text}</span>
+    {value?.detail && <p>{value.detail}</p>}
+    {value?.items?.length > 0 && <ul>{value.items.map((item, i) => <li key={item.id || i}>{[item.name, item.type, item.data, item.list, item.match, item.action].filter(Boolean).join(' · ')}</li>)}</ul>}
   </div>
+}
 
-  return <details open className="pn-box pn-compare">
-    <summary>Site comparison · Sample data</summary>
-    <section aria-label="Sample site comparison">
-      <p className="pn-compare-notice">Demo data only; no Infoblox settings are changed. No live NIOS checks. All site and system results below are examples.</p>
-      <div className="pn-row pn-compare-views" role="group" aria-label="Comparison view">
-        <button type="button" aria-pressed={overview} onClick={() => setView('overview')}>Site overview</button>
-        <button type="button" aria-pressed={!overview} onClick={() => setView('grid')}>Name grid</button>
-      </div>
-      {overview ? <div className="pn-compare-layout">
-        <section className="pn-box" aria-label="Sites and systems">
-          <h2>Sites and systems</h2>
-          <p>Choose a site to inspect its example results for each name.</p>
-          <div className="pn-compare-scroll">
-            <table className="pn-compare-table" aria-label="Example sites">
-              <thead><tr><th scope="col">Site</th><th scope="col">NIOS Grid</th><th scope="col">Universal DDI</th><th scope="col">Needs review</th></tr></thead>
-              <tbody>{exampleSites.map(example => <tr key={example.name} className={site === example.name ? 'pn-compare-selected' : ''}>
-                <th scope="row"><button type="button" aria-pressed={site === example.name} onClick={() => {
-                  setSite(example.name)
-                  detailsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-                }}>{example.name}</button></th>
-                <td data-label="NIOS Grid">Example · {example.nios}</td>
-                <td data-label="Universal DDI">Example · {example.uddi}</td>
-                <td data-label="Needs review">{needsReviewCount(example.name)} names</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-          <p>“Protected” illustrates a confirmed block or protected record. It does not report a check of your network.</p>
-        </section>
-        <section ref={detailsRef} className="pn-box" aria-label="Selected site details">
-          <div className="pn-row pn-spread">
-            <h2>{site} · Protected names</h2>
-            <label className="pn-policy">Selected example site
-              <select value={site} onChange={event => setSite(event.target.value)} aria-label="Selected example site">
-                {exampleSites.map(example => <option key={example.name} value={example.name}>{example.name}</option>)}
-              </select>
-            </label>
-          </div>
-          <p>Compare the same workbook entries in NIOS and Universal DDI.</p>
-          {search}
-          <div className="pn-compare-scroll">
-            <table className="pn-compare-table" aria-label="Selected site example names">
-              <thead><tr><th scope="col">Name</th><th scope="col">Risk</th><th scope="col">NIOS</th><th scope="col">Universal DDI</th></tr></thead>
-              <tbody>{rows.length ? rows.map(row => {
-                const [nios, uddi] = exampleStates(row.name, site)
-                return <tr key={row.row}>
-                  <WorkbookName row={row} />
-                  <td data-label="Risk">{row.risk}</td>
-                  <td data-label="NIOS"><ExampleState value={nios} /></td>
-                  <td data-label="Universal DDI"><ExampleState value={uddi} /></td>
-                </tr>
-              }) : <tr><td colSpan={4}>No matching workbook entries. Try another search.</td></tr>}</tbody>
-            </table>
-          </div>
-          <p className="pn-compare-notice">Blocking lookups does not stop a device registering the name again.</p>
-        </section>
-      </div> : <section className="pn-box" aria-label="Names across every site">
-        <h2>Names across every site</h2>
-        <p>Each site has separate NIOS and Universal DDI examples.</p>
-        {search}
-        <div className="pn-compare-scroll">
-          <table className="pn-compare-table pn-compare-matrix" aria-label="Example names across every site">
-            <thead>
-              <tr><th scope="col" rowSpan={2}>Name</th><th scope="col" rowSpan={2}>Risk</th>{exampleSites.map(example => <th key={example.name} scope="colgroup" colSpan={2}>{example.name}</th>)}</tr>
-              <tr>{exampleSites.flatMap(example => ['NIOS', 'UDDI'].map(product => <th key={`${example.name}-${product}`} scope="col">{product}</th>))}</tr>
-            </thead>
-            <tbody>{rows.length ? rows.map(row => <tr key={row.row}>
-              <WorkbookName row={row} />
-              <td data-label="Risk">{row.risk}</td>
-              {exampleSites.flatMap(example => exampleStates(row.name, example.name).map((value, index) => <td key={`${example.name}-${index}`} data-label={`${example.name} · ${index ? 'UDDI' : 'NIOS'}`}><ExampleState value={value} /></td>))}
-            </tr>) : <tr><td colSpan={8}>No matching workbook entries. Try another search.</td></tr>}</tbody>
-          </table>
-        </div>
-      </section>}
-      <p>Workbook list: {workbookNames.length} entries across 211 distinct names. Search includes category, severity, risk type, use, and mitigation class.</p>
+// Only GET requests live here. Remounting on account/tab changes discards both
+// findings and in-flight responses; generation also rejects older name checks.
+export default function ProtectedNamesComparison() {
+  const [query, setQuery] = useState('')
+  const [system, setSystem] = useState('all')
+  const [report, setReport] = useState(null)
+  const [error, setError] = useState('')
+  const [checking, setChecking] = useState(true)
+  const [checkedName, setCheckedName] = useState('')
+  const request = useRef({ generation: 0, controller: null })
+  const matches = searchNames(query)
+  const exact = workbookNames.find(row => row.name.toLowerCase() === query.trim().toLowerCase())
+  const suggestions = [...new Map(matches.map(row => [row.name, row])).values()]
+
+  async function check(name = '') {
+    request.current.controller?.abort()
+    const controller = new AbortController()
+    const generation = ++request.current.generation
+    request.current.controller = controller
+    setReport(null)
+    setError('')
+    setChecking(true)
+    setCheckedName(name)
+    const response = await authFetch(`/api/protected-names/comparison${name ? `?name=${encodeURIComponent(name)}` : ''}`, { method: 'GET', signal: controller.signal })
+    if (generation !== request.current.generation || controller.signal.aborted) return
+    const data = response.data
+    const valid = typeof data?.ok === 'boolean' && Array.isArray(data.rows) && Array.isArray(data.errors)
+      && data.rows.every(row => row?.name && row.scope?.id && Number.isInteger(row.row))
+    if (!response.ok || !valid) setError(data?.error || 'The Portal did not return a complete report. Run the check again.')
+    else setReport(data)
+    setChecking(false)
+  }
+
+  useEffect(() => {
+    const currentRequest = request.current
+    check()
+    return () => { currentRequest.generation++; currentRequest.controller?.abort() }
+  }, [])
+
+  function submit(event) {
+    event.preventDefault()
+    if (query.trim() && !exact) {
+      setError('Choose one workbook name from the matching names, or clear the search to check all names.')
+      return
+    }
+    check(exact?.name || '')
+  }
+
+  const allRows = report?.rows || []
+  const grids = [...new Set(allRows.filter(row => row.scope.platform === 'nios').map(row => row.scope.grid).filter(Boolean))]
+  const rows = allRows.filter(row => system === 'all' || (system === 'uddi' ? row.scope.platform === 'uddi' : row.scope.grid === system.slice(5)))
+  const incomplete = report && (!report.ok || report.errors.length > 0 || !allRows.length)
+  return <>
+    <div className="pn-note">Live account data · Read-only check. No DNS settings change when you search or run the check.</div>
+    <section className="pn-box pn-compare" aria-label="Production DNS comparison" aria-busy={checking}>
+      <div className="pn-row pn-spread"><div><h2>Search DNS systems</h2><p>Search one name, such as <strong>wpad</strong>, or leave blank to check every name in the workbook.</p></div><span className="pn-small">Sources: Universal DDI and imported NIOS Grids</span></div>
+      <form id="pn-production-check" className="pn-compare-tools" onSubmit={submit}>
+        <label>Name or service<input {...MACHINE_TEXT} type="search" value={query} list="pn-workbook-names" placeholder="Search names, e.g. wpad" onChange={event => setQuery(event.target.value)} /></label>
+        <datalist id="pn-workbook-names">{suggestions.map(row => <option key={row.name} value={row.name}>{row.usedBy}</option>)}</datalist>
+        <label>DNS systems<select value={system} onChange={event => setSystem(event.target.value)}><option value="all">All DNS systems</option><option value="uddi">Universal DDI</option>{grids.map(grid => <option key={grid} value={`nios:${grid}`}>NIOS Grid: {grid}</option>)}</select></label>
+        <button type="submit" className="pn-primary">{checking ? 'Check selected names again' : 'Check selected names'}</button>
+      </form>
+      {query.trim() && !exact && <div className="pn-suggestions"><p>{suggestions.length ? 'Choose one workbook name:' : 'No matching workbook names. Clear the search to check all names.'}</p><ul>{suggestions.map(row => <li key={row.name}><button type="button" onClick={() => { setQuery(row.name); setError('') }}>{row.name}</button><span>{row.usedBy}</span></li>)}</ul></div>}
+      {error && <p role="alert">Could not check. {error}</p>}
+      {checking && <p role="status">Checking {checkedName || 'all 213 workbook rows'} against the selected account…</p>}
+      {incomplete && <div role="alert" className="pn-notice"><strong>Could not check everything.</strong>{!allRows.length && <p>No usable DNS scopes were returned. This is not a clean result.</p>}<ul>{report.errors.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
+      {report && <p className="pn-small" role="status">{checkedName ? `Results for ${checkedName}` : `${report.workbook_rows} workbook rows · ${report.distinct_names} distinct names`} · {rows.length} scope results{report.checked_at ? ` · Checked ${new Date(report.checked_at).toLocaleString()}` : ''}</p>}
+      {allRows.length > 0 && <div className="pn-compare-tablewrap"><table aria-label="Protected names by Portal scope"><thead><tr><th scope="col">Name and risk</th><th scope="col">Portal scope</th><th scope="col">DNS records found</th><th scope="col">Protection found</th><th scope="col">What to do next</th></tr></thead><tbody>
+        {rows.map(row => <tr key={`${row.row}-${row.scope.id}`}>
+          <th scope="row"><strong>{row.name}</strong> <span className={`pn-state pn-${row.risk === 'Critical' ? 'in_use' : 'open'}`}>{row.risk}</span><p>{row.usedBy || row.category}</p><p className="pn-small">{row.category} · Workbook row {row.row}</p></th>
+          <td data-label="Portal scope"><div className="pn-scope"><strong>{row.scope.platform === 'nios' ? `NIOS Grid: ${row.scope.grid || 'Name unavailable'}` : row.scope.platform === 'uddi' ? 'Universal DDI' : 'Could not identify platform'}</strong><p>View: {row.scope.view || row.scope.view_id || 'Not returned'}</p><p>Zone: {row.scope.zone || row.scope.zone_id || 'Not returned'}</p></div></td>
+          <td data-label="DNS records found"><Evidence value={row.records} kind="records" /></td>
+          <td data-label="Protection found"><div><h3>Policy configuration</h3><Evidence value={row.policy} kind="policy" /><h3>RPZ configuration</h3><Evidence value={row.rpz} kind="rpz" /></div></td>
+          <td data-label="What to do next"><span>{row.next_steps || 'Check again when the Portal returns a complete answer.'}</span></td>
+        </tr>)}
+        {!rows.length && <tr><td colSpan={5}>No returned scopes match this DNS systems filter.</td></tr>}
+      </tbody></table></div>}
+      <p className="pn-small">Grid names, views and zones come from Portal data. “Rule found” describes configuration; it does not prove live traffic was blocked. A DNS policy does not stop name registration.</p>
     </section>
-  </details>
+    <section className="pn-next-steps" aria-label="Platform next steps"><article><h3>NIOS: review in the Grid</h3><ol><li>Confirm the record owner and whether the service is needed in this exact view and zone.</li><li>Review RPZ configuration and applicability in that NIOS Grid; Portal evidence here cannot confirm it.</li><li>Restrict dynamic updates and registration permissions separately.</li></ol></article><article><h3>Universal DDI: review the policy</h3><ol><li>Confirm the record owner before changing a legitimate service.</li><li>Review the named list, rule order and client scope in the selected account.</li><li>Test a lookup separately; configuration alone does not prove enforcement.</li></ol></article></section>
+  </>
 }

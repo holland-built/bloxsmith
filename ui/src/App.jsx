@@ -81,6 +81,7 @@ const TABS = [
   { id: 'drift', label: 'Compare to template', el: Drift },
   { id: 'lists', label: 'Site lists', el: SiteLists },
   { id: 'protected-names', label: 'Protected names', el: ProtectedNames },
+  { id: 'protected-demo', label: 'Demo sandbox', el: ProtectedNames },
   { id: 'made', label: 'Made with Bloxsmith', el: Made },
   { id: 'demo', label: 'Demo server', el: DemoServer },
   { id: 'ai', label: 'Ask AI', el: Ai },
@@ -124,7 +125,7 @@ const GROUPS = [
   { id: 'status', label: 'Status', tabIds: ['overview', 'daily', 'best-practices', 'value', 'visibility'] },
   { id: 'inventory', label: 'Inventory', tabIds: ['network', 'dns', 'assets', 'infra'] },
   { id: 'risk', label: 'Risk', tabIds: ['security', 'incidents', 'audit', 'changes'] },
-  { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'protected-names', 'made', 'demo'] },
+  { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo'] },
   { id: 'ask', label: 'Ask', tabIds: ['ai', 'chart'] },
 ]
 
