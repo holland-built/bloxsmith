@@ -72,6 +72,33 @@ test('the sheet says which version is running and when it last looked', async ({
   await expect(sheet).toContainText('Last checked 3 minutes ago');
 });
 
+test('Overview only says latest when installed and published versions match', async ({ page }) => {
+  await stubCheck(page, () => upToDate({ current: 'v3.56.0', latest: 'v3.55.0' }));
+  await page.goto('/#overview');
+  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.56.0 (latest release 3.55.0)');
+});
+
+test('Overview shows the installed version when the first update check cannot connect', async ({ page }) => {
+  await page.route('**/api/update/check*', (route) => route.abort());
+  await page.route('**/api/vault/status', (route) =>
+    fulfillJson(route, { ready: true, vaultMode: false, version: 'v3.210.0', tenants: [] }),
+  );
+  await page.goto('/#overview');
+  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.210.0 (latest unchecked)');
+});
+
+test('Overview withdraws latest after the next update check fails', async ({ page }) => {
+  await page.route('**/api/update/check*', (route) => {
+    if (new URL(route.request().url()).searchParams.has('force')) return route.abort();
+    return fulfillJson(route, upToDate());
+  });
+  const sheet = await openSettings(page);
+  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.55.0 (latest)');
+  await sheet.getByRole('button', CHECK).click();
+  await expect(sheet.getByRole('status')).toContainText('could not be reached');
+  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.55.0 (latest unchecked)');
+});
+
 test('the button is a real button, reachable by keyboard, and answers', async ({ page }) => {
   await stubCheck(page, () => upToDate());
   const sheet = await openSettings(page);

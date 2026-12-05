@@ -27,7 +27,13 @@ export const fetchT = (url, opts, ms) => {
 // info: the last /api/update/check answer, or null before the first one.
 // phase: idle | applying | restarting | waiting | error. "waiting" means work
 // was running, so nothing was installed; `error` holds the sentence to show.
-let state = { info: null, phase: 'idle', error: '' }
+let state = {
+  info: null,
+  phase: 'idle',
+  error: '',
+  checkError: false,
+  checkPending: false,
+}
 const listeners = new Set()
 
 function set(patch) {
@@ -38,6 +44,11 @@ function set(patch) {
 function subscribe(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => set({ checkError: true }))
+  window.addEventListener('online', () => checkForUpdate().catch(() => {}))
 }
 
 export function useUpdate() {
@@ -63,15 +74,23 @@ export async function checkForUpdate(force) {
   // press happens, not when the answer lands: an install that fails in between
   // is a new failure and has to stay.
   if (force && (state.phase === 'error' || state.phase === 'waiting')) set({ phase: 'idle', error: '' })
-  const r = await fetchT(force ? '/api/update/check?force=1' : '/api/update/check', null, 15000)
-  const info = await r.json()
-  // Answers can land out of order: an ordinary check still in flight when the
-  // forced one is pressed would otherwise overwrite the fresher result.
-  if (mine > stored) {
-    stored = mine
-    set({ info })
+  set({ checkPending: true })
+  try {
+    const r = await fetchT(force ? '/api/update/check?force=1' : '/api/update/check', null, 15000)
+    const info = await r.json()
+    // Answers can land out of order: an ordinary check still in flight when the
+    // forced one is pressed would otherwise overwrite the fresher result.
+    if (mine > stored) {
+      stored = mine
+      set({ info, ...(mine === asked ? { checkError: false, checkPending: false } : {}) })
+    }
+    return info
+  } catch (error) {
+    // A failed newest check invalidates any old latest claim. An older check
+    // that fails after a newer one started must not invalidate its answer.
+    if (mine === asked) set({ checkError: true, checkPending: false })
+    throw error
   }
-  return info
 }
 
 let applying = false

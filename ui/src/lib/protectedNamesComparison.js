@@ -241,3 +241,8 @@ export function exampleStates(name, site) {
   const index = exampleSites.findIndex(example => example.name === site)
   return sampleStates[name.toLowerCase()]?.[index] || ['Not checked', 'Not checked']
 }
+
+export function needsReviewCount(site) {
+  return workbookNames.filter(({ name }) => exampleStates(name, site)
+    .some(value => value === 'Open' || value.startsWith('In use'))).length
+}

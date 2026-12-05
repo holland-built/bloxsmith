@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { workbookNames, searchNames, exampleSites, exampleStates } from '../lib/protectedNamesComparison.js'
+import { useRef, useState } from 'react'
+import { workbookNames, searchNames, exampleSites, exampleStates, needsReviewCount } from '../lib/protectedNamesComparison.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import './ProtectedNamesComparison.css'
 
@@ -16,6 +16,7 @@ function WorkbookName({ row }) {
 export default function ProtectedNamesComparison() {
   const [view, setView] = useState('overview')
   const [site, setSite] = useState('Boston')
+  const detailsRef = useRef(null)
   const [siteQuery, setSiteQuery] = useState('')
   const [gridQuery, setGridQuery] = useState('')
   const overview = view === 'overview'
@@ -28,7 +29,7 @@ export default function ProtectedNamesComparison() {
     <span role="status">{rows.length} of {workbookNames.length} entries</span>
   </div>
 
-  return <details className="pn-box pn-compare">
+  return <details open className="pn-box pn-compare">
     <summary>Site comparison · Sample data</summary>
     <section aria-label="Sample site comparison">
       <p className="pn-compare-notice">Demo data only; no Infoblox settings are changed. No live NIOS checks. All site and system results below are examples.</p>
@@ -42,17 +43,21 @@ export default function ProtectedNamesComparison() {
           <p>Choose a site to inspect its example results for each name.</p>
           <div className="pn-compare-scroll">
             <table className="pn-compare-table" aria-label="Example sites">
-              <thead><tr><th scope="col">Site</th><th scope="col">NIOS Grid</th><th scope="col">Universal DDI</th></tr></thead>
+              <thead><tr><th scope="col">Site</th><th scope="col">NIOS Grid</th><th scope="col">Universal DDI</th><th scope="col">Needs review</th></tr></thead>
               <tbody>{exampleSites.map(example => <tr key={example.name} className={site === example.name ? 'pn-compare-selected' : ''}>
-                <th scope="row"><button type="button" aria-pressed={site === example.name} onClick={() => setSite(example.name)}>{example.name}</button></th>
+                <th scope="row"><button type="button" aria-pressed={site === example.name} onClick={() => {
+                  setSite(example.name)
+                  detailsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                }}>{example.name}</button></th>
                 <td data-label="NIOS Grid">Example · {example.nios}</td>
                 <td data-label="Universal DDI">Example · {example.uddi}</td>
+                <td data-label="Needs review">{needsReviewCount(example.name)} names</td>
               </tr>)}</tbody>
             </table>
           </div>
           <p>“Protected” illustrates a confirmed block or protected record. It does not report a check of your network.</p>
         </section>
-        <section className="pn-box" aria-label="Selected site details">
+        <section ref={detailsRef} className="pn-box" aria-label="Selected site details">
           <div className="pn-row pn-spread">
             <h2>{site} · Protected names</h2>
             <label className="pn-policy">Selected example site

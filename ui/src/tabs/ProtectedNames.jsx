@@ -188,6 +188,8 @@ function ProtectedNamesPage({ demo, setDemo }) {
       <p>{report?.checked_at ? `Last checked ${new Date(report.checked_at).toLocaleString()}. ` : ''}Checking does not change Infoblox.{demo ? ' Showing sample data.' : ''}</p>
       {!demo && <ReadOnlyNote ro={ro} what="Preview works. Apply and Undo are off." />}
       {(api.error || (!api.loading && !report)) && <p role="alert">Could not check. {isNoPermission(api.error) ? noPermissionText(api.error) : `${api.error?.message || 'No report was returned.'} Run check to try again.`}</p>}
+      <ProtectedNamesComparison />
+
       {report?.errors?.length > 0 && <div className="pn-notice" role="status"><strong>Could not check everything.</strong><ul>{report.errors.map((error, i) => <li key={i}>{error}</li>)}</ul></div>}
 
       <section className="pn-box pn-demo" aria-label="Demo mode">
@@ -201,8 +203,6 @@ function ProtectedNamesPage({ demo, setDemo }) {
           <tr><td>5. Clean up</td><td>Remove only the sample objects this demo made.</td><td><button type="button" disabled={off} onClick={() => runDemo('reset')}>Clean up</button></td></tr>
         </tbody></table>}
       </section>
-
-      <ProtectedNamesComparison />
 
       <div className="pn-tiles">{TILES.map(([key, title]) => <section key={key} className="pn-box" data-tile={key} aria-label={title}>
         <h2>{title}</h2><div className="pn-number">{checking ? 'Checking…' : tileText(key, report, demo)}</div>

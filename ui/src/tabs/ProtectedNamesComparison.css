@@ -24,7 +24,7 @@
   .pn-compare-layout { grid-template-columns: minmax(0, 1fr) }
 }
 @media (max-width: 700px) {
-  .pn-compare-scroll { max-height: none; overflow: visible; border: 0 }
+  .pn-compare-scroll { max-height: min(430px, 60vh); overflow: auto; border: 1px solid var(--color-border) }
   /* Keep native table semantics and headers available to assistive technology. */
   .pn-compare-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   .pn-compare-table tbody, .pn-compare-table tbody tr { display: block }

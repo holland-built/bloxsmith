@@ -10,7 +10,7 @@ import { installBaselineWorld } from './page-fixtures';
 const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
 
 for (const [width, height] of [[1440, 900], [390, 844]]) {
-  test(`the header is one slim row and the list carries the verdict at ${width}px`, async ({ page }) => {
+  test(`the header is one slim row and the list carries the verdict at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await installBaselineWorld(page);
     await page.goto('/#overview');
@@ -22,6 +22,24 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     const h1 = await rail.getByRole('heading', { level: 1, name: 'Overview' }).boundingBox();
     const date = await rail.locator('.br-date').boundingBox();
     const upd = await rail.locator('.br-updated').boundingBox();
+    const version = rail.locator('[data-app-version]');
+    await expect(version).toHaveText('Version 0.0.0-baseline (latest)');
+    await expect(version).toHaveCSS('font-weight', '600');
+    let releaseCheck!: () => void;
+    const heldCheck = new Promise<void>(resolve => { releaseCheck = resolve; });
+    await page.route('**/api/update/check*', async route => {
+      await heldCheck;
+      await route.fallback();
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(version).toHaveText('Version 0.0.0-baseline (latest unchecked)');
+    await page.evaluate(() => { location.hash = '#automate'; });
+    await expect(page.locator('[data-app-version]')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.evaluate(() => { location.hash = '#overview'; });
+    await expect(page.locator('[data-app-version]')).toHaveText('Version 0.0.0-baseline (latest unchecked)');
+    releaseCheck();
+    await expect(page.locator('[data-app-version]')).toHaveText('Version 0.0.0-baseline (latest)');
     const railBox = await rail.boundingBox();
     if (width > 600) {
       for (const b of [date!, upd!]) expect(Math.abs(b.y + b.height / 2 - (h1!.y + h1!.height / 2))).toBeLessThanOrEqual(8);
@@ -47,5 +65,6 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath(`overview-version-${width}.png`) });
   });
 }
