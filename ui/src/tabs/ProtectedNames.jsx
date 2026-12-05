@@ -6,6 +6,7 @@ import { useReadOnly } from '../lib/writeTarget.js'
 import { getPurpose } from '../lib/purpose.js'
 import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, selectedNames, undoResult } from '../lib/protectedNames.js'
 import { ReadOnlyNote } from '../components/kit.jsx'
+import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
 import './ProtectedNames.css'
 
 const TILES = [['in_use', 'In use by a device'], ['open', 'Open to anyone'], ['blocked', 'Lookups blocked'], ['unchecked', 'Could not check']]
@@ -200,6 +201,8 @@ function ProtectedNamesPage({ demo, setDemo }) {
           <tr><td>5. Clean up</td><td>Remove only the sample objects this demo made.</td><td><button type="button" disabled={off} onClick={() => runDemo('reset')}>Clean up</button></td></tr>
         </tbody></table>}
       </section>
+
+      <ProtectedNamesComparison />
 
       <div className="pn-tiles">{TILES.map(([key, title]) => <section key={key} className="pn-box" data-tile={key} aria-label={title}>
         <h2>{title}</h2><div className="pn-number">{checking ? 'Checking…' : tileText(key, report, demo)}</div>

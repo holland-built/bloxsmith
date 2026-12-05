@@ -214,3 +214,91 @@ for (const width of [1280, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`protected-names-${width}.png`), fullPage: true });
   });
 }
+
+async function openComparison(page: Page) {
+  await page.locator('summary').filter({ hasText: 'Site comparison · Sample data' }).click();
+  const comparison = page.getByRole('region', { name: 'Sample site comparison', exact: true });
+  await expect(comparison).toBeVisible();
+  return comparison;
+}
+
+test('comparison: all workbook rows are searchable, sites change example details, and no write is sent', async ({ page }) => {
+  const calls = await world(page);
+  await preview(page);
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (!['GET', 'HEAD'].includes(request.method())) writes.push(`${request.method()} ${request.url()}`);
+  });
+  const before = calls.length;
+  const comparison = await openComparison(page);
+  await expect(comparison).toContainText('Demo data only');
+  await expect(comparison).toContainText('No live NIOS checks');
+  const sites = comparison.getByRole('table', { name: 'Example sites', exact: true });
+  for (const site of ['Boston', 'Chicago', 'London']) {
+    const row = sites.getByRole('row').filter({ hasText: site });
+    await expect(row).toContainText('Example · NIOS Grid');
+    await expect(row).toContainText('Example · Universal DDI');
+  }
+  const details = comparison.getByRole('table', { name: 'Selected site example names' });
+  await expect(details.locator('tbody tr')).toHaveCount(213);
+  const search = comparison.getByRole('searchbox', { name: 'Find a protected name', exact: true });
+  await search.fill('  WPAD  ');
+  await expect(details.locator('tbody tr')).toHaveCount(1);
+  await expect(details).toContainText('Example · In use · WEB-22');
+  await sites.getByRole('button', { name: 'Chicago', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(comparison.getByRole('heading', { name: 'Chicago · Protected names' })).toBeVisible();
+  await expect(details).toContainText('Example · Open');
+  await expect(details).toContainText('Example · Protected');
+  await expect(details).not.toContainText('WEB-22');
+  await comparison.getByRole('combobox', { name: 'Selected example site' }).selectOption('London');
+  await expect(details).toContainText('Example · Demo only');
+  await search.fill('in-addr.arpa / ip6.arpa delegations');
+  await expect(details.locator('tbody tr')).toHaveCount(1);
+  await search.fill('does-not-exist');
+  await expect(comparison.getByRole('status')).toContainText('0 of 213 entries');
+  await expect(details).toContainText('No matching workbook entries');
+  await search.fill('');
+  await expect(details.locator('tbody tr')).toHaveCount(213);
+  await comparison.getByRole('button', { name: 'Name grid', exact: true }).click();
+  const grid = comparison.getByRole('table', { name: 'Example names across every site' });
+  await expect(grid.locator('tbody tr')).toHaveCount(213);
+  await expect(grid.getByRole('columnheader', { name: 'NIOS', exact: true })).toHaveCount(3);
+  await expect(grid.getByRole('columnheader', { name: 'UDDI', exact: true })).toHaveCount(3);
+  await comparison.getByRole('searchbox', { name: 'Find a name', exact: true }).fill('wpad');
+  await expect(grid.locator('tbody tr')).toHaveCount(1);
+  await expect(grid.locator('tbody td').filter({ hasText: 'Example ·' })).toHaveCount(6);
+  await comparison.getByRole('button', { name: 'Site overview', exact: true }).click();
+  await expect(comparison.getByRole('combobox', { name: 'Selected example site' })).toHaveValue('London');
+  await expect(page.getByRole('region', { name: 'Preview changes', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  expect(calls.slice(before)).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+for (const width of [1440, 900, 700, 390, 320]) {
+  test(`comparison: mockup layout fits ${width}px with both products reachable`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await world(page);
+    const comparison = await openComparison(page);
+    const sites = await comparison.getByRole('region', { name: 'Sites and systems' }).boundingBox();
+    const details = await comparison.getByRole('region', { name: 'Selected site details' }).boundingBox();
+    if (width > 900) expect(details!.x).toBeGreaterThanOrEqual(sites!.x + sites!.width);
+    else expect(details!.y).toBeGreaterThanOrEqual(sites!.y + sites!.height);
+    for (const view of ['Site overview', 'Name grid']) {
+      await comparison.getByRole('button', { name: view, exact: true }).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await comparison.evaluate(element => [...element.querySelectorAll('.pn-compare-scroll')]
+        .filter(el => (el as HTMLElement).offsetWidth > 0)
+        .every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+      // Filtering keeps the screenshot readable without changing the layout rules.
+      await comparison.getByRole('searchbox').fill('wpad');
+      if (width <= 700) {
+        await expect(comparison.getByText('Auto-discovery & proxy · Workbook row 2')).toBeVisible();
+        await expect(comparison.getByText('Example · In use · WEB-22')).toBeVisible();
+      }
+      await comparison.scrollIntoViewIfNeeded();
+      await comparison.screenshot({ path: testInfo.outputPath(`comparison-${view.replace(' ', '-')}-${width}.png`) });
+    }
+  });
+}
