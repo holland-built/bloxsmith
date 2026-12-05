@@ -50,8 +50,9 @@ export default function ProtectedNamesComparison() {
   }
 
   useEffect(() => {
+    const currentRequest = request.current
     check()
-    return () => { request.current.generation++; request.current.controller?.abort() }
+    return () => { currentRequest.generation++; currentRequest.controller?.abort() }
   }, [])
 
   function submit(event) {
