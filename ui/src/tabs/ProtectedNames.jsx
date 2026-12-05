@@ -2,10 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { writeFailureText } from '../lib/writeFailure.js'
-import { useReadOnly } from '../lib/writeTarget.js'
-import { getPurpose } from '../lib/purpose.js'
 import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, selectedNames, undoResult } from '../lib/protectedNames.js'
-import { ReadOnlyNote } from '../components/kit.jsx'
 import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
 import './ProtectedNames.css'
 
@@ -44,22 +41,36 @@ function PrintReport({ report, demo, result }) {
   </article>
 }
 
-// A changed account or sample/live mode starts a fresh form. Its policy,
-// selected names and preview must never carry into the next account.
+// Account changes remount production results so findings cannot cross accounts.
 export default function ProtectedNames() {
-  const [demo, setDemo] = useState(() => getPurpose() === 'demo')
   const [account, setAccount] = useState(0)
   useEffect(() => {
     const reset = () => setAccount((n) => n + 1)
     window.addEventListener('bx:tenant-changed', reset)
     return () => window.removeEventListener('bx:tenant-changed', reset)
   }, [])
-  return <ProtectedNamesPage key={`${account}-${demo}`} demo={demo} setDemo={setDemo} />
+  return <div className="pn-page"><div className="pn-screen">
+    <header className="pn-head pn-row"><div><h1>Protected names</h1><p>Search risky DNS names across the selected Infoblox Portal account and see what to check next.</p></div><button type="submit" form="pn-production-check">Run Portal check</button></header>
+    <ProtectedNamesComparison key={account} />
+  </div></div>
 }
 
-function ProtectedNamesPage({ demo, setDemo }) {
-  const api = useApi(`/api/protected-names?demo=${demo ? 1 : 0}`)
-  const ro = useReadOnly()
+export function ProtectedNamesDemo() {
+  const [account, setAccount] = useState(0)
+  useEffect(() => {
+    const reset = () => setAccount((n) => n + 1)
+    window.addEventListener('bx:tenant-changed', reset)
+    return () => window.removeEventListener('bx:tenant-changed', reset)
+  }, [])
+  return <div className="pn-page"><div className="pn-screen">
+    <header className="pn-head pn-row"><div><h1>Demo sandbox</h1><p>Try the protected-name workflow with sample data only.</p></div></header>
+    <ProtectedNamesDemoContent key={account} />
+  </div></div>
+}
+
+function ProtectedNamesDemoContent() {
+  const demo = true
+  const api = useApi('/api/protected-names?demo=1')
   const [selection, setSelection] = useState(null)
   const [policyId, setPolicyId] = useState('')
   const [preview, setPreview] = useState(null)
@@ -81,7 +92,7 @@ function ProtectedNamesPage({ demo, setDemo }) {
   // exports until that particular read answers, rather than printing old data.
   const checking = api.loading || (reading && reading.data === api.data && reading.error === api.error)
   const off = !!busy || checking
-  const writeOff = off || (!demo && ro.readOnly)
+  const writeOff = off
   const plan = preview?.source === report ? preview : null
   const undoPlan = undo?.source === report ? undo : null
   const canPreview = !!report && !!policy && names.length > 0 && !off
@@ -100,7 +111,7 @@ function ProtectedNamesPage({ demo, setDemo }) {
     busyRef.current = true
     setBusy(path)
     setResult(null)
-    const response = await authFetch(`/api/protected-names/${path}`, { method: 'POST', body: JSON.stringify(body) })
+    const response = await authFetch(`/api/protected-names/${path}?demo=1`, { method: 'POST', body: JSON.stringify({ ...body, demo: true }) })
     busyRef.current = false
     if (!alive.current) return null
     setBusy('')
@@ -176,33 +187,21 @@ function ProtectedNamesPage({ demo, setDemo }) {
     URL.revokeObjectURL(url)
   }
 
-  return <div className="pn-page">
-    <div className="pn-screen">
-      <header className="pn-head pn-row">
-        <h1>Protected names</h1>
-        <div className="pn-row"><span className="pn-platform">Universal DDI</span>
-          <button type="button" disabled={!report || off} onClick={() => window.print()}>Print report</button>
-          <button type="button" className="pn-primary" disabled={off} onClick={check}>{checking ? 'Checking…' : 'Run check'}</button>
-        </div>
-      </header>
-      <p>{report?.checked_at ? `Last checked ${new Date(report.checked_at).toLocaleString()}. ` : ''}Checking does not change Infoblox.{demo ? ' Showing sample data.' : ''}</p>
-      {!demo && <ReadOnlyNote ro={ro} what="Preview works. Apply and Undo are off." />}
-      {(api.error || (!api.loading && !report)) && <p role="alert">Could not check. {isNoPermission(api.error) ? noPermissionText(api.error) : `${api.error?.message || 'No report was returned.'} Run check to try again.`}</p>}
-      <ProtectedNamesComparison />
+  return <div className="pn-demo-page">
+    <div className="pn-note">Separate sandbox · Uses sample objects only. Demo actions do not send changes to your customer account.</div>
+    <div className="pn-row pn-spread"><p>{report?.checked_at ? `Last checked ${new Date(report.checked_at).toLocaleString()}. ` : ''}Checking does not change Infoblox. Showing sample data.</p><button type="button" disabled={!report || off} onClick={() => window.print()}>Print report</button></div>
+    {(api.error || (!api.loading && !report)) && <p role="alert">Could not check. {isNoPermission(api.error) ? noPermissionText(api.error) : `${api.error?.message || 'No report was returned.'} Run demo check to try again.`}</p>}
 
       {report?.errors?.length > 0 && <div className="pn-notice" role="status"><strong>Could not check everything.</strong><ul>{report.errors.map((error, i) => <li key={i}>{error}</li>)}</ul></div>}
 
-      <section className="pn-box pn-demo" aria-label="Demo mode">
-        <div className="pn-row pn-spread"><h2>Demo mode</h2><label className="pn-row"><input type="checkbox" checked={demo} disabled={!!busy} onChange={(e) => setDemo(e.target.checked)} />Use sample data</label></div>
-        <p>The demo uses sample data kept in Bloxsmith. It never changes your real network.</p>
-        {demo && <table><thead><tr><th scope="col">Step</th><th scope="col">What happens</th><th scope="col">Action</th></tr></thead><tbody>
-          <tr><td>1. Plant a rogue device</td><td>A sample device takes wpad at 192.0.2.66.</td><td><button type="button" className="pn-primary" disabled={off} onClick={() => runDemo('plant')}>Plant a rogue device</button></td></tr>
-          <tr><td>2. Run the check</td><td>Find who holds the name.</td><td><button type="button" disabled={off} onClick={check}>Run the check</button></td></tr>
-          <tr><td>3. Block it</td><td>Choose a policy below, preview, then Apply.</td><td><button type="button" disabled={!canPreview} onClick={previewChanges}>Block it</button></td></tr>
-          <tr><td>4. Prove it</td><td>Read the sample lookup result in Lookups blocked.</td><td><button type="button" disabled={off || !report?.applied} onClick={check}>Prove it</button></td></tr>
-          <tr><td>5. Clean up</td><td>Remove only the sample objects this demo made.</td><td><button type="button" disabled={off} onClick={() => runDemo('reset')}>Clean up</button></td></tr>
-        </tbody></table>}
-      </section>
+      <section className="pn-box pn-demo" aria-label="Demo scenario"><div className="pn-scenario">
+        <div className="pn-scenario-actions"><h2>Show the WPAD problem</h2><p>Create a fake rogue record in the sandbox, then run the same name check.</p>
+          <button type="button" className="pn-primary" disabled={off} onClick={() => runDemo('plant')}>Create sample conflict</button>
+          <button type="button" disabled={off} onClick={check}>Run demo check</button>
+          <button type="button" disabled={off} onClick={() => runDemo('reset')}>Reset demo data</button>
+        </div>
+        <div className="pn-demo-result"><h2>Demo result</h2><p>The sample WPAD device uses <strong>192.0.2.66</strong>. It demonstrates how a DNS name can point clients to an unwanted proxy.</p><p>This is sandbox data, not a finding in a customer environment.</p><div className="pn-next-steps"><article><h3>NIOS: review an RPZ option</h3><ol><li>Confirm the service is not needed in this view.</li><li>Review RPZ rules in the NIOS Grid.</li><li>Restrict dynamic updates separately.</li></ol></article><article><h3>Universal DDI: preview a policy option</h3><ol><li>Choose a sample policy below.</li><li>Preview the named list and policy rule.</li><li>Apply in the sandbox and check the sample lookup.</li></ol><button type="button" disabled={!canPreview} onClick={previewChanges}>Preview demo policy</button></article></div></div>
+      </div></section>
 
       <div className="pn-tiles">{TILES.map(([key, title]) => <section key={key} className="pn-box" data-tile={key} aria-label={title}>
         <h2>{title}</h2><div className="pn-number">{checking ? 'Checking…' : tileText(key, report, demo)}</div>
@@ -265,7 +264,6 @@ function ProtectedNamesPage({ demo, setDemo }) {
         <button type="button" disabled={writeOff} onClick={previewUndo}>Undo</button>
       </section>}
       {busy && <p role="status">{busy === 'preview' || busy === 'undo' ? 'Checking the change…' : 'Working…'}</p>}
-    </div>
     <PrintReport report={checking ? null : report} demo={demo} result={result} />
   </div>
 }

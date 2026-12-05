@@ -85,7 +85,7 @@ func (s *Service) protectedPages(path string) ([]any, error) {
 			}
 		}
 		query["_filter"] = `name_in_zone~"^((` + strings.Join(labels, "|") + `|[*])([.].*)?|@)$"`
-		query["_fields"] = "name_in_zone,zone,view,type,source,rdata,dns_rdata,absolute_name_spec"
+		query["_fields"] = "id,name_in_zone,zone,view,type,source,rdata,dns_rdata,absolute_name_spec"
 	}
 
 	out := []any{}

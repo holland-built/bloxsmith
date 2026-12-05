@@ -79,11 +79,14 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 	as := activeSearchCheck(dnsBody, dnsErr == nil)
 	failed = failed || as.Status == "unknown"
 
+	ddns := s.ddnsPostureCheck(ctx)
+	failed = failed || ddns.Status == "unknown"
 	checks := []bpCheck{
 		hostsDownCheck(hosts, hostsOK, hostsWhole),
 		gmResilienceCheck(hosts, hostsOK, hostsWhole),
 		dhcpAAPCheck(ha, haErr == nil, haWhole),
 		as,
+		ddns,
 	}
 	for _, c := range s.dnsRecordChecks(ctx) {
 		failed = failed || c.Status == "unknown" || c.partial
@@ -94,6 +97,69 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 		s.Cache.SetGen(ck, out, g)
 	}
 	return out
+}
+
+// ddnsPostureCheck shows the DDNS values Portal exposes, but does not call
+// inherited settings safe or unsafe without a server-provided effective value.
+func (s *Service) ddnsPostureCheck(ctx context.Context) bpCheck {
+	c := bpCheck{ID: "ddns-posture", Severity: "medium", Title: "DDNS settings need review", Why: "Client updates, DHCP updates, and DDNS zone mappings can come from different levels of configuration. Check the effective setting before changing it.", Status: "unknown", Items: []map[string]any{}}
+	endpoints := []struct{ label, path string }{
+		{"DHCP global settings", "/api/ddi/v1/dhcp/global"},
+		{"DHCP configuration profiles", "/api/ddi/v1/dhcp/config_profile/profiles"},
+		{"DHCP subnet profiles", "/api/ddi/v1/dhcp/config_profile/subnets"},
+	}
+	readErrors := []string{}
+	for _, endpoint := range endpoints {
+		rows, _, err := s.Rest.GetPageStrictCtx(ctx, endpoint.path, map[string]string{"_limit": "1000", "_is_total_size_needed": "true"})
+		if err != nil {
+			readErrors = append(readErrors, endpoint.label)
+			continue
+		}
+		for _, value := range rows {
+			collectDDNSSettings(value, endpoint.label, &c.Items)
+			if len(c.Items) >= 200 {
+				break
+			}
+		}
+	}
+	if len(readErrors) > 0 {
+		c.Reason = "Couldn't read all DHCP DDNS settings from Portal."
+		c.Note = "Could not read: " + strings.Join(readErrors, ", ")
+	} else if len(c.Items) == 0 {
+		c.Reason = "Portal returned no DDNS fields from these DHCP settings, so the effective update behavior is unknown."
+	} else {
+		c.Reason = "Portal returned the settings below. The effective inherited behavior is not proven by these values alone."
+	}
+	return c
+}
+
+func collectDDNSSettings(value any, source string, items *[]map[string]any) {
+	if len(*items) >= 200 {
+		return
+	}
+	switch object := value.(type) {
+	case map[string]any:
+		label := source
+		for _, key := range []string{"name", "display_name", "id"} {
+			if v := getStr(object[key]); v != "" {
+				label += " · " + v
+				break
+			}
+		}
+		for key, child := range object {
+			if strings.Contains(strings.ToLower(key), "ddns") {
+				raw, err := json.Marshal(child)
+				if err == nil {
+					*items = append(*items, map[string]any{"name": label + " · " + key, "detail": string(raw)})
+				}
+			}
+			collectDDNSSettings(child, label, items)
+		}
+	case []any:
+		for _, child := range object {
+			collectDDNSSettings(child, source, items)
+		}
+	}
 }
 
 func unknown(c bpCheck, readOK bool, what string) bpCheck {
