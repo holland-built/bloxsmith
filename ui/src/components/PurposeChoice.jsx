@@ -1,12 +1,9 @@
 import { lazy, Suspense } from 'react'
 import { setPurpose, usePurpose } from '../lib/purpose.js'
-import { PAGE_TITLE } from '../lib/pageTitle.js'
 
 // "What is this Bloxsmith for?" (mockup demo.html, D 1: say what changes, two
 // large choices side by side). The same question in Finish setting up and in
 // Settings; both change the one saved answer (lib/purpose.js).
-
-// The page title's size (kit.jsx PageTitle): this question stands in for one.
 
 const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 
@@ -22,7 +19,7 @@ export default function PurposeChoice({ idPrefix, removable = false, headingLeve
     <div className="flex flex-col gap-3" data-purpose-choice="">
       <fieldset className="min-w-0">
         <legend className="contents">
-          <H id={`${idPrefix}-title`} className="text-txt m-0" style={PAGE_TITLE}>What is this Bloxsmith for?</H>
+          <H id={`${idPrefix}-title`} className="page-title text-txt m-0">What is this Bloxsmith for?</H>
         </legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3.5 max-w-[760px]">
           {CHOICES.map(([id, title, says]) => {

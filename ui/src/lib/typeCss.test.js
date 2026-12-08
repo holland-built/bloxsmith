@@ -40,7 +40,7 @@ test('CSS rules take their sizes and fonts from the shared tokens', () => {
   for (const file of walk(SRC).filter((f) => f.endsWith('.css'))) {
     const rel = path.relative(SRC, file)
     for (const [, prop, raw] of screenCss(fs.readFileSync(file, 'utf8')).matchAll(/(?<![-\w])(font-size|font-family|font)\s*:\s*([^;}]+)/g)) {
-      const value = raw.trim()
+      const value = raw.replace('!important', '').trim()
       const ok = prop === 'font-size' ? SIZE_OK.test(value) || DISPLAY.has(`${rel}|${value}`)
         : prop === 'font-family' ? FAMILY_OK.test(value)
           : value === 'inherit'

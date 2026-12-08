@@ -1,1 +1,0 @@
-var e={fontSize:`var(--text-title)`,fontWeight:600,lineHeight:1.2,letterSpacing:`-.01em`};export{e as t};
