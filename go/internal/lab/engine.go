@@ -16,9 +16,10 @@ import (
 	"bloxsmith/internal/demo"
 )
 
-// CSP is the portal read the engine needs (rest.Client).
+// CSP is the portal read the engine needs (rest.Client): the paged one, so
+// nothing answers it with a first page only.
 type CSP interface {
-	GetStrictCtx(ctx context.Context, path string, params map[string]string) ([]any, error)
+	GetPageStrictCtx(ctx context.Context, path string, params map[string]string) ([]any, map[string]any, error)
 }
 
 // Engine is everything one request may use. Tests swap the outside world out.
@@ -74,7 +75,7 @@ func (e *Engine) cspAll(ctx context.Context, path, filter string) ([]map[string]
 		if filter != "" {
 			p["_filter"] = filter
 		}
-		rows, err := e.CSP.GetStrictCtx(ctx, path, p)
+		rows, _, err := e.CSP.GetPageStrictCtx(ctx, path, p)
 		if err != nil {
 			return nil, err
 		}
@@ -128,15 +129,19 @@ func (e *Engine) gridMaster(ctx context.Context, grid string) (license, address 
 	found := map[string]string{}
 	for _, m := range rows {
 		if tag(m, "host/grid_name") == grid && tag(m, "host/nios_role") == "GM" && tag(m, "host/license_uid") != "" {
+			// By address: the two nodes of an HA Grid Master are one Grid.
 			license = tag(m, "host/license_uid")
-			found[license] = tag(m, "host/gridmaster_ip")
+			found[tag(m, "host/gridmaster_ip")] = license
 		}
 	}
 	switch len(found) {
 	case 0:
 		return "", "", fmt.Errorf("the Grid Master of %s has no license_uid in the portal (tag host/license_uid)", grid)
 	case 1:
-		return license, found[license], nil
+		for ip, l := range found {
+			license, address = l, ip
+		}
+		return license, address, nil
 	}
 	return "", "", fmt.Errorf("more than one Grid in this account is named %s, so which one the space belongs to is unknown", grid)
 }
@@ -230,11 +235,13 @@ func (e *Engine) Preflight(ctx context.Context, spaceID, profile, region string)
 	hasAWS := e.Bin("aws") != ""
 	add(hasAWS, "The AWS command line tool is installed", "brew install awscli")
 	if profileRe.MatchString(profile) && regionRe.MatchString(region) {
-		var err error
+		says, ok := "AWS is signed in", false
 		if hasAWS {
-			_, err = e.awsAccount(ctx, profile, region)
+			if acct, err := e.awsAccount(ctx, profile, region); err == nil {
+				says, ok = "AWS is signed in to account "+acct, true
+			}
 		}
-		add(hasAWS && err == nil, "AWS is signed in", "Run: "+SignIn(profile, region))
+		add(ok, says, "Run: "+SignIn(profile, region))
 	} else {
 		add(false, "An AWS profile and region are chosen", "Enter both")
 	}
@@ -670,9 +677,13 @@ func (e *Engine) inNetwork(ctx context.Context, b *Build, network string) ([]str
 	w := e.wapi(b.License)
 	ours := map[string]bool{}
 	for _, it := range b.Items {
+		if it.State == "removed" {
+			continue // anything at that address now is someone else's
+		}
 		switch it.Type {
 		case "fixedaddress":
-			ours[it.Name+" FA"] = true
+			// A reserved address may be listed as either kind.
+			ours[it.Name+" FA"], ours[it.Name+" RESERVATION"] = true, true
 		case "record:a":
 			ours[it.Value+" A"] = true
 		}

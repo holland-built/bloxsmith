@@ -314,7 +314,7 @@ func (e *Engine) tofu(ctx context.Context, b *Build) (func(args ...string) (stri
 		return nil, fmt.Errorf("OpenTofu is not installed (brew install opentofu)")
 	}
 	var cr struct{ AccessKeyId, SecretAccessKey, SessionToken string }
-	out, err := e.output(ctx, demo.Cmd{Name: e.Bin("aws"), Args: []string{"configure", "export-credentials", "--profile", b.AWS.Profile, "--format", "process"}})
+	out, err := e.output(ctx, demo.Cmd{Name: e.Bin("aws"), Args: []string{"configure", "export-credentials", "--profile", b.AWS.Profile, "--region", b.AWS.Region, "--format", "process"}})
 	if err != nil || json.Unmarshal([]byte(out), &cr) != nil || cr.AccessKeyId == "" {
 		// Never the output: it may hold a credential.
 		return nil, fmt.Errorf("AWS is not signed in. Run: %s", SignIn(b.AWS.Profile, b.AWS.Region))

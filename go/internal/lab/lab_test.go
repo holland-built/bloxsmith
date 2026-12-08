@@ -124,7 +124,12 @@ func (g *grid) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 type portal struct{ synced bool }
 
-func (p *portal) GetStrictCtx(_ context.Context, path string, q map[string]string) ([]any, error) {
+func (p *portal) GetPageStrictCtx(_ context.Context, path string, q map[string]string) ([]any, map[string]any, error) {
+	rows, err := p.rows(path, q)
+	return rows, nil, err
+}
+
+func (p *portal) rows(path string, q map[string]string) ([]any, error) {
 	if q["_offset"] != "0" {
 		return nil, nil
 	}
@@ -597,5 +602,17 @@ func TestPortalWaitsAndPreflightNamesWhatIsMissing(t *testing.T) {
 		if !strings.Contains(said, w) {
 			t.Errorf("missing %q in %s", w, said)
 		}
+	}
+}
+
+// An address one of the build's names used is someone else's once that name is
+// gone.
+func TestTeardownSeesAForeignNameOnAUsedAddress(t *testing.T) {
+	e, g, _ := setup(t)
+	b := built(t, e)
+	o := g.add("ipv4address", "ip_address", "10.20.0.10", "network", "10.20.0.0/24", "network_view", "default")
+	o["types"] = []string{"A"}
+	if _, err := e.Teardown(ctx, b.ID); err == nil || len(g.of("network")) != 1 {
+		t.Fatalf("deleted a network that another name points into: %v", err)
 	}
 }
