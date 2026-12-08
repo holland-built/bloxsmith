@@ -56,7 +56,7 @@ function ProtectedNamesProduction() {
     return () => window.removeEventListener('bx:tenant-changed', reset)
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <header className="pn-head pn-row"><div><h1>Protected names</h1><p>Search risky DNS names across the selected Infoblox Portal account and see what to check next.</p></div><button type="submit" form="pn-production-check">Run Portal check</button></header>
+    <header className="pn-head"><h1>Protected names</h1><p>Read-only: nothing changes.</p></header>
     <ProtectedNamesComparison key={account} />
   </div></div>
 }

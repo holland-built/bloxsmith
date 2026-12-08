@@ -20,6 +20,7 @@ import (
 func (d *Deps) registerProtectedRoutes(mux router) {
 	mux.HandleFunc("GET /api/protected-names", d.protectedGet)
 	mux.HandleFunc("GET /api/protected-names/comparison", d.protectedComparison)
+	mux.HandleFunc("GET /api/protected-names/comparison/dhcp", d.protectedDHCP)
 	mux.HandleFunc("POST /api/protected-names/preview", d.body(d.protectedPreview))
 	mux.HandleFunc("POST /api/protected-names/apply", d.body(d.protectedApply))
 	mux.HandleFunc("POST /api/protected-names/undo", d.body(d.protectedUndo))
@@ -30,11 +31,20 @@ func (d *Deps) protectedComparison(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/protected-names/comparison")
 	account, unknown := d.requestIdentity(r)
 	if unknown != "" || account == "" {
-		d.json(w, r, 200, map[string]any{"ok": false, "rows": []any{}, "errors": []string{"Could not identify the selected Portal account"}})
+		d.json(w, r, 200, map[string]any{"ok": false, "names": []any{}, "errors": []string{"Could not identify the selected Portal account"}})
 		return
 	}
-	name := r.URL.Query().Get("name")
-	d.json(w, r, 200, d.dash(r).ProtectedComparison(r.Context(), name))
+	d.json(w, r, 200, d.dash(r).ProtectedComparison(r.Context()))
+}
+
+func (d *Deps) protectedDHCP(w http.ResponseWriter, r *http.Request) {
+	defer d.recover500(w, r, "/api/protected-names/comparison/dhcp")
+	account, unknown := d.requestIdentity(r)
+	if unknown != "" || account == "" {
+		d.json(w, r, 200, map[string]any{"ok": false, "names": map[string]any{}, "errors": []string{"Could not identify the selected Portal account"}})
+		return
+	}
+	d.json(w, r, 200, d.dash(r).ProtectedDHCP(r.Context(), account, r.URL.Query().Get("fresh") == "1"))
 }
 func protectedDemoFlag(b map[string]any) bool {
 	return b["demo"] == true || b["demo"] == float64(1) || b["demo"] == "1"
