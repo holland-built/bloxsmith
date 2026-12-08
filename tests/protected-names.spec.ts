@@ -15,7 +15,7 @@ const dns = {
     entry('CAA records', 'High', 'not_checked'),
   ],
 };
-const dhcp = { ok: true, errors: [], names: { wpad: [{ where: 'DHCP subnet 10.1.5.0/24', code: 252, value: 'http://10.1.2.3/wpad.dat' }] } };
+const dhcp = { ok: true, errors: [], names: { wpad: [{ where: 'DHCP subnet 10.1.5.0/24', code: 252, value: 'http://10.1.2.3/wpad.dat', platform: 'uddi', grid: '' }] } };
 
 async function prepare(page, dhcpBody: unknown = dhcp) {
   await installBaselineWorld(page);

@@ -277,13 +277,13 @@ const (
 var protectedDHCPCodes = map[int]bool{252: true, 15: true, 119: true, 66: true, 67: true, 42: true, 150: true}
 
 var protectedDHCPLists = []struct{ path, label, fields string }{
-	{"dhcp/server", "server profile", "id,name,dhcp_options"},
-	{"dhcp/option_group", "option group", "id,name,dhcp_options"},
-	{"ipam/ip_space", "IP space", "id,name,dhcp_options"},
-	{"ipam/address_block", "address block", "id,name,address,cidr,dhcp_options"},
-	{"ipam/subnet", "subnet", "id,name,address,cidr,dhcp_options"},
-	{"ipam/range", "range", "id,name,start,end,dhcp_options"},
-	{"dhcp/fixed_address", "fixed address", "id,name,address,dhcp_options"},
+	{"dhcp/server", "server profile", "id,name,tags,dhcp_options"},
+	{"dhcp/option_group", "option group", "id,name,tags,dhcp_options"},
+	{"ipam/ip_space", "IP space", "id,name,tags,dhcp_options"},
+	{"ipam/address_block", "address block", "id,name,address,cidr,space,tags,dhcp_options"},
+	{"ipam/subnet", "subnet", "id,name,address,cidr,space,tags,dhcp_options"},
+	{"ipam/range", "range", "id,name,start,end,space,tags,dhcp_options"},
+	{"dhcp/fixed_address", "fixed address", "id,name,address,ip_space,tags,dhcp_options"},
 }
 
 // ProtectedDHCP reports which listed names DHCP options are configured to hand
@@ -313,6 +313,28 @@ type protectedDHCPObject struct {
 	group   string // set when this is an option group
 	where   string
 	options []any
+	// platform is empty when the setting belongs to no one DNS system.
+	platform, grid string
+}
+
+// protectedOptions reads dhcp_options strictly. Infoblox sends [] when nothing
+// is set, so a missing or oddly shaped value is an incomplete answer.
+func protectedOptions(value any) ([]any, bool) {
+	options, ok := value.([]any)
+	for _, option := range options {
+		if _, isObject := option.(map[string]any); !isObject {
+			return nil, false
+		}
+	}
+	return options, ok
+}
+
+func protectedSystem(tags map[string]any) (platform, grid string) {
+	grid = protectedText(tags["nios/grid_name"])
+	if grid != "" || tags["nios/imported"] == "true" {
+		platform = "nios"
+	}
+	return platform, grid
 }
 
 func (s *Service) protectedDHCPRead(ctx context.Context) map[string]any {
@@ -345,7 +367,7 @@ func (s *Service) protectedDHCPRead(ctx context.Context) map[string]any {
 
 	results := make([][]any, len(protectedDHCPLists))
 	failed := make([]error, len(protectedDHCPLists))
-	var global any
+	var global []any
 	var globalErr error
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -359,7 +381,9 @@ func (s *Service) protectedDHCPRead(ctx context.Context) map[string]any {
 			globalErr = fmt.Errorf("global")
 			return
 		}
-		global = result["dhcp_options"]
+		if global, ok = protectedOptions(result["dhcp_options"]); !ok {
+			globalErr = fmt.Errorf("global")
+		}
 	}()
 	for i, list := range protectedDHCPLists {
 		wg.Add(1)
@@ -373,22 +397,49 @@ func (s *Service) protectedDHCPRead(ctx context.Context) map[string]any {
 		problems = append(problems, "Could not read global DHCP settings")
 	}
 
-	objects := []protectedDHCPObject{{where: "Global DHCP settings", options: asSlice(global)}}
+	objects := []protectedDHCPObject{{where: "Global DHCP settings", options: global}}
+	spaceTags := map[string]map[string]any{}
+	for i, list := range protectedDHCPLists {
+		if list.path != "ipam/ip_space" {
+			continue
+		}
+		for _, value := range results[i] {
+			m := asMap(value)
+			spaceTags[protectedText(m["id"])] = asMap(m["tags"])
+		}
+	}
 	groups := map[string]protectedDHCPObject{}
 	groupUses := map[string][]string{}
 	for i, list := range protectedDHCPLists {
 		if failed[i] != nil {
 			problems = append(problems, "Could not read the DHCP "+list.label+" list")
 		}
+		unreadable := false
 		for _, value := range results[i] {
 			m := asMap(value)
-			object := protectedDHCPObject{where: "DHCP " + list.label + " " + protectedDHCPName(m), options: asSlice(m["dhcp_options"])}
+			options, ok := protectedOptions(m["dhcp_options"])
+			unreadable = unreadable || !ok
+			object := protectedDHCPObject{where: "DHCP " + list.label + " " + protectedDHCPName(m), options: options}
+			object.platform, object.grid = protectedSystem(asMap(m["tags"]))
+			// An address object belongs where its IP space does.
+			if object.platform == "" && (strings.HasPrefix(list.path, "ipam/") || list.path == "dhcp/fixed_address") {
+				space := protectedText(m["space"])
+				if space == "" {
+					space = protectedText(m["ip_space"])
+				}
+				if object.platform, object.grid = protectedSystem(spaceTags[space]); object.platform == "" {
+					object.platform = "uddi"
+				}
+			}
 			if list.path == "dhcp/option_group" {
 				object.group = protectedText(m["id"])
 				groups[object.group] = object
 				continue
 			}
 			objects = append(objects, object)
+		}
+		if unreadable {
+			problems = append(problems, "Could not read all DHCP "+list.label+" options")
 		}
 	}
 	// An option is reported where it is set. A group's options are reported
@@ -432,10 +483,17 @@ func (s *Service) protectedDHCPRead(ctx context.Context) map[string]any {
 			if !ok || o["type"] == "group" || text == "" {
 				continue
 			}
-			if code.hex {
+			if code.code == 119 {
+				decoded, readable := protectedSearchList(text, code.hex)
+				if !readable {
+					problems = append(problems, "Could not read the option 119 value on "+object.where)
+					continue
+				}
+				text = decoded
+			} else if code.hex {
 				text = protectedUnhex(text)
 			}
-			hit := map[string]any{"where": object.where, "code": code.code, "value": text}
+			hit := map[string]any{"where": object.where, "code": code.code, "value": text, "platform": object.platform, "grid": object.grid}
 			matched := []string{}
 			if code.code == 252 {
 				matched = []string{"wpad"}
@@ -491,6 +549,76 @@ func protectedUnhex(value string) string {
 		}
 	}
 	return text
+}
+
+// protectedSearchList reads an option 119 value, which may be the domain names
+// themselves or their DNS wire form written in hex (RFC 3397).
+func protectedSearchList(value string, hexTyped bool) (string, bool) {
+	compact := strings.NewReplacer(":", "", " ", "").Replace(value)
+	if !hexTyped && !strings.Contains(value, ":") || strings.Trim(compact, "0123456789abcdefABCDEF") != "" {
+		return value, true
+	}
+	raw, err := hex.DecodeString(compact)
+	if err != nil {
+		return "", false
+	}
+	if names, ok := protectedWireNames(raw); ok {
+		return strings.Join(names, ", "), true
+	}
+	text := protectedUnhex(value)
+	return text, text != value
+}
+
+func protectedWireNames(raw []byte) ([]string, bool) {
+	const allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+	names := []string{}
+	for pos := 0; pos < len(raw); {
+		labels := []string{}
+		// A pointer must go further back each time, so this always ends.
+		at, limit, next := pos, pos, -1
+		for {
+			if at >= len(raw) {
+				return nil, false
+			}
+			n := int(raw[at])
+			if n == 0 {
+				at++
+				break
+			}
+			if n >= 0xc0 {
+				if at+1 >= len(raw) {
+					return nil, false
+				}
+				to := (n&0x3f)<<8 | int(raw[at+1])
+				if to >= limit {
+					return nil, false
+				}
+				if next < 0 {
+					next = at + 2
+				}
+				at, limit = to, to
+				continue
+			}
+			if n > 63 || at+1+n > len(raw) {
+				return nil, false
+			}
+			label := string(raw[at+1 : at+1+n])
+			if strings.Trim(label, allowed) != "" {
+				return nil, false
+			}
+			labels = append(labels, label)
+			at += 1 + n
+		}
+		if next < 0 {
+			next = at
+		}
+		if len(labels) == 0 {
+			return nil, false
+		}
+		names = append(names, strings.Join(labels, "."))
+		pos = next
+	}
+	return names, len(names) > 0
 }
 
 // protectedValueLabels is the first label of each hostname in an option value.

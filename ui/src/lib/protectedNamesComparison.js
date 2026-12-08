@@ -21,6 +21,7 @@ function dhcpText(status, hits) {
   if (status === 'pending') return 'Checking…'
   if (status === 'unchecked') return 'Could not check'
   if (status === 'none') return 'Not by DHCP'
+  if (status === 'account_wide') return `Account-wide, ${count(hits.length, 'place')}`
   if (hits.some(hit => hit.code !== 252)) return `Used by DHCP, ${count(hits.length, 'place')}`
   const kind = hits.every(hit => hit.where.startsWith('DHCP subnet ')) ? 'subnet' : 'place'
   return `Option 252 on ${count(hits.length, kind)}`
@@ -33,23 +34,29 @@ export function nameView(entry, dhcp, system = 'all') {
   let records = entry.records.status
   if (records === 'found' && !places.length) records = 'none'
   // DHCP values are matched on one label, so service names are not looked for.
-  const hits = dhcp?.names?.[entry.name.toLowerCase()] || []
+  const all = dhcp?.names?.[entry.name.toLowerCase()] || []
+  // A hit with no platform (global, profile, option group) applies account-wide.
+  // It stays in view under every filter but is not a Grid's own finding.
+  const own = all.filter(hit => system === 'all' || (hit.platform ? inSystem(system)(hit) : system === 'uddi'))
+  const wide = all.filter(hit => !hit.platform && !own.includes(hit))
+  const hits = [...own, ...wide]
   const dhcpStatus = entry.records.status === 'not_checked' || entry.name.includes('.') ? 'not_checked'
-    : !dhcp ? 'pending' : hits.length ? 'found' : dhcp.ok ? 'none' : 'unchecked'
+    : !dhcp ? 'pending' : own.length ? 'found' : !dhcp.ok ? 'unchecked' : wide.length ? 'account_wide' : 'none'
   const state = records === 'found' || dhcpStatus === 'found' ? 'found'
     : records === 'unchecked' || dhcpStatus === 'unchecked' ? 'unchecked'
-      : records === 'not_checked' ? 'not_checked'
-        : dhcpStatus === 'pending' ? 'pending' : 'clear'
+      : dhcpStatus === 'account_wide' ? 'account_wide'
+        : records === 'not_checked' ? 'not_checked'
+          : dhcpStatus === 'pending' ? 'pending' : 'clear'
   return {
     ...entry, places, hits, state, recordStatus: records, dhcpStatus,
     recordText: records === 'found' ? count(places.length, 'record')
       : records === 'none' ? 'Not found' : records === 'not_checked' ? NOT_CHECKED : 'Could not check',
-    dhcpText: dhcpText(dhcpStatus, hits),
+    dhcpText: dhcpText(dhcpStatus, dhcpStatus === 'account_wide' ? wide : own),
   }
 }
 
 export function summarize(views) {
-  const total = { found: 0, clear: 0, unchecked: 0, not_checked: 0, pending: 0, records: 0, dhcp: 0 }
+  const total = { found: 0, clear: 0, unchecked: 0, not_checked: 0, pending: 0, account_wide: 0, records: 0, dhcp: 0 }
   for (const view of views) {
     total[view.state]++
     if (view.recordStatus === 'found') total.records++
@@ -64,7 +71,7 @@ export function visibleNames(views, query, onlyFound) {
   const needle = query.trim().toLowerCase()
   return views
     .filter(view => needle ? `${view.name} ${view.usedBy}`.toLowerCase().includes(needle)
-      : !onlyFound || view.state === 'found' || view.state === 'unchecked')
+      : !onlyFound || ['found', 'unchecked', 'account_wide'].includes(view.state))
     .sort((a, b) => (RISKS[a.risk] ?? 9) - (RISKS[b.risk] ?? 9) || a.rows[0] - b.rows[0])
 }
 

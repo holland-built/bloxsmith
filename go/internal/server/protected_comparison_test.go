@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -24,6 +25,8 @@ type comparisonWorld struct {
 	fail  map[string]bool
 	calls map[string]int
 	query map[string]string
+	// global, when set, is the whole dhcp/global reply.
+	global any
 }
 
 func newComparisonWorld(t *testing.T) *comparisonWorld {
@@ -49,7 +52,11 @@ func (c *comparisonWorld) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/ddi/v1/dhcp/global" {
-		var one any = obj{}
+		if c.global != nil {
+			_ = json.NewEncoder(w).Encode(c.global)
+			return
+		}
+		var one any = obj{"dhcp_options": []any{}}
 		if len(c.rows[r.URL.Path]) > 0 {
 			one = c.rows[r.URL.Path][0]
 		}
@@ -275,7 +282,7 @@ func TestProtectedDHCPFailedReadIsReported(t *testing.T) {
 	for _, path := range []string{"dhcp/option_code@0", "dhcp/global@0", "ipam/range@0", "ipam/subnet@1000"} {
 		c := dhcpWorld(t)
 		for i := range 1000 {
-			c.rows["/api/ddi/v1/ipam/subnet"] = append(c.rows["/api/ddi/v1/ipam/subnet"], obj{"id": fmt.Sprint("s", i)})
+			c.rows["/api/ddi/v1/ipam/subnet"] = append(c.rows["/api/ddi/v1/ipam/subnet"], obj{"id": fmt.Sprint("s", i), "dhcp_options": []any{}})
 		}
 		c.fail["/api/ddi/v1/"+path] = true
 		body := c.get(compareURL + "/dhcp")
@@ -293,5 +300,103 @@ func TestProtectedDHCPCachesUntilCheckedAgain(t *testing.T) {
 	}
 	if got := c.calls["/api/ddi/v1/ipam/subnet@0"]; got != 2 {
 		t.Fatalf("want one cached read and one fresh read, got %d reads", got)
+	}
+}
+
+func TestProtectedDHCPBadShapeIsIncompleteAndNotCached(t *testing.T) {
+	cases := map[string]func(c *comparisonWorld){
+		"global without result":  func(c *comparisonWorld) { c.global = obj{"results": []any{}} },
+		"global without options": func(c *comparisonWorld) { c.global = obj{"result": obj{}} },
+		"global options as text": func(c *comparisonWorld) { c.global = obj{"result": obj{"dhcp_options": "x"}} },
+		"subnet without options": func(c *comparisonWorld) { c.rows["/api/ddi/v1/ipam/subnet"] = []any{obj{"id": "s"}} },
+		"subnet options as object": func(c *comparisonWorld) {
+			c.rows["/api/ddi/v1/ipam/subnet"] = []any{obj{"id": "s", "dhcp_options": obj{}}}
+		},
+		"option that is not an object": func(c *comparisonWorld) {
+			c.rows["/api/ddi/v1/ipam/subnet"] = []any{obj{"id": "s", "dhcp_options": []any{"x"}}}
+		},
+	}
+	for name, break_ := range cases {
+		c := dhcpWorld(t)
+		break_(c)
+		mux := c.mux()
+		for range 2 {
+			rr := httptest.NewRecorder()
+			mux.ServeHTTP(rr, httptest.NewRequest("GET", compareURL+"/dhcp", nil))
+			if body := decodeBody(t, rr); body["ok"] != false {
+				t.Errorf("%s: looked clean: %v", name, body)
+			}
+		}
+		if got := c.calls["/api/ddi/v1/ipam/range@0"]; got != 2 {
+			t.Errorf("%s: an incomplete answer was cached (%d reads)", name, got)
+		}
+	}
+}
+
+func TestProtectedDHCPDecodesHexSearchList(t *testing.T) {
+	world := func(value string) obj {
+		c := dhcpWorld(t)
+		c.rows["/api/ddi/v1/dhcp/option_code"] = append(c.rows["/api/ddi/v1/dhcp/option_code"], obj{"id": "code/119", "code": 119, "option_space": "v4", "type": "hex"})
+		c.rows["/api/ddi/v1/ipam/subnet"] = []any{obj{"id": "s", "dhcp_options": []any{opt("119", value)}}}
+		return c.get(compareURL + "/dhcp")
+	}
+	body := world("04:77:70:61:64:07:65:78:61:6d:70:6c:65:00")
+	hits, _ := body["names"].(obj)["wpad"].([]any)
+	if body["ok"] != true || len(hits) != 1 || hits[0].(obj)["value"] != "wpad.example" {
+		t.Fatalf("hex search list missed: %v", body)
+	}
+	// wpad.corp, then proxy + a pointer back to "corp".
+	body = world("0477706164 04636f727000 0570726f7879 c005")
+	names := body["names"].(obj)
+	if body["ok"] != true || names["wpad"] == nil || names["proxy"] == nil || names["proxy"].([]any)[0].(obj)["value"] != "wpad.corp, proxy.corp" {
+		t.Fatalf("compression pointer not followed: %v", body)
+	}
+	for _, bad := range []string{"04:77:70", "c0:00", "04:77:70:61:64:c0:ff"} {
+		if body := world(bad); body["ok"] != false || !strings.Contains(fmt.Sprint(body["errors"]), "119") {
+			t.Errorf("%s: unreadable value looked clean: %v", bad, body)
+		}
+	}
+}
+
+func TestProtectedDHCPSaysWhichSystemAHitIsIn(t *testing.T) {
+	c := dhcpWorld(t)
+	wpad := []any{opt("252", "http://x/wpad.dat")}
+	grid := obj{"nios/grid_name": "Grid-A", "nios/imported": "true"}
+	c.global = obj{"result": obj{"dhcp_options": wpad}}
+	c.rows["/api/ddi/v1/ipam/ip_space"] = []any{obj{"id": "space/g", "tags": grid, "dhcp_options": []any{}}}
+	c.rows["/api/ddi/v1/ipam/subnet"] = []any{
+		obj{"id": "s1", "name": "own", "tags": grid, "dhcp_options": wpad},
+		obj{"id": "s2", "name": "from-space", "space": "space/g", "dhcp_options": wpad},
+		obj{"id": "s3", "name": "cloud", "space": "space/c", "dhcp_options": wpad},
+	}
+	c.rows["/api/ddi/v1/dhcp/fixed_address"] = []any{obj{"id": "f", "name": "fixed", "ip_space": "space/g", "dhcp_options": wpad}}
+	c.rows["/api/ddi/v1/dhcp/server"] = []any{obj{"id": "p", "name": "profile", "dhcp_options": wpad}}
+	got := map[string]string{}
+	for _, v := range c.get(compareURL + "/dhcp")["names"].(obj)["wpad"].([]any) {
+		hit := v.(obj)
+		got[hit["where"].(string)] = fmt.Sprint(hit["platform"], "/", hit["grid"])
+	}
+	want := map[string]string{"Global DHCP settings": "/", "DHCP server profile profile": "/", "DHCP subnet own": "nios/Grid-A",
+		"DHCP subnet from-space": "nios/Grid-A", "DHCP subnet cloud": "uddi/", "DHCP fixed address fixed": "nios/Grid-A"}
+	for where, system := range want {
+		if got[where] != system {
+			t.Errorf("%s: want %s, got %q", where, system, got[where])
+		}
+	}
+}
+
+func TestProtectedDHCPCacheIsPerAccount(t *testing.T) {
+	c := dhcpWorld(t)
+	d, closeSrv := newTestDeps(t, c.serve)
+	t.Cleanup(closeSrv)
+	// One client and one cache, so only the account tells the entries apart.
+	service := &dashboard.Service{Rest: d.Rest, Cache: cache.New()}
+	c.global = obj{"result": obj{"dhcp_options": []any{opt("252", "http://a/wpad.dat")}}}
+	first := service.ProtectedDHCP(context.Background(), "account-a", false)
+	c.global = obj{"result": obj{"dhcp_options": []any{}}}
+	second := service.ProtectedDHCP(context.Background(), "account-b", false)
+	again := service.ProtectedDHCP(context.Background(), "account-a", false)
+	if fmt.Sprint(first["names"]) == "map[]" || fmt.Sprint(second["names"]) != "map[]" || fmt.Sprint(again["names"]) != fmt.Sprint(first["names"]) {
+		t.Fatalf("accounts share a DHCP answer: a=%v b=%v a=%v", first["names"], second["names"], again["names"])
 	}
 }

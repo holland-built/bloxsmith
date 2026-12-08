@@ -174,6 +174,29 @@ test('older reads and unmounted account responses cannot replace the current rep
   page.unmount()
 })
 
+test('a DNS system filter keeps account-wide DHCP in view but out of a Grid total', async () => {
+  const { nameView, summarize, visibleNames, inSystem } = await import('./protectedNamesComparison.js')
+  const hit = (platform, grid = '') => ({ where: 'DHCP x', code: 252, value: 'v', platform, grid })
+  const dhcp = dhcpOK({ wpad: [hit('nios', 'Other Grid'), hit('uddi')], isatap: [hit('')], proxy: [hit('nios', 'Real Grid One'), hit('')] })
+  const views = ['wpad', 'isatap', 'proxy'].map(name => nameView(entry(name), dhcp, 'nios:Real Grid One'))
+  assert.deepEqual(views.map(v => v.dhcpStatus), ['none', 'account_wide', 'found'])
+  assert.equal(views[1].dhcpText, 'Account-wide, 1 place')
+  assert.deepEqual(views.map(v => v.hits.length), [0, 1, 2])
+  const total = summarize(views)
+  assert.deepEqual([total.dhcp, total.clear, total.found, total.account_wide], [1, 1, 1, 1])
+  assert.deepEqual(visibleNames(views, '', true).map(v => v.name), ['isatap', 'proxy'])
+  assert.equal(nameView(entry('wpad'), dhcp).hits.length, 2)
+  assert.equal(nameView(entry('wpad'), dhcp, 'uddi').hits.length, 1)
+  assert.equal(inSystem('uddi')(hit('nios', 'Other Grid')), false)
+})
+
+test('names checked leaves out names whose record read failed', async () => {
+  const page = await mountComparison()
+  await page.answer(0, report([entry('vault', 'unchecked'), entry('wpad'), entry('CAA records', 'not_checked')], { ok: false, errors: ['Could not read matching DNS records'] }))
+  assert.match(page.text(), /1\s+of\s+3\s+names checked/)
+  page.unmount()
+})
+
 test('production search and demo sandbox are separate pages', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
   const source = readFileSync(new URL('../tabs/ProtectedNames.jsx', import.meta.url), 'utf8')

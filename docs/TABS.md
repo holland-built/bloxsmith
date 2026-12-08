@@ -517,7 +517,7 @@ Each answer is one of these:
 
 Records are read from every zone except reverse zones. Wildcard records have their own line.
 
-DHCP loads after DNS and can take a minute or more on a large account. A complete answer is kept for 10 minutes. It covers global settings, server profiles, option groups, IP spaces, address blocks, subnets, ranges and fixed addresses, and shows each option where it is set. Option 252 counts for **wpad**. Options 15, 42, 66, 67, 119 and 150 count when a hostname in the value starts with a listed name. It shows what is configured, not what each device received.
+DHCP loads after DNS and can take a minute or more on a large account. A complete answer is kept for 10 minutes. It covers global settings, server profiles, option groups, IP spaces, address blocks, subnets, ranges and fixed addresses, and shows each option where it is set. When you pick one DNS system, a DHCP setting that belongs to none (global settings, and profiles and option groups not imported from a Grid) stays on the list marked account-wide. It does not count towards a Grid's totals. Option 252 counts for **wpad**. Options 15, 42, 66, 67, 119 and 150 count when a hostname in the value starts with a listed name. It shows what is configured, not what each device received.
 
 NIOS RPZ rules cannot be checked here. A configured block rule does not prove that a lookup is blocked. The A to F codes are the workbook's mitigation codes. See [Demo sandbox](#demo-sandbox) to try the blocking steps with sample objects.
 

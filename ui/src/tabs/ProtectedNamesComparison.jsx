@@ -7,13 +7,13 @@ import './ProtectedNamesComparison.css'
 const URL_DNS = '/api/protected-names/comparison'
 const CAP = 50
 const TONE = { Critical: 'pn-crit', High: 'pn-warn' }
-const tone = status => status === 'found' || status === 'unchecked' ? 'pn-warn' : status === 'none' ? 'pn-ok' : 'pn-muted'
+const tone = status => ['found', 'unchecked', 'account_wide'].includes(status) ? 'pn-warn' : status === 'none' ? 'pn-ok' : 'pn-muted'
 
 const foundIn = place => `${place.platform === 'nios' ? `NIOS Grid ${place.grid || '(name not returned)'}` : 'Universal DDI'}, view ${place.view}`
 const recordRow = (place, i) => ({ key: place.id || `r${i}`, where: foundIn(place), zone: place.zone, value: `${place.type || ''} ${place.value || ''}`.trim() })
 const dhcpRow = (hit, i) => ({
   key: `d${i}`, zone: `option ${hit.code}`, value: hit.value,
-  where: !hit.used_by ? hit.where : `${hit.where}, ${hit.used_by.length ? `used by ${hit.used_by.slice(0, 3).join(', ')}${hit.used_by.length > 3 ? ` and ${hit.used_by.length - 3} more` : ''}` : 'not in use'}`,
+  where: `${hit.where}${!hit.used_by ? '' : `, ${hit.used_by.length ? `used by ${hit.used_by.slice(0, 3).join(', ')}${hit.used_by.length > 3 ? ` and ${hit.used_by.length - 3} more` : ''}` : 'not in use'}`}${hit.platform ? '' : ' (account-wide)'}`,
 })
 
 function Places({ rows, all, showAll }) {
@@ -97,9 +97,10 @@ export default function ProtectedNamesComparison() {
         <b className="pn-crit">{total.records} {total.records === 1 ? 'name has' : 'names have'} a record</b>
         {' · '}<b className="pn-warn">{dhcp ? `${total.dhcp} configured in DHCP` : 'checking DHCP…'}</b>
         {dhcp && ` · ${total.clear} clear`}
+        {total.account_wide > 0 && ` · ${total.account_wide} in account-wide DHCP only`}
         {total.unchecked > 0 && <b className="pn-warn">{` · ${total.unchecked} could not be checked`}</b>}
       </p>
-      <p>{report.distinct_names - views.filter(view => view.records.status === 'not_checked').length} of {report.distinct_names} names checked in {report.errors.length ? '' : 'all '}{(report.zones_checked || 0).toLocaleString('en-US')} zones (reverse zones left out) · {total.not_checked} not checked by this screen</p>
+      <p>{views.filter(view => ['found', 'none'].includes(view.records.status)).length} of {report.distinct_names} names checked in {report.errors.length ? '' : 'all '}{(report.zones_checked || 0).toLocaleString('en-US')} zones (reverse zones left out) · {total.not_checked} not checked by this screen</p>
       <p>Could not check: NIOS RPZ rules{policyUnread ? ' and Universal DDI block rules' : ''}. The A to F codes come from the workbook; their meanings are not in this app.</p>
       <div className="pn-line pn-line-head" aria-hidden="true"><span>Name</span><span>Risk</span><span>DNS records</span><span>Configured in DHCP</span></div>
       {wildcards.length > 0 && !query.trim() && <details onToggle={toggle('*')}>
@@ -113,7 +114,7 @@ export default function ProtectedNamesComparison() {
           <Places rows={[...view.places.map(recordRow), ...view.hits.map(dhcpRow)]} all={all[view.name]} showAll={showAll(view.name)} />
           {view.policy?.status === 'found' && <p>Block rule configured: {view.policy.items.map(item => item.name).join(', ')}.</p>}
           {view.policy?.status === 'none' && <p>No Universal DDI block rule.</p>}
-          {view.state === 'found' && <p className="pn-fix"><b>Fix:</b> {fixText(view)}</p>}
+          {(view.state === 'found' || view.state === 'account_wide') && <p className="pn-fix"><b>Fix:</b> {fixText(view)}</p>}
           <p>Workbook codes: {view.mitigation}</p>
         </div>}
       </details>)}
