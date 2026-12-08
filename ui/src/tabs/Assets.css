@@ -15,17 +15,17 @@
 
 /* "Assets" sits over the counts, not the shares: right padding is the share
    column (46px) plus the row gap and padding. */
-.as-rank-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--as-muted); padding: 0 66px 4px 10px }
+.as-rank-head { display: flex; justify-content: space-between; font-size: var(--text-hint); color: var(--as-muted); padding: 0 66px 4px 10px }
 .as-rank { list-style: none; margin: 0; padding: 0 }
 .as-row { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
-  min-height: 40px; padding: 6px 10px 10px; border-radius: 10px; cursor: pointer; color: var(--as-ink2); font-size: 13.5px }
+  min-height: 40px; padding: 6px 10px 10px; border-radius: 10px; cursor: pointer; color: var(--as-ink2); font-size: var(--text-label) }
 .as-row:hover { background: color-mix(in srgb, var(--as-soft) 70%, transparent) }
 .as-row:focus-visible { outline: 2px solid var(--as-accent); outline-offset: -2px }
 .as-row[aria-pressed="true"] { background: color-mix(in srgb, var(--as-accent) 7%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-accent) 25%, transparent); color: var(--as-ink) }
 .as-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .as-count { color: var(--as-ink); font-weight: 500 }
-.as-share { width: 46px; text-align: right; color: var(--as-muted); font-size: 12.5px }
+.as-share { width: 46px; text-align: right; color: var(--as-muted); font-size: var(--text-hint) }
 .as-bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--as-line) }
 /* A share is an amount, not something to click, so its bar is grey, not the
    button blue (fix 6, 2026-11-24). That also leaves the amber gap bar below
@@ -38,7 +38,7 @@
 .as-row.gap .as-name { color: var(--as-ink); font-weight: 600 }
 .as-row.gap .as-bar i, .as-row.gap:hover .as-bar i { background: var(--as-warn) }
 
-.as-more { all: unset; box-sizing: border-box; cursor: pointer; margin-top: 4px; padding: 6px 10px; border-radius: 8px; font-size: 13px; color: var(--color-link) }
+.as-more { all: unset; box-sizing: border-box; cursor: pointer; margin-top: 4px; padding: 6px 10px; border-radius: 8px; font-size: var(--text-label); color: var(--color-link) }
 .as-more:hover { text-decoration: underline }
 .as-more:focus-visible { outline: 2px solid var(--as-accent) }
 

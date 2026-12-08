@@ -91,11 +91,11 @@ export function HeadlineStrip({ items, label }) {
 }
 
 // Every page's title, one size on every page (owner, 2026-11-24: titles had
-// drifted to 26px, 20px and 14px). The size is set here, inline, so no page's
-// own stylesheet can move it again; spacing stays the page's (className).
-const PAGE_TITLE = { fontSize: 20, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-.01em' }
+// drifted to 26px, 20px and 14px). The size is .page-title in index.css, marked
+// important so no page's own stylesheet can move it again; spacing stays the
+// page's (className).
 export function PageTitle({ children, className = '' }) {
-  return <h1 className={className} style={PAGE_TITLE}>{children}</h1>
+  return <h1 className={`page-title ${className}`}>{children}</h1>
 }
 
 // The Change tabs' task rail: a list of the panels on the page, beside them,

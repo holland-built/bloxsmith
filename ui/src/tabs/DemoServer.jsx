@@ -11,7 +11,7 @@ import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 // The server does the work (go/internal/demo); this page fills the settings,
 // shows the plan first, and streams each step as it happens.
 
-const btnCls = 'px-3 py-2 rounded-control text-copy font-medium disabled:opacity-40 disabled:cursor-not-allowed'
+const btnCls = 'px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40 disabled:cursor-not-allowed'
 const primary = { background: COLORS.accent, color: COLORS.onAccent }
 const greyed = { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)', opacity: 1 }
 const danger = { background: COLORS.crit, color: COLORS.onCrit }
