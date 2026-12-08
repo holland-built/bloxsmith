@@ -18,6 +18,7 @@ export default function GroupSwitches() {
   }
   return (
     <div className="flex flex-col gap-3" data-group-switches="">
+      {groups.damaged && <p role="alert" className="text-note text-txt">The saved switches could not be read, so every group is off. Tick the ones you want to save them again.</p>}
       {GROUP_SWITCHES.map(([id, title, says]) => (
         <label key={id} className="flex items-start gap-2.5 cursor-pointer">
           <input type="checkbox" className="mt-0.5" checked={!!groups[id]} disabled={busy}

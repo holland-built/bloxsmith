@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"bloxsmith/internal/httpx"
 )
@@ -29,9 +30,15 @@ type groupSwitches struct {
 	Product bool `json:"product"`
 	Health  bool `json:"health"`
 	Demo    bool `json:"demo"`
+	// Damaged: the saved file could not be read, so every group is off until an
+	// admin saves the switches again. Never written to the file.
+	Damaged bool `json:"damaged,omitempty"`
 }
 
 func (s groupSwitches) allows(g group) bool {
+	if s.Damaged && g == grpProduct|grpHealth|grpDemo {
+		return true // the pickers' lookups stay open while it is repaired
+	}
 	return g == grpAlways || (s.Product && g&grpProduct != 0) || (s.Health && g&grpHealth != 0) || (s.Demo && g&grpDemo != 0)
 }
 
@@ -77,8 +84,9 @@ var routeGroups = map[group][]string{
 	},
 	grpProduct | grpHealth: {"/api/hub/security", "/api/visibility-counts"},
 	grpProduct | grpDemo:   {"/api/desk/runs", "/api/desk/plan", "/api/desk/run", "/api/desk/remove"},
-	// Sample data (Demo) and the real check (Health) share these; groupFor
-	// reads the request to tell which.
+	// Sample data (Demo) and real data share these; groupFor reads the request
+	// to tell which. Real data: the check is Health, apply and undo (which
+	// change things) are Product, so Health check only reads.
 	grpHealth | grpDemo: {"/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo"},
 	// The pickers' lookups.
 	grpProduct | grpHealth | grpDemo: {
@@ -149,7 +157,17 @@ func (d *Deps) groupFor(r *http.Request) group {
 		if demo {
 			return grpDemo
 		}
+		if path == "/api/protected-names/apply" || path == "/api/protected-names/undo" {
+			return grpProduct
+		}
 		return grpHealth
+	case path == "/api/made/delete":
+		// One recorded demo item may be removed with only Demo on; everything
+		// else, including items Bloxsmith did not make, stays Product.
+		if d.isDemoItem(r) {
+			return grpProduct | grpDemo
+		}
+		return grpProduct
 	case path == "/api/desk/run":
 		if anyStr(peekBody(r)["job"]) == "demo" {
 			return grpDemo
@@ -170,29 +188,86 @@ func (d *Deps) groupFor(r *http.Request) group {
 	return g
 }
 
+// isDemoItem reports whether a delete names something a demo made, matched the
+// way madeDelete itself matches it.
+func (d *Deps) isDemoItem(r *http.Request) bool {
+	b := peekBody(r)
+	kind := anyStr(b["kind"])
+	if _, ok := madeKinds[kind]; !ok {
+		return false
+	}
+	id, valid := canonicalID(kind, anyStr(b["id"]))
+	l := d.ledger()
+	if !valid || l == nil {
+		return false
+	}
+	tenant, unknown := d.requestIdentity(r)
+	if unknown != "" {
+		return false
+	}
+	run, _, found := findMade(l, kind, id, tenant)
+	return found && (run.Job == "demo" || run.Job == demoDataJob)
+}
+
 var groupsMu sync.Mutex
 
-// groups reads the saved switches. The first time there are none, they are
-// decided and saved: Demo starts on only where this install already made
-// something with a demo tool, so an update never takes away its tear down.
+// groupsMidSave runs between a save's read and its write; a test widens it.
+var groupsMidSave = func() {}
+
+// groups reads the saved switches.
 func (d *Deps) groups() groupSwitches {
-	s := groupSwitches{Product: true, Health: true}
-	if d.StateDir == "" {
-		return s
-	}
 	groupsMu.Lock()
 	defer groupsMu.Unlock()
-	raw, err := os.ReadFile(filepath.Join(d.StateDir, "groups.json"))
-	if err == nil && json.Unmarshal(raw, &s) == nil {
-		return s
+	return d.groupsLocked()
+}
+
+// groupsLocked: only a MISSING file means there are none yet. They are then
+// decided and saved: Demo starts on only where this install already made
+// something with a demo tool, so an update never takes away its tear down. A
+// file that cannot be read or understood turns nothing back on.
+func (d *Deps) groupsLocked() groupSwitches {
+	if d.StateDir == "" {
+		return groupSwitches{Product: true, Health: true}
 	}
-	s = groupSwitches{Product: true, Health: true, Demo: d.usedDemoTools()}
+	raw, err := os.ReadFile(filepath.Join(d.StateDir, "groups.json"))
 	if os.IsNotExist(err) {
+		s := groupSwitches{Product: true, Health: true, Demo: d.usedDemoTools()}
 		if err := d.saveGroups(s); err != nil {
 			d.logExc("groups", err)
 		}
+		return s
 	}
-	return s
+	var f struct{ Product, Health, Demo *bool }
+	if err != nil || json.Unmarshal(raw, &f) != nil || f.Product == nil || f.Health == nil || f.Demo == nil {
+		return groupSwitches{Damaged: true}
+	}
+	return groupSwitches{Product: *f.Product, Health: *f.Health, Demo: *f.Demo}
+}
+
+// A page ignores an answer whose rev is lower than one it has had, so a status
+// poll that started before a save cannot undo it. rev rises only when the
+// answer changes, and starts from the clock so a restart never goes back.
+var (
+	groupsSeen groupSwitches
+	groupsRev  int64
+)
+
+type groupsAnswer struct {
+	groupSwitches
+	Rev int64 `json:"rev"`
+}
+
+func answerLocked(s groupSwitches) groupsAnswer {
+	if s != groupsSeen || groupsRev == 0 {
+		groupsSeen, groupsRev = s, max(groupsRev+1, time.Now().UnixMilli())
+	}
+	return groupsAnswer{s, groupsRev}
+}
+
+func (d *Deps) groupsAnswer() groupsAnswer {
+	groupsMu.Lock()
+	defer groupsMu.Unlock()
+	return answerLocked(d.groupsLocked())
 }
 
 func (d *Deps) saveGroups(s groupSwitches) error {
@@ -252,20 +327,27 @@ func (d *Deps) registerGroupRoutes(mux router) {
 			d.json(w, r, 500, map[string]any{"ok": false, "error": "This install has no state folder to save the switches in."})
 			return
 		}
-		s := d.groups()
+		// One lock across read, apply and save, so two saves keep each other.
+		groupsMu.Lock()
+		s := d.groupsLocked()
+		groupsMidSave()
 		for name, field := range map[string]*bool{"product": &s.Product, "health": &s.Health, "demo": &s.Demo} {
 			if v, ok := b[name].(bool); ok {
 				*field = v
 			}
 		}
-		groupsMu.Lock()
+		s.Damaged = false
 		err := d.saveGroups(s)
+		var saved groupsAnswer
+		if err == nil {
+			saved = answerLocked(s)
+		}
 		groupsMu.Unlock()
 		if err != nil {
 			d.json(w, r, 500, map[string]any{"ok": false, "error": "The switches could not be saved: " + err.Error()})
 			return
 		}
 		d.auditAppend("groups-changed", httpx.Actor(r), map[string]any{"product": s.Product, "health": s.Health, "demo": s.Demo})
-		d.json(w, r, 200, map[string]any{"ok": true, "groups": s})
+		d.json(w, r, 200, map[string]any{"ok": true, "groups": saved})
 	}))
 }

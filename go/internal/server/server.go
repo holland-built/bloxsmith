@@ -244,7 +244,7 @@ func (d *Deps) vaultStatus(w http.ResponseWriter, r *http.Request) {
 	st := d.Vault.Status(d.Version, d.Cfg.VaultMode, upd)
 	// The setup checklist says the demo server needs the desktop app when this
 	// runs in a container, and the Ollama preset reaches the host from there.
-	st["groups"] = d.groups()
+	st["groups"] = d.groupsAnswer()
 	st["inContainer"] = inContainer("/.dockerenv", "/run/.containerenv")
 	st["llmSendsTo"] = llmSendsTo(st, d.Cfg.LLMBaseURL)
 	st["llmHasKey"] = llmHasKey(st, d.Cfg.LLMAPIKey)

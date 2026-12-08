@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react'
 export const GROUP_SWITCHES = [
   ['product', 'Product', 'Everyday pages and jobs. Leave on for customers.'],
   ['health', 'Health check', 'Reports and checks that only read.'],
-  ['demo', 'Demo', 'This wizard and other demo tools. They create and delete real items. Off by default.'],
+  ['demo', 'Demo', 'The lab wizard and other demo tools. They create and delete real items. Off by default.'],
 ]
 
 // A page not listed (Search result) is never switched off.
@@ -25,8 +25,15 @@ const ALL_ON = { product: true, health: true, demo: true }
 let current = ALL_ON
 const listeners = new Set()
 
+// The newest answer's number. A status poll that started before a save carries
+// a lower one, and is ignored.
+let rev = 0
+const FIELDS = ['product', 'health', 'demo', 'damaged']
+
 export function setGroups(next) {
-  if (!next || JSON.stringify(next) === JSON.stringify(current)) return
+  if (!next || next.rev < rev) return
+  rev = next.rev ?? rev
+  if (FIELDS.every((f) => !!next[f] === !!current[f])) return
   current = next
   for (const l of listeners) l()
 }
@@ -35,8 +42,8 @@ const subscribe = (l) => {
   listeners.add(l)
   return () => listeners.delete(l)
 }
-const get = () => current
-export const useGroups = () => useSyncExternalStore(subscribe, get, get)
+export const getGroups = () => current
+export const useGroups = () => useSyncExternalStore(subscribe, getGroups, getGroups)
 
 export const pageOn = (groups, id) => !PAGE_GROUPS[id] || PAGE_GROUPS[id].some((g) => groups[g])
 

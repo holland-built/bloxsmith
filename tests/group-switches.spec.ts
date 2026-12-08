@@ -71,3 +71,17 @@ test('the switches in Settings change the open page at once', async ({ page }) =
   await box('Demo').click();
   await expect(link(page, 'demo').first()).toBeAttached();
 });
+
+test('with only Demo on, a built demo can still be removed from Automate', async ({ page }) => {
+  await world(page, { product: false, health: false, demo: true });
+  const item = { id: 'dns/record/d1', kind: 'dns_record', label: 'app.acme.test', state: 'created' };
+  await page.route('**/api/desk/runs*', (route) => json(route, {
+    tenant: 'a/-', demo: {}, older_demos: [],
+    runs: [{ id: 'r-1', job: 'demo', title: 'Demo for Acme', tenant: 'a/-', created: '2026-12-01T00:00:00Z', status: 'built', objects: [item] }],
+  }));
+  await page.goto('/#automate');
+  const made = page.locator('[data-recent-changes]');
+  await page.mouse.wheel(0, 4000);
+  await expect(made).toContainText('Demo for Acme');
+  await expect(made.getByRole('button', { name: /Remove/ }).first()).toBeVisible();
+});

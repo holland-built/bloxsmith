@@ -1,15 +1,19 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"bloxsmith/internal/audit"
 	"bloxsmith/internal/httpx"
+	"bloxsmith/internal/runs"
 )
 
 func groupDeps(t *testing.T) *Deps {
@@ -113,6 +117,12 @@ func TestGroupOffRefuses(t *testing.T) {
 		{health, "POST", "/api/protected-names/apply", `{"demo":true}`, false},
 		{demo, "POST", "/api/protected-names/apply?demo=1", `{"demo":false}`, false},
 		{demo, "POST", "/api/protected-names/apply", `{"demo":true}`, true},
+		// Health check only reads: a real apply or undo is Product.
+		{health, "POST", "/api/protected-names/apply", `{"demo":false}`, false},
+		{health, "POST", "/api/protected-names/undo", `{}`, false},
+		{health, "POST", "/api/protected-names/preview", `{}`, true},
+		{product, "POST", "/api/protected-names/apply", `{}`, true},
+		{product, "POST", "/api/protected-names/undo", `{}`, true},
 		{health, "GET", "/api/ipam/spaces", "", true},
 		{health, "GET", "/api/hub/security", "", true},
 		{none, "GET", "/api/vault/status", "", true},
@@ -143,5 +153,148 @@ func TestGroupSaveNeedsAdmin(t *testing.T) {
 	}
 	if c := post("tok"); c != 200 || !d.groups().Demo {
 		t.Fatalf("admin: %d, demo=%v", c, d.groups().Demo)
+	}
+}
+
+func TestGroupRevisionRisesOnlyOnChange(t *testing.T) {
+	d := groupDeps(t)
+	first := d.groupsAnswer()
+	if again := d.groupsAnswer(); again.Rev != first.Rev {
+		t.Fatalf("rev moved with nothing changed: %d then %d", first.Rev, again.Rev)
+	}
+	if err := d.saveGroups(groupSwitches{Demo: true}); err != nil {
+		t.Fatal(err)
+	}
+	if after := d.groupsAnswer(); after.Rev <= first.Rev {
+		t.Fatalf("rev did not rise: %d then %d", first.Rev, after.Rev)
+	}
+}
+
+func TestGroupDamagedFileRefusesAndCanBeSavedAgain(t *testing.T) {
+	for name, content := range map[string]string{
+		"garbage": "{demo", "empty": "", "half": `{"demo":false}`, "unreadable": "{}",
+	} {
+		d := groupDeps(t)
+		d.Guard = &httpx.Guard{Port: "8080", Token: "tok"}
+		mode := os.FileMode(0o600)
+		if name == "unreadable" {
+			mode = 0
+		}
+		if err := os.WriteFile(filepath.Join(d.StateDir, "groups.json"), []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+		reached := func(path string) bool {
+			ok := false
+			h := d.withGroups(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { ok = true }))
+			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
+			return ok
+		}
+		for path, want := range map[string]bool{
+			"/api/best-practices": false, "/api/csp/threats": false, "/api/demo/status": false,
+			"/api/vault/status": true, "/api/groups": true, "/api/ipam/spaces": true,
+		} {
+			if got := reached(path); got != want {
+				t.Errorf("%s: %s reached=%v, want %v", name, path, got, want)
+			}
+		}
+		mux := http.NewServeMux()
+		d.registerGroupRoutes(mux)
+		req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"health":true}`))
+		req.Header.Set("X-Auth-Token", "tok")
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		if got := d.groups(); rr.Code != 200 || got != (groupSwitches{Health: true}) {
+			t.Errorf("%s: repair %d, then %+v", name, rr.Code, got)
+		}
+	}
+}
+
+func TestGroupSavesAtOnceKeepBoth(t *testing.T) {
+	d := groupDeps(t)
+	d.Guard = &httpx.Guard{Port: "8080", Token: "tok"}
+	mux := http.NewServeMux()
+	d.registerGroupRoutes(mux)
+	groupsMidSave = func() { time.Sleep(5 * time.Millisecond) }
+	t.Cleanup(func() { groupsMidSave = func() {} })
+	for round := 0; round < 5; round++ {
+		if err := d.saveGroups(groupSwitches{}); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for _, name := range []string{"product", "health", "demo"} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"`+name+`":true}`))
+				req.Header.Set("X-Auth-Token", "tok")
+				<-start
+				mux.ServeHTTP(httptest.NewRecorder(), req)
+			}()
+		}
+		close(start)
+		wg.Wait()
+		if got := d.groups(); got != (groupSwitches{Product: true, Health: true, Demo: true}) {
+			t.Fatalf("round %d: a save was undone: %+v", round, got)
+		}
+	}
+}
+
+func TestGroupDemoOnlyCanTearDownDemoItemsAndNothingElse(t *testing.T) {
+	d := groupDeps(t)
+	l := d.ledger()
+	for _, run := range []runs.Run{
+		{ID: "r-demo", Job: "demo", Tenant: "acct", Objects: []runs.Object{{ID: "dns/record/d1", Kind: "dns_record", State: runs.Created}}},
+		{ID: "r-real", Job: "dns", Tenant: "acct", Objects: []runs.Object{{ID: "dns/record/p1", Kind: "dns_record", State: runs.Created}}},
+	} {
+		if err := l.Add(run); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reached := func(sw groupSwitches, path, body string) bool {
+		if err := d.saveGroups(sw); err != nil {
+			t.Fatal(err)
+		}
+		ok := false
+		h := d.withGroups(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { ok = true }))
+		req := httptest.NewRequest("POST", path, strings.NewReader(body))
+		req = req.WithContext(context.WithValue(req.Context(), pinnedIDKey, pinnedID{id: "acct"}))
+		h.ServeHTTP(httptest.NewRecorder(), req)
+		return ok
+	}
+	demo, product := groupSwitches{Demo: true}, groupSwitches{Product: true}
+	for _, c := range []struct {
+		sw         groupSwitches
+		path, body string
+		want       bool
+	}{
+		{demo, "/api/desk/remove", `{"run":"r-demo"}`, true},
+		{demo, "/api/desk/remove", `{"run":"r-real"}`, false},
+		{product, "/api/desk/remove", `{"run":"r-demo"}`, false},
+		{product, "/api/desk/remove", `{"run":"r-real"}`, true},
+		{demo, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/d1"}`, true},
+		{demo, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/p1"}`, false},
+		{demo, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/unknown"}`, false},
+		{product, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/p1"}`, true},
+	} {
+		if got := reached(c.sw, c.path, c.body); got != c.want {
+			t.Errorf("%+v %s %s: reached=%v, want %v", c.sw, c.path, c.body, got, c.want)
+		}
+	}
+}
+
+func TestGroupPartialSaveKeepsTheOthers(t *testing.T) {
+	d := groupDeps(t)
+	d.Guard = &httpx.Guard{Port: "8080", Token: "tok"}
+	if err := d.saveGroups(groupSwitches{Health: true, Demo: true}); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	d.registerGroupRoutes(mux)
+	req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"product":true}`))
+	req.Header.Set("X-Auth-Token", "tok")
+	mux.ServeHTTP(httptest.NewRecorder(), req)
+	if got := d.groups(); got != (groupSwitches{Product: true, Health: true, Demo: true}) {
+		t.Fatalf("after saving only product: %+v", got)
 	}
 }

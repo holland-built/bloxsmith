@@ -2,6 +2,7 @@
 // newest three items still there. Everything else is on Made with Bloxsmith.
 import { lazy, Suspense, useEffect } from 'react'
 import { needsAttention } from '../lib/madeRecent.js'
+import { useGroups } from '../lib/groups.js'
 import { Card } from './ui.jsx'
 import { MadeRecentItems } from './MadeRecent.jsx'
 // Fetched only when a job needs attention.
@@ -13,8 +14,13 @@ const SOURCES = ['', 'address', 'dns', 'editor']
 export default function AutomateRecent({ api, ro }) {
   const demo = api.data?.demo ?? {}
   const tenant = api.data?.tenant
-  // Another account's jobs, and ones with nothing to remove, are on Made with Bloxsmith.
-  const open = (api.data?.runs ?? []).filter((r) => !r.source && !!tenant && r.tenant === tenant && needsAttention(r, demo))
+  const { product } = useGroups()
+  // Another account's jobs, and ones with nothing to remove, are on Made with
+  // Bloxsmith. With Product off that page is gone, so every demo still there is
+  // listed here with its Remove.
+  const open = (api.data?.runs ?? []).filter((r) => !r.source && (product
+    ? !!tenant && r.tenant === tenant && needsAttention(r, demo)
+    : r.job === 'demo' && r.status !== 'removed'))
   // While a change or its demo server is still going, check every 20 seconds.
   const building = open.some((r) => r.status === 'building' || r.status === 'removing') ||
     Object.values(demo).some((d) => d.status === 'building' || d.status === 'removing')
@@ -33,7 +39,7 @@ export default function AutomateRecent({ api, ro }) {
           </ul>
         </Suspense>
       )}
-      <MadeRecentItems api={api} sources={SOURCES} ro={ro} skip={open} />
+      {product && <MadeRecentItems api={api} sources={SOURCES} ro={ro} skip={open} />}
     </Card>
   )
 }

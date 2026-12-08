@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { jobOn, pageOn } from './groups.js'
+import { getGroups, jobOn, pageOn, setGroups } from './groups.js'
 
 const only = (g) => ({ product: false, health: false, demo: false, [g]: true })
 const PAGES = {
@@ -22,4 +22,14 @@ test('Get a demo ready is Demo; branch office is Product', () => {
   assert.ok(!jobOn(only('product'), 'demo'))
   assert.ok(jobOn(only('product'), 'branch'))
   assert.ok(!jobOn(only('demo'), 'branch'))
+})
+
+test('an answer older than the one on screen is ignored', () => {
+  const on = { product: true, health: true, demo: false }
+  setGroups({ ...on, rev: 10 })
+  setGroups({ ...on, demo: true, rev: 12 }) // what the save said
+  setGroups({ ...on, rev: 10 }) // a status poll that started before it
+  assert.equal(getGroups().demo, true)
+  setGroups({ ...on, rev: 13 })
+  assert.equal(getGroups().demo, false)
 })
