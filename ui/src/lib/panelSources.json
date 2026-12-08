@@ -97,6 +97,15 @@
     "why": "it groups ranges that touch across IP spaces, worked out in the app"
   },
   {
+    "id": "network-cloud-plan",
+    "page": "Network",
+    "name": "Cloud: planned vs built",
+    "kind": "rest",
+    "source": "the subnet list and the IP space list",
+    "builder": "no",
+    "why": "it matches planned subnets to discovered cloud subnets, worked out in the app"
+  },
+  {
     "id": "network-dhcp-leases",
     "page": "Network",
     "name": "DHCP Leases",
