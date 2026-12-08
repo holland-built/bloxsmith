@@ -17,6 +17,9 @@ type Cmd struct {
 	Dir   string
 	Env   []string // added to a minimal environment, never the whole of ours
 	Stdin string
+	// Errs, when set, gets stderr by itself, so JSON on stdout stays whole.
+	// Unset, both streams go to line as before.
+	Errs func(string)
 }
 
 // Runner runs a command and hands each output line to line. Tests swap it out.
@@ -41,21 +44,31 @@ func (ExecRunner) Run(ctx context.Context, c Cmd, line func(string)) error {
 	if c.Stdin != "" {
 		cmd.Stdin = strings.NewReader(c.Stdin)
 	}
-	pr, pw := io.Pipe()
-	cmd.Stdout, cmd.Stderr = pw, pw
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		sc := bufio.NewScanner(pr)
-		sc.Buffer(make([]byte, 64*1024), 1024*1024)
-		for sc.Scan() {
-			line(sc.Text())
-		}
-		_, _ = io.Copy(io.Discard, pr)
-	}()
+	// pipe hands each line written to it to fn.
+	pipe := func(fn func(string)) *io.PipeWriter {
+		pr, pw := io.Pipe()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sc := bufio.NewScanner(pr)
+			sc.Buffer(make([]byte, 64*1024), 1024*1024)
+			for sc.Scan() {
+				fn(sc.Text())
+			}
+			_, _ = io.Copy(io.Discard, pr)
+		}()
+		return pw
+	}
+	out := pipe(line)
+	errs := out
+	if c.Errs != nil {
+		errs = pipe(c.Errs)
+	}
+	cmd.Stdout, cmd.Stderr = out, errs
 	err := cmd.Run()
-	_ = pw.Close()
+	_ = out.Close()
+	_ = errs.Close()
 	wg.Wait()
 	return err
 }

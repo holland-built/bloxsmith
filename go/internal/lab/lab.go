@@ -96,8 +96,8 @@ func Clean(in Input) (Input, error) {
 	}
 	if p, err := netip.ParsePrefix(in.Parent); err != nil || !p.Addr().Is4() || p != p.Masked() {
 		bad = append(bad, "Enter the parent block like 10.20.0.0/16")
-	} else if p.Bits() > in.Size {
-		bad = append(bad, "The parent block is smaller than the size asked for")
+	} else if p.Bits() >= in.Size {
+		bad = append(bad, "The parent block must be bigger than the size asked for")
 	}
 	if in.Size < 24 || in.Size > 26 {
 		bad = append(bad, "Size must be /24, /25 or /26")
@@ -133,11 +133,15 @@ type Item struct {
 	// "" not started, creating (intent written, answer not seen), made, removed
 	State string `json:"state,omitempty"`
 	Ref   string `json:"ref,omitempty"`
+	// Kept is never torn down: a parent block the build had to make.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // Says is the item in words.
 func (i Item) Says() string {
 	switch i.Type {
+	case "networkcontainer":
+		return "Parent block " + i.Name + " (new, stays after tear down)"
 	case "network":
 		return "Grid network " + i.Name
 	case "fixedaddress":
@@ -161,6 +165,11 @@ type AWS struct {
 	VPC     string `json:"vpc,omitempty"`
 	Subnet  string `json:"subnet,omitempty"`
 	Zone    string `json:"zone,omitempty"`
+	// Intent: an apply that writes the DNS records was about to run. Failed:
+	// it reported an error, and Seen is which records were there right then.
+	Intent bool     `json:"intent,omitempty"`
+	Failed bool     `json:"failed,omitempty"`
+	Seen   []string `json:"seen,omitempty"`
 }
 
 // Build is the record of one lab.

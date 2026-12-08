@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"bloxsmith/internal/demo"
@@ -103,11 +104,12 @@ func SignIn(profile, region string) string {
 
 // output runs one command and returns what it printed.
 func (e *Engine) output(ctx context.Context, c demo.Cmd) (string, error) {
-	var out []string
+	var out, errs []string
+	c.Errs = func(l string) { errs = append(errs, l) }
 	err := e.Run.Run(ctx, c, func(l string) { out = append(out, l) })
-	text := strings.Join(out, "\n")
+	text := strings.Join(out, "\n") // stdout alone, so JSON stays whole
 	if err != nil {
-		tail := out
+		tail := append(append([]string{}, out...), errs...)
 		if len(tail) > 6 {
 			tail = tail[len(tail)-6:]
 		}
@@ -239,8 +241,171 @@ func (e *Engine) findAWS(ctx context.Context, b *Build) (found, error) {
 	return f, err
 }
 
+// labRecord is one DNS record the build writes in AWS.
+type labRecord struct{ label, kind, value string }
+
+func (b *Build) records() []labRecord {
+	z := b.Input.Zone()
+	var app, db string
+	for _, it := range plan(b.Input, mustPrefix(b.CIDR)) {
+		switch it.Name {
+		case "app01." + z:
+			app = it.Value
+		case "db01." + z:
+			db = it.Value
+		}
+	}
+	return []labRecord{{"app01", "A", app}, {"db01", "A", db}, {"app", "CNAME", "app01." + z}}
+}
+
+type recordSet struct {
+	Name, Type      string
+	TTL             int
+	ResourceRecords []struct{ Value string }
+}
+
+func (e *Engine) recordSets(ctx context.Context, b *Build, zone string) ([]recordSet, error) {
+	var res struct{ ResourceRecordSets []recordSet }
+	err := e.aws(ctx, b.AWS.Profile, b.AWS.Region, &res, "route53", "list-resource-record-sets", "--hosted-zone-id", zone)
+	if err == nil && res.ResourceRecordSets == nil {
+		err = fmt.Errorf("AWS gave no DNS record list")
+	}
+	return res.ResourceRecordSets, err
+}
+
+// asWritten is the label of the build's record that rr matches exactly, or "".
+func (b *Build) asWritten(rr recordSet) string {
+	for _, r := range b.records() {
+		if strings.TrimSuffix(rr.Name, ".") == r.label+"."+b.Input.Zone() && rr.Type == r.kind && rr.TTL == 300 &&
+			len(rr.ResourceRecords) == 1 && strings.TrimSuffix(rr.ResourceRecords[0].Value, ".") == r.value {
+			return r.label
+		}
+	}
+	return ""
+}
+
+// mayOwn says whether a record that matches exactly can be the build's: the
+// state file holds it, or the apply that was to write it never reported back.
+// After a failed apply only what was seen right then counts, so a name someone
+// adds later is theirs.
+func (b *Build) mayOwn(label string, inState map[string]bool) bool {
+	switch {
+	case inState["aws_route53_record."+label]:
+		return true
+	case !b.AWS.Intent:
+		return false
+	case b.AWS.Failed:
+		return slices.Contains(b.AWS.Seen, label)
+	}
+	return true
+}
+
+// inState is what the build's state file tracks.
+func inState(b *Build, run func(...string) (string, error)) (map[string]bool, error) {
+	have := map[string]bool{}
+	if _, err := os.Stat(filepath.Join(b.Folder, "aws", "terraform.tfstate")); err != nil {
+		return have, nil
+	}
+	out, err := run("state", "list", "-no-color")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range strings.Fields(out) {
+		have[l] = true
+	}
+	return have, nil
+}
+
+// noteRecords writes down, right after a failed apply, which records are there.
+func (e *Engine) noteRecords(ctx context.Context, b *Build) {
+	b.AWS.Failed = true
+	zone, err := e.ownZone(ctx, b)
+	if err != nil || zone == "" {
+		return
+	}
+	sets, err := e.recordSets(ctx, b, zone)
+	if err != nil {
+		return
+	}
+	for _, rr := range sets {
+		if l := b.asWritten(rr); l != "" && !slices.Contains(b.AWS.Seen, l) {
+			b.AWS.Seen = append(b.AWS.Seen, l)
+		}
+	}
+}
+
+// owned checks that every thing the state file or the record names is still
+// marked as this build's, and looks for a zone that never got its mark. It
+// returns what to look inside and what is wrong.
+func (e *Engine) owned(ctx context.Context, b *Build) (found, []string, error) {
+	f, err := e.findAWS(ctx, b)
+	if err != nil {
+		return f, nil, err
+	}
+	state := filepath.Join(b.Folder, "aws", "terraform.tfstate")
+	id := func(typ, attr, recorded string) string {
+		if v := demo.StateAttr(state, typ, attr); v != "" {
+			return v
+		}
+		return recorded
+	}
+	p, r := b.AWS.Profile, b.AWS.Region
+	var bad []string
+	lost := func(what, id string) {
+		bad = append(bad, "AWS "+what+" "+id+" is no longer tagged as this build's")
+	}
+	if v := id("aws_vpc", "id", b.AWS.VPC); v != "" && v != f.vpc {
+		vpcs, err := e.vpcs(ctx, p, r)
+		if err != nil {
+			return f, nil, err
+		}
+		if slices.ContainsFunc(vpcs, func(x awsVPC) bool { return x.VpcId == v }) {
+			lost("VPC", v)
+			f.vpc = v
+		}
+	}
+	if v := id("aws_subnet", "id", b.AWS.Subnet); v != "" && v != f.subnet {
+		var res struct{ Subnets []struct{ SubnetId string } }
+		if err := e.aws(ctx, p, r, &res, "ec2", "describe-subnets", "--filters", "Name=subnet-id,Values="+v); err != nil {
+			return f, nil, err
+		}
+		if len(res.Subnets) > 0 {
+			lost("subnet", v)
+			f.subnet = v
+		}
+	}
+	zones, err := e.hostedZones(ctx, p, r)
+	if err != nil {
+		return f, nil, err
+	}
+	stateZone := id("aws_route53_zone", "zone_id", b.AWS.Zone)
+	for _, z := range zones {
+		if z.id() == f.zone {
+			continue
+		}
+		if z.id() == stateZone {
+			lost("DNS zone", z.id())
+			f.zone = z.id()
+			continue
+		}
+		if f.vpc == "" || !strings.EqualFold(strings.TrimSuffix(z.Name, "."), b.Input.Zone()) {
+			continue
+		}
+		var res struct{ VPCs []struct{ VPCId string } }
+		if err := e.aws(ctx, p, r, &res, "route53", "get-hosted-zone", "--id", z.id()); err != nil {
+			return f, nil, err
+		}
+		for _, v := range res.VPCs {
+			if v.VPCId == f.vpc {
+				bad = append(bad, "AWS DNS zone "+b.Input.Zone()+" ("+z.id()+") is on this lab's VPC but not tagged as this build's. Delete it in Route 53 if it is not wanted")
+			}
+		}
+	}
+	return f, bad, nil
+}
+
 // foreign lists what sits in the lab's VPC or zone that the build did not make.
-func (e *Engine) foreign(ctx context.Context, b *Build, f found) ([]string, error) {
+func (e *Engine) foreign(ctx context.Context, b *Build, f found, have map[string]bool) ([]string, error) {
 	var out []string
 	p, r := b.AWS.Profile, b.AWS.Region
 	if f.vpc != "" {
@@ -275,16 +440,13 @@ func (e *Engine) foreign(ctx context.Context, b *Build, f found) ([]string, erro
 		}
 	}
 	if f.zone != "" {
-		var res struct {
-			ResourceRecordSets []struct{ Name, Type string }
-		}
-		if err := e.aws(ctx, p, r, &res, "route53", "list-resource-record-sets", "--hosted-zone-id", f.zone); err != nil {
+		sets, err := e.recordSets(ctx, b, f.zone)
+		if err != nil {
 			return nil, err
 		}
-		z := b.Input.Zone() + "."
-		own := map[string]bool{z + " NS": true, z + " SOA": true, "app01." + z + " A": true, "db01." + z + " A": true, "app." + z + " CNAME": true}
-		for _, rr := range res.ResourceRecordSets {
-			if !own[rr.Name+" "+rr.Type] {
+		for _, rr := range sets {
+			apex := strings.TrimSuffix(rr.Name, ".") == b.Input.Zone() && (rr.Type == "NS" || rr.Type == "SOA")
+			if l := b.asWritten(rr); !apex && (l == "" || !b.mayOwn(l, have)) {
 				out = append(out, "AWS DNS record "+strings.TrimSuffix(rr.Name, ".")+" ("+rr.Type+")")
 			}
 		}
@@ -373,32 +535,27 @@ func (e *Engine) reconcile(ctx context.Context, b *Build, run func(...string) (s
 	if err != nil {
 		return err
 	}
-	have := map[string]bool{}
-	if _, err := os.Stat(filepath.Join(b.Folder, "aws", "terraform.tfstate")); err == nil {
-		out, err := run("state", "list", "-no-color")
-		if err != nil {
-			return err
-		}
-		for _, l := range strings.Fields(out) {
-			have[l] = true
-		}
+	have, err := inState(b, run)
+	if err != nil {
+		return err
 	}
 	imports := [][2]string{{"aws_vpc.lab", f.vpc}, {"aws_subnet.lab", f.subnet}, {"aws_route53_zone.lab", f.zone}}
 	if f.zone != "" {
-		var res struct {
-			ResourceRecordSets []struct{ Name, Type string }
-		}
-		if err := e.aws(ctx, b.AWS.Profile, b.AWS.Region, &res, "route53", "list-resource-record-sets", "--hosted-zone-id", f.zone); err != nil {
+		sets, err := e.recordSets(ctx, b, f.zone)
+		if err != nil {
 			return err
 		}
-		there := map[string]bool{}
-		for _, rr := range res.ResourceRecordSets {
-			there[strings.TrimSuffix(rr.Name, ".")+" "+rr.Type] = true
-		}
-		for _, r := range [][2]string{{"app01", "A"}, {"db01", "A"}, {"app", "CNAME"}} {
-			name := r[0] + "." + b.Input.Zone()
-			if there[name+" "+r[1]] {
-				imports = append(imports, [2]string{"aws_route53_record." + r[0], f.zone + "_" + name + "_" + r[1]})
+		for _, rr := range sets {
+			name := strings.TrimSuffix(rr.Name, ".")
+			l := b.asWritten(rr)
+			if l != "" && b.mayOwn(l, have) {
+				imports = append(imports, [2]string{"aws_route53_record." + l, f.zone + "_" + name + "_" + rr.Type})
+				continue
+			}
+			for _, r := range b.records() {
+				if name == r.label+"."+b.Input.Zone() && rr.Type == r.kind {
+					return fmt.Errorf("the DNS record %s is not one this build can show it made. Delete it in Route 53, then try again", name)
+				}
 			}
 		}
 	}

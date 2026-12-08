@@ -326,6 +326,7 @@ export default function Lab() {
               <thead className="max-md:hidden"><tr className="border-b border-card-border"><th className="py-2 pr-3">#</th><th className="py-2 pr-3">Item</th><th className="py-2">See it here</th></tr></thead>
               <tbody>
                 {[
+                  ...(p.newParent ? [[<>Parent block <code className="font-mono">{p.parent}</code> (new, stays after tear down)</>, <Out key="p" href={L.networks}>Portal: {p.spaceName} networks</Out>]] : []),
                   [<>Network <code className="font-mono">{p.cidr}</code>, named <code className="font-mono">{p.name}</code></>, <><Out href={L.networks}>Portal: {p.spaceName} networks</Out><br /><Out href={L.nios}>NIOS</Out>: IPAM</>],
                   [`${p.input.reserve?.length || 0} reservations`, <><Out href={L.networks}>Portal: networks</Out>, then open the /{p.input.size}</>],
                   [<>Zone <span className="font-mono break-all">{p.zone}<br />app01.{p.zone}<br />db01.{p.zone}<br />app.{p.zone}</span></>, <><Out href={L.zones}>Portal: {p.input.dnsView} zones</Out><br /><Out href={L.nios}>NIOS</Out>: DNS</>],

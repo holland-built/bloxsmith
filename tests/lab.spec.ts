@@ -15,7 +15,7 @@ const BUILD = {
 const PLAN = {
   input: { customer: 'Acme & Co', size: 24, reserve: [1, 2, 3, 50], dnsView: 'default' },
   name: 'acme-co-lab', zone: 'acme-co-lab.test', cidr: '10.20.0.0/24', spaceName: 'default-example',
-  awsAccount: '111111111111', items: [],
+  awsAccount: '111111111111', items: [], newParent: true, parent: '10.20.0.0/16',
 };
 const LINKS = {
   networks: 'https://csp.infoblox.com/#/ipam', zones: 'https://csp.infoblox.com/#/dns/views', nios: 'https://gm.example.test/ui/',
@@ -67,6 +67,7 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
 
     await expect(page.getByText('No overlap in the Grid or AWS')).toBeVisible();
+    await expect(page.getByText('(new, stays after tear down)')).toBeVisible();
     await expect(page.getByRole('link', { name: 'AWS subnets' })).toBeVisible();
     expect(sent.map((s) => s.url)).toEqual(['preview']);
     await shot('3-preview');

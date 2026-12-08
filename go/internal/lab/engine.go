@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -270,6 +272,8 @@ type Preview struct {
 	AWSAccount string            `json:"awsAccount"`
 	Items      []Item            `json:"items"`
 	Links      map[string]string `json:"links"`
+	NewParent  bool              `json:"newParent"`
+	Parent     string            `json:"parent"`
 
 	license string
 }
@@ -314,6 +318,7 @@ func (e *Engine) Preview(ctx context.Context, in Input) (*Preview, error) {
 	}
 
 	parent := mustPrefix(in.Parent)
+	p.Parent = parent.String()
 	var used []netip.Prefix
 	isBlock := false
 	for _, typ := range []string{"network", "networkcontainer"} {
@@ -330,12 +335,14 @@ func (e *Engine) Preview(ctx context.Context, in Input) (*Preview, error) {
 				isBlock = isBlock || pre == parent
 				continue // the parent block and its own parents hold the lab
 			}
+			// A container cannot be a plain network, or sit inside one.
+			if typ == "network" && pre.Bits() <= parent.Bits() && pre.Contains(parent.Addr()) {
+				return nil, fmt.Errorf("%s cannot be the parent block: the Grid has %s as a plain network in network view %s. Change the parent block", parent, pre, in.NetworkView)
+			}
 			used = append(used, pre)
 		}
 	}
-	if !isBlock {
-		return nil, fmt.Errorf("%s is not a network container in Grid network view %s. Choose a parent block that is already there", parent, in.NetworkView)
-	}
+	p.NewParent = !isBlock
 
 	zones, err := w.all(ctx, "zone_auth", map[string]string{"fqdn": p.Zone, "view": in.DNSView}, "fqdn,view")
 	if err != nil {
@@ -394,6 +401,9 @@ func (e *Engine) Preview(ctx context.Context, in Input) (*Preview, error) {
 	}
 	p.CIDR = cidr.String()
 	p.Items = plan(in, cidr)
+	if p.NewParent {
+		p.Items = append([]Item{{Type: "networkcontainer", Name: parent.String(), Kept: true}}, p.Items...)
+	}
 	p.Links = e.links(ctx, in, p.Grid, p.Name)
 	return p, nil
 }
@@ -463,7 +473,7 @@ func (e *Engine) Start(ctx context.Context, want *Preview) (*Build, error) {
 	if err != nil {
 		return nil, fmt.Errorf("checked again before building, and: %w", err)
 	}
-	if now.CIDR != want.CIDR || now.AWSAccount != want.AWSAccount || now.Grid != want.Grid {
+	if now.CIDR != want.CIDR || now.AWSAccount != want.AWSAccount || now.Grid != want.Grid || (now.NewParent && !want.NewParent) {
 		return nil, fmt.Errorf("something changed since the preview. Preview again")
 	}
 	id := newID(Slug(now.Input.Customer))
@@ -511,13 +521,73 @@ func (e *Engine) Resume(ctx context.Context, id string) (*Build, error) {
 	if err := e.same(ctx, b); err != nil {
 		return b, err
 	}
+	if err := e.recheck(ctx, b); err != nil {
+		return b, err
+	}
 	return b, e.make(ctx, b)
+}
+
+// recheck looks for overlap again before a build is carried on, leaving out
+// what the build itself owns.
+func (e *Engine) recheck(ctx context.Context, b *Build) error {
+	cidr := mustPrefix(b.CIDR)
+	w := e.wapi(b.License)
+	for _, typ := range []string{"network", "networkcontainer"} {
+		rows, err := w.all(ctx, typ, map[string]string{"network_view": b.Input.NetworkView}, "network,comment")
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			pre, err := netip.ParsePrefix(s(r, "network"))
+			if err != nil {
+				return fmt.Errorf("the Grid listed a network that could not be read")
+			}
+			parent := typ == "networkcontainer" && pre.Bits() < cidr.Bits()
+			if !parent && pre.Overlaps(cidr) && s(r, "comment") != b.Marker() {
+				return fmt.Errorf("overlap: the Grid now has %s, which this build did not make. Tear this lab down and preview again", pre)
+			}
+		}
+	}
+	vpcs, err := e.vpcs(ctx, b.AWS.Profile, b.AWS.Region)
+	if err != nil {
+		return err
+	}
+	ownVPC := ""
+	for _, v := range vpcs {
+		if v.tag("bloxsmith_build") == b.ID {
+			ownVPC = v.VpcId
+			continue
+		}
+		blocks := []string{v.CidrBlock}
+		for _, a := range v.Assoc {
+			blocks = append(blocks, a.CidrBlock)
+		}
+		for _, c := range blocks {
+			if pre, err := netip.ParsePrefix(c); err == nil && pre.Overlaps(cidr) {
+				return fmt.Errorf("overlap: AWS VPC %s now uses %s. Tear this lab down and preview again", v.VpcId, pre)
+			}
+		}
+	}
+	zones, err := e.hostedZones(ctx, b.AWS.Profile, b.AWS.Region)
+	if err != nil {
+		return err
+	}
+	own, err := e.ownZone(ctx, b)
+	if err != nil {
+		return err
+	}
+	for _, z := range zones {
+		if strings.EqualFold(strings.TrimSuffix(z.Name, "."), b.Input.Zone()) && z.id() != own {
+			return fmt.Errorf("AWS has a DNS zone %s (%s) that is not tagged as this build's%s. Delete it in Route 53, then try again", b.Input.Zone(), z.id(), idPart(ownVPC))
+		}
+	}
+	return nil
 }
 
 // match is the search that finds one item again.
 func match(b *Build, it Item) map[string]string {
 	switch it.Type {
-	case "network":
+	case "network", "networkcontainer":
 		return map[string]string{"network": it.Name, "network_view": b.Input.NetworkView}
 	case "fixedaddress":
 		return map[string]string{"ipv4addr": it.Name, "network_view": b.Input.NetworkView}
@@ -546,7 +616,7 @@ func (e *Engine) lookup(ctx context.Context, b *Build, it Item) (ref string, tak
 func body(b *Build, it Item) map[string]any {
 	m := map[string]any{"comment": b.Marker()}
 	switch it.Type {
-	case "network":
+	case "network", "networkcontainer":
 		m["network"], m["network_view"] = it.Name, b.Input.NetworkView
 	case "fixedaddress":
 		m["ipv4addr"], m["network_view"], m["match_client"], m["name"] = it.Name, b.Input.NetworkView, "RESERVED", it.Value
@@ -594,11 +664,23 @@ func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 		if err != nil {
 			return fmt.Errorf("%s: %w", it.Says(), err)
 		}
+		// A parent block someone else made meanwhile serves just as well.
+		if taken && ref == "" && it.Kept {
+			it.State = "made"
+			if err := e.Store.Save(b); err != nil {
+				return err
+			}
+			continue
+		}
 		if taken && ref == "" {
 			it.State = ""
 			return fmt.Errorf("%s: something else already has that name or address", it.Says())
 		}
 		if ref == "" {
+			// Asked again: the lookup can be slow.
+			if err := e.May(); err != nil {
+				return err
+			}
 			ref, err = w.create(ctx, it.Type, body(b, *it))
 			var we *wapiError
 			if errors.As(err, &we) && (we.status == 0 || we.status >= 500) {
@@ -636,10 +718,20 @@ func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 			return fmt.Errorf("AWS: %w", err)
 		}
 	}
+	b.AWS.Intent = true
+	if err := e.Store.Save(b); err != nil {
+		return err
+	}
 	if err := e.May(); err != nil {
 		return err
 	}
+	// Until this apply answers, a crash leaves the records to be matched.
+	b.AWS.Failed = false
+	if err := e.Store.Save(b); err != nil {
+		return err
+	}
 	if _, err := run("apply", "-auto-approve", "-input=false", "-no-color"); err != nil {
+		e.noteRecords(ctx, b)
 		return fmt.Errorf("AWS: %w", err)
 	}
 	out, err := run("output", "-json")
@@ -723,6 +815,22 @@ func (e *Engine) inNetwork(ctx context.Context, b *Build, network string) ([]str
 	return out, nil
 }
 
+// stateRecords is which DNS records the state file tracks, read without
+// running anything, for the dry-run list.
+func (e *Engine) stateRecords(b *Build) map[string]bool {
+	var st struct {
+		Resources []struct{ Type, Name string }
+	}
+	raw, err := os.ReadFile(filepath.Join(b.Folder, "aws", "terraform.tfstate"))
+	have := map[string]bool{}
+	if err == nil && json.Unmarshal(raw, &st) == nil {
+		for _, r := range st.Resources {
+			have[r.Type+"."+r.Name] = true
+		}
+	}
+	return have
+}
+
 // Removal is what teardown would delete, in order, and what it will leave.
 type Removal struct {
 	Removes []string `json:"removes"`
@@ -759,39 +867,50 @@ func (e *Engine) Plan(ctx context.Context, id string) (*Removal, error) {
 	}
 	r := &Removal{Removes: []string{}, Left: []string{}, Keeps: "The parent block " + b.Input.Parent + " stays."}
 	if b.AWS.State != "" && b.AWS.State != "removed" {
-		f, err := e.findAWS(ctx, b)
+		f, other, err := e.owned(ctx, b)
 		if err != nil {
 			return nil, err
 		}
-		other, err := e.foreign(ctx, b, f)
+		inside, err := e.foreign(ctx, b, f, e.stateRecords(b))
 		if err != nil {
 			return nil, err
 		}
+		other = append(other, inside...)
 		if len(other) > 0 {
 			r.Left = append(r.Left, other...)
 		} else {
 			r.Removes = append(r.Removes, awsItems(b)...)
 		}
 	}
+	stuck := map[string]bool{}
 	for i := len(b.Items) - 1; i >= 0; i-- {
 		it := b.Items[i]
-		if it.State == "" || it.State == "removed" {
+		if it.Kept || it.State == "" || it.State == "removed" {
+			continue
+		}
+		ref, taken, err := e.lookup(ctx, b, it)
+		if err != nil {
+			return nil, err
+		}
+		if (ref == "" && taken) || stuck[it.Type] {
+			why := unmarked
+			if stuck[it.Type] {
+				why = "kept until the items inside it are removed"
+			}
+			r.Left = append(r.Left, it.Says()+": "+why)
+			hold(stuck, it.Type)
 			continue
 		}
 		var other []string
 		switch it.Type {
 		case "zone_auth":
-			if ref, _, err := e.lookup(ctx, b, it); err != nil {
-				return nil, err
-			} else if ref != "" {
+			if ref != "" {
 				if other, err = e.inZone(ctx, b, it.Name); err != nil {
 					return nil, err
 				}
 			}
 		case "network":
-			if ref, _, err := e.lookup(ctx, b, it); err != nil {
-				return nil, err
-			} else if ref != "" {
+			if ref != "" {
 				if other, err = e.inNetwork(ctx, b, it.Name); err != nil {
 					return nil, err
 				}
@@ -804,6 +923,18 @@ func (e *Engine) Plan(ctx context.Context, id string) (*Removal, error) {
 		r.Removes = append(r.Removes, it.Says())
 	}
 	return r, nil
+}
+
+const unmarked = "something is still there but is no longer marked as this build's, so it was left"
+
+// hold keeps what contains an item that stays.
+func hold(stuck map[string]bool, typ string) {
+	switch typ {
+	case "record:a", "record:cname":
+		stuck["zone_auth"], stuck["network"] = true, true
+	case "fixedaddress":
+		stuck["network"] = true
+	}
 }
 
 // Teardown removes the build's own things in reverse order. What fails or is
@@ -863,7 +994,7 @@ func (e *Engine) Teardown(ctx context.Context, id string) (*Build, error) {
 	stuck := map[string]bool{}
 	for i := len(b.Items) - 1; i >= 0; i-- {
 		it := &b.Items[i]
-		if it.State == "" || it.State == "removed" {
+		if it.Kept || it.State == "" || it.State == "removed" {
 			continue
 		}
 		if err := e.May(); err != nil {
@@ -875,7 +1006,10 @@ func (e *Engine) Teardown(ctx context.Context, id string) (*Build, error) {
 			b.Left = append(b.Left, it.Says()+": kept until the items inside it are removed")
 			continue
 		}
-		ref, _, err := e.lookup(ctx, b, *it)
+		ref, taken, err := e.lookup(ctx, b, *it)
+		if err == nil && ref == "" && taken {
+			err = errors.New(unmarked)
+		}
 		if err == nil && ref != "" {
 			var other []string
 			switch it.Type {
@@ -896,12 +1030,7 @@ func (e *Engine) Teardown(ctx context.Context, id string) (*Build, error) {
 		}
 		if err != nil {
 			b.Left = append(b.Left, it.Says()+": "+err.Error())
-			switch it.Type {
-			case "record:a", "record:cname":
-				stuck["zone_auth"], stuck["network"] = true, true
-			case "fixedaddress":
-				stuck["network"] = true
-			}
+			hold(stuck, it.Type)
 			continue
 		}
 		it.State = "removed"
@@ -916,20 +1045,24 @@ func (e *Engine) removeAWS(ctx context.Context, b *Build) error {
 	if err := e.May(); err != nil {
 		return err
 	}
-	f, err := e.findAWS(ctx, b)
+	f, other, err := e.owned(ctx, b)
 	if err != nil {
 		return err
-	}
-	other, err := e.foreign(ctx, b, f)
-	if err != nil {
-		return err
-	}
-	if len(other) > 0 {
-		return fmt.Errorf("the lab's VPC or zone now holds things this build did not make, so nothing in AWS was removed: %s", strings.Join(other, ", "))
 	}
 	run, err := e.tofu(ctx, b)
 	if err != nil {
 		return err
+	}
+	have, err := inState(b, run)
+	if err != nil {
+		return err
+	}
+	inside, err := e.foreign(ctx, b, f, have)
+	if err != nil {
+		return err
+	}
+	if other = append(other, inside...); len(other) > 0 {
+		return fmt.Errorf("something in the lab's AWS half is not, or is no longer, this build's, so nothing in AWS was removed: %s", strings.Join(other, ", "))
 	}
 	if err := e.reconcile(ctx, b, run); err != nil {
 		return err
@@ -969,12 +1102,12 @@ func (e *Engine) ReadBack(ctx context.Context, id string) (map[string]Seen, map[
 
 	grid := Seen{true, "NIOS has it"}
 	for _, it := range b.Items {
-		ref, _, err := e.lookup(ctx, b, it)
+		ref, taken, err := e.lookup(ctx, b, it)
 		if err != nil {
 			grid = Seen{false, "NIOS could not be read"}
 			break
 		}
-		if ref == "" {
+		if ref == "" && !(it.Kept && taken) {
 			grid = Seen{false, "NIOS is missing " + it.Says()}
 			break
 		}

@@ -565,7 +565,7 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 
 ## Build a lab
 
-One customer's lab in a NIOS Grid and in AWS at the same time, one step at a time: who it is for and where, what to make, a preview, then the result. It makes a network with reservations and the names app01, db01 and app in a zone ending `.test`, and in AWS a VPC, a subnet and a private DNS zone with the same names. The parent block must already be in the Grid.
+One customer's lab in a NIOS Grid and in AWS at the same time, one step at a time: who it is for and where, what to make, a preview, then the result. It makes a network with reservations and the names app01, db01 and app in a zone ending `.test`, and in AWS a VPC, a subnet and a private DNS zone with the same names. If the parent block is not in the Grid yet, Preview says so and Build makes it first; it stays after tear down.
 
 It needs OpenTofu and the AWS command line tool on the computer running Bloxsmith, signed in with `aws login --profile <name> --region <region>`. Bloxsmith never stores AWS keys.
 

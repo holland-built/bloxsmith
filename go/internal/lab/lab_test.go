@@ -30,6 +30,7 @@ type grid struct {
 	lose    string // type whose create lands but answers 502
 	failDel string // type whose delete fails
 	onPost  func(typ string)
+	onGet   func(typ string)
 }
 
 func (g *grid) add(typ string, kv ...string) map[string]any {
@@ -63,6 +64,9 @@ func (g *grid) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
+		if g.onGet != nil {
+			g.onGet(typ)
+		}
 		var rows []map[string]any
 		q := r.URL.Query()
 		for _, o := range g.objs {
@@ -162,13 +166,20 @@ type cloud struct {
 	state    map[string]bool // tofu address → in the state file
 	extraENI bool
 	build    string
+	ips      map[string]string
 	zone     string
 	calls    []string
 	loseOnce bool // apply makes everything, records nothing, fails
+
+	failAfter  int               // apply makes this many things, keeps them in state, fails
+	untagged   map[string]bool   // vpc, subnet, zone whose tag was removed
+	values     map[string]string // record name → a value other than the build's
+	orphanZone bool              // a same-named untagged zone on the lab's VPC
+	warn       bool              // every command warns on stderr
 }
 
 func newCloud() *cloud {
-	return &cloud{account: "111111111111", signedIn: true, live: map[string]bool{}, state: map[string]bool{}}
+	return &cloud{account: "111111111111", signedIn: true, live: map[string]bool{}, state: map[string]bool{}, untagged: map[string]bool{}, values: map[string]string{}}
 }
 
 var tofuAll = []string{"aws_vpc.lab", "aws_subnet.lab", "aws_route53_zone.lab", "aws_route53_record.app01", "aws_route53_record.db01", "aws_route53_record.app"}
@@ -176,6 +187,24 @@ var tofuAll = []string{"aws_vpc.lab", "aws_subnet.lab", "aws_route53_zone.lab", 
 func (c *cloud) Run(_ context.Context, cmd demo.Cmd, line func(string)) error {
 	args := strings.Join(cmd.Args, " ")
 	c.calls = append(c.calls, filepath.Base(cmd.Name)+" "+args)
+	if c.warn {
+		if cmd.Errs != nil {
+			cmd.Errs("Warning: something is deprecated")
+		} else {
+			line("Warning: something is deprecated")
+		}
+	}
+	// save writes a state file with the ids of what it tracks.
+	save := func() {
+		var res []map[string]any
+		for a, attrs := range map[string]map[string]string{"aws_vpc.lab": {"id": "vpc-1"}, "aws_subnet.lab": {"id": "subnet-1"}, "aws_route53_zone.lab": {"zone_id": "Z1"}} {
+			if c.state[a] {
+				res = append(res, map[string]any{"type": strings.TrimSuffix(a, ".lab"), "instances": []any{map[string]any{"attributes": attrs}}})
+			}
+		}
+		raw, _ := json.Marshal(map[string]any{"resources": res})
+		_ = os.WriteFile(filepath.Join(cmd.Dir, "terraform.tfstate"), raw, 0o644)
+	}
 	say := func(v any) error { b, _ := json.Marshal(v); line(string(b)); return nil }
 	obj := func(k string, v any) error { return say(map[string]any{k: v}) }
 	if filepath.Base(cmd.Name) == "tofu" {
@@ -183,8 +212,18 @@ func (c *cloud) Run(_ context.Context, cmd demo.Cmd, line func(string)) error {
 		raw, _ := os.ReadFile(filepath.Join(cmd.Dir, "terraform.tfvars.json"))
 		_ = json.Unmarshal(raw, &vars)
 		c.build, c.zone = vars["build"], vars["zone"]
+		c.ips = map[string]string{"app01": vars["app_ip"], "db01": vars["db_ip"], "app": "app01." + vars["zone"]}
 		switch cmd.Args[0] {
 		case "apply":
+			if n := c.failAfter; n > 0 {
+				c.failAfter = 0
+				for _, a := range tofuAll[:n] {
+					c.live[a], c.state[a] = true, true
+				}
+				save()
+				line("Error: it broke")
+				return errors.New("exit 1")
+			}
 			for _, a := range tofuAll {
 				if c.live[a] && !c.state[a] {
 					line("Error: already exists " + a)
@@ -200,10 +239,10 @@ func (c *cloud) Run(_ context.Context, cmd demo.Cmd, line func(string)) error {
 			for _, a := range tofuAll {
 				c.state[a] = true
 			}
-			_ = os.WriteFile(filepath.Join(cmd.Dir, "terraform.tfstate"), []byte("{}"), 0o644)
+			save()
 		case "import":
 			c.state[cmd.Args[len(cmd.Args)-2]] = true
-			_ = os.WriteFile(filepath.Join(cmd.Dir, "terraform.tfstate"), []byte("{}"), 0o644)
+			save()
 		case "state":
 			for a := range c.state {
 				line(a)
@@ -224,7 +263,12 @@ func (c *cloud) Run(_ context.Context, cmd demo.Cmd, line func(string)) error {
 	if !c.signedIn {
 		return errors.New("expired")
 	}
-	tags := []map[string]string{{"Key": "bloxsmith_build", "Value": c.build}}
+	tagged := func(what string) []map[string]string {
+		if c.untagged[what] {
+			return []map[string]string{}
+		}
+		return []map[string]string{{"Key": "bloxsmith_build", "Value": c.build}}
+	}
 	switch cmd.Args[0] + " " + cmd.Args[1] {
 	case "sts get-caller-identity":
 		return obj("Account", c.account)
@@ -233,13 +277,14 @@ func (c *cloud) Run(_ context.Context, cmd demo.Cmd, line func(string)) error {
 	case "ec2 describe-vpcs":
 		v := append([]map[string]any{}, c.vpcs...)
 		if c.live["aws_vpc.lab"] {
-			v = append(v, map[string]any{"VpcId": "vpc-1", "Tags": tags})
+			v = append(v, map[string]any{"VpcId": "vpc-1", "Tags": tagged("vpc")})
 		}
 		return obj("Vpcs", v)
 	case "ec2 describe-subnets":
 		v := []map[string]any{}
-		if c.live["aws_subnet.lab"] {
-			v = append(v, map[string]any{"SubnetId": "subnet-1", "Tags": tags})
+		// A tag filter does not match an untagged subnet.
+		if c.live["aws_subnet.lab"] && !(c.untagged["subnet"] && strings.Contains(args, "Name=tag:")) {
+			v = append(v, map[string]any{"SubnetId": "subnet-1", "Tags": tagged("subnet")})
 		}
 		return obj("Subnets", v)
 	case "ec2 describe-network-interfaces":
@@ -261,14 +306,26 @@ func (c *cloud) Run(_ context.Context, cmd demo.Cmd, line func(string)) error {
 		if c.live["aws_route53_zone.lab"] {
 			v = append(v, map[string]string{"Id": "/hostedzone/Z1", "Name": c.zone + "."})
 		}
+		if c.orphanZone {
+			v = append(v, map[string]string{"Id": "/hostedzone/Z9", "Name": c.zone + "."})
+		}
 		return obj("HostedZones", v)
 	case "route53 list-tags-for-resource":
-		return obj("ResourceTagSet", map[string]any{"Tags": tags})
+		if strings.Contains(args, "Z9") {
+			return obj("ResourceTagSet", map[string]any{"Tags": []any{}})
+		}
+		return obj("ResourceTagSet", map[string]any{"Tags": tagged("zone")})
+	case "route53 get-hosted-zone":
+		return obj("VPCs", []map[string]string{{"VPCId": "vpc-1"}})
 	case "route53 list-resource-record-sets":
-		v := []map[string]string{{"Name": c.zone + ".", "Type": "NS"}}
+		v := []map[string]any{{"Name": c.zone + ".", "Type": "NS"}}
 		for _, r := range [][3]string{{"app01", "A", "aws_route53_record.app01"}, {"db01", "A", "aws_route53_record.db01"}, {"app", "CNAME", "aws_route53_record.app"}} {
 			if c.live[r[2]] {
-				v = append(v, map[string]string{"Name": r[0] + "." + c.zone + ".", "Type": r[1]})
+				value := c.values[r[0]]
+				if value == "" {
+					value = c.ips[r[0]]
+				}
+				v = append(v, map[string]any{"Name": r[0] + "." + c.zone + ".", "Type": r[1], "TTL": 300, "ResourceRecords": []map[string]string{{"Value": value}}})
 			}
 		}
 		return obj("ResourceRecordSets", v)
@@ -348,7 +405,6 @@ func TestPreviewRefuses(t *testing.T) {
 		"overlap": {func(_ *Input, _ *grid, c *cloud) {
 			c.vpcs = []map[string]any{{"VpcId": "v", "CidrBlock": "10.0.0.0/8"}}
 		}, "overlap"},
-		"no parent":    {func(in *Input, _ *grid, _ *cloud) { in.Parent = "10.99.0.0/16" }, "not a network container"},
 		"region":       {func(in *Input, _ *grid, _ *cloud) { in.Region = "$(rm)" }, "region"},
 		"profile":      {func(in *Input, _ *grid, _ *cloud) { in.Profile = "--debug" }, "profile"},
 		"size":         {func(in *Input, _ *grid, _ *cloud) { in.Size = 16 }, "Size"},
@@ -502,8 +558,8 @@ func TestTeardownLeavesAReplacedObject(t *testing.T) {
 	b := built(t, e)
 	g.of("network")[0]["comment"] = "someone else's"
 	b, err := e.Teardown(ctx, b.ID)
-	if err != nil || len(g.of("network")) != 1 {
-		t.Fatalf("deleted an object without the marker: %v", err)
+	if err == nil || len(g.of("network")) != 1 || len(b.Left) == 0 {
+		t.Fatalf("deleted or forgot an object without the marker: %v", err)
 	}
 }
 
