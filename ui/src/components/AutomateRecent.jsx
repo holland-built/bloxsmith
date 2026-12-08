@@ -16,10 +16,10 @@ export default function AutomateRecent({ api, ro }) {
   const tenant = api.data?.tenant
   const { product } = useGroups()
   // Another account's jobs, and ones with nothing to remove, are on Made with
-  // Bloxsmith. With Product off that page is gone, so every demo still there is
-  // listed here with its Remove.
-  const open = (api.data?.runs ?? []).filter((r) => !r.source && (product
-    ? !!tenant && r.tenant === tenant && needsAttention(r, demo)
+  // Bloxsmith. With Product off that page is gone, so every demo still there in
+  // this account is listed here with its Remove.
+  const open = (api.data?.runs ?? []).filter((r) => !r.source && !!tenant && r.tenant === tenant && (product
+    ? needsAttention(r, demo)
     : r.job === 'demo' && r.status !== 'removed'))
   // While a change or its demo server is still going, check every 20 seconds.
   const building = open.some((r) => r.status === 'building' || r.status === 'removing') ||
