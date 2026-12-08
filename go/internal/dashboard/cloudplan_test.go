@@ -60,6 +60,8 @@ func planFixture() []map[string]any {
 		awsRow("c3", "v1", "10.0.3.0", 25, nil), // inside p3, not equal
 		awsRow("c4", "v2", "10.0.0.0", 16, nil), // contains p3, not equal
 		awsRow("c6", "v1", "2001:db8:0:1::", 64, map[string]any{"discovery_aws/Owner": "pat"}),
+		row("p7", "plan", "2001:db8:0:2::", 64),
+		awsRow("c7", "v2", "2001:db8:0:2::", 80, nil), // same IPv6 address, different prefix length
 	}
 }
 
@@ -80,7 +82,7 @@ func TestCloudPlan_StatesMatchingAndNames(t *testing.T) {
 	s, _ := newAIToolsTestService(t, planUpstream(planSpaces, rows, len(rows)))
 	res := s.FetchCloudPlan("plan")
 	got := planRows(t, res)
-	want := map[string]string{"c1": "built", "c2": "built", "c6": "built", "c3": "not_planned", "c4": "not_planned", "p2": "not_built", "p3": "not_built"}
+	want := map[string]string{"c1": "built", "c2": "built", "c6": "built", "c7": "not_planned", "p7": "not_built", "c3": "not_planned", "c4": "not_planned", "p2": "not_built", "p3": "not_built"}
 	if len(got) != len(want) {
 		t.Fatalf("rows = %+v", got)
 	}
@@ -100,10 +102,10 @@ func TestCloudPlan_StatesMatchingAndNames(t *testing.T) {
 	if got["c1"].Matches != 2 || got["c2"].Matches != 2 || got["c6"].Matches != 1 || got["c2"].Network != "AWS_SA_AMS_vpc-2" {
 		t.Errorf("matches: c1 %+v c2 %+v c6 %+v", got["c1"], got["c2"], got["c6"])
 	}
-	if tot := res["totals"].(CloudPlanTotals); tot != (CloudPlanTotals{Built: 3, NotBuilt: 2, NotPlanned: 2, Ambiguous: 2}) {
+	if tot := res["totals"].(CloudPlanTotals); tot != (CloudPlanTotals{Built: 3, NotBuilt: 3, NotPlanned: 3, Ambiguous: 2}) {
 		t.Errorf("totals = %+v", tot)
 	}
-	if res["planned"] != 4 || res["discovered"] != 5 {
+	if res["planned"] != 5 || res["discovered"] != 6 {
 		t.Errorf("planned %v discovered %v", res["planned"], res["discovered"])
 	}
 }
@@ -183,5 +185,55 @@ func TestCloudPlan_ReadsThroughMCPFirstAndOnlyReads(t *testing.T) {
 	s.FetchCloudPlan("plan")
 	if gets != 2*first {
 		t.Errorf("a second report did not read again: %d then %d", first, gets)
+	}
+}
+
+// AWS puts the account number in discovery_attrs, not in the tags (live
+// 2026-12-07). It wins over the Owner tag, and the field has to be asked for.
+func TestCloudPlan_AccountFromDiscoveryAttrs(t *testing.T) {
+	c := awsRow("c1", "v1", "10.0.1.0", 24, map[string]any{"discovery_aws/Owner": "123456789012"})
+	c["discovery_attrs"] = map[string]any{"account_id": "180055168084", "region": "us-east-1"}
+	rows := []map[string]any{c}
+	s, paths := newAIToolsTestService(t, planUpstream(planSpaces, rows, len(rows)))
+	if got := planRows(t, s.FetchCloudPlan("plan"))["c1"].Account; got != "180055168084" {
+		t.Errorf("account = %q", got)
+	}
+	if !strings.Contains(strings.Join(*paths, " "), "discovery_attrs") {
+		t.Errorf("discovery_attrs not requested: %v", *paths)
+	}
+}
+
+func TestCloudPlan_BuiltThenNotBuiltThenNotPlanned(t *testing.T) {
+	rows := planFixture()
+	s, _ := newAIToolsTestService(t, planUpstream(planSpaces, rows, len(rows)))
+	var got []string
+	for _, r := range s.FetchCloudPlan("plan")["rows"].([]CloudPlanRow) {
+		if len(got) == 0 || got[len(got)-1] != r.State {
+			got = append(got, r.State)
+		}
+	}
+	if strings.Join(got, ",") != "built,not_built,not_planned" {
+		t.Errorf("order = %v", got)
+	}
+}
+
+// A total of 0 with no results list is not an empty answer: an empty list is
+// sent as "results": [].
+func TestCloudPlan_NoResultsListIsIncomplete(t *testing.T) {
+	up := planUpstream(planSpaces, nil, 0)
+	s, _ := newAIToolsTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/ipam/subnet") {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"page":{"total_size":"0"}}`))
+			return
+		}
+		up(w, r)
+	})
+	if res := s.FetchCloudPlan("plan"); res["status"] != "incomplete" || res["rows"] != nil {
+		t.Errorf("%+v", res)
+	}
+	empty, _ := newAIToolsTestService(t, up)
+	if res := empty.FetchCloudPlan("plan"); res["status"] != "ok" {
+		t.Errorf("a real empty list: %+v", res)
 	}
 }

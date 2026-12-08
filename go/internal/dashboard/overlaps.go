@@ -209,6 +209,11 @@ func readCounted(c *rest.Client, path string, params map[string]string, msg stri
 		if err != nil {
 			return nil, 0, err
 		}
+		// As in readToEmpty: no results list is not an empty list, even
+		// when the total says 0.
+		if _, ok := body["results"].([]any); !ok {
+			return nil, 0, errors.New("a page came back with no results list")
+		}
 		page, _ := body["page"].(map[string]any)
 		s, _ := page["total_size"].(string)
 		total, err := strconv.Atoi(strings.TrimSpace(s))

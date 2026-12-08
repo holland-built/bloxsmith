@@ -82,15 +82,19 @@ test('empty plan and empty discovery are said plainly', async ({ page }) => {
   await expect(panel(page)).toContainText('No cloud subnets have been discovered.');
 });
 
-test('changing space or refreshing never leaves the old result on screen', async ({ page }) => {
+test('a late reply for the space you left never replaces the one you picked', async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((res) => { release = res; });
+  let answered = () => {};
+  const lateSent = new Promise<void>((res) => { answered = res; });
+  const only = (prefix: string) => ({ ...report, rows: [row(prefix, 'not_built', prefix)], totals: { built: 0, not_built: 1, not_planned: 0, ambiguous: 0 } });
   let aCalls = 0;
   await page.route('**/api/ipam/cloud-plan?*', async (r) => {
-    const space = new URL(r.request().url()).searchParams.get('space');
-    if (space === 'a' && ++aCalls === 1) return r.fulfill({ json: report });
+    if (new URL(r.request().url()).searchParams.get('space') === 'b') return r.fulfill({ json: only('172.16.0.0/24') });
+    if (++aCalls === 1) return r.fulfill({ json: report });
     await held;
-    return r.fulfill({ json: { ...report, rows: [row('n', 'not_built', '172.16.0.0/24')], totals: { built: 0, not_built: 1, not_planned: 0, ambiguous: 0 } } });
+    await r.fulfill({ json: only('10.111.0.0/24') }).catch(() => {});
+    answered();
   });
   await page.goto('/#network');
   await pick(page, 'a');
@@ -98,8 +102,29 @@ test('changing space or refreshing never leaves the old result on screen', async
   await panel(page).getByRole('button', { name: 'Refresh' }).click();
   await expect(panel(page)).not.toContainText('10.0.1.0/24');
   await pick(page, 'b');
-  await expect(panel(page).locator('tbody tr')).toHaveCount(0);
+  await expect(panel(page)).toContainText('172.16.0.0/24');
   release();
+  await lateSent;
+  await page.waitForTimeout(500);
   await expect(panel(page).locator('tbody tr')).toHaveCount(1);
   await expect(panel(page)).toContainText('172.16.0.0/24');
+  await expect(panel(page)).not.toContainText('10.111.0.0/24');
 });
+
+test('every row can be reached, by paging or by search', async ({ page }) => {
+  const rows = Array.from({ length: 650 }, (_, i) =>
+    row(`n${i}`, 'not_planned', `10.${Math.floor(i / 256)}.${i % 256}.0/24`, { network: `vpc-${i}` }));
+  await serve(page, { ...report, rows, totals: { built: 0, not_built: 0, not_planned: 650, ambiguous: 0 } });
+  await page.goto('/#network');
+  await pick(page, 'a');
+  const body = panel(page).locator('tbody tr');
+  await expect(body).toHaveCount(100);
+  await expect(panel(page)).toContainText('Page 1 of 7');
+  for (let i = 0; i < 6; i++) await panel(page).getByRole('button', { name: 'Next' }).click();
+  await expect(body).toHaveCount(50);
+  await expect(panel(page)).toContainText('10.2.137.0/24');
+  await panel(page).getByLabel('Search subnets').fill('vpc-649');
+  await expect(body).toHaveCount(1);
+  await expect(panel(page)).toContainText('10.2.137.0/24');
+});
+

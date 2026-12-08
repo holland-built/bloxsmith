@@ -11,8 +11,12 @@ import { DataTable } from '../components/DataTable.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { setHashParams } from '../lib/hash.js'
 import { DASH } from '../lib/measured.js'
+import { MACHINE_TEXT } from '../lib/machineText.js'
 
 const NO_ROWS = Object.freeze([])
+// Rows to a page; every row is reachable by Previous and Next or by the search.
+const PAGE = 100
+const SEARCHED = ['prefix', 'plan_name', 'cloud', 'account', 'network', 'cloud_name', 'owner']
 const UNAVAILABLE = 'Cloud: planned vs built unavailable'
 const incomplete = (api) => (api.error ? `Incomplete: ${api.error.message}. Nothing is compared.` : `Incomplete: ${api.data?.error}`)
 
@@ -46,6 +50,8 @@ const COLUMNS = [
 
 function Report({ report }) {
   const [filter, setFilter] = useState('all')
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
   const d = report.data
   if (report.loading) return <Skeleton h={220} />
   if (report.error || d?.status !== 'ok') {
@@ -54,7 +60,13 @@ function Report({ report }) {
     return <FeedUnavailable label={UNAVAILABLE} reason={reason} />
   }
   const rows = (d.rows ?? NO_ROWS).map((r) => ({ ...r, check: r.matches > 1 ? `${r.matches} places` : '' }))
+  const want = q.trim().toLowerCase()
   const shown = rows.filter(FILTERS.find((f) => f.id === filter).keep)
+    .filter((r) => !want || SEARCHED.some((k) => String(r[k] ?? '').toLowerCase().includes(want)))
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE))
+  // A refresh can leave fewer pages than the one being read.
+  const at = Math.min(page, pages - 1)
+  const pageRows = shown.slice(at * PAGE, (at + 1) * PAGE)
   return (
     <>
       {d.planned === 0 && <p className="text-copy mb-1">This IP space has no subnets.</p>}
@@ -69,7 +81,7 @@ function Report({ report }) {
                   key={f.id}
                   type="button"
                   aria-pressed={filter === f.id}
-                  onClick={() => setFilter(f.id)}
+                  onClick={() => { setFilter(f.id); setPage(0) }}
                   className={`px-3 py-1 rounded-control border cursor-pointer text-copy ${filter === f.id ? 'border-accent bg-accent/15' : 'border-transparent hover:bg-line'} ${FOCUS_RING}`}
                 >
                   <b className={`text-figure tabular-nums ${f.warn && n ? 'text-warn' : ''}`}>{n.toLocaleString()}</b> {f.word}
@@ -77,7 +89,22 @@ function Report({ report }) {
               )
             })}
           </div>
-          <DataTable rows={shown} columns={COLUMNS} rowKey={(r) => r.id} rowCap={500} maxHeight={420} emptyText="No subnets in this group" />
+          <input {...MACHINE_TEXT}
+            type="search"
+            aria-label="Search subnets"
+            placeholder="Address, name, account or VPC"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(0) }}
+            className={`${FIELD_CLS} w-[260px] max-w-full mb-2`}
+          />
+          <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} rowCap={PAGE} maxHeight={420} emptyText="No subnets match" />
+          {pages > 1 && (
+            <div className="mt-2 flex items-center justify-end gap-3 text-note">
+              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === 0} onClick={() => setPage(at - 1)}>Previous</button>
+              <span className="text-muted">Page {at + 1} of {pages} · {shown.length.toLocaleString()} subnets</span>
+              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Next</button>
+            </div>
+          )}
         </>
       )}
       {rows.length === 0 && <Empty>Nothing to compare.</Empty>}

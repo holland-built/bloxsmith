@@ -104,11 +104,15 @@ func (s *Service) FetchPlanSpaces() map[string]any {
 
 var awsAccount = regexp.MustCompile(`^\d{12}$`)
 
-// cloudAccount names the account a discovered subnet is in: the Azure
+// cloudAccount names the account a discovered subnet is in:
+// discovery_attrs.account_id when there is one, else the Azure
 // subscription, the GCP project, or an AWS account number. AWS discovery tags
-// seen live carry no account field, so AWS has one only when the Owner tag is
+// seen live carry no account field, so without discovery_attrs it is the Owner tag when that is
 // itself a 12-digit account number; anything else stays "Unknown".
 func cloudAccount(cloud string, row map[string]any) string {
+	if id := getStr(asMap(row["discovery_attrs"])["account_id"]); id != "" {
+		return id
+	}
 	tags := asMap(row["tags"])
 	switch cloud {
 	case "AWS":
@@ -143,7 +147,7 @@ func (s *Service) FetchCloudPlan(space string) map[string]any {
 		func() { spaces, nErr = s.readSpaces() },
 		func() {
 			subnets, sErr = readCounted(s.Rest, "/api/ddi/v1/ipam/subnet",
-				map[string]string{"_fields": "id,space,address,cidr,name,tags,discovery_metadata"}, msgPlan)
+				map[string]string{"_fields": "id,space,address,cidr,name,tags,discovery_metadata,discovery_attrs"}, msgPlan)
 		},
 	)
 	for _, err := range []error{sErr, nErr} {
@@ -232,8 +236,8 @@ func (s *Service) FetchCloudPlan(space string) map[string]any {
 			totals.NotBuilt++
 		}
 	}
-	// Things to look at first, then by address.
-	rank := map[string]int{planNotPlanned: 0, planNotBuilt: 1, planBuilt: 2}
+	// The plan first (built, then not built), then the rest; each by address.
+	rank := map[string]int{planBuilt: 0, planNotBuilt: 1, planNotPlanned: 2}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if a, b := rank[rows[i].State], rank[rows[j].State]; a != b {
 			return a < b
