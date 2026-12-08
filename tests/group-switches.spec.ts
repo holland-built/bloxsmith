@@ -1,0 +1,66 @@
+import type { Page, Route } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+const json = (route: Route, body: unknown) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+async function world(page: Page, groups: Record<string, boolean>) {
+  await installBaselineWorld(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('bloxsmith.nav.full', '1');
+    localStorage.setItem('bloxsmith.nav.open', '["status","inventory","risk","change","ask"]');
+  });
+  await page.route('**/api/vault/status*', (route) =>
+    json(route, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups }));
+  await page.route('**/api/groups', (route) => {
+    Object.assign(groups, route.request().postDataJSON());
+    return json(route, { ok: true, groups });
+  });
+}
+
+const link = (page: Page, id: string) => page.locator(`a[href="#${id}"]`);
+
+test('a group that is off leaves the menu, search and its address', async ({ page }) => {
+  await world(page, { product: true, health: true, demo: false });
+  await page.goto('/#demo');
+  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Demo in Settings');
+  await expect(link(page, 'drift').first()).toBeVisible();
+  await expect(link(page, 'demo')).toHaveCount(0);
+  await expect(link(page, 'protected-demo')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('dialog');
+  await search.getByLabel('Search tabs, IP or hostname').fill('demo');
+  await expect(search).not.toContainText('Demo server');
+  await expect(search).not.toContainText('Get a demo ready');
+});
+
+test('Get a demo ready is not offered while Demo is off', async ({ page }) => {
+  await world(page, { product: true, health: true, demo: false });
+  await page.goto('/#automate?job=demo');
+  await expect(page.locator('main [data-group-off]')).toContainText('This job is switched off');
+  const jobs = page.getByRole('navigation', { name: 'Automate jobs' });
+  await expect(jobs).toContainText('Set up a branch office');
+  await expect(jobs).not.toContainText('Get a demo ready');
+});
+
+test('the switches in Settings change the open page at once', async ({ page }) => {
+  const groups = { product: true, health: true, demo: false };
+  await world(page, groups);
+  await page.goto('/#drift');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
+  const box = (name: string) => sheet.getByRole('checkbox', { name, exact: true });
+  await expect(box('Product')).toBeChecked();
+  await expect(box('Health check')).toBeChecked();
+  await expect(box('Demo')).not.toBeChecked();
+  await expect(sheet).toContainText('Switched off, a group leaves the menu and the server refuses it.');
+  await page.screenshot({ path: 'test-results/group-switches.png' });
+  await box('Health check').click();
+  await expect(box('Health check')).not.toBeChecked();
+  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Health check');
+  await expect(link(page, 'drift')).toHaveCount(0);
+  await box('Demo').click();
+  await expect(link(page, 'demo').first()).toBeAttached();
+});

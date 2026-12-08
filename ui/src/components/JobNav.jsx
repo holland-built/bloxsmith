@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 // (TABS in App.jsx), so the side bar, the bottom bar and the All pages menu
 // cannot call one page two things.
 const JOB_IDS = new Set(['overview', 'automate', 'daily', 'chart'])
-const jobsOf = (tabs) => [...JOB_IDS].map((id) => ({ id, label: tabs.find((t) => t.id === id)?.label || id }))
+const jobsOf = (tabs) => [...JOB_IDS].filter((id) => tabs.some((t) => t.id === id)).map((id) => ({ id, label: tabs.find((t) => t.id === id)?.label || id }))
 
 const ICONS = {
   overview: 'M2.5 2.5h4.5v5h-4.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4h-4.5z',

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
 import { tokenFetch } from '../lib/authFetch.js'
+import { setGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
 
 // Which tenant a change would land in, and whether it may be changed.
@@ -128,6 +129,8 @@ export default function ConnStatus() {
   // over (shareResult) just before this mounts. Every 30s poll after that still
   // asks for itself, so the lock check in lib/api.js stays this poll's own.
   const { data: status, error: statusError, loading: statusLoading } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
+  // Switches changed elsewhere reach an open page with this poll.
+  useEffect(() => { setGroups(status?.groups) }, [status])
   // ADOPTS, because this dot and the Overview tab want the same 294KB and used
   // to fetch it separately — this one at t=39ms and Overview at t=331ms on every
   // load, measured 2026-08-27. Whichever of the two asks second now takes the

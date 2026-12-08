@@ -110,7 +110,7 @@ func New(d *Deps) http.Handler {
 
 	// VAULT_MODE lock (server.py 5065/6071): a chassis-level gate that 503s every
 	// tenant-data /api/ path until a key is active. No-op when VaultMode=false.
-	gated := d.Guard.VaultGate(d.Cfg.VaultMode, func() bool { return d.Auth.Value() != "" })(mux)
+	gated := d.Guard.VaultGate(d.Cfg.VaultMode, func() bool { return d.Auth.Value() != "" })(d.withGroups(mux))
 
 	// Per-tenant write lock: provisioning, teardown and every tenant edit refuse
 	// unless THIS tenant was explicitly marked writable. Tenants are read-only
@@ -197,6 +197,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerSyncRoutes(mux)
 	d.registerDemoRoutes(mux)
 	d.registerDemoDataRoutes(mux)
+	d.registerGroupRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and
 	// deliberately NOT under /api/, so no gate in this file — the vault lock, the
 	// write guard, the write lock — has any opinion about it. See healthz.
@@ -243,6 +244,7 @@ func (d *Deps) vaultStatus(w http.ResponseWriter, r *http.Request) {
 	st := d.Vault.Status(d.Version, d.Cfg.VaultMode, upd)
 	// The setup checklist says the demo server needs the desktop app when this
 	// runs in a container, and the Ollama preset reaches the host from there.
+	st["groups"] = d.groups()
 	st["inContainer"] = inContainer("/.dockerenv", "/run/.containerenv")
 	st["llmSendsTo"] = llmSendsTo(st, d.Cfg.LLMBaseURL)
 	st["llmHasKey"] = llmHasKey(st, d.Cfg.LLMAPIKey)
