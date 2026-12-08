@@ -9,6 +9,7 @@ import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
+import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
@@ -158,8 +159,9 @@ export default function AutomatePage() {
   const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
   const ro = useReadOnly()
   const demo = usePurpose() === 'demo'
+  const switches = useGroups()
   const hp = useHashParams()
-  const [state, setState] = useState(() => follow({ job: 'ip', slots: {} }, hp))
+  const [state, setState] = useState(() => follow({ job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
   const { job, slots } = state
   const hpKey = JSON.stringify(hp)
   useEffect(() => { setState((s) => follow(s, JSON.parse(hpKey))) }, [hpKey])
@@ -206,12 +208,12 @@ export default function AutomatePage() {
         </div>
         <nav id="automate-jobs" aria-label="Automate jobs" className={`${listOpen ? '' : 'hidden'} md:block self-start md:border-r md:border-border md:pr-3`}>
           <ul>
-            <li>
+            <li hidden={!switches.product}>
               <JobLink href={hrefOf(DESCRIBE[0])} current={job === DESCRIBE[0]}
                 onClick={() => { setListOpen(false); if (job === DESCRIBE[0]) focusJob(job) }}>{DESCRIBE[1]}</JobLink>
             </li>
           </ul>
-          {JOB_GROUPS.map(([group, jobs]) => (
+          {JOB_GROUPS.map(([group, all]) => [group, all.filter(([id]) => jobOn(switches, id))]).filter(([, jobs]) => jobs.length).map(([group, jobs]) => (
             <div key={group} role="group" aria-label={group}>
               <p aria-hidden="true" className="text-copy text-muted mt-4 mb-1">{group}</p>
               <ul>
@@ -224,10 +226,10 @@ export default function AutomatePage() {
               </ul>
             </div>
           ))}
-          <div role="group" aria-label="What was made">
+          {switches.product && <div role="group" aria-label="What was made">
             <p aria-hidden="true" className="text-copy text-muted mt-4 mb-1">What was made</p>
             <ul><li><JobLink href="#made">Made with Bloxsmith</JobLink></li></ul>
-          </div>
+          </div>}
         </nav>
         <div className="min-w-0">
           {Object.entries(slots).map(([id, slot]) => {
@@ -239,7 +241,9 @@ export default function AutomatePage() {
                 <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
                 {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
                 {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
-                {id === DESCRIBE[0]
+                {!jobOn(switches, id)
+                  ? <><p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames([id === 'demo' ? 'demo' : 'product'])} in Settings.</p><Shown on={formShown} /></>
+                  : id === DESCRIBE[0]
                   ? <><PlanBox onOpen={openPlanned} /><Shown on={formShown} /></>
                   : FULL[id]
                   ? <ShortOrFull key={slot.n} job={id} onShown={formShown} onFull={fullOpen} {...props} />

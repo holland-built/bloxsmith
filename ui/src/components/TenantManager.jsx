@@ -7,6 +7,7 @@ import DensitySwitch from './DensitySwitch.jsx'
 import { UpdateCheck } from './UpdateCheck.jsx'
 import AiProviderForm from './AiProviderForm.jsx'
 import PurposeChoice from './PurposeChoice.jsx'
+import GroupSwitches from './GroupSwitches.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
@@ -20,6 +21,7 @@ const miniBtn = 'px-2 py-1 rounded-control border border-border text-note text-m
 // The seven sections of the drawer, in the order they are listed.
 const SECTIONS = [
   { id: 'connections', label: 'Connections' },
+  { id: 'pages', label: 'Pages' },
   { id: 'purpose', label: "What it's for" },
   { id: 'write', label: 'Write access' },
   { id: 'integrations', label: 'Integrations' },
@@ -860,6 +862,11 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                 <AiProviderForm llm={status?.llm} inContainer={!!status?.inContainer} idPrefix="tm-ai" />
               </div>
 
+            </section>
+
+            <section className={section === 'pages' ? '' : 'hidden'} aria-label="Pages">
+            <h3 className="text-copy font-semibold mb-3">Pages</h3>
+              <GroupSwitches />
             </section>
 
             <section className={section === 'purpose' ? '' : 'hidden'} aria-label="What it's for">

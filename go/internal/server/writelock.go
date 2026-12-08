@@ -168,6 +168,7 @@ var nonTenantWritePaths = map[string]bool{
 	"/api/desk/plan":          true,
 	"/api/lists/never-add":    true,
 	"/api/lists/watch":        true,
+	"/api/groups":             true, // Which pages this server offers.
 }
 
 var nonTenantWritePrefixes = []string{

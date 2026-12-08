@@ -15,7 +15,7 @@ import { installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SECTIONS = ['Connections', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['Connections', 'Pages', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
 const SETTINGS = { name: 'Settings', exact: true };
 
 test.beforeEach(async ({ page }) => {

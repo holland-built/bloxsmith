@@ -13,6 +13,10 @@ func labDeps(t *testing.T) (*Deps, http.Handler) {
 	d := demoDeps(t)
 	d.Auth = rest.NewAuth("Token fake-key", d.Vault.ActiveKey)
 	d.Rest = rest.New("http://127.0.0.1:1", d.Auth)
+	// The wizard is a Demo page, so that switch has to be on.
+	if err := d.saveGroups(groupSwitches{Demo: true}); err != nil {
+		t.Fatal(err)
+	}
 	return d, New(d)
 }
 
@@ -55,5 +59,25 @@ func TestLabBuildNeedsAPreview(t *testing.T) {
 	rr := labPost(h, "/api/lab/build", `{"preview":"made-up"}`)
 	if rr.Code != 409 || !strings.Contains(rr.Body.String(), "Preview again") {
 		t.Fatalf("%d %s", rr.Code, rr.Body.String())
+	}
+}
+
+// With Demo off the wizard builds and removes nothing.
+func TestLabIsRefusedWithDemoOff(t *testing.T) {
+	d, _ := labDeps(t)
+	// Writable, so only the switch is left to refuse it.
+	id, _ := d.writeIdentity()
+	if res := d.Vault.SetWritable(id, true); res["ok"] != true {
+		t.Fatal(res)
+	}
+	if err := d.saveGroups(groupSwitches{Product: true, Health: true}); err != nil {
+		t.Fatal(err)
+	}
+	h := New(d)
+	for _, path := range []string{"/api/lab/preview", "/api/lab/build", "/api/lab/resume", "/api/lab/teardown"} {
+		rr := labPost(h, path, `{}`)
+		if rr.Code != 403 || !strings.Contains(rr.Body.String(), "group_off") {
+			t.Errorf("%s: %d %s", path, rr.Code, rr.Body.String())
+		}
 	}
 }
