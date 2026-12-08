@@ -565,6 +565,16 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 
 **Tear down** lists what it would remove first, and removes nothing until you confirm. Before deleting each item it checks that the item still belongs to the run: the VM's name, bridge, seed disk and description, and that the Portal host is still at the run's address. Anything that fails a check is left alone and named. The demo network stays for the next run. Tear down works only on the Infoblox account the run was built on, and is off when Bloxsmith cannot tell which account is in use. Runs built before the account was recorded can be torn down on any account Bloxsmith can identify.
 
+## Build a lab
+
+One customer's lab in a NIOS Grid and in AWS at the same time, one step at a time: who it is for and where, what to make, a preview, then the result. It makes a network with reservations and the names app01, db01 and app in a zone ending `.test`, and in AWS a VPC, a subnet and a private DNS zone with the same names. If the parent block is not in the Grid yet, Preview says so and Build makes it first; it stays after tear down.
+
+It needs OpenTofu and the AWS command line tool on the computer running Bloxsmith, signed in with `aws login --profile <name> --region <region>`. Bloxsmith never stores AWS keys.
+
+Preview changes nothing. The Portal tick waits about 12 minutes, because the Portal is behind the Grid. Tear down lists its items first and removes only what that build made; a network, zone or VPC that now holds something else is left and named. It refuses to run from a different Infoblox or AWS account than the one that built the lab.
+
+Not checked in this version: that the DNS names answer queries. Choosing a Grid primary and restarting DNS are not done for you.
+
 ## Ask AI
 
 **Reads only.** One chat in the middle of the page. Looking up one name, and blocking a domain, is on the search result: see [Look up a domain, IP or host](#look-up-a-domain-ip-or-host).

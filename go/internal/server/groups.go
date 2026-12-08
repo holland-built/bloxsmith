@@ -81,6 +81,8 @@ var routeGroups = map[group][]string{
 		"/api/demo/status", "/api/demo/preflight", "/api/vault/demo", "/api/provision/demo/stream",
 		"/api/teardown/demo/stream", "/api/provision/seed-demo/stream", "/api/teardown/seed-demo/stream",
 		"/api/demo-data", "/api/demo-data/remove", "/api/protected-names/demo",
+		"/api/lab/state", "/api/lab/grid", "/api/lab/preflight", "/api/lab/check",
+		"/api/lab/preview", "/api/lab/build", "/api/lab/resume", "/api/lab/teardown",
 	},
 	grpProduct | grpHealth: {"/api/hub/security", "/api/visibility-counts"},
 	grpProduct | grpDemo:   {"/api/desk/runs", "/api/desk/plan", "/api/desk/run", "/api/desk/remove"},
@@ -120,7 +122,7 @@ func pathGroup(path string) group {
 	}
 	switch {
 	case under("/api/lab/") || path == "/api/lab":
-		return grpDemo
+		return grpDemo // anything added there later
 	// Every other /api/csp/ read feeds a Product page.
 	case under("/api/csp/", "/api/actions/", "/api/incidents/", "/api/dns/records/", "/api/ipam/addresses/", "/api/edit/"):
 		return grpProduct

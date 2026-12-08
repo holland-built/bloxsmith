@@ -33,6 +33,7 @@ const TAB_HEADINGS: [string, string][] = [
   ['protected-demo', 'Demo sandbox'],
   ['made', 'Made with Bloxsmith'],
   ['demo', 'Demo server'],
+  ['lab', 'Build a network in your Grid and AWS'],
   ['ai', 'Ask AI'],
   ['chart', 'Build a chart'],
 ];
@@ -45,7 +46,7 @@ const GROUP_TABS: Record<string, string[]> = {
   Status: ['Overview', 'Daily report', 'Best practices', 'Value', 'Visibility'],
   Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
   Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
-  Change: ['Automate', 'Compare to template', 'Site lists', 'Protected names', 'Demo sandbox', 'Made with Bloxsmith', 'Demo server'],
+  Change: ['Automate', 'Compare to template', 'Site lists', 'Protected names', 'Demo sandbox', 'Made with Bloxsmith', 'Demo server', 'Build a lab'],
   Ask: ['Ask AI', 'Build a chart'],
 };
 

@@ -86,6 +86,11 @@ var tenantWritePaths = map[string]bool{
 	// Made with Bloxsmith: deletes one object after its preview.
 	"/api/made/delete": true,
 
+	// Build a lab: writes to the Grid through the portal, and to AWS.
+	"/api/lab/build":    true,
+	"/api/lab/resume":   true,
+	"/api/lab/teardown": true,
+
 	// Set up and Remove a person's own demo data (server/demo_data.go).
 	"/api/demo-data":        true,
 	"/api/demo-data/remove": true,
@@ -146,6 +151,7 @@ var tenantWritePrefixes = []string{
 //	                     file. It never calls Infoblox; approving is gated.
 var nonTenantWritePaths = map[string]bool{
 	"/api/protected-names/preview": true, // Reads only.
+	"/api/lab/preview":             true, // Reads only; remembers the form on this machine.
 	"/api/protected-names/demo":    true, // In-memory sample objects only.
 
 	"/api/views":              true,
@@ -274,6 +280,9 @@ var dryPreviewPosts = map[string]bool{
 	"/api/desk/run":    true,
 	"/api/desk/remove": true,
 	"/api/made/delete": true,
+
+	// Lists what teardown would remove (lab.Engine.Plan only reads).
+	"/api/lab/teardown": true,
 }
 
 // isDryPreviewForm reports whether a request at this method and path is one

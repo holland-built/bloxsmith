@@ -30,6 +30,7 @@ const Visibility = lazy(() => import('./tabs/Visibility.jsx'))
 const Ai = lazy(() => import('./tabs/Ai.jsx'))
 const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
 const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
+const Lab = lazy(() => import('./tabs/Lab.jsx'))
 const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
@@ -85,6 +86,7 @@ const TABS = [
   { id: 'protected-demo', label: 'Demo sandbox', el: ProtectedNames },
   { id: 'made', label: 'Made with Bloxsmith', el: Made },
   { id: 'demo', label: 'Demo server', el: DemoServer },
+  { id: 'lab', label: 'Build a lab', el: Lab },
   { id: 'ai', label: 'Ask AI', el: Ai },
   { id: 'chart', label: 'Build a chart', el: ChartBuilder },
 ]
@@ -126,7 +128,7 @@ const GROUPS = [
   { id: 'status', label: 'Status', tabIds: ['overview', 'daily', 'best-practices', 'value', 'visibility'] },
   { id: 'inventory', label: 'Inventory', tabIds: ['network', 'dns', 'assets', 'infra'] },
   { id: 'risk', label: 'Risk', tabIds: ['security', 'incidents', 'audit', 'changes'] },
-  { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo'] },
+  { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab'] },
   { id: 'ask', label: 'Ask', tabIds: ['ai', 'chart'] },
 ]
 
