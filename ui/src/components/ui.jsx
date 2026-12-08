@@ -7,7 +7,6 @@ import { tokenFetch } from '../lib/authFetch.js'
 import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY, writeAfter, writeBefore } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
-import { PANEL_HELP, builtLine } from '../lib/panelHelp.js'
 import { chartLink } from '../lib/chartBuilder.js'
 import { shouldHidePanel, showAnyway } from '../lib/services.js'
 import {
@@ -18,23 +17,33 @@ import { utilBand } from '../lib/utilBands.js'
 import { SEV_WORD } from '../lib/severity.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 
-// Where each panel's numbers come from (dashboard/panel_sources.go), by id.
-// Loaded the first time any About opens, not with the page: all 90 entries in
-// the entry chunk put #provision over tests/bundle-budget.spec.ts's budget.
-let panelSourcesById = null
-let panelSourcesLoad = null
-function usePanelSource(panelId, open) {
-  const [, setLoaded] = useState(false)
+// Every About's words (lib/panelHelp.js) and where each panel's numbers come
+// from (dashboard/panel_sources.go). Loaded the first time any About opens, not
+// with the page: all 90 entries in the entry chunk put #automate over
+// tests/bundle-budget.spec.ts's budget.
+let panelAbout = null
+let panelAboutLoad = null
+let panelAboutFailed = false
+const ABOUT_FAILED = { help: { what: 'This help did not load. Reload the page to try again.' } }
+function usePanelAbout(panelId, helpKey, open) {
+  // A count, not a flag: a retry that succeeds must render again.
+  const [, setLoads] = useState(0)
   useEffect(() => {
-    if (!open || panelSourcesById) return
-    panelSourcesLoad ??= import('../lib/panelSources.json').then((m) => {
-      panelSourcesById = new Map(m.default.map((p) => [p.id, p]))
-    })
+    if (!open || panelAbout) return
+    panelAboutFailed = false
+    panelAboutLoad ??= Promise.all([import('../lib/panelHelp.js'), import('../lib/panelSources.json')]).then(([h, s]) => {
+      panelAbout = { help: h.PANEL_HELP, builtLine: h.builtLine, sources: new Map(s.default.map((p) => [p.id, p])) }
+    }, () => { panelAboutLoad = null; panelAboutFailed = true })
     let live = true
-    panelSourcesLoad.then(() => live && setLoaded(true), () => {})
+    panelAboutLoad.then(() => live && setLoads((n) => n + 1))
     return () => { live = false }
   }, [open])
-  return open && panelSourcesById ? panelSourcesById.get(panelId) ?? null : null
+  if (!open) return {}
+  if (!panelAbout) return panelAboutFailed ? ABOUT_FAILED : {}
+  const help = panelAbout.help[helpKey ?? panelId]
+  if (!help) reportMissingHelp(panelId)
+  const source = panelAbout.sources.get(panelId) ?? null
+  return { help, source, built: panelAbout.builtLine(source) }
 }
 
 // Static COLORS as CSS var() strings: fine for inline HTML styles (auto-flip with
@@ -1666,7 +1675,7 @@ function reportMissingHelp(panelId, title) {
   }
   console.error(
     `[panel-help] panelId "${panelId}" has no entry in PANEL_HELP, so this panel's About ` +
-      'button does not render. Add an entry to ui/src/lib/panelHelp.js.',
+      'button opens empty. Add an entry to ui/src/lib/panelHelp.js.',
   )
 }
 
@@ -2591,13 +2600,14 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // nothing about what is mounted while it is false. panel-help.spec.ts asserts
   // that document.body.textContent does not contain a closed panel's sentence,
   // which fails the moment anyone renders it unconditionally.
-  const help = panelId ? PANEL_HELP[helpKey ?? panelId] : null
   // In an effect, not in the render body: React renders a component twice under
   // StrictMode and again on every fit pass, and an error thrown from render
   // ordering is harder to read than one attached to a mount.
+  // A panelId with no entry is panelHelp.test.js's to catch: the entries are
+  // not loaded until an About opens.
   useEffect(() => {
-    if (!help) reportMissingHelp(panelId, title)
-  }, [help, panelId, title])
+    if (!panelId) reportMissingHelp(panelId, title)
+  }, [panelId, title])
   // THREE PIECES OF STATE, ONE DERIVED ANSWER, because the three doors are not
   // the same kind of open. `pinned` is a decision the operator made and only
   // another click takes it back; `peek` and `focus` are previews that last
@@ -2608,8 +2618,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   const [helpPeek, setHelpPeek] = useState(false)
   const [helpFocus, setHelpFocus] = useState(false)
   const helpOpen = helpPinned || helpPeek || helpFocus
-  const source = usePanelSource(panelId, helpOpen)
-  const built = builtLine(source)
+  const { help, source, built } = usePanelAbout(panelId, helpKey, helpOpen)
   const helpId = panelId ? `panel-help-${panelId}` : undefined
   const aboutWordId = panelId ? `panel-about-${panelId}` : undefined
 
@@ -2627,7 +2636,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     setHelpPinned(true)
   }, [helpPinned])
 
-  const infoBtn = help ? (
+  const infoBtn = panelId ? (
     <button
       type="button"
       data-panel-help-toggle=""
@@ -2668,11 +2677,12 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     </button>
   ) : null
 
-  const helpBody = help ? (
+  const helpBody = panelId ? (
     <div
       id={helpId}
       data-panel-help=""
-      hidden={!helpOpen}
+      // Hidden until the words have loaded too, so an empty box never flashes.
+      hidden={!help}
       // FULL PANEL WIDTH, AND THE TRADE THAT BUYS. This used to carry
       // max-w-[80ch], the standard readability measure — past roughly 80
       // characters the eye loses its place jumping back to the start of the
@@ -2689,7 +2699,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       // opened on purpose, and nothing was reported about it.
       className="mb-2 rounded-control border border-line-2 bg-line px-2.5 py-2 text-note leading-relaxed text-muted"
     >
-      {helpOpen && (
+      {help && (
         <>
           {/* THIS PANEL, AND NOTHING ELSE. The layout sentences that used to be
               appended here are gone: the same ~60 words under all 83 panels

@@ -26,6 +26,8 @@ func (d *Deps) registerIPAMReadRoutes(mux router) {
 	mux.HandleFunc("GET /api/ipam/subnets", d.ipamSubnets)
 	mux.HandleFunc("GET /api/ipam/subnets/unused", d.ipamUnusedSubnets)
 	mux.HandleFunc("GET /api/ipam/overlaps", d.ipamOverlaps)
+	mux.HandleFunc("GET /api/ipam/cloud-plan", d.ipamCloudPlan)
+	mux.HandleFunc("GET /api/ipam/cloud-plan/spaces", d.ipamCloudPlanSpaces)
 	mux.HandleFunc("GET /api/dns/zone-compare", d.dnsZoneCompare)
 }
 

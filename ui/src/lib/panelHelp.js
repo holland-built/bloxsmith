@@ -89,6 +89,10 @@ export const PANEL_HELP = {
     what: 'Address ranges shared between IP spaces, the most spaces first. Only each space\'s outermost blocks and subnets count.',
     look: 'Click a row to list its spaces and each one\'s own ranges. A row is ranges that touch, so its spaces need not all overlap each other.',
   },
+  'network-cloud-plan': {
+    what: 'The subnets in the IP space you pick as your plan, compared with the subnets cloud discovery found. Built means the same address and the same size.',
+    look: 'Not planned is a cloud subnet your plan lacks. Not built is a planned subnet no cloud has. Check marks a planned range found in several places. A failed read compares nothing.',
+  },
   'network-dhcp-leases': {
     what: 'Every address DHCP has leased out, the machine holding it, its hardware address, and when the lease runs out.',
     look: 'Search by address, name or MAC, or narrow to one lease state; the leases ending furthest away come first. Hidden when no DHCP service is detected.',

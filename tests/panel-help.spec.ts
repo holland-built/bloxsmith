@@ -216,6 +216,14 @@ test('a closed panel keeps its help copy out of the document altogether', async 
   await expect.poll(async () => (await read()).inDocument).toBe(false);
 });
 
+test('help that fails to load says so, not an empty box', async ({ page }) => {
+  await page.route(/panelHelp-[^/]*\.js$/, (route) => route.abort());
+  await page.goto('/#overview');
+  const btn = page.getByRole('button', { name: 'About: License inventory', exact: true });
+  await btn.click();
+  await expect(page.locator(`#${await btn.getAttribute('aria-controls')}`)).toContainText('did not load');
+});
+
 test('the disclosure is operable with the keyboard alone', async ({ page }) => {
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();

@@ -894,6 +894,8 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/dhcp-requests', body: DHCP_REQUESTS, required: true },
     { method: 'GET', path: '/api/csp/ipam-util', body: IPAM_UTIL, required: true },
     { method: 'GET', path: '/api/ipam/overlaps', body: IPAM_OVERLAPS, required: true },
+    // The plan picker's list; the report itself is read only once a space is picked.
+    { method: 'GET', path: '/api/ipam/cloud-plan/spaces', body: { status: 'ok', spaces: [{ id: 'ipam/ip_space/plan', name: 'Plan' }] }, required: true },
     { method: 'GET', path: '/api/service-inventory', body: SERVICE_INVENTORY, required: true },
   ],
   dns: [

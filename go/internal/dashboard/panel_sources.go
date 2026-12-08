@@ -83,6 +83,7 @@ var panelSources = []PanelSource{
 	restPanel("network-utilization-distribution", "Network", "Utilization Distribution", srcSubnets, whyFullness),
 	restPanel("network-ipam-spaces", "Network", "IPAM Spaces — Top Used", "the IP space tree", "it ranks spaces by addresses used, worked out in the app"),
 	restPanel("network-overlaps", "Network", "Overlapping ranges", "the address block list and the subnets not inside a block", "it groups ranges that touch across IP spaces, worked out in the app"),
+	restPanel("network-cloud-plan", "Network", "Cloud: planned vs built", "the subnet list and the IP space list", "it matches planned subnets to discovered cloud subnets, worked out in the app"),
 	restPanel("network-dhcp-leases", "Network", "DHCP Leases", "the DHCP lease list", "it is a searchable list, not a chart"),
 	{ID: "network-dhcp-requests", Page: "Network", Name: "DHCP Requests", Kind: "cube", Source: "Infoblox's DHCP server metrics", Builder: "no",
 		Why: "it adds up two DHCP server measures for two windows, one read each"},

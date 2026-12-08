@@ -692,7 +692,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 const TAB_PANEL_COUNTS: Record<string, number> = {
   overview: 2,
   daily: 5,
-  network: 6, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined
+  network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups
   // security and infra each gained one on 2026-08-20 (#152): "Security
   // Inventory" from /api/hub/domains and "Service Health" from /api/hub/health,
@@ -865,6 +865,7 @@ const TAB_CASES: TabCase[] = [
       'network-utilization-distribution',
       'network-ipam-spaces',
       'network-overlaps',
+      'network-cloud-plan',
       'network-exhaustion',
       'network-dhcp-leases', // inside hiddenPanelGroup({...SERVICE_GROUPS.dhcp})
       'network-dhcp-requests', // same hiddenPanelGroup run

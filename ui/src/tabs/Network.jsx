@@ -24,6 +24,7 @@ import './Network.css'
 import { formatWhen } from '../lib/dates.js'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import CloudPlan from './CloudPlan.jsx'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
@@ -133,6 +134,7 @@ export default function Network() {
         <UtilBands panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
         <IpamSpaces panelId="network-ipam-spaces" ipam={ipam} />
         <Overlaps panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} />
+        <CloudPlan panelId="network-cloud-plan" hp={hp} />
         {/* Leases are issued by a deployed DHCP service. The IPAM panels above
             and the subnet table below read address-space config, which exists
             with no DHCP service at all — so neither is mapped.
