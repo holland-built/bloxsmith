@@ -129,7 +129,7 @@ function Panel({ panelId, group, m, data, portal }) {
   return (
     <section className="vis-card" data-panel-id={panelId} aria-labelledby={`${panelId}-h`}>
       <div className="vis-phead">
-        <h4 id={`${panelId}-h`}>{sec.name}</h4>
+        <h3 id={`${panelId}-h`}>{sec.name}</h3>
         <span className="vis-links">
           <Tip className="vis-ti" tip={sec.why}>Why it matters</Tip>
           <Tip
@@ -227,7 +227,7 @@ export default function Visibility() {
             return (
               <div key={cat} className="vis-cat">
                 <div className="vis-catrow" id={`vis-cat-${i}`}>
-                  <h3>{cat}</h3>
+                  <h2>{cat}</h2>
                   <span>{s.total == null ? 'Not read' : `${fmt(s.total)} items found`}{s.unread && s.total != null ? `, ${s.unread} not read` : ''}</span>
                 </div>
                 <div className="vis-grid2">

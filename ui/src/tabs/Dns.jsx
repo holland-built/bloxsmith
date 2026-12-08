@@ -330,7 +330,7 @@ function DnsAnswers({ panelId, health }) {
     return (
       <div key={key} data-dns-health-metric={key} data-state={m.state}>
         <dt><Tip tip={tip}>{label}</Tip></dt>
-        <dd className={m.state === 'ok' ? undefined : 'text-muted'} style={m.state === 'ok' ? undefined : { fontSize: 15, fontWeight: 400 }}>{m.text}</dd>
+        <dd className={m.state === 'ok' ? undefined : 'text-muted'} style={m.state === 'ok' ? undefined : { fontSize: 'var(--text-copy)', fontWeight: 400 }}>{m.text}</dd>
       </div>
     )
   }
@@ -414,14 +414,14 @@ function FailedLookups({ panelId }) {
           <dl className="dns-stats">
             <div data-failed-total="" data-state={v.total.value == null ? 'unknown' : 'ok'}>
               <dt>Failed lookups</dt>
-              <dd className={v.total.value == null ? 'text-muted' : undefined} style={v.total.value == null ? { fontSize: 15, fontWeight: 400 } : undefined}>{v.total.text}</dd>
+              <dd className={v.total.value == null ? 'text-muted' : undefined} style={v.total.value == null ? { fontSize: 'var(--text-copy)', fontWeight: 400 } : undefined}>{v.total.text}</dd>
             </div>
           </dl>
           <dl className="dns-stats">
             {v.codes.map((c) => (
               <div key={c.key} data-failed-code={c.key}>
                 <dt><Tip tip={codeTip(c)}>{codeLabel(c.label)}</Tip></dt>
-                <dd className={c.value == null ? 'text-muted' : undefined} style={c.value == null ? { fontSize: 15, fontWeight: 400 } : undefined}>{c.text}</dd>
+                <dd className={c.value == null ? 'text-muted' : undefined} style={c.value == null ? { fontSize: 'var(--text-copy)', fontWeight: 400 } : undefined}>{c.text}</dd>
               </div>
             ))}
           </dl>

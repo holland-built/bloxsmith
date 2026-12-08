@@ -5,9 +5,6 @@ import { setPurpose, usePurpose } from '../lib/purpose.js'
 // large choices side by side). The same question in Finish setting up and in
 // Settings; both change the one saved answer (lib/purpose.js).
 
-// The page title's size (kit.jsx PageTitle): this question stands in for one.
-const TITLE = { fontSize: 20, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-.01em' }
-
 const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 
 const CHOICES = [
@@ -22,7 +19,7 @@ export default function PurposeChoice({ idPrefix, removable = false, headingLeve
     <div className="flex flex-col gap-3" data-purpose-choice="">
       <fieldset className="min-w-0">
         <legend className="contents">
-          <H id={`${idPrefix}-title`} className="text-txt m-0" style={TITLE}>What is this Bloxsmith for?</H>
+          <H id={`${idPrefix}-title`} className="page-title text-txt m-0">What is this Bloxsmith for?</H>
         </legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3.5 max-w-[760px]">
           {CHOICES.map(([id, title, says]) => {

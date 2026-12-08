@@ -10,38 +10,38 @@
   - button /Exposure \d+ items found · 2 checks/
   - button /Cost \d+ items found · 4 checks/
   - button /Effort \d+,\d+ items found · 7 checks/
-  - heading "Security risk" [level=3]
+  - heading "Security risk" [level=2]
   - text: /\d+ items found, 1 not read/
   - region "High-risk DNS records":
-    - heading "High-risk DNS records" [level=4]
+    - heading "High-risk DNS records" [level=3]
     - text: "/Why it matters How to fix it Dangling DNS records \\d+ Takeover path closed Abandoned DNS records 4 Takeover path closed Untrusted DNS records \\d+ Takeover path closed Other high-risk DNS records 0 Takeover path closed Stale DNS records Not read Takeover path closed Bloxsmith's time limit ran out before Infoblox answered\\. Read it on the Portal: UDDI DDI: DNS Record Classifications\\./"
     - link "Open the Portal":
       - /url: https://csp.infoblox.com
     - text: Overlapping cloud DNS zones 2 One answer for each name
     - paragraph: "Partly from the Infoblox MCP. Used the Infoblox API for the rest: the MCP didn't answer"
-  - heading "Exposure" [level=3]
+  - heading "Exposure" [level=2]
   - text: /\d+ items found/
   - region "Non-compliant assets":
-    - heading "Non-compliant assets" [level=4]
+    - heading "Non-compliant assets" [level=3]
     - text: /Why it matters How to fix it Public access assets \d+ Exposure closed Unencrypted assets \d+ Exposure closed/
     - paragraph: From the Infoblox MCP
-  - heading "Cost" [level=3]
+  - heading "Cost" [level=2]
   - text: /\d+ items found/
   - region "Zombie cloud assets":
-    - heading "Zombie cloud assets" [level=4]
+    - heading "Zombie cloud assets" [level=3]
     - text: /Why it matters How to fix it Detached storage volumes \d+ Spend back Orphan public IPs 9 Spend back Underutilized virtual machines 3 Spend back Orphan load balancers \d+ Spend back/
     - paragraph: From the Infoblox MCP
-  - heading "Effort" [level=3]
+  - heading "Effort" [level=2]
   - text: /\d+,\d+ items found/
   - region "CMDB gaps":
-    - heading "CMDB gaps" [level=4]
+    - heading "CMDB gaps" [level=3]
     - text: /Why it matters How to fix it Assets missing from CMDB \d+,\d+ Records match the network Assets orphaned in CMDB \d+,\d+ Records match the network/
     - paragraph: From the Infoblox MCP
   - region "Subnet use":
-    - heading "Subnet use" [level=4]
+    - heading "Subnet use" [level=3]
     - text: /Why it matters How to fix it Underutilized subnets \d+ Address space back Overutilized subnets 2 Address space back Overlapping subnets 0 Address space back/
     - paragraph: "Used the Infoblox API: the MCP didn't answer"
   - region "Missing DNS records":
-    - heading "Missing DNS records" [level=4]
+    - heading "Missing DNS records" [level=3]
     - text: /Why it matters How to fix it Missing DNS forward records \d+ Every IP has a name Missing DNS pointer records \d+ Every IP has a name/
     - paragraph: From the Infoblox MCP
