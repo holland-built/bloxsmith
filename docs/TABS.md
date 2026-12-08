@@ -504,9 +504,22 @@ If someone changes the policy between your Preview and the button under it, noth
 
 ## Protected names
 
-Search the workbook's risky DNS names, including **wpad**, against the selected Portal account. Leave the name blank to check all names, or choose a workbook name to check one. Filter results by Universal DDI or an imported NIOS Grid. This page reads DNS data and does not change settings.
+Checks the workbook's risky DNS names, such as **wpad**, against the selected Portal account. It only reads; nothing changes.
 
-Each result shows the actual Portal scope, matching records, and any Universal DDI block rule the app can verify. NIOS RPZ and any policy the Portal cannot map to the DNS scope say **Could not verify**. A configured rule does not prove that clients use it or that a live lookup is blocked. Review the owner and whether the service is needed before changing anything. See [Demo sandbox](#demo-sandbox) to try the workflow with sample objects.
+There is one line per name. Open a line to see where it was found (DNS system, view, zone and value), the DHCP places that name it, and what to do next. **Only names found** is on to start with. Names that could not be checked stay on the list either way. Search and the DNS system list work on what has already been read. **Check again** reads everything afresh.
+
+Each answer is one of these:
+
+- **Found**: a DNS record, or a configured DHCP option, uses the name.
+- **Not found**: it was checked and nothing uses it.
+- **Not checked by this screen**: the workbook row is a description, a wildcard, a placeholder or a full hostname.
+- **Could not check**: a read failed. These names are never counted as clear.
+
+Records are read from every zone except reverse zones. Wildcard records have their own line.
+
+DHCP loads after DNS and can take a minute or more on a large account. A complete answer is kept for 10 minutes. It covers global settings, server profiles, option groups, IP spaces, address blocks, subnets, ranges and fixed addresses, and shows each option where it is set. When you pick one DNS system, a DHCP setting that belongs to none (global settings, and profiles and option groups not imported from a Grid) stays on the list marked account-wide. It does not count towards a Grid's totals. Option 252 counts for **wpad**. Options 15, 42, 66, 67, 119 and 150 count when a hostname in the value starts with a listed name. It shows what is configured, not what each device received.
+
+NIOS RPZ rules cannot be checked here. A configured block rule does not prove that a lookup is blocked. The A to F codes are the workbook's mitigation codes. See [Demo sandbox](#demo-sandbox) to try the blocking steps with sample objects.
 
 ## Demo sandbox
 

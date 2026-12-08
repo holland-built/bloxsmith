@@ -79,72 +79,122 @@ async function mountComparison() {
     text: () => nodes.map(text).join(' '),
     find,
     search(value) { find(n => n.type === 'input' && n.props.type === 'search').props.onChange({ target: { value } }); render() },
-    submit() { find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); render() },
+    again() { find(n => n.type === 'button' && text(n) === 'Check again').props.onClick(); render() },
     async answer(index, body, ok = true) { calls[index].resolve({ ok, status: ok ? 200 : 403, data: body }); await new Promise(resolve => setImmediate(resolve)); render() },
     unmount() { slots.forEach(slot => slot?.cleanup?.()) },
   }
 }
 
-const evidence = (status, detail = '') => ({ status, detail, items: [] })
-const fixture = (name = 'wpad', extra = {}) => ({
-  ok: true, checked_at: '2026-12-05T12:00:00Z', errors: [], workbook_rows: 213, distinct_names: 211,
-  rows: [
-    { row: 2, name, risk: 'Critical', category: 'Proxy', usedBy: 'WinHTTP', scope: { id: 'dns/auth_zone/one', platform: 'nios', grid: 'Real Grid One', view: 'Shared', view_id: 'dns/view/one', zone: 'corp.example', zone_id: 'dns/auth_zone/one' }, records: evidence('found', 'record-one'), policy: evidence('unchecked'), rpz: evidence('unchecked', 'RPZ details unavailable'), next_steps: 'Review in the NIOS Grid.' },
-    { row: 2, name, risk: 'Critical', category: 'Proxy', usedBy: 'WinHTTP', scope: { id: 'dns/auth_zone/two', platform: 'nios', grid: 'Real Grid Two', view: 'Shared', view_id: 'dns/view/two', zone: 'corp.example', zone_id: 'dns/auth_zone/two' }, records: evidence('none'), policy: evidence('unchecked'), rpz: evidence('unchecked'), next_steps: 'Review in the NIOS Grid.' },
-  ], ...extra,
+const entry = (name, status = 'none', extra = {}) => ({
+  name, rows: [2], risk: 'Critical', usedBy: `${name} use`, mitigation: 'A + B + E', policy: { status: 'none' },
+  records: { status, places: status === 'found' ? [{ id: 'r1', platform: 'nios', grid: 'Real Grid One', view: 'Shared', zone: 'corp.example', type: 'A', value: '192.0.2.1' }] : [] }, ...extra,
+})
+const report = (names, extra = {}) => ({ ok: true, errors: [], names, wildcards: [], grids: ['Real Grid One'], distinct_names: names.length, zones_checked: 3, ...extra })
+const dhcpOK = (names = {}, extra = {}) => ({ ok: true, errors: [], names, ...extra })
+
+test('found, not found, not checked and could not check stay apart and the counts add up', async () => {
+  const { nameView, summarize } = await import('./protectedNamesComparison.js')
+  const entries = [entry('vault', 'found'), entry('wpad'), entry('proxy'), entry('CAA records', 'not_checked'), entry('ldap', 'unchecked'), entry('_sip._tls')]
+  const dhcp = dhcpOK({ wpad: [{ where: 'DHCP subnet 10.1.5.0/24', code: 252, value: 'http://x/wpad.dat' }] })
+  const views = entries.map(e => nameView(e, dhcp))
+  assert.deepEqual(views.map(v => v.state), ['found', 'found', 'clear', 'not_checked', 'unchecked', 'clear'])
+  assert.deepEqual(views.map(v => v.recordText), ['1 record', 'Not found', 'Not found', 'Not checked by this screen', 'Could not check', 'Not found'])
+  assert.equal(views[1].dhcpText, 'Option 252 on 1 subnet')
+  assert.equal(views[2].dhcpText, 'Not by DHCP')
+  assert.equal(views[5].dhcpText, 'Not checked by this screen')
+  const total = summarize(views)
+  assert.equal(total.found + total.clear + total.unchecked + total.not_checked + total.pending, entries.length)
+  assert.deepEqual([total.records, total.dhcp], [1, 1])
+  const failed = entries.map(e => nameView(e, dhcpOK({}, { ok: false, errors: ['Could not read the DHCP subnet list'] })))
+  assert.equal(failed[2].dhcpText, 'Could not check')
+  assert.equal(failed[2].state, 'unchecked')
+  assert.equal(summarize(failed).clear, 1)
+  assert.equal(nameView(entry('proxy'), null).state, 'pending')
+  assert.equal(nameView(entry('vault', 'found'), dhcp, 'uddi').recordText, 'Not found')
 })
 
-test('production checks all names or one canonical workbook name using GET only, with real scopes', async () => {
+test('the default list keeps failures, sorts by risk, and search reaches clear names', async () => {
+  const { nameView, visibleNames } = await import('./protectedNamesComparison.js')
+  const views = [entry('mail', 'found', { risk: 'High' }), entry('wpad'), entry('vault', 'found'), entry('ldap', 'unchecked', { risk: 'Low' })].map(e => nameView(e, dhcpOK()))
+  assert.deepEqual(visibleNames(views, '', true).map(v => v.name), ['vault', 'mail', 'ldap'])
+  assert.deepEqual(visibleNames(views, ' WPAD ', true).map(v => v.name), ['wpad'])
+  assert.equal(visibleNames(views, '', false).length, 4)
+})
+
+test('the fix never tells anyone to remove a usual server', async () => {
+  const { nameView, fixText } = await import('./protectedNamesComparison.js')
+  for (const name of ['mail', 'ldap', 'ntp', 'vpn', 'vcenter', 'tftp']) {
+    assert.doesNotMatch(fixText(nameView(entry(name, 'found'), dhcpOK())), /remove/i, name)
+  }
+  assert.match(fixText(nameView(entry('wpad', 'found'), dhcpOK())), /remove/)
+  assert.match(fixText(nameView(entry('ntp'), dhcpOK({ ntp: [{ where: 'Global DHCP settings', code: 42, value: 'ntp.corp' }] }))), /Do not block/)
+})
+
+test('GET only: DHCP loads after DNS, search reads nothing, Check again clears the DHCP cache', async () => {
   const page = await mountComparison()
-  assert.equal(page.calls.length, 1)
-  assert.equal(page.calls[0].url, '/api/protected-names/comparison')
-  await page.answer(0, fixture())
-  assert.match(page.text(), /Real Grid One/)
-  assert.match(page.text(), /Real Grid Two/)
-  assert.match(page.text(), /Could not check/)
-  assert.doesNotMatch(page.text(), /Boston|Chicago|London|Example ·|Lookups blocked|Open to anyone/)
-  page.search('  WPAD  ')
-  page.submit()
-  assert.equal(page.calls[1].url, '/api/protected-names/comparison?name=wpad')
-  await page.answer(1, fixture())
-  page.search('metadata.google.internal')
-  page.submit()
-  assert.equal(page.calls[2].url, '/api/protected-names/comparison?name=metadata.google.internal')
+  assert.deepEqual(page.calls.map(c => c.url), ['/api/protected-names/comparison'])
+  await page.answer(0, report([entry('vault', 'found'), entry('wpad')]))
+  assert.equal(page.calls[1].url, '/api/protected-names/comparison/dhcp')
+  assert.match(page.text(), /checking DHCP/)
+  await page.answer(1, dhcpOK())
+  assert.match(page.text(), /vault/)
+  page.search('wpad')
+  assert.match(page.text(), /wpad/)
+  assert.equal(page.calls.length, 2)
+  page.again()
+  await page.answer(2, report([entry('vault', 'found')]))
+  assert.equal(page.calls[3].url, '/api/protected-names/comparison/dhcp?fresh=1')
   assert.ok(page.calls.every(call => call.options.method === 'GET'))
   page.unmount()
 })
 
-test('metadata search helps select an exact name and never sends free text to Portal', async () => {
-  const page = await mountComparison()
-  await page.answer(0, fixture())
-  page.search('WinHTTP')
-  assert.match(page.text(), /wpad/)
-  page.submit()
-  assert.equal(page.calls.length, 1)
-  assert.match(page.text(), /Choose one workbook name/)
-  page.unmount()
-})
-
-test('failed, incomplete, empty and malformed reports never become no findings', async () => {
-  for (const [body, ok] of [[{ error: 'Access denied' }, false], [fixture('wpad', { ok: false, rows: [], errors: ['Records incomplete'] }), true], [fixture('wpad', { rows: [] }), true], [{ ok: true, rows: [{}], errors: [] }, true]]) {
+test('failed, incomplete and malformed reports never become clear', async () => {
+  for (const [body, ok] of [[{ error: 'Access denied' }, false], [{ ok: true, names: [{}], errors: [] }, true]]) {
     const page = await mountComparison()
     await page.answer(0, body, ok)
     assert.match(page.text(), /Could not check/)
-    assert.doesNotMatch(page.text(), /No matching record|No matching rule|0 findings|No open findings/)
+    assert.doesNotMatch(page.text(), /Not found|clear|No names found/)
     page.unmount()
   }
+  const page = await mountComparison()
+  await page.answer(0, report([entry('proxy')]))
+  await page.answer(1, { error: 'boom' }, false)
+  assert.match(page.text(), /Could not check everything/)
+  assert.match(page.text(), /proxy/)
+  assert.match(page.text(), /0\s+clear/)
+  page.unmount()
 })
 
-test('older name reads and unmounted account responses cannot replace the current report', async () => {
+test('older reads and unmounted account responses cannot replace the current report', async () => {
   const page = await mountComparison()
-  page.search('wpad'); page.submit()
-  page.search('isatap'); page.submit()
-  await page.answer(2, fixture('isatap'))
-  await page.answer(1, fixture('stale-wpad'))
-  assert.doesNotMatch(page.text(), /stale-wpad/)
+  page.again()
+  await page.answer(1, report([entry('current', 'found')]))
+  await page.answer(0, report([entry('stale', 'found')]))
+  assert.doesNotMatch(page.text(), /stale/)
   page.unmount()
-  await page.answer(0, fixture('old-account-name'))
-  assert.doesNotMatch(page.text(), /old-account-name/)
+})
+
+test('a DNS system filter keeps account-wide DHCP in view but out of a Grid total', async () => {
+  const { nameView, summarize, visibleNames, inSystem } = await import('./protectedNamesComparison.js')
+  const hit = (platform, grid = '') => ({ where: 'DHCP x', code: 252, value: 'v', platform, grid })
+  const dhcp = dhcpOK({ wpad: [hit('nios', 'Other Grid'), hit('uddi')], isatap: [hit('')], proxy: [hit('nios', 'Real Grid One'), hit('')] })
+  const views = ['wpad', 'isatap', 'proxy'].map(name => nameView(entry(name), dhcp, 'nios:Real Grid One'))
+  assert.deepEqual(views.map(v => v.dhcpStatus), ['none', 'account_wide', 'found'])
+  assert.equal(views[1].dhcpText, 'Account-wide, 1 place')
+  assert.deepEqual(views.map(v => v.hits.length), [0, 1, 2])
+  const total = summarize(views)
+  assert.deepEqual([total.dhcp, total.clear, total.found, total.account_wide], [1, 1, 1, 1])
+  assert.deepEqual(visibleNames(views, '', true).map(v => v.name), ['isatap', 'proxy'])
+  assert.equal(nameView(entry('wpad'), dhcp).hits.length, 2)
+  assert.equal(nameView(entry('wpad'), dhcp, 'uddi').hits.length, 1)
+  assert.equal(inSystem('uddi')(hit('nios', 'Other Grid')), false)
+})
+
+test('names checked leaves out names whose record read failed', async () => {
+  const page = await mountComparison()
+  await page.answer(0, report([entry('vault', 'unchecked'), entry('wpad'), entry('CAA records', 'not_checked')], { ok: false, errors: ['Could not read matching DNS records'] }))
+  assert.match(page.text(), /1\s+of\s+3\s+names checked/)
+  page.unmount()
 })
 
 test('production search and demo sandbox are separate pages', () => {

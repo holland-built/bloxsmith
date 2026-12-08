@@ -73,10 +73,15 @@ func protectedFailure(status int, outcome, message string) (map[string]any, int)
 	return map[string]any{"ok": false, "outcome": outcome, "error": message, "test_lookup": "not tested"}, status
 }
 
-// A full last page is not proof that the read ended. Page to the end and fail
-// closed on repeated ids, malformed pages, explicit truncation or the cap.
+// protectedMaxPages caps one list at 200,000 rows.
+const protectedMaxPages = 200
+
 func (s *Service) protectedPages(path string) ([]any, error) {
-	query := map[string]string{"_limit": "1000", "_order_by": "id"}
+	return s.protectedPagesFor(context.Background(), path)
+}
+
+func (s *Service) protectedPagesFor(ctx context.Context, path string) ([]any, error) {
+	query := map[string]string{}
 	if path == "/api/ddi/v1/dns/record" {
 		labels := []string{}
 		for _, g := range protectedGroups {
@@ -87,38 +92,81 @@ func (s *Service) protectedPages(path string) ([]any, error) {
 		query["_filter"] = `name_in_zone~"^((` + strings.Join(labels, "|") + `|[*])([.].*)?|@)$"`
 		query["_fields"] = "id,name_in_zone,zone,view,type,source,rdata,dns_rdata,absolute_name_spec"
 	}
+	return s.protectedPagesCtx(ctx, path, query, nil)
+}
 
+// A full last page is not proof that the read ended. Page to the end and fail
+// closed on repeated ids, malformed pages, explicit truncation or the cap.
+// extra carries _filter and _fields. A slots channel limits reads in flight
+// across callers and lets pages after the first be read side by side.
+func (s *Service) protectedPagesCtx(ctx context.Context, path string, extra map[string]string, slots chan struct{}) ([]any, error) {
+	type page struct {
+		body any
+		st   int
+		err  error
+	}
+	read := func(n int) page {
+		query := map[string]string{"_limit": "1000", "_order_by": "id", "_offset": strconv.Itoa(n * 1000)}
+		for k, v := range extra {
+			query[k] = v
+		}
+		if slots != nil {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+		}
+		if err := ctx.Err(); err != nil {
+			return page{err: err}
+		}
+		b, st, err := s.Rest.GetExCtx(ctx, path, query)
+		return page{b, st, err}
+	}
 	out := []any{}
 	seen := map[string]bool{}
-	for page := 0; page < 50; page++ {
-		query["_offset"] = strconv.Itoa(page * 1000)
-		b, st, err := s.Rest.GetEx(path, query)
-		if err != nil || st != 200 {
-			return nil, fmt.Errorf("Could not check %s (%s)", path, httpWord(st))
+	for next, wave := 0, 1; next < protectedMaxPages; {
+		pages := make([]page, min(wave, protectedMaxPages-next))
+		var wg sync.WaitGroup
+		for i := range pages {
+			wg.Add(1)
+			go func(i, n int) { defer wg.Done(); pages[i] = read(n) }(i, next+i)
 		}
-		m := asMap(b)
-		rows, ok := m["results"].([]any)
-		if !ok || m["truncated"] == true || m["partial"] == true {
-			return nil, fmt.Errorf("Could not check %s: incomplete answer", path)
-		}
-		for _, r := range rows {
-			id := protectedText(asMap(r)["id"])
-			if id == "" || seen[id] {
-				return nil, fmt.Errorf("Could not check %s: missing or repeated id", path)
+		wg.Wait()
+		next += len(pages)
+		for _, p := range pages {
+			if p.err != nil || p.st != 200 {
+				return nil, fmt.Errorf("Could not check %s (%s)", path, httpWord(p.st))
 			}
-			seen[id] = true
-			out = append(out, r)
-		}
-		if len(rows) < 1000 {
-			if total, ok := intOf(m["total"]); ok && total > len(out) {
-				return nil, fmt.Errorf("Could not check %s: truncated answer", path)
+			m := asMap(p.body)
+			rows, ok := m["results"].([]any)
+			if !ok || m["truncated"] == true || m["partial"] == true {
+				return nil, fmt.Errorf("Could not check %s: incomplete answer", path)
 			}
-			return out, nil
+			for _, r := range rows {
+				id := protectedText(asMap(r)["id"])
+				if id == "" || seen[id] {
+					return nil, fmt.Errorf("Could not check %s: missing or repeated id", path)
+				}
+				seen[id] = true
+				out = append(out, r)
+			}
+			if len(rows) < 1000 {
+				if total, ok := intOf(m["total"]); ok && total > len(out) {
+					return nil, fmt.Errorf("Could not check %s: truncated answer", path)
+				}
+				return out, nil
+			}
+		}
+		if slots != nil {
+			wave = cap(slots)
 		}
 	}
 	return nil, fmt.Errorf("Could not check %s: too many results for a complete check", path)
 }
 func (s *Service) protectedRead() protectedSnapshot {
+	return s.protectedReadWith(context.Background(), true)
+}
+
+// The comparison reads its own records, so it leaves them out here.
+func (s *Service) protectedReadWith(ctx context.Context, records bool) protectedSnapshot {
 	x := protectedSnapshot{errors: []string{}}
 	if s == nil || s.Rest == nil {
 		x.errors = append(x.errors, "Could not check Infoblox: no connection")
@@ -133,8 +181,11 @@ func (s *Service) protectedRead() protectedSnapshot {
 	errs := make([]error, len(queries))
 	var wg sync.WaitGroup
 	for i, q := range queries {
+		if !records && q.dst == &x.records {
+			continue
+		}
 		wg.Add(1)
-		go func(i int, path string, dst *[]any) { defer wg.Done(); *dst, errs[i] = s.protectedPages(path) }(i, q.path, q.dst)
+		go func(i int, path string, dst *[]any) { defer wg.Done(); *dst, errs[i] = s.protectedPagesFor(ctx, path) }(i, q.path, q.dst)
 	}
 	wg.Wait()
 	for _, err := range errs {

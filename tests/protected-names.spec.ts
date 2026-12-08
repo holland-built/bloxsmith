@@ -3,48 +3,75 @@ import { installBaselineWorld } from './page-fixtures';
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-const scopeRows = [
-  { row: 2, name: 'wpad', risk: 'Critical', category: 'Auto-discovery & proxy', usedBy: 'WPAD proxy discovery', next_steps: 'Confirm ownership, then review protection.', scope: { id: 'grid-1', platform: 'nios', grid: 'Boston', view: 'Internal', zone: 'corp.example' }, records: { status: 'found', items: [{ name: 'wpad.corp.example', type: 'A' }] }, policy: { status: 'unchecked' }, rpz: { status: 'unchecked' } },
-  { row: 2, name: 'wpad', risk: 'Critical', category: 'Auto-discovery & proxy', usedBy: 'WPAD proxy discovery', next_steps: 'Review the policy and client scope.', scope: { id: 'uddi-1', platform: 'uddi', view: 'Production', zone: 'corp.example' }, records: { status: 'none' }, policy: { status: 'found', items: [{ name: 'Protected names', action: 'block' }] }, rpz: { status: 'unchecked' } },
-];
+const place = (id: string, over = {}) => ({ id, platform: 'nios', grid: 'Boston', view: 'Internal', zone: 'corp.example', type: 'A', value: '10.1.2.3', ...over });
+const entry = (name: string, risk: string, status: string, places: unknown[] = []) => ({ name, rows: [{ wpad: 2, proxy: 4, autodiscover: 5 }[name] ?? 20], risk, usedBy: `${name} is looked up by devices`, mitigation: 'A + B + E', policy: { status: 'unchecked' }, records: { status, places } });
+const dns = {
+  ok: true, checked_at: '2026-12-05T12:00:00Z', workbook_rows: 213, distinct_names: 211, zones_checked: 1466, reverse_zones: 12, errors: [], grids: ['Boston'], wildcards: [],
+  names: [
+    entry('wpad', 'Critical', 'found', [place('r1'), place('r2', { platform: 'uddi', grid: '', view: 'default' })]),
+    entry('proxy', 'High', 'found', Array.from({ length: 60 }, (_, i) => place(`p${i}`, { zone: `z${i}.example` }))),
+    entry('autodiscover', 'Critical', 'found', [place('a1')]),
+    entry('isatap', 'Critical', 'none'),
+    entry('CAA records', 'High', 'not_checked'),
+  ],
+};
+const dhcp = { ok: true, errors: [], names: { wpad: [{ where: 'DHCP subnet 10.1.5.0/24', code: 252, value: 'http://10.1.2.3/wpad.dat', platform: 'uddi', grid: '' }] } };
 
-async function prepare(page) {
+async function prepare(page, dhcpBody: unknown = dhcp) {
   await installBaselineWorld(page);
-  const requests: { url: string; method: string }[] = [];
+  const requests: { path: string; method: string }[] = [];
   await page.route('**/api/protected-names/comparison**', async route => {
     const request = route.request();
-    requests.push({ url: request.url(), method: request.method() });
-    await route.fulfill(json({ ok: true, checked_at: '2026-12-05T12:00:00Z', workbook_rows: 213, distinct_names: 208, errors: [], rows: scopeRows }));
+    const path = new URL(request.url()).pathname + new URL(request.url()).search;
+    requests.push({ path, method: request.method() });
+    await route.fulfill(json(path.includes('/dhcp') ? dhcpBody : dns));
   });
   return requests;
 }
 
-test('production search checks the selected name across NIOS and Universal DDI without writes', async ({ page }) => {
+test('one closed line per name, opened by keyboard, with search and no re-read', async ({ page }) => {
   const requests = await prepare(page);
   await page.goto('/#protected-names');
   const screen = page.getByRole('region', { name: 'Production DNS comparison' });
-  await expect(page.locator('.pn-screen h1')).toHaveText('Protected names');
-  await expect(screen.getByRole('table', { name: 'Protected names by Portal scope' })).toContainText('NIOS Grid: Boston');
-  await expect(screen.getByRole('table', { name: 'Protected names by Portal scope' })).toContainText('Universal DDI');
-  await screen.getByLabel('Name or service').fill('wpad');
-  await screen.getByRole('button', { name: 'Check selected names' }).click();
-  await expect.poll(() => requests.length).toBe(2);
-  expect(new URL(requests[1].url).searchParams.get('name')).toBe('wpad');
-  expect(requests.every(request => request.method === 'GET')).toBe(true);
-  await expect(screen.getByRole('table', { name: 'Protected names by Portal scope' })).toContainText('Confirm ownership');
-  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  const lines = screen.locator('details > summary');
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText('Option 252 on 1 subnet');
+  await expect(lines.nth(1)).toContainText('autodiscover');
+  await expect(screen.locator('table')).toHaveCount(0);
+  await lines.nth(0).focus();
+  await page.keyboard.press('Enter');
+  await expect(screen.locator('details[open]')).toContainText('NIOS Grid Boston, view Internal');
+  await expect(screen.locator('details[open]')).toContainText('http://10.1.2.3/wpad.dat');
+  await expect(screen.locator('details[open] details')).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(screen.locator('details[open]')).toHaveCount(0);
+  await lines.nth(2).click();
+  await expect(screen.locator('details[open] tbody tr')).toHaveCount(50);
+  await screen.getByRole('button', { name: 'Show all 60' }).click();
+  await expect(screen.locator('details[open] tbody tr')).toHaveCount(60);
+  await screen.getByLabel('Search names').fill('isatap');
+  await expect(lines).toHaveCount(1);
+  await expect(lines.first()).toContainText('Not found');
+  await screen.getByLabel('Search names').fill('');
+  await screen.getByLabel('DNS system').selectOption('uddi');
+  await expect(lines).toHaveCount(1);
+  await screen.getByLabel('Only names found').uncheck();
+  await expect(lines).toHaveCount(5);
+  await expect(lines.filter({ hasText: 'CAA records' })).toContainText('Not checked by this screen');
+  expect(requests.map(r => r.path)).toEqual(['/api/protected-names/comparison', '/api/protected-names/comparison/dhcp']);
+  await screen.getByRole('button', { name: 'Check again' }).click();
+  await expect.poll(() => requests.length).toBe(4);
+  expect(requests[3].path).toBe('/api/protected-names/comparison/dhcp?fresh=1');
+  expect(requests.every(r => r.method === 'GET')).toBe(true);
 });
 
-test('production search reports unreadable scopes instead of showing a clean result', async ({ page }) => {
-  await installBaselineWorld(page);
-  await page.route('**/api/protected-names/comparison**', route => route.fulfill(json({
-    ok: true, checked_at: '', workbook_rows: 213, distinct_names: 208,
-    errors: ['The selected Portal account has no readable DNS scopes.'], rows: [],
-  })));
+test('a failed DHCP read says could not check and never counts as clear', async ({ page }) => {
+  await prepare(page, { ok: false, errors: ['Could not read the DHCP subnet list'], names: {} });
   await page.goto('/#protected-names');
   await expect(page.getByRole('alert')).toContainText('Could not check everything');
-  await expect(page.getByRole('alert')).toContainText('This is not a clean result');
-  await expect(page.getByRole('table', { name: 'Protected names by Portal scope' })).toHaveCount(0);
+  const screen = page.getByRole('region', { name: 'Production DNS comparison' });
+  await expect(screen).toContainText('0 clear');
+  await expect(screen.locator('summary').filter({ hasText: 'isatap' })).toContainText('Could not check');
 });
 
 test('the separate demo sandbox only sends sample actions to its demo endpoint', async ({ page }) => {
@@ -99,12 +126,13 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
   expect(writes[4].body).toMatchObject({ demo: true, dry: false, fingerprint: 'sample-undo' });
 });
 
-for (const width of [1280, 390]) {
+for (const width of [1440, 390]) {
   test(`production comparison fits ${width}px without sideways page scrolling`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
     await prepare(page);
     await page.goto('/#protected-names');
-    await expect(page.getByRole('region', { name: 'Production DNS comparison' })).toBeVisible();
+    await page.locator('.pn-compare summary').filter({ hasText: 'wpad' }).click();
+    await expect(page.locator('.pn-compare details[open]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
