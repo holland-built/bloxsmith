@@ -23,6 +23,7 @@ import (
 	"bloxsmith/internal/cache"
 	"bloxsmith/internal/config"
 	"bloxsmith/internal/dashboard"
+	"bloxsmith/internal/demo"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/provision"
@@ -88,6 +89,12 @@ type Deps struct {
 	protectedWrites sync.Map // account ID → *sync.Mutex
 	protectedDemoMu sync.Mutex
 	protectedDemos  map[string]*dashboard.ProtectedDemo
+
+	// Build a lab (lab.go). The last three are set only by tests.
+	labPreviews sync.Map // preview id → labPreviewed
+	labRun      demo.Runner
+	labBin      func(string) string
+	labWAPI     string
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -196,6 +203,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerProtectedRoutes(mux)
 	d.registerSyncRoutes(mux)
 	d.registerDemoRoutes(mux)
+	d.registerLabRoutes(mux)
 	d.registerDemoDataRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and
 	// deliberately NOT under /api/, so no gate in this file — the vault lock, the
