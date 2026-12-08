@@ -6,7 +6,7 @@ import { setPurpose, usePurpose } from '../lib/purpose.js'
 // Settings; both change the one saved answer (lib/purpose.js).
 
 // The page title's size (kit.jsx PageTitle): this question stands in for one.
-const TITLE = { fontSize: 20, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-.01em' }
+const TITLE = { fontSize: 'var(--text-title)', fontWeight: 600, lineHeight: 1.2, letterSpacing: '-.01em' }
 
 const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 

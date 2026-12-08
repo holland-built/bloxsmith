@@ -8,19 +8,19 @@
 
 .br-mark { flex: none; color: var(--ov-muted) }
 .br-mark.crit { color: var(--ov-crit) } .br-mark.warn { color: var(--ov-warn) } .br-mark.ok { color: var(--ov-ok) }
-.br-new { font-style: normal; font-size: 11.5px; font-weight: 600; margin-inline-start: 8px; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--ov-accent) 16%, transparent); color: var(--color-link) }
-.br .br-empty { color: var(--ov-muted); padding-block: 18px; font-size: 14px }
-.br-down { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; font-size: 14px; color: var(--color-crit); background: color-mix(in srgb, var(--color-crit) 10%, transparent) }
+.br-new { font-style: normal; font-size: var(--text-note); font-weight: 600; margin-inline-start: 8px; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--ov-accent) 16%, transparent); color: var(--color-link) }
+.br .br-empty { color: var(--ov-muted); padding-block: 18px; font-size: var(--text-copy) }
+.br-down { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; font-size: var(--text-copy); color: var(--color-crit); background: color-mix(in srgb, var(--color-crit) 10%, transparent) }
 .br-down > span:first-of-type { flex: 1 1 20rem; min-width: 0 }
 /* The same Try again as an unavailable panel's (FeedUnavailable in ui.jsx). */
-.br-down-retry { padding: 4px 10px; border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); font-size: 12.5px; cursor: pointer }
+.br-down-retry { padding: 4px 10px; border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); font-size: var(--text-hint); cursor: pointer }
 .br-down-retry:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px }
 @media (pointer: coarse) { .br-down-retry { min-height: 44px } }
-.br-down-wait { font-size: 12.5px; color: var(--color-dim) }
+.br-down-wait { font-size: var(--text-hint); color: var(--color-dim) }
 
 .br a.br-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; white-space: nowrap; transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out }
 /* The standard secondary button, not the picked tint (GUI audit R2-A8, A15). */
-.br a.br-btn { min-height: 32px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--color-border); font-size: 13px; color: var(--color-field-txt); background: var(--color-field) }
+.br a.br-btn { min-height: 32px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--color-border); font-size: var(--text-copy); color: var(--color-field-txt); background: var(--color-field) }
 .br a.br-btn:active { scale: .96 }
 @media (hover: hover) {
   .br a.br-btn:hover { border-color: var(--color-border-hover) }
@@ -29,25 +29,25 @@
 /* One slim row: the page name and date on the left, Updated on the right.
    The verdict is the heading of the attention list (picked 2026-11-25). */
 .br-rail { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 4px; min-width: 0 }
-.br-date { font-size: 14px; color: var(--ov-muted) }
-.br-updated { margin-inline-start: auto; font-size: 13px }
+.br-date { font-size: var(--text-copy); color: var(--ov-muted) }
+.br-updated { margin-inline-start: auto; font-size: var(--text-hint) }
 .br .br-updated .ov-tip { left: auto; right: 0 }
 /* Plain text with its dot, as in the picked mockup, not the outlined pill. */
-.br-updated .ov-pill { border: 0; background: none; padding: 0; font-size: 13px; color: var(--ov-muted) }
+.br-updated .ov-pill { border: 0; background: none; padding: 0; font-size: var(--text-hint); color: var(--ov-muted) }
 .br-updated [data-app-version] { margin-inline-start: 4px; color: var(--ov-ink); font-weight: 600 }
-.br-read h2.br-verdict { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; font-weight: 700; text-wrap: balance }
+.br-read h2.br-verdict { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; font-weight: 600; text-wrap: balance }
 .br-verdict.crit > [data-verdict] { color: var(--ov-crit) } .br-verdict.warn > [data-verdict] { color: var(--ov-warn) } .br-verdict.ok > [data-verdict] { color: var(--ov-ok) }
 .br-read h2.br-verdict > [data-verdict] { margin: 0; font-size: inherit; font-weight: inherit }
 .br-verdict .br-mark { width: 20px; height: 20px }
-.br-read h2.br-verdict .br-line { margin: 0; font-size: 15px; font-weight: 500; color: var(--ov-ink2) }
+.br-read h2.br-verdict .br-line { margin: 0; font-size: var(--text-copy); font-weight: 500; color: var(--ov-ink2) }
 .br-read { display: flex; flex-direction: column; gap: 34px; max-width: 860px; min-width: 0 }
-.br-read h2 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; padding-block-end: 10px; border-bottom: 2px solid var(--ov-line2) }
-.br-read h2 span { font-size: 15px; font-weight: 400; color: var(--ov-muted); margin-inline-start: 6px }
-.br-fact { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 16px; padding-block: 11px; border-bottom: 1px solid var(--ov-line); font-size: 15px; line-height: 1.4 }
+.br-read h2 { font-size: var(--text-title); font-weight: 600; letter-spacing: -.01em; padding-block-end: 10px; border-bottom: 2px solid var(--ov-line2) }
+.br-read h2 span { font-size: var(--text-copy); font-weight: 400; color: var(--ov-muted); margin-inline-start: 6px }
+.br-fact { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 16px; padding-block: 11px; border-bottom: 1px solid var(--ov-line); font-size: var(--text-copy); line-height: 1.4 }
 .br-label { color: var(--ov-muted); justify-self: start }
 .br-fact > span:last-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0 }
 .br-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-block: 10px; border-bottom: 1px solid var(--ov-line) }
-.br-title { font-size: 15px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere }
+.br-title { font-size: var(--text-copy); line-height: 1.35; min-width: 0; overflow-wrap: anywhere }
 .br-list .crit .br-title { font-weight: 600 }
 @media (pointer: coarse) { .br a.br-btn { min-height: 44px } }
 @media (max-width: 560px) {
@@ -93,9 +93,9 @@
 
 /* Wide screens: the lists sit side by side as cards under the slim row. */
 @media (min-width: 961px) {
-  .br-read { max-width: none } .br-fact { grid-template-columns: 150px minmax(0, 1fr); padding-block: 8px; font-size: 14px }
-  .br-read h2 { font-size: 16px; padding-block-end: 8px }
-  .br-read h2.br-verdict { font-size: 19px }
+  .br-read { max-width: none } .br-fact { grid-template-columns: 150px minmax(0, 1fr); padding-block: 8px; font-size: var(--text-copy) }
+  .br-read h2 { font-size: var(--text-copy); padding-block-end: 8px }
+  .br-read h2.br-verdict { font-size: var(--text-title) }
   .br-list li { padding-block: 7px }
   .br-read { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; gap: 16px }
   .br-read > section { background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: 16px; box-shadow: var(--ov-shadow); padding: 14px 18px }

@@ -4,7 +4,6 @@
 
 /* The page's two panels take the soft card of Overview's top half. */
 .chg [data-panel-id] { --radius-surface: 16px; border-color: var(--ov-line); box-shadow: var(--ov-shadow) }
-.chg [data-panel-id] h2 { font-size: 15px }
 
 .chg-pills { display: inline-flex; flex-wrap: wrap; gap: 8px }
 .chg-dim { color: var(--ov-muted) }
@@ -27,19 +26,19 @@
 }
 
 /* The row limit: a grey note, never a warning colour. */
-.chg-cap { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--ov-ink2) }
+.chg-cap { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--text-hint); color: var(--ov-ink2) }
 /* Above the list, it lines up with the list's own lines. */
 [data-changes-cap-region] .chg-cap { margin: 0 8px 8px }
-.chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ov-line2); font-size: 11px; font-style: italic; color: var(--ov-muted) }
+.chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ov-line2); font-size: var(--text-note); font-style: italic; color: var(--ov-muted) }
 
 .chg-do { color: var(--ov-muted) }
 
 /* The key to the coloured dots that start each row of the feed. */
-.chg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 8px 8px; font-size: 12.5px; color: var(--ov-muted) }
+.chg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 8px 8px; font-size: var(--text-hint); color: var(--ov-muted) }
 .chg-legend > span { display: inline-flex; align-items: center; gap: 6px }
 .chg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50% }
 
-.chg-span { padding: 0 8px 8px; font-size: 13px; color: var(--ov-muted) }
+.chg-span { padding: 0 8px 8px; font-size: var(--text-label); color: var(--ov-muted) }
 .chg-span b { color: var(--ov-ink); font-weight: 600 }
 
 .chg-colhead { color: var(--ov-muted) }
@@ -61,7 +60,7 @@
   .chg-colhead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   .chg-group { display: flex; flex-wrap: wrap; gap: 2px 10px; padding-block: 8px }
   .chg-group > [role] { white-space: normal; overflow: visible }
-  .chg-row { display: block; height: auto; padding-block: 10px; font-size: 13px }
+  .chg-row { display: block; height: auto; padding-block: 10px; font-size: var(--text-label) }
   .chg-row > [role="cell"] { display: block; min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.5 }
   .chg-row > [role="cell"]:first-child { display: inline-block; vertical-align: middle; margin-inline-end: 8px }
   .chg-row > [role="cell"]:nth-child(2) { display: inline }

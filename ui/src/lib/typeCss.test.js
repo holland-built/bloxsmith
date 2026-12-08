@@ -1,0 +1,61 @@
+// Run with: npm test  (node --test)
+//
+// typeScale.test.js sees Tailwind class names only. This file covers the other
+// two ways a size or a font gets written: CSS rules and inline style objects.
+// The sizes are DESIGN.md's scale, declared as --text-* in ui/src/index.css.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+const SIZE_OK = /^(var\(--text-(title|num|figure|copy|label|hint|note)\)|inherit)$/
+const FAMILY_OK = /^(var\(--font-(sans|mono)\)|inherit)$/
+// The Value page's one-off display figures: a report's headline, not a text role.
+const DISPLAY = new Set([
+  'tabs/value/Value.css|clamp(48px, 7vw, 96px)',
+  'tabs/value/Value.css|clamp(40px, 6vw, 64px)',
+  'tabs/value/Value.css|54px',
+])
+
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)])
+
+// Drops comments, @font-face (it names the family) and @media print (paper is
+// set in points).
+function screenCss(css) {
+  let out = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@font-face\s*\{[^}]*\}/g, '')
+  for (let at = out.indexOf('@media print'); at !== -1; at = out.indexOf('@media print')) {
+    let i = out.indexOf('{', at) + 1
+    for (let depth = 1; depth && i < out.length; i++) depth += out[i] === '{' ? 1 : out[i] === '}' ? -1 : 0
+    out = out.slice(0, at) + out.slice(i)
+  }
+  return out
+}
+
+test('CSS rules take their sizes and fonts from the shared tokens', () => {
+  const bad = []
+  for (const file of walk(SRC).filter((f) => f.endsWith('.css'))) {
+    const rel = path.relative(SRC, file)
+    for (const [, prop, raw] of screenCss(fs.readFileSync(file, 'utf8')).matchAll(/(?<![-\w])(font-size|font-family|font)\s*:\s*([^;}]+)/g)) {
+      const value = raw.trim()
+      const ok = prop === 'font-size' ? SIZE_OK.test(value) || DISPLAY.has(`${rel}|${value}`)
+        : prop === 'font-family' ? FAMILY_OK.test(value)
+          : value === 'inherit'
+      if (!ok) bad.push(`${rel}: ${prop}: ${value}`)
+    }
+  }
+  assert.deepEqual(bad, [], `stray font sizes or families:\n${bad.join('\n')}`)
+})
+
+test('inline styles take their sizes and fonts from the shared tokens', () => {
+  const bad = []
+  for (const file of walk(SRC).filter((f) => /\.jsx?$/.test(f) && !f.endsWith('.test.js'))) {
+    for (const [hit] of fs.readFileSync(file, 'utf8').matchAll(/\bfont(Size|Family)\s*:\s*(\d[\w.]*|['"](?!var\(--(text|font)-|inherit)[^'"]*['"])/g)) {
+      bad.push(`${path.relative(SRC, file)}: ${hit}`)
+    }
+  }
+  assert.deepEqual(bad, [], `stray inline font sizes or families:\n${bad.join('\n')}`)
+})

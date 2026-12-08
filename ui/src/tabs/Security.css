@@ -9,7 +9,7 @@
 .sec-kpis .sec-kpi { background: var(--ov-card); border-right: 0 }
 .sec-kpi .ov-kpi-in { height: 100%; box-sizing: border-box }
 .sec-num { color: var(--ov-ink) }
-.sec-num.sec-none { color: var(--ov-muted); font-size: 18px; line-height: 31px }
+.sec-num.sec-none { color: var(--ov-muted); font-size: var(--text-copy); line-height: 31px }
 /* Pale when fine, coloured only when the number is a problem. The label says
    what it is, so colour is never the only signal. */
 .sec-kpi[data-tone="crit"] .sec-num { color: var(--ov-crit) }
@@ -19,7 +19,7 @@
 @media (max-width: 520px) {
   .ov-kpis.sec-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .sec-kpi .ov-kpi-top { flex-direction: column; gap: 0 }
-  .sec-kpi .ov-num { font-size: 24px }
+  .sec-kpi .ov-num { font-size: var(--text-figure) }
   .sec-kpis .sec-kpi:last-of-type:nth-of-type(odd) { grid-column: span 2 }
 }
 
@@ -27,7 +27,7 @@
    rest on every row it can act on: hidden until hover, the one logged row that
    could be blocked showed an empty cell (GUI audit R2-C1). Rows already blocked
    get no button at all. */
-.sec-block { background: none; border: 0; padding: 2px 6px; border-radius: 6px; font: inherit; font-size: 12.5px;
+.sec-block { background: none; border: 0; padding: 2px 6px; border-radius: var(--radius-control); font: inherit; font-size: var(--text-hint);
   color: var(--color-link); cursor: pointer }
 .sec-block:hover { text-decoration: underline }
 .sec-block:disabled { color: var(--color-muted); cursor: not-allowed; text-decoration: none }
