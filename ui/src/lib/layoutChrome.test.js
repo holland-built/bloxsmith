@@ -219,7 +219,7 @@ test('the layout sentences are said in ONE place, and it is not the per-panel he
 
   // (c) And Card's help body renders the panel's own two sentences and nothing
   //     else. Anchored on the disclosure's own JSX so this reads the real block.
-  const body = /\{helpOpen && \(\n([\s\S]*?)\n\s*\)\}/.exec(src)
+  const body = /\{help && \(\n([\s\S]*?)\n\s*\)\}/.exec(src)
   assert.ok(body, "Card's help disclosure body has been restructured — this reader cannot find it")
   assert.match(body[1], /<p>\{help\.what\}<\/p>/, "the panel's own `what` line is no longer rendered")
   assert.doesNotMatch(
