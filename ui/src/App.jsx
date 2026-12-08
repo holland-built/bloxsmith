@@ -392,6 +392,11 @@ export default function App() {
   const shownTabs = TABS.filter((t) => pageOn(switches, t.id))
   const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => pageOn(switches, id)) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
+  // With Product off, a plain address lands on the first page there is.
+  const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
+  useEffect(() => {
+    if (landing && !location.hash) location.replace(`#${landing}`)
+  }, [landing])
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
 
   // Exactly one group menu is open at a time: `openGroup` holds its id, or
@@ -653,7 +658,7 @@ export default function App() {
                 </TabErrorBoundary>
               </main>
             </div>
-            <JobBar tab={tab} tabs={shownTabs} pages={PAGES} />
+            <JobBar tab={tab} tabs={shownTabs} pages={PAGES.filter((t) => pageOn(switches, t.id))} />
           </div>
           <Palette tabs={shownTabs} jobs={shownJobs} onPick={(id) => { location.hash = id }} />
         </div>

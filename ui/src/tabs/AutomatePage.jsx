@@ -161,7 +161,7 @@ export default function AutomatePage() {
   const demo = usePurpose() === 'demo'
   const switches = useGroups()
   const hp = useHashParams()
-  const [state, setState] = useState(() => follow({ job: 'ip', slots: {} }, hp))
+  const [state, setState] = useState(() => follow({ job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
   const { job, slots } = state
   const hpKey = JSON.stringify(hp)
   useEffect(() => { setState((s) => follow(s, JSON.parse(hpKey))) }, [hpKey])

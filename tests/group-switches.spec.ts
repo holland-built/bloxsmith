@@ -35,6 +35,13 @@ test('a group that is off leaves the menu, search and its address', async ({ pag
   await expect(search).not.toContainText('Get a demo ready');
 });
 
+test('with Product off a plain address lands on a page that is on', async ({ page }) => {
+  await world(page, { product: false, health: true, demo: false });
+  await page.goto('/');
+  await expect(page).toHaveURL(/#daily$/);
+  await expect(link(page, 'network')).toHaveCount(0);
+});
+
 test('Get a demo ready is not offered while Demo is off', async ({ page }) => {
   await world(page, { product: true, health: true, demo: false });
   await page.goto('/#automate?job=demo');
