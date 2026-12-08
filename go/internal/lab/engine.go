@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -630,6 +631,65 @@ func body(b *Build, it Item) map[string]any {
 	return m
 }
 
+// parentsOurs checks that the zone and network an item goes into are still the
+// build's. A parent block only has to be there: it need not be ours.
+func (e *Engine) parentsOurs(ctx context.Context, b *Build, child Item) error {
+	var above []string
+	switch child.Type {
+	case "network":
+		above = []string{"networkcontainer"}
+	case "fixedaddress":
+		above = []string{"network"}
+	case "record:a":
+		above = []string{"zone_auth", "network"}
+	case "record:cname":
+		above = []string{"zone_auth"}
+	}
+	for _, it := range b.Items {
+		if it.State != "made" || !slices.Contains(above, it.Type) {
+			continue
+		}
+		ref, taken, err := e.lookup(ctx, b, it)
+		if err != nil {
+			return err
+		}
+		if ref == "" && !(it.Kept && taken) {
+			return fmt.Errorf("%s is gone or no longer marked as this build's", it.Says())
+		}
+	}
+	return nil
+}
+
+// stateOurs is teardown's ownership check on everything the state file holds.
+func (e *Engine) stateOurs(ctx context.Context, b *Build, run func(...string) (string, error)) error {
+	f, bad, err := e.owned(ctx, b)
+	if err != nil {
+		return err
+	}
+	have, err := inState(b, run)
+	if err != nil {
+		return err
+	}
+	if f.zone != "" {
+		sets, err := e.recordSets(ctx, b, f.zone)
+		if err != nil {
+			return err
+		}
+		for _, rr := range sets {
+			for _, r := range b.records() {
+				name := r.label + "." + b.Input.Zone()
+				if have["aws_route53_record."+r.label] && strings.TrimSuffix(rr.Name, ".") == name && rr.Type == r.kind && b.asWritten(rr) == "" {
+					bad = append(bad, "the DNS record "+name+" has been changed")
+				}
+			}
+		}
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("something is no longer this build's, so nothing more was made: %s", strings.Join(bad, ", "))
+	}
+	return nil
+}
+
 // make creates whatever the record does not yet show as made.
 func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 	b.Status, b.Error = "building", ""
@@ -677,6 +737,9 @@ func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 			return fmt.Errorf("%s: something else already has that name or address", it.Says())
 		}
 		if ref == "" {
+			if err := e.parentsOurs(ctx, b, *it); err != nil {
+				return fmt.Errorf("%s was not made: %w", it.Says(), err)
+			}
 			// Asked again: the lookup can be slow.
 			if err := e.May(); err != nil {
 				return err
@@ -715,6 +778,11 @@ func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 	}
 	if interrupted {
 		if err := e.reconcile(ctx, b, run); err != nil {
+			return fmt.Errorf("AWS: %w", err)
+		}
+		// Apply would put a removed tag back, and teardown would then delete
+		// what is no longer the build's.
+		if err := e.stateOurs(ctx, b, run); err != nil {
 			return fmt.Errorf("AWS: %w", err)
 		}
 	}
