@@ -50,6 +50,11 @@ func TestStreamPanicDoesNotKillTheServer(t *testing.T) {
 		// Provision is deliberately nil.
 		Static: http.NotFoundHandler(),
 	}
+	// A Demo route, so that switch has to be on.
+	d.StateDir = dir
+	if err := d.saveGroups(groupSwitches{Demo: true}); err != nil {
+		t.Fatal(err)
+	}
 	h := New(d)
 
 	req := httptest.NewRequest("GET", "/api/teardown/seed-demo/stream?confirm=DELETE&dry=0", nil)

@@ -55,6 +55,7 @@ import { JobRail, JobBar, NavIcon } from './components/JobNav.jsx'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg, BrandEdit } from './components/BrandLogo.jsx'
+import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js'
 
 const TABS = [
   { id: 'overview', label: 'Overview', el: Overview },
@@ -385,6 +386,17 @@ export default function App() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
 
+  // The Settings switches (lib/groups.js): what is off leaves the menu and the
+  // search, and its address says so instead of drawing the page.
+  const switches = useGroups()
+  const shownTabs = TABS.filter((t) => pageOn(switches, t.id))
+  const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => pageOn(switches, id)) })).filter((g) => g.tabIds.length)
+  const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
+  // With Product off, a plain address lands on the first page there is.
+  const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
+  useEffect(() => {
+    if (landing && !location.hash) location.replace(`#${landing}`)
+  }, [landing])
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
 
   // Exactly one group menu is open at a time: `openGroup` holds its id, or
@@ -563,7 +575,7 @@ export default function App() {
           <div className="frame-root">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <JobRail tab={tab} groups={GROUPS} tabs={TABS} logo={logo} />
+            <JobRail tab={tab} groups={shownGroups} tabs={shownTabs} logo={logo} />
             <div className="frame-col">
               <header className="frame-top">
                 <div className="frame-where">
@@ -587,7 +599,7 @@ export default function App() {
                       </button>
                       {openGroup === 'menu' && (
                         <MenuPanel ref={menuRef} label="All pages" onKeyDown={onMenuKey}>
-                          {GROUPS.map((g) => (
+                          {shownGroups.map((g) => (
                             <GroupSection key={g.id} group={g} tab={tab} onPick={() => setOpenGroup(null)} />
                           ))}
                         </MenuPanel>
@@ -639,14 +651,16 @@ export default function App() {
               <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} tab`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    <Active />
+                    {pageOn(switches, tab) ? <Active /> : (
+                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[tab])} in Settings.</p>
+                    )}
                   </Suspense>
                 </TabErrorBoundary>
               </main>
             </div>
-            <JobBar tab={tab} tabs={TABS} pages={PAGES} />
+            <JobBar tab={tab} tabs={shownTabs} pages={PAGES.filter((t) => pageOn(switches, t.id))} />
           </div>
-          <Palette tabs={TABS} jobs={JOB_PICKS} onPick={(id) => { location.hash = id }} />
+          <Palette tabs={shownTabs} jobs={shownJobs} onPick={(id) => { location.hash = id }} />
         </div>
         {/* Said out loud on every tab change. Focus moving into <main> covers
             most screen readers on its own; this covers the ones that do not

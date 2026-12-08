@@ -3,6 +3,7 @@ import { FeedUnavailable, FieldError, FIELD_CLS } from './ui.jsx'
 import { API_KEY_BOX } from '../lib/secretBox.js'
 import { vpost } from '../lib/authFetch.js'
 import { shareResult } from '../lib/api.js'
+import { setGroups } from '../lib/groups.js'
 
 const inCls =
   `${FIELD_CLS} w-full`
@@ -255,6 +256,7 @@ export default function VaultGate({ children }) {
         // The header's status poll mounts the moment this lets the app draw, and
         // wants this same answer; it takes it rather than asking again.
         shareResult('/api/vault/status', d)
+        setGroups(d.groups) // before the app draws, so nothing off flashes up
         if (alive.current) { setSt(d); setStatusError(false) }
       })
       // A failed status read must not be treated as "no vault configured" —

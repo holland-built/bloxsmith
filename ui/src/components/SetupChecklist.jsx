@@ -3,6 +3,7 @@ import { useApi } from '../lib/api.js'
 import AiProviderForm from './AiProviderForm.jsx'
 import DemoSettingsForm from './DemoSettingsForm.jsx'
 import PurposeChoice from './PurposeChoice.jsx'
+import { useGroups } from '../lib/groups.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 
 // "Finish setting up": the optional setup after the first Infoblox key. It
@@ -36,7 +37,8 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const panelRef = useRef(null)
   const [open, setOpen] = useState(null)
   const vault = useApi('/api/vault/status')
-  const demo = useApi('/api/demo/status')
+  const demoOn = useGroups().demo
+  const demo = useApi(demoOn ? '/api/demo/status' : null)
   const brand = useApi('/api/brand')
 
   useEffect(() => { panelRef.current?.focus() }, [])
@@ -77,9 +79,9 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
 
         <ul>
           {/* Asked first, and always open: it decides whether demo data and examples appear. */}
-          <li className="py-3 border-t border-line-2" data-setup-item="purpose">
+          {demoOn && <li className="py-3 border-t border-line-2" data-setup-item="purpose">
             <PurposeChoice idPrefix="setup" />
-          </li>
+          </li>}
           <Item id="ai" title="AI answers" why="Ask questions about your network in plain words on the Ask AI page."
             checking={!vault.data} done={!!vault.data?.llm?.hasKey} doneText="An AI provider is saved" open={open === 'ai'} onToggle={() => toggle('ai')}>
             {/* Wait for the status: in a container the Ollama button points elsewhere. */}
@@ -87,7 +89,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
               : <p className="text-note text-dim">Checking…</p>}
           </Item>
 
-          <Item id="demo" title="Demo server" why="Build a NIOS-X DNS server on your Proxmox host for customer demos."
+          {demoOn && <Item id="demo" title="Demo server" why="Build a NIOS-X DNS server on your Proxmox host for customer demos."
             checking={!demo.data} done={demoReady} doneText="Saved and ready" open={open === 'demo'} onToggle={() => toggle('demo')}>
             {!vault.data ? <p className="text-note text-dim">Checking…</p> : inContainer ? (
               <p className="text-note text-txt" data-setup-docker="">
@@ -97,7 +99,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
             ) : (
               <DemoSettingsForm st={demo.data} onSaved={demo.refetch} />
             )}
-          </Item>
+          </Item>}
 
           <Item id="brand" title="Logo and company name" why="Shown at the top of every page and on reports."
             checking={!brand.data} done={!!brandName} doneText={brandName} open={open === 'brand'} onToggle={() => toggle('brand')}>

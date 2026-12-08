@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { setPurpose, usePurpose } from '../lib/purpose.js'
+import { useGroups } from '../lib/groups.js'
 
 // "What is this Bloxsmith for?" (mockup demo.html, D 1: say what changes, two
 // large choices side by side). The same question in Finish setting up and in
@@ -15,6 +16,8 @@ const CHOICES = [
 export default function PurposeChoice({ idPrefix, removable = false, headingLevel = 3 }) {
   const purpose = usePurpose()
   const H = `h${headingLevel}`
+  const { demo } = useGroups()
+  if (!demo) return <p className="text-copy text-muted">Demo data and examples are switched off. Turn on Demo in Settings, under Pages.</p>
   return (
     <div className="flex flex-col gap-3" data-purpose-choice="">
       <fieldset className="min-w-0">

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { useGroups } from './groups.js'
 
 // What this Bloxsmith is for, asked in Finish setting up and in Settings:
 // "network" (My real network) or "demo" (Demos and practice). Demo adds a demo
@@ -52,5 +53,7 @@ export function subscribePurpose(listener) {
 
 /** The current purpose, re-rendering the caller when it changes. */
 export function usePurpose() {
-  return useSyncExternalStore(subscribePurpose, getPurpose, getPurpose)
+  const picked = useSyncExternalStore(subscribePurpose, getPurpose, getPurpose)
+  // Demo data and examples are part of the Demo switch.
+  return useGroups().demo ? picked : DEFAULT_PURPOSE
 }
