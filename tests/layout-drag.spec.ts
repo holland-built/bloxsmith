@@ -710,6 +710,7 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   // Provision's Subnet form, under More options on Make a new network since
   // 2026-12-01: its two panels, plus Automate's made list below the job.
   'automate?job=network&more=1': 3,
+  'demo-data': 4, // The reused seed form, before any preview or run.
   // selfservice, editor and drift left this table on 2026-11-11, when those
   // pages became two-column forms with no panels. The one-panel shape they
   // used to prove is now made below by hiding one of #changes' two panels.
@@ -728,6 +729,10 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
   for (const [tabId, panels] of Object.entries(TAB_PANEL_COUNTS)) {
     await page.goto(`/#${tabId}`);
     await expect(page.locator('h1').first()).toBeVisible();
+    const about = page.locator('main [data-about-page]');
+    await expect(about).toHaveCount(1);
+    await expect(about).toHaveAttribute('data-about-page', (await page.locator('main h1').first().innerText()).trim());
+    await expect(about.locator('[data-panel-id], [data-layout-handle], [data-layout-resize]')).toHaveCount(0);
     await page.waitForFunction((n) => document.querySelectorAll('[data-panel-id]').length === n, panels, {
       timeout: 20_000,
     });

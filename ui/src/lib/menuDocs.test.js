@@ -78,3 +78,94 @@ test('the requested messages give a plain result or a next step', () => {
   assert.ok(read('../tabs/Security.jsx').includes('Settings &gt; Integrations &gt; Axur (brand protection)'))
   assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
 })
+
+test('the visible menu has the picked order and Dashboard subheadings', () => {
+  const hidden = new Set([...app.matchAll(/\{ id: '([^']+)'[^\n]+hidden: true/g)].map((m) => m[1]))
+  assert.deepEqual(groups.map((g) => g.tabIds.filter((id) => !hidden.has(id))), [
+    ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'value', 'drift', 'chart', 'ai'],
+    ['automate', 'selfservice', 'provision', 'editor', 'lists', 'made'],
+    ['demo', 'demo-data', 'demo-ready'],
+  ])
+  assert.deepEqual(groups[0].subheadings, { overview: 'Today', network: 'What we have', security: 'Are we safe', 'best-practices': 'Reports' })
+  assert.ok(app.includes('GROUPS must cover every TABS id exactly once'))
+})
+
+test('Demo data reuses the seed form and the demo shortcut uses the existing job parameter', () => {
+  assert.match(app, /const DemoData = [\s\S]*?<AboutPage page="Demo data" title\s*\/>\s*<Provision mode="seed"\s*\/>/)
+  assert.match(app, /id: 'demo-data', label: 'Demo data', el: DemoData, gate: 'demo'/)
+  assert.match(app, /id: 'demo-ready', label: 'Get a demo ready', el: Automate, href: '#automate\?job=demo', gate: 'demo'/)
+  const provision = read('../tabs/Provision.jsx')
+  assert.match(provision, /mode === 'subnet'[\s\S]*mode === 'site'[\s\S]*<SeedMode/)
+})
+
+test('saved menu state drops old groups, malformed values and unknown names', () => {
+  const source = read('../components/JobNav.jsx')
+  const functionSource = source.match(/export function readOpen\(groups\) \{([\s\S]*?)\n\}/)?.[1]
+  assert.ok(functionSource, 'the saved-state reader must exist')
+  const readOpen = Function('groups', 'localStorage', "const OPEN_KEY = 'bloxsmith.nav.open';" + functionSource)
+  for (const saved of ['["status","inventory","risk","change","ask"]', 'null', '{}', 'broken']) {
+    assert.deepEqual([...readOpen(groups, { getItem: () => saved })], [], saved)
+  }
+  assert.deepEqual([...readOpen(groups, { getItem: () => '["demo","unknown","dashboard","demo"]' })], ['demo', 'dashboard'])
+  assert.deepEqual([...readOpen(groups, { getItem: () => { throw new Error('blocked') } })], [])
+})
+
+test('the menu has one group list, without a repeated shortcut row or hover popovers', () => {
+  const rail = read('../components/JobNav.jsx')
+  assert.match(rail, /groups\.map\(/)
+  assert.match(rail, /aria-expanded=\{open\.has\(g\.id\)\}/)
+  assert.doesNotMatch(rail, /JOBS\.map|onMouseEnter|frame-panel|Full menu/)
+})
+
+test('every page renders the shared about block with its own name', () => {
+  const pages = {
+    Overview: 'Overview', Daily: 'Daily report', Network: 'Network', Dns: 'DNS',
+    Assets: 'Devices', Infra: 'Servers', Security: 'Security', Incidents: 'Incidents',
+    Changes: 'What changed', Audit: 'Activity log', BestPractices: 'Health check',
+    Value: 'Results', Drift: 'Compare to template', ChartBuilder: 'Charts', Ai: 'Ask AI',
+    SiteLists: 'Block or allow sites', Made: 'Undo and history', DemoServer: 'Demo server',
+    Visibility: 'Visibility', Lab: 'Build a lab',
+  }
+  for (const [file, name] of Object.entries(pages)) {
+    assert.ok(read(`../tabs/${file}.jsx`).includes(`<AboutPage page="${name}"`), name)
+  }
+  const protectedNames = read('../tabs/ProtectedNames.jsx')
+  for (const name of ['Protected names', 'Demo sandbox']) assert.ok(protectedNames.includes(`<AboutPage page="${name}"`), name)
+  const jobs = read('../tabs/AutomatePage.jsx')
+  assert.match(jobs, /<AboutPage page=\{/)
+  for (const name of ['Get an address', 'Build a network or site', 'Edit one item', 'Get a demo ready', 'Quick jobs']) {
+    assert.ok(jobs.includes(name), name)
+  }
+})
+
+test('the beginner guides are available inside Help and all linked page docs are bundled', () => {
+  const header = read('../components/HeaderHelp.jsx')
+  for (const title of ['Your first 10 minutes', 'Words used in Bloxsmith']) assert.ok(header.includes(title), title)
+  const panel = read('../components/DocsPanel.jsx')
+  for (const file of ['GETTING_STARTED.md', 'GLOSSARY.md', 'TROUBLESHOOTING.md']) {
+    assert.ok(read(`../../../docs/${file}`).length > 100, file)
+    assert.ok(panel.includes(`docs/${file}?raw`), file)
+  }
+  for (const [, target] of docs.matchAll(/\]\(([^)]+\.md)(?:#[^)]*)?\)/g)) {
+    assert.ok(panel.includes(`docs/${target}?raw`), target)
+  }
+})
+
+test('page instructions use plain words and keep technical details in the reference', () => {
+  assert.doesNotMatch(docs, /\btenant\b|\bsubnet\b|\btab\b|EventSource|Sec-Fetch-Site|[—–]/i)
+  assert.ok(!docs.includes('## How each panel is built'))
+  const reference = read('../../../docs/REFERENCE.md')
+  for (const heading of ['How each panel is built', 'Security posture', 'Running a change from Ansible or Terraform']) {
+    assert.ok(reference.includes(`## ${heading}`), heading)
+  }
+  assert.ok(reference.includes('EventSource'))
+  assert.ok(reference.includes('Sec-Fetch-Site'))
+})
+
+test('panel help uses the renamed pages and current Seen behaviour', () => {
+  const prose = Object.values(help.PANEL_HELP).flatMap((entry) => [entry.what, entry.look || '']).join('\n')
+  assert.doesNotMatch(prose, /Build a chart|Infra tab|Network tab|DNS tab|\btenant\b|operator rights|Ticking Ack/)
+  assert.match(help.PANEL_HELP['incidents-triage'].look, /Seen/)
+  assert.match(help.PANEL_HELP['incidents-triage'].look, /14 days/)
+  assert.match(help.builtLine({ source: 'records', builder: 'exact' }), /Charts can redraw this\./)
+})

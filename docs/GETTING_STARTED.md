@@ -32,7 +32,7 @@ Preview changes nothing in Infoblox. You can leave the page after reading it. A 
 1. Press Help at the top to read about the current page.
 2. Close Help with its Close button or the Escape key.
 
-The three lines under each page title explain its purpose, when to use it and what it can change. Help with controls, opened from Settings, also links to this guide and Words used in Bloxsmith.
+The three lines under each page title explain its purpose, when to use it and what it can change. Settings > Appearance > What these controls do also links to this guide and Words used in Bloxsmith.
 
 ## Turn on changes when you need them
 

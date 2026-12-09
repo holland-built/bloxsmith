@@ -4,7 +4,7 @@
 
 The menu has three groups. Dashboard holds the pages for looking at your network. Automate holds jobs that change Infoblox. Demo holds Demo server, Demo data and Get a demo ready. Click a group to open or close it. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
 
-Settings stays on the button at the top right. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Help with controls also links to Your first 10 minutes and Words used in Bloxsmith.
+Settings stays on the button at the top right. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
 
 Security and Incidents stay in Dashboard, but their write buttons can change Infoblox. Their about blocks say Changes your Infoblox. Reading either page changes nothing.
 
@@ -455,7 +455,7 @@ What it can change: Changes your Infoblox. It makes real items in the account yo
 1. Pick the demo IP space.
 2. Tick the regions and clouds to include.
 3. Press Preview.
-4. Read the sites to be made before pressing Apply.
+4. Read the sites to be made before pressing Make demo data.
 
 The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones.
 

@@ -2,9 +2,9 @@
 
 ## Running a change from Ansible or Terraform
 
-**Run it from Ansible.** After Preview, Get an IP address (one address, nothing under More options), Add a DNS name (no TTL or reverse record) and Make a new network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it and a **Download ready to run** button. The download is one file, `run-ansible.sh`. In Terminal, go to the folder it was saved in and type `sh run-ansible.sh`. It makes a new folder named after the job and the time, puts `playbook.yml` in it, installs the Infoblox collection if it is missing, and asks for your API key without showing it (or uses `INFOBLOX_PORTAL_KEY` if you set it). The key is never saved in a file. It runs the playbook in check mode first, which changes nothing, then asks you to type yes before making the change. It uses the Infoblox Portal this Bloxsmith is connected to, unless `INFOBLOX_PORTAL_URL` is set. If Ansible is not installed, it says how to install it and stops. A change made from the playbook is not listed in Made with Bloxsmith. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
+**Run it from Ansible.** After Preview, Get an IP address (one address, nothing under More options), Add a DNS name (no TTL or reverse record) and Make a new network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it and a **Download ready to run** button. The download is one file, `run-ansible.sh`. In Terminal, go to the folder it was saved in and type `sh run-ansible.sh`. It makes a new folder named after the job and the time, puts `playbook.yml` in it, installs the Infoblox collection if it is missing, and asks for your API key without showing it (or uses `INFOBLOX_PORTAL_KEY` if you set it). The key is never saved in a file. It runs the playbook in check mode first, which changes nothing, then asks you to type yes before making the change. It uses the Infoblox Portal this Bloxsmith is connected to, unless `INFOBLOX_PORTAL_URL` is set. If Ansible is not installed, it says how to install it and stops. A change made from the playbook is not listed in Undo and history. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
 
-**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. **Download ready to run** saves one file, `run-terraform.sh`; run it with `sh run-terraform.sh`. It makes a new folder, puts `main.tf` in it, asks for your API key the same way, and runs `terraform init` and `terraform plan`, which only shows what would change. Then `terraform apply` shows the plan again and changes nothing until you type yes. It uses OpenTofu (`tofu`) if Terraform is not installed, and says how to install Terraform if neither is. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Made with Bloxsmith. The branch office and demo jobs have no Terraform file either.
+**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. **Download ready to run** saves one file, `run-terraform.sh`; run it with `sh run-terraform.sh`. It makes a new folder, puts `main.tf` in it, asks for your API key the same way, and runs `terraform init` and `terraform plan`, which only shows what would change. Then `terraform apply` shows the plan again and changes nothing until you type yes. It uses OpenTofu (`tofu`) if Terraform is not installed, and says how to install Terraform if neither is. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Undo and history. The branch office and demo jobs have no Terraform file either.
 
 ## Infoblox AI connection (MCP)
 
@@ -17,14 +17,14 @@ Bloxsmith reads through Infoblox's AI connection, called MCP, first. It uses Inf
 
 A panel that reads several lists, some each way, says **Partly from the Infoblox MCP** and gives the reason for the rest. Nothing is switched off when the MCP is refused: the same data comes from the API.
 
-A single change (one network or address in Automate, a DNS record or an object in Editor or Self-service, Block domain) goes to the MCP first, after Bloxsmith's own preview and your press of the button. The MCP answers with an approval form. Bloxsmith checks the form says exactly what the preview showed, approves it, and then reads the item back; only then is the change called done. If the form says anything else, Bloxsmith turns it down and changes nothing.
+A single change (one network or address in Quick jobs, a DNS record or an object in Edit one item or Get an address, Block domain) goes to the MCP first, after Bloxsmith's own preview and your press of the button. The MCP answers with an approval form. Bloxsmith checks the form says exactly what the preview showed, approves it, and then reads the item back; only then is the change called done. If the form says anything else, Bloxsmith turns it down and changes nothing.
 
 - **Through the Infoblox MCP** beside the button: the change will go to the MCP. Afterwards the line says **Made through the Infoblox MCP**.
 - **Used the Infoblox API: Infoblox refused MCP writes for this key. MCP writes may not be switched on yet, or the key lacks MCP Server Write.**: Infoblox refused the approval, so nothing was written through the MCP, and the API made the change instead. Bloxsmith remembers this for an hour, so the line beside the button says **Through the Infoblox API** before you press it.
 - **Used the Infoblox API: Infoblox refused MCP writes for this key, although it has MCP Server Write. MCP writes may not be switched on yet.**: the same refusal, for a key whose Portal user is in the `ib-mcp-server-admin` group, which has MCP Server Write. So the missing permission is ruled out.
 - If Bloxsmith cannot tell whether an approved change was made, it says so and does not send it again through the API, because that could make it twice. Check the item before trying again.
 
-Jobs that make many changes (site builds, teardowns, Site Lists) go through the API, and the line says why: **Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one**. IQ Actions change things through the MCP, as before.
+Jobs that make many changes (site builds, teardowns, Block or allow sites) go through the API, and the line says why: **Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one**. Suggested actions change things through the MCP, as before.
 
 **Test MCP** in **Settings** > **Connections** forgets what Bloxsmith remembered about the MCP for this account, asks it once with a call that reads and changes nothing, and says how that went. It also reads which Infoblox groups the key's Portal user is in, which only reads, and says what the key can do through the MCP:
 
@@ -40,13 +40,13 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | You want to | Go to | Infoblox action it uses |
 |---|---|---|
 | Read lists such as subnets, zones and hosts | Every page, first, for lists on the checked list | `infoblox-portal_make_get_request`, then `infoblox-portal_query_stored_data` for the rows |
-| Count and chart activity and assets | **Assets**, **Security**, **Build a chart** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
-| See Infoblox IQ's suggested actions | **Incidents** > **IQ Actions** | `iq-actions_list_actions` |
-| Read one action in full | Click its row in **IQ Actions** | `iq-actions_get_action` |
-| Close an action, or open it again | **Resolve** or **Reopen** in **IQ Actions**. This changes it in Infoblox | `iq-actions_update_action` |
-| See the DNS or DHCP settings an on-prem host loaded | **Infra** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
+| Count and chart activity and assets | **Devices**, **Security**, **Charts** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
+| See Infoblox IQ's suggested actions | **Incidents** > **Suggested actions** | `iq-actions_list_actions` |
+| Read one action in full | Click its row in **Suggested actions** | `iq-actions_get_action` |
+| Close an action, or open it again | **Resolve** or **Reopen** in **Suggested actions**. This changes it in Infoblox | `iq-actions_update_action` |
+| See the DNS or DHCP settings an on-prem host loaded | **Servers** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
-| Make one change: a network, an address, a DNS record, an object | **Automate**, **Self-service**, **Editor**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
+| Make one change: a network, an address, a DNS record, an object | **Quick jobs**, **Get an address**, **Edit one item**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
 | Check an approval went through, or turn down a form that does not match the preview | After each change above | `infoblox-portal_get_approval_form`, `infoblox-portal_deny_approval` |
 | Block a bad domain, or unblock it | **Block domain** or **Unblock** on that search result. This changes your block list, the same way as one change above | `infoblox-portal_make_patch_request`, then `infoblox-portal_submit_approval` |
 | Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
@@ -62,11 +62,11 @@ The rest are not used:
 
 ## How each panel is built
 
-Every panel's About (ⓘ) ends with a line saying where its numbers come from and whether Build a chart can draw it again. Here are the same facts for every panel:
+Every panel's About (ⓘ) ends with a line saying where its numbers come from and whether Charts can draw it again. Here are the same facts for every panel:
 
-- **Yes** means Build a chart draws the same chart from the same Infoblox records.
+- **Yes** means Charts draws the same chart from the same Infoblox records.
 - **As a copy** means it draws the chart, but not something extra the panel adds, such as a headline figure.
-- **No** means the panel isn't built from the activity records Build a chart reads, or the app works out something a chart of plain counts can't show.
+- **No** means the panel isn't built from the activity records Charts reads, or the app works out something a chart of plain counts can't show.
 
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
@@ -172,6 +172,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 
 ## Security posture
 
-The five build and teardown streams (the subnet, site and seed runs under **More options** on Automate, and their teardowns) are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those five routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
+The five build and teardown streams (the subnet, site and seed runs under **More options** on Quick jobs, and their teardowns) are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those five routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
 
 The server also checks the `Host` header of every request against an allowed list (`localhost`, `127.0.0.1`, `[::1]`, and whatever address it listens on). A `Host` it doesn't recognise gets `421 Misdirected Request`, which stops DNS rebinding attacks. When it listens on every address (`HOST=0.0.0.0`, the Docker default) it can't know its own name, so this check is off until you set `ALLOWED_HOSTS`. The full list of settings and the rest of the security notes are in [docs/DEPLOYMENT.md](DEPLOYMENT.md#security-notes). This section only says what exists, not how to set it up.

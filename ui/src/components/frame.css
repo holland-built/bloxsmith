@@ -229,9 +229,10 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 }
 
 /* menu groups */
+.menu-group-note, .menu-subheading { --text-label: 13px; }
 .menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
-.menu-group-note { padding: 0 10px 4px; font-size: 13px; color: var(--color-muted); }
-.menu-subheading { padding: 10px 10px 2px; font-size: 13px; color: var(--color-muted); }
+.menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
+.menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: 10px; color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
 .menu-page[aria-current='page'] { background: var(--color-line-2); font-weight: 600; }
 .menu-group-caret { display: inline-flex; rotate: -90deg; }

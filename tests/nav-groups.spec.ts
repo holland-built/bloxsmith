@@ -1,8 +1,7 @@
 import { test, expect } from './fixtures';
 
 // Every page stays reachable. Since 2026-11-09 the page menu down the left
-// side holds every page from md up (the everyday jobs on top, then five groups
-// that fold open), and the header's "All pages" menu is for phones only. The
+// side holds one list in three collapsible groups, and the header's "All pages" menu is for phones only. The
 // All pages tests below therefore run at phone width.
 //
 //   (a) every hash id still renders its own tab, unchanged
@@ -15,40 +14,47 @@ import { test, expect } from './fixtures';
 const TAB_HEADINGS: [string, string][] = [
   ['overview', 'Overview'],
   ['daily', 'Daily report'],
-  ['best-practices', 'Best practices'],
-  ['value', 'Value'],
+  ['best-practices', 'Health check'],
+  ['value', 'Results'],
   ['visibility', 'Visibility'],
   ['network', 'Network'],
   ['dns', 'DNS'],
   ['security', 'Security'],
-  ['infra', 'Infra'],
-  ['assets', 'Assets'],
+  ['infra', 'Servers'],
+  ['assets', 'Devices'],
   ['incidents', 'Incidents'],
-  ['audit', 'Audit'],
-  ['changes', 'Changes'],
-  ['automate', 'Automate'],
+  ['audit', 'Activity log'],
+  ['changes', 'What changed'],
+  ['automate', 'Quick jobs'],
   ['drift', 'Compare to template'],
-  ['lists', 'Site lists'],
+  ['lists', 'Block or allow sites'],
   ['protected-names', 'Protected names'],
   ['protected-demo', 'Demo sandbox'],
-  ['made', 'Made with Bloxsmith'],
+  ['made', 'Undo and history'],
   ['demo', 'Demo server'],
-  ['lab', 'Build a network in your Grid and AWS'],
+  ['lab', 'Build a lab'],
   ['ai', 'Ask AI'],
-  ['chart', 'Build a chart'],
+  ['chart', 'Charts'],
+  ['selfservice', 'Get an address'],
+  ['provision', 'Build a network or site'],
+  ['editor', 'Edit one item'],
+  ['demo-data', 'Demo data'],
+  ['automate?job=demo', 'Get a demo ready'],
 ];
 
-const GROUP_LABELS = ['Status', 'Inventory', 'Risk', 'Change', 'Ask'];
+const GROUP_LABELS = ['Dashboard', 'Automate', 'Demo'];
 
-// Which group owns which tab. Duplicated from App.jsx on purpose: a test that
-// imports the thing it checks would pass on any regrouping, including a wrong one.
+// These are the visible menu choices. Older hidden routes are tested above.
 const GROUP_TABS: Record<string, string[]> = {
-  Status: ['Overview', 'Daily report', 'Best practices', 'Value', 'Visibility'],
-  Inventory: ['Network', 'DNS', 'Assets', 'Infra'],
-  Risk: ['Security', 'Incidents', 'Audit', 'Changes'],
-  Change: ['Automate', 'Compare to template', 'Site lists', 'Protected names', 'Demo sandbox', 'Made with Bloxsmith', 'Demo server', 'Build a lab'],
-  Ask: ['Ask AI', 'Build a chart'],
+  Dashboard: ['Overview', 'Daily report', 'Network', 'DNS', 'Devices', 'Servers', 'Security', 'Incidents', 'What changed', 'Activity log', 'Health check', 'Results', 'Compare to template', 'Charts', 'Ask AI'],
+  Automate: ['Quick jobs', 'Get an address', 'Build a network or site', 'Edit one item', 'Block or allow sites', 'Undo and history'],
+  Demo: ['Demo server', 'Demo data', 'Get a demo ready'],
 };
+const MENU_HREFS = [
+  '#overview', '#daily', '#network', '#dns', '#assets', '#infra', '#security', '#incidents', '#changes', '#audit',
+  '#best-practices', '#value', '#drift', '#chart', '#ai', '#automate', '#automate?job=ip',
+  '#automate?job=network&more=1', '#automate?job=edit', '#lists', '#made', '#demo', '#demo-data', '#automate?job=demo',
+];
 
 const MENU = 'header button[data-menu]';
 
@@ -195,7 +201,7 @@ test('at 390px All pages still reaches every tab', async ({ page }) => {
       (a as HTMLAnchorElement).getAttribute('href'),
     ),
   );
-  expect(hrefs.sort()).toEqual(TAB_HEADINGS.map(([id]) => `#${id}`).sort());
+  expect(hrefs).toEqual(MENU_HREFS);
 });
 
 // The top bar no longer carries the theme switch at ANY width: it lives in
@@ -236,12 +242,12 @@ test('the open menu owns focus, and arrow keys move within it instead of scrolli
   await page.keyboard.press('ArrowDown');
   expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#daily' });
   await page.keyboard.press('End');
-  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#chart' });
+  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#automate?job=demo' });
   // Wraps both ways.
   await page.keyboard.press('ArrowDown');
   expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#overview' });
   await page.keyboard.press('ArrowUp');
-  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#chart' });
+  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#automate?job=demo' });
   await page.keyboard.press('Home');
   expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#overview' });
 
@@ -271,18 +277,18 @@ test('activating a menu item moves focus into the new tab and announces it', asy
     const a = document.activeElement as HTMLElement | null;
     return { tag: a?.tagName ?? null, label: a?.getAttribute('aria-label') ?? null };
   });
-  expect(focused).toEqual({ tag: 'MAIN', label: 'Incidents tab' });
-  await expect(page.locator('[data-tab-live]')).toHaveText('Incidents tab');
+  expect(focused).toEqual({ tag: 'MAIN', label: 'Incidents page' });
+  await expect(page.locator('[data-tab-live]')).toHaveText('Incidents page');
 });
 
 // role="menu" may own menuitems, groups and separators — not bare divs.
-test('the menu keeps the five groups as real groups', async ({ page }) => {
+test('the menu keeps the three groups as real groups', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?cb=groups-390#overview');
   await page.locator(MENU).click();
 
   const groups = page.locator('header [role="menu"] > [role="group"]');
-  await expect(groups).toHaveCount(5);
+  await expect(groups).toHaveCount(3);
   expect(await groups.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(GROUP_LABELS);
   for (const label of GROUP_LABELS) {
     await expect(
@@ -338,17 +344,10 @@ test('the settings sheet is a real modal dialog: focus, trap, Escape, return', a
 });
 
 // ---------------------------------------------------------------------------
-// The page menu down the left (2026-11-09, the owner's pick of three): the
-// everyday jobs on top, then the groups, which fold, are remembered, and open
-// by themselves for the page you are on. A job is not listed twice.
-// ---------------------------------------------------------------------------
-const JOBS = ['Overview', 'Automate', 'Daily report', 'Build a chart'];
-const JOB_TAB_LABELS = new Set(['Overview', 'Automate', 'Daily report', 'Build a chart']);
-
-test('the page menu reaches every page, and lists each once', async ({ page }) => {
+// The side menu is the same three groups, with no repeated shortcut row.
+test('the page menu reaches every visible page, and lists each once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Full menu' }).click();
   const nav = page.locator('nav[aria-label="Pages"]');
   for (const label of GROUP_LABELS) {
     const btn = nav.getByRole('button', { name: `${label} pages` });
@@ -356,33 +355,26 @@ test('the page menu reaches every page, and lists each once', async ({ page }) =
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
   }
   const links = await nav.getByRole('link').allTextContents();
-  const groupPages = Object.values(GROUP_TABS).flat().filter((t) => !JOB_TAB_LABELS.has(t));
-  expect(links.slice(0, JOBS.length)).toEqual(JOBS);
-  expect(links.slice(JOBS.length).sort()).toEqual([...groupPages].sort());
+  expect(links).toEqual(Object.values(GROUP_TABS).flat());
   expect(new Set(links).size).toBe(links.length);
+  await expect(nav.locator(':scope > a')).toHaveCount(0);
 });
 
-test('a group folds, stays as you left it after a reload, and opens itself for the page you are on', async ({ page }) => {
+test('a group folds, stays as you left it after a reload, and opens for its current page', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Full menu' }).click();
   const nav = page.locator('nav[aria-label="Pages"]');
-  const risk = nav.getByRole('button', { name: 'Risk pages' });
-  await expect(risk).toHaveAttribute('aria-expanded', 'false');
-  await risk.click();
-  await expect(risk).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'Audit' })).toBeVisible();
+  const demo = nav.getByRole('button', { name: 'Demo pages' });
+  await expect(demo).toHaveAttribute('aria-expanded', 'false');
+  await demo.click();
+  await expect(nav.getByRole('link', { name: 'Demo data', exact: true })).toBeVisible();
   await page.reload();
-  await expect(nav.getByRole('button', { name: 'Risk pages' })).toHaveAttribute('aria-expanded', 'true');
-  await nav.getByRole('button', { name: 'Risk pages' }).click();
-  await expect(nav.getByRole('link', { name: 'Audit' })).toHaveCount(0);
-
-  // Reached without the menu (a link or the search box), the page's group opens.
-  const inv = nav.getByRole('button', { name: 'Inventory pages' });
-  await expect(inv).toHaveAttribute('aria-expanded', 'false');
-  await page.goto('/#dns');
-  await expect(inv).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'DNS' })).toHaveAttribute('aria-current', 'page');
+  await expect(demo).toHaveAttribute('aria-expanded', 'true');
+  await demo.click();
+  await expect(nav.getByRole('link', { name: 'Demo data', exact: true })).toHaveCount(0);
+  await page.goto('/#demo-data');
+  await expect(demo).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Demo data', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('widening the window past phone size closes an open All pages menu and keeps focus visible', async ({ page }) => {
@@ -404,27 +396,21 @@ test('widening the window with focus on the All pages button moves focus to the 
   await expect(page.locator('main')).toBeFocused();
 });
 
-// One name for each group and page everywhere (fix 7, 2026-11-24). The phone's
-// All pages menu used to head its groups with questions ("How are we doing?")
-// while the side bar said "Status", and the side bar's jobs said "Daily report"
-// and "Charts" where the menu said "Daily" and "Build a chart".
-test('the phone menu and the side bar use the same names for groups and pages', async ({ page }) => {
+test('the phone menu and the side menu use the same names and order', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#overview');
   await page.locator(MENU).click();
   const menu = page.locator('header [role="menu"]');
-  const headings = await menu.locator('[role="group"] > [aria-hidden="true"]').allTextContents();
+  const headings = await menu.locator('[role="group"] > div[aria-hidden="true"]').allTextContents();
   expect(headings.map((h) => h.trim())).toEqual(GROUP_LABELS);
-  const menuPages = new Set((await menu.getByRole('menuitem').allTextContents()).map((t) => t.replace('✓', '').trim()));
-  const dock = await page.locator('nav[aria-label="Jobs"] a').evaluateAll((as) => as.map((a) => a.getAttribute('title')));
+  const menuPages = (await menu.getByRole('menuitem').allTextContents()).map((t) => t.replace('✓', '').trim());
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#overview');
   const rail = page.locator('nav[aria-label="Pages"]');
-  const railJobs = await rail.locator(':scope > a').allTextContents();
-  const railGroups = await rail.locator('[data-nav-group] > button .frame-link-text').evaluateAll((els) =>
-    els.map((e) => e.firstChild?.textContent?.trim()),
-  );
-  expect(railGroups).toEqual(GROUP_LABELS);
-  for (const name of [...railJobs, ...dock]) expect([...menuPages]).toContain(name);
+  for (const label of GROUP_LABELS) {
+    const button = rail.getByRole('button', { name: `${label} pages` });
+    if (await button.getAttribute('aria-expanded') === 'false') await button.click();
+  }
+  await expect(rail.getByRole('link')).toHaveText(menuPages);
+  await expect(page.locator('[data-job-bar]')).toHaveCount(0);
 });

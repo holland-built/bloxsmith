@@ -168,14 +168,23 @@ test('a failed Remove says which items are unknown, refused or never sent', asyn
   }
 });
 
-test('the rail and the Change menu both lead to Automate', async ({ page }) => {
+test('the Automate group opens Quick jobs from the side menu and phone menu', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.locator('[data-job-rail]').getByRole('link', { name: 'Automate' }).click();
+  const rail = page.locator('[data-job-rail]');
+  await rail.getByRole('button', { name: 'Automate pages' }).click();
+  await rail.getByRole('link', { name: 'Quick jobs', exact: true }).click();
   await expect(page).toHaveURL(/#automate$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  await expect(page.getByRole('heading', { name: 'Automate', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quick jobs', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-about-page="Quick jobs"]')).toContainText('Changes your Infoblox');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#overview');
+  await page.getByRole('button', { name: 'All pages', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Quick jobs', exact: true }).click();
+  await expect(page).toHaveURL(/#automate$/);
+  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
 });
 
 test('your IP space is first and picked for you, with the reason shown', async ({ page }) => {
@@ -559,4 +568,23 @@ test('a job still going or needing attention stays on Automate, above the newest
   const top = await made.locator('[data-recent-changes]').boundingBox();
   const rest = await made.locator('[data-made-recent]').boundingBox();
   expect(top!.y).toBeLessThan(rest!.y);
+});
+
+test('Demo data reuses the seed form and Get a demo ready selects the existing demo job', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview');
+  const rail = page.locator('[data-job-rail]');
+  await rail.getByRole('button', { name: 'Demo pages' }).click();
+  await rail.getByRole('link', { name: 'Demo data', exact: true }).click();
+  await expect(page).toHaveURL(/#demo-data$/);
+  await expect(page.getByRole('heading', { name: 'Demo data', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
+  await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
+  await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
+  await expect(page.locator('[data-about-page="Demo data"]')).toContainText('Changes your Infoblox');
+  await rail.getByRole('link', { name: 'Get a demo ready', exact: true }).click();
+  await expect(page).toHaveURL(/#automate\?job=demo$/);
+  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'demo');
+  await expect(page.getByRole('heading', { name: 'Get a demo ready', level: 1 })).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'Get a demo ready', exact: true })).toHaveAttribute('aria-current', 'page');
 });
