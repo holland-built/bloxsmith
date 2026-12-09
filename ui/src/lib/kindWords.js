@@ -6,6 +6,8 @@ export const KIND_WORDS = {
   fixed_address: 'DHCP reservation',
   subnet: 'network',
   address_block: 'address block',
+  ip_space: 'IP space',
+  dns_view: 'DNS view',
   dns_zone: 'DNS zone',
   host: 'host',
   dhcp_range: 'DHCP range',

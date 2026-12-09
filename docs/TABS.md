@@ -535,7 +535,7 @@ This is a separate page from the production search. It uses sample objects only 
 - **Made with Bloxsmith on this page**, on Automate and Site lists: the newest three items made there that are still in this account. Deleted items and items from another account are left out. **See everything made** opens this page.
 - **Delete something else**: pick what kind of item, type a name (or the full address for an IP address), and press **Find**. Up to 25 matches show.
 
-Address blocks can be deleted here too, once they are empty (owner, 10 December 2026; before that Bloxsmith made them but could not delete them). IP spaces and policies still cannot: a row of a kind with no Delete says "Bloxsmith cannot delete this kind here. Remove it in Infoblox."
+Address blocks can be deleted here too, once they are empty (owner, 9 December 2026; before that Bloxsmith made them but could not delete them). IP spaces and DNS views can be deleted here too, once they are empty (owner, 9 December 2026: "if bloxsmith creates it, can delete"). Policies still cannot: a row of a kind with no Delete says "Bloxsmith cannot delete this kind here. Remove it in Infoblox."
 
 Every **Delete** asks once before it deletes. The question says either **Made by Bloxsmith on (date). Safe to delete.**, **Made by Bloxsmith, but it has changed since. Are you sure?**, or **Not made by Bloxsmith. Are you sure?** Only **Delete it** deletes.
 
@@ -550,6 +550,7 @@ Some deletes are refused, and the page says why:
 - a custom list a policy still uses (delete its rule first)
 - a network or zone that holds things Bloxsmith did not make
 - an address block that still holds anything: networks, other address blocks, addresses, DHCP ranges or reverse DNS zones, whoever made them. The check says how many of each. Delete those first (Bloxsmith's own too), then try again. A block that Bloxsmith cannot check, such as an IPv6 block, is refused rather than guessed. Undo all shows such a block as **Stays**, with "Then run Undo all again.", and deletes it on the next run once its networks are gone
+- an IP space that still holds anything (address blocks, networks, DHCP ranges or addresses), or a DNS view that still holds zones or forward zones, whoever made them. The check says how many of each (50 or more when it stops counting), and is made again just before the delete. Delete those first, then try again. When Bloxsmith cannot read what is inside, it refuses rather than call it empty. Undo all shows such a space or view as **Stays**, with "Then run Undo all again."
 - a policy changed by someone else since you pressed Delete (press Delete again to check it afresh)
 
 What Bloxsmith makes carries the tag **made_by=bloxsmith** in Infoblox, where the item allows tags. Custom lists say "Made by Bloxsmith" in their description instead. The tag is only a label: Bloxsmith decides what it made from its own record of each item's exact ID, because Infoblox can copy tags down from a parent. Items made on Get an address (now Get an IP address and Add a DNS name on Automate) and Site lists before 13 November 2026 are not in that record.

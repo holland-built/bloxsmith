@@ -1,6 +1,7 @@
 // Run with: npm test  (node --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { canDelete } from './kindWords.js'
 import { collectItems, classify, checkAll, tally, runBatch, shownName, recordGone } from './undoAll.js'
 
 // Names, never ids (owner, 2026-12-09): an already-gone item cannot be read, so
@@ -47,6 +48,26 @@ test('an address block is offered by Undo all, and one that still holds things s
   assert.match(row.why, /2 network\(s\)/)
   assert.match(row.why, /Then run Undo all again\.$/)
   assert.equal(shownName(row), 'Address block 10.251.0.0/16')
+})
+
+test('an IP space and a DNS view are offered by Undo all, are Grid kinds, and stay with what to do while they hold things', async () => {
+  assert.ok(canDelete('ip_space') && canDelete('dns_view'))
+  assert.ok(!canDelete('policy'))
+  for (const [kind, id, word, why] of [
+    ['ip_space', 'ipam/ip_space/sp1', 'IP space', 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.'],
+    ['dns_view', 'dns/view/v1', 'DNS view', 'This DNS view still holds 2 zone(s), so it was not deleted. Delete the zones inside it first, then try again.'],
+  ]) {
+    const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind, id, label: 'bloxsmith-demo-sholland', state: 'created' }] }]
+    const { items } = collectItems(runs, 't/-')
+    assert.deepEqual(items.map((i) => i.kind), [kind])
+    const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: why, label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+    assert.equal(row.fate, 'stays')
+    assert.match(row.why, /Then run Undo all again\.$/)
+    assert.equal(row.inGrid, true)
+    assert.equal(shownName(row), `${word} bloxsmith-demo-sholland`)
+    const [ok] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+    assert.equal(ok.fate, 'will')
+  }
 })
 
 test('shownName: an item with no saved name is not shown as its id', () => {
