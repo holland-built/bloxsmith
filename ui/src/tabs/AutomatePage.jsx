@@ -202,7 +202,7 @@ export default function AutomatePage() {
   const quick = QUICK.has(job) && !slots[job]?.answers.more
   if (quick && jobOn(switches, job)) return (
     <div className="w-full px-4 sm:px-6 py-5 flex flex-col gap-4">
-      <div><PageTitle className="mb-1">Do a job</PageTitle><TabIntro>Pick a job, answer a few questions, and check what will be made before anything changes.</TabIntro></div>
+      <div><PageTitle className="mb-1">Quick jobs</PageTitle><AboutPage page="Quick jobs" /></div>
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
         <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${runsApi.data?.tenant || vaultApi.data?.active || ''}`}
           job={job} start={slots[job]?.answers || {}} account={runsApi.data?.tenant || vaultApi.data?.active || ''}
