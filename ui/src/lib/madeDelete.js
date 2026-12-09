@@ -31,6 +31,8 @@ export function when(iso) {
 export function whoMade(p) {
   if (p.gone) return 'It is already gone.'
   const on = p.made_on ? ` on ${when(p.made_on)}` : ''
+  // Refused: nothing can be deleted yet, so no "safe to delete" or "are you sure".
+  if (p.blocked) return p.made ? `Made by Bloxsmith${on}.` : 'Not made by Bloxsmith.'
   if (p.made && p.made_why === 'list') return `In a list Bloxsmith made${on}. Safe to delete.`
   if (p.made) return `Made by Bloxsmith${on}. Safe to delete.`
   if (p.changed) return `Made by Bloxsmith${on}, but it has changed since. Are you sure?`
