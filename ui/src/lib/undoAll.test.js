@@ -1,0 +1,160 @@
+// Run with: npm test  (node --test)
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { collectItems, classify, checkAll, tally, runBatch } from './undoAll.js'
+
+const T = 't/-'
+const obj = (kind, id, state = 'created') => ({ kind, id, label: id, state })
+const run = (id, created, objects, extra = {}) => ({ id, created, tenant: T, source: 'address', objects, ...extra })
+
+// Check 1 and 4: exact scope, no item twice, only this account, newest first.
+// (The runs list is one answer with every run in it, so every page contributes.)
+test('collectItems: this account only, still there, once each, newest first, demos counted apart', () => {
+  const runs = [
+    run('a', '2026-12-01T10:00:00Z', [obj('address', 'x1'), obj('demo_server', 'd1')]),
+    run('b', '2026-12-03T10:00:00Z', [obj('dns_record', 'r1'), obj('dns_record', 'r2'), obj('address', 'x1')]),
+    run('c', '2026-12-04T10:00:00Z', [obj('subnet', 's1', 'removed')]),
+    run('d', '2026-12-05T10:00:00Z', [obj('subnet', 's9')], { tenant: 'other/-' }),
+    run('e', '2026-12-05T10:00:00Z', [obj('subnet', 's8')], { tenant: '' }),
+    run('f', '2026-12-06T10:00:00Z', [obj('dns_record', 'r7')], { source: 'delete' }),
+  ]
+  const { items, demos } = collectItems(runs, T)
+  assert.deepEqual(items.map((i) => i.id), ['x1', 'r2', 'r1'])
+  assert.equal(demos, 1)
+  assert.deepEqual(collectItems(runs, '').items, [])
+})
+
+test('classify: blocked, not ours, changed and gone are separate and not deletable', () => {
+  assert.equal(classify({ made: true }).fate, 'will')
+  assert.equal(classify({ gone: true, made: true }).fate, 'gone')
+  assert.equal(classify({ blocked: 'in use', made: true }).fate, 'stays')
+  assert.equal(classify({ made: false }).fate, 'stays')
+  assert.equal(classify({ made: false, changed: true }).fate, 'stays')
+})
+
+function fakeNet(state) {
+  const calls = []
+  let active = 0
+  const net = {
+    calls,
+    maxActive: 0,
+    check: async (kind, id) => {
+      calls.push(['check', id])
+      const s = state[id]
+      if (s.checkFail) return { ok: false, status: 502, data: { error: 'x' } }
+      return { ok: true, status: 200, data: { ok: true, made: true, gone: !!s.gone, blocked: s.blocked || '', label: id, confirm: s.code } }
+    },
+    del: async (kind, id, code) => {
+      calls.push(['del', id, code])
+      active++
+      net.maxActive = Math.max(net.maxActive, active)
+      await new Promise((r) => setTimeout(r, 1))
+      active--
+      const s = state[id]
+      if (s.delStatus === 0) return { ok: false, status: 0, data: { error: 'network error' } }
+      if (s.delFail) return { ok: false, status: 409, data: { ok: false, error: 'the Grid said no' } }
+      return { ok: true, status: 200, data: { ok: true, already_gone: !!s.alreadyGone } }
+    },
+    canWrite: async () => true,
+    sameAccount: async () => true,
+  }
+  return net
+}
+const rowsFor = (net, ids) => checkAll(ids.map((id) => ({ kind: 'dns_record', id, label: id })), net.check)
+const dels = (net) => net.calls.filter((c) => c[0] === 'del').map((c) => c[1])
+
+// Check 1: the summary counts.
+test('checkAll: summary splits will, stays and gone; a failed check stays', async () => {
+  const net = fakeNet({ a: { code: 'A' }, b: { code: 'B', blocked: 'in use' }, c: { code: 'C', gone: true }, d: { checkFail: true } })
+  assert.deepEqual(tally(await rowsFor(net, ['a', 'b', 'c', 'd'])), { will: 1, stays: 2, gone: 1 })
+})
+
+// Check 5: one at a time, in order, and a failure does not stop the rest.
+test('runBatch: one delete at a time, newest first, a failure does not stop the others', async () => {
+  const net = fakeNet({ a: { code: 'A' }, b: { code: 'B', delFail: true }, c: { code: 'C' } })
+  const rows = await rowsFor(net, ['a', 'b', 'c'])
+  net.calls.length = 0
+  const out = await runBatch(rows, net)
+  assert.deepEqual(dels(net), ['a', 'b', 'c'])
+  assert.equal(net.maxActive, 1)
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'failed', 'deleted'])
+  assert.match(out[1].note, /Grid said no/)
+})
+
+// Check 3: write access lost mid-run stops every later delete.
+test('runBatch: access revoked after the first delete stops the rest', async () => {
+  const net = fakeNet({ a: { code: 'A' }, b: { code: 'B' }, c: { code: 'C' } })
+  const rows = await rowsFor(net, ['a', 'b', 'c'])
+  let n = 0
+  net.canWrite = async () => ++n <= 1
+  const out = await runBatch(rows, net)
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'skipped', 'skipped'])
+  assert.deepEqual(dels(net), ['a'])
+})
+
+// Check 4: an account switch cannot carry the batch onto another account.
+test('runBatch: an account switch stops the batch', async () => {
+  const net = fakeNet({ a: { code: 'A' }, b: { code: 'B' } })
+  const rows = await rowsFor(net, ['a', 'b'])
+  net.sameAccount = async () => false
+  const out = await runBatch(rows, net)
+  assert.deepEqual(out.map((r) => r.result), ['skipped', 'skipped'])
+  assert.deepEqual(dels(net), [])
+})
+
+// Check 4: the batch is the rows handed in; an item made later is not in it.
+test('runBatch: only the confirmed rows are touched', async () => {
+  const net = fakeNet({ a: { code: 'A' }, z: { code: 'Z' } })
+  const rows = await rowsFor(net, ['a'])
+  net.calls.length = 0
+  await runBatch(rows, net)
+  assert.ok(net.calls.every((c) => c[1] === 'a'))
+})
+
+// Check 6: a lost answer is "unknown"; the retry checks first and finds it gone.
+test('runBatch: no answer is unknown, and the retry reports it gone without deleting', async () => {
+  const state = { a: { code: 'A', delStatus: 0 } }
+  const net = fakeNet(state)
+  const rows = await rowsFor(net, ['a'])
+  const first = await runBatch(rows, net)
+  assert.equal(first[0].result, 'unknown')
+  state.a = { code: 'A', gone: true }
+  net.calls.length = 0
+  const retry = await runBatch(first, net)
+  assert.equal(retry[0].result, 'gone')
+  assert.deepEqual(dels(net), [])
+})
+
+// Check 6: gone before its turn, and a server "already gone".
+test('runBatch: an item gone before its turn, or gone at the server, is reported gone', async () => {
+  const state = { a: { code: 'A' }, b: { code: 'B' } }
+  const net = fakeNet(state)
+  const rows = await rowsFor(net, ['a', 'b'])
+  state.a = { code: 'A', gone: true }
+  state.b = { code: 'B', alreadyGone: true }
+  const out = await runBatch(rows, net)
+  assert.deepEqual(out.map((r) => r.result), ['gone', 'gone'])
+})
+
+// Checks 6 and 7: a replacement or changed item has a new code, so the old one
+// is never used and the user must confirm again.
+test('runBatch: a changed item is not deleted and must be confirmed again', async () => {
+  const state = { a: { code: 'A' }, b: { code: 'B' } }
+  const net = fakeNet(state)
+  const rows = await rowsFor(net, ['a', 'b'])
+  state.b = { code: 'B-replacement' }
+  const out = await runBatch(rows, net)
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'changed'])
+  assert.deepEqual(dels(net), ['a'])
+  assert.match(out[1].note, /Not deleted/)
+})
+
+test('runBatch: an item that became blocked is not deleted', async () => {
+  const state = { a: { code: 'A' } }
+  const net = fakeNet(state)
+  const rows = await rowsFor(net, ['a'])
+  state.a = { code: 'A', blocked: 'now in use' }
+  const out = await runBatch(rows, net)
+  assert.equal(out[0].result, 'changed')
+  assert.deepEqual(dels(net), [])
+})

@@ -9,6 +9,7 @@
 import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
+import UndoAll from './UndoAll.jsx'
 import RunRow, { OlderDemos } from './RunRow.jsx'
 import { canDelete, KIND_WORDS, when } from '../lib/madeDelete.js'
 import { WRITE_UNKNOWN } from '../lib/writeFailure.js'
@@ -33,6 +34,7 @@ export default function MadeList({ ro, empty }) {
 
   return (
     <>
+      {list.length > 0 && <UndoAll runs={list} tenant={tenant} ro={ro} refetch={api.refetch} />}
       {list.length === 0
         ? (!api.loading && !api.error && <Empty>{empty}</Empty>)
         : (

@@ -539,6 +539,8 @@ Every **Delete** asks once before it deletes. The question says either **Made by
 
 In the list, **Delete** shows only on items recorded on the account in use now.
 
+**Undo all (n)** sits above the list and shows how many items are still there on this account; it is hidden when none are. It checks every one of them, newest first, with the same check each **Delete** uses, and shows one summary: what will be deleted, what stays (Bloxsmith did not make it, it has changed, or something still uses it), and what is already gone. **Delete n items** is the one confirmation; deleting cannot be undone in the Grid, and the summary names the items that are in the Grid. Then each item is deleted on its own, one at a time, and each result is listed. Before each delete the item is checked again: if it changed since the summary, or Infoblox gave no answer, it is not deleted and says so. **Try the failed one again** checks first, so it never deletes a replacement. If write access is switched off or the account changes mid-run, the rest are skipped. On a read-only account the summary shows but the final button is off. Whole-job **Remove** and demo servers are not part of Undo all; demo servers keep their own **Delete**, and the page says when any are left.
+
 Some deletes are refused, and the page says why:
 - a DNS or IP item Bloxsmith made on another Infoblox account
 - a DNS or IP item from before Bloxsmith recorded the account (13 November 2026), when it is not found on the account in use now
