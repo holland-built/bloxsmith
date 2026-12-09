@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { canDelete } from './kindWords.js'
-import { collectItems, classify, checkAll, tally, runBatch, shownName, recordGone } from './undoAll.js'
+import { insideRows } from './insideRows.js'
+import { collectItems, classify, checkAll, rowFor, tally, runBatch, shownName, recordGone } from './undoAll.js'
 
 // Names, never ids (owner, 2026-12-09): an already-gone item cannot be read, so
 // its check may answer with the id; the label saved on the run is shown instead.
@@ -68,6 +69,27 @@ test('an IP space and a DNS view are offered by Undo all, are Grid kinds, and st
     const [ok] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
     assert.equal(ok.fate, 'will')
   }
+})
+
+test('a container that stays says what it holds, lists what is inside, and the same check can be read again once it is empty', async () => {
+  const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind: 'ip_space', id: 'ipam/ip_space/sp1', label: 'bloxsmith-demo-sholland', state: 'created' }] }]
+  const { items } = collectItems(runs, 't/-')
+  const blocked = 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.'
+  const inside = [{ kind: 'address_block', id: 'ipam/address_block/b1', label: '10.250.0.0/16', made: true }]
+  const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, inside, more: 2, label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+  assert.equal(row.fate, 'stays')
+  assert.equal(row.why, 'it still holds 1 address block(s).')
+  assert.deepEqual(insideRows(row).items.map((i) => [i.name, i.tag]), [['Address block 10.250.0.0/16', 'Made by Bloxsmith']])
+  assert.equal(row.more, 2)
+  // Nothing listed (only kinds Made cannot delete): the server's own words stay.
+  const [bare] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, label: 'x', confirm: 'c' } }))
+  assert.match(bare.why, /Then run Undo all again\.$/)
+  assert.deepEqual(bare.inside, [])
+  // Checked again after the block inside was deleted: it will be deleted now.
+  const again = rowFor(row, { ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-sholland', confirm: 'c2' } })
+  assert.equal(again.fate, 'will')
+  assert.equal(again.code, 'c2')
+  assert.deepEqual(again.inside, [])
 })
 
 test('shownName: an item with no saved name is not shown as its id', () => {

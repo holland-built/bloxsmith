@@ -247,6 +247,7 @@ type madeState struct {
 	look    string // what the object looks like now; binds the confirm code
 	ver     string // Infoblox's version of it (updated_at, or a hash of a list's items); binds the confirm code too
 	blocked string
+	inside  *insideSet // what a refused container holds, for the screen; nil when nothing is listed
 }
 
 // inspect reads one object for a delete. A read that fails is an error, never
@@ -326,7 +327,11 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 	if m.label == "" {
 		m.label = id
 	}
-	m.blocked = madeBlocker(cli, kind, id)
+	in := &insideSet{}
+	m.blocked = madeBlocker(cli, kind, id, in)
+	if m.blocked != "" && len(in.rows) > 0 {
+		m.inside = in
+	}
 	return m, 200, nil
 }
 
@@ -441,6 +446,9 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	confirm := confirmCode(tenant, kind, id, st.look+"\x00"+st.ver, made)
 	out := map[string]any{"kind": kind, "id": id, "label": st.label, "made": made,
 		"changed": found && !made, "gone": st.gone, "blocked": st.blocked}
+	if st.blocked != "" && st.inside != nil {
+		out["inside"], out["more"] = d.insideOut(tenant, st.inside), st.inside.more
+	}
 	if found {
 		out["made_on"], out["made_page"] = run.Created, run.Source
 	}
@@ -520,7 +528,7 @@ func (d *Deps) deleteOne(r *http.Request, kind, id, look string) (map[string]any
 	p, _ := edit.ObjectPath(madeKinds[kind], id)
 	// Checked again right before the delete: someone may have put something in
 	// the network or zone since the preview.
-	if why := madeBlocker(cli, kind, id); why != "" {
+	if why := madeBlocker(cli, kind, id, nil); why != "" {
 		return map[string]any{"ok": false, "error": why}, 409
 	}
 	res, st := cli.Delete(p)
@@ -640,12 +648,20 @@ func (d *Deps) findListsAndRules(r *http.Request, kind, q string) ([]map[string]
 // madeBlocker says why an item must not be deleted from this page, or "". An
 // address block, IP space and DNS view have their own, stricter checks; the
 // rest use the desk's.
-func madeBlocker(cli *edit.Client, kind, id string) string {
-	if kind == "address_block" {
-		return madeBlockBlocker(cli, id)
-	}
-	if kind == "ip_space" || kind == "dns_view" {
-		return madeContainerBlocker(cli, kind, id)
+func madeBlocker(cli *edit.Client, kind, id string, in *insideSet) string {
+	if kind == "address_block" || kind == "ip_space" || kind == "dns_view" {
+		var why string
+		if kind == "address_block" {
+			why = madeBlockBlocker(cli, id, in)
+		} else {
+			why = madeContainerBlocker(cli, kind, id, in)
+		}
+		// A refusal because the contents could not be read lists nothing: a
+		// partial list would read as the whole of what is inside.
+		if in != nil && strings.HasPrefix(why, "Bloxsmith could not") {
+			*in = insideSet{}
+		}
+		return why
 	}
 	return blocker(cli, runs.Object{Kind: kind, ID: id})
 }
@@ -671,7 +687,7 @@ func reverseSuffix(address string, cidr int) string {
 // zones, whoever made them. Deleting a block in Infoblox can take what is
 // inside it, so even Bloxsmith's own children must go first (Undo all deletes
 // newest first, and says so). When Bloxsmith cannot check, it does not delete.
-func madeBlockBlocker(cli *edit.Client, id string) string {
+func madeBlockBlocker(cli *edit.Client, id string, in *insideSet) string {
 	const cantCheck = "Bloxsmith could not check what is left in this address block, so it was not deleted. Try again."
 	p, err := edit.ObjectPath("ipam/address_block", id)
 	if err != nil {
@@ -704,12 +720,13 @@ func madeBlockBlocker(cli *edit.Client, id string) string {
 		}
 		left = append(left, c+" "+what)
 	}
-	for _, in := range [][2]string{{"ipam/subnet", "network(s)"}, {"ipam/address_block", "address block(s)"}, {"ipam/address", "address(es)"}, {"ipam/range", "DHCP range(s)"}} {
-		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+in[0], map[string]string{"_filter": `parent=="` + esc + `"`, "_fields": "id", "_limit": strconv.Itoa(limit)})
+	for _, c := range [][2]string{{"ipam/subnet", "network(s)"}, {"ipam/address_block", "address block(s)"}, {"ipam/address", "address(es)"}, {"ipam/range", "DHCP range(s)"}} {
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+c[0], map[string]string{"_filter": `parent=="` + esc + `"`, "_fields": insideFields, "_limit": strconv.Itoa(limit)})
 		if err != nil {
 			return cantCheck
 		}
-		count(len(rows), in[1])
+		count(len(rows), c[1])
+		in.add(c[0], rows)
 	}
 	cidr, _ := strconv.Atoi(numStr(blk["cidr"]))
 	suffix := reverseSuffix(anyStr(blk["address"]), cidr)
@@ -731,7 +748,7 @@ func madeBlockBlocker(cli *edit.Client, id string) string {
 			return "Bloxsmith could not check every DNS zone, so this address block was not deleted. Try again, or check its reverse zones in Infoblox."
 		}
 		zones, err := cli.Rest.GetStrict("/api/ddi/v1/dns/auth_zone", map[string]string{
-			"_filter": `fqdn~"` + zesc + `"`, "_fields": "id,fqdn", "_order_by": "id",
+			"_filter": `fqdn~"` + zesc + `"`, "_fields": insideFields, "_order_by": "id",
 			"_limit": strconv.Itoa(zonePage), "_offset": strconv.Itoa(page * zonePage),
 		})
 		if err != nil {
@@ -742,6 +759,7 @@ func madeBlockBlocker(cli *edit.Client, id string) string {
 			f := strings.ToLower(strings.TrimSuffix(anyStr(m["fqdn"]), "."))
 			if f == suffix || strings.HasSuffix(f, "."+suffix) {
 				inside++
+				in.add("dns/auth_zone", []any{z})
 			}
 		}
 		if len(zones) < zonePage {
@@ -764,7 +782,7 @@ func madeBlockBlocker(cli *edit.Client, id string) string {
 // not look at ranges or addresses. A search that comes back full is already
 // proof the container is not empty, so no page past the first is needed to
 // refuse; any failed read refuses too, never "empty".
-func madeContainerBlocker(cli *edit.Client, kind, id string) string {
+func madeContainerBlocker(cli *edit.Client, kind, id string, in *insideSet) string {
 	what, field, path := "IP space", "space", "ipam/ip_space"
 	inside := [][2]string{{"ipam/address_block", "address block(s)"}, {"ipam/subnet", "network(s)"}, {"ipam/range", "DHCP range(s)"}, {"ipam/address", "address(es)"}}
 	advice := "Delete the address blocks, networks and other things inside it first, then try again."
@@ -795,21 +813,82 @@ func madeContainerBlocker(cli *edit.Client, kind, id string) string {
 	}
 	const limit = 50
 	var left []string
-	for _, in := range inside {
-		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+in[0], map[string]string{"_filter": field + `=="` + esc + `"`, "_fields": "id", "_limit": strconv.Itoa(limit)})
+	for _, c := range inside {
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+c[0], map[string]string{"_filter": field + `=="` + esc + `"`, "_fields": insideFields, "_limit": strconv.Itoa(limit)})
 		if err != nil {
 			return cantCheck
 		}
 		if n := len(rows); n > 0 {
-			c := strconv.Itoa(n)
+			cs := strconv.Itoa(n)
 			if n >= limit {
-				c = strconv.Itoa(limit) + " or more"
+				cs = strconv.Itoa(limit) + " or more"
 			}
-			left = append(left, c+" "+in[1])
+			left = append(left, cs+" "+c[1])
+			in.add(c[0], rows)
 		}
 	}
 	if len(left) > 0 {
 		return "This " + what + " still holds " + strings.Join(left, ", ") + ", so it was not deleted. " + advice
 	}
 	return ""
+}
+
+// What a refused container holds, for the screen: up to insideCap items of the
+// kinds Made can delete. Other kinds are counted in the refusal text and not
+// listed. It only lists; nothing here deletes.
+const insideCap = 10
+const insideFields = "id,name,address,cidr,start,end,fqdn"
+
+var insideKinds = map[string]string{"ipam/subnet": "subnet", "ipam/address_block": "address_block", "ipam/address": "address", "ipam/range": "dhcp_range", "dns/auth_zone": "dns_zone"}
+
+type insideRow struct {
+	kind, id, label, look string
+}
+
+type insideSet struct {
+	rows []insideRow
+	more int // listable items past the cap
+}
+
+// add notes the rows one search found. A nil set (the delete path) ignores them.
+func (s *insideSet) add(path string, rows []any) {
+	kind := insideKinds[path]
+	if s == nil || kind == "" {
+		return
+	}
+	for _, x := range rows {
+		m, _ := x.(map[string]any)
+		id, ok := canonicalID(kind, anyStr(m["id"]))
+		if !ok {
+			continue
+		}
+		if len(s.rows) >= insideCap {
+			s.more++
+			continue
+		}
+		look := lookOf(kind, m)
+		label := look
+		if label == "" {
+			label = id
+		}
+		s.rows = append(s.rows, insideRow{kind, id, label, look})
+	}
+}
+
+// insideOut is the list the check answers with. made is the same test the check
+// uses for "made by Bloxsmith": the ledger has it on this account and it still
+// looks as it did.
+func (d *Deps) insideOut(tenant string, s *insideSet) []map[string]any {
+	out := []map[string]any{}
+	l := d.ledger()
+	for _, it := range s.rows {
+		made := false
+		if l != nil {
+			if run, obj, ok := findMade(l, it.kind, it.id, tenant); ok && run.Tenant == tenant {
+				made = obj.Look == "" || obj.Look == it.look
+			}
+		}
+		out = append(out, map[string]any{"kind": it.kind, "id": it.id, "label": it.label, "made": made})
+	}
+	return out
 }

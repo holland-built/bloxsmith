@@ -2,11 +2,12 @@
 // listed for this account with the same server check each row's Delete uses,
 // shows one summary, asks once, then deletes one item at a time, newest first,
 // and says what happened to each. The logic is in lib/undoAll.js.
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
-import { checkAll, collectItems, needsRetry, recordGone, runBatch, shownName, tally } from '../lib/undoAll.js'
+import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shownName, tally } from '../lib/undoAll.js'
+import { InsideList } from './DeleteCheck.jsx'
 
 const name = shownName
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -127,6 +128,15 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
     }
   }
 
+  // Something inside a container that stayed was deleted from its own Delete:
+  // check that container again, so it shows Delete-ready once it is empty, and
+  // reload the list.
+  async function insideDeleted(row) {
+    const r = await checkDelete(row.kind, row.id)
+    setRows((rs) => rs.map((x) => (x.kind === row.kind && x.id === row.id ? rowFor(x, r) : x)))
+    refetch?.()
+  }
+
   async function refreshList() {
     setRefresh('busy')
     try { await refetch?.() } finally { setRefresh('yes') }
@@ -161,11 +171,22 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
       <tbody>
         {list.map((r) => {
           const [text, color] = say(r)
+          const listed = !r.result && r.fate === 'stays' && r.inside?.length > 0
           return (
-            <tr key={r.kind + r.id} className="border-t border-border align-top max-md:block" style={color ? { color } : undefined}>
-              <td className="py-1.5 pr-3 break-words max-md:block max-md:pb-0" style={{ color: r.fate === 'stays' && !r.result ? COLORS.warn : undefined }}>{name(r)}</td>
-              <td className="py-1.5 max-md:block max-md:pt-0">{text}</td>
-            </tr>
+            <Fragment key={r.kind + r.id}>
+              <tr className="border-t border-border align-top max-md:block" style={color ? { color } : undefined}>
+                <td className="py-1.5 pr-3 break-words max-md:block max-md:pb-0" style={{ color: r.fate === 'stays' && !r.result ? COLORS.warn : undefined }}>{name(r)}</td>
+                <td className="py-1.5 max-md:block max-md:pt-0">{text}</td>
+              </tr>
+              {listed && (
+                <tr className="max-md:block">
+                  <td colSpan={2} className="pb-2 max-md:block">
+                    <InsideList inside={r.inside} more={r.more} ro={ro} onDeleted={() => insideDeleted(r)} label={`What is inside ${name(r)}`} />
+                    <p className="text-note text-muted pt-1">Delete what is inside, then run Undo all again.</p>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           )
         })}
       </tbody>

@@ -4,6 +4,7 @@
 // time, newest first. Every function here takes its network calls as
 // arguments, so ui/src/lib/undoAll.test.js runs it with fakes.
 import { canDelete, KIND_WORDS } from './kindWords.js'
+import { holdsText, insideRows } from './insideRows.js'
 import { writeFailureText, WRITE_UNKNOWN } from './writeFailure.js'
 
 // The items Undo all covers: object items still there, made on this account,
@@ -65,24 +66,35 @@ export function checkFailText(r) {
 // with the reason, and never in "will be deleted".
 export async function checkAll(items, check) {
   const rows = []
-  for (const it of items) {
-    const r = await check(it.kind, it.id)
-    if (!r.ok || !r.data || r.data.ok === false) {
-      rows.push({ ...it, fate: 'stays', why: `${checkFailText(r)}. It stays.`, code: '' })
-      continue
-    }
-    let { fate, why } = classify(r.data)
-    // An address block, IP space or DNS view that still holds things stays.
-    // Undo all cannot promise its contents go first, so it says what to do and
-    // does not try.
-    if (HOLDERS.has(it.kind) && fate === 'stays' && r.data.blocked) why = `${r.data.blocked} Then run Undo all again.`
-    // The check names what it can read. When it has no name, or can only give
-    // the id (an item already gone), the name saved on the run is shown.
-    const given = r.data.label && r.data.label !== it.id ? r.data.label : ''
-    const label = fate === 'gone' ? it.label || given : given || it.label
-    rows.push({ ...it, label, fate, why, code: r.data.confirm || '', inGrid: GRID_KINDS.has(it.kind) })
-  }
+  for (const it of items) rows.push(rowFor(it, await check(it.kind, it.id)))
   return rows
+}
+
+// One row from one check answer. Also used to check a container again after
+// something inside it was deleted.
+export function rowFor(it, r) {
+  if (!r.ok || !r.data || r.data.ok === false) {
+    return { ...it, fate: 'stays', why: `${checkFailText(r)}. It stays.`, code: '' }
+  }
+  let { fate, why } = classify(r.data)
+  // An address block, IP space or DNS view that still holds things stays.
+  // Undo all does not delete what is inside: it lists it, each with its own
+  // Delete, and says to run Undo all again after.
+  let inside = []
+  let more = 0
+  if (HOLDERS.has(it.kind) && fate === 'stays' && r.data.blocked) {
+    const held = holdsText(r.data.blocked)
+    const shown = insideRows(r.data)
+    // The check's own list is kept: the screen builds each row's name from it.
+    if (shown.items.length > 0) inside = r.data.inside
+    more = shown.more
+    why = held && inside.length > 0 ? `it still holds ${held}.` : `${r.data.blocked} Then run Undo all again.`
+  }
+  // The check names what it can read. When it has no name, or can only give
+  // the id (an item already gone), the name saved on the run is shown.
+  const given = r.data.label && r.data.label !== it.id ? r.data.label : ''
+  const label = fate === 'gone' ? it.label || given : given || it.label
+  return { ...it, label, fate, why, code: r.data.confirm || '', inGrid: GRID_KINDS.has(it.kind), inside, more }
 }
 
 // The words a row shows: the kind and the name, never the id. An item whose run

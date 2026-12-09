@@ -87,7 +87,7 @@ export default function MadeList({ ro, empty }) {
         <div className="flex-[1_1_8rem] min-w-0" style={{ color: it.status === 'there' ? COLORS.ok : undefined }}>
           <span className={it.status === 'there' ? '' : 'text-muted'}>{it.statusWord || (it.status === 'there' ? 'Still there' : 'Deleted')}</span>
         </div>
-        <div className="flex-[0_0_auto] min-w-[5.5rem] flex justify-end">
+        <div className="flex-[0_0_auto] min-w-[5.5rem] max-w-full flex justify-end has-[[data-delete-open]]:basis-full">
           {canDel && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro} onDone={api.refetch} />}
         </div>
         {it.o?.kind === 'demo_server' && (
