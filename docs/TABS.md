@@ -601,6 +601,16 @@ Type it in the search box at the top of any page and press Enter. The result pag
 
 **Block domain** adds the domain you looked up to your blocking policy, which is a real change to your account. It is off on a read-only account, and while an earlier answer is shown. It needs a dashboard token (set it under ⋯ Settings), and **Unblock** in the same place undoes it.
 
+### Ask for a change reference
+
+Some teams need a ticket number on every change. In **Settings**, under **Write access**, switch on **Ask for a change reference**. The switch shows once the tenant allows changes, it is off until you turn it on, and it belongs to that one tenant. Only an admin can use it.
+
+With it on, a **Change reference** box appears next to every **Apply** button, and **Apply** stays off until the box holds a ticket number such as CHG0012345: letters, numbers, dashes and underscores, up to 64 characters, no spaces. The last number you typed is kept until you close the browser tab, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
+
+The number is saved on what Bloxsmith makes: as a tag called `change_ref`, and at the start of the comment in square brackets. An edit adds it to the tags and comment already there and keeps everything else; if Bloxsmith cannot read the item first, the edit is not made. Deleting and tearing down need a number too, but there is nothing left to tag, so those are recorded only in the **Audit** history, with the number. Not every kind of change is tagged on the item yet (lab builds, demo data and site lists are not); for those the number is in the Audit history only.
+
+If a change reaches the server without a valid number, the server refuses it with "needs a change reference. Nothing was changed." and the page shows that sentence. With the switch off, nothing changes anywhere.
+
 ### Infoblox AI connection (MCP)
 
 Bloxsmith reads through Infoblox's AI connection, called MCP, first. It uses Infoblox's normal API only when it has to, and then says why. A small line under each panel says which way its data came:

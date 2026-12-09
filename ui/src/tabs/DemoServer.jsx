@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PageRail, PageTitle } from '../components/kit.jsx'
 import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError, TabIntro } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
-import { withToken } from '../lib/authFetch.js'
+import { withChangeRef, withToken } from '../lib/authFetch.js'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 
 // The Demo server page: build a NIOS-X VM on Proxmox with the next free IP,
@@ -27,7 +27,7 @@ function tearDownOff(run, tenant) {
 // It resolves with the last frame (done or error).
 function stream(url, onFrame) {
   return new Promise((resolve) => {
-    const es = new EventSource(withToken(url))
+    const es = new EventSource(withToken(withChangeRef(url)))
     let last = null
     es.onmessage = (e) => {
       let j = null
