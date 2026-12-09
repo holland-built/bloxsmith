@@ -127,14 +127,41 @@ test('an address block that still holds things shows the reason and offers no De
   await expect(row.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
 });
 
+test('an IP space and a DNS view each have Delete and no note, and a refused one shows the reason', async ({ page }) => {
+  await stub(page);
+  const why = 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.';
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, runs: [
+    { id: 'sp', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('ip_space', 'ipam/ip_space/sp1', 'bloxsmith-demo-sholland'), o('dns_view', 'dns/view/v1', 'bloxsmith-demo-sholland')] },
+    ...RUNS.runs] })));
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    const blocked = b.kind === 'ip_space' ? why : '';
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-sholland' }));
+  });
+  await page.goto('/#made');
+  const space = rows(page).filter({ hasText: 'IP space' }).first();
+  const view = rows(page).filter({ hasText: 'DNS view' }).first();
+  for (const row of [space, view]) {
+    await expect(row).toContainText('Still there');
+    await expect(row).not.toContainText('cannot delete this kind here');
+    await expect(row.locator('[data-no-delete]')).toHaveCount(0);
+  }
+  await space.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await expect(space.locator('[data-delete-check]')).toContainText('1 address block(s)');
+  await expect(space.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
+  await view.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await expect(view.locator('[data-delete-check]')).toContainText('Safe to delete.');
+});
+
 test('a kind with no delete here shows a plain word and a note, and still counts as still there', async ({ page }) => {
   await stub(page);
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json(BLOCK_RUNS('ip_space'))));
+  // Was ip_space until 2026-12-09, when IP spaces and DNS views became deletable; a policy still has no delete.
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json(BLOCK_RUNS('policy'))));
   await page.goto('/#made');
   await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 4 deleted · 9 made in all');
   const row = rows(page).filter({ hasText: '10.251.0.0/16' }).first();
-  await expect(row).toContainText('IP space');
-  await expect(row).not.toContainText('Ip_space');
+  await expect(row).toContainText('Policy');
+  await expect(row).not.toContainText('policy_');
   await expect(row).toContainText('Still there');
   await expect(row).toContainText('Bloxsmith cannot delete this kind here. Remove it in Infoblox.');
   await expect(row.getByRole('button', { name: /^Delete/ })).toHaveCount(0);

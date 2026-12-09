@@ -38,13 +38,14 @@ func (d *Deps) registerMadeRoutes(mux router) {
 }
 
 // madeKinds are the kinds this page deletes, with their Infoblox path for the
-// DNS and IP ones. Not policies or IP spaces (owner's choice, 2026-11-13).
-// Address blocks were left out then too; the owner reversed that on 2026-12-09
-// ("you can create but not delete?"), because Bloxsmith creates them. A block is
-// refused while it holds anything (madeBlockBlocker).
+// DNS and IP ones. Not policies (owner's choice, 2026-11-13).
+// Address blocks, IP spaces and DNS views were left out then too; the owner
+// reversed that on 2026-12-09 ("if bloxsmith creates it, can delete"), because
+// Bloxsmith creates them. A block, space or view is refused while it holds
+// anything (madeBlockBlocker, madeContainerBlocker).
 var madeKinds = map[string]string{
 	"dns_record": "dns/record", "address": "ipam/address", "fixed_address": "dhcp/fixed_address",
-	"subnet": "ipam/subnet", "address_block": "ipam/address_block", "dns_zone": "dns/auth_zone", "host": "ipam/host", "dhcp_range": "ipam/range",
+	"subnet": "ipam/subnet", "address_block": "ipam/address_block", "ip_space": "ipam/ip_space", "dns_view": "dns/view", "dns_zone": "dns/auth_zone", "host": "ipam/host", "dhcp_range": "ipam/range",
 	"custom_list": "", "policy_rule": "", "list_item": "",
 }
 
@@ -116,7 +117,7 @@ func lookOf(kind string, m map[string]any) string {
 		if a := anyStr(m["start"]); a != "" {
 			out = a + "-" + anyStr(m["end"])
 		}
-	case "custom_list":
+	case "custom_list", "ip_space", "dns_view":
 		out = anyStr(m["name"])
 	}
 	return strings.TrimSpace(out)
@@ -557,7 +558,7 @@ func (d *Deps) madeFind(w http.ResponseWriter, r *http.Request) {
 // address is matched exactly on addrField.
 var findFields = map[string][2]string{
 	"dns_record": {"absolute_name_spec", ""}, "address": {"", "address"},
-	"fixed_address": {"name", "address"}, "subnet": {"name", "address"}, "address_block": {"name", "address"},
+	"fixed_address": {"name", "address"}, "subnet": {"name", "address"}, "address_block": {"name", "address"}, "ip_space": {"name", ""}, "dns_view": {"name", ""},
 	"dns_zone": {"fqdn", ""}, "host": {"name", ""}, "dhcp_range": {"name", "start"},
 }
 
@@ -637,10 +638,14 @@ func (d *Deps) findListsAndRules(r *http.Request, kind, q string) ([]map[string]
 }
 
 // madeBlocker says why an item must not be deleted from this page, or "". An
-// address block has its own, stricter check; the rest use the desk's.
+// address block, IP space and DNS view have their own, stricter checks; the
+// rest use the desk's.
 func madeBlocker(cli *edit.Client, kind, id string) string {
 	if kind == "address_block" {
 		return madeBlockBlocker(cli, id)
+	}
+	if kind == "ip_space" || kind == "dns_view" {
+		return madeContainerBlocker(cli, kind, id)
 	}
 	return blocker(cli, runs.Object{Kind: kind, ID: id})
 }
@@ -746,6 +751,65 @@ func madeBlockBlocker(cli *edit.Client, id string) string {
 	count(inside, "reverse DNS zone(s)")
 	if len(left) > 0 {
 		return "This address block still holds " + strings.Join(left, ", ") + ", so it was not deleted. Delete the networks and other things inside it first, then try again."
+	}
+	return ""
+}
+
+// madeContainerBlocker refuses to delete an IP space or DNS view that still
+// holds anything, whoever made it: for a space, address blocks, networks, DHCP
+// ranges and addresses; for a view, zones and forward zones (a record lives in
+// a zone, so a view with no zone has none). Deleting either in Infoblox can take
+// its contents, so even Bloxsmith's own go first. This is stricter than the
+// desk's containerBlocker, which lets the run's own children through and does
+// not look at ranges or addresses. A search that comes back full is already
+// proof the container is not empty, so no page past the first is needed to
+// refuse; any failed read refuses too, never "empty".
+func madeContainerBlocker(cli *edit.Client, kind, id string) string {
+	what, field, path := "IP space", "space", "ipam/ip_space"
+	inside := [][2]string{{"ipam/address_block", "address block(s)"}, {"ipam/subnet", "network(s)"}, {"ipam/range", "DHCP range(s)"}, {"ipam/address", "address(es)"}}
+	advice := "Delete the address blocks, networks and other things inside it first, then try again."
+	if kind == "dns_view" {
+		what, field, path = "DNS view", "view", "dns/view"
+		inside = [][2]string{{"dns/auth_zone", "zone(s)"}, {"dns/forward_zone", "forward zone(s)"}}
+		advice = "Delete the zones inside it first, then try again."
+	}
+	cantCheck := "Bloxsmith could not check what is left in this " + what + ", so it was not deleted. Try again."
+	p, err := edit.ObjectPath(path, id)
+	if err != nil {
+		return "not a valid Infoblox ID"
+	}
+	body, st, _ := cli.Rest.GetEx(p, nil)
+	if st == 404 {
+		return "" // already gone; the delete reports that
+	}
+	obj, _ := body.(map[string]any)
+	if r, ok := obj["result"].(map[string]any); ok {
+		obj = r
+	}
+	if st != 200 || obj == nil {
+		return cantCheck
+	}
+	esc, err := rest.CSPQ(id)
+	if err != nil {
+		return cantCheck
+	}
+	const limit = 50
+	var left []string
+	for _, in := range inside {
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+in[0], map[string]string{"_filter": field + `=="` + esc + `"`, "_fields": "id", "_limit": strconv.Itoa(limit)})
+		if err != nil {
+			return cantCheck
+		}
+		if n := len(rows); n > 0 {
+			c := strconv.Itoa(n)
+			if n >= limit {
+				c = strconv.Itoa(limit) + " or more"
+			}
+			left = append(left, c+" "+in[1])
+		}
+	}
+	if len(left) > 0 {
+		return "This " + what + " still holds " + strings.Join(left, ", ") + ", so it was not deleted. " + advice
 	}
 	return ""
 }

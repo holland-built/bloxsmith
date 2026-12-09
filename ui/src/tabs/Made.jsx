@@ -19,6 +19,8 @@ const HINTS = {
   fixed_address: 'e.g. printer or 10.2.1.7',
   subnet: 'e.g. office or 10.2.1.0',
   address_block: 'e.g. lab or 10.251.0.0',
+  ip_space: 'e.g. bloxsmith-demo-you',
+  dns_view: 'e.g. bloxsmith-demo-you',
   dns_zone: 'e.g. example.com',
   host: 'e.g. web01',
   dhcp_range: 'e.g. guests or 10.2.1.100',

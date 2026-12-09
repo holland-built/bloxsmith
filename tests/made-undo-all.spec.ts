@@ -273,6 +273,21 @@ test('Undo all: an address block that still holds networks stays, with what to d
   await expect(box.getByRole('row', { name: /Network 10\.251\.1\.0\/24.*Will be deleted/ })).toBeVisible();
 });
 
+test('Undo all: an IP space and a DNS view that still hold things stay, with what to do', async ({ page }) => {
+  await stub(page, { runs: () => ({ tenant: HERE, runs: [mk('r-6', '2026-12-07T12:00:00Z', [o('ip_space', 'ipam/ip_space/sp1', 'bloxsmith-demo-sholland'), o('dns_view', 'dns/view/v1', 'bloxsmith-demo-sholland')])] }) });
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    const blocked = b.kind === 'ip_space' ? 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.' : '';
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, changed: false, made: true, confirm: `c-${b.id}`, label: 'bloxsmith-demo-sholland' }));
+  });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (2)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box).toContainText('1 will be deleted. 1 stays.');
+  await expect(box.getByRole('row', { name: /IP space bloxsmith-demo-sholland.*Stays: This IP space still holds 1 address block\(s\).*Then run Undo all again\./ })).toBeVisible();
+  await expect(box.getByRole('row', { name: /DNS view bloxsmith-demo-sholland.*Will be deleted/ })).toBeVisible();
+});
+
 test('Undo all: hidden when nothing is left', async ({ page }) => {
   await stub(page, { empty: true });
   await page.goto('/#made');
