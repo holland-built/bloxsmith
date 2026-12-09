@@ -85,6 +85,29 @@ test('Undo all: a read-only account can see the check but cannot delete', async 
   expect(live).toHaveLength(0);
 });
 
+test('Undo all: without a way to stop two tabs it does not run, and says so', async ({ page }) => {
+  const live = await stub(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }));
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  await page.getByRole('button', { name: 'Delete 2 items' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'cannot stop two tabs' })).toBeVisible();
+  expect(live).toHaveLength(0);
+});
+
+test('Undo all: a failed lock request keeps the screen usable and says so', async ({ page }) => {
+  const live = await stub(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: { request: () => Promise.reject(new Error('boom')) }, configurable: true }));
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  await page.getByRole('button', { name: 'Delete 2 items' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Undo all stopped because of an error' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  await expect(page.getByRole('group', { name: 'Undo all' })).toContainText('checked 5 items');
+  expect(live).toHaveLength(0);
+});
+
 test('Undo all: hidden when nothing is left', async ({ page }) => {
   await stub(page, { empty: true });
   await page.goto('/#made');

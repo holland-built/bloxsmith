@@ -85,8 +85,10 @@ test('runBatch: one delete at a time, newest first, a failure does not stop the 
 test('runBatch: access revoked after the first delete stops the rest', async () => {
   const net = fakeNet({ a: { code: 'A' }, b: { code: 'B' }, c: { code: 'C' } })
   const rows = await rowsFor(net, ['a', 'b', 'c'])
-  let n = 0
-  net.canWrite = async () => ++n <= 1
+  let ok = true
+  const del = net.del
+  net.del = async (k, id, c) => { const r = await del(k, id, c); ok = false; return r }
+  net.canWrite = async () => ok
   const out = await runBatch(rows, net)
   assert.deepEqual(out.map((r) => r.result), ['deleted', 'skipped', 'skipped'])
   assert.deepEqual(dels(net), ['a'])
@@ -157,4 +159,42 @@ test('runBatch: an item that became blocked is not deleted', async () => {
   const out = await runBatch(rows, net)
   assert.equal(out[0].result, 'changed')
   assert.deepEqual(dels(net), [])
+})
+
+// Review fix 1: access or account lost while the check is in flight is caught
+// right before the delete, not only before the check.
+test('runBatch: access lost during the check means no delete', async () => {
+  const net = fakeNet({ a: { code: 'A' }, b: { code: 'B' } })
+  const rows = await rowsFor(net, ['a', 'b'])
+  let ok = true
+  const check = net.check
+  net.check = async (k, id) => { const r = await check(k, id); ok = false; return r }
+  net.canWrite = async () => ok
+  const out = await runBatch(rows, net)
+  assert.deepEqual(dels(net), [])
+  assert.deepEqual(out.map((r) => r.result), ['skipped', 'skipped'])
+})
+
+test('runBatch: account switched during the check means no delete', async () => {
+  const net = fakeNet({ a: { code: 'A' } })
+  const rows = await rowsFor(net, ['a'])
+  let same = true
+  const check = net.check
+  net.check = async (k, id) => { const r = await check(k, id); same = false; return r }
+  net.sameAccount = async () => same
+  const out = await runBatch(rows, net)
+  assert.deepEqual(dels(net), [])
+  assert.equal(out[0].result, 'skipped')
+})
+
+// Review fix 3: a helper that throws keeps what was done, names the item it
+// stopped on, and leaves the rest not attempted.
+test('runBatch: a thrown error keeps results, marks the item, and the rest are not attempted', async () => {
+  const net = fakeNet({ a: { code: 'A' }, b: { code: 'B' }, c: { code: 'C' } })
+  const rows = await rowsFor(net, ['a', 'b', 'c'])
+  const del = net.del
+  net.del = async (k, id, code) => { if (id === 'b') throw new Error('boom'); return del(k, id, code) }
+  const out = await runBatch(rows, net)
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'interrupted', 'skipped'])
+  assert.match(out[2].note, /Not attempted/)
 })

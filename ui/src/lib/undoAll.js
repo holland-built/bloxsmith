@@ -75,38 +75,51 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow 
   const out = rows.map((r) => ({ ...r }))
   const set = (i, patch) => { out[i] = { ...out[i], ...patch }; onRow?.(i, out[i]) }
   let stop = ''
-  for (let i = 0; i < out.length; i++) {
-    if (out[i].fate !== 'will') continue
+  // Access and account are read again right before each delete as well as
+  // before each check, because either can change while a check is in flight.
+  const guard = async () => {
     if (!stop) {
       if (!(await canWrite())) stop = 'Stopped: this account no longer takes changes.'
       else if (!(await sameAccount())) stop = 'Stopped: the account changed.'
     }
-    if (stop) { set(i, { result: 'skipped', note: stop }); continue }
+    return stop
+  }
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].fate !== 'will') continue
+    if (await guard()) { set(i, { result: 'skipped', note: stop }); continue }
     set(i, { result: 'working', note: '' })
-    const c = await check(out[i].kind, out[i].id)
-    if (!c.ok || !c.data || c.data.ok === false) {
-      set(i, { result: 'failed', note: 'Could not check it again. Nothing changed.' })
-      continue
-    }
-    const { fate } = classify(c.data)
-    if (fate === 'gone') { set(i, { result: 'gone', note: 'Already gone.' }); continue }
-    if (fate !== 'will' || c.data.confirm !== out[i].code) {
-      set(i, { result: 'changed', note: 'It changed since the check. Not deleted. Press Undo all to check again.' })
-      continue
-    }
-    const r = await del(out[i].kind, out[i].id, out[i].code)
-    if (r.ok && r.data && r.data.ok !== false) {
-      set(i, r.data.already_gone ? { result: 'gone', note: 'Already gone.' } : { result: 'deleted', note: '' })
-    } else {
-      const text = writeFailureText(r.status, r.data, 'delete this item')
-      // No clear answer: it may have gone. A retry checks first, so it can
-      // only find it gone or changed, never delete a replacement.
-      set(i, text === WRITE_UNKNOWN
-        ? { result: 'unknown', note: 'No answer from Infoblox, so it may or may not be deleted. Trying again checks first.' }
-        : { result: 'failed', note: text })
+    try {
+      const c = await check(out[i].kind, out[i].id)
+      if (!c.ok || !c.data || c.data.ok === false) {
+        set(i, { result: 'failed', note: 'Could not check it again. Nothing changed.' })
+        continue
+      }
+      const { fate } = classify(c.data)
+      if (fate === 'gone') { set(i, { result: 'gone', note: 'Already gone.' }); continue }
+      if (fate !== 'will' || c.data.confirm !== out[i].code) {
+        set(i, { result: 'changed', note: 'It changed since the check. Not deleted. Press Undo all to check again.' })
+        continue
+      }
+      if (await guard()) { set(i, { result: 'skipped', note: stop }); continue }
+      const r = await del(out[i].kind, out[i].id, out[i].code)
+      if (r.ok && r.data && r.data.ok !== false) {
+        set(i, r.data.already_gone ? { result: 'gone', note: 'Already gone.' } : { result: 'deleted', note: '' })
+      } else {
+        const text = writeFailureText(r.status, r.data, 'delete this item')
+        // No clear answer: it may have gone. A retry checks first, so it can
+        // only find it gone or changed, never delete a replacement.
+        set(i, text === WRITE_UNKNOWN
+          ? { result: 'unknown', note: 'No answer from Infoblox, so it may or may not be deleted. Trying again checks first.' }
+          : { result: 'failed', note: text })
+      }
+    } catch {
+      // Something broke mid-step: keep what is done, name this item, and leave
+      // the rest unattempted. Trying again checks first, so it is safe.
+      set(i, { result: 'interrupted', note: 'Stopped here by an error. It may or may not be deleted. Trying again checks first.' })
+      stop = 'Not attempted: an earlier item stopped the run.'
     }
   }
   return out
 }
 
-export const needsRetry = (r) => r.result === 'failed' || r.result === 'unknown'
+export const needsRetry = (r) => r.result === 'failed' || r.result === 'unknown' || r.result === 'interrupted'

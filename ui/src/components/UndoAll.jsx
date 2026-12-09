@@ -28,7 +28,7 @@ const FATE = {
 const RESULT = {
   deleted: ['Deleted', COLORS.ok], gone: ['Already gone', undefined], working: ['Deleting…', undefined],
   failed: ['Failed', COLORS.crit], unknown: ['No answer', COLORS.warn], changed: ['Not deleted', COLORS.warn],
-  skipped: ['Not deleted', COLORS.warn],
+  skipped: ['Not deleted', COLORS.warn], interrupted: ['Stopped', COLORS.crit],
 }
 
 export default function UndoAll({ runs, tenant, ro, refetch }) {
@@ -57,10 +57,16 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
     setPhase('checking')
     setNote('')
     checkedTenant.current = tenant
-    const done = await checkAll(items, checkDelete)
-    going.current = false
-    setRows(done)
-    setPhase('summary')
+    try {
+      const done = await checkAll(items, checkDelete)
+      setRows(done)
+      setPhase('summary')
+    } catch {
+      setNote('The check stopped because of an error. Nothing was deleted. Try again.')
+      setPhase('idle')
+    } finally {
+      going.current = false
+    }
   }
 
   function close() {
@@ -75,30 +81,35 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
   // the list since, and no other account, can join it.
   async function run(batch) {
     if (going.current) return
+    // Two tabs could otherwise run it at once. Without the lock there is no
+    // way to tell, so it does not run.
+    if (!globalThis.navigator?.locks) {
+      setNote("This browser cannot stop two tabs running Undo all at once, so it will not run. Nothing was deleted. Use each item's own Delete.")
+      return
+    }
     going.current = true
     setPhase('running')
     setNote('')
-    const work = async () => {
-      const out = await runBatch(batch, {
-        check: checkDelete, del: confirmDelete, canWrite: writable,
-        sameAccount: async () => tenantNow.current === checkedTenant.current,
-        onRow: (i, row) => setRows((rs) => rs.map((x, j) => (j === i ? row : x))),
-      })
-      setRows(out)
-    }
-    // One run at a time across tabs too: a second tab finds the lock taken.
-    if (globalThis.navigator?.locks) {
+    try {
       await navigator.locks.request('bloxsmith-undo-all', { ifAvailable: true }, async (lock) => {
         if (!lock) { setNote('Undo all is already running in another tab. Nothing was deleted here.'); setPhase('summary'); return }
-        await work()
+        const out = await runBatch(batch, {
+          check: checkDelete, del: confirmDelete, canWrite: writable,
+          sameAccount: async () => tenantNow.current === checkedTenant.current,
+          onRow: (i, row) => setRows((rs) => rs.map((x, j) => (j === i ? row : x))),
+        })
+        setRows(out)
         setPhase('done')
       })
-    } else {
-      await work()
+    } catch {
+      // The lock request or a helper failed outside any one item: keep the
+      // results so far and say so.
+      setNote('Undo all stopped because of an error. Check the list below before trying again.')
       setPhase('done')
+    } finally {
+      going.current = false
+      refetch?.()
     }
-    going.current = false
-    refetch?.()
   }
 
   const t = tally(rows)
@@ -107,12 +118,15 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
   const ok = results.filter((r) => r.result === 'deleted').length
   const bad = results.filter((r) => r.result !== 'deleted' && r.result !== 'gone').length
   const retryRows = rows.filter(needsRetry)
+  const stoppedAt = rows.find((r) => r.result === 'interrupted')
+  const notTried = rows.filter((r) => r.result === 'skipped').length
   const btn = 'text-note px-3 py-1 rounded-control border border-border text-txt hover:border-border-hover'
 
   return (
     <div className="flex flex-col gap-2 pb-3" data-undo-all="">
       {phase === 'idle' || phase === 'checking' ? (
         <div className="flex flex-wrap items-center justify-end gap-3">
+          {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
           {demos > 0 && <span className="text-note text-muted">{DEMO_LEFT}</span>}
           <button type="button" onClick={start} disabled={phase === 'checking'} className={btn}>
             {phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`}
@@ -167,6 +181,9 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
               <p role="status" className="text-copy font-medium text-txt">
                 {`Done: ${ok} of ${results.length} deleted${bad ? `, ${bad} ${results.some((r) => r.result === 'skipped' || r.result === 'changed') ? 'not deleted' : 'failed'}` : ''}`}
               </p>
+              {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
+              {stoppedAt && <p className="text-note" style={{ color: COLORS.warn }}>
+                Stopped at {name(stoppedAt)}. {plural(notTried, 'item was', 'items were')} not attempted.</p>}
               <div className="flex gap-2">
                 {retryRows.length > 0 && (
                   <button type="button" onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))} className={btn}>
