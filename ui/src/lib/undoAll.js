@@ -50,6 +50,15 @@ export function classify(c) {
   return { fate: 'will', why: '' }
 }
 
+// Why a check could not be read, in words, with the server's own text when it
+// gave one. Used for the first check and for the check just before a delete.
+export function checkFailText(r) {
+  const said = typeof r?.data?.error === 'string' ? r.data.error : ''
+  if (said) return `Could not check it: ${said}`
+  if (!r || r.status === 0) return 'Could not check it: Bloxsmith got no answer from the server.'
+  return `Could not check it: the server answered ${r.status} and gave no reason.`
+}
+
 // Check every item, newest first. A check that fails leaves the item staying,
 // with the reason, and never in "will be deleted".
 export async function checkAll(items, check) {
@@ -57,7 +66,7 @@ export async function checkAll(items, check) {
   for (const it of items) {
     const r = await check(it.kind, it.id)
     if (!r.ok || !r.data || r.data.ok === false) {
-      rows.push({ ...it, fate: 'stays', why: 'Could not check it, so it stays.', code: '' })
+      rows.push({ ...it, fate: 'stays', why: `${checkFailText(r)}. It stays.`, code: '' })
       continue
     }
     const { fate, why } = classify(r.data)
@@ -76,6 +85,42 @@ export function shownName(r) {
   const word = KIND_WORDS[r.kind] || r.kind
   const kind = word[0].toUpperCase() + word.slice(1)
   return !r.label || r.label === r.id ? `${kind} (no name saved)` : `${kind} ${r.label}`
+}
+
+// Tell the server an item is gone, so its record says so and the list stops
+// showing it as still there. The server answers a delete for an item it cannot
+// find with "already gone" before it deletes anything, so nothing is deleted in
+// Infoblox. Only an answer of already_gone counts as recorded. Resolves
+// { ok: true } or { ok: false, why }.
+async function recordOne(row, code, del) {
+  try {
+    const r = await del(row.kind, row.id, code)
+    if (r.ok && r.data && r.data.ok !== false) {
+      return r.data.already_gone ? { ok: true } : { ok: false, why: 'The server deleted it instead of finding it gone. Refresh the list and check.' }
+    }
+    return { ok: false, why: writeFailureText(r.status, r.data, 'update the list') }
+  } catch (e) {
+    return { ok: false, why: `Stopped by an error${e?.message ? `: ${e.message}` : ''}.` }
+  }
+}
+
+// Record every item the check found gone. Never an item the server did not
+// report gone. Resolves the rows with recorded: true, or recordWhy saying why
+// not, and how many of each.
+export async function recordGone(rows, { del, canWrite, sameAccount }) {
+  const out = rows.map((r) => ({ ...r }))
+  const idx = out.map((r, i) => (r.fate === 'gone' && r.code ? i : -1)).filter((i) => i >= 0)
+  let recorded = 0
+  let failed = 0
+  let stop = ''
+  if (idx.length > 0 && !(await canWrite())) stop = 'This account is read-only, so the list cannot be updated.'
+  for (const i of idx) {
+    if (!stop && !(await sameAccount())) stop = 'The account changed, so the list was not updated.'
+    if (stop) { out[i].recordWhy = stop; failed++; continue }
+    const r = await recordOne(out[i], out[i].code, del)
+    if (r.ok) { out[i].recorded = true; recorded++ } else { out[i].recordWhy = r.why; failed++ }
+  }
+  return { rows: out, recorded, failed }
 }
 
 export const tally =(rows) => ({
@@ -110,19 +155,25 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow 
     try {
       const c = await check(out[i].kind, out[i].id)
       if (!c.ok || !c.data || c.data.ok === false) {
-        set(i, { result: 'failed', note: 'Could not check it again. Nothing changed.' })
+        set(i, { result: 'failed', note: `${checkFailText(c)}. Nothing changed.` })
         continue
       }
-      const { fate } = classify(c.data)
-      if (fate === 'gone') { set(i, { result: 'gone', note: 'Already gone.' }); continue }
+      const { fate, why } = classify(c.data)
+      if (fate === 'gone') {
+        // Gone before its turn: say so on the record too, so the list matches.
+        const rec = c.data.confirm ? await recordOne(out[i], c.data.confirm, del) : { ok: false, why: 'The check gave no code to record it with.' }
+        set(i, { result: 'gone', note: rec.ok ? 'Already gone from Infoblox. The list is updated.' : `Already gone from Infoblox, but the list was not updated: ${rec.why}` })
+        continue
+      }
       if (fate !== 'will' || c.data.confirm !== out[i].code) {
-        set(i, { result: 'changed', note: 'It changed since the check. Not deleted. Press Undo all to check again.' })
+        const reason = fate === 'stays' && why ? ` (${why})` : ''
+        set(i, { result: 'changed', note: `It changed since the check${reason}. Not deleted. Press Undo all to check again.` })
         continue
       }
       if (await guard()) { set(i, { result: 'skipped', note: stop }); continue }
       const r = await del(out[i].kind, out[i].id, out[i].code)
       if (r.ok && r.data && r.data.ok !== false) {
-        set(i, r.data.already_gone ? { result: 'gone', note: 'Already gone.' } : { result: 'deleted', note: '' })
+        set(i, r.data.already_gone ? { result: 'gone', note: 'Already gone from Infoblox. The list is updated.' } : { result: 'deleted', note: '' })
       } else {
         const text = writeFailureText(r.status, r.data, 'delete this item')
         // No clear answer: it may have gone. A retry checks first, so it can
@@ -131,10 +182,10 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow 
           ? { result: 'unknown', note: 'No answer from Infoblox, so it may or may not be deleted. Trying again checks first.' }
           : { result: 'failed', note: text })
       }
-    } catch {
+    } catch (e) {
       // Something broke mid-step: keep what is done, name this item, and leave
       // the rest unattempted. Trying again checks first, so it is safe.
-      set(i, { result: 'interrupted', note: 'Stopped here by an error. It may or may not be deleted. Trying again checks first.' })
+      set(i, { result: 'interrupted', note: `Stopped here by an error${e?.message ? ` (${e.message})` : ''}. It may or may not be deleted. Trying again checks first.` })
       stop = 'Not attempted: an earlier item stopped the run.'
     }
   }

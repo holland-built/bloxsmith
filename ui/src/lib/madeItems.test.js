@@ -62,6 +62,11 @@ test('a failed delete with no clear answer says "result unknown", not "could not
   assert.equal(failed({ outcome: 'refused' }).status, 'there')
 })
 
+test('a kind with no plain word is its name without underscores', () => {
+  const [it] = buildItems([run('x', '2026-12-07T10:00:00Z', [obj('address_block', 'b1', '10.251.0.0/16')])])
+  assert.equal(it.kindWord, 'Address block')
+})
+
 test('arrange: a change that made nothing shows under All only', () => {
   const items = buildItems(RUNS)
   assert.ok(arrange(items, { status: 'all' }).groups.some((g) => g.items.some((i) => i.jobOnly)))

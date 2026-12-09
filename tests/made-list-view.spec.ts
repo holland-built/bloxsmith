@@ -92,6 +92,22 @@ test('each chip changes the list, and nothing is hidden: Deleted and All show ev
   await expect(page.locator('[data-made-foot]')).toContainText('Showing 8 of 8');
 });
 
+test('a kind with no delete here shows a plain word and a note, and still counts as still there', async ({ page }) => {
+  await stub(page);
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, runs: [
+    { id: 'blk', title: 'Address block', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('address_block', 'ipam/address_block/b1', '10.251.0.0/16')] },
+    ...RUNS.runs] })));
+  await page.goto('/#made');
+  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 4 deleted · 9 made in all');
+  const row = rows(page).filter({ hasText: '10.251.0.0/16' }).first();
+  await expect(row).toContainText('Address block');
+  await expect(row).not.toContainText('Address_block');
+  await expect(row).toContainText('Still there');
+  await expect(row).toContainText('Bloxsmith cannot delete this kind here. Remove it in Infoblox.');
+  await expect(row.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+  expect(await page.getByRole('combobox', { name: 'Kind' }).locator('option').allTextContents()).toContain('Address block');
+});
+
 test('a delete record folds into its item; one that matches nothing stays as a Deleted line', async ({ page }) => {
   await stub(page);
   await page.goto('/#made');

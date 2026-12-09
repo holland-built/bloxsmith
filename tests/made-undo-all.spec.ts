@@ -19,6 +19,7 @@ const RUNS = (empty = false) => ({
   ].map((r) => (empty ? { ...r, objects: r.objects.map((x) => ({ ...x, state: 'removed' })) } : r)),
 });
 
+const recorded: string[] = [];
 const CHECKS: Record<string, any> = {
   'ipam/subnet/s1': { gone: true, label: '10.250.1.0/24' },
   'dns/record/n1': { made: true, label: 'db01.example-lab.test. A' },
@@ -30,12 +31,15 @@ const CHECKS: Record<string, any> = {
 async function stub(page: import('@playwright/test').Page, opts: { writable?: boolean; empty?: boolean; failFirst?: string; runs?: () => any } = {}) {
   const live: string[] = [];
   let failed = false;
+  recorded.length = 0;
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'T', writable: opts.writable !== false })));
   await page.route('**/api/desk/runs', (r) => r.fulfill(json(opts.runs ? opts.runs() : RUNS(opts.empty))));
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     if (b.dry) return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: '', changed: false, confirm: `code-${b.id}`, ...CHECKS[b.id] }));
     if (opts.failFirst === b.id && !failed) { failed = true; return r.fulfill(json({ ok: false, error: 'the Grid said no' }, 409)); }
+    // Like the server: an item the check finds gone is recorded, nothing is deleted.
+    if (CHECKS[b.id]?.gone) { recorded.push(b.id); return r.fulfill(json({ ok: true, already_gone: true })); }
     live.push(b.id);
     return r.fulfill(json({ ok: true }));
   });
@@ -73,6 +77,8 @@ test('Undo all: a failed item is shown and retried alone, the rest are not held 
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   await page.getByRole('button', { name: 'Delete 2 items' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 1 deleted, 1 failed' })).toBeVisible();
+  // The failed item's own line says why, in the server's words.
+  await expect(page.getByRole('row', { name: /db01\.example-lab\.test\. A.*Failed: the Grid said no/ })).toBeVisible();
   expect(live).toEqual(['7/lab-list/action_log']);
   await page.getByRole('button', { name: 'Try the failed one again' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
@@ -123,6 +129,7 @@ test('Undo all: rows show names, never ids, when a name is saved', async ({ page
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     const gone = b.id !== 'dns/record/n1';
+    if (!b.dry) return r.fulfill(json({ ok: true, already_gone: true }));
     return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone, made: true, blocked: '', changed: false, confirm: 'c', label: gone ? b.id : 'db01.example-lab.test. A' }));
   });
   await page.goto('/#made');
@@ -176,6 +183,79 @@ test('Undo all: Close reloads the list too', async ({ page }) => {
   after = true;
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('[data-made-counts]')).toHaveText('3 still there · 2 deleted · 5 made in all');
+});
+
+// What the check finds gone is recorded, so the list says Deleted without anyone pressing Delete.
+function runsRecorded() {
+  const r = RUNS();
+  if (recorded.includes('ipam/subnet/s1')) for (const run of r.runs) for (const x of run.objects) if (x.id === 'ipam/subnet/s1') x.state = 'gone';
+  return r;
+}
+
+test('Undo all: an item found gone is recorded, and the list then shows it as Deleted', async ({ page }) => {
+  const live = await stub(page, { runs: runsRecorded });
+  await page.goto('/#made');
+  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box.locator('[data-undo-record]')).toContainText('1 item was already gone from Infoblox. The list is updated.');
+  // The list matches without Refresh or a reload; nothing was deleted by recording.
+  await expect(page.locator('[data-made-counts]')).toHaveText('4 still there · 1 deleted · 5 made in all');
+  expect(recorded).toEqual(['ipam/subnet/s1']);
+  expect(live).toHaveLength(0);
+  await box.getByText('1 already gone').click();
+  await expect(box.getByRole('row', { name: /10\.250\.1\.0\/24.*The list is updated/ })).toBeVisible();
+});
+
+test('Undo all: with nothing to delete the button is Close, not Cancel', async ({ page }) => {
+  await stub(page, { runs: () => ({ tenant: HERE, runs: [mk('r-5', '2026-12-07T12:00:00Z', [o('subnet', 'ipam/subnet/s1', '10.250.1.0/24')])] }) });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (1)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box).toContainText('0 will be deleted. 0 stays. 1 is already gone.');
+  await expect(box.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: 'Close' })).toBeFocused();
+  await box.getByRole('button', { name: 'Close' }).click();
+  await expect(box).toHaveCount(0);
+});
+
+test('Undo all: when recording is refused, the item says why and the list is called out of date', async ({ page }) => {
+  await stub(page);
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    if (b.dry) return r.fallback();
+    return r.fulfill(json({ ok: false, error: 'Made on another account' }, 409));
+  });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box.locator('[data-undo-record]')).toContainText('could not be updated: Made on another account');
+  await expect(box.locator('[data-undo-record]')).toContainText('The list is out of date.');
+  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await box.getByText('1 already gone').click();
+  await expect(box.getByRole('row', { name: /10\.250\.1\.0\/24.*list was not updated: Made on another account/ })).toBeVisible();
+});
+
+test('Undo all: a read-only account records nothing and says the list is out of date', async ({ page }) => {
+  await stub(page, { writable: false });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box.locator('[data-undo-record]')).toContainText('This account is read-only, so the list cannot be updated.');
+  expect(recorded).toHaveLength(0);
+});
+
+test('Undo all: a check that fails says why on that item, with the server\'s words', async ({ page }) => {
+  await stub(page);
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    if (b.dry && b.id === 'dns/record/n1') return r.fulfill(json({ ok: false, error: 'Infoblox said no' }, 502));
+    return r.fallback();
+  });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  await expect(page.getByRole('row', { name: /db01\.example-lab\.test\. A.*Stays: Could not check it: Infoblox said no\. It stays\./ })).toBeVisible();
 });
 
 test('Undo all: hidden when nothing is left', async ({ page }) => {
