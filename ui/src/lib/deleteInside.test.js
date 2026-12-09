@@ -1,7 +1,7 @@
 // Run with: npm test  (node --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { completeInside, deleteOrder, planInside, runInsidePlan, summarize, whyNotComplete } from './deleteInside.js'
+import { completeInside, deleteOrder, planInside, replanInside, runInsidePlan, summarize, whyNotComplete } from './deleteInside.js'
 
 const it = (kind, id, label, made = true) => ({ key: `${kind}\u0000${id}`, kind, id, name: `x ${label}`, label, made })
 
@@ -177,4 +177,86 @@ test('planInside: a block holding something that is NOT in the plan still stays'
   const p = await planInside({ kind: 'ip_space', id: w.S }, hiding)
   assert.equal(p.stays.length, 1)
   assert.equal(p.stays[0].id, w.B)
+})
+
+// A fake whose container code changes when a child is deleted (Infoblox bumps its
+// version), as a real container's code may.
+function bumping(opts = {}) {
+  const S = 'ipam/ip_space/sp'; const B = 'ipam/address_block/b1'; const X = 'ipam/address_block/new'
+  const lab = { [S]: 'demo', [B]: '10.241.0.0/16', [X]: '10.242.0.0/16' }
+  const kidsOf = { [S]: [B, X], [B]: [], [X]: [] }
+  const kindOf = { [S]: 'ip_space', [B]: 'address_block', [X]: 'address_block' }
+  const alive = new Set([S, B])
+  const ver = { [S]: 1, [B]: 1, [X]: 1 }
+  const made = { [S]: true, [B]: false, [X]: false }
+  const calls = []
+  const state = { failB: opts.failB || false }
+  const check = async (kind, id) => {
+    calls.push(`check ${id}`)
+    if (!alive.has(id)) return { ok: true, status: 200, data: { ok: true, gone: true, label: id } }
+    const left = kidsOf[id].filter((k) => alive.has(k))
+    const inside = left.map((k) => ({ kind: kindOf[k], id: k, label: lab[k], made: made[k] }))
+    return { ok: true, status: 200, data: { ok: true, gone: false, label: lab[id], made: made[id], changed: false, more: 0, more_at_least: false, unlisted: 0,
+      blocked: left.length ? `This ${kind} still holds ${left.length} things, so it was not deleted.` : '', inside, confirm: `c-${id}-${ver[id]}` } }
+  }
+  const del = async (kind, id, confirm) => {
+    calls.push(`delete ${id}`)
+    if (id === B && state.failB) return { ok: false, status: 409, data: { ok: false, error: 'Infoblox said no.' } }
+    if (kidsOf[id].some((k) => alive.has(k))) return { ok: false, status: 409, data: { ok: false, error: 'still holds something' } }
+    if (confirm !== `c-${id}-${ver[id]}`) return { ok: false, status: 409, data: { ok: false, error: 'changed' } }
+    alive.delete(id)
+    for (const [parent, ks] of Object.entries(kidsOf)) if (ks.includes(id)) ver[parent]++
+    return { ok: true, status: 200, data: { ok: true } }
+  }
+  return { S, B, X, check, del, calls, alive, ver, made, state }
+}
+
+test('runInsidePlan: a container whose code changed because its child was deleted in this run is still deleted', async () => {
+  const w = bumping()
+  const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)
+  const out = await runInsidePlan(p.rows, deps(w))
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'deleted'])
+  assert.deepEqual(w.calls.filter((c) => c.startsWith('delete')), [`delete ${w.B}`, `delete ${w.S}`])
+})
+
+test('runInsidePlan: a container that changed for another reason (made flag flips) stops with the reason', async () => {
+  const w = bumping()
+  const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)
+  const flip = async (kind, id) => { const r = await w.check(kind, id); if (id === w.S && w.calls.includes(`delete ${w.B}`)) r.data.made = false; return r }
+  const out = await runInsidePlan(p.rows, deps(w, { check: flip }))
+  assert.equal(out[0].result, 'deleted')
+  assert.equal(out[1].result, 'changed')
+  assert.match(out[1].note, /no longer shown as made the same way/)
+  assert.ok(!w.calls.includes(`delete ${w.S}`))
+  assert.ok(!out[1].note.includes('Undo all'))
+})
+
+test('runInsidePlan: the changed note points at Try the rest again, not Undo all', async () => {
+  const w = bumping()
+  const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)
+  w.ver[w.B] = 99 // a leaf's code changed under the run
+  const out = await runInsidePlan(p.rows, deps(w))
+  assert.equal(out[0].result, 'changed')
+  assert.match(out[0].note, /Try the rest again re-checks it/)
+  assert.ok(!out[0].note.includes('Undo all'))
+})
+
+test('replanInside: a retry after a stop takes fresh codes and finishes; nothing new is run unconfirmed', async () => {
+  const w = bumping({ failB: true })
+  const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)
+  const first = await runInsidePlan(p.rows, deps(w))
+  assert.equal(first[0].result, 'failed')
+  w.state.failB = false
+  w.ver[w.B] = 7
+  const stale = await runInsidePlan(first.map((r) => ({ ...r, result: undefined, note: '' })), deps(w))
+  assert.equal(stale[0].result, 'changed', 'old codes fail the same way every time')
+  w.alive.add(w.X)
+  const re = await replanInside({ kind: 'ip_space', id: w.S }, w.check, first)
+  assert.deepEqual(re.extra.map((r) => r.id), [w.X], 'the new block is reported, to be confirmed again')
+  w.alive.delete(w.X)
+  const re2 = await replanInside({ kind: 'ip_space', id: w.S }, w.check, first)
+  assert.equal(re2.extra.length, 0)
+  const out = await runInsidePlan(re2.rows, deps(w))
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'deleted'])
+  assert.ok(!w.calls.includes(`delete ${w.X}`))
 })

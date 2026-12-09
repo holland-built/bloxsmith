@@ -161,7 +161,7 @@ export const tally =(rows) => ({
 // If the code the new check gives is not the one the user confirmed, that item
 // is NOT deleted and says so; the user must confirm again.
 // Resolves the finished rows; calls onRow(index, row) after each step.
-export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow, allowNotMade = false }) {
+export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow, allowNotMade = false, changedAdvice = 'Press Undo all to check again.' }) {
   const out = rows.map((r) => ({ ...r }))
   const set = (i, patch) => { out[i] = { ...out[i], ...patch }; onRow?.(i, out[i]) }
   let stop = ''
@@ -195,7 +195,7 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow,
       }
       if (fate !== 'will' || c.data.confirm !== out[i].code) {
         const reason = fate === 'stays' && why ? ` (${why})` : ''
-        set(i, { result: 'changed', note: `It changed since the check${reason}. Not deleted. Press Undo all to check again.` })
+        set(i, { result: 'changed', note: `It changed since the check${reason}. Not deleted. ${changedAdvice}` })
         continue
       }
       if (await guard()) { set(i, { result: 'skipped', note: stop }); continue }

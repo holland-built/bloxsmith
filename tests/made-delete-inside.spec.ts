@@ -14,15 +14,15 @@ const BLOCK = 'ipam/address_block/b1';
 const LABEL = { [SPACE]: 'bloxsmith-demo-sholland', [BLOCK]: '10.241.0.0/16' } as Record<string, string>;
 const MADE = { [SPACE]: true, [BLOCK]: false } as Record<string, boolean>;
 
-type Opts = { more?: number; unlisted?: number; failBlockDelete?: { status: number; body?: unknown } | 'network'; staleBlockCode?: boolean };
+type Opts = { more?: number; unlisted?: number; failBlockDelete?: { status: number; body?: unknown } | 'network'; staleBlockCode?: boolean; bumpSpaceCode?: boolean };
 
 async function world(page: Page, opts: Opts = {}) {
-  const state = { alive: new Set([SPACE, BLOCK]), deletes: [] as string[], writable: true, opts: { ...opts }, checks: [] as string[] };
+  const state = { alive: new Set([SPACE, BLOCK]), deletes: [] as string[], writable: true, opts: { ...opts }, checks: [] as string[], spaceVer: 1 };
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'T', writable: state.writable })));
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [
     { id: 'r1', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address',
       objects: [{ kind: 'ip_space', id: SPACE, label: LABEL[SPACE], state: state.alive.has(SPACE) ? 'created' : 'removed' }] }] })));
-  const code = (id: string) => `code-${id}`;
+  const code = (id: string) => (id === SPACE ? `code-${id}-${state.spaceVer}` : `code-${id}`);
   await page.route('**/api/made/delete', async (r) => {
     const b = r.request().postDataJSON();
     const id = String(b.id);
@@ -46,6 +46,7 @@ async function world(page: Page, opts: Opts = {}) {
     if (b.confirm !== code(id)) return r.fulfill(json({ ok: false, error: 'It changed since the check, or it was not checked first. Nothing was deleted. Press Delete again to check it afresh.' }, 409));
     state.deletes.push(id);
     state.alive.delete(id);
+    if (id === BLOCK && state.opts.bumpSpaceCode) state.spaceVer++;
     return r.fulfill(json({ ok: true }));
   });
   return state;
@@ -91,6 +92,14 @@ test('a space with an empty block not made by Bloxsmith: one button, one confirm
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toHaveCount(0);
+});
+
+test('a space whose code moves when its block is deleted is still deleted in the same run', async ({ page }) => {
+  const w = await world(page, { bumpSpaceCode: true });
+  const row = await toConfirm(page);
+  await row.getByRole('button', { name: 'Delete 2 items' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
+  expect(w.deletes).toEqual([BLOCK, SPACE]);
 });
 
 test('a failing child stops the run with its reason, the space is not attempted, and trying the rest works', async ({ page }) => {

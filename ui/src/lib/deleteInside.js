@@ -87,7 +87,7 @@ export async function planInside(container, check) {
     } else if (r.data.blocked) {
       // Kept for the check below: it may hold only things this plan deletes first.
       const held = completeInside(r.data) ? insideRows(r.data).items.map((x) => x.id) : null
-      rows.push({ ...base, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: r.data.confirm || '', held })
+      rows.push({ ...base, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: r.data.confirm || '', holds: held })
     } else {
       rows.push({ ...base, made: r.data.made === true, changed: r.data.changed === true, fate: 'will', why: '', code: r.data.confirm || '' })
     }
@@ -96,7 +96,8 @@ export async function planInside(container, check) {
   // it; its code does not depend on that, and it is checked again at its turn.
   const cname = nameOf(container.kind, c.data.label, container.id)
   rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cname,
-    made: c.data.made === true, changed: c.data.changed === true, fate: 'will', why: '', code: c.data.confirm || '', container: true })
+    made: c.data.made === true, changed: c.data.changed === true, fate: 'will', why: '', code: c.data.confirm || '', container: true,
+    holds: list.map((x) => x.id) })
   // A listed container whose contents are all in the plan (they go first) stays
   // in it; the server checks it again at its turn and decides. Repeated until
   // nothing more is let in, because one such container can hold another.
@@ -104,12 +105,11 @@ export async function planInside(container, check) {
     more = false
     const planned = new Set(rows.filter((r) => r.fate === 'will').map((r) => r.id))
     for (const r of rows) {
-      if (r.fate === 'stays' && r.held && r.code && r.held.every((id) => planned.has(id))) {
+      if (r.fate === 'stays' && r.holds && r.code && r.holds.every((id) => planned.has(id))) {
         r.fate = 'will'; r.why = ''; more = true
       }
     }
   }
-  for (const r of rows) delete r.held
   const stays = rows.filter((r) => r.fate === 'stays')
   const notMade = rows.filter((r) => r.fate === 'will' && (!r.made || r.changed)).length
   return { rows, stays, notMade }
@@ -132,11 +132,44 @@ export async function runInsidePlan(rows, { check, del, canWrite, sameAccount, o
       onRow?.(i, out[i])
       continue
     }
-    const [done] = await runBatch([out[i]], { check, del, canWrite, sameAccount, allowNotMade: true, onRow: (_, row) => { out[i] = row; onRow?.(i, row) } })
+    // A container's code binds its version, which can move when its listed
+    // contents are deleted earlier in this run. Then, and only then, the code
+    // from its own turn is taken, provided it is still made the same way and not
+    // blocked or gone. Everything else must match the code the person confirmed.
+    if (out[i].holds && out[i].holds.length > 0 && out[i].holds.every((id) => out.some((x) => x.id === id && (x.result === 'deleted' || x.result === 'gone')))) {
+      try {
+        const f = await check(out[i].kind, out[i].id)
+        const d = f.ok ? f.data : null
+        if (d && d.ok !== false && !d.gone && !d.blocked && d.confirm) {
+          if ((d.made === true) !== (out[i].made === true) || (d.changed === true) !== (out[i].changed === true)) {
+            out[i] = { ...out[i], result: 'changed', note: 'It changed since the check: it is no longer shown as made the same way. Try the rest again re-checks it.' }
+            onRow?.(i, out[i])
+            stopped = true
+            continue
+          }
+          out[i] = { ...out[i], code: d.confirm }
+        }
+      } catch {
+        // Fall through: the strict path below reads it again and reports.
+      }
+    }
+    const [done] = await runBatch([out[i]], { check, del, canWrite, sameAccount, allowNotMade: true, changedAdvice: 'Try the rest again re-checks it.', onRow: (_, row) => { out[i] = row; onRow?.(i, row) } })
     out[i] = done
     if (done.result !== 'deleted' && done.result !== 'gone') stopped = true
   }
   return out
+}
+
+/**
+ * Plan again from fresh checks for "Try the rest again": new codes, but only
+ * the items on the confirmation the person gave are run. Anything new inside is
+ * returned as `extra`, to be shown and confirmed again, never run.
+ */
+export async function replanInside(container, check, original) {
+  const p = await planInside(container, check)
+  if (p.error) return p
+  const seen = new Set(original.map((r) => r.key))
+  return { ...p, extra: p.rows.filter((r) => !seen.has(r.key)) }
 }
 
 /** "Done: 2 deleted" or "Stopped: 1 deleted, 1 not deleted". */

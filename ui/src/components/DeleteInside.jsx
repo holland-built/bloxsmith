@@ -6,8 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
-import { planInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
-import { needsRetry } from '../lib/undoAll.js'
+import { planInside, replanInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
 
 const RESULT = {
   deleted: ['Deleted', COLORS.ok], gone: ['Already gone', COLORS.ok], working: ['Deleting…', undefined],
@@ -28,6 +27,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   const [plan, setPlan] = useState(null)
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [refreshed, setRefreshed] = useState(false)
   const tenant = useRef('')
   const going = useRef(false)
@@ -87,9 +87,35 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
     }
   }
 
-  // The rest: what was deleted is left alone; each remaining item is checked
-  // again first, and one whose code changed is not deleted.
-  const retry = () => run(rows.map((r) => (r.result === 'deleted' || r.result === 'gone' ? { ...r, fate: 'done' } : needsRetry(r) || r.result === 'skipped' || r.result === 'changed' ? { ...r, result: undefined, note: '' } : r)))
+  // The rest: planned again from fresh checks, so every item has a current code
+  // (old codes would fail the same way every time). Only items on the
+  // confirmation the person gave are run; anything new inside, or anything that
+  // now cannot be deleted, goes back to the confirmation first.
+  async function retry() {
+    if (going.current) return
+    setError('')
+    setNotice('')
+    setPhase('planning')
+    try {
+      const p = await replanInside({ kind, id }, checkDelete, rows)
+      if (p.error) { setError(p.error); setPhase('confirm'); return }
+      // What the earlier run already deleted stays on screen above the rest.
+      const kept = rows.filter((r) => r.result === 'deleted' || r.result === 'gone').map((r) => ({ ...r, fate: 'done' }))
+      setPlan(p)
+      setRows([...kept, ...p.rows])
+      if (p.extra.length > 0 || p.stays.length > 0) {
+        setNotice(p.extra.length > 0
+          ? `${plural(p.extra.length, 'item was', 'items were')} not on the list you confirmed. Check it and confirm again. Nothing more was deleted.`
+          : 'Something cannot be deleted now. Nothing more was deleted.')
+        setPhase('confirm')
+        return
+      }
+      await run([...kept, ...p.rows])
+    } catch (e) {
+      setError(`The check stopped because of an error${e?.message ? ` (${e.message})` : ''}. Nothing more was deleted.`)
+      setPhase('confirm')
+    }
+  }
   async function refresh() { await onRefresh?.(); setRefreshed(true) }
 
   const willN = rows.filter((r) => r.fate === 'will').length
@@ -104,6 +130,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
     <div role={phase === 'running' || phase === 'done' ? 'status' : 'group'} aria-label={`Delete ${what} and what is inside`}
       className="rounded-control border px-3 py-2 flex flex-col gap-2 self-stretch w-full" style={{ borderColor: COLORS.warn }} data-delete-inside={phase}>
       <p ref={headRef} tabIndex={-1} className="text-note font-medium text-txt outline-none">{heading}</p>
+      {notice && !error && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{notice}</p>}
       {error && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{error}</p>}
       {rows.length > 0 && (
         <ol className="ml-4 border-l border-border pl-3 flex flex-col" aria-label="Items in delete order">
