@@ -1104,7 +1104,7 @@ func (d *Deps) provisionBlock(w http.ResponseWriter, r *http.Request, b map[stri
 		d.provErr(w, r, "/api/provision/block", err)
 		return
 	}
-	cfg, err := provision.TemplateToBlockConfig(template, provision.M{"ip_space": b["ip_space"], "dry": b["dry"]})
+	cfg, err := provision.TemplateToBlockConfig(template, provision.M{"ip_space": b["ip_space"], "dry": b["dry"], "change_ref": b["change_ref"]})
 	if err != nil {
 		d.provErr(w, r, "/api/provision/block", err)
 		return

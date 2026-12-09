@@ -18,6 +18,8 @@ type BlockConfig struct {
 	DryRun    bool
 	ExtraTags M
 	Blocks    []any // parsed block dicts (from parseBlocks)
+	// ChangeRef is the ticket number the server checked; stamped on each block.
+	ChangeRef string
 }
 
 // parseBlocks is _parse_blocks (server.py:1320): recursively normalize raw YAML
@@ -96,7 +98,7 @@ func TemplateToBlockConfig(template, params M) (*BlockConfig, error) {
 	}
 	return &BlockConfig{
 		Name: name, IPSpace: ipSpace, DryRun: TruthyDry(params["dry"]),
-		ExtraTags: extraTags, Blocks: blocks,
+		ExtraTags: extraTags, Blocks: blocks, ChangeRef: strings.TrimSpace(pyStr(params["change_ref"])),
 	}, nil
 }
 
@@ -225,6 +227,7 @@ func (p *BlockProvisioner) createBlock(bdef M, parent *ipNetT, result M) error {
 		} else {
 			body := M{"address": networkAddr(n), "cidr": cidr, "space": p.spaceID,
 				"comment": pyStr(bdef["comment"]), "tags": tags}
+			stampRef(body, p.cfg.ChangeRef)
 			resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/ipam/address_block", body, nil)
 			if (status != 200 && status != 201) || resp == nil {
 				return failedWrite("create block", cidrStr(n), status, resp)

@@ -536,7 +536,7 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 		return out, 200
 	}
 
-	recordBody["tags"] = withMadeTag(recordBody["tags"])
+	stampLive(recordBody, refOf(body))
 	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/dns/record", recordBody, nil)
 	if writeUnreadable(resp, status) {
 		// The record is LIVE in the customer's DNS. Reporting the old ok:false
@@ -712,6 +712,9 @@ func (c *Client) DNSRecordUpdate(body M) (M, int) {
 		return M{"ok": true, "dry_run": true, "id": recordID, "would_update": updateBody}, 200
 	}
 
+	if ref := refOf(body); ref != "" {
+		mergeStamp(updateBody, curRecord, ref) // the record was read above
+	}
 	resp, status, method := c.patchThenPut(objPath, updateBody)
 	if updateFailed(status) {
 		return M{"ok": false, "error": writeFailed("update", status), "detail": resp, "method": method}, statusOr(status, 502)
@@ -837,7 +840,7 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 		if count != 1 {
 			return M{"ok": false, "error": "a reservation for a device takes exactly one address"}, 400
 		}
-		return c.reserveForDevice(objPath, subnetID, name, dns, dhcp, dry)
+		return c.reserveForDevice(objPath, subnetID, name, dns, dhcp, dry, refOf(body))
 	}
 
 	if dry {
@@ -970,7 +973,10 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 	out := M{"ok": true, "addresses": addressSummaries(addresses)}
 	unset, nameUnclear := 0, 0
 	for _, a := range addresses {
-		patch := M{"tags": withMadeTag(nil)}
+		patch := M{"tags": withMadeTagRef(nil, refOf(body))}
+		if ref := refOf(body); ref != "" {
+			patch["comment"] = stampComment("", ref)
+		}
 		if name != "" {
 			patch["names"] = []any{M{"name": name, "type": "user"}}
 		}
@@ -999,7 +1005,7 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 	}
 
 	if dns != nil && len(addresses) > 0 {
-		rresp, rstatus := c.createAddressRecord(dns, pyStr(asMap(addresses[0])["address"]))
+		rresp, rstatus := c.createAddressRecord(dns, pyStr(asMap(addresses[0])["address"]), refOf(body))
 
 		if (rstatus == 200 || rstatus == 201) && asMap(rresp) != nil {
 			out["record"] = M{"ok": true, "id": recordID(rresp), "status": rstatus}
@@ -1151,7 +1157,7 @@ func validateRecord(dns M) error {
 
 // createAddressRecord makes the DNS record an allocation asked for, pointing at
 // address unless the payload names its own value.
-func (c *Client) createAddressRecord(dns M, address string) (any, int) {
+func (c *Client) createAddressRecord(dns M, address, ref string) (any, int) {
 	rtype := strings.ToUpper(pyStrOr(dns, "type", "A"))
 	rvalue := pyStr(dns["value"])
 	if rvalue == "" {
@@ -1165,7 +1171,7 @@ func (c *Client) createAddressRecord(dns M, address string) (any, int) {
 	if truthy(dns["create_ptr"], false) && (rtype == "A" || rtype == "AAAA") {
 		recordBody["options"] = M{"create_ptr": true, "check_rmz": true}
 	}
-	recordBody["tags"] = withMadeTag(recordBody["tags"])
+	stampLive(recordBody, ref)
 	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/dns/record", recordBody, nil)
 	return resp, status
 }

@@ -1,0 +1,145 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+
+	"bloxsmith/internal/edit"
+	"bloxsmith/internal/httpx"
+)
+
+// CHANGE REFERENCE, server side. The setting is per tenant (vault.RequireRef),
+// off by default. When it is on, every live write that withWriteLock gates
+// needs a valid reference: header X-Change-Ref, or the query value change_ref
+// for the SSE streams (EventSource cannot set headers). A request without one
+// is refused with 428 before anything is sent upstream.
+//
+// A valid reference is handed to the handlers in the body field edit.ChangeRefKey
+// (queries for streams), which is where the edit and provision code read it to
+// stamp the object. Whatever a client put in that field itself is replaced, and
+// with the setting OFF it is removed, so only this gate decides what is stamped.
+// Deletes and teardowns have nothing to stamp: for them the reference is
+// required and written to the audit log, as it is for every other write.
+
+const changeRefHeader = "X-Change-Ref"
+
+// refFrom reads the reference a request carries and says whether it is valid.
+func refFrom(r *http.Request) (string, bool) {
+	raw := r.Header.Get(changeRefHeader)
+	if raw == "" {
+		raw = r.URL.Query().Get(edit.ChangeRefKey)
+	}
+	return edit.ValidChangeRef(raw)
+}
+
+// carryRef puts ref (or, for "", nothing) where the handler reads it. Bodies
+// that are not a JSON object are left alone.
+func carryRef(r *http.Request, ref string) {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		q := r.URL.Query()
+		if _, had := q[edit.ChangeRefKey]; had || ref != "" {
+			if ref == "" {
+				q.Del(edit.ChangeRefKey)
+			} else {
+				q.Set(edit.ChangeRefKey, ref)
+			}
+			r.URL.RawQuery = q.Encode()
+		}
+		return
+	}
+	if r.Body == nil || r.Body == http.NoBody {
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
+	if err != nil || len(raw) > maxBody {
+		return
+	}
+	b := map[string]any{}
+	if json.Unmarshal(raw, &b) != nil {
+		return
+	}
+	if _, had := b[edit.ChangeRefKey]; !had && ref == "" {
+		return // nothing to change: pass the bytes through untouched
+	}
+	if ref == "" {
+		delete(b, edit.ChangeRefKey)
+	} else {
+		b[edit.ChangeRefKey] = ref
+	}
+	out, err := json.Marshal(b)
+	if err != nil {
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(out))
+	r.ContentLength = int64(len(out))
+}
+
+// refGate applies the setting to one live write that is about to run. It returns
+// false after answering 428 itself.
+func (d *Deps) refGate(w http.ResponseWriter, r *http.Request, id, path string) bool {
+	if d.Vault == nil || !d.Vault.RequireRef(id) {
+		carryRef(r, "") // setting off: a ref sent anyway is dropped, nothing else changes
+		return true
+	}
+	ref, ok := refFrom(r)
+	if !ok {
+		detail := map[string]any{"path": path, "method": r.Method, "tenant": id, "reason": "no-valid-change-ref"}
+		if d.Audit != nil {
+			d.auditAppend("write-refused-no-change-ref", httpx.Actor(r), detail)
+		} else {
+			log.Printf("[changeref] refused %s %s for tenant %q", r.Method, path, id)
+		}
+		d.json(w, r, http.StatusPreconditionRequired, map[string]any{
+			"ok":     false,
+			"error":  "needs a change reference. Nothing was changed.",
+			"reason": "change-ref-required",
+		})
+		return false
+	}
+	if d.Audit != nil {
+		d.auditAppend("write-change-ref", httpx.Actor(r), map[string]any{
+			"path": path, "method": r.Method, "tenant": id, edit.ChangeRefKey: ref,
+		})
+	}
+	carryRef(r, ref)
+	return true
+}
+
+// POST /api/vault/tenant-require-ref turns the requirement on or off for the
+// current tenant. Admin-gated and audited like /api/vault/tenant-writable.
+func (d *Deps) registerChangeRefRoutes(mux router) {
+	mux.HandleFunc("POST /api/vault/tenant-require-ref", d.body(func(w http.ResponseWriter, r *http.Request, b map[string]any) {
+		if !d.roleGate(r, "admin") {
+			d.json(w, r, http.StatusForbidden, map[string]any{"ok": false, "error": "admin required"})
+			return
+		}
+		id := strings.TrimSpace(str(b, "id"))
+		if id == "" {
+			resolved, unknown := d.writeIdentity()
+			if unknown != "" {
+				d.json(w, r, http.StatusConflict, map[string]any{"ok": false, "error": "cannot determine the current tenant — " + unknown})
+				return
+			}
+			id = resolved
+		}
+		on, ok := b["require_ref"].(bool)
+		if !ok {
+			d.json(w, r, http.StatusBadRequest, map[string]any{"ok": false, "error": "require_ref must be true or false"})
+			return
+		}
+		res := d.Vault.SetRequireRef(id, on)
+		if okv, _ := res["ok"].(bool); okv {
+			event := "change-ref-not-required"
+			if on {
+				event = "change-ref-required"
+			}
+			d.auditAppend(event, httpx.Actor(r), map[string]any{"tenant": id})
+		}
+		d.json(w, r, code(res, http.StatusBadRequest), res)
+	}))
+}

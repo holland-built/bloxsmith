@@ -442,6 +442,9 @@ func (d *Deps) withWriteLock(next http.Handler) http.Handler {
 			// write from being cached. Deferred so a write that panics still
 			// clears them.
 			defer d.dropTileReads()
+			if !d.refGate(w, r, id, path) {
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -539,6 +542,9 @@ func (d *Deps) registerWriteLockRoutes(mux router) {
 			"tenant":   id,
 			"label":    label,
 			"writable": d.Vault != nil && d.Vault.WriteAllowed(id),
+			// Whether live changes need a change reference (changeref.go).
+			"require_ref": d.Vault != nil && d.Vault.RequireRef(id),
 		})
 	})
+	d.registerChangeRefRoutes(mux)
 }
