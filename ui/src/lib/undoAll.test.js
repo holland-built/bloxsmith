@@ -37,6 +37,18 @@ test('collectItems: a delete record from another account does not hide this acco
   assert.deepEqual(collectItems(runs, 'acct-a/-').items.map((i) => i.id), ['same'])
 })
 
+test('an address block is offered by Undo all, and one that still holds things stays with what to do', async () => {
+  const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind: 'address_block', id: 'ipam/address_block/b1', label: '10.251.0.0/16', state: 'created' }] }]
+  const { items } = collectItems(runs, 't/-')
+  assert.deepEqual(items.map((i) => i.kind), ['address_block'])
+  const why = 'This address block still holds 2 network(s), so it was not deleted. Delete the networks and other things inside it first, then try again.'
+  const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: why, label: '10.251.0.0/16', confirm: 'c' } }))
+  assert.equal(row.fate, 'stays')
+  assert.match(row.why, /2 network\(s\)/)
+  assert.match(row.why, /Then run Undo all again\.$/)
+  assert.equal(shownName(row), 'Address block 10.251.0.0/16')
+})
+
 test('shownName: an item with no saved name is not shown as its id', () => {
   const id = 'dns/record/74e2bd3f'
   assert.equal(shownName({ kind: 'dns_record', id, label: id }), 'DNS name (no name saved)')

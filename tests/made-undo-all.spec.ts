@@ -258,6 +258,21 @@ test('Undo all: a check that fails says why on that item, with the server\'s wor
   await expect(page.getByRole('row', { name: /db01\.example-lab\.test\. A.*Stays: Could not check it: Infoblox said no\. It stays\./ })).toBeVisible();
 });
 
+test('Undo all: an address block that still holds networks stays, with what to do', async ({ page }) => {
+  await stub(page, { runs: () => ({ tenant: HERE, runs: [mk('r-5', '2026-12-07T12:00:00Z', [o('address_block', 'ipam/address_block/b1', '10.251.0.0/16'), o('subnet', 'ipam/subnet/s2', '10.251.1.0/24')])] }) });
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    const blocked = b.id === 'ipam/address_block/b1' ? 'This address block still holds 1 network(s), so it was not deleted. Delete the networks and other things inside it first, then try again.' : '';
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, changed: false, made: true, confirm: `c-${b.id}`, label: b.id === 'ipam/subnet/s2' ? '10.251.1.0/24' : '10.251.0.0/16' }));
+  });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (2)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box).toContainText('1 will be deleted. 1 stays.');
+  await expect(box.getByRole('row', { name: /Address block 10\.251\.0\.0\/16.*Stays: This address block still holds 1 network\(s\).*Then run Undo all again\./ })).toBeVisible();
+  await expect(box.getByRole('row', { name: /Network 10\.251\.1\.0\/24.*Will be deleted/ })).toBeVisible();
+});
+
 test('Undo all: hidden when nothing is left', async ({ page }) => {
   await stub(page, { empty: true });
   await page.goto('/#made');

@@ -1,0 +1,1 @@
+var e={dns_record:`DNS name`,address:`IP address`,fixed_address:`DHCP reservation`,subnet:`network`,address_block:`address block`,dns_zone:`DNS zone`,host:`host`,dhcp_range:`DHCP range`,custom_list:`custom list`,policy_rule:`policy rule`,list_item:`site in a list`},t=t=>Object.hasOwn(e,t);export{t as n,e as t};
