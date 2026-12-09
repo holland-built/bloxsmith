@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -13,6 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"bloxsmith/internal/audit"
+	"bloxsmith/internal/cache"
+	"bloxsmith/internal/dashboard"
+	"bloxsmith/internal/edit"
+	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/runs"
 )
 
@@ -116,6 +122,16 @@ func (f *madeFake) handler(w http.ResponseWriter, r *http.Request) {
 			if kids == nil {
 				kids = []any{}
 			}
+			// Paged reads: _offset and _limit cut the list the way Infoblox does.
+			off, _ := strconv.Atoi(r.URL.Query().Get("_offset"))
+			lim, _ := strconv.Atoi(r.URL.Query().Get("_limit"))
+			if off > len(kids) {
+				off = len(kids)
+			}
+			kids = kids[off:]
+			if lim > 0 && lim < len(kids) {
+				kids = kids[:lim]
+			}
 			out(map[string]any{"results": kids}) // leftover checks: nothing inside unless a test put something there
 		case r.Method == "DELETE" && ok:
 			delete(f.objs, id)
@@ -138,7 +154,14 @@ func (f *madeFake) wrote() []string {
 func newMadeDeps(t *testing.T) (*Deps, *madeFake) {
 	t.Helper()
 	f := newMadeFake()
-	d, _ := newListsDeps(t, f.handler)
+	// Not newListsDeps: its emptyInventory wrapper answers every _order_by read
+	// with nothing, and the address block check pages its zone search in order.
+	d, closeSrv := newTestDeps(t, f.handler)
+	t.Cleanup(closeSrv)
+	d.Guard = &httpx.Guard{Port: "8080"}
+	d.Edit = edit.New(d.Rest)
+	d.Audit = audit.New(filepath.Join(t.TempDir(), "audit_log.jsonl"), "app-v-test", "test-instance", audit.Options{TrustDir: t.TempDir()})
+	d.Dashboard = &dashboard.Service{Rest: d.Rest, Cache: cache.New()}
 	d.StateDir = t.TempDir()
 	return d, f
 }

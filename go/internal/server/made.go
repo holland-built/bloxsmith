@@ -715,16 +715,32 @@ func madeBlockBlocker(cli *edit.Client, id string) string {
 	if err != nil {
 		return cantCheck
 	}
-	zones, err := cli.Rest.GetStrict("/api/ddi/v1/dns/auth_zone", map[string]string{"_filter": `fqdn~"` + zesc + `"`, "_fields": "id,fqdn", "_limit": strconv.Itoa(limit)})
-	if err != nil {
-		return cantCheck
-	}
+	// The name search matches text anywhere in the name ("251.10.in-addr.arpa"
+	// also finds "1251.10.in-addr.arpa"), so a real zone can sit beyond the
+	// first page. Every page is read; if the cap is reached with the last page
+	// still full, the zones were not all seen and the block is refused.
+	const zonePage, zonePageCap = 100, 50
 	inside := 0
-	for _, z := range zones {
-		m, _ := z.(map[string]any)
-		f := strings.ToLower(strings.TrimSuffix(anyStr(m["fqdn"]), "."))
-		if f == suffix || strings.HasSuffix(f, "."+suffix) {
-			inside++
+	for page := 0; ; page++ {
+		if page >= zonePageCap {
+			return "Bloxsmith could not check every DNS zone, so this address block was not deleted. Try again, or check its reverse zones in Infoblox."
+		}
+		zones, err := cli.Rest.GetStrict("/api/ddi/v1/dns/auth_zone", map[string]string{
+			"_filter": `fqdn~"` + zesc + `"`, "_fields": "id,fqdn", "_order_by": "id",
+			"_limit": strconv.Itoa(zonePage), "_offset": strconv.Itoa(page * zonePage),
+		})
+		if err != nil {
+			return cantCheck
+		}
+		for _, z := range zones {
+			m, _ := z.(map[string]any)
+			f := strings.ToLower(strings.TrimSuffix(anyStr(m["fqdn"]), "."))
+			if f == suffix || strings.HasSuffix(f, "."+suffix) {
+				inside++
+			}
+		}
+		if len(zones) < zonePage {
+			break
 		}
 	}
 	count(inside, "reverse DNS zone(s)")

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -157,5 +158,46 @@ func TestMadeBlock_GoneAndUnreadable(t *testing.T) {
 	f.objs[blockID] = map[string]any{"id": blockID, "address": "fd00::", "cidr": 48}
 	if why := anyStr(previewBlock(t, d)["blocked"]); !strings.Contains(why, "could not check") {
 		t.Fatalf("blocked = %q, want could not check", why)
+	}
+}
+
+// The zone name search matches text anywhere in a name, so look-alike zones can
+// fill a page. A real zone beyond the first page must still refuse the block.
+func lookAlikes(n int) []any {
+	out := []any{}
+	for i := 0; i < n; i++ {
+		out = append(out, map[string]any{"id": "dns/auth_zone/la" + strconv.Itoa(i), "fqdn": "1251.10.in-addr.arpa."})
+	}
+	return out
+}
+
+func TestMadeBlock_ARealZoneBeyondTheFirstPageStillRefuses(t *testing.T) {
+	d, f := blockWorld(t, true)
+	zones := lookAlikes(250)
+	zones = append(zones, map[string]any{"id": "dns/auth_zone/real", "fqdn": "4.251.10.in-addr.arpa."})
+	f.kids = map[string][]any{"dns/auth_zone": zones}
+	pre := previewBlock(t, d)
+	if why := anyStr(pre["blocked"]); !strings.Contains(why, "1 reverse DNS zone(s)") {
+		t.Fatalf("blocked = %q, want the real zone past the look-alikes found", why)
+	}
+	if code, _ := madePost(t, d, map[string]any{"kind": "address_block", "id": blockID, "dry": false, "confirm": pre["confirm"]}); code != 409 || len(f.wrote()) != 0 {
+		t.Fatalf("code %d, writes %v, want refused with nothing deleted", code, f.wrote())
+	}
+}
+
+func TestMadeBlock_OnlyLookAlikesPastTheLimitAllowsTheBlockAfterAFullRead(t *testing.T) {
+	d, f := blockWorld(t, true)
+	f.kids = map[string][]any{"dns/auth_zone": lookAlikes(250)}
+	if why := anyStr(previewBlock(t, d)["blocked"]); why != "" {
+		t.Fatalf("blocked = %q, want look-alikes alone to allow it once every page was read", why)
+	}
+}
+
+func TestMadeBlock_NotReadingEveryZonePageRefuses(t *testing.T) {
+	d, f := blockWorld(t, true)
+	// More look-alikes than the page cap can read: the zones were not all seen.
+	f.kids = map[string][]any{"dns/auth_zone": lookAlikes(100*50 + 1)}
+	if why := anyStr(previewBlock(t, d)["blocked"]); !strings.Contains(why, "could not check every DNS zone") {
+		t.Fatalf("blocked = %q, want a refusal because not every zone was read", why)
 	}
 }
