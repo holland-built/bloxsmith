@@ -73,11 +73,11 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 |---|---|---|---|---|
 | Overview | DNS Query Rate — 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | Overview | License Inventory | the licence list | No | it is a list, not a chart |
-| Daily | Open Issues | the subnet, host and zone lists | No | the issues are worked out in the app |
-| Daily | Security Today | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Daily | Top Capacity Risks | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
-| Daily | Hosts Needing Attention | the host list | No | it is a list, not a chart |
-| Daily | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
+| Daily report | Open Issues | the subnet, host and zone lists | No | the issues are worked out in the app |
+| Daily report | Security Today | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
+| Daily report | Top Capacity Risks | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
+| Daily report | Hosts Needing Attention | the host list | No | it is a list, not a chart |
+| Daily report | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
 | Network | Utilization Distribution | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
 | Network | IPAM Spaces — Top Used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
 | Network | Overlapping ranges | the address block list and the subnets not inside a block | No | it groups ranges that touch across IP spaces, worked out in the app |
@@ -115,46 +115,46 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Infra | Host Apps | the on-prem host list | No | it is a list, not a chart |
 | Infra | Jobs | the job list | No | it is a list, not a chart |
 | Infra | DFP Services | the DNS forwarding proxy list | No | it is a list, not a chart |
-| Assets | Coverage gaps | Infoblox's asset records | No | the gaps are worked out in the app from which sources reported each device |
-| Assets | Discovery connections | the discovery connection list | No | it is a list, not a chart |
-| Assets | Asset Inventory | Infoblox's asset records | No | it is the search and filter controls, with a total and a count for each type |
-| Assets | Assets | Infoblox's asset records | No | it is a searchable, paged table, not a chart |
-| Assets | Asset detail | Infoblox's asset records | No | it shows one asset's details, not a chart |
+| Devices | Coverage gaps | Infoblox's asset records | No | the gaps are worked out in the app from which sources reported each device |
+| Devices | Discovery connections | the discovery connection list | No | it is a list, not a chart |
+| Devices | Asset Inventory | Infoblox's asset records | No | it is the search and filter controls, with a total and a count for each type |
+| Devices | Assets | Infoblox's asset records | No | it is a searchable, paged table, not a chart |
+| Devices | Asset detail | Infoblox's asset records | No | it shows one asset's details, not a chart |
 | Incidents | Categories | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Severity Counts | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Triage | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Suggested actions | Infoblox IQ actions | No | it is a list of actions to work through, not a chart |
 | Incidents | Action volume | Infoblox IQ actions | No | the actions are counted by day in the app, not read from activity records |
-| Audit | Activity Summary | this app's own audit log | No | it is this app's own record, not Infoblox's |
-| Audit | Audit Log | this app's own audit log | No | it is a list, not a chart |
-| Audit | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
+| Activity log | Activity Summary | this app's own audit log | No | it is this app's own record, not Infoblox's |
+| Activity log | Audit Log | this app's own audit log | No | it is a list, not a chart |
+| Activity log | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
 | Changes | Worth a look | the Infoblox audit log | No | how notable each change is, is worked out in the app |
 | Changes | Changed objects | the Infoblox audit log | No | it is a list, not a chart |
-| Automate | Make a new network: Request | the Infoblox API | No | it is a form, not a chart |
-| Automate | Make a new network: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Make a new network: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | Set up a branch office: Request | the Infoblox API | No | it is a form, not a chart |
-| Automate | Set up a branch office: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Set up a branch office: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | Set up a branch office: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | Set up a branch office: Tear down this site | the Infoblox API | No | it is a form, not a chart |
-| Automate | Set up a branch office: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Set up a branch office: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | Get a demo ready: Request | the Infoblox API | No | it is a form, not a chart |
-| Automate | Get a demo ready: Progress | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Get a demo ready: Log | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Get a demo ready: Summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | Get a demo ready: Tear down demo | the Infoblox API | No | it is a form, not a chart |
-| Automate | Get a demo ready: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Get a demo ready: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Automate | Get a demo ready: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Automate | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
-| Made with Bloxsmith | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
-| Made with Bloxsmith | Delete something else | the Infoblox API | No | it is a form, not a chart |
+| Quick jobs | Make a new network: Request | the Infoblox API | No | it is a form, not a chart |
+| Quick jobs | Make a new network: Live log | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Make a new network: Result | the Infoblox API | No | it reports what a change did, not a chart |
+| Quick jobs | Set up a branch office: Request | the Infoblox API | No | it is a form, not a chart |
+| Quick jobs | Set up a branch office: Live log | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Set up a branch office: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
+| Quick jobs | Set up a branch office: Result | the Infoblox API | No | it reports what a change did, not a chart |
+| Quick jobs | Set up a branch office: Tear down this site | the Infoblox API | No | it is a form, not a chart |
+| Quick jobs | Set up a branch office: Teardown log | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Set up a branch office: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
+| Quick jobs | Get a demo ready: Request | the Infoblox API | No | it is a form, not a chart |
+| Quick jobs | Get a demo ready: Progress | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Get a demo ready: Log | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Get a demo ready: Summary | the Infoblox API | No | it reports what a change did, not a chart |
+| Quick jobs | Get a demo ready: Tear down demo | the Infoblox API | No | it is a form, not a chart |
+| Quick jobs | Get a demo ready: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Get a demo ready: Teardown log | the Infoblox API | No | it is a live log, not a chart |
+| Quick jobs | Get a demo ready: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
+| Quick jobs | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
+| Undo and history | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
+| Undo and history | Delete something else | the Infoblox API | No | it is a form, not a chart |
 | Best practices | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
-| Value | Security results — 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
-| Value | Platform performance — 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
-| Value | Bloxsmith activity — 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
+| Results | Security results — 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
+| Results | Platform performance — 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
+| Results | Bloxsmith activity — 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
 | Visibility | High-risk DNS records | Infoblox's DNS record classifications and DNS zones | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | Non-compliant assets | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | Zombie cloud assets | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |

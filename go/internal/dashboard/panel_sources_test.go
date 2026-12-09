@@ -127,7 +127,7 @@ func TestPanelSources_MatchTheUIFile(t *testing.T) {
 // two marker comments, identical to PanelSourcesTable. UPDATE_PANEL_SOURCES=1
 // rewrites the part between the markers and nothing else.
 func TestPanelSources_MatchTheDocs(t *testing.T) {
-	const path = "../../../docs/TABS.md"
+	const path = "../../../docs/REFERENCE.md"
 	const start, end = "<!-- panel-sources:start -->\n", "<!-- panel-sources:end -->"
 	doc, err := os.ReadFile(path)
 	if err != nil {
