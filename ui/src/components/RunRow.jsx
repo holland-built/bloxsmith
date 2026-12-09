@@ -66,7 +66,7 @@ const DEMO_WORDS = {
 // cannot be spotted ahead of time; the server just never joins the Portal.
 const joinFailed = (d) => d?.status === 'failed' && /join|portal/i.test(d.error || '')
 
-function DemoServerLine({ o, info }) {
+export function DemoServerLine({ o, info }) {
   if (!info) return <li>{o.label}{objectWord(o) ? `: ${objectWord(o)}` : ''}{o.error ? ` (${o.error})` : ''}</li>
   return (
     <li data-demo-server={o.id}>
@@ -222,6 +222,49 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
             ))}
         </ul>
       )}
+      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
+      {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
+    </li>
+  )
+}
+
+// Whether an Automate job has anything to say or do on Made with Bloxsmith:
+// something left to remove, an error or note, or a state other than done.
+export function jobHasLine(run) {
+  const left = run.objects.some((o) => o.state === 'created' || o.state === 'failed')
+  return left || !!run.error || !!run.note || !['built', 'removed'].includes(run.status)
+}
+
+// The job-level line of the Made with Bloxsmith list: the job's title and
+// state, and its whole-job Remove (first a list of what is still there, then a
+// second click). It sits in the day group, before the job's first item. Items
+// are lines of their own (MadeList.jsx), so none are repeated here.
+export function JobLine({ run, onChanged, ro, tenant, demo = {}, page }) {
+  const { plan, setPlan, busy, error, call } = useRemoval({ run: run.id }, onChanged)
+  const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
+  const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
+  const off = canRemove ? removeOff(run, tenant, false, demoLeft) : ''
+  const offId = useId()
+  return (
+    <li data-run={run.id} data-job-line="" className="flex flex-col gap-1 px-3 py-2 bg-field border-t border-border">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <div className="flex-1 min-w-[12rem]">
+          <p className="text-copy font-medium text-txt break-words">{run.title}</p>
+          <p className="text-note text-muted">
+            Whole job: {statusWord(run)}{run.created ? `, ${when(run.created)}` : ''}{page ? `, ${page}` : ''}
+          </p>
+        </div>
+        {canRemove && !plan && (
+          <button type="button" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
+            className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover disabled:opacity-50 disabled:cursor-not-allowed">
+            {busy ? 'Checking…' : 'Remove'}
+          </button>
+        )}
+      </div>
+      {off && <p id={offId} className="text-note text-muted">{off}</p>}
+      {run.error && <p className="text-note" style={{ color: COLORS.warn }}>{run.error}</p>}
+      {run.note && <p className="text-note text-muted">{run.note}</p>}
       {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
       {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
     </li>

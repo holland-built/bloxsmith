@@ -23,6 +23,14 @@ const RUNS = {
   ],
 };
 
+// Groups open one at a time; the tests that look at every row open them all.
+async function openAll(page: import('@playwright/test').Page) {
+  const closed = page.locator('[data-made-group]:not([open]) > summary');
+  while ((await closed.count()) > 0) await closed.first().click();
+}
+const show = (page: import('@playwright/test').Page, name: string) =>
+  page.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click();
+
 async function stub(page: import('@playwright/test').Page, checks: Record<string, any>) {
   const live: Record<string, any>[] = [];
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'T', writable: true })));
@@ -43,17 +51,25 @@ test('lists every change newest first, and a made item deletes after one check',
   await page.goto('/#made');
   await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
 
-  const runs = page.locator('[data-made-run]');
-  await expect(runs).toHaveCount(4);
-  await expect(runs.nth(0)).toContainText('Deleted web.example.com');
-  await expect(runs.nth(0)).toContainText('Not made by Bloxsmith');
+  // One line per thing. Still there is shown first; the delete record for
+  // web.example.com matches nothing listed, so it is a Deleted line of its own.
+  await expect(page.locator('[data-made-counts]')).toHaveText('4 still there · 1 deleted · 5 made in all');
+  await show(page, 'All');
+  await openAll(page);
+  const rows = page.locator('[data-made-item]');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText('web.example.com');
+  await expect(rows.nth(0)).toContainText('Deleted');
+  await expect(rows.nth(0)).toContainText('Not made by Bloxsmith');
   // Made on another account: listed, but no Delete, since its id means nothing here.
-  await expect(runs.nth(2)).toContainText('another account');
-  await expect(runs.nth(2).getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  const other = rows.filter({ hasText: '10.99.0.2 for 02:00:5e:10:00:01' });
+  await expect(other).toContainText('another account');
+  await expect(other.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   // An older run (no account recorded) could be from any account: no Delete.
-  await expect(runs.nth(3)).toContainText('Account not recorded. Remove it in the Infoblox Portal.');
-  await expect(runs.nth(3).getByRole('button', { name: 'Remove' })).toBeDisabled();
-  await expect(runs.nth(3).getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  const old = page.locator('[data-run="r-0"]');
+  await expect(old).toContainText('Account not recorded. Remove it in the Infoblox Portal.');
+  await expect(old.getByRole('button', { name: 'Remove' })).toBeDisabled();
+  await expect(rows.filter({ hasText: '10.7.0.4' }).getByRole('button', { name: 'Delete' })).toHaveCount(0);
 
   const rule = page.locator('[data-delete-check="7/bloxsmith-test/action_log"]');
   await rule.getByRole('button', { name: 'Delete' }).click();
@@ -127,10 +143,12 @@ test('no Delete on anything while the account in use is unknown', async ({ page 
   await stub(page, {});
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, tenant: '' })));
   await page.goto('/#made');
-  const runs = page.locator('[data-made-run]');
-  await expect(runs).toHaveCount(4);
-  await expect(runs.nth(1)).toContainText('cannot tell which account this is');
-  await expect(runs.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await show(page, 'All');
+  await openAll(page);
+  const rows = page.locator('[data-made-item]');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.filter({ hasText: 'bloxsmith-test' }).first()).toContainText('cannot tell which account this is');
+  await expect(rows.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 });
 
 // Owner's pick D 1: each page shows the newest three items that still exist,
@@ -180,7 +198,10 @@ for (const { hash, source } of PAGES) {
 
     await page.getByRole('link', { name: 'See everything made' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
-    await expect(page.locator('[data-made-run]')).toHaveCount(6);
+    // Every record is still a line: the 6 jobs hold 10 things in all.
+    await show(page, 'All');
+    await openAll(page);
+    await expect(page.locator('[data-made-item]')).toHaveCount(10);
   });
 
   test(`${hash} with nothing still there shows one line and the link`, async ({ page }) => {
@@ -219,12 +240,13 @@ test('Made with Bloxsmith removes a whole Automate job and an older demo server,
   const older = page.locator('[data-older-demos]');
   await older.getByRole('button', { name: 'Remove' }).click();
   await expect(older.locator('[data-remove-plan]')).toContainText('VM 211 (nios-demo) with its disk and seed');
+  await openAll(page);
   const job = page.locator('[data-run="r-4"]');
   await job.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(job.locator('[data-remove-plan]')).toContainText('one');
   expect(posts).toEqual([{ demo_change: 'c-20261101-100000', dry: true }, { run: 'r-4', dry: true }]);
-  // Each item of the job still has its own Delete.
-  await expect(job.getByRole('button', { name: 'Delete four' })).toBeVisible();
+  // Each item of the job still has its own Delete, on its own line.
+  await expect(page.locator('[data-made-item]').getByRole('button', { name: 'Delete four' })).toBeVisible();
 });
 
 test('a ready demo server counts as one of the newest three, with its removal preview', async ({ page }) => {

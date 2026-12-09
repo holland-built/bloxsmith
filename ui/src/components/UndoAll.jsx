@@ -5,12 +5,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import { authFetch } from '../lib/authFetch.js'
-import { checkDelete, confirmDelete, KIND_WORDS } from '../lib/madeDelete.js'
-import { checkAll, collectItems, needsRetry, runBatch, tally } from '../lib/undoAll.js'
+import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
+import { checkAll, collectItems, needsRetry, runBatch, shownName, tally } from '../lib/undoAll.js'
 
-const word = (k) => KIND_WORDS[k] || k
-const cap = (s) => s[0].toUpperCase() + s.slice(1)
-const name = (r) => `${cap(word(r.kind))} ${r.label}`
+const name = shownName
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 const DEMO_LEFT = 'Demo servers are left: delete each from its own Delete.'
 
@@ -31,11 +29,13 @@ const RESULT = {
   skipped: ['Not deleted', COLORS.warn], interrupted: ['Stopped', COLORS.crit],
 }
 
-export default function UndoAll({ runs, tenant, ro, refetch }) {
+export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
   const { items, demos } = collectItems(runs, tenant)
   const [phase, setPhase] = useState('idle') // idle, checking, summary, running, done
   const [rows, setRows] = useState([])
   const [note, setNote] = useState('')
+  // Whether the list has been reloaded since the run finished.
+  const [refresh, setRefresh] = useState('no') // no, busy, yes
   const tenantNow = useRef(tenant)
   const checkedTenant = useRef('')
   const going = useRef(false)
@@ -47,7 +47,13 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
   useEffect(() => { if (phase === 'summary') cancelRef.current?.focus() }, [phase])
 
   if (phase === 'idle' && items.length === 0) {
-    return demos > 0 ? <p className="text-note text-muted">{DEMO_LEFT}</p> : null
+    if (!lead && demos === 0) return null
+    return (
+      <div className="flex flex-col gap-1 pb-3" data-undo-all="">
+        {lead}
+        {demos > 0 && <p className="text-note text-muted">{DEMO_LEFT}</p>}
+      </div>
+    )
   }
 
   async function start(e) {
@@ -56,6 +62,7 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
     going.current = true
     setPhase('checking')
     setNote('')
+    setRefresh('no')
     checkedTenant.current = tenant
     try {
       const done = await checkAll(items, checkDelete)
@@ -107,9 +114,15 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
       setNote('Undo all stopped because of an error. Check the list below before trying again.')
       setPhase('done')
     } finally {
+      // The list is not reloaded here: the result panel offers Refresh, and
+      // Close reloads it too, so a deleted item shows as Deleted.
       going.current = false
-      refetch?.()
     }
+  }
+
+  async function refreshList() {
+    setRefresh('busy')
+    try { await refetch?.() } finally { setRefresh('yes') }
   }
 
   const t = tally(rows)
@@ -121,45 +134,74 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
   const stoppedAt = rows.find((r) => r.result === 'interrupted')
   const notTried = rows.filter((r) => r.result === 'skipped').length
   const btn = 'text-note px-3 py-1 rounded-control border border-border text-txt hover:border-border-hover'
+  const active = phase !== 'idle' && phase !== 'checking'
+
+  // What one row says and in which colour: a result once there is one, else
+  // what would happen. Stays is in the warning colour.
+  const say = (r) => {
+    const [text, color] = r.result ? RESULT[r.result] : (r.fate === 'stays' ? [`Stays: ${r.why}`, COLORS.warn] : FATE[r.fate] || ['', undefined])
+    return [`${text}${r.result && r.note ? `: ${r.note}` : ''}`, color]
+  }
+  const table = (list) => (
+    <table className="w-full text-note border-collapse">
+      <thead className="sr-only"><tr><th>Item</th><th>What happens</th></tr></thead>
+      <tbody>
+        {list.map((r) => {
+          const [text, color] = say(r)
+          return (
+            <tr key={r.kind + r.id} className="border-t border-border align-top max-md:block" style={color ? { color } : undefined}>
+              <td className="py-1.5 pr-3 break-words max-md:block max-md:pb-0" style={{ color: r.fate === 'stays' && !r.result ? COLORS.warn : undefined }}>{name(r)}</td>
+              <td className="py-1.5 max-md:block max-md:pt-0">{text}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+  // Rows that need no attention are folded into one line that opens.
+  const fold = (list, label) => list.length > 0 && (
+    <details className="text-note" data-undo-fold="">
+      <summary className="cursor-pointer text-muted py-1">{label}</summary>
+      {table(list)}
+    </details>
+  )
+  const goneRows = rows.filter((r) => r.fate === 'gone' && !r.result)
+  const doneRows = rows.filter((r) => r.result === 'deleted' || r.result === 'gone')
+  const shownRows = phase === 'summary'
+    ? rows.filter((r) => r.fate !== 'gone')
+    : rows.filter((r) => !(r.fate === 'gone' && !r.result) && !(phase === 'done' && (r.result === 'deleted' || r.result === 'gone')))
 
   return (
     <div className="flex flex-col gap-2 pb-3" data-undo-all="">
-      {phase === 'idle' || phase === 'checking' ? (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
-          {demos > 0 && <span className="text-note text-muted">{DEMO_LEFT}</span>}
-          <button type="button" onClick={start} disabled={phase === 'checking'} className={btn}>
-            {phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`}
-          </button>
-        </div>
-      ) : (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {lead}
+        {!active && (
+          <div className="flex flex-wrap items-center justify-end gap-3 ml-auto">
+            {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
+            {demos > 0 && <span className="text-note text-muted">{DEMO_LEFT}</span>}
+            <button type="button" onClick={start} disabled={phase === 'checking'} className={btn}>
+              {phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`}
+            </button>
+          </div>
+        )}
+      </div>
+      {active && (
         <div role="group" aria-label="Undo all" className="rounded-control border px-3 py-2 flex flex-col gap-2"
           style={{ borderColor: COLORS.warn }}>
           <p className="text-copy font-medium text-txt">
             {phase === 'summary' ? `Undo all: checked ${plural(rows.length, 'item', 'items')}, newest first` : `Undo all: ${phase === 'running' ? 'deleting, newest first' : 'finished'}`}
           </p>
-          <table className="w-full text-note border-collapse">
-            <thead className="sr-only"><tr><th>Item</th><th>What happens</th></tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const [text, color] = r.result ? RESULT[r.result] : (r.fate === 'stays' ? [`Stays: ${r.why}`, COLORS.warn] : FATE[r.fate] || ['', undefined])
-                return (
-                  <tr key={r.kind + r.id} className="border-t border-border align-top max-md:block">
-                    <td className="py-1.5 pr-3 break-words max-md:block max-md:pb-0">{name(r)}</td>
-                    <td className="py-1.5 max-md:block max-md:pt-0" style={{ color }}>
-                      {text}{r.result && r.note ? `: ${r.note}` : ''}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          {phase === 'summary' && (
+            <p className="text-note text-txt">
+              {t.will} will be deleted. {t.stays} stays. {t.gone} {t.gone === 1 ? 'is' : 'are'} already gone.{' '}
+              {gridNames.length > 0 ? 'Deleting cannot be undone in the Grid.' : 'Deleting cannot be undone.'}
+            </p>
+          )}
+          {shownRows.length > 0 && table(shownRows)}
+          {fold(goneRows, `${t.gone} already gone`)}
+          {phase === 'done' && fold(doneRows, `${plural(doneRows.length, 'item', 'items')} deleted or already gone`)}
           {phase === 'summary' && (
             <>
-              <p className="text-note text-txt">
-                {t.will} will be deleted. {t.stays} stays. {t.gone} {t.gone === 1 ? 'is' : 'are'} already gone.{' '}
-                {gridNames.length > 0 ? 'Deleting cannot be undone in the Grid.' : 'Deleting cannot be undone.'}
-              </p>
               {gridNames.length > 0 && <p className="text-note text-muted">In the Grid: {gridNames.join('; ')}.</p>}
               {demos > 0 && <p className="text-note text-muted">{DEMO_LEFT}</p>}
               {ro && <p className="text-note" style={{ color: COLORS.warn }}>This account is read-only, so the final Delete is off.</p>}
@@ -179,12 +221,19 @@ export default function UndoAll({ runs, tenant, ro, refetch }) {
           {phase === 'done' && (
             <>
               <p role="status" className="text-copy font-medium text-txt">
-                {`Done: ${ok} of ${results.length} deleted${bad ? `, ${bad} ${results.some((r) => r.result === 'skipped' || r.result === 'changed') ? 'not deleted' : 'failed'}` : ''}`}
+                {`Done: ${ok} deleted${bad ? `, ${bad} ${results.some((r) => r.result === 'skipped' || r.result === 'changed') ? 'not deleted' : 'failed'}` : ''}`}
+              </p>
+              <p className="text-note text-muted" data-undo-refresh="">
+                {refresh === 'yes' ? 'The list is refreshed.' : 'The list has not been refreshed yet, so it may still show the old state.'}
               </p>
               {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
               {stoppedAt && <p className="text-note" style={{ color: COLORS.warn }}>
                 Stopped at {name(stoppedAt)}. {plural(notTried, 'item was', 'items were')} not attempted.</p>}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={refresh === 'busy'} onClick={refreshList}
+                  className="text-note font-medium px-3 py-1 rounded-control" style={{ background: COLORS.accent, color: COLORS.onAccent }}>
+                  {refresh === 'busy' ? 'Refreshing…' : 'Refresh the list'}
+                </button>
                 {retryRows.length > 0 && (
                   <button type="button" onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))} className={btn}>
                     {retryRows.length === 1 ? 'Try the failed one again' : 'Try the failed ones again'}

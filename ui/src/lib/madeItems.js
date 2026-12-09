@@ -1,0 +1,115 @@
+// The Made with Bloxsmith list as one line per thing, from the runs record
+// (/api/desk/runs). A delete record is folded into the item it deleted (same
+// kind and id), so each thing appears once, with its status. A delete record
+// that matches no listed item stays as a Deleted line of its own. Every
+// function is plain data in, data out, so madeItems.test.js runs it without a
+// browser.
+import { KIND_WORDS } from './kindWords.js'
+import { formatDay } from './dates.js'
+
+export const SORTS = [
+  ['new', 'Newest first'],
+  ['old', 'Oldest first'],
+  ['name', 'Name'],
+  ['kind', 'Kind'],
+]
+
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
+export const kindWord = (k) => cap(k === 'demo_server' ? 'demo server' : KIND_WORDS[k] || k)
+const GONE = new Set(['removed', 'gone'])
+const keyOf = (o) => `${o.kind}\u0000${o.id}`
+const stamp = (iso) => Date.parse(iso) || 0
+
+// What a not-yet-deleted state says beside the name.
+const STATE_NOTE = { failed: 'could not be deleted' }
+
+/**
+ * Every thing in the runs record, newest first as the server sends them.
+ * demo is the runs answer's demo-server table, by id, so a demo server that
+ * has since been removed counts as deleted.
+ */
+export function buildItems(runs, demo = {}) {
+  const listed = []
+  const deletes = []
+  let idx = 0
+  for (const run of runs || []) {
+    if (run.source === 'delete') { deletes.push(run); continue }
+    const objects = run.objects || []
+    if (objects.length === 0) {
+      listed.push({ key: `job:${run.id}`, run, o: null, jobOnly: true, name: run.title || 'Change', kind: 'job', kindWord: 'Change',
+        status: 'gone', statusWord: 'Nothing left', created: run.created, t: stamp(run.created), source: run.source || '', idx: idx++ })
+      continue
+    }
+    objects.forEach((o, i) => {
+      const info = o.kind === 'demo_server' ? demo[o.id] : null
+      const gone = GONE.has(o.state) || (o.kind === 'demo_server' && info?.status === 'removed')
+      listed.push({
+        key: `${run.id}:${keyOf(o)}`, match: keyOf(o), run, o, first: i === 0,
+        name: o.kind === 'demo_server' && info?.ip ? `Demo server ${info.ip}` : (o.label || o.id),
+        kind: o.kind, kindWord: kindWord(o.kind),
+        status: gone ? 'gone' : 'there', note: STATE_NOTE[o.state] || '',
+        created: run.created, t: stamp(run.created), source: run.source || '', idx: idx++,
+      })
+    })
+  }
+  const byMatch = new Map()
+  for (const it of listed) if (it.match && !byMatch.has(it.match)) byMatch.set(it.match, [])
+  for (const it of listed) if (it.match) byMatch.get(it.match).push(it)
+  const extra = []
+  for (const run of deletes) {
+    for (const o of run.objects || []) {
+      const hits = GONE.has(o.state) ? byMatch.get(keyOf(o)) : null
+      if (hits) {
+        for (const it of hits) { it.status = 'gone'; it.deletedOn ??= run.created }
+        continue
+      }
+      extra.push({
+        key: `${run.id}:${keyOf(o)}`, run, o, deleteRecord: true,
+        name: o.label || o.id, kind: o.kind, kindWord: kindWord(o.kind),
+        status: GONE.has(o.state) ? 'gone' : 'there', note: STATE_NOTE[o.state] || '',
+        created: run.created, t: stamp(run.created), source: 'delete', idx: idx++,
+      })
+    }
+  }
+  return [...listed, ...extra].sort((a, b) => b.t - a.t || a.idx - b.idx)
+}
+
+// Things that count: a change with nothing in it is shown, not counted.
+export function counts(items) {
+  const real = items.filter((i) => !i.jobOnly)
+  const there = real.filter((i) => i.status === 'there').length
+  return { there, deleted: real.length - there, all: real.length }
+}
+
+export const kindsPresent = (items) => [...new Set(items.filter((i) => !i.jobOnly).map((i) => i.kindWord))].sort((a, b) => a.localeCompare(b))
+
+const newest = (a, b) => b.t - a.t || a.idx - b.idx
+
+/**
+ * The shown list: filtered, sorted and cut into groups. By day when sorting by
+ * date, by kind when sorting by kind, one group when sorting by name.
+ * status is 'there', 'gone' or 'all'; kind is a kind word or ''.
+ */
+export function arrange(items, { q = '', status = 'there', kind = '', sort = 'new' } = {}) {
+  const needle = q.trim().toLowerCase()
+  const keep = items.filter((i) =>
+    (status === 'all' || (!i.jobOnly && i.status === status)) &&
+    (!kind || i.kindWord === kind) &&
+    (!needle || i.name.toLowerCase().includes(needle)))
+  const cmp = {
+    new: newest,
+    old: (a, b) => a.t - b.t || b.idx - a.idx,
+    name: (a, b) => a.name.localeCompare(b.name) || newest(a, b),
+    kind: (a, b) => a.kindWord.localeCompare(b.kindWord) || newest(a, b),
+  }[sort] || newest
+  const sorted = [...keep].sort(cmp)
+  const groups = []
+  const at = new Map()
+  for (const it of sorted) {
+    const label = sort === 'kind' ? it.kindWord : sort === 'name' ? 'A to Z' : (it.t ? formatDay(it.created) : 'No date')
+    if (!at.has(label)) { const g = { label, items: [] }; at.set(label, g); groups.push(g) }
+    at.get(label).items.push(it)
+  }
+  for (const g of groups) g.there = g.items.filter((i) => !i.jobOnly && i.status === 'there').length
+  return { groups, shown: sorted.filter((i) => !i.jobOnly).length }
+}
