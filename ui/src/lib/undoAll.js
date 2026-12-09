@@ -45,9 +45,13 @@ export const GRID_KINDS = new Set(['dns_record', 'address', 'fixed_address', 'su
 const HOLDERS = new Set(['address_block', 'ip_space', 'dns_view'])
 
 // What one check answer means for Undo all: will, stays (with why) or gone.
-export function classify(c) {
+// allowNotMade is for the person deleting an item themselves, having been told
+// it was not made by Bloxsmith or has changed: it is then deletable. Undo all
+// never sets it.
+export function classify(c, allowNotMade = false) {
   if (c.gone) return { fate: 'gone', why: '' }
   if (c.blocked) return { fate: 'stays', why: c.blocked }
+  if (allowNotMade) return { fate: 'will', why: '' }
   if (c.changed) return { fate: 'stays', why: 'It has changed since Bloxsmith made it.' }
   if (!c.made) return { fate: 'stays', why: 'Bloxsmith did not make it.' }
   return { fate: 'will', why: '' }
@@ -157,7 +161,7 @@ export const tally =(rows) => ({
 // If the code the new check gives is not the one the user confirmed, that item
 // is NOT deleted and says so; the user must confirm again.
 // Resolves the finished rows; calls onRow(index, row) after each step.
-export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow }) {
+export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow, allowNotMade = false }) {
   const out = rows.map((r) => ({ ...r }))
   const set = (i, patch) => { out[i] = { ...out[i], ...patch }; onRow?.(i, out[i]) }
   let stop = ''
@@ -180,7 +184,7 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow 
         set(i, { result: 'failed', note: `${checkFailText(c)}. Nothing changed.` })
         continue
       }
-      const { fate, why } = classify(c.data)
+      const { fate, why } = classify(c.data, allowNotMade)
       if (fate === 'gone') {
         // Gone before its turn: say so on the record too, so the list matches.
         const held = await guard()

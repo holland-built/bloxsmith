@@ -392,24 +392,28 @@ func findMade(l *runs.Ledger, kind, id, tenant string) (runs.Run, runs.Object, b
 
 // madeDelete is POST /api/made/delete {kind, id, dry, confirm}.
 func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]any) {
+	kind, id := anyStr(b["kind"]), strings.TrimSpace(anyStr(b["id"]))
+	// Only a real delete (not a check) that is refused is logged and audited.
+	dryFlag, isBool := b["dry"].(bool)
+	real := isBool && !dryFlag
+	refuse := func(code int, why string, out map[string]any) { d.madeRefuse(w, r, real, code, kind, id, why, out) }
 	if !d.roleGate(r, "operator") {
-		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator required"})
+		refuse(403, "You do not have permission to delete things here. Nothing was deleted.", nil)
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/made/delete")
-	kind, id := anyStr(b["kind"]), strings.TrimSpace(anyStr(b["id"]))
 	if _, ok := madeKinds[kind]; !ok || id == "" {
-		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick something to delete"})
+		refuse(400, "pick something to delete", nil)
 		return
 	}
 	id, valid := canonicalID(kind, id)
 	if !valid {
-		d.json(w, r, 400, map[string]any{"ok": false, "error": "that is not a valid ID for this kind of item"})
+		refuse(400, "that is not a valid ID for this kind of item", nil)
 		return
 	}
 	tenant, unknown := d.requestIdentity(r)
 	if unknown != "" {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": "cannot tell which tenant this is: " + unknown})
+		refuse(409, "Bloxsmith cannot tell which Infoblox account this belongs to, so nothing was deleted: "+unknown, nil)
 		return
 	}
 	var run runs.Run
@@ -426,18 +430,18 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	unrecorded := found && run.Tenant == "" && madeKinds[kind] != ""
 	if found && !unrecorded {
 		if why := d.accountRefusal(r, run.Tenant, removeInPortal); why != "" {
-			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
+			refuse(409, why, nil)
 			return
 		}
 	}
 	st, code, err := d.inspect(r, kind, id)
 	if err != nil {
-		d.json(w, r, code, map[string]any{"ok": false, "error": err.Error()})
+		refuse(code, err.Error(), nil)
 		return
 	}
 	// Not here may mean it is on another account, so it is not called gone.
 	if unrecorded && st.gone {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": d.accountRefusal(r, run.Tenant, removeInPortal)})
+		refuse(409, d.accountRefusal(r, run.Tenant, removeInPortal), nil)
 		return
 	}
 	// A rule's look is its policy's fingerprint, which other rules change, so
@@ -447,7 +451,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	out := map[string]any{"kind": kind, "id": id, "label": st.label, "made": made,
 		"changed": found && !made, "gone": st.gone, "blocked": st.blocked}
 	if st.blocked != "" && st.inside != nil {
-		out["inside"], out["more"], out["more_at_least"] = d.insideOut(tenant, st.inside), st.inside.more, st.inside.atLeast
+		out["inside"], out["more"], out["more_at_least"], out["unlisted"] = d.insideOut(tenant, st.inside), st.inside.more, st.inside.atLeast, st.inside.unlisted
 	}
 	if found {
 		out["made_on"], out["made_page"] = run.Created, run.Source
@@ -477,12 +481,10 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 		d.json(w, r, 200, out)
 		return
 	case st.blocked != "":
-		out["ok"], out["error"] = false, st.blocked
-		d.json(w, r, 409, out)
+		refuse(409, st.blocked, out)
 		return
 	case anyStr(b["confirm"]) != confirm:
-		out["ok"], out["error"] = false, "This changed since the preview, or there was no preview. Nothing was deleted. Preview again."
-		d.json(w, r, 409, out)
+		refuse(409, "It changed since the check, or it was not checked first. Nothing was deleted. Press Delete again to check it afresh.", out)
 		return
 	}
 
@@ -500,6 +502,9 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	}
 	d.auditAppend("made-delete", httpx.Actor(r), map[string]any{
 		"kind": kind, "id": id, "label": st.label, "made": made, "ok": ok, "error": res["error"]})
+	if !ok {
+		log.Printf("[made-delete] failed kind=%q id=%q status=%d: %v", kind, id, status, res["error"])
+	}
 	for k, v := range res {
 		out[k] = v
 	}
@@ -871,12 +876,19 @@ type insideSet struct {
 	// atLeast: a search came back full, so there are more inside than were read
 	// and `more` is a lower bound.
 	atLeast bool
+	// unlisted is how many rows of kinds Made cannot delete (forward zones) were
+	// seen: they are counted in the refusal text but not listed.
+	unlisted int
 }
 
 // add notes the rows one search found. A nil set (the delete path) ignores them.
 func (s *insideSet) add(path string, rows []any) {
 	kind := insideKinds[path]
-	if s == nil || kind == "" {
+	if s == nil {
+		return
+	}
+	if kind == "" {
+		s.unlisted += len(rows)
 		return
 	}
 	if len(rows) >= insideSearchLimit {
@@ -917,4 +929,19 @@ func (d *Deps) insideOut(tenant string, s *insideSet) []map[string]any {
 		out = append(out, map[string]any{"kind": it.kind, "id": it.id, "label": it.label, "made": made})
 	}
 	return out
+}
+
+// madeRefuse answers a delete that was refused and says why in plain words. A
+// real delete (not a check) that is refused also leaves one log line and one
+// audit row with ok:false and the reason, so a refusal is never silent.
+func (d *Deps) madeRefuse(w http.ResponseWriter, r *http.Request, real bool, code int, kind, id, why string, out map[string]any) {
+	if out == nil {
+		out = map[string]any{}
+	}
+	out["ok"], out["error"] = false, why
+	if real {
+		log.Printf("[made-delete] refused kind=%q id=%q status=%d: %s", kind, id, code, why)
+		d.auditAppend("made-delete", httpx.Actor(r), map[string]any{"kind": kind, "id": id, "ok": false, "error": why})
+	}
+	d.json(w, r, code, out)
 }

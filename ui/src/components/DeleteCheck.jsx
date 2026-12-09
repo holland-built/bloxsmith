@@ -5,6 +5,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import { insideRows } from '../lib/insideRows.js'
+import { CONTAINERS, completeInside, whyNotComplete } from '../lib/deleteInside.js'
+import { KIND_WORDS } from '../lib/kindWords.js'
+import DeleteInside from './DeleteInside.jsx'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
@@ -12,7 +15,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
 // and Cancel hands focus back to the button that opened the box.
-export function ConfirmStep({ warn, note, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, children }) {
+export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, children }) {
   const sayId = useId()
   const cancelRef = useRef(null)
   const backRef = useRef(null)
@@ -28,6 +31,7 @@ export function ConfirmStep({ warn, note, yesLabel, showYes = true, cancelLabel 
       <p id={sayId} className="text-note text-txt">{children}</p>
       {note && <p className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
       {extra}
+      {failure && <p role="alert" className="text-note" data-delete-failure="" style={{ color: COLORS.crit }}>{failure}</p>}
       <div className="flex gap-2">
         {showYes && (
           <button type="button" disabled={yesDisabled} onClick={onYes}
@@ -70,28 +74,40 @@ export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) 
 // `title` names the item in its confirmation (with its kind word) when the
 // caller knows it; a nested item says Deleting cannot be undone, as the
 // mockup shows, since it is deleted on its own.
-export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo }) {
+export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive }) {
   const [check, setCheck] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [fail, setFail] = useState(null) // why the confirmed delete did not happen
+  const [all, setAll] = useState(false) // the delete-what-is-inside box is open
   const wrapRef = useRef(null)
 
   async function ask() {
     setBusy(true)
     setError(null)
+    setFail(null)
     const r = await checkDelete(kind, id)
     setBusy(false)
     if (!r.ok) setError(r.data?.error || failureText(r.status, 'check this delete'))
     else setCheck(r.data)
   }
 
+  // Only a delete the server confirmed closes the box and lets the page reload.
+  // Any failure keeps the box open with the reason, until Cancel is pressed or
+  // it is tried again, and tells nobody else to reload: a parent that checks
+  // again after a failure would put the person back on the same screen with
+  // the reason gone.
   async function del() {
     setBusy(true)
     setError(null)
+    setFail(null)
     const r = await confirmDelete(kind, id, check.confirm)
     setBusy(false)
+    if (!r.ok || !r.data || r.data.ok === false) {
+      setFail({ text: writeFailureText(r.status, r.data, 'delete this item'), status: r.status })
+      return
+    }
     setCheck(null)
-    if (!r.ok || !r.data || r.data.ok === false) setError(writeFailureText(r.status, r.data, 'delete this item'))
     onDone?.(r)
   }
 
@@ -100,6 +116,16 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   async function insideDeleted(r) {
     await ask()
     onDone?.(r)
+    wrapRef.current?.focus()
+  }
+
+  // The one button: only for a container whose contents the check names in full.
+  const oneGo = CONTAINERS.has(kind) && completeInside(check)
+  const noGo = CONTAINERS.has(kind) ? whyNotComplete(check) : ''
+  function openAll(on) { setAll(on); onActive?.(on) }
+  async function closeAll(changed) {
+    openAll(false)
+    if (changed) { await ask(); onDone?.() }
     wrapRef.current?.focus()
   }
 
@@ -114,10 +140,20 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
           {busy ? 'Checking…' : 'Delete'}
         </button>
       )}
-      {check && (
-        <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && !check.blocked} cancelLabel={listed ? 'Close' : 'Cancel'}
-          extra={listed && <InsideList inside={check.inside} more={check.more} moreAtLeast={check.more_at_least} ro={ro} onDeleted={insideDeleted} label={`What is inside ${what || check.label}`} />}
-          yesLabel={busy ? 'Deleting…' : 'Delete it'} yesDisabled={busy || ro} onYes={del} onCancel={() => setCheck(null)}>
+      {check && all && (
+        <DeleteInside container={{ kind, id }} what={title || what || check.label} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
+      )}
+      {check && !all && (
+        <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} cancelLabel={listed ? 'Close' : 'Cancel'}
+          extra={listed && (
+            <>
+              <InsideList inside={check.inside} more={check.more} moreAtLeast={check.more_at_least} ro={ro} onDeleted={insideDeleted} label={`What is inside ${what || check.label}`} />
+              {noGo && <p className="text-note text-muted" data-inside-why="">{noGo}</p>}
+            </>
+          )}
+          failure={fail?.text}
+          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.status === 409 ? 'Checking…' : 'Deleting…') : fail ? (fail.status === 409 ? 'Check again' : 'Try again') : 'Delete it'}
+          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => openAll(true) : fail?.status === 409 ? ask : del} onCancel={() => { setCheck(null); setFail(null) }}>
           <span className="font-medium">{title || check.label}</span>
           <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>
         </ConfirmStep>

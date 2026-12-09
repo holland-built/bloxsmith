@@ -106,9 +106,9 @@ const newest = (a, b) => b.t - a.t || a.idx - b.idx
  * date, by kind when sorting by kind, one group when sorting by name.
  * status is 'there', 'gone' or 'all'; kind is a kind word or ''.
  */
-export function arrange(items, { q = '', status = 'there', kind = '', sort = 'new' } = {}) {
+export function arrange(items, { q = '', status = 'there', kind = '', sort = 'new', keep: held = {} } = {}) {
   const needle = q.trim().toLowerCase()
-  const keep = items.filter((i) =>
+  const keep = items.filter((i) => held[i.key] ||
     (status === 'all' || (!i.jobOnly && i.status === status)) &&
     (!kind || i.kindWord === kind) &&
     (!needle || i.name.toLowerCase().includes(needle)))
