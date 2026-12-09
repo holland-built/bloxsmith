@@ -82,8 +82,8 @@
   --color-ok: #64AF4C;
   --color-warn: #FFCE2F;
   --color-crit: #FF705D;
-  --color-other: var(--color-text-secondary);
-  --color-sev-high: var(--color-crit);
+  --color-other: #B9B9B9;
+  --color-sev-high: #FF705D;
   /* Astryx: small marks, controls, and cards/menus. Dashboard pills stay pills. */
   --radius-surface: 12px;
   --radius-control: 10px;
@@ -148,14 +148,18 @@
   --pill-warn-fg: var(--color-warn);
   --pill-ok-bg: #1e3324;
   --pill-ok-fg: var(--color-ok);
-  --pill-neutral-bg: var(--color-accent-muted);
-  --pill-neutral-fg: var(--color-text-secondary);
+  --pill-neutral-bg: #262626;
+  --pill-neutral-fg: #B9B9B9;
   --shadow-surface: 0 1px 2px rgb(0 0 0 / .5), 0 4px 12px rgb(0 0 0 / .4);
   --color-pick-bg: var(--color-accent-muted);
   --color-pick-ring: transparent;
 }
 
 :root[data-theme="light"] {
+  --color-other: #5D5D5D;
+  --color-sev-high: #C9303A;
+  --pill-neutral-bg: #EBEBEB;
+  --pill-neutral-fg: #5D5D5D;
   --color-background-body: #FFFFFF;
   --color-background-card: #F9F9F9;
   --color-text-primary: #0D0D0D;
