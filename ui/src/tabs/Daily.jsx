@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../components/ui.jsx'
@@ -79,6 +80,7 @@ export default function Daily() {
           <UpdatedPill api={data} tip="When the inventory last arrived. It refreshes every 30 seconds." />
         </span>
       </div>
+      <AboutPage page="Daily report" />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
           saved order, and a wrapper that keeps the id inside is invisible to

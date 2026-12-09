@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 // Automate: one page and one list of jobs (owner's pick, mockup A 1,
 // 2026-12-01). Get an address, Provision and the Editor used to be pages of
 // their own; their forms are jobs here. Each job's form is fetched when its job
@@ -13,7 +14,7 @@ import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
-import { COLORS, FIELD_CLS, FOCUS_RING, GREYED, TabIntro } from '../components/ui.jsx'
+import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
 
 const fullForms = () => import('./Provision.jsx')
 // The jobs with a longer form under More options: which one, and what it adds.
@@ -196,8 +197,8 @@ export default function AutomatePage() {
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
       <div>
-        <PageTitle className="mb-1">Automate</PageTitle>
-        <TabIntro>Pick a job, answer a few questions, and check what will happen before anything changes.</TabIntro>
+        <PageTitle className="mb-1">{({ ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', edit: 'Edit one item', demo: 'Get a demo ready' }[hp.job] || 'Quick jobs')}</PageTitle>
+        <AboutPage page={({ ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', edit: 'Edit one item', demo: 'Get a demo ready' }[hp.job] || 'Quick jobs')} />
       </div>
       {!full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
       <div className="grid gap-7 md:grid-cols-[minmax(230px,1fr)_minmax(0,2.2fr)]">

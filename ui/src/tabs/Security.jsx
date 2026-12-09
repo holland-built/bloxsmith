@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
@@ -94,6 +95,7 @@ export default function Security() {
           <PageTitle>Security</PageTitle>
           <UpdatedPill api={hub} tip="When the security summary last arrived. It is read again when the page opens." />
         </div>
+        <AboutPage page="Security" />
         <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />
       </div>
       {/* Every direct child of a grid with a layoutKey carries its own panelId:

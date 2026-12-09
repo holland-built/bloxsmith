@@ -51,44 +51,59 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 import './lib/density.js'
 import { JOB_TITLES } from './lib/automateJobs.js'
 import HeaderHelp from './components/HeaderHelp.jsx'
+import AboutPage from './components/AboutPage.jsx'
+import { useHashParams } from './lib/hash.js'
 import OneBox from './components/OneBox.jsx'
-import { JobRail, JobBar, NavIcon } from './components/JobNav.jsx'
+import { JobRail, NavIcon } from './components/JobNav.jsx'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg, BrandEdit } from './components/BrandLogo.jsx'
 import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js'
 
+const Provision = lazy(() => import('./tabs/Provision.jsx'))
+const DemoData = () => (
+  <div className="px-6 py-5">
+    <AboutPage page="Demo data" title />
+    <Provision mode="seed" />
+  </div>
+)
+
 const TABS = [
   { id: 'overview', label: 'Overview', el: Overview },
   { id: 'daily', label: 'Daily report', el: Daily },
-  { id: 'best-practices', label: 'Best practices', el: BestPractices },
-  { id: 'value', label: 'Value', el: Value },
-  { id: 'visibility', label: 'Visibility', el: Visibility },
+  { id: 'best-practices', label: 'Health check', el: BestPractices },
+  { id: 'value', label: 'Results', el: Value },
+  { id: 'visibility', label: 'Visibility', el: Visibility, hidden: true },
   { id: 'network', label: 'Network', el: Network },
   { id: 'dns', label: 'DNS', el: Dns },
   { id: 'security', label: 'Security', el: Security },
-  { id: 'infra', label: 'Infra', el: Infra },
+  { id: 'infra', label: 'Servers', el: Infra },
   // Assets sits after Infra, not at the end: Infra's "Asset Discovery" tile is
   // where an operator first sees an asset count, and this is the tab that
   // answers the next question. A read-only tab appended after the write-capable
   // ones would also break the read-then-write ordering the nav already has.
-  { id: 'assets', label: 'Assets', el: Assets },
+  { id: 'assets', label: 'Devices', el: Assets },
   { id: 'incidents', label: 'Incidents', el: Incidents },
-  { id: 'audit', label: 'Audit', el: Audit },
+  { id: 'audit', label: 'Activity log', el: Audit },
   // Changes reads the same CSPAudit feed Audit does, windowed to the last 24
   // hours and grouped by what was touched — so it sits next to its source, not
   // with the write-capable tabs whose name it shares.
-  { id: 'changes', label: 'Changes', el: Changes },
-  { id: 'automate', label: 'Automate', el: Automate },
+  { id: 'changes', label: 'What changed', el: Changes },
+  { id: 'automate', label: 'Quick jobs', el: Automate },
+  { id: 'selfservice', label: 'Get an address', el: Automate, href: '#automate?job=ip', gate: 'network' },
+  { id: 'provision', label: 'Build a network or site', el: Automate, href: '#automate?job=network&more=1', gate: 'network' },
+  { id: 'editor', label: 'Edit one item', el: Automate, href: '#automate?job=edit', gate: 'network' },
+  { id: 'demo-data', label: 'Demo data', el: DemoData, gate: 'demo' },
+  { id: 'demo-ready', label: 'Get a demo ready', el: Automate, href: '#automate?job=demo', gate: 'demo' },
   { id: 'drift', label: 'Compare to template', el: Drift },
-  { id: 'lists', label: 'Site lists', el: SiteLists },
-  { id: 'protected-names', label: 'Protected names', el: ProtectedNames },
-  { id: 'protected-demo', label: 'Demo sandbox', el: ProtectedNames },
-  { id: 'made', label: 'Made with Bloxsmith', el: Made },
+  { id: 'lists', label: 'Block or allow sites', el: SiteLists },
+  { id: 'protected-names', label: 'Protected names', el: ProtectedNames, hidden: true },
+  { id: 'protected-demo', label: 'Demo sandbox', el: ProtectedNames, hidden: true },
+  { id: 'made', label: 'Undo and history', el: Made },
   { id: 'demo', label: 'Demo server', el: DemoServer },
-  { id: 'lab', label: 'Build a lab', el: Lab },
+  { id: 'lab', label: 'Build a lab', el: Lab, hidden: true },
   { id: 'ai', label: 'Ask AI', el: Ai },
-  { id: 'chart', label: 'Build a chart', el: ChartBuilder },
+  { id: 'chart', label: 'Charts', el: ChartBuilder },
 ]
 
 // Pages that are routable but are NOT in the nav and NOT in the palette's
@@ -125,11 +140,19 @@ function hashTab() {
 // behaving exactly as before, it is only the way a tab is *reached by mouse*
 // that changed.
 const GROUPS = [
-  { id: 'status', label: 'Status', tabIds: ['overview', 'daily', 'best-practices', 'value', 'visibility'] },
-  { id: 'inventory', label: 'Inventory', tabIds: ['network', 'dns', 'assets', 'infra'] },
-  { id: 'risk', label: 'Risk', tabIds: ['security', 'incidents', 'audit', 'changes'] },
-  { id: 'change', label: 'Change', tabIds: ['automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab'] },
-  { id: 'ask', label: 'Ask', tabIds: ['ai', 'chart'] },
+  {
+    id: 'dashboard', label: 'Dashboard', note: 'Look, nothing changes',
+    tabIds: ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'value', 'drift', 'chart', 'ai', 'visibility', 'protected-names'],
+    subheadings: { overview: 'Today', network: 'What we have', security: 'Are we safe', 'best-practices': 'Reports' },
+  },
+  {
+    id: 'automate', label: 'Automate', note: 'Changes your Infoblox',
+    tabIds: ['automate', 'selfservice', 'provision', 'editor', 'lists', 'made'],
+  },
+  {
+    id: 'demo', label: 'Demo',
+    tabIds: ['demo', 'demo-data', 'demo-ready', 'protected-demo', 'lab'],
+  },
 ]
 
 // Dev-only completeness check. A tab missing from every group is unreachable
@@ -251,7 +274,7 @@ class TabErrorBoundary extends Component {
     return (
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-3 border border-border bg-card p-4 text-copy text-txt">
-          <span role="alert" className="flex-1">This tab could not load. The app may have just been updated.</span>
+          <span role="alert" className="flex-1">This page could not load. The app may have just been updated.</span>
           <button type="button" onClick={() => location.reload()} className={SHEET_BTN}>Reload the page</button>
         </div>
       </div>
@@ -295,7 +318,7 @@ const GroupSection = ({ group, tab, onPick }) => {
       {tabs.map((t) => (
         <a
           key={t.id}
-          href={`#${t.id}`}
+          href={t.href || `#${t.id}`}
           role="menuitem"
           aria-current={t.id === tab ? 'page' : undefined}
           onClick={onPick}
@@ -314,6 +337,11 @@ const GroupSection = ({ group, tab, onPick }) => {
 
 export default function App() {
   const [tab, setTab] = useState(hashTab)
+  const params = useHashParams()
+  const navTab = tab === 'automate'
+    ? ({ ip: 'selfservice', network: 'provision', branch: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
+    : tab
+  const allowed = (id) => pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
@@ -391,8 +419,8 @@ export default function App() {
   // The Settings switches (lib/groups.js): what is off leaves the menu and the
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
-  const shownTabs = TABS.filter((t) => pageOn(switches, t.id))
-  const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => pageOn(switches, id)) })).filter((g) => g.tabIds.length)
+  const shownTabs = TABS.filter((t) => allowed(t.id))
+  const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => allowed(id) && !TABS.find((t) => t.id === id)?.hidden) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
   // With Product off, a plain address lands on the first page there is.
   const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
@@ -426,7 +454,7 @@ export default function App() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
   const settingsBtnRef = useRef(null)
-  const activeLabel = PAGES.find((t) => t.id === tab)?.label ?? ''
+  const activeLabel = PAGES.find((t) => t.id === navTab)?.label ?? ''
   // WCAG 2.4.2. The tabs are a hash router, so the title is the only thing the
   // browser history and the window list say about where you are.
   useEffect(() => {
@@ -577,7 +605,7 @@ export default function App() {
           <div className="frame-root">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <JobRail tab={tab} groups={shownGroups} tabs={shownTabs} logo={logo} />
+            <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} />
             <div className="frame-col">
               <header className="frame-top">
                 <div className="frame-where">
@@ -602,7 +630,7 @@ export default function App() {
                       {openGroup === 'menu' && (
                         <MenuPanel ref={menuRef} label="All pages" onKeyDown={onMenuKey}>
                           {shownGroups.map((g) => (
-                            <GroupSection key={g.id} group={g} tab={tab} onPick={() => setOpenGroup(null)} />
+                            <GroupSection key={g.id} group={g} tab={navTab} onPick={() => setOpenGroup(null)} />
                           ))}
                         </MenuPanel>
                       )}
@@ -650,17 +678,16 @@ export default function App() {
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}
-              <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} tab`} className="frame-main">
+              <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {pageOn(switches, tab) ? <Active /> : (
+                    {allowed(tab) ? <Active /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[tab])} in Settings.</p>
                     )}
                   </Suspense>
                 </TabErrorBoundary>
               </main>
             </div>
-            <JobBar tab={tab} tabs={shownTabs} pages={PAGES.filter((t) => pageOn(switches, t.id))} />
           </div>
           <Palette tabs={shownTabs} jobs={shownJobs} onPick={(id) => { location.hash = id }} />
         </div>
@@ -670,7 +697,7 @@ export default function App() {
             Outside the inert wrapper on purpose — inert content is not exposed
             at all, so a live region inside it would go quiet. */}
         <div data-tab-live="" aria-live="polite" aria-atomic="true" className="sr-only">
-          {`${activeLabel} tab`}
+          {`${activeLabel} page`}
         </div>
         {showAccounts && (
           <SettingsBoundary onClose={() => setShowAccounts(false)}>

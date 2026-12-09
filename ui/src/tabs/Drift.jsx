@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { useMemo, useRef, useState } from 'react'
 // FetchError is the same shared component SelfService.jsx uses — /api/templates
@@ -5,7 +6,7 @@ import { useMemo, useRef, useState } from 'react'
 // collapse into the same empty list a tenant that owns nothing produces.
 import { ColumnHeading, FormColumns, PageTitle } from '../components/kit.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
-import { COLORS, Empty, FetchError, FormHint, Skeleton, TabIntro } from '../components/ui.jsx'
+import { COLORS, Empty, FetchError, FormHint, Skeleton } from '../components/ui.jsx'
 import { failureText, useApi } from '../lib/api.js'
 import { tokenFetch } from '../lib/authFetch.js'
 // The classifier reads a sentence written in Go (drift.go's DetectDrift). It
@@ -245,7 +246,7 @@ export default function Drift() {
   return (
     <div className="w-full px-6 py-5">
       <PageTitle className="mb-1">Compare to template</PageTitle>
-      <TabIntro>Shows what is missing from Infoblox, what is extra, and what differs from the template. It changes nothing.</TabIntro>
+      <AboutPage page="Compare to template" />
       <FormColumns form={form} result={resultCol} />
     </div>
   )

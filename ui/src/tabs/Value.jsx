@@ -1,9 +1,10 @@
+import AboutPage from '../components/AboutPage.jsx'
 // Value: what Infoblox and Bloxsmith gave this customer in the last 30 days,
 // on one screen for a manager, with a one-page report to print. It only reads.
 import { useMemo } from 'react'
 import { useApi } from '../lib/api.js'
 import { mergeVia } from '../lib/via.js'
-import { CardGrid, TabIntro } from '../components/ui.jsx'
+import { CardGrid } from '../components/ui.jsx'
 import ValueSecurity from './value/ValueSecurity.jsx'
 import ValuePlatform from './value/ValuePlatform.jsx'
 import ValueWork from './value/ValueWork.jsx'
@@ -32,8 +33,8 @@ export default function Value() {
     <div className="vl-page">
       <header className="vl-head">
         <div>
-          <PageTitle className="mb-1">Value</PageTitle>
-          <TabIntro>Results from Infoblox and Bloxsmith over the last 30 days. This page is read-only.</TabIntro>
+          <PageTitle className="mb-1">Results</PageTitle>
+          <AboutPage page="Results" />
           {m.range && <p className="vl-range">{m.range}{[security, platform, daily, runs, vault].some((f) => f.error && f.data) ? ' · last check failed for some data; showing the readings from before' : ''}</p>}
         </div>
         <span className="inline-flex flex-wrap items-center gap-2">

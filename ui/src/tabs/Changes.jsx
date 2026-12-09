@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, CardGrid, Empty, FeedUnavailable, FOCUS_RING, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { NO_PERMISSION, useApi } from '../lib/api.js'
@@ -120,7 +121,7 @@ export default function Changes() {
     <div className="w-full px-6 py-5">
       <div className="ov-look chg">
         <div className="ov-head">
-          <PageTitle>Changes</PageTitle>
+          <PageTitle>What changed</PageTitle>
           <span className="chg-pills">
             {/* The window the page can honestly claim: "Last 24 hours" only
                 when the feed was not cut off at its row limit. */}
@@ -136,6 +137,7 @@ export default function Changes() {
             </span>
           </span>
         </div>
+        <AboutPage page="What changed" />
         <CardGrid layoutKey="changes">
           <Card panelId="changes-notability" via={people.via} span={6} title="Worth a look">
             {peopleState === 'loading' ? (

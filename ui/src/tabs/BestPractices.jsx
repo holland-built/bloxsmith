@@ -1,4 +1,5 @@
-import { Card, CardGrid, Empty, FetchError, Skeleton, TabIntro } from '../components/ui.jsx'
+import AboutPage from '../components/AboutPage.jsx'
+import { Card, CardGrid, Empty, FetchError, Skeleton } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
 import { order, SEVERITY, sevOf, splitCount, tally } from '../lib/bestPractices.js'
 import Tip from '../components/Tip.jsx'
@@ -146,12 +147,12 @@ export default function BestPractices() {
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head">
-          <PageTitle>Best practices</PageTitle>
+          <PageTitle>Health check</PageTitle>
           <UpdatedPill api={api} tip="When these checks were last read. They are read again when the page opens." />
         </div>
         {/* Said in the intro, as Value does, instead of a chip that looked
             like a button and did nothing (screen audit A10). */}
-        <TabIntro>Checks your Infoblox design against best practices and lists what to fix. This page only reads; it changes nothing.</TabIntro>
+        <AboutPage page="Health check" />
         <Tiles checks={checks} loading={api.loading} />
       </div>
       <div className="mt-4">

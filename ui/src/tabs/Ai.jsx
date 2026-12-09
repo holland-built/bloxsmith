@@ -1,8 +1,9 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { questionFromHash } from '../lib/oneBox.js'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
 import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
-import { useChartTheme, Card, CardGrid, TabIntro } from '../components/ui.jsx'
+import { useChartTheme, Card, CardGrid } from '../components/ui.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
 import { parseInline } from '../lib/markdown.js'
 import { answerBlocks, tableExport } from '../lib/aiAnswer.js'
@@ -864,7 +865,7 @@ export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
       <PageTitle className="mb-1">Ask AI</PageTitle>
-      <TabIntro>Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.</TabIntro>
+      <AboutPage page="Ask AI" />
       <CardGrid>
         <ChatCard panelId="ai-ask" />
       </CardGrid>

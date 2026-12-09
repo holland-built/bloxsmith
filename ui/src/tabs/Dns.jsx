@@ -1,9 +1,10 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { useData } from '../lib/data.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, TabIntro, useChartTheme } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { dnssecPanelLabel, fmtShortDay } from '../lib/chartFormat.js'
 import { useHashParams } from '../lib/hash.js'
@@ -198,7 +199,7 @@ export default function Dns() {
         {/* When the zones payload arrived, not the time of this render. */}
         <UpdatedPill api={data} tip="Every number here is fetched again every 30 seconds." />
       </div>
-      <TabIntro>How your DNS is answering: lookups, failures, zones and their settings.</TabIntro>
+      <AboutPage page="DNS" />
       <HeadlineStrip label="Headline numbers" items={stripItems({ qps, services, zones, zonesStatus, zonesFailed: !!data.error, zonesLoading: data.loading, dnssec })} />
       {/* Every direct child of a grid with a layoutKey carries its own panelId:
           CardGrid applies the saved order to its React children by reading

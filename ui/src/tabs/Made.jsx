@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 // Made with Bloxsmith (owner, 2026-11-13): everything Bloxsmith made and
 // deleted, with Delete on each item still there, and a finder to delete other
 // items of the same kinds. Every delete asks once, and says whether Bloxsmith
@@ -6,7 +7,7 @@ import { useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
-import { Card, COLORS, FIELD_CLS, TabIntro } from '../components/ui.jsx'
+import { Card, COLORS, FIELD_CLS } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import MadeList from '../components/MadeList.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
@@ -92,8 +93,8 @@ export default function Made() {
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
       <div>
-        <PageTitle className="mb-1">Made with Bloxsmith</PageTitle>
-        <TabIntro>Everything Bloxsmith made and deleted, newest first. Bloxsmith marks the items it makes in Infoblox, where Infoblox allows it.</TabIntro>
+        <PageTitle className="mb-1">Undo and history</PageTitle>
+        <AboutPage page="Undo and history" />
       </div>
       <ReadOnlyNote ro={ro} what="Delete still shows what it would remove and whether Bloxsmith made it. The final Delete is off." />
       <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from Automate and Site lists">

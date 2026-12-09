@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { useApi } from '../lib/api.js'
@@ -172,6 +173,7 @@ export default function Incidents() {
           <UpdatedPill api={incApi} tip="Incidents to triage, by category and severity. The list refreshes every 20 seconds."  />
         </div>
       </div>
+      <AboutPage page="Incidents" />
       <CardGrid layoutKey="incidents">
         {/* The severity counts lead (owner, 2026-11-10): they sat under the
             whole Triage table, so the page's answer was the last thing on it.

@@ -1,6 +1,7 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useState } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
-import { Empty, FeedUnavailable, FIELD_CLS, Skeleton, TabIntro } from '../components/ui.jsx'
+import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
 import { ColumnHeading, FormColumns, PageTitle } from '../components/kit.jsx'
 import ChartView from '../components/ChartView.jsx'
 import { AnyHow, AnyPickers, AnyResult } from './ChartAnyData.jsx'
@@ -541,10 +542,10 @@ export default function ChartBuilder() {
   return (
     <div className="w-full px-6 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-1">
-        <PageTitle>Build a chart</PageTitle>
+        <PageTitle>Charts</PageTitle>
         <Switch checked={cube} onChange={setCubeNames} label="Show technical names" />
       </div>
-      <TabIntro>Pick what to count and how to slice it. Every number comes straight from Infoblox.</TabIntro>
+      <AboutPage page="Charts" />
       {options.loading ? <Skeleton h={220} /> : options.error || !options.data?.combos ? (
         <FeedUnavailable label="The chart menus could not be loaded" />
       ) : (
