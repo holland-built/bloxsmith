@@ -7,7 +7,7 @@ import (
 	"bloxsmith/internal/runs"
 )
 
-// Address blocks on Made with Bloxsmith (owner, 2026-12-10: "you can create but
+// Address blocks on Made with Bloxsmith (owner, 2026-12-09: "you can create but
 // not delete?"). A block is refused while it holds anything, whoever made it.
 
 const blockID = "ipam/address_block/b-1"

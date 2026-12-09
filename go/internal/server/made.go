@@ -39,7 +39,7 @@ func (d *Deps) registerMadeRoutes(mux router) {
 
 // madeKinds are the kinds this page deletes, with their Infoblox path for the
 // DNS and IP ones. Not policies or IP spaces (owner's choice, 2026-11-13).
-// Address blocks were left out then too; the owner reversed that on 2026-12-10
+// Address blocks were left out then too; the owner reversed that on 2026-12-09
 // ("you can create but not delete?"), because Bloxsmith creates them. A block is
 // refused while it holds anything (madeBlockBlocker).
 var madeKinds = map[string]string{
