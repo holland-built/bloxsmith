@@ -328,7 +328,7 @@ Describe a job suggests jobs from one sentence. It fills what it can and lists a
 
 Jobs keep your answers while you look at another job. On a phone, Pick another job opens the list. More options opens a longer form for networks, sites or demo data.
 
-The longer forms check the plan again when you press Apply. If Infoblox changed after Preview, the final plan can differ even when your answers stayed the same.
+If Infoblox changed after Preview, the full form checks the plan again when you apply it. Read the run output to see what it made.
 
 In Demos and practice mode, examples use your own demo space. Setting it up shows what is missing before making anything. Switching to My real network hides examples but does not delete demo data.
 
@@ -457,7 +457,7 @@ What it can change: Changes your Infoblox. It makes real items in the account yo
 3. Press Preview.
 4. Read the sites to be made before pressing Apply.
 
-This is the existing Seed demo form. It uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones.
+The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones.
 
 Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it.
 

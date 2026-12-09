@@ -256,7 +256,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
         ) : subnetsStatus === 'error' ? (
           <FeedUnavailable label="Utilization Distribution unavailable" reason={COULD_NOT_READ} />
         ) : subnets.length > 0 ? (
-          <Empty>no loaded subnet reports utilisation</Empty>
+          <Empty>Infoblox has not reported how full these networks are.</Empty>
         ) : (
           <Empty>No subnets found</Empty>
         )

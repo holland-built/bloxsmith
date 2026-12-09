@@ -173,7 +173,7 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
         aria-modal="true"
         aria-labelledby="docs-title"
         tabIndex={-1}
-        className="w-[420px] max-w-full h-full overflow-y-auto bg-card border-l border-card-border p-5 outline-none"
+        className="w-[420px] max-w-full h-full overflow-y-auto overscroll-contain bg-card border-l border-card-border p-5 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center mb-3">

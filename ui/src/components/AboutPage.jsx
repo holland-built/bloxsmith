@@ -16,7 +16,7 @@ export default function AboutPage({ page, title = false }) {
             <dt className="text-muted">{label}</dt>
             <dd className="m-0 min-w-0">
               {i === 2 ? <>
-                <span className={`inline-flex items-center gap-[6px] rounded-[6px] px-2 py-0.5 mr-2 text-[14px] ${changes ? 'border-[1.5px] border-txt font-semibold' : 'border border-field-border'}`}>
+                <span className={`inline-flex items-center whitespace-nowrap gap-[6px] rounded-[6px] px-2 py-0.5 mr-2 text-[14px] ${changes ? 'border-[1.5px] border-txt font-semibold' : 'border border-field-border'}`}>
                   <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     {changes ? <path d="M8 2 14 13H2zM8 6v3M8 11h.01" /> : <><rect x="3" y="7" width="10" height="7" rx="1" /><path d="M5 7V5a3 3 0 0 1 6 0v2" /></>}
                   </svg>

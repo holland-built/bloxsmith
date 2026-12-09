@@ -57,3 +57,24 @@ test('the about block reads the same three lines as Help, with no text from the 
   }
   assert.equal(help.pageAbout(docs, 'A missing page'), null)
 })
+
+
+test('disabled demo routes use the same switch for access and the explanation', () => {
+  assert.match(app, /offNames\(PAGE_GROUPS\[TABS\.find\(\(t\) => t\.id === tab\)\?\.gate \|\| tab\]\)/)
+})
+
+test('the about marker stays on one line and includes an icon as well as words', () => {
+  const about = read('../components/AboutPage.jsx')
+  assert.match(about, /whitespace-nowrap/)
+  assert.match(about, /<svg aria-hidden="true"/)
+  assert.match(about, /Changes your Infoblox/)
+  assert.match(about, /Read only/)
+})
+
+
+test('the requested messages give a plain result or a next step', () => {
+  assert.ok(read('../tabs/Incidents.jsx').includes('Nothing needs attention right now.'))
+  assert.ok(!read('../tabs/Incidents.jsx').includes("error: 'operator required'"))
+  assert.ok(read('../tabs/Security.jsx').includes('Settings &gt; Integrations &gt; Axur (brand protection)'))
+  assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
+})

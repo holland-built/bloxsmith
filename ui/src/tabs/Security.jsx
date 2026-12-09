@@ -709,7 +709,7 @@ function AxurPanel({ panelId, axur }) {
       ) : d.configured === false ? (
         // Names both places a key can go, Settings first: that is a box on this
         // screen, where AXUR_API_KEY needs a file edit and a restart.
-        <Empty>Axur not configured — add a key under ⋯ Settings, or set AXUR_API_KEY</Empty>
+        <Empty>Axur needs a key. Add it in Settings &gt; Integrations &gt; Axur (brand protection).</Empty>
       ) : d.unavailable ? (
         <Empty>{d.unavailable}</Empty>
       ) : rows.length === 0 ? (

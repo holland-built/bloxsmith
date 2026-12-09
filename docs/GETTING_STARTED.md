@@ -20,9 +20,10 @@ Not checked means Bloxsmith could not establish the answer. It does not mean the
 
 1. Open Automate > Get an address.
 2. Pick the IP space and network you want to inspect.
-3. Enter one address and a name.
-4. Press Preview.
-5. Read what the job would make.
+3. Set the number of addresses to 1.
+4. Enter a name.
+5. Press Preview.
+6. Read what the job would make.
 
 Preview changes nothing in Infoblox. You can leave the page after reading it. A change only happens when you use the write button under the preview. Delete uses its own confirmation.
 
@@ -31,16 +32,17 @@ Preview changes nothing in Infoblox. You can leave the page after reading it. A 
 1. Press Help at the top to read about the current page.
 2. Close Help with its Close button or the Escape key.
 
-The three lines under each page title explain its purpose, when to use it and what it can change. The marker includes words and an icon. Help with controls, opened from Settings, also links to this guide and Words used in Bloxsmith.
+The three lines under each page title explain its purpose, when to use it and what it can change. Help with controls, opened from Settings, also links to this guide and Words used in Bloxsmith.
 
 ## Turn on changes when you need them
 
 1. Open Settings at the top right.
 2. Open Write access.
 3. Check the account named there.
-4. Press Allow changes to this tenant and read the confirmation.
-5. Confirm only when this is the account you intend to change.
+4. Press the Allow changes button.
+5. Read the confirmation.
+6. Confirm only when this is the account you intend to change.
 
-The current button uses the word tenant for an account. Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make read-only turns changes off again.
+Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make read-only turns changes off again.
 
 Use a demo account for Demo data and Demo server. They make real items.

@@ -315,21 +315,24 @@ const GroupSection = ({ group, tab, onPick }) => {
       <div aria-hidden="true" className="px-2.5 pt-2 pb-1 text-note text-dim">
         {group.label}
       </div>
+      {group.note && <p aria-hidden="true" className="menu-group-note">{group.note}</p>}
       {tabs.map((t) => (
+        <div key={t.id}>
+        {group.subheadings?.[t.id] && <p aria-hidden="true" className="menu-subheading">{group.subheadings[t.id]}</p>}
         <a
-          key={t.id}
           href={t.href || `#${t.id}`}
           role="menuitem"
           aria-current={t.id === tab ? 'page' : undefined}
           onClick={onPick}
           className={
             'flex items-center justify-between gap-2 h-8 px-2.5 rounded-control text-copy no-underline ' +
-            (t.id === tab ? 'bg-line-2 text-txt' : 'text-field-txt hover:bg-line hover:text-txt')
+            (t.id === tab ? 'bg-line-2 text-txt font-semibold' : 'text-field-txt hover:bg-line hover:text-txt')
           }
         >
           <span>{t.label}</span>
           {t.id === tab && <span aria-hidden="true">✓</span>}
         </a>
+        </div>
       ))}
     </div>
   )
@@ -682,7 +685,7 @@ export default function App() {
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
                     {allowed(tab) ? <Active /> : (
-                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[tab])} in Settings.</p>
+                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[TABS.find((t) => t.id === tab)?.gate || tab])} in Settings.</p>
                     )}
                   </Suspense>
                 </TabErrorBoundary>
