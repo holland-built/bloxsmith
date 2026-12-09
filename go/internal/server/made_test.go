@@ -24,10 +24,11 @@ type madeFake struct {
 	lists     map[string]map[string]any // "42" -> {name, policies}
 	policy    map[string]any            // policy 7
 	writes    []string
-	ver       int  // the policy's ETag version
-	race      bool // someone saves the policy just before Bloxsmith's PUT lands
-	noETag    bool // the policy read comes back without an ETag
-	keepItems bool // a site removal answers yes but leaves the site in
+	ver       int              // the policy's ETag version
+	race      bool             // someone saves the policy just before Bloxsmith's PUT lands
+	noETag    bool             // the policy read comes back without an ETag
+	keepItems bool             // a site removal answers yes but leaves the site in
+	kids      map[string][]any // list answers by path ("ipam/subnet"): what is "inside" something
 }
 
 func newMadeFake() *madeFake {
@@ -111,7 +112,11 @@ func (f *madeFake) handler(w http.ResponseWriter, r *http.Request) {
 		case r.Method == "GET" && strings.Count(id, "/") == 2:
 			w.WriteHeader(404)
 		case r.Method == "GET":
-			out(map[string]any{"results": []any{}}) // leftover checks: nothing inside
+			kids := f.kids[id]
+			if kids == nil {
+				kids = []any{}
+			}
+			out(map[string]any{"results": kids}) // leftover checks: nothing inside unless a test put something there
 		case r.Method == "DELETE" && ok:
 			delete(f.objs, id)
 			w.WriteHeader(204)
@@ -299,7 +304,6 @@ func TestMadeDelete_WhatItWillNotTouch(t *testing.T) {
 	d, f := newMadeDeps(t)
 	for _, b := range []map[string]any{
 		{"kind": "ip_space", "id": "ipam/ip_space/x", "dry": true},
-		{"kind": "address_block", "id": "ipam/address_block/x", "dry": true},
 		{"kind": "dns_record", "id": "ipam/subnet/x", "dry": true}, // id of another kind
 		{"kind": "policy_rule", "id": "not-a-rule", "dry": true},
 	} {
@@ -361,14 +365,14 @@ func TestMadeFind_NameContainsAndExactAddress(t *testing.T) {
 		got = append(got, r.URL.Path+"?"+r.URL.Query().Get("_filter"))
 		io.WriteString(w, `{"results":[]}`)
 	})
-	for _, q := range []string{"/api/made/find?kind=dns_record&q=web", "/api/made/find?kind=fixed_address&q=10.99.0.2", "/api/made/find?kind=address&q=10.99.0.2"} {
+	for _, q := range []string{"/api/made/find?kind=dns_record&q=web", "/api/made/find?kind=fixed_address&q=10.99.0.2", "/api/made/find?kind=address&q=10.99.0.2", "/api/made/find?kind=address_block&q=10.251.0.0"} {
 		rr := httptest.NewRecorder()
 		d.madeFind(rr, httptest.NewRequest("GET", q, nil))
 		if rr.Code != 200 {
 			t.Fatalf("%s: %d %s", q, rr.Code, rr.Body.String())
 		}
 	}
-	want := []string{`/api/ddi/v1/dns/record?absolute_name_spec~"web"`, `/api/ddi/v1/dhcp/fixed_address?address=="10.99.0.2"`, `/api/ddi/v1/ipam/address?address=="10.99.0.2"`}
+	want := []string{`/api/ddi/v1/dns/record?absolute_name_spec~"web"`, `/api/ddi/v1/dhcp/fixed_address?address=="10.99.0.2"`, `/api/ddi/v1/ipam/address?address=="10.99.0.2"`, `/api/ddi/v1/ipam/address_block?address=="10.251.0.0"`}
 	if strings.Join(got, " | ") != strings.Join(want, " | ") {
 		t.Fatalf("searches =\n%v\nwant\n%v", got, want)
 	}

@@ -15,10 +15,12 @@ export const SORTS = [
   ['kind', 'Kind'],
 ]
 
+// Kinds shown on this page that Bloxsmith does not delete here.
+const PLAIN_KINDS = { ip_space: 'IP space', dns_view: 'DNS view' }
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 // A kind with no plain word of its own (address_block) is its name with the
 // underscores taken out, never the raw name.
-export const kindWord = (k) => cap(k === 'demo_server' ? 'demo server' : KIND_WORDS[k] || String(k).replace(/_/g, ' '))
+export const kindWord = (k) => cap(k === 'demo_server' ? 'demo server' : KIND_WORDS[k] || PLAIN_KINDS[k] || String(k).replace(/_/g, ' '))
 const GONE = new Set(['removed', 'gone'])
 const keyOf = (o, run) => `${run.tenant || ""}\u0000${o.kind}\u0000${o.id}`
 const stamp = (iso) => Date.parse(iso) || 0

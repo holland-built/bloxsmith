@@ -92,20 +92,52 @@ test('each chip changes the list, and nothing is hidden: Deleted and All show ev
   await expect(page.locator('[data-made-foot]')).toContainText('Showing 8 of 8');
 });
 
-test('a kind with no delete here shows a plain word and a note, and still counts as still there', async ({ page }) => {
+const BLOCK_RUNS = (kind: string) => ({ ...RUNS, runs: [
+  { id: 'blk', title: 'Address block', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o(kind, 'ipam/address_block/b1', '10.251.0.0/16')] },
+  ...RUNS.runs] });
+
+test('an address block has a plain word and Delete, and its check says Bloxsmith made it', async ({ page }) => {
   await stub(page);
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, runs: [
-    { id: 'blk', title: 'Address block', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('address_block', 'ipam/address_block/b1', '10.251.0.0/16')] },
-    ...RUNS.runs] })));
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json(BLOCK_RUNS('address_block'))));
   await page.goto('/#made');
   await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 4 deleted · 9 made in all');
   const row = rows(page).filter({ hasText: '10.251.0.0/16' }).first();
   await expect(row).toContainText('Address block');
   await expect(row).not.toContainText('Address_block');
   await expect(row).toContainText('Still there');
+  await expect(row).not.toContainText('cannot delete this kind here');
+  await row.getByRole('button', { name: 'Delete 10.251.0.0/16' }).click();
+  await expect(row.locator('[data-delete-check]')).toContainText('Safe to delete.');
+  expect(await page.getByRole('combobox', { name: 'Kind' }).locator('option').allTextContents()).toContain('Address block');
+});
+
+test('an address block that still holds things shows the reason and offers no Delete it', async ({ page }) => {
+  await stub(page);
+  const why = 'This address block still holds 2 network(s), so it was not deleted. Delete the networks and other things inside it first, then try again.';
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json(BLOCK_RUNS('address_block'))));
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    if (b.id !== 'ipam/address_block/b1') return r.fallback();
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: why, changed: false, made: true, confirm: 'c', label: '10.251.0.0/16' }));
+  });
+  await page.goto('/#made');
+  const row = rows(page).filter({ hasText: '10.251.0.0/16' }).first();
+  await row.getByRole('button', { name: 'Delete 10.251.0.0/16' }).click();
+  await expect(row.locator('[data-delete-check]')).toContainText('2 network(s)');
+  await expect(row.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
+});
+
+test('a kind with no delete here shows a plain word and a note, and still counts as still there', async ({ page }) => {
+  await stub(page);
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json(BLOCK_RUNS('ip_space'))));
+  await page.goto('/#made');
+  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 4 deleted · 9 made in all');
+  const row = rows(page).filter({ hasText: '10.251.0.0/16' }).first();
+  await expect(row).toContainText('IP space');
+  await expect(row).not.toContainText('Ip_space');
+  await expect(row).toContainText('Still there');
   await expect(row).toContainText('Bloxsmith cannot delete this kind here. Remove it in Infoblox.');
   await expect(row.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
-  expect(await page.getByRole('combobox', { name: 'Kind' }).locator('option').allTextContents()).toContain('Address block');
 });
 
 test('a delete record folds into its item; one that matches nothing stays as a Deleted line', async ({ page }) => {

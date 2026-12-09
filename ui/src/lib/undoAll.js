@@ -39,7 +39,7 @@ export function collectItems(runs, tenant) {
 
 // Kinds that live in the Grid (DNS and IP records), where a delete cannot be
 // restored. Lists, rules and sites live in the security service instead.
-export const GRID_KINDS = new Set(['dns_record', 'address', 'fixed_address', 'subnet', 'dns_zone', 'host', 'dhcp_range'])
+export const GRID_KINDS = new Set(['dns_record', 'address', 'fixed_address', 'subnet', 'address_block', 'dns_zone', 'host', 'dhcp_range'])
 
 // What one check answer means for Undo all: will, stays (with why) or gone.
 export function classify(c) {
@@ -69,7 +69,10 @@ export async function checkAll(items, check) {
       rows.push({ ...it, fate: 'stays', why: `${checkFailText(r)}. It stays.`, code: '' })
       continue
     }
-    const { fate, why } = classify(r.data)
+    let { fate, why } = classify(r.data)
+    // An address block that still holds things stays. Undo all cannot promise
+    // its contents go first, so it says what to do and does not try.
+    if (it.kind === 'address_block' && fate === 'stays' && r.data.blocked) why = `${r.data.blocked} Then run Undo all again.`
     // The check names what it can read. When it has no name, or can only give
     // the id (an item already gone), the name saved on the run is shown.
     const given = r.data.label && r.data.label !== it.id ? r.data.label : ''

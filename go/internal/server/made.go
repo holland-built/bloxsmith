@@ -38,11 +38,13 @@ func (d *Deps) registerMadeRoutes(mux router) {
 }
 
 // madeKinds are the kinds this page deletes, with their Infoblox path for the
-// DNS and IP ones. Not policies, IP spaces or address blocks (owner's choice,
-// 2026-11-13).
+// DNS and IP ones. Not policies or IP spaces (owner's choice, 2026-11-13).
+// Address blocks were left out then too; the owner reversed that on 2026-12-10
+// ("you can create but not delete?"), because Bloxsmith creates them. A block is
+// refused while it holds anything (madeBlockBlocker).
 var madeKinds = map[string]string{
 	"dns_record": "dns/record", "address": "ipam/address", "fixed_address": "dhcp/fixed_address",
-	"subnet": "ipam/subnet", "dns_zone": "dns/auth_zone", "host": "ipam/host", "dhcp_range": "ipam/range",
+	"subnet": "ipam/subnet", "address_block": "ipam/address_block", "dns_zone": "dns/auth_zone", "host": "ipam/host", "dhcp_range": "ipam/range",
 	"custom_list": "", "policy_rule": "", "list_item": "",
 }
 
@@ -323,7 +325,7 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 	if m.label == "" {
 		m.label = id
 	}
-	m.blocked = blocker(cli, runs.Object{Kind: kind, ID: id})
+	m.blocked = madeBlocker(cli, kind, id)
 	return m, 200, nil
 }
 
@@ -517,7 +519,7 @@ func (d *Deps) deleteOne(r *http.Request, kind, id, look string) (map[string]any
 	p, _ := edit.ObjectPath(madeKinds[kind], id)
 	// Checked again right before the delete: someone may have put something in
 	// the network or zone since the preview.
-	if why := blocker(cli, runs.Object{Kind: kind, ID: id}); why != "" {
+	if why := madeBlocker(cli, kind, id); why != "" {
 		return map[string]any{"ok": false, "error": why}, 409
 	}
 	res, st := cli.Delete(p)
@@ -555,7 +557,7 @@ func (d *Deps) madeFind(w http.ResponseWriter, r *http.Request) {
 // address is matched exactly on addrField.
 var findFields = map[string][2]string{
 	"dns_record": {"absolute_name_spec", ""}, "address": {"", "address"},
-	"fixed_address": {"name", "address"}, "subnet": {"name", "address"},
+	"fixed_address": {"name", "address"}, "subnet": {"name", "address"}, "address_block": {"name", "address"},
 	"dns_zone": {"fqdn", ""}, "host": {"name", ""}, "dhcp_range": {"name", "start"},
 }
 
@@ -632,4 +634,102 @@ func (d *Deps) findListsAndRules(r *http.Request, kind, q string) ([]map[string]
 		out = out[:25]
 	}
 	return out, nil
+}
+
+// madeBlocker says why an item must not be deleted from this page, or "". An
+// address block has its own, stricter check; the rest use the desk's.
+func madeBlocker(cli *edit.Client, kind, id string) string {
+	if kind == "address_block" {
+		return madeBlockBlocker(cli, id)
+	}
+	return blocker(cli, runs.Object{Kind: kind, ID: id})
+}
+
+// reverseSuffix is the reverse zone name that covers the whole of an IPv4
+// block's whole octets: "251.10.in-addr.arpa" for 10.251.0.0/16. "" when it
+// cannot be worked out (IPv6, or a block shorter than /8).
+func reverseSuffix(address string, cidr int) string {
+	a, err := netip.ParseAddr(strings.TrimSpace(address))
+	if err != nil || !a.Is4() || cidr < 8 || cidr > 32 {
+		return ""
+	}
+	b := a.As4()
+	parts := []string{}
+	for i := cidr/8 - 1; i >= 0; i-- {
+		parts = append(parts, strconv.Itoa(int(b[i])))
+	}
+	return strings.Join(parts, ".") + ".in-addr.arpa"
+}
+
+// madeBlockBlocker refuses to delete an address block that still holds
+// anything: networks, address blocks, addresses, DHCP ranges or reverse DNS
+// zones, whoever made them. Deleting a block in Infoblox can take what is
+// inside it, so even Bloxsmith's own children must go first (Undo all deletes
+// newest first, and says so). When Bloxsmith cannot check, it does not delete.
+func madeBlockBlocker(cli *edit.Client, id string) string {
+	const cantCheck = "Bloxsmith could not check what is left in this address block, so it was not deleted. Try again."
+	p, err := edit.ObjectPath("ipam/address_block", id)
+	if err != nil {
+		return "not a valid Infoblox ID"
+	}
+	body, st, _ := cli.Rest.GetEx(p, nil)
+	if st == 404 {
+		return "" // already gone; the delete reports that
+	}
+	blk, _ := body.(map[string]any)
+	if r, ok := blk["result"].(map[string]any); ok {
+		blk = r
+	}
+	if st != 200 || blk == nil {
+		return cantCheck
+	}
+	esc, err := rest.CSPQ(id)
+	if err != nil {
+		return cantCheck
+	}
+	const limit = 50
+	var left []string
+	count := func(n int, what string) {
+		if n == 0 {
+			return
+		}
+		c := strconv.Itoa(n)
+		if n >= limit {
+			c = strconv.Itoa(limit) + " or more"
+		}
+		left = append(left, c+" "+what)
+	}
+	for _, in := range [][2]string{{"ipam/subnet", "network(s)"}, {"ipam/address_block", "address block(s)"}, {"ipam/address", "address(es)"}, {"ipam/range", "DHCP range(s)"}} {
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+in[0], map[string]string{"_filter": `parent=="` + esc + `"`, "_fields": "id", "_limit": strconv.Itoa(limit)})
+		if err != nil {
+			return cantCheck
+		}
+		count(len(rows), in[1])
+	}
+	cidr, _ := strconv.Atoi(numStr(blk["cidr"]))
+	suffix := reverseSuffix(anyStr(blk["address"]), cidr)
+	if suffix == "" {
+		return cantCheck
+	}
+	zesc, err := rest.CSPQ(suffix)
+	if err != nil {
+		return cantCheck
+	}
+	zones, err := cli.Rest.GetStrict("/api/ddi/v1/dns/auth_zone", map[string]string{"_filter": `fqdn~"` + zesc + `"`, "_fields": "id,fqdn", "_limit": strconv.Itoa(limit)})
+	if err != nil {
+		return cantCheck
+	}
+	inside := 0
+	for _, z := range zones {
+		m, _ := z.(map[string]any)
+		f := strings.ToLower(strings.TrimSuffix(anyStr(m["fqdn"]), "."))
+		if f == suffix || strings.HasSuffix(f, "."+suffix) {
+			inside++
+		}
+	}
+	count(inside, "reverse DNS zone(s)")
+	if len(left) > 0 {
+		return "This address block still holds " + strings.Join(left, ", ") + ", so it was not deleted. Delete the networks and other things inside it first, then try again."
+	}
+	return ""
 }
