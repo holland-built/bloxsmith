@@ -18,9 +18,9 @@ export function collectItems(runs, tenant) {
   const deleted = new Set()
   for (const r of runs || []) {
     if (r.source !== 'delete') continue
-    for (const o of r.objects || []) if (o.state === 'removed' || o.state === 'gone') deleted.add(`${o.kind}\u0000${o.id}`)
+    for (const o of r.objects || []) if (o.state === 'removed' || o.state === 'gone') deleted.add(`${r.tenant || ""}\u0000${o.kind}\u0000${o.id}`)
   }
-  const ordered =[...(runs || [])].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0))
+  const ordered = [...(runs || [])].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0))
   for (const r of ordered) {
     if (!tenant || r.tenant !== tenant || r.source === 'delete') continue
     // Later-made objects first within a job, so a rule goes before its list.
@@ -29,7 +29,7 @@ export function collectItems(runs, tenant) {
       if (o.kind === 'demo_server') { demos++; continue }
       if (!canDelete(o.kind)) continue
       const key = `${o.kind}\u0000${o.id}`
-      if (seen.has(key) || deleted.has(key)) continue
+      if (seen.has(key) || deleted.has(`${tenant}\u0000${key}`)) continue
       seen.add(key)
       items.push({ kind: o.kind, id: o.id, label: o.label || o.id })
     }

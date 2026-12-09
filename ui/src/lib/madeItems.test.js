@@ -43,6 +43,17 @@ test('arrange: each chip, the kind filter and search change the list', () => {
   assert.deepEqual(names({ status: 'all', q: 'nothing like it' }), [])
 })
 
+test('two accounts with the same id: a delete on one does not touch the other', () => {
+  const runs = [
+    run('del', '2026-12-08T10:00:00Z', [obj('address', 'same/1', '10.1.1.1', 'removed')], { source: 'delete', tenant: 'acct-a/-' }),
+    run('a', '2026-12-07T10:00:00Z', [obj('address', 'same/1', '10.1.1.1')], { tenant: 'acct-a/-', source: 'address' }),
+    run('b', '2026-12-07T09:00:00Z', [obj('address', 'same/1', '10.1.1.1')], { tenant: 'acct-b/-', source: 'address' }),
+  ]
+  const items = buildItems(runs)
+  assert.deepEqual(items.map((i) => [i.run.tenant, i.status]).sort(), [['acct-a/-', 'gone'], ['acct-b/-', 'there']])
+  assert.deepEqual(counts(items), { there: 1, deleted: 1, all: 2 })
+})
+
 test('arrange: a change that made nothing shows under All only', () => {
   const items = buildItems(RUNS)
   assert.ok(arrange(items, { status: 'all' }).groups.some((g) => g.items.some((i) => i.jobOnly)))

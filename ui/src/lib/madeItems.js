@@ -17,7 +17,7 @@ export const SORTS = [
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 export const kindWord = (k) => cap(k === 'demo_server' ? 'demo server' : KIND_WORDS[k] || k)
 const GONE = new Set(['removed', 'gone'])
-const keyOf = (o) => `${o.kind}\u0000${o.id}`
+const keyOf = (o, run) => `${run.tenant || ""}\u0000${o.kind}\u0000${o.id}`
 const stamp = (iso) => Date.parse(iso) || 0
 
 // What a not-yet-deleted state says beside the name.
@@ -44,7 +44,7 @@ export function buildItems(runs, demo = {}) {
       const info = o.kind === 'demo_server' ? demo[o.id] : null
       const gone = GONE.has(o.state) || (o.kind === 'demo_server' && info?.status === 'removed')
       listed.push({
-        key: `${run.id}:${keyOf(o)}`, match: keyOf(o), run, o, first: i === 0,
+        key: `${run.id}:${keyOf(o, run)}`, match: keyOf(o, run), run, o, first: i === 0,
         name: o.kind === 'demo_server' && info?.ip ? `Demo server ${info.ip}` : (o.label || o.id),
         kind: o.kind, kindWord: kindWord(o.kind),
         status: gone ? 'gone' : 'there', note: STATE_NOTE[o.state] || '',
@@ -58,13 +58,13 @@ export function buildItems(runs, demo = {}) {
   const extra = []
   for (const run of deletes) {
     for (const o of run.objects || []) {
-      const hits = GONE.has(o.state) ? byMatch.get(keyOf(o)) : null
+      const hits = GONE.has(o.state) ? byMatch.get(keyOf(o, run)) : null
       if (hits) {
         for (const it of hits) { it.status = 'gone'; it.deletedOn ??= run.created }
         continue
       }
       extra.push({
-        key: `${run.id}:${keyOf(o)}`, run, o, deleteRecord: true,
+        key: `${run.id}:${keyOf(o, run)}`, run, o, deleteRecord: true,
         name: o.label || o.id, kind: o.kind, kindWord: kindWord(o.kind),
         status: GONE.has(o.state) ? 'gone' : 'there', note: STATE_NOTE[o.state] || '',
         created: run.created, t: stamp(run.created), source: 'delete', idx: idx++,

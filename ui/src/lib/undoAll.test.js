@@ -29,6 +29,14 @@ test('collectItems: an item a delete record says is deleted is not offered again
   assert.deepEqual(collectItems(runs, T2).items.map((i) => i.id), ['x2'])
 })
 
+test('collectItems: a delete record from another account does not hide this account\'s item', () => {
+  const runs = [
+    { id: 'd', created: '2026-12-08T10:00:00Z', tenant: 'acct-b/-', source: 'delete', objects: [{ kind: 'address', id: 'same', label: 's', state: 'removed' }] },
+    { id: 'a', created: '2026-12-07T10:00:00Z', tenant: 'acct-a/-', source: 'address', objects: [{ kind: 'address', id: 'same', label: 's', state: 'created' }] },
+  ]
+  assert.deepEqual(collectItems(runs, 'acct-a/-').items.map((i) => i.id), ['same'])
+})
+
 test('shownName: an item with no saved name is not shown as its id', () => {
   const id = 'dns/record/74e2bd3f'
   assert.equal(shownName({ kind: 'dns_record', id, label: id }), 'DNS name (no name saved)')
