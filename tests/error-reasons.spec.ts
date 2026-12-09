@@ -65,6 +65,8 @@ test('Block on the search result: a timed-out write says to check first, and onl
   await page.goto('/#dossier?q=bad.example.com');
   const lookup = page.locator('[data-threat-lookup]');
   await lookup.getByRole('button', { name: 'Block domain' }).click();
+  expect(writes).toBe(0);
+  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(lookup.getByText(/did not answer within 12s/)).toBeVisible();
 
   // Nothing sends it a second time on its own.
@@ -75,6 +77,8 @@ test('Block on the search result: a timed-out write says to check first, and onl
   await expect(lookup.getByRole('button', { name: 'Re-check' })).toHaveCount(0);
   await expect(lookup.getByText(/refresh and re-check before retrying/)).toBeVisible();
   await lookup.getByRole('button', { name: 'Send the block again' }).click();
+  expect(writes).toBe(1);
+  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect.poll(() => writes).toBe(2);
 });
 
@@ -93,9 +97,14 @@ test('Unblock on the search result: the button after a timeout says it sends the
   await page.goto('/#dossier?q=bad.example.com');
   const lookup = page.locator('[data-threat-lookup]');
   await lookup.getByRole('button', { name: 'Block domain' }).click();
+  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
   await lookup.getByRole('button', { name: 'Unblock' }).click();
+  expect(unblocks).toBe(0);
+  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(lookup.getByText(/refresh and re-check before retrying/)).toBeVisible();
   await lookup.getByRole('button', { name: 'Send the unblock again' }).click();
+  expect(unblocks).toBe(1);
+  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect.poll(() => unblocks).toBe(2);
 });
 

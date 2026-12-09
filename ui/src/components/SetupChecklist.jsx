@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
-import AiProviderForm from './AiProviderForm.jsx'
 import DemoSettingsForm from './DemoSettingsForm.jsx'
-import PurposeChoice from './PurposeChoice.jsx'
 import { useGroups } from '../lib/groups.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 
 // "Finish setting up": the optional setup after the first Infoblox key. It
-// opens once over the dashboard (VaultGate sends bx:open-setup), and
-// Settings > Setup checklist opens it again. Nothing here is required, and
+// opens from Settings > Connections > Setup checklist. Nothing here is required, and
 // every form is the same one its usual page uses, so a setting has one home.
 
 const linkBtn = 'text-note font-medium text-link underline underline-offset-2'
@@ -40,6 +37,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const demoOn = useGroups().demo
   const demo = useApi(demoOn ? '/api/demo/status' : null)
   const brand = useApi('/api/brand')
+  const templates = useApi('/api/templates')
 
   useEffect(() => { panelRef.current?.focus() }, [])
   // The logo dialog is App's; read the brand again once it closes.
@@ -78,18 +76,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
         </p>
 
         <ul>
-          {/* Asked first, and always open: it decides whether demo data and examples appear. */}
-          {demoOn && <li className="py-3 border-t border-line-2" data-setup-item="purpose">
-            <PurposeChoice idPrefix="setup" />
-          </li>}
-          <Item id="ai" title="AI answers" why="Ask questions about your network in plain words on the Ask AI page."
-            checking={!vault.data} done={!!vault.data?.llm?.hasKey} doneText="An AI provider is saved" open={open === 'ai'} onToggle={() => toggle('ai')}>
-            {/* Wait for the status: in a container the Ollama button points elsewhere. */}
-            {vault.data ? <AiProviderForm llm={vault.data.llm} inContainer={inContainer} idPrefix="setup-ai" onSaved={vault.refetch} />
-              : <p className="text-note text-dim">Checking…</p>}
-          </Item>
-
-          {demoOn && <Item id="demo" title="Demo server" why="Build a NIOS-X DNS server on your Proxmox host for customer demos."
+          {demoOn && <Item id="demo" title="Demo server" why="Prepare a DNS server for customer demos."
             checking={!demo.data} done={demoReady} doneText="Saved and ready" open={open === 'demo'} onToggle={() => toggle('demo')}>
             {!vault.data ? <p className="text-note text-dim">Checking…</p> : inContainer ? (
               <p className="text-note text-txt" data-setup-docker="">
@@ -106,6 +93,11 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
             <button type="button" className="px-3 py-2 rounded-control bg-accent text-on-accent text-copy font-medium" onClick={onOpenBrand}>
               Open logo and company name
             </button>
+          </Item>
+          <Item id="templates" title="Site templates" why="Choose a saved plan for a branch office."
+            checking={templates.loading} done={Array.isArray(templates.data) && templates.data.some((t) => t.type === 'site' && t.valid)} doneText="Site templates are ready"
+            open={open === 'templates'} onToggle={() => toggle('templates')}>
+            <a className={linkBtn} href="#automate?job=branch" onClick={onClose}>Open Set up a branch office</a>
           </Item>
         </ul>
 

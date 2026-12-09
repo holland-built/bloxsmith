@@ -1,3 +1,4 @@
+import { nextStep, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -27,15 +28,15 @@ test('after Preview, the IP job can be copied as Terraform, loaded only then', a
   const scripts: string[] = [];
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
-  await page.goto('/#automate');
-  const job = page.locator('[data-automate-job]:not([hidden])');
+  const job = await startJob(page, 'ip');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
+  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host-01').fill('printer-02');
   await expect(job.locator('[data-terraform]')).toHaveCount(0);
   expect(scripts.filter((u) => /terraform/i.test(u))).toEqual([]);
 
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await nextStep(job, 4, 'Check what will be made');
   await job.getByText('Run this from Terraform instead').click();
   await job.getByRole('button', { name: 'Copy as Terraform' }).click();
   await expect(job.locator('[data-terraform]').getByRole('status')).toHaveText('Copied. Paste it into a main.tf file.');
@@ -54,12 +55,12 @@ test('after Preview, the IP job can be copied as Terraform, loaded only then', a
 test('after Preview, both copies can be downloaded as a ready-to-run script', async ({ page }) => {
   await page.route('**/api/chart/options', (route) => json(route, { portal: 'https://csp.eu.infoblox.com' }));
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
-  await page.goto('/#automate');
-  const job = page.locator('[data-automate-job]:not([hidden])');
+  const job = await startJob(page, 'ip');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
+  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host-01').fill('printer-02');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await nextStep(job, 4, 'Check what will be made');
 
   for (const [kind, tool, file, name, code] of [
     ['terraform', 'Terraform', 'run-terraform.sh', 'main.tf', 'resource "bloxone_ipam_address" "this" {'],
@@ -84,12 +85,12 @@ test('after Preview, both copies can be downloaded as a ready-to-run script', as
 
 async function previewIp(page: import('@playwright/test').Page) {
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
-  await page.goto('/#automate');
-  const job = page.locator('[data-automate-job]:not([hidden])');
+  const job = await startJob(page, 'ip');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
+  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host-01').fill('printer-02');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await nextStep(job, 4, 'Check what will be made');
   await job.getByText('Run this from Terraform instead').click();
   return job.locator('[data-terraform]');
 }

@@ -16,6 +16,9 @@ import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
 
+const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
+const QUICK = new Set(['ip', 'dns', 'network', 'branch', 'demo'])
+
 const fullForms = () => import('./Provision.jsx')
 // The jobs with a longer form under More options: which one, and what it adds.
 const FullForm = lazy(fullForms)
@@ -52,10 +55,11 @@ function needsFresh(job, was, now) {
 
 // The page after the address changed to hp. slots holds every job opened so far.
 function follow(state, hp) {
-  const { job: want, ...params } = hp
+  const { job: want, step, ...params } = hp
   const job = isJob(want) ? want : state.job
   const given = isJob(want) ? params : {}
   const old = state.slots[job]
+  if (step && !Object.keys(params).length && old) return job === state.job ? state : { ...state, job }
   let slot
   if (!old) slot = { n: 0, given, answers: answersFor(job, given) }
   else if (JSON.stringify(old.given) === JSON.stringify(given)) slot = old
@@ -175,6 +179,7 @@ export default function AutomatePage() {
     return () => window.removeEventListener('bx:tenant-changed', fresh)
   }, [])
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
+  const vaultApi = useApi('/api/vault/status')
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)
 
@@ -193,6 +198,19 @@ export default function AutomatePage() {
     if (j.job === job) focusJob(job)
     window.location.hash = hrefOf(j.job)
   }
+
+  const quick = QUICK.has(job) && !slots[job]?.answers.more
+  if (quick && jobOn(switches, job)) return (
+    <div className="w-full px-4 sm:px-6 py-5 flex flex-col gap-4">
+      <div><PageTitle className="mb-1">Do a job</PageTitle><TabIntro>Pick a job, answer a few questions, and check what will be made before anything changes.</TabIntro></div>
+      <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
+        <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${runsApi.data?.tenant || vaultApi.data?.active || ''}`}
+          job={job} start={slots[job]?.answers || {}} account={runsApi.data?.tenant || vaultApi.data?.active || ''}
+          ro={ro.readOnly} onBuilt={runsApi.refetch} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>
+      </section>
+      <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
+    </div>
+  )
 
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">

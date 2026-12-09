@@ -1,3 +1,4 @@
+import { nextStep, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -61,12 +62,12 @@ test('Automate: Get an IP address preview says what it checked and what it skipp
   await page.route('**/api/ipam/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] }));
   await page.route('**/api/selfservice/allocate', (route) =>
     json(route, { ok: true, dry_run: true, addresses: [{ address: '10.16.8.201' }], checked: CHECKED, skipped: [SKIP] }));
-  await page.goto('/#automate');
-  const job = page.locator('[data-automate-job]:not([hidden])');
+  const job = await startJob(page, 'ip');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
-  await job.getByRole('button', { name: 'Preview' }).click();
-  await expectChecked(job.locator('[data-result-of="allocate"]'));
+  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await nextStep(job, 3, 'Details');
+  await nextStep(job, 4, 'Check what will be made');
+  await expectChecked(job.locator('[data-write-preview]'));
 });
 
 test('Editor: a subnet create preview says what it checked and what it skipped', async ({ page }) => {
