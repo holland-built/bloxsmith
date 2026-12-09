@@ -11,8 +11,9 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 const HERE = 'tenant-a/-';
 const SPACE = 'ipam/ip_space/sp1';
 const BLOCK = 'ipam/address_block/b1';
-const LABEL = { [SPACE]: 'bloxsmith-demo-sholland', [BLOCK]: '10.241.0.0/16' } as Record<string, string>;
-const MADE = { [SPACE]: true, [BLOCK]: false } as Record<string, boolean>;
+const NEWB = 'ipam/address_block/b2';
+const LABEL = { [SPACE]: 'bloxsmith-demo-sholland', [BLOCK]: '10.241.0.0/16', [NEWB]: '10.242.0.0/16' } as Record<string, string>;
+const MADE = { [SPACE]: true, [BLOCK]: false, [NEWB]: false } as Record<string, boolean>;
 
 type Opts = { more?: number; unlisted?: number; failBlockDelete?: { status: number; body?: unknown } | 'network'; staleBlockCode?: boolean; bumpSpaceCode?: boolean };
 
@@ -28,9 +29,10 @@ async function world(page: Page, opts: Opts = {}) {
     const id = String(b.id);
     const kind = String(b.kind);
     if (!state.alive.has(id)) return r.fulfill(json({ ok: true, dry_run: b.dry, gone: true, already_gone: !b.dry, kind, id, label: id, confirm: 'gone' }));
-    const holds = id === SPACE && state.alive.has(BLOCK);
-    const blocked = holds ? 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.' : '';
-    const inside = holds ? [{ kind: 'address_block', id: BLOCK, label: LABEL[BLOCK], made: MADE[BLOCK] }] : [];
+    const kids = id === SPACE ? [BLOCK, NEWB].filter((k) => state.alive.has(k)) : [];
+    const holds = kids.length > 0;
+    const blocked = holds ? `This IP space still holds ${kids.length} address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.` : '';
+    const inside = kids.map((k) => ({ kind: 'address_block', id: k, label: LABEL[k], made: MADE[k] }));
     if (b.dry) {
       state.checks.push(id);
       const stale = state.opts.staleBlockCode && id === BLOCK && state.checks.filter((x) => x === BLOCK).length > 1;
@@ -116,6 +118,27 @@ test('a failing child stops the run with its reason, the space is not attempted,
   await res.getByRole('button', { name: 'Try the rest again' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   expect(w.deletes).toEqual([BLOCK, SPACE]);
+});
+
+test('Try the rest again with something new inside goes back to the confirmation and deletes nothing more', async ({ page }) => {
+  const w = await world(page, { failBlockDelete: { status: 409, body: { ok: false, error: 'Infoblox said it still holds 1 network.' } } });
+  const row = await toConfirm(page);
+  await row.getByRole('button', { name: 'Delete 2 items' }).click();
+  const res = page.getByRole('status').filter({ hasText: 'Stopped: 0 deleted, 2 not deleted' });
+  await expect(res).toBeVisible();
+  // The cause goes away, but a new block has appeared inside the space.
+  w.opts.failBlockDelete = undefined;
+  w.alive.add(NEWB);
+  await res.getByRole('button', { name: 'Try the rest again' }).click();
+  const box = row.getByRole('group', { name: /and what is inside/ });
+  await expect(box.getByRole('alert')).toContainText('new or changed since you confirmed');
+  await expect(box.getByRole('list', { name: 'Items in delete order' }).getByRole('listitem')).toHaveCount(3);
+  await expect(box.getByRole('button', { name: 'Delete 3 items' })).toBeVisible();
+  expect(w.deletes).toEqual([]);
+  // Confirming again deletes all three, the space last.
+  await box.getByRole('button', { name: 'Delete 3 items' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 3 deleted' })).toBeVisible();
+  expect(w.deletes[w.deletes.length - 1]).toBe(SPACE);
 });
 
 test('a failure with no answer at all, or a 500, keeps its reason on screen', async ({ page }) => {

@@ -260,3 +260,17 @@ test('replanInside: a retry after a stop takes fresh codes and finishes; nothing
   assert.deepEqual(out.map((r) => r.result), ['deleted', 'deleted'])
   assert.ok(!w.calls.includes(`delete ${w.X}`))
 })
+
+test('replanInside: an item whose made flag flipped since the confirmation comes back as needing confirmation, not as runnable', async () => {
+  const w = bumping({ failB: true })
+  const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)
+  const first = await runInsidePlan(p.rows, deps(w))
+  assert.equal(first[0].result, 'failed')
+  assert.equal(first[0].made, false)
+  w.state.failB = false
+  const before = w.calls.filter((c) => c.startsWith('delete ')).length
+  w.made[w.B] = true // what the owner was told "Not made by Bloxsmith" about is now shown as made
+  const re = await replanInside({ kind: 'ip_space', id: w.S }, w.check, first)
+  assert.deepEqual(re.extra.map((r) => r.id), [w.B])
+  assert.equal(w.calls.filter((c) => c.startsWith('delete ')).length, before)
+})

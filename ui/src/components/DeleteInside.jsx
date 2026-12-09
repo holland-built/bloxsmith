@@ -105,7 +105,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
       setRows([...kept, ...p.rows])
       if (p.extra.length > 0 || p.stays.length > 0) {
         setNotice(p.extra.length > 0
-          ? `${plural(p.extra.length, 'item was', 'items were')} not on the list you confirmed. Check it and confirm again. Nothing more was deleted.`
+          ? `${plural(p.extra.length, 'item was', 'items were')} new or changed since you confirmed. Check the list and confirm again. Nothing more was deleted.`
           : 'Something cannot be deleted now. Nothing more was deleted.')
         setPhase('confirm')
         return

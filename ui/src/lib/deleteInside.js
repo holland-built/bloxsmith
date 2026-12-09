@@ -168,8 +168,14 @@ export async function runInsidePlan(rows, { check, del, canWrite, sameAccount, o
 export async function replanInside(container, check, original) {
   const p = await planInside(container, check)
   if (p.error) return p
-  const seen = new Set(original.map((r) => r.key))
-  return { ...p, extra: p.rows.filter((r) => !seen.has(r.key)) }
+  const was = new Map(original.map((r) => [r.key, r]))
+  // Not on the confirmation, or shown differently from what the person was
+  // told (made by Bloxsmith or not, changed or not): both need confirming again.
+  const differs = (r) => {
+    const o = was.get(r.key)
+    return !o || (r.made === true) !== (o.made === true) || (r.changed === true) !== (o.changed === true)
+  }
+  return { ...p, extra: p.rows.filter(differs) }
 }
 
 /** "Done: 2 deleted" or "Stopped: 1 deleted, 1 not deleted". */
