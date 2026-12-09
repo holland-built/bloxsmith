@@ -1141,6 +1141,17 @@ const CLAIMS = [
     ],
   },
 
+  {
+    panel: 'incidents-triage',
+    says: /Seen marks stay in this browser for 14 days\./,
+    file: 'ui/src/tabs/Incidents.jsx',
+    proofs: [
+      { re: /const ACK_DAYS = 14\b/, expect: 'Seen marks last 14 days' },
+      { re: /Date\.now\(\) - ACK_DAYS \* 86400000/, expect: 'the saved marks expire after that many days' },
+      { re: /localStorage\.setItem\(ACKS_KEY, JSON\.stringify\(acks\)\)/, expect: 'marks are saved in this browser' },
+    ],
+  },
+
   // ---- Value: Bloxsmith activity ----
   {
     panel: 'value-work',

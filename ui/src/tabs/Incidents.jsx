@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { useApi } from '../lib/api.js'
@@ -148,7 +149,7 @@ export default function Incidents() {
       let body = null
       try { body = await res.json() } catch { /* non-json body */ }
       if (res.status === 403) {
-        setActionStatusState((p) => ({ ...p, [id]: { pending: false, error: 'operator required' } }))
+        setActionStatusState((p) => ({ ...p, [id]: { pending: false, error: 'You need permission to make changes. Check Settings > Write access.' } }))
         return
       }
       if (!res.ok || !body?.ok) {
@@ -172,6 +173,7 @@ export default function Incidents() {
           <UpdatedPill api={incApi} tip="Incidents to triage, by category and severity. The list refreshes every 20 seconds."  />
         </div>
       </div>
+      <AboutPage page="Incidents" />
       <CardGrid layoutKey="incidents">
         {/* The severity counts lead (owner, 2026-11-10): they sat under the
             whole Triage table, so the page's answer was the last thing on it.
@@ -530,7 +532,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
           reason={failedFeeds.length ? `Information unavailable for: ${failedFeeds.join(', ')}` : 'one or more checks failed'}
         />
       ) : signals.length === 0 ? (
-        <Empty>no issues detected — all metrics within normal thresholds</Empty>
+        <Empty>Nothing needs attention right now.</Empty>
       ) : rows.length === 0 ? (
         <Empty>no signals match</Empty>
       ) : (

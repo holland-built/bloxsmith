@@ -149,31 +149,33 @@ test('the box looks up an address, and asks the AI a question once', async ({ pa
   expect(asked).toBe(1);
 });
 
-test('the rail holds the four everyday jobs and marks where you are', async ({ page }) => {
+test('the side menu lists jobs once and marks a bookmarked address job', async ({ page }) => {
   await feeds(page, {});
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Get an address is a job on Automate since 2026-12-01; its address opens it.
   await page.goto('/#selfservice');
   const rail = page.locator('[data-job-rail]');
-  await expect(rail.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
-  await expect(rail.getByRole('link', { name: 'Automate' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('header').getByRole('link', { name: /Provision/ })).toHaveCount(0);
+  await expect(rail.getByRole('button', { name: 'Automate pages' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(rail.getByRole('group', { name: 'Automate', exact: true }).getByRole('link')).toHaveText([
+    'Quick jobs', 'Get an address', 'Build a network or site', 'Edit one item', 'Block or allow sites', 'Undo and history',
+  ]);
+  await expect(rail.getByRole('link', { name: 'Get an address', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.locator(':scope > a')).toHaveCount(0);
+  await expect(page.locator('main h1')).toHaveText('Get an address');
 });
 
-test('on a phone the jobs are a bar along the bottom, and All pages reaches every page', async ({ page }) => {
+test('on a phone All pages holds the three groups without a duplicate bottom bar', async ({ page }) => {
   await feeds(page, {});
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const bar = page.locator('[data-job-bar]');
-  await expect(bar).toBeVisible();
-  await expect(bar.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
+  await expect(page.locator('[data-job-bar]')).toHaveCount(0);
   await expect(page.locator('[data-job-rail]')).toBeHidden();
-  await page.getByRole('button', { name: 'All pages' }).click();
-  // 22 with Protected names and its separate Demo sandbox; 20 with Visibility (2026-12-02).
-  await expect(page.getByRole('menuitem')).toHaveCount(23);
-  await expect(page.getByRole('menuitem', { name: 'Protected names', exact: true })).toBeVisible();
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(width).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: 'All pages', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'All pages' });
+  await expect(menu.getByRole('group')).toHaveCount(3);
+  await expect(menu.getByRole('menuitem')).toHaveCount(24);
+  await expect(menu.getByRole('menuitem', { name: 'Demo data', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Protected names', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('See full subnets lands on the subnet table, not the charts above it', async ({ page }) => {

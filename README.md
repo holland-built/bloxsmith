@@ -433,21 +433,8 @@ rm -rf ~/Library/Application\ Support/bloxsmith
 
 </details>
 
-<details>
-<summary><b>Troubleshooting</b></summary>
+[Troubleshooting](docs/TROUBLESHOOTING.md): help with locked vaults, failed loads, permissions and demo servers.
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| Port 8080 is already in use | Another program has it | Change `PORT` in `docker-compose.yml`, or run `bloxsmith --port 9090` |
-| macOS says the app cannot be opened | The program is not signed by Apple | Right-click > **Open**, or run `xattr -dr com.apple.quarantine` on the file |
-| Windows SmartScreen blocks it | The program is not signed by Microsoft | Click **More info** > **Run anyway** |
-| **Incidents** or **Infra** says *Infoblox refused the call (HTTP 403)* | Most often, your Portal user is not in the `ib-mcp-server-user` group | Ask your Infoblox account admin to add you to it, then reload the page |
-| Audit log says *could not verify* | The audit signing key volume was lost | Keep `noc-audit-trust` when you replace the container |
-
-The signing warnings only apply to Homebrew and the installer scripts. The Docker install never
-puts a program on your computer.
-
-</details>
 
 <details>
 <summary><b>Code signing</b></summary>

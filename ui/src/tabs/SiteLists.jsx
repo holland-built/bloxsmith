@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 // Site lists: put a list of websites into a security policy (owner,
 // 2026-11-12). The sites come from the top sites, a CSV file or pasted text.
 // Top sites compares Infoblox's InfoRank list of the most popular domains with
@@ -15,7 +16,7 @@ import { useWriteFlow } from '../lib/writeFlow.js'
 import { compareTop, neverAdd, parseCsv, parsePasted } from '../lib/siteList.js'
 import { authFetch } from '../lib/authFetch.js'
 import { ColumnHeading, FormColumns, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
-import { COLORS, FetchError, FIELD_CLS, PreviewApply, TabIntro } from '../components/ui.jsx'
+import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import MadeRecent from '../components/MadeRecent.jsx'
@@ -559,8 +560,8 @@ export default function SiteLists() {
 
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Site lists</PageTitle>
-      <TabIntro>Put a list of websites into a security policy, to block, allow, log or redirect them.</TabIntro>
+      <PageTitle className="mb-1">Block or allow sites</PageTitle>
+      <AboutPage page="Block or allow sites" />
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
       <FormColumns form={
         <section aria-labelledby="sl-form-h" className="flex flex-col gap-5">

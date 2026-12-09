@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -56,7 +57,8 @@ function ProtectedNamesProduction() {
     return () => window.removeEventListener('bx:tenant-changed', reset)
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <header className="pn-head"><h1>Protected names</h1><p>Read-only: nothing changes.</p></header>
+    <header className="pn-head"><h1>Protected names</h1></header>
+    <AboutPage page="Protected names" />
     <ProtectedNamesComparison key={account} />
   </div></div>
 }
@@ -69,7 +71,8 @@ export function ProtectedNamesDemo() {
     return () => window.removeEventListener('bx:tenant-changed', reset)
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <header className="pn-head pn-row"><div><h1>Demo sandbox</h1><p>Try the protected-name workflow with sample data only.</p></div></header>
+    <header className="pn-head pn-row"><div><h1>Demo sandbox</h1></div></header>
+    <AboutPage page="Demo sandbox" />
     <ProtectedNamesDemoContent key={account} />
   </div></div>
 }

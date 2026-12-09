@@ -1,8 +1,9 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
 import { chainRows, eventTally, foldNightly, joinPages, olderPages, pageOf, readShortfall, truncationNote } from '../lib/auditChain.js'
 import { sampleCountLabel } from '../lib/sampleCount.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme, TabIntro } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { eventWord } from '../lib/plainWords.js'
@@ -138,11 +139,11 @@ export default function Audit() {
     <div data-layout="record" className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">
-          <PageTitle>Audit</PageTitle>
+          <PageTitle>Activity log</PageTitle>
           <UpdatedPill api={chain} tip="When Bloxsmith's change record last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
-      <TabIntro>Who changed what, in Bloxsmith and in the Infoblox Portal.</TabIntro>
+      <AboutPage page="Activity log" />
       <TrustStrip chain={chain} entries={entries} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

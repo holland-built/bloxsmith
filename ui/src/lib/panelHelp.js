@@ -43,6 +43,16 @@
 // step with which grids are managed.
 // ---------------------------------------------------------------------------
 
+// The page and its Help panel read the same opening lines in docs/TABS.md.
+export function pageAbout(markdown, page) {
+  const section = markdown.split(`\n## ${page}\n`)[1]?.split('\n## ')[0]
+  if (!section) return null
+  const labels = ['What it is for', 'When to use it', 'What it can change']
+  const lines = section.trimStart().split('\n').slice(0, 3)
+  if (!labels.every((label, i) => lines[i]?.startsWith(`${label}: `))) return null
+  return labels.map((label, i) => ({ label, text: lines[i].slice(label.length + 2) }))
+}
+
 export const PANEL_HELP = {
   // ---- Overview ----
   'dns-hero': {
@@ -50,7 +60,7 @@ export const PANEL_HELP = {
     look: 'The big figure is the latest hour, compared with the first hour on the chart. Below it, over 24 hours: average answer time, and the share of lookups answered without an error, not found, and failed.',
   },
   'license-inventory': {
-    what: 'Every Infoblox licence on this tenant, what it covers, when it runs out, and how many you hold.',
+    what: 'Every Infoblox licence on this account, what it covers, when it runs out, and how many you hold.',
     look: 'Time Left turns amber under 90 days and red under 30. Sort by that column to see what expires soonest.',
   },
 
@@ -65,15 +75,15 @@ export const PANEL_HELP = {
   },
   'daily-top-capacity-risks': {
     what: 'A big network with only 40 addresses spare is a worse problem than a tiny one sitting at 99% full, so this ranks by addresses left, not by fullness.',
-    look: 'Click a row to open that subnet on the Network tab. The small always-full links, anything under 16 addresses, are left out on purpose.',
+    look: 'Click a row to open that network on the Network page. The small always-full links, anything under 16 addresses, are left out on purpose.',
   },
   'daily-hosts-attention': {
     what: 'Machines whose state is anything other than online or active, including the ones that never reported a state at all.',
-    look: 'Click a row to open the Infra tab already narrowed to these. Offline or in error comes first with a red dot, then degraded in amber, then the rest in grey.',
+    look: 'Click a row to open the Servers page already narrowed to these. Offline or in error comes first with a red dot, then degraded in amber, then the rest in grey.',
   },
   'daily-dns-zone-issues': {
     what: 'DNS zones with at least one configuration problem recorded against them, and what each of those problems is.',
-    look: 'The number is how many problems that zone has. Click a row to open the DNS tab filtered to just these zones.',
+    look: 'The number is how many problems that zone has. Click a row to open the DNS page filtered to just these zones.',
   },
 
   // ---- Network ----
@@ -106,12 +116,12 @@ export const PANEL_HELP = {
     look: 'Amber from 70% full, red from 90%. A subnet nobody measured gets a grey Unknown badge, no bar and dashes, and sorts to the bottom whichever way you sort.',
   },
 
-  // ---- A chart saved from Build a chart, on any page ----
+  // ---- A chart saved from Charts, on any page ----
   // Every saved chart's panelId is saved-<id>; they all share this entry
   // (Card's helpKey). panelHelp.test.js knows it has no literal panelId.
   'saved-chart': {
-    what: 'A chart you made in Build a chart and added to this page. It is redrawn from your Infoblox account each time the page opens.',
-    look: 'Open it in Build a chart to change it. Remove takes it off; on a chart that replaced a panel, Restore original brings that panel back instead.',
+    what: 'A chart you made in Charts and added to this page. It is redrawn from your Infoblox account each time the page opens.',
+    look: 'Open it in Charts to change it. Remove takes it off; on a chart that replaced a panel, Restore original brings that panel back instead.',
   },
 
   // ---- Dns ----
@@ -132,7 +142,7 @@ export const PANEL_HELP = {
     look: 'Click a kind to list just those zones in DNS Zones. A zone that publishes no cache time is never examined, so it is counted as not checked. Those zones are unchecked, not clean.',
   },
   'dns-services': {
-    what: 'Each DNS service running on this tenant, with any comment written against it and the pool it belongs to.',
+    what: 'Each DNS service running on this account, with any comment written against it and the pool it belongs to.',
     look: 'This panel is hidden when no DNS service is detected; a dashed row takes its place and offers to show it anyway.',
   },
   'dns-query-volume-7d': {
@@ -188,7 +198,7 @@ export const PANEL_HELP = {
     look: 'Each day is one column: the green part was blocked, the grey cap on top was let through. Point at a column to read both figures.',
   },
   'security-soc-insights': {
-    what: 'Threat campaigns the security service has raised against your tenant, with how many events each caused and when it was last seen.',
+    what: 'Threat campaigns the security service has raised against your account, with how many events each caused and when it was last seen.',
     look: 'A column that reads the same on every row is hidden to save space. A dash means the source never reported that figure; it does not mean zero.',
   },
   'security-asset-insights': {
@@ -226,7 +236,7 @@ export const PANEL_HELP = {
     look: 'Scroll for the rest. Host ID is the ID Infoblox gives that box; Apps is how many services are loaded onto it.',
   },
   'infra-jobs': {
-    what: 'Recent background tasks Infoblox ran for this tenant — when each was created, what kind it was, and how it ended.',
+    what: 'Recent background tasks Infoblox ran for this account: when each was created, what kind it was, and how it ended.',
     look: '50 tasks at most. User is deliberately cut at the @ sign, so you can see who ran a task without the full email address ever leaving the server.',
   },
   'infra-dfp-services': {
@@ -271,11 +281,11 @@ export const PANEL_HELP = {
   },
   'incidents-triage': {
     what: 'Every problem the last check found: what it affects, how serious it is, and how long ago it first appeared.',
-    look: 'Ticking Ack fades a row so you can see what is left — it only affects your screen and is gone on reload. Age reads "unknown" when nothing ever recorded a first sighting.',
+    look: 'Seen marks stay in this browser for 14 days. They do not close the incident in Infoblox. Age reads "unknown" when no first sighting was recorded.',
   },
   'incidents-soc-queue': {
     what: 'Work raised outside this dashboard that still needs somebody to act on it.',
-    look: 'Open items come first. Click the wording for the full record. Resolve closes an open item; Reopen shows on a resolved row when you point at it. Both need operator rights, and say so if you lack them.',
+    look: 'Open items come first. Click one for the full record. Resolve and Reopen change it in Infoblox. Both need permission to make changes; check Settings > Write access.',
   },
   'incidents-action-volume': {
     what: 'The same work items counted by the day each was last touched, so a growing backlog is visible.',
@@ -385,7 +395,7 @@ export const PANEL_HELP = {
   // ---- Made with Bloxsmith ----
   'made-all': {
     what: 'Everything Bloxsmith made and deleted on any page, newest first, and the demo servers still there.',
-    look: '"Safe to delete" means Bloxsmith made the item and it has not changed since. Remove, on an Automate job or a demo server, lists what is still there, then deletes exactly that.',
+    look: '"Safe to delete" means Bloxsmith made the item and it has not changed since. Remove, on a Quick jobs run or a demo server, lists what is still there, then deletes exactly that.',
   },
   'made-find': {
     what: 'Find any item of these kinds by name or address, whoever made it.',
@@ -465,7 +475,7 @@ export const PANEL_HELP = {
 
 // ---------------------------------------------------------------------------
 // The last line of every About: where the panel's numbers come from, and
-// whether Build a chart can redraw it. The facts are dashboard/panel_sources.go
+// whether Charts can redraw it. The facts are dashboard/panel_sources.go
 // (as panelSources.json); only the sentence around them lives here.
 // ---------------------------------------------------------------------------
 
@@ -473,7 +483,7 @@ export const PANEL_HELP = {
 export function builtLine(src) {
   if (!src) return null
   const from = `Built from ${src.source}.`
-  if (src.builder === 'exact') return `${from} Build a chart can redraw this.`
-  if (src.builder === 'copy') return `${from} Build a chart can draw a copy of the chart, though ${src.why}.`
-  return `${from} Build a chart can't redraw it: ${src.why}.`
+  if (src.builder === 'exact') return `${from} Charts can redraw this.`
+  if (src.builder === 'copy') return `${from} Charts can draw a copy of the chart, though ${src.why}.`
+  return `${from} Charts can't redraw it: ${src.why}.`
 }

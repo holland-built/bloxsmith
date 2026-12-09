@@ -1,7 +1,8 @@
+import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { PageRail, PageTitle } from '../components/kit.jsx'
-import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError, TabIntro } from '../components/ui.jsx'
+import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
 import { withToken } from '../lib/authFetch.js'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
@@ -115,7 +116,7 @@ export default function DemoServer() {
     <PageRail>
       <div className="w-full px-6 py-5">
         <PageTitle className="mb-1">Demo server</PageTitle>
-        <TabIntro>Builds a NIOS-X server on Proxmox, gives it DNS, and proves it answers.</TabIntro>
+        <AboutPage page="Demo server" />
 
         <CardGrid layoutKey="demo">
           <Card panelId="demo-settings" span={3} title="Settings" note="saved securely on this computer; the sign-up code is never shown again">

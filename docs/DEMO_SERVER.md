@@ -3,7 +3,7 @@
 The **Demo server** page builds a NIOS-X server on Proxmox while a customer watches, and shows the Terraform code behind each Infoblox step. It takes the next free address from Infoblox, starts DNS on the new server with a demo zone, and proves the Proxmox host can look names up through it. **Tear down** removes it again.
 
 > [!WARNING]
-> **Build it** makes real things: a VM on your Proxmox host, and an IP space, subnet, address, host and DNS zone in your Infoblox tenant. Use a lab or demo tenant. **Tear down** deletes what the run made, after showing you the list.
+> **Build it** makes real things: a VM on your Proxmox host, and an IP space, subnet, address, host and DNS zone in your Infoblox account. Use a lab or demo account. **Tear down** deletes what the run made, after showing you the list.
 
 ## What you need first
 
@@ -93,7 +93,7 @@ rm /etc/sudoers.d/bloxsmith-demo
 
 ## Run the demo, step by step
 
-1. In the menu on the left, open **Change** and click **Demo server**.
+1. In the menu on the left, open **Demo** and click **Demo server**.
 2. Fill in **Settings** and press **Save settings**. You do this once. The join token is kept encrypted and is never shown again.
 3. Press **Preview**. It checks your settings, the API key, OpenTofu, the image, SSH to Proxmox and the bridge. Nothing is created yet. Fix anything marked as failed, then press **Preview** again.
 4. Show the customer **The Infoblox code** panel. Its tabs (**Network**, **Next free IP**, **DNS**) hold the Terraform each step will run. The panel clears when the build finishes, so show it now or press **Preview** again afterwards.

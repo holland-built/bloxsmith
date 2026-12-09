@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 // Visibility: the Glean "Visibility Assessment Tech Debt" findings, read live
 // from this tenant, with no dollar values (owner's pick A1 + B2 in
 // mockups/visibility.html). Four category tiles, then one panel per finding
@@ -186,7 +187,7 @@ export default function Visibility() {
   return (
     <div className="ov-look vis-page">
       <div className="vis-bar">
-        <PageTitle>Visibility Assessment</PageTitle>
+        <PageTitle>Visibility</PageTitle>
         <span className="vis-who">
           {customer ? <strong>{customer}</strong> : null}
           {customer && data?.reportDate ? ' · ' : ''}
@@ -198,6 +199,7 @@ export default function Visibility() {
         <a className="vis-btn" href={CSV_URL} download title="The same counts as a spreadsheet; the Glean agent reads this too">{Icon.dl}<span>Counts (CSV)</span></a>
       </div>
 
+      <AboutPage page="Visibility" />
       {error ? (
         <div role="alert" className="vis-err">
           {data

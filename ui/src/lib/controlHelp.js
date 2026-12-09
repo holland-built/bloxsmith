@@ -40,18 +40,18 @@
 export const CONTROL_HELP = {
   'all-pages': {
     label: 'All pages',
-    what: 'On a phone, every page in the app, in five groups. On a wider screen every page is in the menu down the left side instead, with the everyday ones on top.',
+    what: 'On a phone, every page in the app, in three groups: Dashboard, Automate and Demo. On a wider screen every page is in the menu down the left side instead.',
   },
   'search-box': {
     label: 'Search or ask',
-    what: 'Type an IP, a subnet or a name to look it up, or a question for the AI. Before you press Enter it says where Enter will take you.',
+    what: 'Type an IP address, a network or a name to look it up, or a question for the AI. Before you press Enter it says where Enter will take you.',
   },
   updates: {
     label: 'Update v…',
     what: 'Appears at the top of the screen only when a newer version exists, and nothing is shown there when you are already up to date. Pressing it installs that version and reloads the page.',
   },
   'connection-status': {
-    label: 'The tenant name',
+    label: 'The account name',
     what: "The dot: green is connected with data arriving, amber is connected but nothing came back, red is a locked vault or a failed load. Beside the name: Read-only, Changes allowed, or Can't tell.",
   },
   refresh: {
@@ -59,15 +59,15 @@ export const CONTROL_HELP = {
     what: 'The list sets how often this page reloads its data, or Off to stop. Connection and job progress keep updating. The round arrow reloads the page data now.',
   },
   settings: {
-    label: 'The sliders button',
+    label: 'Settings',
     what: 'Connections, write access, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault.',
   },
   theme: {
     label: 'Sun · Monitor · Moon',
-    what: 'In Settings. Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
+    what: 'Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
   },
   density: {
     label: 'The two row icons',
-    what: 'In Settings. Compact fits more rows on screen. Comfortable gives everything more space. It changes spacing only — no table loses a column and no panel is hidden.',
+    what: 'In Settings. Compact fits more rows on screen. Comfortable gives everything more space. It changes spacing. Every column and panel stays available.',
   },
 }

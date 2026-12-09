@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { inboxRows } from '../lib/inboxRows.js'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
@@ -97,6 +98,7 @@ export default function Overview() {
   return (
     <div className="w-full px-6 py-5">
       <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
+      <AboutPage page="Overview" />
       <h2 className="text-copy font-semibold mb-2">Service details</h2>
       <div className="ov-look">
         <Tiles board={board} dns={dns} health={health} />

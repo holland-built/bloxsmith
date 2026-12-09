@@ -1,10 +1,11 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { mergeStateKey, nextMergeState } from '../lib/assetColumns.js'
 import { UNCLASSIFIED, parseSeen, rankTypes, seenAgo, shareText, typeTotal, unclassifiedCount } from '../lib/assetTypes.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, TabIntro, useChartTheme } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
@@ -136,11 +137,11 @@ export default function Assets() {
     <div className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">
-          <PageTitle>Assets</PageTitle>
+          <PageTitle>Devices</PageTitle>
           <UpdatedPill api={list} tip="When this list of assets last arrived. It is read again when the search or type changes." />
         </div>
       </div>
-      <TabIntro>Every asset discovery found: search by name, IP address or hardware address, filter by type, or click a row for more.</TabIntro>
+      <AboutPage page="Devices" />
       <HeadlineStrip label="Headline numbers" items={headlines(filters, type)} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

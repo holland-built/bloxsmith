@@ -9,7 +9,7 @@ import (
 )
 
 // TestMCPToolsDoc_NamesEveryTool keeps the "Infoblox AI connection (MCP)"
-// section of docs/TABS.md in step with Infoblox's list of MCP actions, as saved
+// section of docs/REFERENCE.md in step with Infoblox's list of MCP actions, as saved
 // in scripts/out_tools.json. That file is refreshed from the live list (the
 // mcp-drift workflow), so when Infoblox adds or removes an action the refresh
 // fails here until the section names it and states the new total. Whether an
@@ -29,14 +29,14 @@ func TestMCPToolsDoc_NamesEveryTool(t *testing.T) {
 	if len(tools) == 0 {
 		t.Fatal("scripts/out_tools.json lists no tools")
 	}
-	doc, err := os.ReadFile("../../../docs/TABS.md")
+	doc, err := os.ReadFile("../../../docs/REFERENCE.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const heading = "### Infoblox AI connection (MCP)"
+	const heading = "## Infoblox AI connection (MCP)"
 	_, section, found := strings.Cut(string(doc), heading)
 	if !found {
-		t.Fatalf("docs/TABS.md has no %q section", heading)
+		t.Fatalf("docs/REFERENCE.md has no %q section", heading)
 	}
 	if end := strings.Index(section, "\n## "); end >= 0 {
 		section = section[:end]
@@ -46,7 +46,7 @@ func TestMCPToolsDoc_NamesEveryTool(t *testing.T) {
 	}
 	for _, tool := range tools {
 		if !strings.Contains(section, "`"+tool.Name+"`") {
-			t.Errorf("Infoblox action %s is not in docs/TABS.md's %q section; add it to the used table or the not-used list", tool.Name, heading)
+			t.Errorf("Infoblox action %s is not in docs/REFERENCE.md's %q section; add it to the used table or the not-used list", tool.Name, heading)
 		}
 	}
 }

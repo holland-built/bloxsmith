@@ -1,9 +1,10 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme, utilStatus, TabIntro } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { sortRows } from '../lib/sortCompare.js'
 import { withSize } from '../lib/sizes.js'
@@ -120,7 +121,7 @@ export default function Network() {
           <UpdatedPill api={data} tip="When the subnet inventory last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
-      <TabIntro>How full your subnets and IP spaces are, and every DHCP lease.</TabIntro>
+      <AboutPage page="Network" />
       {/* The shared strip, as on Infra and Assets (GUI audit B9). */}
       <HeadlineStrip label="Headline numbers" items={headlines(subnets, totals, subnetsStatus, dhcp)} />
       {/* Every direct child of a grid with a layoutKey carries its own panelId,
@@ -255,7 +256,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
         ) : subnetsStatus === 'error' ? (
           <FeedUnavailable label="Utilization Distribution unavailable" reason={COULD_NOT_READ} />
         ) : subnets.length > 0 ? (
-          <Empty>no loaded subnet reports utilisation</Empty>
+          <Empty>Infoblox has not reported how full these networks are.</Empty>
         ) : (
           <Empty>No subnets found</Empty>
         )

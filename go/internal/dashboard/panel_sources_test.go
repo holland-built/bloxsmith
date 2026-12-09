@@ -9,6 +9,22 @@ import (
 	"testing"
 )
 
+func TestPanelSources_PlainPageNames(t *testing.T) {
+	want := map[string]string{
+		"daily-open-issues": "Daily report",
+		"assets-list": "Devices",
+		"audit-log": "Activity log",
+		"automate-recent": "Quick jobs",
+		"made-all": "Undo and history",
+		"value-security": "Results",
+	}
+	for _, p := range PanelSources() {
+		if name, ok := want[p.ID]; ok && p.Page != name {
+			t.Errorf("%s page = %q, want %q", p.ID, p.Page, name)
+		}
+	}
+}
+
 // TestPanelSources_FactsHoldTogether: the kinds and verdicts are from a fixed
 // set, an id appears once, a redraw comes with picks the builder allows, and
 // anything short of an exact redraw says why.
@@ -111,7 +127,7 @@ func TestPanelSources_MatchTheUIFile(t *testing.T) {
 // two marker comments, identical to PanelSourcesTable. UPDATE_PANEL_SOURCES=1
 // rewrites the part between the markers and nothing else.
 func TestPanelSources_MatchTheDocs(t *testing.T) {
-	const path = "../../../docs/TABS.md"
+	const path = "../../../docs/REFERENCE.md"
 	const start, end = "<!-- panel-sources:start -->\n", "<!-- panel-sources:end -->"
 	doc, err := os.ReadFile(path)
 	if err != nil {
