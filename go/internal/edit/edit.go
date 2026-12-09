@@ -993,13 +993,22 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 		}
 		unset++
 	}
-	if name != "" && unset+nameUnclear > 0 {
+	ref := refOf(body)
+	if (name != "" || ref != "") && unset+nameUnclear > 0 {
+		// What the follow-up PATCH carried: the name, the change reference, or both.
+		what := fmt.Sprintf("the name %q", name)
+		switch {
+		case name == "":
+			what = "the change reference"
+		case ref != "":
+			what = fmt.Sprintf("the name %q and the change reference", name)
+		}
 		parts := []string{}
 		if unset > 0 {
-			parts = append(parts, fmt.Sprintf("the name %q could not be set on %d of them", name, unset))
+			parts = append(parts, fmt.Sprintf("%s could not be set on %d of them", what, unset))
 		}
 		if nameUnclear > 0 {
-			parts = append(parts, fmt.Sprintf("the name %q may or may not have been set on %d of them", name, nameUnclear))
+			parts = append(parts, fmt.Sprintf("%s may or may not have been set on %d of them", what, nameUnclear))
 		}
 		out["warning"] = "the address is reserved, but " + strings.Join(parts, " and ") + ". Check it under Edit anything else on Automate"
 	}

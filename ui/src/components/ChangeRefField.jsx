@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { validRef } from '../lib/changeRef.js'
+import { useChangeRef } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 // The one change-reference box, drawn by PreviewApply beside Apply on every
@@ -39,4 +40,15 @@ export default function ChangeRefField({ value, onChange }) {
       )}
     </div>
   )
+}
+
+// For a page whose write buttons do not go through PreviewApply: `box` is the
+// shared field (nothing when the tenant does not ask) and `blocked` says the
+// buttons wait for a valid number. Every field reads one store, so they agree.
+export function useRefGate() {
+  const cr = useChangeRef()
+  return {
+    box: cr.on ? <ChangeRefField value={cr.ref} onChange={cr.change} /> : null,
+    blocked: cr.on && !cr.valid,
+  }
 }

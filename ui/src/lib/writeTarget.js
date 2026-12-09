@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { authFetch } from './authFetch.js'
-import { getRef, setRef, setRefTenant, validRef } from './changeRef.js'
+import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
 
 // Whether the active tenant takes changes. The server refuses every write to a
 // read-only tenant (go/internal/server/writelock.go), so a page that shows a
@@ -32,7 +32,7 @@ export function useReadOnly() {
 // PreviewApply, so every page that applies a change gets the box.
 export function useChangeRef() {
   const [on, setOn] = useState(false)
-  const [ref, setRefState] = useState('')
+  const ref = useSyncExternalStore(subscribeRef, getRef, () => '')
   useEffect(() => {
     let live = true
     let seq = 0
@@ -43,12 +43,10 @@ export function useChangeRef() {
       if (!live || mine !== seq) return
       setRefTenant(d?.tenant || '')
       setOn(!!(d && d.known && d.require_ref))
-      setRefState(getRef())
     }
     load()
     window.addEventListener('bx:write-target', load)
     return () => { live = false; window.removeEventListener('bx:write-target', load) }
   }, [])
-  const change = (v) => { setRef(v); setRefState(v) }
-  return { on, ref, change, valid: validRef(ref) }
+  return { on, ref, change: setRef, valid: validRef(ref) }
 }

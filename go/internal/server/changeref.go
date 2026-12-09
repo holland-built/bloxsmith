@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log"
@@ -10,6 +11,7 @@ import (
 
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
+	"bloxsmith/internal/provision"
 )
 
 // CHANGE REFERENCE, server side. The setting is per tenant (vault.RequireRef),
@@ -28,12 +30,47 @@ import (
 const changeRefHeader = "X-Change-Ref"
 
 // refFrom reads the reference a request carries and says whether it is valid.
+//
+// The query value counts only on a GET or HEAD, the SSE streams, because that is
+// the only place carryRef can hand it on. A POST, PATCH or DELETE has to send the
+// header, so the gate never accepts a reference it cannot stamp.
 func refFrom(r *http.Request) (string, bool) {
 	raw := r.Header.Get(changeRefHeader)
-	if raw == "" {
+	if raw == "" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 		raw = r.URL.Query().Get(edit.ChangeRefKey)
 	}
 	return edit.ValidChangeRef(raw)
+}
+
+type refCtxKey struct{}
+
+// ctxRef is the reference the gate accepted for this request, or "". Handlers
+// that rebuild their own request bodies (the job desk, seed-demo) read it here.
+func ctxRef(r *http.Request) string {
+	s, _ := r.Context().Value(refCtxKey{}).(string)
+	return s
+}
+
+// blockPreviewRoutes are the two block routes whose handler treats a missing or
+// truthy "dry" as a preview that writes nothing (provision.TruthyDry, the same
+// parse the handler uses). They are not in dryPreviewPosts, so the read-only
+// lock still refuses them; the reference gate must not ask on a preview.
+var blockPreviewRoutes = map[string]bool{"/api/provision/block": true, "/api/teardown/block": true}
+
+func blockPreview(r *http.Request, path string) bool {
+	if r.Method != http.MethodPost || !blockPreviewRoutes[path] || r.Body == nil {
+		return false
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
+	if err != nil || len(raw) > maxBody {
+		return false
+	}
+	b := map[string]any{}
+	if len(raw) > 0 && json.Unmarshal(raw, &b) != nil {
+		return false
+	}
+	return provision.TruthyDry(b["dry"])
 }
 
 // carryRef puts ref (or, for "", nothing) where the handler reads it. Bodies
@@ -52,6 +89,12 @@ func carryRef(r *http.Request, ref string) {
 		return
 	}
 	if r.Body == nil || r.Body == http.NoBody {
+		// A POST, PATCH or PUT with no body is {} to the handler: give it one.
+		if ref != "" && r.Method != http.MethodDelete {
+			out, _ := json.Marshal(map[string]any{edit.ChangeRefKey: ref})
+			r.Body = io.NopCloser(bytes.NewReader(out))
+			r.ContentLength = int64(len(out))
+		}
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
@@ -59,8 +102,12 @@ func carryRef(r *http.Request, ref string) {
 	if err != nil || len(raw) > maxBody {
 		return
 	}
+	if r.Method == http.MethodDelete && len(bytes.TrimSpace(raw)) == 0 {
+		return // a delete has nothing to stamp; the audit entry carries the reference
+	}
 	b := map[string]any{}
-	if json.Unmarshal(raw, &b) != nil {
+	// An empty body is {} to every handler, so it carries the reference too.
+	if len(bytes.TrimSpace(raw)) > 0 && json.Unmarshal(raw, &b) != nil {
 		return
 	}
 	if _, had := b[edit.ChangeRefKey]; !had && ref == "" {
@@ -81,10 +128,14 @@ func carryRef(r *http.Request, ref string) {
 
 // refGate applies the setting to one live write that is about to run. It returns
 // false after answering 428 itself.
-func (d *Deps) refGate(w http.ResponseWriter, r *http.Request, id, path string) bool {
+func (d *Deps) refGate(w http.ResponseWriter, r *http.Request, id, path string) (*http.Request, bool) {
 	if d.Vault == nil || !d.Vault.RequireRef(id) {
 		carryRef(r, "") // setting off: a ref sent anyway is dropped, nothing else changes
-		return true
+		return r, true
+	}
+	if blockPreview(r, path) {
+		carryRef(r, "")
+		return r, true
 	}
 	ref, ok := refFrom(r)
 	if !ok {
@@ -99,7 +150,7 @@ func (d *Deps) refGate(w http.ResponseWriter, r *http.Request, id, path string) 
 			"error":  "needs a change reference. Nothing was changed.",
 			"reason": "change-ref-required",
 		})
-		return false
+		return r, false
 	}
 	if d.Audit != nil {
 		d.auditAppend("write-change-ref", httpx.Actor(r), map[string]any{
@@ -107,7 +158,7 @@ func (d *Deps) refGate(w http.ResponseWriter, r *http.Request, id, path string) 
 		})
 	}
 	carryRef(r, ref)
-	return true
+	return r.WithContext(context.WithValue(r.Context(), refCtxKey{}, ref)), true
 }
 
 // POST /api/vault/tenant-require-ref turns the requirement on or off for the

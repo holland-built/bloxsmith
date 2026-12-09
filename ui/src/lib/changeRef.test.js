@@ -71,6 +71,24 @@ test('streams get it in the query, other origins do not', () => {
   assert.equal(withChangeRef('https://other.example/api/x'), 'https://other.example/api/x')
 })
 
+test('two fields share one store: editing one updates what the other reads', async () => {
+  const { subscribeRef, getRef } = await import('./changeRef.js')
+  const seenA = []
+  const seenB = []
+  const offA = subscribeRef(() => seenA.push(getRef()))
+  const offB = subscribeRef(() => seenB.push(getRef()))
+  setRef('CHG1')
+  setRef('CHG2')
+  offA()
+  setRef('CHG3')
+  offB()
+  assert.deepEqual(seenA, ['CHG1', 'CHG2'])
+  assert.deepEqual(seenB, ['CHG1', 'CHG2', 'CHG3'])
+  // The value the next write sends is the value both boxes just showed.
+  await tokenFetch('/api/x', { method: 'POST' })
+  assert.equal(sent[0].opts.headers['X-Change-Ref'], getRef())
+})
+
 test('a 428 shows the server sentence', () => {
   const said = 'needs a change reference. Nothing was changed.'
   assert.equal(writeFailureText(428, { error: said }, 'do it'), said)

@@ -99,6 +99,8 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 	comment := strings.TrimSpace(provision.PyStr(qp["comment"]))
 	makeZone := provision.PyStr(qp["make_zone"]) == "1"
 	dry := provision.TruthyDry(qp["dry"])
+	// The gate has already checked this; with the setting off it was removed.
+	ref := strings.TrimSpace(provision.PyStr(qp["change_ref"]))
 
 	d.stream(w, r, "operator", func(emit sse.Emit) {
 		// Extra detail merged into the provision-subnet-error row by the tail below.
@@ -192,6 +194,14 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 				if comment != "" {
 					bm["comment"] = comment
 				}
+				body = bm
+			}
+			if ref != "" {
+				bm, _ := body.(map[string]any)
+				if bm == nil {
+					bm = map[string]any{}
+				}
+				provision.StampRef(bm, ref)
 				body = bm
 			}
 			// The block's range and space, for checking Infoblox's pick below.
@@ -311,8 +321,10 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 					// said nothing about it.
 					return zoneFailed(ferr.Error())
 				}
+				zoneBody := map[string]any{"fqdn": fqdn}
+				provision.StampRef(zoneBody, ref)
 				zresult, zstatus, zerr := d.restFor(r).Write("POST", "/api/ddi/v1/dns/auth_zone",
-					map[string]any{"fqdn": fqdn}, nil)
+					zoneBody, nil)
 				emit(map[string]any{"step": "Zone creation result", "status": zstatus, "result": zresult})
 				// A reply with no zone in it says nothing about whether one was made.
 				zreply, zIsMap := zresult.(map[string]any)
@@ -628,7 +640,7 @@ func (d *Deps) provisionSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 			if bt, err := d.prov(r).LoadTemplate(blocksTemplate); err != nil {
 				run.fail(blocksTemplate, err)
 			} else {
-				run.seedBlocks(blocksTemplate, bt, provision.M{"dry": run.dryParam, "ip_space": override})
+				run.seedBlocks(blocksTemplate, bt, provision.M{"dry": run.dryParam, "ip_space": override, "change_ref": ctxRef(r)})
 			}
 		}
 		for _, cloud := range seedClouds(regions) {
@@ -638,7 +650,7 @@ func (d *Deps) provisionSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 				run.fail(label, err)
 			} else {
 				run.seedBlocks(label, cloudBlocksFor(bt, cloud),
-					provision.M{"dry": run.dryParam, "ip_space": override, "name": cloudBlocksName(cloud)})
+					provision.M{"dry": run.dryParam, "ip_space": override, "name": cloudBlocksName(cloud), "change_ref": ctxRef(r)})
 			}
 		}
 
@@ -646,7 +658,7 @@ func (d *Deps) provisionSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 			"region %s could not be read, so its site templates were never found — no sites were created for it",
 			func(rel string, template provision.M, forward provision.Emitter) {
 				cfg, err := provision.TemplateToSiteConfig(template,
-					provision.M{"dry": run.dryParam, "if_not_exists": true, "ip_space": override})
+					provision.M{"dry": run.dryParam, "if_not_exists": true, "ip_space": override, "change_ref": ctxRef(r)})
 				if err != nil {
 					run.fail(rel, err)
 					return

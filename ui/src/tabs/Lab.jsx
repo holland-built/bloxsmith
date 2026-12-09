@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
 import { authFetch, vpost } from '../lib/authFetch.js'
+import { useRefGate } from '../components/ChangeRefField.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 // Build a lab: one customer's network, reservations and DNS names in a NIOS
@@ -64,6 +65,7 @@ function Step({ title, help, children }) {
 }
 
 export default function Lab() {
+  const refGate = useRefGate()
   const [state, setState] = useState(null)
   const [form, setForm] = useState({ customer: '', space: '', networkView: '', dnsView: '', parent: '', nios: '', profile: '', region: '', size: 24, reserve: [1, 2, 3, 50] })
   const [step, setStep] = useState(0)
@@ -342,9 +344,11 @@ export default function Lab() {
               </tbody>
             </table>
             <p className="text-copy font-semibold mb-3" style={{ color: COLORS.ok }}>No overlap in the Grid or AWS</p>
+            {refGate.box}
             <div className="flex gap-3 items-center">
               <Back onClick={() => setStep(1)} />
-              <button type="button" className={BTN} style={busy ? GREYED : primary} disabled={!!busy} onClick={startBuild}>Build</button>
+              <button type="button" className={BTN} style={busy || refGate.blocked ? GREYED : primary} disabled={!!busy || refGate.blocked} onClick={startBuild}>Build</button>
+              {refGate.blocked && <span className="text-note text-muted">Add a change reference to build.</span>}
             </div>
           </Step>
         )}
@@ -379,8 +383,9 @@ export default function Lab() {
                   <ul className="list-disc pl-5 mb-2 break-words">{removal.left.map((x) => <li key={x}>{x}</li>)}</ul>
                 </>)}
                 <p className="text-muted mb-3">{removal.keeps}</p>
+                {refGate.box}
                 <div className="flex gap-3">
-                  <button type="button" className={BTN} style={danger} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })}>Delete these</button>
+                  <button type="button" className={BTN} style={danger} disabled={refGate.blocked} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })}>Delete these</button>
                   <Back onClick={() => setRemoval(null)} />
                 </div>
               </div>
@@ -389,8 +394,9 @@ export default function Lab() {
             {busy === 'remove' && <p role="status" className="text-copy mb-3">Removing…</p>}
             {build.status !== 'removed' && !removal && (
               <div className="flex gap-3 flex-wrap">
+                {(build.status === 'failed' || build.status === 'building') && !build.running && refGate.box}
                 {(build.status === 'failed' || build.status === 'building') && !build.running && (
-                  <button type="button" className={BTN} style={primary} disabled={!!busy} onClick={() => write('resume', '/api/lab/resume', { id: build.id })}>Try again</button>
+                  <button type="button" className={BTN} style={primary} disabled={!!busy || refGate.blocked} onClick={() => write('resume', '/api/lab/resume', { id: build.id })}>Try again</button>
                 )}
                 <button type="button" className={BTN} style={busy ? GREYED : danger} disabled={!!busy} onClick={listRemoval}>{busy === 'list' ? 'Listing…' : 'Tear down'}</button>
               </div>

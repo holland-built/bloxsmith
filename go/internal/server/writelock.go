@@ -442,10 +442,11 @@ func (d *Deps) withWriteLock(next http.Handler) http.Handler {
 			// write from being cached. Deferred so a write that panics still
 			// clears them.
 			defer d.dropTileReads()
-			if !d.refGate(w, r, id, path) {
+			r2, ok := d.refGate(w, r, id, path)
+			if !ok {
 				return
 			}
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r2)
 			return
 		}
 		detail := map[string]any{"path": path, "method": r.Method, "tenant": id}

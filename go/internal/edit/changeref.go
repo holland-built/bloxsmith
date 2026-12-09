@@ -15,6 +15,9 @@ import (
 // ChangeRefKey is the body field and the tag name.
 const ChangeRefKey = "change_ref"
 
+// leadingRefRe is an earlier "[REF] " prefix at the start of a comment.
+var leadingRefRe = regexp.MustCompile(`^\[[A-Za-z0-9_-]{1,64}\](?: +|$)`)
+
 var changeRefRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // ValidChangeRef trims s and says whether it is 1 to 64 letters, digits, dashes
@@ -28,9 +31,15 @@ func ValidChangeRef(s string) (string, bool) {
 func refOf(body M) string { return strOr(body, ChangeRefKey) }
 
 // stampComment is "[REF] comment", or the comment unchanged with no ref.
+//
+// A comment that already starts with a reference prefix (an earlier edit's) has
+// that prefix replaced, so editing twice never gives "[CHG1] [CHG1] note".
 func stampComment(comment, ref string) string {
 	if ref == "" {
 		return comment
+	}
+	if m := leadingRefRe.FindString(comment); m != "" {
+		comment = strings.TrimSpace(comment[len(m):])
 	}
 	if comment == "" {
 		return "[" + ref + "]"
