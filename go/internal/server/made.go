@@ -721,7 +721,7 @@ func madeBlockBlocker(cli *edit.Client, id string, in *insideSet) string {
 		left = append(left, c+" "+what)
 	}
 	for _, c := range [][2]string{{"ipam/subnet", "network(s)"}, {"ipam/address_block", "address block(s)"}, {"ipam/address", "address(es)"}, {"ipam/range", "DHCP range(s)"}} {
-		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+c[0], map[string]string{"_filter": `parent=="` + esc + `"`, "_fields": insideFields, "_limit": strconv.Itoa(limit)})
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+c[0], map[string]string{"_filter": `parent=="` + esc + `"`, "_fields": insideFieldsFor(c[0]), "_limit": strconv.Itoa(limit)})
 		if err != nil {
 			return cantCheck
 		}
@@ -748,7 +748,7 @@ func madeBlockBlocker(cli *edit.Client, id string, in *insideSet) string {
 			return "Bloxsmith could not check every DNS zone, so this address block was not deleted. Try again, or check its reverse zones in Infoblox."
 		}
 		zones, err := cli.Rest.GetStrict("/api/ddi/v1/dns/auth_zone", map[string]string{
-			"_filter": `fqdn~"` + zesc + `"`, "_fields": insideFields, "_order_by": "id",
+			"_filter": `fqdn~"` + zesc + `"`, "_fields": insideFieldsFor("dns/auth_zone"), "_order_by": "id",
 			"_limit": strconv.Itoa(zonePage), "_offset": strconv.Itoa(page * zonePage),
 		})
 		if err != nil {
@@ -814,7 +814,7 @@ func madeContainerBlocker(cli *edit.Client, kind, id string, in *insideSet) stri
 	const limit = 50
 	var left []string
 	for _, c := range inside {
-		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+c[0], map[string]string{"_filter": field + `=="` + esc + `"`, "_fields": insideFields, "_limit": strconv.Itoa(limit)})
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/"+c[0], map[string]string{"_filter": field + `=="` + esc + `"`, "_fields": insideFieldsFor(c[0]), "_limit": strconv.Itoa(limit)})
 		if err != nil {
 			return cantCheck
 		}
@@ -840,7 +840,24 @@ const insideCap = 10
 
 // insideSearchLimit is how many rows each search reads (the blockers' limit).
 const insideSearchLimit = 50
-const insideFields = "id,name,address,cidr,start,end,fqdn"
+
+// insideFieldsFor is the `_fields` each search may ask for. Infoblox answers 400
+// "Unknown field" when a kind is asked for a field it does not have, which the
+// checks (rightly) treat as unreadable, so every kind gets exactly the fields
+// lookOf reads for it (checked on the live API, 2026-12-09).
+func insideFieldsFor(path string) string {
+	switch path {
+	case "ipam/subnet", "ipam/address_block":
+		return "id,address,cidr"
+	case "ipam/range":
+		return "id,start,end"
+	case "ipam/address":
+		return "id,address"
+	case "dns/auth_zone", "dns/forward_zone":
+		return "id,fqdn"
+	}
+	return "id"
+}
 
 var insideKinds = map[string]string{"ipam/subnet": "subnet", "ipam/address_block": "address_block", "ipam/address": "address", "ipam/range": "dhcp_range", "dns/auth_zone": "dns_zone"}
 
