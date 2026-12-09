@@ -113,8 +113,10 @@ export async function recordGone(rows, { del, canWrite, sameAccount }) {
   let recorded = 0
   let failed = 0
   let stop = ''
-  if (idx.length > 0 && !(await canWrite())) stop = 'This account is read-only, so the list cannot be updated.'
   for (const i of idx) {
+    // Write access and the account are read again right before each write, as
+    // in runBatch, because either can change while an earlier call is pending.
+    if (!stop && !(await canWrite())) stop = 'This account is read-only, so the list cannot be updated.'
     if (!stop && !(await sameAccount())) stop = 'The account changed, so the list was not updated.'
     if (stop) { out[i].recordWhy = stop; failed++; continue }
     const r = await recordOne(out[i], out[i].code, del)
@@ -161,7 +163,9 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow 
       const { fate, why } = classify(c.data)
       if (fate === 'gone') {
         // Gone before its turn: say so on the record too, so the list matches.
-        const rec = c.data.confirm ? await recordOne(out[i], c.data.confirm, del) : { ok: false, why: 'The check gave no code to record it with.' }
+        const held = await guard()
+        const rec = held ? { ok: false, why: held }
+          : c.data.confirm ? await recordOne(out[i], c.data.confirm, del) : { ok: false, why: 'The check gave no code to record it with.' }
         set(i, { result: 'gone', note: rec.ok ? 'Already gone from Infoblox. The list is updated.' : `Already gone from Infoblox, but the list was not updated: ${rec.why}` })
         continue
       }

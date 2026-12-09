@@ -314,3 +314,45 @@ test('runBatch: a failed re-check, a changed item and an error each say why', as
   assert.match(out[1].note, /Policy main still uses this list\./)
   assert.match(out[2].note, /boom/)
 })
+
+// Access or the account can change while an earlier call is pending: no further
+// delete or confirm call may be sent after that.
+test('recordGone: access lost after the first record stops the later ones', async () => {
+  const net = recorder()
+  let ok = true
+  const del = net.del
+  net.del = async (k, id, c) => { const r = await del(k, id, c); ok = false; return r }
+  net.canWrite = async () => ok
+  const out = await recordGone([goneRow('a'), goneRow('b')], net)
+  assert.deepEqual(net.calls.map((c) => c[0]), ['a'])
+  assert.equal(out.rows[0].recorded, true)
+  assert.match(out.rows[1].recordWhy, /read-only/)
+})
+
+test('recordGone: an account switch after the first record stops the later ones', async () => {
+  const net = recorder()
+  let same = true
+  const del = net.del
+  net.del = async (k, id, c) => { const r = await del(k, id, c); same = false; return r }
+  net.sameAccount = async () => same
+  const out = await recordGone([goneRow('a'), goneRow('b')], net)
+  assert.deepEqual(net.calls.map((c) => c[0]), ['a'])
+  assert.match(out.rows[1].recordWhy, /account changed/)
+})
+
+test('runBatch: access lost or account switched while the re-check is pending sends no record call', async () => {
+  for (const lose of ['access', 'account']) {
+    const net = fakeNet({ a: { code: 'A' } })
+    const rows = await rowsFor(net, ['a'])
+    let live = true
+    net.canWrite = async () => live || lose !== 'access'
+    net.sameAccount = async () => live || lose !== 'account'
+    // The item is gone by its turn, and access or the account changes during that check.
+    net.check = async () => { live = false; return { ok: true, status: 200, data: { ok: true, gone: true, made: true, label: 'a', confirm: 'A' } } }
+    net.calls.length = 0
+    const out = await runBatch(rows, net)
+    assert.deepEqual(dels(net), [], lose)
+    assert.equal(out[0].result, 'gone')
+    assert.match(out[0].note, /not updated/)
+  }
+})
