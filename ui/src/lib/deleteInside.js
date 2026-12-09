@@ -15,8 +15,9 @@ export const CONTAINERS = new Set(['ip_space', 'dns_view', 'address_block'])
 
 // Delete order: what sits deepest goes first. Within a kind, a longer prefix
 // (a smaller network) goes before a shorter one, so a block's networks go
-// before the block.
-const RANK = { address: 0, dhcp_range: 1, subnet: 2, address_block: 3, dns_zone: 4 }
+// before the block. A block's reverse zones hold it too, so zones go before
+// address blocks.
+const RANK = { address: 0, dhcp_range: 1, subnet: 2, dns_zone: 3, address_block: 4 }
 const prefix = (label) => {
   const m = /\/(\d+)$/.exec(String(label || ''))
   return m ? Number(m[1]) : -1

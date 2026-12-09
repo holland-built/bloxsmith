@@ -5,13 +5,13 @@ import { completeInside, deleteOrder, planInside, replanInside, runInsidePlan, s
 
 const it = (kind, id, label, made = true) => ({ key: `${kind}\u0000${id}`, kind, id, name: `x ${label}`, label, made })
 
-test('deleteOrder: addresses, ranges, networks, address blocks, zones; longer prefix first within a kind', () => {
+test('deleteOrder: addresses, ranges, networks, zones, address blocks; longer prefix first within a kind', () => {
   const out = deleteOrder([
     it('dns_zone', 'z', 'a.example.'), it('address_block', 'b16', '10.0.0.0/16'), it('subnet', 's24', '10.0.1.0/24'),
     it('dhcp_range', 'r', '10.0.1.5-10.0.1.9'), it('address', 'a', '10.0.1.7'), it('address_block', 'b24', '10.1.0.0/24'),
     it('subnet', 's28', '10.0.2.0/28'),
   ])
-  assert.deepEqual(out.map((x) => x.id), ['a', 'r', 's28', 's24', 'b24', 'b16', 'z'])
+  assert.deepEqual(out.map((x) => x.id), ['a', 'r', 's28', 's24', 'z', 'b24', 'b16'])
 })
 
 test('completeInside: only when everything inside is listed', () => {
