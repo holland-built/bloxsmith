@@ -163,15 +163,18 @@ function GetStarted({ status, onDone }) {
     window.location.hash = 'overview'
     onDone()
   }
-  const field = (id, text, value, change, extra = {}) => <label className="flex flex-col gap-1 text-copy" htmlFor={id}>{text}
-    <input id={id} className={inCls} value={value} onChange={(e) => change(e.target.value)} {...extra} /></label>
   const bodies = [
     <><p>Bloxsmith locks your keys on this computer with a passphrase. You type it each time you open the app. If you forget it there is no recovery.</p>
-      {created ? <p>Your passphrase is saved.</p> : <>{field('vs-pass', 'Passphrase', p1, setP1, { type: 'password', autoComplete: 'new-password' })}
-        {field('vs-confirm', 'Type it again', p2, setP2, { type: 'password', autoComplete: 'new-password' })}<p>Use at least 12 characters. A short sentence is easy to remember.</p></>}</>,
+      {created ? <p>Your passphrase is saved.</p> : <><label className="flex flex-col gap-1 text-copy" htmlFor="vs-pass">Passphrase
+        <input id="vs-pass" className={inCls} type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} /></label>
+        <label className="flex flex-col gap-1 text-copy" htmlFor="vs-confirm">Type it again
+          <input id="vs-confirm" className={inCls} type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} /></label>
+        <p>Use at least 12 characters. A short sentence is easy to remember.</p></>}</>,
     <><p>In the Infoblox Portal, open your name at the top right, then User API Keys, then Create. Paste the key here. A Token or Bearer prefix is optional.</p>
-      {connected ? <p>Your Infoblox connection is saved.</p> : <>{field('vat-key', 'Infoblox key', key, (v) => { setKey(v); setTest({ state: '', text: '' }) }, { type: 'password', ...API_KEY_BOX })}
-        {field('vat-name', 'Name (optional)', label, setLabel)}
+      {connected ? <p>Your Infoblox connection is saved.</p> : <><label className="flex flex-col gap-1 text-copy" htmlFor="vat-key">Infoblox key
+        <input id="vat-key" className={inCls} type="password" {...API_KEY_BOX} value={key} onChange={(e) => { setKey(e.target.value); setTest({ state: '', text: '' }) }} /></label>
+        <label className="flex flex-col gap-1 text-copy" htmlFor="vat-name">Name (optional)
+          <input id="vat-name" className={inCls} value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         {test.text && <p role="status" className={test.state === 'error' ? 'text-crit' : ''}>{test.text}</p>}
         {['unknown', 'error'].includes(test.state) && <button type="button" className="wizard-back" onClick={() => setRetry((v) => v + 1)}>Test key again</button>}</>}</>,
     <><p>Look only is the default. You can change this later in Settings.</p><WizardAccess onChanged={setWritable} /></>,
