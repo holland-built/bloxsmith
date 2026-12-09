@@ -85,7 +85,9 @@ export async function planInside(container, check) {
     } else if (r.data.gone) {
       rows.push({ ...base, fate: 'gone', why: 'Already gone.', code: '' })
     } else if (r.data.blocked) {
-      rows.push({ ...base, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: '' })
+      // Kept for the check below: it may hold only things this plan deletes first.
+      const held = completeInside(r.data) ? insideRows(r.data).items.map((x) => x.id) : null
+      rows.push({ ...base, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: r.data.confirm || '', held })
     } else {
       rows.push({ ...base, made: r.data.made === true, changed: r.data.changed === true, fate: 'will', why: '', code: r.data.confirm || '' })
     }
@@ -95,6 +97,19 @@ export async function planInside(container, check) {
   const cname = nameOf(container.kind, c.data.label, container.id)
   rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cname,
     made: c.data.made === true, changed: c.data.changed === true, fate: 'will', why: '', code: c.data.confirm || '', container: true })
+  // A listed container whose contents are all in the plan (they go first) stays
+  // in it; the server checks it again at its turn and decides. Repeated until
+  // nothing more is let in, because one such container can hold another.
+  for (let more = true; more;) {
+    more = false
+    const planned = new Set(rows.filter((r) => r.fate === 'will').map((r) => r.id))
+    for (const r of rows) {
+      if (r.fate === 'stays' && r.held && r.code && r.held.every((id) => planned.has(id))) {
+        r.fate = 'will'; r.why = ''; more = true
+      }
+    }
+  }
+  for (const r of rows) delete r.held
   const stays = rows.filter((r) => r.fate === 'stays')
   const notMade = rows.filter((r) => r.fate === 'will' && (!r.made || r.changed)).length
   return { rows, stays, notMade }

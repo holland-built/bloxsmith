@@ -175,6 +175,17 @@ test('a read-only account sees the confirmation, with the final Delete off and t
   expect(w.deletes).toEqual([]);
 });
 
+test('while another delete or Undo all holds the lock, the combined delete sends nothing', async ({ page }) => {
+  const w = await world(page);
+  const row = await toConfirm(page);
+  // Another tab (or Undo all) holds the lock for as long as this page lives.
+  await page.evaluate(() => { navigator.locks.request('bloxsmith-undo-all', () => new Promise(() => {})); });
+  await row.getByRole('button', { name: 'Delete 2 items' }).click();
+  await expect(row.getByRole('alert')).toContainText('already running in another tab');
+  await expect(row.getByRole('button', { name: 'Delete 2 items' })).toHaveCount(0);
+  expect(w.deletes).toEqual([]);
+});
+
 test('Cancel returns to the refused box and deletes nothing', async ({ page }) => {
   const w = await world(page);
   const row = await toConfirm(page);

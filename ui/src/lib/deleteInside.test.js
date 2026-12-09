@@ -130,3 +130,51 @@ test('runInsidePlan: another account mid-run sends nothing', async () => {
   assert.deepEqual(out.map((r) => r.result), ['skipped', 'skipped'])
   assert.ok(!w.calls.some((c) => c.startsWith('delete')))
 })
+
+// A space that lists a block AND the network inside that block: the block holds
+// things, but all of them are in the plan and go first, so the block stays in it.
+function nested() {
+  const S = 'ipam/ip_space/sp'; const B = 'ipam/address_block/b1'; const N = 'ipam/subnet/n1'
+  const lab = { [S]: 'demo', [B]: '10.241.0.0/16', [N]: '10.241.1.0/24' }
+  const kidsOf = { [S]: [B, N], [B]: [N], [N]: [] }
+  const kindOf = { [S]: 'ip_space', [B]: 'address_block', [N]: 'subnet' }
+  const alive = new Set([S, B, N])
+  const calls = []
+  const check = async (kind, id) => {
+    calls.push(`check ${id}`)
+    const left = kidsOf[id].filter((k) => alive.has(k))
+    const inside = left.map((k) => ({ kind: kindOf[k], id: k, label: lab[k], made: false }))
+    return { ok: true, status: 200, data: { ok: true, gone: false, label: lab[id], made: true, changed: false, more: 0, more_at_least: false, unlisted: 0,
+      blocked: left.length ? `This ${kind} still holds ${left.length} things, so it was not deleted.` : '', inside, confirm: `c-${id}` } }
+  }
+  const del = async (kind, id, confirm) => {
+    calls.push(`delete ${id}`)
+    if (kidsOf[id].some((k) => alive.has(k))) return { ok: false, status: 409, data: { ok: false, error: 'still holds something' } }
+    if (confirm !== `c-${id}`) return { ok: false, status: 409, data: { ok: false, error: 'changed' } }
+    alive.delete(id)
+    return { ok: true, status: 200, data: { ok: true } }
+  }
+  return { S, B, N, check, del, calls, alive }
+}
+
+test('planInside: a block listed with the network inside it stays in the plan, after its child', async () => {
+  const w = nested()
+  const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)
+  assert.deepEqual(p.rows.map((r) => r.id), [w.N, w.B, w.S])
+  assert.equal(p.stays.length, 0)
+  const out = await runInsidePlan(p.rows, deps(w))
+  assert.deepEqual(out.map((r) => r.result), ['deleted', 'deleted', 'deleted'])
+  assert.deepEqual(w.calls.filter((c) => c.startsWith('delete')), [`delete ${w.N}`, `delete ${w.B}`, `delete ${w.S}`])
+})
+
+test('planInside: a block holding something that is NOT in the plan still stays', async () => {
+  const w = nested()
+  const hiding = async (kind, id) => {
+    const r = await w.check(kind, id)
+    if (id === w.B) r.data.inside = [{ kind: 'subnet', id: 'ipam/subnet/other', label: '10.241.9.0/24', made: false }]
+    return r
+  }
+  const p = await planInside({ kind: 'ip_space', id: w.S }, hiding)
+  assert.equal(p.stays.length, 1)
+  assert.equal(p.stays[0].id, w.B)
+})
