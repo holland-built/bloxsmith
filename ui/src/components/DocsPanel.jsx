@@ -182,7 +182,7 @@ export default function DocsPanel({ anchor, onClose }) {
             <Blocks blocks={section ? blocks.slice(1) : blocks} />
             <p className="mt-4 pt-3 border-t border-card-border text-note">
               <a href={DOCS_REPO_URL} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
-                All tabs, on GitHub →
+                All tabs, on GitHub
               </a>
             </p>
           </>

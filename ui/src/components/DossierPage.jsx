@@ -659,7 +659,7 @@ function ThreatLookup({ q, run, threat, onResult, onAgain }) {
       )}
     </div>
     <div data-dossier-panel className="ledger-cell px-[var(--sp-ledger-inset)] py-3 border-b border-line bg-card">
-      <h2 className="text-note uppercase tracking-[0.1em] text-dim font-semibold mb-2">
+      <h2 className="text-note text-dim font-semibold mb-2">
         Threat intel — full detail
       </h2>
       {dossier.state === 'loading'
@@ -756,7 +756,7 @@ const CELL =
 function FieldCell({ k, v, title }) {
   return (
     <div className={CELL + ' gap-2 overflow-hidden'}>
-      <span className="text-note uppercase tracking-[0.1em] text-dim font-medium whitespace-nowrap">{k}</span>
+      <span className="text-note text-dim font-medium whitespace-nowrap">{k}</span>
       <span className="font-mono text-copy text-field-txt truncate" title={title || undefined}>
         {v ?? <span className="text-dim">{DASH}</span>}
       </span>
@@ -783,7 +783,7 @@ function LeftLanes({ state, label }) {
       <div className={CELL + ' text-note font-semibold tracking-[0.05em] text-txt whitespace-nowrap overflow-hidden text-ellipsis'}>
         {label}
       </div>
-      <div className={CELL + ' font-mono text-note font-bold tracking-[0.1em] uppercase whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
+      <div className={CELL + ' text-note font-bold whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
         {JACK[state]?.label ?? 'Unavailable'}
       </div>
     </>
@@ -816,13 +816,13 @@ function Why({ src, q, state, reason }) {
       <div className="border-r border-line" />
       <div className="px-3 pt-2 pb-3" style={{ background: 'var(--pill-warn-bg)' }}>
         <div className="flex flex-col min-[561px]:flex-row gap-2 items-baseline text-note leading-[1.5] mb-1 text-dim">
-          <span className="text-note uppercase tracking-[0.1em] font-bold w-auto min-[561px]:w-[118px] shrink-0">Not this</span>
+          <span className="text-note font-bold w-auto min-[561px]:w-[118px] shrink-0">Not this</span>
           <span>
             Nothing found — we asked a source and it told us {subject} has none.
           </span>
         </div>
         <div className="flex flex-col min-[561px]:flex-row gap-2 items-baseline text-note leading-[1.5] text-field-txt">
-          <span className="text-note uppercase tracking-[0.1em] font-bold w-auto min-[561px]:w-[118px] shrink-0 text-[var(--pill-warn-fg)]">This</span>
+          <span className="text-note font-bold w-auto min-[561px]:w-[118px] shrink-0 text-[var(--pill-warn-fg)]">This</span>
           <span>
             {state === 'unsupported'
               ? 'We could not ask. The question never reached a source, so for '
@@ -958,7 +958,7 @@ function Ribbon({ results }) {
           className="flex items-center gap-2 px-3 h-[24px] min-[561px]:h-auto w-1/2 min-[561px]:w-auto border-r border-line text-note"
         >
           <Jack state={ribbonState(results, s.key)} />
-          <span className="uppercase tracking-[0.09em] text-muted">{s.short}</span>
+          <span className="text-muted">{s.short}</span>
           <span className={'font-mono tracking-[0.08em] font-bold text-note ' + (STATE_TONE[ribbonState(results, s.key)] ?? '')}>
             {JACK[ribbonState(results, s.key)]?.label ?? ''}
           </span>
@@ -1196,11 +1196,11 @@ function SearchPage({ params }) {
       <div className={'hidden @ledger:grid ' + LANE_COLS + ' bg-field border-b border-border'}>
         <div />
         {['Source', 'State', 'Identity'].map((h) => (
-          <div key={h} className="ledger-cell h-6 flex items-center px-[var(--sp-ledger-inset)] border-r border-line text-note uppercase tracking-[0.1em] text-dim font-semibold">
+          <div key={h} className="ledger-cell h-6 flex items-center px-[var(--sp-ledger-inset)] border-r border-line text-note text-dim font-semibold">
             {h}
           </div>
         ))}
-        <div className="ledger-cell col-span-3 h-6 flex items-center px-[var(--sp-ledger-inset)] text-note uppercase tracking-[0.1em] text-dim font-semibold">
+        <div className="ledger-cell col-span-3 h-6 flex items-center px-[var(--sp-ledger-inset)] text-note text-dim font-semibold">
           Fields returned by this source
         </div>
       </div>

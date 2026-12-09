@@ -64,7 +64,7 @@ export const CONTROL_HELP = {
   },
   theme: {
     label: 'Sun · Monitor · Moon',
-    what: 'In Settings. Light, System, or Dark colours. System follows your computer and changes whenever your computer does.',
+    what: 'In Settings. Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
   },
   density: {
     label: 'The two row icons',

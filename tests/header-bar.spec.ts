@@ -496,25 +496,30 @@ for (const [w, h] of [
 
     await expect(sheet.getByRole('button', { name: 'Dark theme' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Compact density' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'What these controls do →' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'What these controls do', exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Auto theme' })).toBeVisible();
   });
 }
 
-// Light and dark is the one setting people flip while looking at the page, so
-// it is on the bar, not behind Settings. One button: it shows where you are and
-// flips to the other side. "System" stays in Settings.
+// The header cycles Light, Dark, Auto; Settings also offers each choice directly.
 for (const [w, h] of [
   [1920, 1080],
   [390, 844],
 ] as const) {
-  test(`the header has a light/dark button that flips and remembers at ${w}px`, async ({ page }) => {
+  test(`the header cycles Dark, Auto, Light and remembers at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
     await page.goto('/#overview');
     const html = page.locator('html');
     const toggle = page.locator('header [data-theme-toggle]');
     await expect(html).toHaveAttribute('data-theme', 'dark');
+    await expect(toggle).toHaveAccessibleName('Switch to Auto mode');
+
+    await toggle.click();
+    await expect(html).toHaveAttribute('data-theme', 'light');
     await expect(toggle).toHaveAccessibleName('Switch to light mode');
+    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('system');
 
     await toggle.click();
     await expect(html).toHaveAttribute('data-theme', 'light');

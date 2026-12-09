@@ -737,7 +737,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
           <dl className="text-copy space-y-2">
             {Object.entries(action).map(([k, v]) => (
               <div key={k} className="flex flex-col border-b border-line-2 pb-1.5">
-                <dt className="text-note text-muted uppercase tracking-wide">{k}</dt>
+                <dt className="text-note text-muted">{k}</dt>
                 <dd className="font-mono break-words">{typeof v === 'object' ? JSON.stringify(v) : String(v ?? '—')}</dd>
               </div>
             ))}
