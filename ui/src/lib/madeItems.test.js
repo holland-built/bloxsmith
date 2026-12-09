@@ -88,3 +88,11 @@ test('arrange: sort by date makes day groups, name one group, kind groups by kin
   assert.deepEqual(byKind.groups.filter((g) => g.items.some((i) => !i.jobOnly)).map((g) => g.label), ['Custom list', 'DNS name', 'IP address', 'Network'])
   assert.equal(byKind.groups.find((g) => g.label === 'IP address').there, 1)
 })
+
+test('arrange: a row whose box is open stays listed even when the filter would drop it', () => {
+  const items = buildItems(RUNS)
+  const gone = items.find((i) => i.name === 'custom-list')
+  const names = (o) => arrange(items, o).groups.flatMap((g) => g.items.filter((i) => !i.jobOnly).map((i) => i.name))
+  assert.ok(!names({ status: 'there' }).includes('custom-list'))
+  assert.ok(names({ status: 'there', keep: { [gone.key]: true } }).includes('custom-list'))
+})

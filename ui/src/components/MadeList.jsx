@@ -52,10 +52,13 @@ export default function MadeList({ ro, empty }) {
   const [sort, setSort] = useState('new')
   // Groups the person opened or closed by hand. Untouched, the first one is open.
   const [toggled, setToggled] = useState({})
+  // Rows whose delete-what-is-inside box is open: the box (and its result) stays
+  // even after the list says the item is Deleted, until it is closed.
+  const [held, setHeld] = useState({})
 
   const items = buildItems(runs, demo)
   const c = counts(items)
-  const { groups, shown } = arrange(items, { q, status, kind, sort })
+  const { groups, shown } = arrange(items, { q, status, kind, sort, keep: held })
 
   const meta = (it) => {
     const r = it.run
@@ -88,7 +91,7 @@ export default function MadeList({ ro, empty }) {
           <span className={it.status === 'there' ? '' : 'text-muted'}>{it.statusWord || (it.status === 'there' ? 'Still there' : 'Deleted')}</span>
         </div>
         <div className="flex-[0_0_auto] min-w-[5.5rem] max-w-full flex justify-end has-[[data-delete-open]]:basis-full">
-          {canDel && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro} onDone={api.refetch} />}
+          {(canDel || held[it.key]) && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro} onDone={api.refetch} onActive={(on) => setHeld((h) => ({ ...h, [it.key]: on }))} />}
         </div>
         {it.o?.kind === 'demo_server' && (
           <ul className="basis-full text-note text-muted"><DemoServerLine o={it.o} info={demo?.[it.o.id]} /></ul>

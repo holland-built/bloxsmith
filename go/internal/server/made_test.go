@@ -31,6 +31,8 @@ type madeFake struct {
 	policy    map[string]any            // policy 7
 	writes    []string
 	failKids  map[string]bool  // list reads by path that answer 500
+	auditPath string           // where the app audit log is written
+	objStatus map[string]int   // object reads by id that answer this status
 	ver       int              // the policy's ETag version
 	race      bool             // someone saves the policy just before Bloxsmith's PUT lands
 	noETag    bool             // the policy read comes back without an ETag
@@ -113,6 +115,10 @@ func (f *madeFake) handler(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(p, "/api/ddi/v1/"):
 		id := strings.TrimPrefix(p, "/api/ddi/v1/")
 		o, ok := f.objs[id]
+		if code := f.objStatus[id]; code != 0 && r.Method == "GET" {
+			w.WriteHeader(code)
+			return
+		}
 		switch {
 		case r.Method == "GET" && strings.Count(id, "/") == 2 && ok:
 			out(map[string]any{"result": o})
@@ -172,7 +178,8 @@ func newMadeDeps(t *testing.T) (*Deps, *madeFake) {
 	t.Cleanup(closeSrv)
 	d.Guard = &httpx.Guard{Port: "8080"}
 	d.Edit = edit.New(d.Rest)
-	d.Audit = audit.New(filepath.Join(t.TempDir(), "audit_log.jsonl"), "app-v-test", "test-instance", audit.Options{TrustDir: t.TempDir()})
+	f.auditPath = filepath.Join(t.TempDir(), "audit_log.jsonl")
+	d.Audit = audit.New(f.auditPath, "app-v-test", "test-instance", audit.Options{TrustDir: t.TempDir()})
 	d.Dashboard = &dashboard.Service{Rest: d.Rest, Cache: cache.New()}
 	d.StateDir = t.TempDir()
 	return d, f
