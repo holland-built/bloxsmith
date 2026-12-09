@@ -1,7 +1,46 @@
 // Run with: npm test  (node --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectItems, classify, checkAll, tally, runBatch } from './undoAll.js'
+import { collectItems, classify, checkAll, tally, runBatch, shownName } from './undoAll.js'
+
+// Names, never ids (owner, 2026-12-09): an already-gone item cannot be read, so
+// its check may answer with the id; the label saved on the run is shown instead.
+test('checkAll: the saved name is used when the check can only give the id', async () => {
+  const id = 'dns/record/74e2bd3f-52e4-4c1a-9a0b-111111111111'
+  const check = async () => ({ ok: true, status: 200, data: { ok: true, gone: true, label: id } })
+  const [row] = await checkAll([{ kind: 'dns_record', id, label: 'app01.example-lab.test. A' }], check)
+  assert.equal(row.label, 'app01.example-lab.test. A')
+  assert.equal(shownName(row), 'DNS name app01.example-lab.test. A')
+})
+
+test('checkAll: a check that gives no label keeps the saved one; a real label from the check wins', async () => {
+  const items = [{ kind: 'dns_record', id: 'x', label: 'saved name' }, { kind: 'dns_record', id: 'y', label: 'saved two' }]
+  const check = async (k, id) => ({ ok: true, status: 200, data: { ok: true, made: true, label: id === 'y' ? 'fresh name' : '', confirm: 'c' } })
+  const rows = await checkAll(items, check)
+  assert.deepEqual(rows.map((r) => r.label), ['saved name', 'fresh name'])
+})
+
+test('collectItems: an item a delete record says is deleted is not offered again', () => {
+  const T2 = 't/-'
+  const runs = [
+    { id: 'd', created: '2026-12-08T10:00:00Z', tenant: T2, source: 'delete', objects: [{ kind: 'address', id: 'x1', label: 'x1', state: 'removed' }] },
+    { id: 'a', created: '2026-12-07T10:00:00Z', tenant: T2, source: 'address', objects: [{ kind: 'address', id: 'x1', label: 'x1', state: 'created' }, { kind: 'address', id: 'x2', label: 'x2', state: 'created' }] },
+  ]
+  assert.deepEqual(collectItems(runs, T2).items.map((i) => i.id), ['x2'])
+})
+
+test('collectItems: a delete record from another account does not hide this account\'s item', () => {
+  const runs = [
+    { id: 'd', created: '2026-12-08T10:00:00Z', tenant: 'acct-b/-', source: 'delete', objects: [{ kind: 'address', id: 'same', label: 's', state: 'removed' }] },
+    { id: 'a', created: '2026-12-07T10:00:00Z', tenant: 'acct-a/-', source: 'address', objects: [{ kind: 'address', id: 'same', label: 's', state: 'created' }] },
+  ]
+  assert.deepEqual(collectItems(runs, 'acct-a/-').items.map((i) => i.id), ['same'])
+})
+
+test('shownName: an item with no saved name is not shown as its id', () => {
+  const id = 'dns/record/74e2bd3f'
+  assert.equal(shownName({ kind: 'dns_record', id, label: id }), 'DNS name (no name saved)')
+})
 
 const T = 't/-'
 const obj = (kind, id, state = 'created') => ({ kind, id, label: id, state })

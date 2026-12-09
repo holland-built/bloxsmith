@@ -1,0 +1,84 @@
+// Run with: npm test  (node --test)
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buildItems, counts, arrange, kindsPresent } from './madeItems.js'
+
+const T = 't/-'
+const obj = (kind, id, label, state = 'created') => ({ kind, id, label, state })
+const run = (id, created, objects, extra = {}) => ({ id, created, tenant: T, status: 'built', title: `Job ${id}`, objects, ...extra })
+const RUNS = [
+  run('d2', '2026-12-08T10:00:00Z', [obj('address', 'a/2', '10.250.0.1', 'removed')], { source: 'delete', note: 'Made by Bloxsmith' }),
+  run('d1', '2026-12-08T09:00:00Z', [obj('dns_record', 'orphan', 'printer.example.com', 'removed')], { source: 'delete', note: 'Not made by Bloxsmith' }),
+  run('r3', '2026-12-07T12:00:00Z', [obj('subnet', 's/1', '10.251.0.0/24'), obj('address', 'a/1', '10.250.1.1')]),
+  run('r2', '2026-12-07T09:00:00Z', [obj('address', 'a/2', '10.250.0.1'), obj('dns_record', 'n/1', 'db01.example-lab.test. A')], { source: 'address' }),
+  run('r1', '2026-11-13T09:00:00Z', [obj('custom_list', '42', 'custom-list', 'removed')], { source: 'lists' }),
+  run('r0', '2026-11-12T09:00:00Z', [], { source: 'address', title: 'Nothing made' }),
+]
+
+test('delete records fold into the item they delete; an unmatched one stays as its own line', () => {
+  const items = buildItems(RUNS)
+  const a2 = items.filter((i) => i.name === '10.250.0.1')
+  assert.equal(a2.length, 1)
+  assert.equal(a2[0].status, 'gone')
+  assert.equal(a2[0].deletedOn, '2026-12-08T10:00:00Z')
+  const orphan = items.find((i) => i.name === 'printer.example.com')
+  assert.equal(orphan.status, 'gone')
+  assert.equal(orphan.deleteRecord, true)
+  assert.equal(items.filter((i) => !i.jobOnly).length, 6)
+})
+
+test('counts: still there, deleted and all, from the data; an empty change is not counted', () => {
+  assert.deepEqual(counts(buildItems(RUNS)), { there: 3, deleted: 3, all: 6 })
+  assert.deepEqual(kindsPresent(buildItems(RUNS)), ['Custom list', 'DNS name', 'IP address', 'Network'])
+})
+
+test('arrange: each chip, the kind filter and search change the list', () => {
+  const items = buildItems(RUNS)
+  const names = (o) => arrange(items, o).groups.flatMap((g) => g.items.filter((i) => !i.jobOnly).map((i) => i.name))
+  assert.deepEqual(names({ status: 'there' }).sort(), ['10.250.1.1', '10.251.0.0/24', 'db01.example-lab.test. A'])
+  assert.deepEqual(names({ status: 'gone' }).sort(), ['10.250.0.1', 'custom-list', 'printer.example.com'])
+  assert.equal(names({ status: 'all' }).length, 6)
+  assert.deepEqual(names({ status: 'all', kind: 'IP address' }).sort(), ['10.250.0.1', '10.250.1.1'])
+  assert.deepEqual(names({ status: 'all', q: 'DB01' }), ['db01.example-lab.test. A'])
+  assert.deepEqual(names({ status: 'all', q: 'nothing like it' }), [])
+})
+
+test('two accounts with the same id: a delete on one does not touch the other', () => {
+  const runs = [
+    run('del', '2026-12-08T10:00:00Z', [obj('address', 'same/1', '10.1.1.1', 'removed')], { source: 'delete', tenant: 'acct-a/-' }),
+    run('a', '2026-12-07T10:00:00Z', [obj('address', 'same/1', '10.1.1.1')], { tenant: 'acct-a/-', source: 'address' }),
+    run('b', '2026-12-07T09:00:00Z', [obj('address', 'same/1', '10.1.1.1')], { tenant: 'acct-b/-', source: 'address' }),
+  ]
+  const items = buildItems(runs)
+  assert.deepEqual(items.map((i) => [i.run.tenant, i.status]).sort(), [['acct-a/-', 'gone'], ['acct-b/-', 'there']])
+  assert.deepEqual(counts(items), { there: 1, deleted: 1, all: 2 })
+})
+
+test('a failed delete with no clear answer says "result unknown", not "could not be deleted"', () => {
+  const failed = (extra) => buildItems([run('x', '2026-12-07T10:00:00Z', [{ ...obj('address', 'a', '10.2.1.7', 'failed'), ...extra }])])[0]
+  assert.equal(failed({ outcome: 'unknown' }).note, 'result unknown')
+  assert.equal(failed({ outcome: 'not-sent' }).note, 'not deleted, the delete was never sent')
+  assert.equal(failed({ outcome: 'refused' }).note, 'could not be deleted')
+  assert.equal(failed({ outcome: 'refused' }).status, 'there')
+})
+
+test('arrange: a change that made nothing shows under All only', () => {
+  const items = buildItems(RUNS)
+  assert.ok(arrange(items, { status: 'all' }).groups.some((g) => g.items.some((i) => i.jobOnly)))
+  assert.ok(!arrange(items, { status: 'there' }).groups.some((g) => g.items.some((i) => i.jobOnly)))
+})
+
+test('arrange: sort by date makes day groups, name one group, kind groups by kind', () => {
+  const items = buildItems(RUNS)
+  const newest = arrange(items, { status: 'all', sort: 'new' })
+  const oldest = arrange(items, { status: 'all', sort: 'old' })
+  assert.deepEqual(newest.groups.map((g) => g.label).reverse(), oldest.groups.map((g) => g.label))
+  assert.ok(newest.groups.length >= 3)
+  const byName = arrange(items, { status: 'all', sort: 'name' })
+  assert.equal(byName.groups.length, 1)
+  const nm = byName.groups[0].items.filter((i) => !i.jobOnly).map((i) => i.name)
+  assert.deepEqual(nm, [...nm].sort((a, b) => a.localeCompare(b)))
+  const byKind = arrange(items, { status: 'all', sort: 'kind' })
+  assert.deepEqual(byKind.groups.filter((g) => g.items.some((i) => !i.jobOnly)).map((g) => g.label), ['Custom list', 'DNS name', 'IP address', 'Network'])
+  assert.equal(byKind.groups.find((g) => g.label === 'IP address').there, 1)
+})

@@ -27,11 +27,11 @@ const CHECKS: Record<string, any> = {
   '7/lab-list/action_log': { made: true, label: 'lab-list, log, in policy main' },
 };
 
-async function stub(page: import('@playwright/test').Page, opts: { writable?: boolean; empty?: boolean; failFirst?: string } = {}) {
+async function stub(page: import('@playwright/test').Page, opts: { writable?: boolean; empty?: boolean; failFirst?: string; runs?: () => any } = {}) {
   const live: string[] = [];
   let failed = false;
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'T', writable: opts.writable !== false })));
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json(RUNS(opts.empty))));
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json(opts.runs ? opts.runs() : RUNS(opts.empty))));
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     if (b.dry) return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: '', changed: false, confirm: `code-${b.id}`, ...CHECKS[b.id] }));
@@ -54,12 +54,16 @@ test('Undo all: one summary, one confirmation, newest first, focus on Cancel, re
   await expect(box).toContainText('In the Grid: DNS name db01.example-lab.test. A');
   await expect(box).toContainText('Stays: Policy main still uses this list.');
   await expect(box).toContainText('Stays: Bloxsmith did not make it.');
-  await expect(box).toContainText('Already gone');
   await expect(box.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  // Already gone items are folded into one line that opens.
+  await expect(box.getByText('1 already gone')).toBeVisible();
+  await expect(box.getByRole('row', { name: /10\.250\.1\.0\/24/ })).toBeHidden();
+  await box.getByText('1 already gone').click();
+  await expect(box.getByRole('row', { name: /10\.250\.1\.0\/24.*Already gone/ })).toBeVisible();
   expect(live).toHaveLength(0);
   // Double click: still one run.
   await box.getByRole('button', { name: 'Delete 2 items' }).dblclick();
-  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 of 2 deleted' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   expect(live).toEqual(['dns/record/n1', '7/lab-list/action_log']);
 });
 
@@ -68,10 +72,10 @@ test('Undo all: a failed item is shown and retried alone, the rest are not held 
   await page.goto('/#made');
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   await page.getByRole('button', { name: 'Delete 2 items' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Done: 1 of 2 deleted, 1 failed' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 1 deleted, 1 failed' })).toBeVisible();
   expect(live).toEqual(['7/lab-list/action_log']);
   await page.getByRole('button', { name: 'Try the failed one again' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 of 2 deleted' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   expect(live).toEqual(['7/lab-list/action_log', 'dns/record/n1']);
 });
 
@@ -106,6 +110,72 @@ test('Undo all: a failed lock request keeps the screen usable and says so', asyn
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   await expect(page.getByRole('group', { name: 'Undo all' })).toContainText('checked 5 items');
   expect(live).toHaveLength(0);
+});
+
+// Names, never ids: a gone item's check can only give the id, so the name saved
+// on the run is shown; an item with no saved name says so.
+test('Undo all: rows show names, never ids, when a name is saved', async ({ page }) => {
+  const id = 'dns/record/74e2bd3f-52e4-4c1a-9a0b-111111111111';
+  const noName = 'dns/record/9c1d0e22-aaaa-4bbb-8ccc-222222222222';
+  await stub(page, { runs: () => ({ tenant: HERE, runs: [
+    mk('r-1', '2026-12-07T12:00:00Z', [o('dns_record', id, 'app01.example-lab.test. A'), o('dns_record', noName, ''), o('dns_record', 'dns/record/n1', 'db01.example-lab.test. A')]),
+  ] }) });
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    const gone = b.id !== 'dns/record/n1';
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone, made: true, blocked: '', changed: false, confirm: 'c', label: gone ? b.id : 'db01.example-lab.test. A' }));
+  });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (3)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box).toContainText('2 already gone');
+  await box.getByText('2 already gone').click();
+  await expect(box).toContainText('DNS name app01.example-lab.test. A');
+  await expect(box).toContainText('DNS name (no name saved)');
+  await expect(box).not.toContainText('74e2bd3f');
+  await expect(box).not.toContainText('9c1d0e22');
+});
+
+// The same runs after the two deletes: the server marks those items removed.
+function runsAfter(after: boolean) {
+  const r = RUNS();
+  if (after) for (const run of r.runs) for (const x of run.objects) if (['dns/record/n1', '7/lab-list/action_log'].includes(x.id)) x.state = 'removed';
+  return r;
+}
+
+// The finished panel offers Refresh and says the list is not refreshed yet.
+// The list's data changes only when the test says, so the 10 second poll cannot
+// show the new state before Refresh does.
+test('Undo all: Refresh the list reloads it, and the deleted items then show as Deleted', async ({ page }) => {
+  let after = false;
+  await stub(page, { runs: () => runsAfter(after) });
+  await page.goto('/#made');
+  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  await page.getByRole('button', { name: 'Delete 2 items' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box).toContainText('The list has not been refreshed yet');
+  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  after = true;
+  await box.getByRole('button', { name: 'Refresh the list' }).click();
+  await expect(box).toContainText('The list is refreshed.');
+  await expect(page.locator('[data-made-counts]')).toHaveText('3 still there · 2 deleted · 5 made in all');
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Deleted', exact: true }).click();
+  await expect(page.locator('[data-made-item][data-status="gone"]')).toHaveCount(2);
+  await expect(page.locator('[data-made-item][data-status="gone"]').first()).toContainText('Deleted');
+});
+
+test('Undo all: Close reloads the list too', async ({ page }) => {
+  let after = false;
+  await stub(page, { runs: () => runsAfter(after) });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (5)' }).click();
+  await page.getByRole('button', { name: 'Delete 2 items' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
+  after = true;
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('[data-made-counts]')).toHaveText('3 still there · 2 deleted · 5 made in all');
 });
 
 test('Undo all: hidden when nothing is left', async ({ page }) => {
