@@ -17,7 +17,8 @@ export function insideRows(data) {
       return { key: `${x.kind}\u0000${x.id}`, kind: x.kind, id: x.id, name, made: x.made === true, tag: x.made === true ? 'Made by Bloxsmith' : 'Not made by Bloxsmith' }
     })
   const more = Number.isInteger(data?.more) && data.more > 0 ? data.more : 0
-  return { items, more }
+  // The server read only the first page of a search: the count is a lower bound.
+  return { items, more, moreAtLeast: data?.more_at_least === true && more > 0 }
 }
 
 /** "1 address block(s)" from the refusal text ("This IP space still holds 1 address block(s), so it was not deleted. ..."), or ''. */

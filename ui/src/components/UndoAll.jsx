@@ -181,7 +181,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
               {listed && (
                 <tr className="max-md:block">
                   <td colSpan={2} className="pb-2 max-md:block">
-                    <InsideList inside={r.inside} more={r.more} ro={ro} onDeleted={() => insideDeleted(r)} label={`What is inside ${name(r)}`} />
+                    <InsideList inside={r.inside} more={r.more} moreAtLeast={r.moreAtLeast} ro={ro} onDeleted={() => insideDeleted(r)} label={`What is inside ${name(r)}`} />
                     <p className="text-note text-muted pt-1">Delete what is inside, then run Undo all again.</p>
                   </td>
                 </tr>

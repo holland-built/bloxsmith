@@ -46,8 +46,8 @@ export function ConfirmStep({ warn, note, yesLabel, showYes = true, cancelLabel 
 // What a refused container still holds: one row each with who made it and its
 // own Delete, which opens that item's own check (and can list its contents in
 // turn). Nothing is deleted from here without that item's own confirmation.
-export function InsideList({ inside, more, ro, onDeleted, label }) {
-  const { items, more: extra } = insideRows({ inside, more })
+export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) {
+  const { items, more: extra, moreAtLeast: atLeast } = insideRows({ inside, more, more_at_least: moreAtLeast })
   if (items.length === 0) return null
   return (
     <div className="ml-4 border-l border-border pl-3 flex flex-col" data-inside="">
@@ -62,7 +62,7 @@ export function InsideList({ inside, more, ro, onDeleted, label }) {
           </li>
         ))}
       </ul>
-      {extra > 0 && <p className="text-note text-muted pb-1">And {extra} more. Delete these, then check again to see the rest.</p>}
+      {extra > 0 && <p className="text-note text-muted pb-1">And {atLeast ? 'at least ' : ''}{extra} more. Delete these, then check again to see the rest.</p>}
     </div>
   )
 }
@@ -116,7 +116,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
       )}
       {check && (
         <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && !check.blocked} cancelLabel={listed ? 'Close' : 'Cancel'}
-          extra={listed && <InsideList inside={check.inside} more={check.more} ro={ro} onDeleted={insideDeleted} label={`What is inside ${what || check.label}`} />}
+          extra={listed && <InsideList inside={check.inside} more={check.more} moreAtLeast={check.more_at_least} ro={ro} onDeleted={insideDeleted} label={`What is inside ${what || check.label}`} />}
           yesLabel={busy ? 'Deleting…' : 'Delete it'} yesDisabled={busy || ro} onYes={del} onCancel={() => setCheck(null)}>
           <span className="font-medium">{title || check.label}</span>
           <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>

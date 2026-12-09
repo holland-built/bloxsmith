@@ -76,11 +76,12 @@ test('a container that stays says what it holds, lists what is inside, and the s
   const { items } = collectItems(runs, 't/-')
   const blocked = 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.'
   const inside = [{ kind: 'address_block', id: 'ipam/address_block/b1', label: '10.250.0.0/16', made: true }]
-  const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, inside, more: 2, label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+  const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, inside, more: 2, more_at_least: true, label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
   assert.equal(row.fate, 'stays')
   assert.equal(row.why, 'it still holds 1 address block(s).')
   assert.deepEqual(insideRows(row).items.map((i) => [i.name, i.tag]), [['Address block 10.250.0.0/16', 'Made by Bloxsmith']])
   assert.equal(row.more, 2)
+  assert.equal(row.moreAtLeast, true)
   // Nothing listed (only kinds Made cannot delete): the server's own words stay.
   const [bare] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, label: 'x', confirm: 'c' } }))
   assert.match(bare.why, /Then run Undo all again\.$/)

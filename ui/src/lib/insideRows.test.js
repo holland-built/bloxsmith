@@ -22,9 +22,16 @@ test('insideRows: never shows an id as the name, and only a true made counts as 
 })
 
 test('insideRows: nothing when the check lists nothing, and bad entries are dropped', () => {
-  assert.deepEqual(insideRows({ blocked: 'x' }), { items: [], more: 0 })
-  assert.deepEqual(insideRows(null), { items: [], more: 0 })
-  assert.deepEqual(insideRows({ inside: [null, { kind: 'subnet' }], more: -2 }), { items: [], more: 0 })
+  assert.deepEqual(insideRows({ blocked: 'x' }), { items: [], more: 0, moreAtLeast: false })
+  assert.deepEqual(insideRows(null), { items: [], more: 0, moreAtLeast: false })
+  assert.deepEqual(insideRows({ inside: [null, { kind: 'subnet' }], more: -2 }), { items: [], more: 0, moreAtLeast: false })
+})
+
+test('insideRows: a count from a full search is "at least", and only when there is a count', () => {
+  const inside = [{ kind: 'subnet', id: 'ipam/subnet/s1', label: '10.1.0.0/24', made: false }]
+  assert.deepEqual(insideRows({ inside, more: 40, more_at_least: true }).moreAtLeast, true)
+  assert.deepEqual(insideRows({ inside, more: 40, more_at_least: false }).moreAtLeast, false)
+  assert.deepEqual(insideRows({ inside, more: 0, more_at_least: true }).moreAtLeast, false)
 })
 
 test('holdsText: what the refusal says is inside', () => {

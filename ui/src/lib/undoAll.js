@@ -82,19 +82,21 @@ export function rowFor(it, r) {
   // Delete, and says to run Undo all again after.
   let inside = []
   let more = 0
+  let moreAtLeast = false
   if (HOLDERS.has(it.kind) && fate === 'stays' && r.data.blocked) {
     const held = holdsText(r.data.blocked)
     const shown = insideRows(r.data)
     // The check's own list is kept: the screen builds each row's name from it.
     if (shown.items.length > 0) inside = r.data.inside
     more = shown.more
+    moreAtLeast = shown.moreAtLeast
     why = held && inside.length > 0 ? `it still holds ${held}.` : `${r.data.blocked} Then run Undo all again.`
   }
   // The check names what it can read. When it has no name, or can only give
   // the id (an item already gone), the name saved on the run is shown.
   const given = r.data.label && r.data.label !== it.id ? r.data.label : ''
   const label = fate === 'gone' ? it.label || given : given || it.label
-  return { ...it, label, fate, why, code: r.data.confirm || '', inGrid: GRID_KINDS.has(it.kind), inside, more }
+  return { ...it, label, fate, why, code: r.data.confirm || '', inGrid: GRID_KINDS.has(it.kind), inside, more, moreAtLeast }
 }
 
 // The words a row shows: the kind and the name, never the id. An item whose run

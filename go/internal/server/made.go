@@ -447,7 +447,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	out := map[string]any{"kind": kind, "id": id, "label": st.label, "made": made,
 		"changed": found && !made, "gone": st.gone, "blocked": st.blocked}
 	if st.blocked != "" && st.inside != nil {
-		out["inside"], out["more"] = d.insideOut(tenant, st.inside), st.inside.more
+		out["inside"], out["more"], out["more_at_least"] = d.insideOut(tenant, st.inside), st.inside.more, st.inside.atLeast
 	}
 	if found {
 		out["made_on"], out["made_page"] = run.Created, run.Source
@@ -837,6 +837,9 @@ func madeContainerBlocker(cli *edit.Client, kind, id string, in *insideSet) stri
 // kinds Made can delete. Other kinds are counted in the refusal text and not
 // listed. It only lists; nothing here deletes.
 const insideCap = 10
+
+// insideSearchLimit is how many rows each search reads (the blockers' limit).
+const insideSearchLimit = 50
 const insideFields = "id,name,address,cidr,start,end,fqdn"
 
 var insideKinds = map[string]string{"ipam/subnet": "subnet", "ipam/address_block": "address_block", "ipam/address": "address", "ipam/range": "dhcp_range", "dns/auth_zone": "dns_zone"}
@@ -847,7 +850,10 @@ type insideRow struct {
 
 type insideSet struct {
 	rows []insideRow
-	more int // listable items past the cap
+	more int // listable items past the cap that were seen
+	// atLeast: a search came back full, so there are more inside than were read
+	// and `more` is a lower bound.
+	atLeast bool
 }
 
 // add notes the rows one search found. A nil set (the delete path) ignores them.
@@ -855,6 +861,9 @@ func (s *insideSet) add(path string, rows []any) {
 	kind := insideKinds[path]
 	if s == nil || kind == "" {
 		return
+	}
+	if len(rows) >= insideSearchLimit {
+		s.atLeast = true
 	}
 	for _, x := range rows {
 		m, _ := x.(map[string]any)

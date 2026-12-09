@@ -107,13 +107,13 @@ test('a list longer than the cap says how many more, and the check lists nothing
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     const inside = Array.from({ length: 10 }, (_, i) => ({ kind: 'address_block', id: `ipam/address_block/c${i}`, label: `10.250.${i}.0/24`, made: true }));
-    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: HELD, inside, more: 3, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-sholland' }));
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: HELD, inside, more: 3, more_at_least: true, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-sholland' }));
   });
   await page.goto('/#made');
   const row = spaceRow(page);
   await row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
   await expect(row.getByRole('list', { name: /What is inside/ }).getByRole('listitem')).toHaveCount(10);
-  await expect(row).toContainText('And 3 more');
+  await expect(row).toContainText('And at least 3 more');
 });
 
 test('a read-only account sees the rows, and the inside item cannot be deleted', async ({ page }) => {

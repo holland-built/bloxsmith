@@ -87,6 +87,24 @@ func TestMadeInside_ListIsCappedAtTenAndSaysHowManyMore(t *testing.T) {
 	if in := insideOf(t, pre); len(in) != 10 || pre["more"] != float64(3) {
 		t.Fatalf("inside has %d, more = %v, want 10 and 3", len(in), pre["more"])
 	}
+	if pre["more_at_least"] != false {
+		t.Fatalf("more_at_least = %v, want false: every search was read in full", pre["more_at_least"])
+	}
+}
+
+// A search stops at 50 rows, so with 75 networks inside, "more" is only what
+// was seen and the response says it is a lower bound.
+func TestMadeInside_ASearchThatHitsItsLimitSaysMoreIsAtLeast(t *testing.T) {
+	d, f := containerWorld(t, spaceC, true)
+	rows := []any{}
+	for i := 0; i < 75; i++ {
+		rows = append(rows, map[string]any{"id": "ipam/subnet/n" + strconv.Itoa(i), "address": "10.1." + strconv.Itoa(i) + ".0", "cidr": 24})
+	}
+	f.kids = map[string][]any{"ipam/subnet": rows}
+	pre := previewC(t, d, spaceC)
+	if in := insideOf(t, pre); len(in) != 10 || pre["more"] != float64(40) || pre["more_at_least"] != true {
+		t.Fatalf("inside has %d, more = %v, more_at_least = %v, want 10, 40 and true", len(in), pre["more"], pre["more_at_least"])
+	}
 }
 
 func TestMadeInside_KindsMadeCannotDeleteAreCountedNotListed(t *testing.T) {
