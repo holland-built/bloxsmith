@@ -119,6 +119,13 @@ func (f *madeFake) handler(w http.ResponseWriter, r *http.Request) {
 		case r.Method == "GET" && strings.Count(id, "/") == 2:
 			w.WriteHeader(404)
 		case r.Method == "GET":
+			// Infoblox refuses a field the kind does not have, so a wrong _fields
+			// list fails here as it does live (verified against the real API).
+			if bad := unknownField(id, r.URL.Query().Get("_fields")); bad != "" {
+				w.WriteHeader(400)
+				io.WriteString(w, `{"error":[{"message":"Unknown field: '`+bad+`'"}]}`)
+				return
+			}
 			if f.failKids[id] {
 				w.WriteHeader(500)
 				return
@@ -703,4 +710,26 @@ func unrecordedRun(t *testing.T, d *Deps, kind, id string) runs.Run {
 		t.Fatal(err)
 	}
 	return run
+}
+
+// knownFields is what each list endpoint accepts in _fields (read-only probes
+// of the real API, 2026-12-09).
+var knownFields = map[string]string{
+	"ipam/address_block": "id name address cidr", "ipam/subnet": "id name address cidr",
+	"ipam/range": "id name start end", "ipam/address": "id address",
+	"dns/auth_zone": "id fqdn", "dns/forward_zone": "id fqdn",
+}
+
+// unknownField is the first field in the comma list the endpoint does not have, or "".
+func unknownField(path, fields string) string {
+	ok, known := knownFields[path]
+	if !known || fields == "" {
+		return ""
+	}
+	for _, f := range strings.Split(fields, ",") {
+		if !strings.Contains(" "+ok+" ", " "+f+" ") {
+			return f
+		}
+	}
+	return ""
 }
