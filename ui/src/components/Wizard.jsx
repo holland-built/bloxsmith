@@ -3,8 +3,9 @@ import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence, PreviewApply } from './ui.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { goBack, resumeStep, stepItems } from '../lib/wizardState.js'
+import { goBack, readDraft, saveDraft, resumeStep, stepItems } from '../lib/wizardState.js'
 import { JOB_GROUPS } from '../lib/automateJobs.js'
+import { moreOptionsHref } from '../lib/quickJobs.js'
 import './wizard.css'
 
 const ReadOnlySwitch = lazy(() => import('./ReadOnlySwitch.jsx'))
@@ -40,27 +41,45 @@ export function WizardAccess({ onChanged }) {
 }
 
 export function JobChoices({ job, onPick, allowed = () => true }) {
-  return <fieldset className="wizard-choices"><legend className="sr-only">What do you want to do</legend>
+  return <><fieldset className="wizard-choices"><legend className="sr-only">What do you want to do</legend>
     {JOB_GROUPS[0][1].filter(([id]) => allowed(id)).map(([id, label]) => <label className="wizard-choice" key={id}>
       <input type="radio" name="wizard-job" checked={job === id} onChange={() => onPick(id)} />{label}
     </label>)}
   </fieldset>
+    <nav aria-label="Other things you can do" className="flex flex-col gap-2 text-copy">
+      <p>Other things you can do</p>
+      {[['describe', 'Describe a job'], ['giveback', 'Give back an address'], ['records', 'Change a DNS record']].filter(([id]) => allowed(id)).map(([id, label]) =>
+        <a key={id} className={`text-link underline ${FOCUS_RING}`} href={`#automate?job=${id}`}>{label}</a>)}
+    </nav></>
+}
+
+export function MoreJobOptions({ job, onOpen }) {
+  const href = moreOptionsHref(job)
+  return href && <a className={`text-copy text-link underline ${FOCUS_RING}`} href={href} onClick={onOpen}>More options</a>
 }
 
 // Only the chooser loads on a fresh visit. The forms and write flow arrive at
 // step two, keeping the chart-free route within its download budget.
-export function JobWizardStart({ job, start, allowed, ...props }) {
+export function JobWizardStart({ job, start, allowed, account, onMore, ...props }) {
   const hp = useHashParams()
-  const [opened, setOpened] = useState(Number(hp.step) > 1)
-  if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={start} allowed={allowed} {...props} /></Suspense>
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} steps={[
+  const [fresh, setFresh] = useState(() => !!readDraft(localStorage, `job-${job}`, account).completed)
+  const [opened, setOpened] = useState(Number(hp.step) > 1 && !fresh)
+  const restart = () => {
+    saveDraft(localStorage, `job-${job}`, account, {})
+    setFresh(true)
+    setOpened(false)
+    setHashParams('automate', { job, step: 1 })
+  }
+  if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={fresh ? {} : start} account={account}
+    allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
+  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
     { title: 'What do you want to do', body: <JobChoices job={job} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 1 })} />,
-      onNext: () => { setHashParams('automate', { job, step: 2 }); setOpened(true); return false } },
+      onNext: () => { if (fresh) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: 2 }); setOpened(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
 }
 
-export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish' }) {
+export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer }) {
   const hp = useHashParams()
   const [step, setStep] = useState(() => resumeStep(hp.step || initialStep, steps.map((s) => s.needs || []), maxStep))
   const [busy, setBusy] = useState(false)
@@ -79,19 +98,23 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   }
   useEffect(() => {
     if (!hp.step) return
-    const next = resumeStep(hp.step, stepsRef.current.map((s) => s.needs || []), maxStep)
+    const completed = flowRef.current?.status === 'applied' && entered.current === stepsRef.current.length
+    const next = resumeStep(hp.step, stepsRef.current.map((s) => s.needs || []), maxStep, completed)
+    if (completed && next === 1 && onRestart) { onRestart(); return }
+    if (next < entered.current) flowRef.current?.reset?.()
     setStep(next)
   }, [hp.step, maxStep])
   useEffect(() => {
     const heading = panel.current?.querySelector('h2')
     if (heading) { heading.tabIndex = -1; heading.focus() }
-    if (entered.current !== step && isWrite) flowRef.current?.onPreview?.()
+    if (entered.current !== step && isWrite && flowRef.current?.status !== 'applied') flowRef.current?.onPreview?.()
     entered.current = step
   }, [step, isWrite])
   useEffect(() => {
     if (isWrite && flow?.status === 'applied' && step < steps.length) move(step + 1)
   }, [flow?.status, isWrite])
   const back = (n = step - 1) => {
+    if (flowRef.current?.status === 'applied' && onRestart) { onRestart(); return }
     goBack(step, () => { flowRef.current?.reset?.(); flowRef.current?.markStale?.() })
     move(n)
   }
@@ -100,7 +123,9 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     setBusy(true)
     try { if (await current.onNext?.() !== false) move(step + 1) } finally { setBusy(false) }
   }
-  return <section className="wizard" data-wizard={id} aria-label={title}>
+  return <section className="wizard" data-wizard={id} aria-label={title} onKeyDown={(e) => {
+    if (current.submitOnEnter && e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); next() }
+  }}>
     <div className="wizard-count"><strong>{step} of {steps.length}</strong> <span>{current.title}</span></div>
     <ol className="wizard-bar" aria-label="Steps" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
       {stepItems(steps.length, step).map(({ number, current: now, clickable }) => <li key={number} aria-current={now ? 'step' : undefined}>
@@ -115,6 +140,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
         error={flow.error} message={flow.status === 'applied' ? flow.message : null}>
         {flow.renderPreview}
       </PreviewApply>
+      {flow.status === 'previewed' && !flow.stale && flow.recipe}
       {(flow.status === 'busy') && <p role="status">Checking what will be made…</p>}
       {(flow.status === 'idle' || flow.stale) && <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={flow.onPreview}>Preview</button>}
     </div>}
@@ -127,5 +153,6 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
       </div>}
       {step === steps.length && onFinish && <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={onFinish}>{finishLabel}</button>}
     </div>
+    {step < steps.length && footer && <div className="mt-4">{footer}</div>}
   </section>
 }

@@ -17,8 +17,12 @@ async function openAI(page: Page, inContainer = false) {
     localStorage.setItem(`bloxsmith:wizard:${encodeURIComponent(account)}:get-started`, JSON.stringify({ setupStep: 4 }));
   }, { account: ACCOUNT });
   await page.goto('/#overview?step=4');
-  await expectStep(wizard(page), 4, 'AI answers');
-  return wizard(page);
+  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(wizard(page)).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
+  const item = page.locator('[data-setup-item="ai"]');
+  await item.getByRole('button', { name: 'Set up', exact: true }).click();
+  return item;
 }
 
 test('Get started has five steps; a tested key and optional AI lead to Overview', async ({ page }) => {
@@ -76,13 +80,15 @@ test('Get started has five steps; a tested key and optional AI lead to Overview'
   await expect(next).toBeDisabled();
   await expect(next).toHaveAccessibleDescription(/type the same passphrase again/i);
   await page.locator('#vs-confirm').fill('sample passphrase 42');
-  await nextStep(box, 2, 'Paste your Infoblox key');
+  await page.locator('#vs-confirm').press('Enter');
+  await expectStep(box, 2, 'Paste your Infoblox key');
   await fits();
   await expect(page).toHaveURL(/#overview\?step=2$/);
   await expect(next).toBeDisabled();
   await page.locator('#vat-key').fill('Token sample-infoblox-key-42');
-  await expect(box.getByRole('status')).toContainText('The key works.');
-  await nextStep(box, 3, 'Look only, or allow changes');
+  expect(keys).toEqual([]);
+  await page.locator('#vat-key').press('Enter');
+  await expectStep(box, 3, 'Look only, or allow changes');
   await fits();
   await expect(box.getByRole('switch', { name: 'Allow changes' })).toHaveAttribute('aria-checked', 'false');
   await nextStep(box, 4, 'AI answers');
@@ -136,7 +142,7 @@ test('Ollama points at the host when Get started runs in a container', async ({ 
   await expect(page.locator('#setup-ai-base')).toHaveValue('http://host.docker.internal:11434/v1');
 });
 
-test('saving AI in Get started refreshes its saved state and still reaches Done', async ({ page }) => {
+test('saving AI from Finish setting up refreshes its saved state without blocking the app', async ({ page }) => {
   const box = await openAI(page);
   let saved = false;
   await page.route('**/api/vault/status', (r) => r.fulfill({ json: { ...STATUS, llm: { ...STATUS.llm, hasKey: saved } } }));
@@ -145,5 +151,26 @@ test('saving AI in Get started refreshes its saved state and still reaches Done'
   await box.getByRole('button', { name: 'Save AI provider' }).click();
   await expect.poll(() => saved).toBe(true);
   await expect(page.locator('#setup-ai-key')).toHaveValue('');
-  await nextStep(box, 5, 'Done');
+  await expect(box.locator('[data-setup-state]')).toHaveText('✓ AI connection saved');
+  await page.getByRole('dialog', { name: 'Finish setting up' }).getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.locator('main h1')).toHaveText('Overview');
 });
+
+for (const setupStep of [3, 4, 5]) {
+  test(`a working connection opens the app after setup was closed at step ${setupStep}`, async ({ page }) => {
+    await installBaselineWorld(page);
+    await page.route('**/api/vault/status', (r) => r.fulfill({ json: STATUS }));
+    await page.addInitScript(({ account, step }) => {
+      localStorage.setItem(`bloxsmith:wizard:${encodeURIComponent(account)}:get-started`, JSON.stringify({ setupStep: step }));
+    }, { account: ACCOUNT, step: setupStep });
+    await page.goto(`/#overview?step=${setupStep}`);
+    await expect(page.locator('main h1')).toHaveText('Overview');
+    await expect(wizard(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Connections', exact: true }).click();
+    await page.getByRole('button', { name: 'Setup checklist', exact: true }).click();
+    const checklist = page.getByRole('dialog', { name: 'Finish setting up' });
+    await expect(checklist.getByRole('heading', { name: 'Look only, or allow changes' })).toBeVisible();
+    await expect(checklist.getByRole('heading', { name: 'AI answers' })).toBeVisible();
+  });
+}

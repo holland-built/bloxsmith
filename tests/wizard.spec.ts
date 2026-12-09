@@ -79,6 +79,184 @@ for (const [id, label, apply] of jobs) {
     expect(posts).toHaveLength(2);
     expect(posts[1]).toMatchObject({ dry: false });
     await expect(box.getByRole('link', { name: 'Remove what was made' })).toHaveAttribute('href', '#made');
+    await expect(box.getByRole('button', { name: 'Start another', exact: true })).toBeVisible();
+  });
+}
+
+test('Built keeps partial-failure warnings and the reply’s write route', async ({ page }) => {
+  await page.route('**/api/mcp/write-status', (r) => r.fulfill({ json: { mcp: true } }));
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON();
+    return r.fulfill({ json: body.dry ? result(body) : {
+      ok: true, addresses: [{ address: '10.30.1.9' }], warning: 'The name could not be set', _via: { mcp: 1, api: 0 },
+    } });
+  });
+  const box = await details(page, 'ip');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
+  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  await expect(box.getByRole('status')).toHaveText('Done. 10.30.1.9 is yours. Note: The name could not be set.');
+  await expect(box.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
+});
+
+test('DNS Built says when the requested reverse record was made', async ({ page }) => {
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/dns/records', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: { ok: true, record: { type: 'A' }, ...(body.dry ? { reverse_zone: 'found' } : {}) } });
+  });
+  const box = await details(page, 'dns');
+  await nextStep(box, 4, 'Check what will be made');
+  await box.locator('[data-write-line="ptr"]').getByRole('checkbox').check();
+  await box.getByRole('button', { name: 'Create', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  await expect(box.getByRole('status')).toContainText('printer.wizard.example now points to 10.30.1.7, and its reverse record is made.');
+  expect(posts.at(-1)).toMatchObject({ dry: false, create_ptr: true });
+});
+
+for (const id of ['ip', 'dns', 'network']) {
+  test(`${id}: the check step offers both copy recipes`, async ({ page }) => {
+    const endpoint = id === 'ip' ? '/api/selfservice/allocate' : id === 'dns' ? '/api/dns/records' : '/api/desk/run';
+    await page.route(`**${endpoint}`, (r) => r.fulfill({ json: result(r.request().postDataJSON()) }));
+    const box = await details(page, id);
+    await expect(box.locator('[data-terraform], [data-ansible]')).toHaveCount(0);
+    await nextStep(box, 4, 'Check what will be made');
+    for (const tool of ['Terraform', 'Ansible']) await expect(box.getByText(`Run this from ${tool} instead`, { exact: true })).toBeVisible();
+  });
+}
+
+test('address-block filtering and automatic choice use the network shown in the preview', async ({ page }) => {
+  const requests: Record<string, unknown>[] = [];
+  const networkReads: string[] = [];
+  await page.route('**/api/ipam/subnets*', (r) => {
+    networkReads.push(new URL(r.request().url()).searchParams.get('block') || '');
+    return r.fulfill({ json: { subnets: [
+      { id: 'small', address: '10.30.1.0', cidr: 29, utilization: { free: 1 } },
+      { id: SUBNET, address: '10.30.2.0', cidr: 24, utilization: { free: 200 } },
+    ] } });
+  });
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON(); requests.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await startJob(page, 'ip');
+  await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+  await box.getByRole('combobox', { name: 'Address block', exact: true }).selectOption(BLOCK);
+  await expect.poll(() => networkReads).toContain(BLOCK);
+  await expect(box.getByRole('combobox', { name: 'Network', exact: true })).toHaveValue('');
+  await expect(box).toContainText('Any network with room (now 10.30.2.0/24)');
+  await nextStep(box, 3, 'Details');
+  await box.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
+  await nextStep(box, 4, 'Check what will be made');
+  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  expect(requests).toEqual([
+    { dry: true, subnet_id: SUBNET, count: 2, name: '' },
+    { dry: false, subnet_id: SUBNET, count: 2, name: '' },
+  ]);
+});
+
+test('the Details step links a bad MAC to its explanation and shows the cloud size limit', async ({ page }) => {
+  const address = await details(page, 'ip');
+  await address.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
+  const mac = address.getByRole('textbox', { name: 'Device MAC address' });
+  await mac.fill('aa:bb');
+  await expect(mac).toHaveAttribute('aria-invalid', 'true');
+  await expect(mac).toHaveAccessibleDescription('Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.');
+  await expect(address.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  const network = await details(page, 'network');
+  await network.getByRole('radio', { name: 'AWS', exact: true }).check();
+  await expect(network).toContainText('AWS does not allow a network smaller than /28');
+});
+
+for (const restart of ['browser Back', 'Start another']) {
+  test(`${restart} after Built clears the finished job without another preview or write`, async ({ page }) => {
+    const posts: { dry: boolean }[] = [];
+    await page.route('**/api/selfservice/allocate', (r) => {
+      const body = r.request().postDataJSON(); posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, 'ip');
+    await nextStep(box, 4, 'Check what will be made');
+    await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+    await expectStep(box, 5, 'Built');
+    if (restart === 'browser Back') await page.goBack();
+    else await box.getByRole('button', { name: 'Start another', exact: true }).click();
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await expect(wizard(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+    await expect(wizard(page).locator('[data-write-preview]')).toHaveCount(0);
+    expect(posts.map((p) => p.dry)).toEqual([true, false]);
+    await page.goBack();
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    expect(posts).toHaveLength(2);
+    await nextStep(wizard(page), 2, 'Where');
+    await wizard(page).getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+    await wizard(page).getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
+    await nextStep(wizard(page), 3, 'Details');
+    await expect(wizard(page).getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('');
+  });
+}
+
+test('reloading Built starts at the first step and never previews the finished job', async ({ page }) => {
+  const posts: { dry: boolean }[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await details(page, 'ip');
+  await nextStep(box, 4, 'Check what will be made');
+  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  await page.reload();
+  await expectStep(wizard(page), 1, 'What do you want to do');
+  expect(posts.map((p) => p.dry)).toEqual([true, false]);
+});
+
+for (const id of ['network', 'branch', 'demo']) {
+  test(`${id}: More options reaches the longer form from the first step`, async ({ page }) => {
+    await page.goto(`/#automate?job=${id}`);
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await wizard(page).getByRole('link', { name: 'More options', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#automate\\?job=${id}&more=1$`));
+    await expect(page.locator(`[data-automate-job="${id}"] [data-provision-page]`)).toBeVisible();
+  });
+}
+
+test('More options carries the network answers to the longer form', async ({ page }) => {
+  const box = await details(page, 'network');
+  await box.getByRole('link', { name: 'More options', exact: true }).click();
+  const form = page.locator('[data-provision-page]');
+  await expect(form.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue(SPACE);
+  await expect(form.getByRole('combobox', { name: 'Address block', exact: true })).toHaveValue(BLOCK);
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('test-printer');
+});
+
+test('Other things you can do opens Describe, Give back and Change a DNS record', async ({ page }) => {
+  for (const [id, label] of [['describe', 'Describe a job'], ['giveback', 'Give back an address'], ['records', 'Change a DNS record']]) {
+    await page.goto('/#automate?job=ip');
+    await wizard(page).getByRole('navigation', { name: 'Other things you can do' }).getByRole('link', { name: label }).click();
+    await expect(page.locator(`[data-automate-job="${id}"]`)).toBeVisible();
+  }
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: step track, selected menu row and hovered row stay visible`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+    await page.goto('/#automate');
+    const track = wizard(page).locator('.wizard-bar button').last();
+    const selected = page.locator('[data-job-rail] .menu-page[aria-current="page"]');
+    const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Get an address$/ });
+    const border = theme === 'light' ? 'rgb(237, 237, 237)' : 'rgb(48, 48, 48)';
+    const picked = theme === 'light' ? 'rgb(235, 235, 235)' : 'rgb(38, 38, 38)';
+    await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(border);
+    await expect(selected).toHaveCSS('background-color', picked);
+    await expect(selected).toHaveCSS('font-weight', '600');
+    await hover.hover();
+    await expect(hover).toHaveCSS('background-color', border);
+    await selected.hover();
+    await expect(selected).toHaveCSS('background-color', picked);
   });
 }
 

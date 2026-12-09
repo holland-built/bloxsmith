@@ -21,7 +21,7 @@ export const JOB_GROUPS = [
 export const DESCRIBE = ['describe', 'Describe a job']
 export const JOB_TITLES = Object.fromEntries([DESCRIBE, ...JOB_GROUPS.flatMap(([, jobs]) => jobs)])
 
-const OLD_JOB = { selfservice: 'ip', provision: 'network', editor: 'edit' }
+const OLD_JOB = { selfservice: 'ip', provision: 'network', editor: 'edit', 'demo-ready': 'demo' }
 const OLD_TASK = { record: 'dns', records: 'records', addresses: 'giveback' }
 
 /** '#automate?job=…' for an old page's address, or '' for any other address. */

@@ -317,20 +317,25 @@ What it can change: Changes your Infoblox. Preview shows the plan before you run
 
 ### How do I run a job?
 
-1. Pick the job from the list.
-2. Answer its questions.
-3. Press Preview and read every proposed change.
-4. Press the button under the preview to run it.
+1. **What do you want to do:** choose a job and press Next.
+2. **Where:** choose the IP space, network, address block or DNS zone.
+3. **Details:** fill in the name and other answers, then press Next.
+4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing Get the address, Create or Build it.
+5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
 
-Changing an answer clears the preview. Preview works on a read-only account. The final write button stays off until changes are allowed.
+The steps bar sits above one column of questions. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
 
-Describe a job suggests jobs from one sentence. It fills what it can and lists anything it could not plan. Check each job before opening its preview.
+Preview works on a read-only account. Allow changes appears at the check step; it names the account before you confirm. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
 
-Jobs keep your answers while you look at another job. On a phone, Pick another job opens the list. More options opens a longer form for networks, sites or demo data.
+Other things you can do, on the first step, opens Describe a job, Give back an address or Change a DNS record. Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
 
-If Infoblox changed after Preview, the full form checks the plan again when you apply it. Read the run output to see what it made.
+More options opens the longer network, branch-office or demo form. The branch-office form can build a saved template as it is or tear down a site. The longer forms check the plan again when you apply it.
 
-In Demos and practice mode, examples use your own demo space. Setting it up shows what is missing before making anything. Switching to My real network hides examples but does not delete demo data.
+Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers.
+
+In Demos and practice mode, examples appear above the address, DNS name and network questions. Choosing one fills answers and changes nothing. Examples use your demo space, or your real records when the account is read-only and demo data is not ready. Switching to My real network hides examples but does not delete demo data.
+
+The check step offers Ansible and Terraform recipes for one address, one DNS name or one network when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, reverse records and cloud reservations may make a recipe unavailable.
 
 Undo and history lists completed work and items left by failed jobs. A full form's Tear down control removes work made by that form.
 
@@ -342,11 +347,11 @@ What it can change: Changes your Infoblox. It can reserve addresses and add DNS 
 
 ### How do I take an address?
 
-1. Pick an IP space and a network, or leave Any network with room selected.
-2. Enter how many addresses you need and a name.
-3. Use More options if you need a DNS name or a reservation for one device.
-4. Press Preview.
-5. Read the proposed addresses and press the button under them.
+1. Choose Get an IP address on the first step and press Next.
+2. In Where, pick an IP space. Filter by address block if needed, then pick a network or leave Any network with room selected.
+3. In Details, enter how many addresses you need and a name. For one address, you can add a DNS name or lock it to one device.
+4. Press Next to open the preview. Read the proposed addresses and press Get the address.
+5. In Built, read the result and any warning. Start another opens a fresh job.
 
 A reverse DNS record is offered only when a reverse zone covers the address. If someone takes an address after your preview, the job stops and asks you to preview again. A reservation stays in place if its DNS record fails.
 
@@ -358,11 +363,11 @@ What it can change: Changes your Infoblox. It can make networks, DNS zones and D
 
 ### How do I build a network or site?
 
-1. Choose Make a new network, or Set up a branch office in the quick-job list.
-2. Pick the IP space and address block, or a site template.
-3. Check the size, name and DNS choices.
-4. Press Preview.
-5. Read the plan before pressing the build button.
+1. Choose Make a new network or Set up a branch office on the first step.
+2. In Where, pick the IP space and, for a network, the address block.
+3. In Details, choose the network size and name, or the site template and site name.
+4. Press Next to see the plan before pressing Build it.
+5. Read the Built result. Press Start another to begin again.
 
 More options opens the full form. A site template can make networks, DNS zones, DHCP ranges and hosts. Existing items are skipped where the template allows it. The full form checks the plan again when you apply it.
 
@@ -469,10 +474,13 @@ What it can change: Changes your Infoblox. It creates a network, DNS names and a
 
 ### How do I prepare a customer demo?
 
-1. Enter the customer name and choose the region.
-2. Check the demo-server settings.
-3. Press Preview and read the proposed work.
-4. Press the build button.
+1. Choose Get a demo ready on the first step and press Next.
+2. In Where, choose the IP space for the demo.
+3. In Details, enter the customer name and region. Choose whether to include a demo server.
+4. Press Next to read the proposed work, then press Build it.
+5. Read the Built result. Start another opens a fresh job.
+
+More options opens the longer form for several regions or clouds, or for tearing demo data down. The demo server uses the settings saved on Demo server.
 
 The job can take about 15 minutes. It keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
 

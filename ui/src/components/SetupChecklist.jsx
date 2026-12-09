@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import DemoSettingsForm from './DemoSettingsForm.jsx'
 import { useGroups } from '../lib/groups.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
+const WizardAccess = lazy(() => import('./Wizard.jsx').then((m) => ({ default: m.WizardAccess })))
+const AiProviderForm = lazy(() => import('./AiProviderForm.jsx'))
 
 // "Finish setting up": the optional setup after the first Infoblox key. It
 // opens from Settings > Connections > Setup checklist. Nothing here is required, and
@@ -76,6 +78,16 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
         </p>
 
         <ul>
+          <Item id="access" title="Look only, or allow changes" why="Choose whether this account can make changes."
+            checking={!vault.data} done={!!vault.data?.ready} doneText="Your connection works; review its permission here"
+            open={open === 'access'} onToggle={() => toggle('access')}>
+            <Suspense fallback={<p>Checking…</p>}><WizardAccess /></Suspense>
+          </Item>
+          <Item id="ai" title="AI answers" why="Ask questions in plain words. Everything else works without it."
+            checking={!vault.data} done={!!vault.data?.llm?.hasKey} doneText="AI connection saved"
+            open={open === 'ai'} onToggle={() => toggle('ai')}>
+            <Suspense fallback={<p>Loading…</p>}><AiProviderForm llm={vault.data?.llm} inContainer={inContainer} idPrefix="setup-ai" onSaved={vault.refetch} /></Suspense>
+          </Item>
           {demoOn && <Item id="demo" title="Demo server" why="Prepare a DNS server for customer demos."
             checking={!demo.data} done={demoReady} doneText="Saved and ready" open={open === 'demo'} onToggle={() => toggle('demo')}>
             {!vault.data ? <p className="text-note text-dim">Checking…</p> : inContainer ? (

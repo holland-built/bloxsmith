@@ -2,7 +2,8 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The remaining optional items live in Settings > Connections.
-// Passphrase, key and AI checks now live in get-started.spec.ts.
+// Passphrase and key checks live in get-started.spec.ts; permission and AI
+// remain available here when someone leaves the setup wizard early.
 
 type Page = import('@playwright/test').Page;
 
@@ -39,11 +40,9 @@ test('2. every item can be skipped, Finish closes it with items left, and it doe
   await page.route('**/api/templates', (r) => { templateReads++; return json(r, []); });
   await openChecklist(page);
   await expect(checklist(page)).toBeVisible({ timeout: 20_000 });
-  // Only optional demo server, branding and site templates remain.
-  await expect(page.locator('[data-setup-item]')).toHaveCount(3);
+  await expect(page.locator('[data-setup-item]')).toHaveCount(5);
   await expect(item(page, 'purpose')).toHaveCount(0);
-  await expect(item(page, 'ai')).toHaveCount(0);
-  for (const id of ['demo', 'brand', 'templates']) {
+  for (const id of ['access', 'ai', 'demo', 'brand', 'templates']) {
     await item(page, id).getByRole('button', { name: /Set up|Change/ }).click();
     await item(page, id).getByRole('button', { name: 'Do this later' }).click();
     await expect(item(page, id).getByRole('button', { name: /Set up|Change/ })).toBeVisible();

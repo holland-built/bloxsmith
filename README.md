@@ -63,7 +63,7 @@ Every page is in the menu down the left side: the everyday ones on top, the rest
 | Make your own chart | **Build a chart** | Pick DNS, security or DHCP data from the menus, then add the chart to the Overview, Network, DNS, Security or Infra page |
 | Show a customer what automation looks like | **Demo server** | Builds a NIOS-X server on Proxmox, then removes it. See [Demo server](#demo-server) below |
 
-[What each tab does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/TABS.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
+[What each tab does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/REFERENCE.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
 
 ## Quick start
 

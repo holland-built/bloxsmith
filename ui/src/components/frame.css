@@ -233,9 +233,9 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: 10px; color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
-.menu-page[aria-current='page'] { background: var(--color-line-2); font-weight: 600; }
+.menu-page[aria-current='page'] { background: var(--color-accent-muted); font-weight: 600; }
 .menu-group-caret { display: inline-flex; rotate: -90deg; }
 .menu-group-heading[aria-expanded='true'] .menu-group-caret { rotate: 0deg; }
 .menu-group-heading:focus-visible, .menu-page:focus-visible { outline: 2px solid var(--color-txt); outline-offset: -2px; }
-@media (hover: hover) { .menu-group-heading:hover, .menu-page:hover { background: var(--color-line-2); } }
+@media (hover: hover) { .menu-group-heading:hover, .menu-page:not([aria-current='page']):hover { background: var(--color-border); } }
 @media (pointer: coarse) { .menu-group-heading, .menu-page { min-height: 44px; } }

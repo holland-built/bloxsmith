@@ -12,6 +12,8 @@ import { useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
+import { quickPageTitle } from '../lib/quickJobs.js'
+import { saveDraft } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
@@ -125,7 +127,7 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
   const [mode, says] = FULL[job]
   const Short = FORMS[job]
   const [open, setOpen] = useState(!!start.more)
-  const [seed, setSeed] = useState(open ? {} : null)
+  const [seed, setSeed] = useState(open ? start : null)
   const [short, setShort] = useState(!open)
   const box = useRef(null)
   const moved = useRef(false)
@@ -194,19 +196,24 @@ export default function AutomatePage() {
   }, [job])
 
   const openPlanned = (j) => {
+    saveDraft(localStorage, `job-${j.job}`, vaultApi.data?.active || runsApi.data?.tenant, {})
     setState((s) => ({ job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
     if (j.job === job) focusJob(job)
-    window.location.hash = hrefOf(j.job)
+    window.location.hash = hrefOf(j.job, QUICK.has(j.job) ? { step: 2 } : {})
   }
 
-  const quick = QUICK.has(job) && !slots[job]?.answers.more
+  const quick = QUICK.has(job) && !hp.more
+  const openMore = (answers = {}) => setState((s) => ({ ...s, slots: { ...s.slots,
+    [job]: { n: (s.slots[job]?.n || 0) + 1, given: { more: '1' }, answers: { ...answers, more: '1' } },
+  } }))
   if (quick && jobOn(switches, job)) return (
     <div className="w-full px-4 sm:px-6 py-5 flex flex-col gap-4">
-      <div><PageTitle className="mb-1">Quick jobs</PageTitle><AboutPage page="Quick jobs" /></div>
+      <div><PageTitle className="mb-1">{quickPageTitle(hp.job)}</PageTitle><AboutPage page={quickPageTitle(hp.job)} /></div>
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
-        <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${runsApi.data?.tenant || vaultApi.data?.active || ''}`}
-          job={job} start={slots[job]?.answers || {}} account={runsApi.data?.tenant || vaultApi.data?.active || ''}
-          ro={ro.readOnly} onBuilt={runsApi.refetch} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>
+        {demo && <div className="max-w-[560px] mx-auto"><Suspense fallback={null}><DemoExamples job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
+        <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${vaultApi.data?.active || runsApi.data?.tenant || ''}`}
+          job={job} start={slots[job]?.answers || {}} account={vaultApi.data?.active || runsApi.data?.tenant || ''}
+          ro={ro.readOnly} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>
       </section>
       <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
     </div>

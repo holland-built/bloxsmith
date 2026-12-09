@@ -4,7 +4,7 @@ import { API_KEY_BOX } from '../lib/secretBox.js'
 import { vpost } from '../lib/authFetch.js'
 import { shareResult } from '../lib/api.js'
 import { setGroups } from '../lib/groups.js'
-import { readDraft, saveDraft, setupSteps } from '../lib/wizardState.js'
+import { readDraft, saveDraft, setupSteps, setupRequired } from '../lib/wizardState.js'
 
 const Wizard = lazy(() => import('./Wizard.jsx'))
 const WizardAccess = lazy(() => import('./Wizard.jsx').then((m) => ({ default: m.WizardAccess })))
@@ -118,26 +118,11 @@ function GetStarted({ status, onDone }) {
   const [account, setAccount] = useState(status.active || '')
   const [llm, setLlm] = useState(status.llm)
   const [test, setTest] = useState({ state: '', text: '' })
-  const [retry, setRetry] = useState(0)
   const [error, setError] = useState('')
   const [writable, setWritable] = useState(false)
   const saved = readDraft(localStorage, 'get-started', status.active)
-  // This check follows the exact key on screen; an older reply is discarded.
-  useEffect(() => {
-    if (!key || connected) return
-    let alive = true
-    setTest({ state: 'busy', text: 'Testing the key…' })
-    const timer = setTimeout(async () => {
-      const { ok, data } = await vpost('/api/vault/test-key', { key })
-      if (!alive) return
-      setTest(ok && data.ok
-        ? { state: 'ok', text: `The key works. Bloxsmith can reach your Infoblox${data.name ? ` (${data.name})` : ''}.` }
-        : data.unverified
-          ? { state: 'unknown', text: 'Could not verify the key. Check your connection and try again.' }
-          : { state: 'error', text: 'Infoblox rejected this key. Copy a new key from the Portal and try again.' })
-    }, 500)
-    return () => { alive = false; clearTimeout(timer) }
-  }, [key, connected, retry])
+  const keyRef = useRef(key)
+  keyRef.current = key
   const create = async () => {
     if (created) return
     if (p1.length < 12 || p1 !== p2) return false
@@ -148,8 +133,19 @@ function GetStarted({ status, onDone }) {
   }
   const connect = async () => {
     if (connected) return
-    if (test.state !== 'ok') return false
+    if (!key.trim()) return false
     setError('')
+    setTest({ state: 'busy', text: 'Testing the key…' })
+    const checked = await vpost('/api/vault/test-key', { key })
+    // Editing while the request runs cannot save or approve the old key.
+    if (keyRef.current !== key) return false
+    if (!checked.ok || !checked.data?.ok) {
+      setTest(checked.data?.unverified
+        ? { state: 'unknown', text: 'Could not verify the key. Check your connection and press Next to try again.' }
+        : { state: 'error', text: 'Infoblox rejected this key. Copy a new key from the Portal and try again.' })
+      return false
+    }
+    setTest({ state: 'ok', text: 'The key works. Saving your connection…' })
     const { ok, data } = await vpost('/api/vault/tenant', { label, key })
     if (!ok || !data.ok) { setError('Could not save this connection. Try again.'); return false }
     const r = await fetch('/api/vault/status', { cache: 'no-store' })
@@ -170,13 +166,12 @@ function GetStarted({ status, onDone }) {
         <label className="flex flex-col gap-1 text-copy" htmlFor="vs-confirm">Type it again
           <input id="vs-confirm" className={inCls} type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} /></label>
         <p>Use at least 12 characters. A short sentence is easy to remember.</p></>}</>,
-    <><p>In the Infoblox Portal, open your name at the top right, then User API Keys, then Create. Paste the key here. A Token or Bearer prefix is optional.</p>
+    <><p>In the Infoblox Portal, open your name at the top right, then User API Keys, then Create. Paste the key here. A Token or Bearer prefix is optional. Press Next to test and save it.</p>
       {connected ? <p>Your Infoblox connection is saved.</p> : <><label className="flex flex-col gap-1 text-copy" htmlFor="vat-key">Infoblox key
         <input id="vat-key" className={inCls} type="password" {...API_KEY_BOX} value={key} onChange={(e) => { setKey(e.target.value); setTest({ state: '', text: '' }) }} /></label>
         <label className="flex flex-col gap-1 text-copy" htmlFor="vat-name">Name (optional)
           <input id="vat-name" className={inCls} value={label} onChange={(e) => setLabel(e.target.value)} /></label>
-        {test.text && <p role="status" className={test.state === 'error' ? 'text-crit' : ''}>{test.text}</p>}
-        {['unknown', 'error'].includes(test.state) && <button type="button" className="wizard-back" onClick={() => setRetry((v) => v + 1)}>Test key again</button>}</>}</>,
+        {test.text && <p role="status" className={test.state === 'error' ? 'text-crit' : ''}>{test.text}</p>}</>}</>,
     <><p>Look only is the default. You can change this later in Settings.</p><WizardAccess onChanged={setWritable} /></>,
     <><p>Add an AI key to ask questions in plain words. Everything else works without it.</p><AiProviderForm llm={llm} inContainer={status.inContainer} idPrefix="setup-ai"
       onSaved={async () => { const r = await fetch('/api/vault/status'); if (r.ok) setLlm((await r.json()).llm) }} /></>,
@@ -185,8 +180,10 @@ function GetStarted({ status, onDone }) {
   const steps = setupSteps.map((title, i) => ({ title, body: <>{bodies[i]}{error && <p role="alert" className="text-crit">{error}</p>}</> }))
   steps[0].needs = created ? [] : [p1.length < 12 && 'use at least 12 characters', p1 !== p2 && 'type the same passphrase again']
   steps[0].onNext = create
-  steps[1].needs = connected ? [] : [test.state !== 'ok' && 'paste a key that passes the test']
+  steps[0].submitOnEnter = true
+  steps[1].needs = connected ? [] : [!key.trim() && 'paste your Infoblox key']
   steps[1].onNext = connect
+  steps[1].submitOnEnter = true
   steps[2].onNext = rememberAI
   steps[3].skip = true
   return <div className="fixed inset-0 z-[200] overflow-y-auto bg-bg px-4 py-8"><Suspense fallback={<p role="status">Loading Get started…</p>}>
@@ -250,7 +247,6 @@ export default function VaultGate({ children }) {
 
   if (!st.vaultMode) return children
   if (st.exists && !st.unlocked) return <Unlock onDone={refresh} />
-  const progress = readDraft(localStorage, 'get-started', st.active)
-  if (st.ready && (!progress.setupStep || progress.setupStep === 5)) return children
+  if (!setupRequired(st)) return children
   return <GetStarted status={st} onDone={refresh} />
 }

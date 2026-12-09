@@ -109,3 +109,18 @@ test('Demo server Help opens its setup guide without leaving the app', async ({ 
   await expect(page.getByRole('dialog', { name: 'Help: Demo server', exact: true })).toContainText('What you need first');
   await expect(page).toHaveURL(/#demo$/);
 });
+
+test('typed and palette demo shortcuts open the demo job with its own introduction', async ({ page }) => {
+  await page.goto('/#demo-ready');
+  await expect(page).toHaveURL(/#automate\?job=demo$/);
+  await expect(page.locator('main h1')).toHaveText('Get a demo ready');
+  await expect(page.locator('[data-about-page]')).toHaveAttribute('data-about-page', 'Get a demo ready');
+  await expect(page.getByRole('radio', { name: 'Get a demo ready', exact: true })).toBeChecked();
+  await page.goto('/#overview');
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByRole('dialog');
+  await palette.getByRole('combobox').fill('Get a demo ready');
+  await palette.getByRole('option', { name: /Get a demo ready/ }).first().click();
+  await expect(page).toHaveURL(/#automate\?job=demo$/);
+  await expect(page.locator('[data-automate-job="demo"]')).toBeVisible();
+});
