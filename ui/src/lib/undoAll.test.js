@@ -1,7 +1,7 @@
 // Run with: npm test  (node --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectItems, classify, checkAll, tally, runBatch, shownName } from './undoAll.js'
+import { collectItems, classify, checkAll, tally, runBatch, shownName, recordGone } from './undoAll.js'
 
 // Names, never ids (owner, 2026-12-09): an already-gone item cannot be read, so
 // its check may answer with the id; the label saved on the run is shown instead.
@@ -153,17 +153,19 @@ test('runBatch: only the confirmed rows are touched', async () => {
 })
 
 // Check 6: a lost answer is "unknown"; the retry checks first and finds it gone.
-test('runBatch: no answer is unknown, and the retry reports it gone without deleting', async () => {
+test('runBatch: no answer is unknown, and the retry finds it gone and records that', async () => {
   const state = { a: { code: 'A', delStatus: 0 } }
   const net = fakeNet(state)
   const rows = await rowsFor(net, ['a'])
   const first = await runBatch(rows, net)
   assert.equal(first[0].result, 'unknown')
-  state.a = { code: 'A', gone: true }
+  state.a = { code: 'A', gone: true, alreadyGone: true }
   net.calls.length = 0
   const retry = await runBatch(first, net)
   assert.equal(retry[0].result, 'gone')
-  assert.deepEqual(dels(net), [])
+  // The one delete call is the record: the server finds it gone and deletes nothing.
+  assert.deepEqual(dels(net), ['a'])
+  assert.match(retry[0].note, /list is updated/)
 })
 
 // Check 6: gone before its turn, and a server "already gone".
@@ -236,4 +238,121 @@ test('runBatch: a thrown error keeps results, marks the item, and the rest are n
   const out = await runBatch(rows, net)
   assert.deepEqual(out.map((r) => r.result), ['deleted', 'interrupted', 'skipped'])
   assert.match(out[2].note, /Not attempted/)
+})
+
+// Recording what the check found gone, so the list stops saying "still there".
+const goneRow = (id, extra = {}) => ({ kind: 'dns_record', id, label: id, fate: 'gone', code: `code-${id}`, ...extra })
+const recorder = (answers = {}) => {
+  const calls = []
+  return { calls, del: async (k, id, code) => { calls.push([id, code]); return answers[id] || { ok: true, status: 200, data: { ok: true, already_gone: true } } }, canWrite: async () => true, sameAccount: async () => true }
+}
+
+test('recordGone: each gone item is recorded with its own code, and only gone items', async () => {
+  const net = recorder()
+  const rows = [goneRow('a'), { kind: 'dns_record', id: 'b', label: 'b', fate: 'will', code: 'cb' }, { kind: 'dns_record', id: 'c', label: 'c', fate: 'stays', code: '' }]
+  const out = await recordGone(rows, net)
+  assert.deepEqual(net.calls, [['a', 'code-a']])
+  assert.deepEqual([out.recorded, out.failed], [1, 0])
+  assert.equal(out.rows[0].recorded, true)
+})
+
+test('recordGone: a refusal keeps the server words on that item', async () => {
+  const net = recorder({ a: { ok: false, status: 409, data: { ok: false, error: 'Made on another account' } } })
+  const out = await recordGone([goneRow('a'), goneRow('b')], net)
+  assert.deepEqual([out.recorded, out.failed], [1, 1])
+  assert.equal(out.rows[0].recordWhy, 'Made on another account')
+  assert.equal(out.rows[1].recorded, true)
+})
+
+test('recordGone: a read-only account or a changed account records nothing and says why', async () => {
+  const ro = recorder()
+  ro.canWrite = async () => false
+  const a = await recordGone([goneRow('a')], ro)
+  assert.deepEqual(ro.calls, [])
+  assert.match(a.rows[0].recordWhy, /read-only/)
+  const sw = recorder()
+  sw.sameAccount = async () => false
+  const b = await recordGone([goneRow('a')], sw)
+  assert.deepEqual(sw.calls, [])
+  assert.match(b.rows[0].recordWhy, /account changed/)
+})
+
+test('recordGone: a server that deleted instead of finding it gone is not called recorded', async () => {
+  const out = await recordGone([goneRow('a')], recorder({ a: { ok: true, status: 200, data: { ok: true } } }))
+  assert.equal(out.recorded, 0)
+  assert.match(out.rows[0].recordWhy, /deleted it instead/)
+})
+
+test('recordGone: an error thrown mid-way is named on the item', async () => {
+  const net = recorder()
+  net.del = async () => { throw new Error('socket closed') }
+  const out = await recordGone([goneRow('a')], net)
+  assert.match(out.rows[0].recordWhy, /socket closed/)
+})
+
+// Every failure says what went wrong, with the server words when it gave any.
+test('checkAll: a failed check names the server reason, or says there was none', async () => {
+  const items = [{ kind: 'dns_record', id: 'a', label: 'a' }, { kind: 'dns_record', id: 'b', label: 'b' }, { kind: 'dns_record', id: 'c', label: 'c' }]
+  const answers = { a: { ok: false, status: 502, data: { ok: false, error: 'Infoblox said no' } }, b: { ok: false, status: 0, data: null }, c: { ok: false, status: 500, data: null } }
+  const rows = await checkAll(items, async (k, id) => answers[id])
+  assert.match(rows[0].why, /Could not check it: Infoblox said no\. It stays\./)
+  assert.match(rows[1].why, /got no answer/)
+  assert.match(rows[2].why, /answered 500 and gave no reason/)
+})
+
+test('runBatch: a failed re-check, a changed item and an error each say why', async () => {
+  const state = { a: { code: 'A' }, b: { code: 'B' }, c: { code: 'C' } }
+  const net = fakeNet(state)
+  const rows = await rowsFor(net, ['a', 'b', 'c'])
+  net.check = async (k, id) => {
+    if (id === 'a') return { ok: false, status: 502, data: { ok: false, error: 'Infoblox is down' } }
+    if (id === 'b') return { ok: true, status: 200, data: { ok: true, made: true, blocked: 'Policy main still uses this list.', label: 'b', confirm: 'B' } }
+    throw new Error('boom')
+  }
+  const out = await runBatch(rows, net)
+  assert.match(out[0].note, /Infoblox is down/)
+  assert.match(out[1].note, /Policy main still uses this list\./)
+  assert.match(out[2].note, /boom/)
+})
+
+// Access or the account can change while an earlier call is pending: no further
+// delete or confirm call may be sent after that.
+test('recordGone: access lost after the first record stops the later ones', async () => {
+  const net = recorder()
+  let ok = true
+  const del = net.del
+  net.del = async (k, id, c) => { const r = await del(k, id, c); ok = false; return r }
+  net.canWrite = async () => ok
+  const out = await recordGone([goneRow('a'), goneRow('b')], net)
+  assert.deepEqual(net.calls.map((c) => c[0]), ['a'])
+  assert.equal(out.rows[0].recorded, true)
+  assert.match(out.rows[1].recordWhy, /read-only/)
+})
+
+test('recordGone: an account switch after the first record stops the later ones', async () => {
+  const net = recorder()
+  let same = true
+  const del = net.del
+  net.del = async (k, id, c) => { const r = await del(k, id, c); same = false; return r }
+  net.sameAccount = async () => same
+  const out = await recordGone([goneRow('a'), goneRow('b')], net)
+  assert.deepEqual(net.calls.map((c) => c[0]), ['a'])
+  assert.match(out.rows[1].recordWhy, /account changed/)
+})
+
+test('runBatch: access lost or account switched while the re-check is pending sends no record call', async () => {
+  for (const lose of ['access', 'account']) {
+    const net = fakeNet({ a: { code: 'A' } })
+    const rows = await rowsFor(net, ['a'])
+    let live = true
+    net.canWrite = async () => live || lose !== 'access'
+    net.sameAccount = async () => live || lose !== 'account'
+    // The item is gone by its turn, and access or the account changes during that check.
+    net.check = async () => { live = false; return { ok: true, status: 200, data: { ok: true, gone: true, made: true, label: 'a', confirm: 'A' } } }
+    net.calls.length = 0
+    const out = await runBatch(rows, net)
+    assert.deepEqual(dels(net), [], lose)
+    assert.equal(out[0].result, 'gone')
+    assert.match(out[0].note, /not updated/)
+  }
 })

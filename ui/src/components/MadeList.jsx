@@ -70,6 +70,8 @@ export default function MadeList({ ro, empty }) {
   const row = (it) => {
     const r = it.run
     const canDel = it.o && it.o.state === 'created' && canDelete(it.o.kind) && here(r) && it.status === 'there'
+    // A kind with no delete on this page: say so, since there is no button to explain it.
+    const noDelete = it.o && it.status === 'there' && it.o.state === 'created' && it.o.kind !== 'demo_server' && !canDelete(it.o.kind) && here(r)
     return (
       <li key={it.key} data-made-item={it.key} data-status={it.status}
         className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 pl-8 pr-3 border-t border-border text-copy">
@@ -78,6 +80,7 @@ export default function MadeList({ ro, empty }) {
           <span className="block text-note text-muted">{meta(it)}</span>
           {it.first && r.source && r.error && <span className="block text-note" style={{ color: COLORS.warn }}>{r.error}</span>}
           {it.first && r.source && r.source !== 'delete' && r.note && <span className="block text-note text-muted">{r.note}</span>}
+          {noDelete && <span className="block text-note text-muted" data-no-delete="">Bloxsmith cannot delete this kind here. Remove it in Infoblox.</span>}
           {it.deleteRecord && r.note && <span className="block text-note text-muted">{r.note}</span>}
         </div>
         <div className="flex-[1_1_8rem] min-w-0 text-muted">{it.kindWord}</div>

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
-import { checkAll, collectItems, needsRetry, runBatch, shownName, tally } from '../lib/undoAll.js'
+import { checkAll, collectItems, needsRetry, recordGone, runBatch, shownName, tally } from '../lib/undoAll.js'
 
 const name = shownName
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -66,10 +66,17 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
     checkedTenant.current = tenant
     try {
       const done = await checkAll(items, checkDelete)
-      setRows(done)
+      // What the check found gone is recorded now, so the list stops saying
+      // "still there" even when there is nothing to delete.
+      const rec = await recordGone(done, {
+        del: confirmDelete, canWrite: writable,
+        sameAccount: async () => tenantNow.current === checkedTenant.current,
+      })
+      setRows(rec.rows)
       setPhase('summary')
-    } catch {
-      setNote('The check stopped because of an error. Nothing was deleted. Try again.')
+      if (rec.recorded > 0) refetch?.()
+    } catch (err) {
+      setNote(`The check stopped because of an error${err?.message ? ` (${err.message})` : ''}. Nothing was deleted. Try again.`)
       setPhase('idle')
     } finally {
       going.current = false
@@ -108,10 +115,10 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
         setRows(out)
         setPhase('done')
       })
-    } catch {
+    } catch (err) {
       // The lock request or a helper failed outside any one item: keep the
       // results so far and say so.
-      setNote('Undo all stopped because of an error. Check the list below before trying again.')
+      setNote(`Undo all stopped because of an error${err?.message ? ` (${err.message})` : ''}. Check the list below before trying again.`)
       setPhase('done')
     } finally {
       // The list is not reloaded here: the result panel offers Refresh, and
@@ -139,8 +146,14 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
   // What one row says and in which colour: a result once there is one, else
   // what would happen. Stays is in the warning colour.
   const say = (r) => {
+    if (!r.result && r.fate === 'gone') {
+      if (r.recorded) return ['Already gone from Infoblox. The list is updated.', undefined]
+      if (r.recordWhy) return [`Already gone from Infoblox, but the list was not updated: ${r.recordWhy}`, COLORS.warn]
+    }
     const [text, color] = r.result ? RESULT[r.result] : (r.fate === 'stays' ? [`Stays: ${r.why}`, COLORS.warn] : FATE[r.fate] || ['', undefined])
-    return [`${text}${r.result && r.note ? `: ${r.note}` : ''}`, color]
+    // A failure always says what went wrong; with no reason it says so.
+    const why = r.result && (r.note || (['failed', 'unknown', 'interrupted', 'changed', 'skipped'].includes(r.result) ? 'no reason was given' : ''))
+    return [`${text}${why ? `: ${why}` : ''}`, color]
   }
   const table = (list) => (
     <table className="w-full text-note border-collapse">
@@ -166,6 +179,8 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
     </details>
   )
   const goneRows = rows.filter((r) => r.fate === 'gone' && !r.result)
+  const recordedN = goneRows.filter((r) => r.recorded).length
+  const notRecorded = goneRows.filter((r) => r.recordWhy)
   const doneRows = rows.filter((r) => r.result === 'deleted' || r.result === 'gone')
   const shownRows = phase === 'summary'
     ? rows.filter((r) => r.fate !== 'gone')
@@ -197,6 +212,12 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
               {gridNames.length > 0 ? 'Deleting cannot be undone in the Grid.' : 'Deleting cannot be undone.'}
             </p>
           )}
+          {phase === 'summary' && goneRows.length > 0 && (recordedN > 0 || notRecorded.length > 0) && (
+            <p className="text-note" data-undo-record="" style={notRecorded.length > 0 ? { color: COLORS.warn } : undefined}>
+              {recordedN > 0 && `${plural(recordedN, 'item was', 'items were')} already gone from Infoblox. The list is updated. `}
+              {notRecorded.length > 0 && `${plural(notRecorded.length, 'item is', 'items are')} already gone from Infoblox, but the list could not be updated: ${[...new Set(notRecorded.map((r) => r.recordWhy))].join(' ')} The list is out of date.`}
+            </p>
+          )}
           {shownRows.length > 0 && table(shownRows)}
           {fold(goneRows, `${t.gone} already gone`)}
           {phase === 'done' && fold(doneRows, `${plural(doneRows.length, 'item', 'items')} deleted or already gone`)}
@@ -213,7 +234,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
                     Delete {plural(t.will, 'item', 'items')}
                   </button>
                 )}
-                <button ref={cancelRef} type="button" onClick={close} className={btn}>Cancel</button>
+                <button ref={cancelRef} type="button" onClick={close} className={btn}>{t.will > 0 ? 'Cancel' : 'Close'}</button>
               </div>
             </>
           )}
