@@ -1,5 +1,6 @@
+import { nextStep, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
-import { dataPayload, FIXED_NOW, HAS_FIXTURES, installBaselineWorld, installFixtures, shownJob } from './page-fixtures';
+import { dataPayload, FIXED_NOW, HAS_FIXTURES, installBaselineWorld, installFixtures } from './page-fixtures';
 import SOURCES from '../ui/src/lib/panelSources.json';
 
 // MCP first, and the screen says which way each panel and write went: a small
@@ -71,21 +72,21 @@ async function networkJob(page, status, replyVia) {
     if (body.dry) return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
     return json(route, { ok: true, run: { id: 'r1', job: 'network', title: 'Network 10.9.4.0/26', status: 'built', objects: [] }, _via: replyVia });
   });
-  await page.goto('/#automate?job=network');
-  const job = shownJob(page);
+  const job = await startJob(page, 'network');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await nextStep(job, 3, 'Details');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
-  await job.getByRole('button', { name: 'Preview' }).click();
-  await expect(job.getByRole('button', { name: 'Make this change' })).toBeVisible();
+  await nextStep(job, 4, 'Check what will be made');
+  await expect(job.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
   return job;
 }
 
 test('a single change says it goes through the Infoblox MCP, before and after', async ({ page }) => {
   const job = await networkJob(page, { mcp: true, why: '' }, { mcp: 1, api: 0 });
   // Beside the Apply button, in its own row.
-  await expect(job.getByRole('button', { name: 'Make this change' }).locator('..').locator('[data-via]')).toHaveText('Through the Infoblox MCP');
-  await job.getByRole('button', { name: 'Make this change' }).click();
+  await expect(job.getByRole('button', { name: 'Build it', exact: true }).locator('..').locator('[data-via]')).toHaveText('Through the Infoblox MCP');
+  await job.getByRole('button', { name: 'Build it', exact: true }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
 });
@@ -93,8 +94,8 @@ test('a single change says it goes through the Infoblox MCP, before and after', 
 test('once Infoblox refused the approval, a change says it goes by the API, and why', async ({ page }) => {
   const WHY = "Infoblox refused MCP writes for this key";
   const job = await networkJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
-  await expect(job.getByRole('button', { name: 'Make this change' }).locator('..').locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
-  await job.getByRole('button', { name: 'Make this change' }).click();
+  await expect(job.getByRole('button', { name: 'Build it', exact: true }).locator('..').locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
+  await job.getByRole('button', { name: 'Build it', exact: true }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. MCP writes may not be switched on yet, or the key lacks MCP Server Write.`);
 });

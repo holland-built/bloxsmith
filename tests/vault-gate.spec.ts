@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
 
 // What these two protect has not changed: locked -> the dashboard's tab nav is
 // not there at all; not in use -> the tabs are on screen and reachable.
@@ -39,4 +40,32 @@ test('vault not in use: tabs visible', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.locator('nav[aria-label="Pages"] a[href="#overview"]')).toBeVisible();
+});
+
+test('a returning user unlocks with Enter, and a wrong passphrase keeps the same screen', async ({ page }) => {
+  await installBaselineWorld(page);
+  let unlocked = false;
+  const sent: unknown[] = [];
+  await page.route('**/api/vault/status', (r) => r.fulfill({ json: {
+    vaultMode: true, exists: true, unlocked, ready: unlocked,
+    active: 'returning-account', tenants: [{ id: 'returning-account', label: 'Returning account' }],
+  } }));
+  await page.route('**/api/vault/unlock', (r) => {
+    const body = r.request().postDataJSON(); sent.push(body);
+    unlocked = body.passphrase === 'returning sample passphrase';
+    return r.fulfill({ json: unlocked ? { ok: true } : { ok: false, error: 'Wrong passphrase.' } });
+  });
+  await page.goto('/#overview');
+  const pass = page.getByLabel('Passphrase', { exact: true });
+  await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible();
+  await expect(pass).toBeFocused();
+  await pass.fill('wrong');
+  await pass.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Wrong passphrase.');
+  await expect(page.locator('[data-wizard]')).toHaveCount(0);
+  await pass.fill('returning sample passphrase');
+  await pass.press('Enter');
+  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(page.locator('[data-wizard]')).toHaveCount(0);
+  expect(sent).toEqual([{ passphrase: 'wrong' }, { passphrase: 'returning sample passphrase' }]);
 });

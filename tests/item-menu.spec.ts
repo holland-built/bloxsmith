@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { expectStep, nextStep, wizard } from './wizard-helpers';
 import type { Page, Locator } from '@playwright/test';
 
 // Right-clicking a network, address block, IP space, address or DNS zone name
@@ -160,13 +161,15 @@ test('IP space: Add a network here and Build a site here open those jobs on that
   await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Make a new network');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
 
   await page.goto('/#network');
   await pick(page, spaceLink(page), 'Build a site here');
   await expect(job).toContainText('Set up a branch office');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
-  await expect(job.getByRole('button', { name: 'Preview' })).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await expect(job.locator('[data-desk-preview]')).toHaveCount(0);
 });
 
@@ -198,6 +201,7 @@ test('address block: Add a network inside opens Make a new network on its space 
   await pick(page, await blockLink(page), 'Add a network inside');
   await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/a1');
 
@@ -211,9 +215,10 @@ test('network: Get a free address finds the space from the network and picks tha
   await pick(page, networkLink(page), 'Get a free address');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Get an IP address');
+  await nextStep(wizard(page), 2, 'Where');
   // The table row knew the network's id, not its space: the item lookup says Baseline Space.
   await expect(job.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
-  await expect(job.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/baseline-3');
+  await expect(job.getByRole('combobox', { name: 'Network', exact: true })).toHaveValue('ipam/subnet/baseline-3');
 });
 
 test('network: Reserve an address opens Get an address on that network, locked to a device', async ({ page }) => {
@@ -221,8 +226,10 @@ test('network: Reserve an address opens Get an address on that network, locked t
   await pick(page, networkLink(page), 'Reserve an address');
   await expect(page).toHaveURL(/#automate\?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24&reserve=1$/);
   const panel = page.locator('[data-automate-job="ip"]');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(panel.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/baseline-1');
-  await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/baseline-3');
+  await expect(panel.getByRole('combobox', { name: 'Network', exact: true })).toHaveValue('ipam/subnet/baseline-3');
+  await nextStep(wizard(page), 3, 'Details');
   await expect(panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' })).toBeChecked();
 });
 
@@ -253,6 +260,7 @@ test('DNS zone: Add a record opens Add a DNS name with the zone picked; Edit ope
   await expect(page).toHaveURL(/#automate\?job=dns&zone=baseline\.example&zone_id=dns%2Fauth_zone%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Add a DNS name');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'Zone' })).toHaveValue('dns/auth_zone/baseline-1');
 
   await page.goto('/#dns');
@@ -271,31 +279,37 @@ test('Copy puts the name on the clipboard and says Copied', async ({ page, conte
   await expect(networkLink(page)).toBeFocused();
 });
 
-// A link's prefill belongs to that link. Going on to the plain page takes back
-// what it filled in, but not what the person picked or typed since, and going
-// back to the link fills it in again.
+// Quick jobs keep ordinary answers per account. The retained full forms keep
+// their original link-prefill behaviour.
 const setHash = (page: Page, h: string) => page.evaluate((x) => { location.hash = x; }, h);
 
-test('Automate: a plain visit after a prefilled link clears the prefill, keeps what was typed, and the link works again', async ({ page }) => {
+test('Automate: returning to a job keeps its saved place and details, and a new link still fills the place', async ({ page }) => {
   await page.goto('/#automate?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1');
   const job = page.locator('[data-automate-job]:not([hidden])');
   const space = job.getByRole('combobox', { name: 'IP space' });
+  await nextStep(wizard(page), 2, 'Where');
   await expect(space).toHaveValue('ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/a1');
+  await nextStep(wizard(page), 3, 'Details');
   await job.getByRole('textbox', { name: /Name/ }).fill('lab-1');
 
-  await setHash(page, '#automate');
-  await expect(space).toHaveValue('');
-  await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('');
+  await page.goto('/#overview');
+  await page.goto('/#automate?job=network');
+  await nextStep(wizard(page), 2, 'Where');
+  await expect(space).toHaveValue('ipam/ip_space/a');
+  await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/a1');
+  await nextStep(wizard(page), 3, 'Details');
   await expect(job.getByRole('textbox', { name: /Name/ })).toHaveValue('lab-1');
 
   await setHash(page, '#automate?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(space).toHaveValue('ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/a1');
 });
 
 test('Automate: a space picked by hand after the prefill stays when the prefill goes', async ({ page }) => {
   await page.goto('/#automate?job=network&space=ipam%2Fip_space%2Fa');
+  await nextStep(wizard(page), 2, 'Where');
   const space = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await space.selectOption('ipam/ip_space/baseline-1');
@@ -303,8 +317,8 @@ test('Automate: a space picked by hand after the prefill stays when the prefill 
   await expect(space).toHaveValue('ipam/ip_space/baseline-1');
 });
 
-test('Get an address: a plain visit after a prefilled link clears the prefill, keeps what was typed, and the link works again', async ({ page }) => {
-  const link = '#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&reserve=1';
+test('Get an address full form: a plain visit clears the link prefill, keeps typed answers, and the link works again', async ({ page }) => {
+  const link = '#automate?job=ip&more=1&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&reserve=1';
   await page.goto('/' + link);
   const panel = page.locator('[data-automate-job="ip"]');
   const space = panel.getByRole('combobox', { name: 'IP space' });
@@ -315,7 +329,7 @@ test('Get an address: a plain visit after a prefilled link clears the prefill, k
   await expect(lock).toBeChecked();
   await panel.getByPlaceholder('host-01').fill('printer-3');
 
-  await setHash(page, '#selfservice');
+  await setHash(page, '#automate?job=ip&more=1');
   await expect(space).toHaveValue('');
   await expect(subnet).toHaveValue('');
   await expect(lock).not.toBeChecked();
@@ -450,15 +464,19 @@ test('Get an IP address: a link to another IP space after a preview hides its bu
     posts.push(body);
     return r.fulfill(json({ ok: true, addresses: [{ address: '10.40.0.9' }] }));
   });
-  await page.goto('/#selfservice?space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Fother');
+  await page.goto('/#automate?job=ip&space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Fother');
   const job = page.locator('[data-automate-job]:not([hidden])');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/a');
-  await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).first()).toBeVisible();
+  await nextStep(wizard(page), 3, 'Details');
+  await nextStep(wizard(page), 4, 'Check what will be made');
+  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toBeVisible();
   await setHash(page, '#automate?job=dns');
-  await setHash(page, '#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
+  await expectStep(wizard(page), 1, 'What do you want to do');
+  await setHash(page, '#automate?job=ip&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('ipam/ip_space/baseline-1');
-  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
+  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
   expect(posts.filter((p) => p.dry === false)).toEqual([]);
   // This test previews on purpose, against the fake route above.
   writes = [];

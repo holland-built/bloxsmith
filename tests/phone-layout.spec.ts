@@ -120,16 +120,19 @@ for (const width of PHONES) {
   });
 }
 
-test('automate on a desktop: the form sits beside the job list', async ({ page }) => {
+test('Do a job on a desktop: one 560px column contains the steps and choices', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#automate');
-  const list = (await page.getByRole('navigation', { name: 'Automate jobs' }).boundingBox())!;
-  const job = page.locator('[data-automate-job]:not([hidden])');
+  const job = page.locator('[data-wizard]');
   await expect(job).toBeVisible();
   const form = (await job.boundingBox())!;
-  expect(form.x).toBeGreaterThanOrEqual(list.x + list.width);
-  expect(Math.abs(form.y - list.y)).toBeLessThan(4);
+  expect(form.width).toBeCloseTo(560, 0);
+  const container = (await page.locator('[data-automate-job]').boundingBox())!;
+  expect(form.x - container.x).toBeCloseTo((container.width - form.width) / 2, 0);
+  await expect(job.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await expect(job.getByRole('radio')).toHaveCount(5);
+  await expect(page.getByRole('navigation', { name: 'Automate jobs' })).toHaveCount(0);
 });
 
 test('the phone logo and the setup close button keep their size', async ({ page }) => {

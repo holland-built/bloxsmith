@@ -1,3 +1,4 @@
+import { startJob } from './wizard-helpers';
 import { test, expect, type Page, type Locator } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -168,7 +169,7 @@ test('D19: a failed Plan it is announced', async ({ page }) => {
 });
 
 test('the IP space question is one control, with no suggestion buttons over it', async ({ page }) => {
-  await page.goto('/#automate?job=network');
+  await startJob(page, 'network');
   const field = page.locator('[data-automate-job]:not([hidden])').getByRole('group', { name: 'IP space', exact: true });
   await expect(field.getByRole('combobox', { name: 'IP space' })).toBeVisible({ timeout: 20_000 });
   await expect(field.getByRole('button')).toHaveCount(0);
@@ -245,8 +246,8 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
 
 // ---------- Get an address ----------
 
-test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ page }) => {
-  await page.goto('/#selfservice');
+test('D11: a bad MAC address in the retained full form gets a red FieldError linked to the box', async ({ page }) => {
+  await page.goto('/#automate?job=ip&more=1');
   const sec = page.locator('[data-automate-job="ip"]');
   await sec.getByText('More options').click();
   await sec.getByRole('checkbox', { name: /Lock to one device/ }).check();
@@ -259,17 +260,17 @@ test('D11: a bad MAC address gets a red FieldError linked to the box', async ({ 
   expect(color).toBe(crit);
 });
 
-test('D6: Get an address says its button appears after Preview', async ({ page }) => {
-  await page.goto('/#selfservice');
+test('D6: the retained address form says its button appears after Preview', async ({ page }) => {
+  await page.goto('/#automate?job=ip&more=1');
   await expect(page.locator('[data-automate-job="ip"]').getByText(/Nothing is taken until you press the button that appears after Preview\./)).toBeVisible();
 });
 
 // ---------- Leftovers (second round) ----------
 
-test('D16: the shared greyed Preview is readable in the light theme', async ({ page }) => {
+test('D16: the shared greyed Next is readable in the light theme', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await page.goto('/#automate?job=network');
-  await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Preview' }));
+  await startJob(page, 'network');
+  await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Next', exact: true }));
 });
 
 test('D6: the size line under the device count has no "/24:" in front', async ({ page }) => {

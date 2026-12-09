@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
+import { nextStep, startJob, wizard } from './wizard-helpers';
 
 // Ask AI does jobs (mockup actions.html, C 1, "Two groups, the form opens in
 // the chat"). The examples come in two groups, Do a job and Ask about your
@@ -152,28 +153,27 @@ test('Preview in the chat sends the same request and shows the same preview as o
   const inChat = job.locator('[data-result-of="allocate"]');
   await expect(inChat).toContainText('10.250.1.5');
   await expect(runButton(inChat)).toBeVisible();
-  // The copy recipes load on their own; wait until the preview stops changing.
-  const settled = async (l: import('@playwright/test').Locator) => {
-    let was = '';
-    await expect.poll(async () => { const now = (await l.innerText()).trim(); const same = now === was; was = now; return same; },
-      { intervals: [400] }).toBe(true);
-    return was;
-  };
-  const chatText = await settled(inChat);
+  // Compare the planned changes; the wizard has its own Back and job button.
+  const chatLines = await inChat.locator('[data-write-line]').allTextContents();
   expect(calls.allocate).toHaveLength(1);
 
-  // The same example on Automate, picked from its own examples list.
-  await page.goto('/#automate?job=ip');
-  const onAutomate = page.locator('[data-automate-job="ip"]');
-  await onAutomate.locator('[data-demo-examples] summary').click();
-  await onAutomate.getByRole('button', { name: /voip-desk-7/ }).click();
-  await expect.poll(() => picked(onAutomate.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
-  await onAutomate.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(onAutomate.locator('[data-result-of="allocate"]')).toContainText('10.250.1.5');
-  await expect(runButton(onAutomate)).toBeVisible();
+  // Enter the same phone details through Where and Details in Do a job.
+  const onAutomate = await startJob(page, 'ip');
+  await onAutomate.getByRole('combobox', { name: 'IP space' }).selectOption(DEMO_SPACE.id);
+  await onAutomate.getByRole('combobox', { name: 'Network', exact: true }).selectOption(DEMO.subnet.id);
+  await nextStep(wizard(page), 3, 'Details');
+  await onAutomate.getByLabel('Name (optional)', { exact: true }).fill('voip-desk-7');
+  await onAutomate.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
+  await onAutomate.getByLabel('Device MAC address', { exact: true }).fill('02:42:0a:00:00:07');
+  await onAutomate.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
+  await onAutomate.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(DEMO.zone.id);
+  await nextStep(wizard(page), 4, 'Check what will be made');
+  const preview = onAutomate.locator('[data-write-preview]');
+  await expect(preview).toContainText('10.250.1.5');
+  await expect(onAutomate.getByRole('button', { name: 'Get the address', exact: true })).toBeVisible();
   expect(calls.allocate).toHaveLength(2);
   expect(calls.allocate[0]).toEqual(calls.allocate[1]);
-  expect(await settled(onAutomate.locator('[data-result-of="allocate"]'))).toBe(chatText);
+  expect(await preview.locator('[data-write-line]').allTextContents()).toEqual(chatLines);
 });
 
 test('when the account changes, a form in the chat drops its preview and filled values, as on Automate, and says so', async ({ page }) => {
@@ -218,11 +218,14 @@ test('on a read-only account the chat says so and its job button is as on Automa
 
   await page.goto(`/#automate?job=ip&space=${encodeURIComponent(DEMO_SPACE.id)}&subnet=${encodeURIComponent(DEMO.subnet.id)}&name=voip-desk-7`);
   const onAutomate = page.locator('[data-automate-job="ip"]');
-  await expect(page.locator('[data-read-only-note]')).toBeVisible();
-  await expect.poll(() => picked(onAutomate.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
-  await onAutomate.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(runButton(onAutomate)).toBeVisible();
-  expect(await runButton(onAutomate).isEnabled()).toBe(inChat);
+  await nextStep(wizard(page), 2, 'Where');
+  await expect.poll(() => picked(onAutomate.getByRole('combobox', { name: 'Network', exact: true }))).toContain('10.250.1.0');
+  await nextStep(wizard(page), 3, 'Details');
+  await nextStep(wizard(page), 4, 'Check what will be made');
+  await expect(onAutomate.getByRole('switch', { name: 'Allow changes' })).toHaveAttribute('aria-checked', 'false');
+  const apply = onAutomate.getByRole('button', { name: 'Get the address', exact: true });
+  await expect(apply).toBeVisible();
+  expect(await apply.isEnabled()).toBe(inChat);
 });
 
 test('a typed job the AI filled opens its form; nothing is written by the answer itself', async ({ page }) => {

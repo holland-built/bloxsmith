@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
+import { startJob } from './wizard-helpers';
 
 // A long list is one box (ui/src/components/FilterSelect.jsx): it reads as a
 // text box, opens a list under it, and typing narrows the list. Owner's pick
@@ -23,7 +24,7 @@ async function world(page: Page, n = 848) {
 }
 async function automate(page: Page, n?: number) {
   await world(page, n);
-  await page.goto('/#automate?job=network');
+  await startJob(page, 'network');
   const box = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
   await expect(box).toHaveValue('lab-IP-Space');
   return box;
@@ -273,7 +274,7 @@ test('disabled: the box looks off and does not open', async ({ page }) => {
 
 test('a list of eight stays a dropdown, with the reason in brackets', async ({ page }) => {
   await world(page, 8);
-  await page.goto('/#automate?job=network');
+  await startJob(page, 'network');
   const sel = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
   await expect(sel).toHaveValue('ipam/ip_space/0');
   expect(await sel.evaluate((el) => el.tagName)).toBe('SELECT');
@@ -285,7 +286,7 @@ test('a list that loads while its short dropdown has focus keeps the focus', asy
   let send = () => {};
   const held = new Promise<void>((ok) => { send = ok; });
   await page.route('**/api/desk/spaces*', async (r) => { await held; await r.fulfill(json({ spaces: spaces(848) })); });
-  await page.goto('/#automate?job=network');
+  await startJob(page, 'network');
   const box = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
   await box.focus();
   send();

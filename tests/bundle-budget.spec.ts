@@ -164,6 +164,9 @@ test('Make a new network on Automate downloads less JavaScript than the committe
   // the heading is what makes this a measurement of "everything #provision
   // needed", not "everything that happened to arrive first".
   await expect(page.locator('h1')).toBeVisible();
+  // The quick route now opens the chooser before loading the job forms.
+  // Wait for that lazy chunk too, not merely the page title above it.
+  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
   await page.waitForLoadState('networkidle');
   await Promise.all(pending);
 
