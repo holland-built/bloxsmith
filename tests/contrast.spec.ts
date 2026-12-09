@@ -359,9 +359,31 @@ const TOKEN_PAIRS: Array<[string, string]> = [
   ['--color-crit', '--color-card'],
   ['--color-crit', '--color-bg'],
   ['--color-crit', '--color-line-2'],
+  // House colours: links, warning symbols/chips, "New", and Other text.
+  ...['--color-bg', '--color-card', '--color-field', '--color-line', '--color-line-2'].flatMap((bg): Array<[string, string]> =>
+    ['--color-link', '--color-warn', '--color-other'].map((fg) => [fg, bg])),
+  ['--color-txt', '--color-accent-muted'],
+  ['--color-muted', '--color-accent-muted'],
+  ['--color-link', '--color-accent-muted'],
+  ['--color-on-warn', '--color-warn'],
+  ['--color-info', '--color-bg'],
+  ...['crit', 'warn', 'ok', 'neutral'].map((kind): [string, string] => [`--pill-${kind}-fg`, `--pill-${kind}-bg`]),
 ];
 
 for (const theme of ['dark', 'light'] as const) {
+  test(`${theme} theme: the browser resolves the house palette`, async ({ page }) => {
+    await open(page, theme, '#overview');
+    const tokens = ['--color-bg', '--color-card', '--color-txt', '--color-muted', '--color-border', '--color-accent', '--color-on-accent', '--color-accent-muted', '--color-field-border'];
+    const expected = theme === 'light'
+      ? ['#ffffff', '#f9f9f9', '#0d0d0d', '#5d5d5d', '#ededed', '#181818', '#ffffff', '#ebebeb', '#8f8f8f']
+      : ['#000000', '#181818', '#ffffff', '#b9b9b9', '#303030', '#f3f3f3', '#0d0d0d', '#262626', '#7a7a7a'];
+    const actual = await page.evaluate((names) => {
+      const style = getComputedStyle(document.documentElement);
+      return names.map((name) => style.getPropertyValue(name).trim().toLowerCase());
+    }, tokens);
+    expect(actual).toEqual(expected);
+  });
+
   test(`${theme} theme: quiet-text tokens clear AA against every surface they sit on`, async ({ page }) => {
     await open(page, theme, '#overview');
 

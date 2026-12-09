@@ -23,9 +23,9 @@
 /* marks: ring with a symbol */
 .bp-ring { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; font-size: var(--text-label); font-weight: 700; line-height: 1 }
 .bp-ring.sm { width: 18px; height: 18px; font-size: var(--text-note) }
-.bp-ring.ok { color: var(--ov-ok); background: color-mix(in srgb, var(--ov-ok) 12%, transparent) }
+.bp-ring.ok { color: var(--pill-ok-fg); background: var(--pill-ok-bg) }
 .bp-ring.unknown { color: var(--bp-unknown); border: 1.5px dashed var(--bp-unknown) }
-.bp-ring.crit { color: var(--color-on-crit); background: var(--ov-crit) } .bp-ring.warn { color: #17171a; background: var(--ov-warn) }
+.bp-ring.crit { color: var(--color-on-crit); background: var(--ov-crit) } .bp-ring.warn { color: var(--color-on-warn); background: var(--ov-warn) }
 .bp-ring.none { color: var(--ov-muted); border: 1.5px solid var(--ov-line2) }
 
 /* the list: one row per check, the number in front */
