@@ -419,7 +419,8 @@ test('a made item with an unknown delete is not called undeletable', async ({ pa
   await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { tenant: 't/-', runs: [{ id: 'r-1', title: 'IP address', created: '2026-11-05T12:00:00Z', tenant: 't/-', status: 'remove-failed',
     objects: [{ id: 'ipam/address/a1', kind: 'address', label: '10.2.1.7', state: 'failed', error: UNKNOWN }] }] } }));
   await page.goto('/#made');
-  const row = page.locator('[data-made-run="r-1"]');
+  // The item is one line; a failed delete is still "there", so the first view shows it.
+  const row = page.locator('[data-made-item]').filter({ hasText: '10.2.1.7' });
   await expect(row).toContainText('result unknown');
   await expect(row).not.toContainText('could not be deleted');
 });

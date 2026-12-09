@@ -16,9 +16,9 @@ import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError, FIELD_CLS } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
 import UndoAll from './UndoAll.jsx'
-import { DemoServerLine, JobLine, jobHasLine, OlderDemos } from './RunRow.jsx'
+import { DemoServerLine, JobLine, OlderDemos } from './RunRow.jsx'
 import { canDelete, when } from '../lib/madeDelete.js'
-import { arrange, buildItems, counts, kindsPresent, SORTS } from '../lib/madeItems.js'
+import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 const PAGE_WORDS = { address: 'Automate', dns: 'Automate', lists: 'Site lists', editor: 'Automate', delete: 'Delete' }

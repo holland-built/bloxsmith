@@ -54,6 +54,14 @@ test('two accounts with the same id: a delete on one does not touch the other', 
   assert.deepEqual(counts(items), { there: 1, deleted: 1, all: 2 })
 })
 
+test('a failed delete with no clear answer says "result unknown", not "could not be deleted"', () => {
+  const failed = (extra) => buildItems([run('x', '2026-12-07T10:00:00Z', [{ ...obj('address', 'a', '10.2.1.7', 'failed'), ...extra }])])[0]
+  assert.equal(failed({ outcome: 'unknown' }).note, 'result unknown')
+  assert.equal(failed({ outcome: 'not-sent' }).note, 'not deleted, the delete was never sent')
+  assert.equal(failed({ outcome: 'refused' }).note, 'could not be deleted')
+  assert.equal(failed({ outcome: 'refused' }).status, 'there')
+})
+
 test('arrange: a change that made nothing shows under All only', () => {
   const items = buildItems(RUNS)
   assert.ok(arrange(items, { status: 'all' }).groups.some((g) => g.items.some((i) => i.jobOnly)))

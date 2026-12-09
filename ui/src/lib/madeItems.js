@@ -6,6 +6,7 @@
 // browser.
 import { KIND_WORDS } from './kindWords.js'
 import { formatDay } from './dates.js'
+import { WRITE_UNKNOWN } from './writeFailure.js'
 
 export const SORTS = [
   ['new', 'Newest first'],
@@ -20,8 +21,21 @@ const GONE = new Set(['removed', 'gone'])
 const keyOf = (o, run) => `${run.tenant || ""}\u0000${o.kind}\u0000${o.id}`
 const stamp = (iso) => Date.parse(iso) || 0
 
-// What a not-yet-deleted state says beside the name.
-const STATE_NOTE = { failed: 'could not be deleted' }
+// What a state that is not plainly "there" or "deleted" says beside the name.
+// A delete with no clear answer may have worked, so it is not called a failure.
+function stateNote(o) {
+  if (o.state === 'failed' && o.outcome === 'not-sent') return 'not deleted, the delete was never sent'
+  if (o.error === WRITE_UNKNOWN || o.outcome === 'unknown') return 'result unknown'
+  const word = o.state === 'failed' ? 'could not be deleted' : ''
+  return o.error && o.error !== WRITE_UNKNOWN ? [word, `(${o.error})`].filter(Boolean).join(' ') : word
+}
+
+// Whether an Automate job has anything to say or do on Made with Bloxsmith:
+// something left to remove, an error or note, or a state other than done.
+export function jobHasLine(run) {
+  const left = run.objects.some((o) => o.state === 'created' || o.state === 'failed')
+  return left || !!run.error || !!run.note || !['built', 'removed'].includes(run.status)
+}
 
 /**
  * Every thing in the runs record, newest first as the server sends them.
@@ -47,7 +61,7 @@ export function buildItems(runs, demo = {}) {
         key: `${run.id}:${keyOf(o, run)}`, match: keyOf(o, run), run, o, first: i === 0,
         name: o.kind === 'demo_server' && info?.ip ? `Demo server ${info.ip}` : (o.label || o.id),
         kind: o.kind, kindWord: kindWord(o.kind),
-        status: gone ? 'gone' : 'there', note: STATE_NOTE[o.state] || '',
+        status: gone ? 'gone' : 'there', note: stateNote(o),
         created: run.created, t: stamp(run.created), source: run.source || '', idx: idx++,
       })
     })
@@ -66,7 +80,7 @@ export function buildItems(runs, demo = {}) {
       extra.push({
         key: `${run.id}:${keyOf(o, run)}`, run, o, deleteRecord: true,
         name: o.label || o.id, kind: o.kind, kindWord: kindWord(o.kind),
-        status: GONE.has(o.state) ? 'gone' : 'there', note: STATE_NOTE[o.state] || '',
+        status: GONE.has(o.state) ? 'gone' : 'there', note: stateNote(o),
         created: run.created, t: stamp(run.created), source: 'delete', idx: idx++,
       })
     }

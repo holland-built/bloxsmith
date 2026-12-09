@@ -104,8 +104,11 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   await expect(plan).toContainText('Preview. Nothing has been changed yet.');
   await expect(plan).toContainText('Delete 10.9.4.0/26');
   await plan.getByRole('button', { name: 'Make this change' }).click();
-  await expect(row).toContainText('Removed');
+  // The job's line goes once nothing is left; the thing it made now reads Deleted.
   await expect(row.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+  await expect(page.locator('[data-made-item]')).toHaveCount(0);
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Deleted', exact: true }).click();
+  await expect(page.locator('[data-made-item]').filter({ hasText: '10.9.4.0/26' })).toContainText('Deleted');
 });
 
 test('changing an answer after Preview takes the Build button away', async ({ page }) => {
@@ -492,7 +495,8 @@ test('Remove is off, with the reason, when the change is not known to be on this
   await expect(page.locator('[data-run="r-old"]').getByText('Account not recorded. Remove it in the Infoblox Portal.')).toBeVisible();
   // Nothing left to remove: no button, so no reason either.
   await expect(remove('r-done')).toHaveCount(0);
-  await expect(page.locator('[data-run="r-done"]')).not.toContainText('another account');
+  // (A job with nothing left has no line of its own now, so there is no card to hold a reason.)
+  await expect(page.locator('[data-run="r-done"]')).toHaveCount(0);
   // A demo server from the Demo server page is never stranded.
   await expect(remove('c-20261101-100000')).toBeEnabled();
 
@@ -521,6 +525,8 @@ test('an older demo server is removed only on its own account, and an unrecorded
   // Once that server is gone, what is left is in the Portal.
   status = 'removed';
   await page.reload();
+  // Its server now reads Deleted, so the job's line shows under All, not under Still there.
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'All', exact: true }).click();
   await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Remove it in the Infoblox Portal.');
 });
 

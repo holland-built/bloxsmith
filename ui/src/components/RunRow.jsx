@@ -228,13 +228,6 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
   )
 }
 
-// Whether an Automate job has anything to say or do on Made with Bloxsmith:
-// something left to remove, an error or note, or a state other than done.
-export function jobHasLine(run) {
-  const left = run.objects.some((o) => o.state === 'created' || o.state === 'failed')
-  return left || !!run.error || !!run.note || !['built', 'removed'].includes(run.status)
-}
-
 // The job-level line of the Made with Bloxsmith list: the job's title and
 // state, and its whole-job Remove (first a list of what is still there, then a
 // second click). It sits in the day group, before the job's first item. Items
