@@ -101,13 +101,15 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
       [['border-hover', 'other', 'chart-other', 'chart-no-data-edge'], 'field-border'],
       [['field'], 'background-body'],
       [['txt', 'field-txt', 'chart-tooltip-text'], 'text-primary'],
-      [['muted', 'dim', 'tick', 'chart-tick', 'chart-tooltip-muted'], 'text-secondary'],
+      [['muted', 'dim', 'tick', 'chart-tick', 'chart-tooltip-muted', 'other-text'], 'text-secondary'],
       [['pick-bg', 'chart-no-data'], 'accent-muted'],
       [['link'], 'info'], [['status-success'], 'ok'],
       [['sev-high', 'status-error'], 'crit'], [['status-warning', 'status-warning-edge'], 'warn'],
     ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
     assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
     assert.equal(value(block, '--color-purple'), CHART_PALETTE[name].series[3])
+    assert.equal(value(block, '--color-purple-text'), name === 'dark' ? '#20929e' : '#097480')
+    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#1c1d21' : '#f2f2f7')
     for (const family of ['series', 'sequential', 'diverging']) {
       CHART_PALETTE[name][family].forEach((hex, i) => assert.equal(value(block, `--color-${family}-${i + 1}`), hex))
     }
@@ -125,22 +127,27 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     for (const fg of marks) for (const bg of ['bg', 'card']) {
       assert.ok(contrast(value(block, `--color-${fg}`), value(block, `--color-${bg}`)) >= 3, `${fg} on ${bg}`)
     }
-    assert.ok(contrast(value(block, '--color-chart-no-data-edge'), value(block, '--color-chart-no-data')) >= 3)
+    // No data is pale by design: its edge distinguishes it from page/card,
+    // not from its own fill. This corrects the scope of the new step-1 check.
+    for (const bg of ['bg', 'card']) {
+      assert.ok(contrast(value(block, '--color-chart-no-data-edge'), value(block, `--color-${bg}`)) >= 3, `no-data edge on ${bg}`)
+    }
     for (const fg of ['chart-tooltip-text', 'chart-tooltip-muted']) {
       assert.ok(contrast(value(block, `--color-${fg}`), value(block, '--color-chart-tooltip')) >= 4.5, fg)
     }
   })
 
   test(`${name}: house text, status, button and chip pairs reach 4.5:1`, () => {
-    const surfaces = ['bg', 'card', 'field', 'line', 'line-2']
-    const pairs = ['txt', 'muted', 'dim', 'tick', 'other', 'link', 'ok', 'crit', 'warn'].flatMap((fg) =>
+    const surfaces = ['bg', 'card', 'field', 'fill-quiet']
+    const pairs = ['txt', 'muted', 'dim', 'tick', 'other-text', 'link', 'ok', 'crit', 'warn'].flatMap((fg) =>
       surfaces.map((bg) => [`--color-${fg}`, `--color-${bg}`]))
-    pairs.push(...['txt', 'muted', 'link'].map((fg) => [`--color-${fg}`, '--color-accent-muted']))
+    pairs.push(...['txt', 'muted', 'link', 'other-text', 'purple-text'].map((fg) => [`--color-${fg}`, '--color-accent-muted']))
     pairs.push(...['accent', 'ok', 'crit', 'warn'].map((bg) => [`--color-on-${bg}`, `--color-${bg}`]))
     pairs.push(...['ok', 'crit', 'warn', 'neutral'].map((kind) => [`--pill-${kind}-fg`, `--pill-${kind}-bg`]))
     // These small labels also appear on cards and neutral chips.
     pairs.push(['--color-info', '--color-bg'])
-    pairs.push(['--color-info', '--color-card'], ['--color-purple', '--color-card'], ['--color-crit', '--pill-neutral-bg'])
+    pairs.push(...surfaces.map((bg) => ['--color-purple-text', `--color-${bg}`]))
+    pairs.push(['--color-info', '--color-card'], ['--color-purple-text', '--color-card'], ['--color-crit', '--pill-neutral-bg'])
     const failures = pairs.flatMap(([fg, bg]) => {
       if (!value(block, fg) || !value(block, bg)) return [`missing ${fg} or ${bg}`]
       const ratio = contrast(value(block, fg), value(block, bg))
@@ -338,4 +345,25 @@ test('the Assets share bars are not drawn in the button colour', () => {
   assert.ok(barRules.length > 0, 'found no .as-bar i background rule in Assets.css')
   const blue = barRules.filter((l) => /accent/.test(l))
   assert.deepEqual(blue, [], `a share bar uses the button blue:\n  ${blue.join('\n  ')}`)
+})
+
+
+test('border greys are never used as fills and mark greys are never used as text', () => {
+  const files = [...filesEnding(SRC, '.jsx'), ...filesEnding(SRC, '.css')]
+  const bad = []
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    if (/\bbg-line(?:-2)?\b|background(?:Color|-color)?\s*:[^;}\n]*var\(--color-line(?:-2)?\)/.test(source)) bad.push(`${path.relative(SRC, file)}: border used as fill`)
+    if (/\btext-(?:other|purple)(?![\w-])|(?:^|[;{\s])color:\s*['"]?var\(--color-(?:other|purple)\)/m.test(source)) bad.push(`${path.relative(SRC, file)}: mark used as text`)
+  }
+  assert.deepEqual(bad, [])
+  const audit = fs.readFileSync(path.join(SRC, 'tabs/Audit.jsx'), 'utf8')
+  assert.match(audit, /color: !v \? COLORS\.otherText :/)
+  const theme = fs.readFileSync(path.join(SRC, 'lib/theme.jsx'), 'utf8')
+  assert.match(theme, /otherText: cssVar\('--color-other-text'\)/)
+})
+
+test('Settings Appearance keeps the selected-row fill separate from hover fills', () => {
+  const settings = fs.readFileSync(path.join(SRC, 'components/TenantManager.jsx'), 'utf8')
+  assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-quiet hover:text-txt'/)
 })

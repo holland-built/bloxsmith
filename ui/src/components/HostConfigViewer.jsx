@@ -179,7 +179,7 @@ export default function HostConfigViewer({ host, onClose }) {
                     aria-pressed={type === t.id}
                     onClick={() => setType(t.id)}
                     className={`px-3 py-1 rounded-control text-note font-medium ${FOCUS_RING} ${
-                      type === t.id ? 'bg-line text-txt' : 'text-dim hover:text-muted'
+                      type === t.id ? 'bg-fill-quiet text-txt' : 'text-dim hover:text-muted'
                     }`}
                   >
                     {t.label}

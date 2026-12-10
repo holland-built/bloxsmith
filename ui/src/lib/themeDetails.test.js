@@ -39,7 +39,7 @@ for (const marker of ['data-panel-menu-toggle=""', 'data-panel-help-toggle=""'])
   test(`${marker} is a ghost control with a visible hover state`, () => {
     const classes = classesAfter(marker)
     assert.match(classes, /\bborder-transparent\b/)
-    assert.match(classes, /\bhover:bg-line\b/)
+    assert.match(classes, /\bhover:bg-fill-quiet\b/)
     assert.doesNotMatch(classes, /\bborder-(?:border|accent)(?:-hover)?\b/)
   })
 }

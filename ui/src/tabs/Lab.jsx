@@ -58,7 +58,7 @@ function Step({ title, help, children }) {
         <h2 className="text-figure font-semibold mb-3">{title}</h2>
         {children}
       </div>
-      <div className="p-5 min-w-0 bg-line">
+      <div className="p-5 min-w-0 bg-fill-quiet">
         <ul className="list-disc pl-5 flex flex-col gap-2 text-copy">{help}</ul>
       </div>
     </section>
@@ -202,7 +202,7 @@ export default function Lab() {
           {STEPS.map((label, i) => (
             <button key={label} type="button" aria-current={step === i ? 'step' : undefined} disabled={!reachable[i] || !!busy}
               onClick={() => setStep(i)}
-              className={`px-4 py-2 text-copy border border-card-border border-b-4 ${step === i ? 'font-bold bg-line' : 'bg-card'} ${FOCUS_RING} disabled:text-dim`}
+              className={`px-4 py-2 text-copy border border-card-border border-b-4 ${step === i ? 'font-bold bg-fill-quiet' : 'bg-card'} ${FOCUS_RING} disabled:text-dim`}
               style={step === i ? { borderBottomColor: COLORS.accent } : undefined}>{label}</button>
           ))}
         </nav>

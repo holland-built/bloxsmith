@@ -329,8 +329,9 @@ const TOKEN_PAIRS: Array<[string, string]> = [
   ['--color-dim', '--color-card'],
   ['--color-dim', '--color-bg'],
   ['--color-dim', '--color-field'],
-  ['--color-dim', '--color-line'],
-  ['--color-dim', '--color-line-2'],
+  // Both former line/line-2 fills now use the dedicated quiet surface.
+  ['--color-dim', '--color-fill-quiet'],
+  ['--color-dim', '--color-pick-bg'],
   ['--color-muted', '--color-card'],
   ['--color-muted', '--color-bg'],
   ['--color-muted', '--color-field'],
@@ -355,16 +356,18 @@ const TOKEN_PAIRS: Array<[string, string]> = [
   // the fills above.
   ['--color-ok', '--color-card'],
   ['--color-ok', '--color-bg'],
-  ['--color-ok', '--color-line-2'],
+  ['--color-ok', '--color-fill-quiet'],
   ['--color-crit', '--color-card'],
   ['--color-crit', '--color-bg'],
-  ['--color-crit', '--color-line-2'],
+  ['--color-crit', '--color-fill-quiet'],
   // House colours: links, warning symbols/chips, "New", and Other text.
-  ...['--color-bg', '--color-card', '--color-field', '--color-line', '--color-line-2'].flatMap((bg): Array<[string, string]> =>
-    ['--color-link', '--color-warn', '--color-other'].map((fg) => [fg, bg])),
+  ...['--color-bg', '--color-card', '--color-field', '--color-fill-quiet'].flatMap((bg): Array<[string, string]> =>
+    ['--color-link', '--color-warn', '--color-other-text'].map((fg) => [fg, bg])),
   ['--color-txt', '--color-accent-muted'],
   ['--color-muted', '--color-accent-muted'],
   ['--color-link', '--color-accent-muted'],
+  ...['--color-bg', '--color-card', '--color-field', '--color-fill-quiet', '--color-pick-bg'].flatMap((bg): Array<[string, string]> =>
+    ['--color-other-text', '--color-purple-text'].map((fg) => [fg, bg])),
   ['--color-on-warn', '--color-warn'],
   ['--color-info', '--color-bg'],
   ...['crit', 'warn', 'ok', 'neutral'].map((kind): [string, string] => [`--pill-${kind}-fg`, `--pill-${kind}-bg`]),

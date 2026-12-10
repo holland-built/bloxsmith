@@ -190,7 +190,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
               data-notes={options.some((o) => o.note) || undefined}
               // Keeps the cursor in the box while a row is pressed or the list scrolled.
               onMouseDown={(e) => e.preventDefault()}
-              className="fixed inset-auto m-0 p-0 flex flex-col overflow-hidden rounded-control border border-border bg-line text-copy text-field-txt"
+              className="fixed inset-auto m-0 p-0 flex flex-col overflow-hidden rounded-control border border-border bg-fill-quiet text-copy text-field-txt"
             >
               {rows.length > 0 && (
                 <ul ref={listRef} id={`${id}-list`} role="listbox" aria-label={label} className="min-h-0 overflow-y-auto overscroll-contain">

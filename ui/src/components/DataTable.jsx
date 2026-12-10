@@ -876,7 +876,7 @@ export function DataTable({
             style={rowStyle ? rowStyle(r) : undefined}
             className={
               onRowClick
-                ? 'cursor-pointer hover:bg-line/50 has-[[data-row-open]:focus-visible]:ring-2 has-[[data-row-open]:focus-visible]:ring-accent has-[[data-row-open]:focus-visible]:ring-inset'
+                ? 'cursor-pointer hover:bg-fill-quiet/50 has-[[data-row-open]:focus-visible]:ring-2 has-[[data-row-open]:focus-visible]:ring-accent has-[[data-row-open]:focus-visible]:ring-inset'
                 : undefined
             }
           >
@@ -969,7 +969,7 @@ export function DataTable({
     footer = (
       <a
         href={viewAllHref}
-        className="block text-center text-link text-note font-medium py-2 px-2.5 hover:bg-line/50 rounded-control transition-colors"
+        className="block text-center text-link text-note font-medium py-2 px-2.5 hover:bg-fill-quiet/50 rounded-control transition-colors"
       >
         View all {rows.length}
       </a>

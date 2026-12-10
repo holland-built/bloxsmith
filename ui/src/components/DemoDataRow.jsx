@@ -16,10 +16,10 @@ import { useRefGate } from '../lib/refGate.js'
 
 export const BTN = 'px-4 py-2 rounded-control text-copy font-medium disabled:opacity-50 disabled:cursor-not-allowed'
 const PRIMARY = `${BTN} bg-accent text-on-accent`
-const SECOND = `${BTN} bg-line text-txt`
+const SECOND = `${BTN} bg-fill-quiet text-txt`
 
 export function Code({ children }) {
-  return <code className="font-mono text-copy text-txt bg-line px-1.5 py-0.5 rounded-mark">{children}</code>
+  return <code className="font-mono text-copy text-txt bg-fill-quiet px-1.5 py-0.5 rounded-mark">{children}</code>
 }
 
 // What a preview says it would make (would_make: {kind, name}) or delete

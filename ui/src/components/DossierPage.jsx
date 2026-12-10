@@ -784,7 +784,7 @@ function FieldCell({ k, v, title }) {
 function SkeletonCell({ w }) {
   return (
     <div className={CELL}>
-      <span className="block h-[9px] bg-line-2" style={{ width: w }} />
+      <span className="block h-[9px] bg-fill-quiet" style={{ width: w }} />
     </div>
   )
 }
@@ -891,7 +891,7 @@ function SourceSection({ src, q, run, onResult }) {
   return (
     <div data-dossier-section={src.key}>
       <div
-        className={LANES + ' border-b border-line bg-card hover:bg-line-2'}
+        className={LANES + ' border-b border-line bg-card hover:bg-fill-quiet'}
         data-dossier-source={src.key}
         data-dossier-state={state}
       >
@@ -926,7 +926,7 @@ function SourceSection({ src, q, run, onResult }) {
 
       {state === 'ok' &&
         shown.slice(1).map((r) => (
-          <div key={r.id} className={LANES + ' border-b border-line bg-card hover:bg-line-2'} data-dossier-extra={src.key}>
+          <div key={r.id} className={LANES + ' border-b border-line bg-card hover:bg-fill-quiet'} data-dossier-extra={src.key}>
             <div className="row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] border-r border-line" />
             <div className={CELL} />
             <div className={CELL} />

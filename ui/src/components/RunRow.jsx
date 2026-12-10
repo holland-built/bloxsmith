@@ -132,7 +132,7 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
       <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
         <p className="text-note">Nothing from this change is left to remove.</p>
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="text-note px-3 py-1 rounded-control bg-line text-txt">Cancel</button>
+          <button type="button" onClick={onCancel} className="text-note px-3 py-1 rounded-control bg-fill-quiet text-txt">Cancel</button>
         </div>
       </div>
     )

@@ -75,6 +75,7 @@ export function useThemeColors() {
     crit: cssVar('--color-crit'),
     ok: cssVar('--color-ok'),
     other: cssVar('--color-other'),
+    otherText: cssVar('--color-other-text'),
     sevHigh: cssVar('--color-sev-high'),
     grid: cssVar('--color-grid'),
     tick: cssVar('--color-tick'),
