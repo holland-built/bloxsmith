@@ -396,6 +396,15 @@
     "why": "the hosts are counted by status in the app"
   },
   {
+    "id": "infra-host-triage",
+    "page": "Infra",
+    "name": "Hosts to look at first",
+    "kind": "rest",
+    "source": "the host list, service list and host metrics",
+    "builder": "no",
+    "why": "fixed rules rank hosts by status, stopped services and CPU or memory thresholds"
+  },
+  {
     "id": "infra-service-health",
     "page": "Infra",
     "name": "Service Health",

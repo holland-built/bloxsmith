@@ -18,6 +18,7 @@ import { statusBucket } from '../lib/statusBucket.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import HostConfigViewer from '../components/HostConfigViewer.jsx'
+import HostTriage from '../components/HostTriage.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
@@ -123,6 +124,7 @@ export default function Infra() {
   // only to decide which panels to HIDE, never to say whether those services are
   // actually up.
   const svcHealth = useApi('/api/hub/health', { poll: 30000 })
+  const hostTriage = useApi('/api/csp/host-triage', { poll: 30000 })
   // Per-host CPU and memory, and DNS answer time and timeouts, for Host
   // Status. A minute apart: these are averages, and host-metrics is not cached.
   const hostMetrics = useApi('/api/host-metrics', { poll: 60000 })
@@ -170,8 +172,9 @@ export default function Infra() {
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
       <CardGrid layoutKey="infra">
-        <HostTable panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} hosts={hosts} status={downService ? undefined : hp.status} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} />
+        <HostTriage panelId="infra-host-triage" triage={hostTriage} services={svcHealth} metrics={hostMetrics} dns={dnsHealth} />
         <HostStatus panelId="infra-host-status" via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
+        <HostTable panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} hosts={hosts} status={downService ? undefined : hp.status} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} />
         <ServiceHealth panelId="infra-service-health" feed={svcHealth} />
         {/* Host Health listed the same machines as Host Inventory, with a
             Version column the feed leaves empty, so it was merged away. */}

@@ -112,6 +112,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Security | CTEM Assets | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Infra | Host Inventory | the host list | No | it is a list, not a chart |
 | Infra | Host Status | the host list | No | the hosts are counted by status in the app |
+| Infra | Hosts to look at first | the host list, service list and host metrics | No | fixed rules rank hosts by status, stopped services and CPU or memory thresholds |
 | Infra | Service Health | the service list | No | each group's health is rolled up in the app |
 | Infra | Host Apps | the on-prem host list | No | it is a list, not a chart |
 | Infra | Jobs | the job list | No | it is a list, not a chart |

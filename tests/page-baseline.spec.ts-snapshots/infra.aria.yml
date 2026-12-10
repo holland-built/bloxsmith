@@ -20,6 +20,85 @@
       - link "Discovered assets 2":
         - /url: "#assets"
   - button "Arrange panels"
+  - heading "Hosts to look at first" [level=2]
+  - 'button "About: Hosts to look at first"': "About: ⓘ"
+  - 'button "Options: Hosts to look at first"'
+  - text: 4 of 8 hosts need a look
+  - button "How hosts are ranked": i
+  - paragraph: Only part of the service list was checked
+  - group "Filter hosts by reason":
+    - button "All 4" [pressed]
+    - button "Not online 3"
+    - button "Service not running 0"
+    - button "Review 0"
+    - button "Busy 0"
+    - button "Not reported 1"
+  - note:
+    - strong: 3 of 4 hosts at Dallas are not online.
+    - text: Check the site's link first.
+  - table:
+    - rowgroup:
+      - row "# Host Why Location Version Action":
+        - columnheader "#"
+        - columnheader "Host"
+        - columnheader "Why"
+        - columnheader "Location"
+        - columnheader "Version"
+        - columnheader "Action"
+    - rowgroup:
+      - row "1 baseline-nios-x-dal-2 Not online Dallas 9.6.2 Troubleshoot baseline-nios-x-dal-2":
+        - cell "1"
+        - cell "baseline-nios-x-dal-2"
+        - cell "Not online"
+        - cell "Dallas"
+        - cell "9.6.2"
+        - cell "Troubleshoot baseline-nios-x-dal-2":
+          - button "Troubleshoot baseline-nios-x-dal-2"
+      - row "2 baseline-nios-x-dal-3 Not online Dallas 9.6.0 Troubleshoot baseline-nios-x-dal-3":
+        - cell "2"
+        - cell "baseline-nios-x-dal-3"
+        - cell "Not online"
+        - cell "Dallas"
+        - cell "9.6.0"
+        - cell "Troubleshoot baseline-nios-x-dal-3":
+          - button "Troubleshoot baseline-nios-x-dal-3"
+      - row "3 baseline-nios-x-east Not online Dallas 9.6.2 Troubleshoot baseline-nios-x-east":
+        - cell "3"
+        - cell "baseline-nios-x-east"
+        - cell "Not online"
+        - cell "Dallas"
+        - cell "9.6.2"
+        - cell "Troubleshoot baseline-nios-x-east":
+          - button "Troubleshoot baseline-nios-x-east"
+      - row /4 baseline-bloxone-syd-\d+ Status not reported Sydney \d+\.\d+\.8 Troubleshoot baseline-bloxone-syd-\d+/:
+        - cell "4"
+        - cell /baseline-bloxone-syd-\d+/
+        - cell "Status not reported"
+        - cell "Sydney"
+        - cell /\d+\.\d+\.8/
+        - cell /Troubleshoot baseline-bloxone-syd-\d+/:
+          - button /Troubleshoot baseline-bloxone-syd-\d+/
+  - heading "Host Status" [level=2]
+  - 'button "About: Host Status"': "About: ⓘ"
+  - 'button "Options: Host Status"'
+  - application "Host Status chart"
+  - text: /3 hosts Active \d+% Review \d+% Not online \d+% CPU and memory, latest reading/
+  - table:
+    - rowgroup:
+      - row "Host CPU Memory":
+        - columnheader "Host"
+        - columnheader "CPU"
+        - columnheader "Memory"
+    - rowgroup:
+      - row /baseline-ns1 \d+% \d+%/:
+        - cell "baseline-ns1"
+        - cell /\d+%/
+        - cell /\d+%/
+      - row "baseline-ns2 5% not checked":
+        - cell "baseline-ns2"
+        - cell "5%"
+        - cell "not checked"
+  - text: "/DNS for all hosts together, last \\d+ hours: answer time \\d+ ms, timeouts \\d+ a second\\. Infoblox does not report these per host here\\./"
   - heading "Host Inventory" [level=2]
   - text: 3 hosts
   - textbox "Search name or IP":
@@ -61,27 +140,6 @@
             - /url: "#dossier?kind=address&q=10.30.0.2"
         - cell "Not online"
         - cell "On site"
-  - heading "Host Status" [level=2]
-  - 'button "About: Host Status"': "About: ⓘ"
-  - 'button "Options: Host Status"'
-  - application "Host Status chart"
-  - text: /3 hosts Active \d+% Review \d+% Not online \d+% CPU and memory, latest reading/
-  - table:
-    - rowgroup:
-      - row "Host CPU Memory":
-        - columnheader "Host"
-        - columnheader "CPU"
-        - columnheader "Memory"
-    - rowgroup:
-      - row /baseline-ns1 \d+% \d+%/:
-        - cell "baseline-ns1"
-        - cell /\d+%/
-        - cell /\d+%/
-      - row "baseline-ns2 5% not checked":
-        - cell "baseline-ns2"
-        - cell "5%"
-        - cell "not checked"
-  - text: "/DNS for all hosts together, last \\d+ hours: answer time \\d+ ms, timeouts \\d+ a second\\. Infoblox does not report these per host here\\./"
   - heading "Service Health" [level=2]
   - text: deployed services
   - 'button "About: Service Health"': "About: ⓘ"
