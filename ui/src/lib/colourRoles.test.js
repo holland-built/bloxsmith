@@ -162,9 +162,10 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     const track = wizard.match(/\.wizard-bar button::after\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
     const selected = frame.match(/\.menu-page\[aria-current='page'\]\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
     const hover = frame.match(/\.menu-page:not\(\[aria-current='page'\]\):hover\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
-    assert.equal(value(block, track), value(block, '--color-border'))
+    assert.equal(value(block, track), value(block, '--color-field-border'))
+    assert.ok(contrast(value(block, track), value(block, '--color-card')) >= 3)
     assert.equal(value(block, selected), value(block, '--color-accent-muted'))
-    assert.equal(value(block, hover), value(block, '--color-border'))
+    assert.equal(value(block, hover), value(block, '--color-bg'))
     for (const token of [track, selected, hover]) assert.notEqual(value(block, token), value(block, '--color-card'))
     assert.notEqual(value(block, selected), value(block, hover))
   })
@@ -365,7 +366,7 @@ test('border greys are never used as fills and mark greys are never used as text
 
 test('Settings Appearance keeps the selected-row fill separate from hover fills', () => {
   const settings = fs.readFileSync(path.join(SRC, 'components/TenantManager.jsx'), 'utf8')
-  assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-quiet hover:text-txt'/)
+  assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-bg hover:text-txt'/)
 })
 
 test('chart furniture and tooltips use their named chart roles', () => {
