@@ -13,7 +13,7 @@ import { failureText, useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
-import { compareTop, neverAdd, parseCsv, parsePasted } from '../lib/siteList.js'
+import { MAX_SITES, compareTop, neverAdd, parseCsv, parsePasted } from '../lib/siteList.js'
 import { authFetch } from '../lib/authFetch.js'
 import { ColumnHeading, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
@@ -38,7 +38,6 @@ const ACTIONS = [
   { id: 'action_redirect_nolog', label: 'Redirect without logging', says: 'People are sent to a block page, and nothing is logged.' },
 ]
 const actionLabel = (id) => ACTIONS.find((a) => a.id === id)?.label || id
-const MAX = 50000
 // A plain button: the quiet hairline buttons keep (DESIGN.md, Fields). When it
 // cannot be pressed its words go dim, as a greyed Preview's do.
 const QUIET_BTN = 'px-3 py-1.5 rounded-control border text-copy disabled:cursor-not-allowed'
@@ -479,7 +478,7 @@ export default function SiteLists() {
   // Both lists at once. One failing still shows the other.
   function loadTop() {
     const n = Number(top)
-    if (!Number.isInteger(n) || n < 1 || n > MAX) { setLoadErr(`Pick a number from 1 to ${MAX.toLocaleString()}.`); return }
+    if (!Number.isInteger(n) || n < 1 || n > MAX_SITES) { setLoadErr(`Pick a number from 1 to ${MAX_SITES.toLocaleString()}.`); return }
     const seq = ++loadSeq.current
     setLoading(true)
     setLoadErr(null)
@@ -502,7 +501,7 @@ export default function SiteLists() {
     file.text().then((t) => {
       if (seq !== loadSeq.current) return
       const r = parseCsv(t)
-      if (r.domains.length > MAX) { setLoaded(null); setLoadErr(`That file has ${r.domains.length.toLocaleString()} sites; the most at once is ${MAX.toLocaleString()}.`); return }
+      if (r.domains.length > MAX_SITES) { setLoaded(null); setLoadErr(`That file has ${r.domains.length.toLocaleString()} sites; the most at once is ${MAX_SITES.toLocaleString()}.`); return }
       setLoaded({ ...r, note: `${plural(r.domains.length, 'site')} from ${file.name}.` })
     }, () => setLoadErr('That file could not be read.'))
   }
@@ -580,7 +579,7 @@ export default function SiteLists() {
                 <>
                   <div className="flex flex-wrap items-end gap-2">
                     <Field label="How many, from the top">
-                      <input {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX} value={top}
+                      <input {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX_SITES} value={top}
                         onChange={(e) => { loadSeq.current++; setTop(e.target.value); setTops(null); setLoading(false); flow.markStale() }} />
                     </Field>
                     <button type="button" onClick={loadTop} disabled={loading}

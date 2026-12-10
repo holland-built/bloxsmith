@@ -1,3 +1,5 @@
+import { MAX_SITES } from './siteList.js'
+
 export const DEMO_STEPS = [
   { title: 'Your Proxmox host', keys: ['pve', 'pveName', 'pveIp', 'pool'] },
   { title: 'The demo network', keys: ['bridge', 'subnet', 'gateway'] },
@@ -29,13 +31,13 @@ export function demoPreviewNeed(errors) {
 
 export function siteListNeeds({ source, domains = [], left = [], listMode, listName = '', listId, policyId, policy, position, policiesFailed }) {
   return [
-    [!domains.length && (left.length ? 'every site is on the never-add list' : source === 'top' ? 'press Get both lists' : source === 'csv' ? 'choose a CSV file' : 'paste some sites'), domains.length > 50000 && 'use at most 50,000 sites'].filter(Boolean),
+    [!domains.length && (left.length ? 'every site is on the never-add list' : source === 'top' ? 'press Get both lists' : source === 'csv' ? 'choose a CSV file' : 'paste some sites'), domains.length > MAX_SITES && `use at most ${MAX_SITES.toLocaleString('en-US')} sites`].filter(Boolean),
     [listMode === 'new' ? !listName.trim() && 'name the new list' : !listId && 'pick a list'].filter(Boolean),
     [(!policyId || !policy) && (policiesFailed ? 'wait for the security policies to load' : 'pick a loaded policy'), (!Number.isInteger(Number(position)) || Number(position) < 0 || Number(position) > (policy?.rules?.length ?? 0)) && 'pick where the rule goes'].filter(Boolean),
   ]
 }
 
-export function editorFindNeeds({ type, editId, creating, fields = {} }) {
-  if (type === 'tags') return [!fields.ip_space && 'pick an IP space', !fields.address && 'pick an address block'].filter(Boolean)
+export function editorFindNeeds({ type, editId, creating }) {
+  if (type === 'tags') return []
   return editId || creating ? [] : ['find and pick an item, or choose Make a new one']
 }

@@ -30,12 +30,16 @@ test('site-list steps require sites, a named list, then a loaded policy and vali
   assert.ok(siteListNeeds({ ...ready, position: '3' })[2].length)
   assert.ok(siteListNeeds({ ...ready, domains: [], left: ['example.com'] })[0].some(s => s.includes('never-add')))
 })
-test('editing requires a picked item or an explicit new-item choice; tags require one block', () => {
+test('editing requires a picked item or an explicit new-item choice', () => {
   assert.ok(editorFindNeeds({ type: 'host' }).length)
   assert.deepEqual(editorFindNeeds({ type: 'host', editId: 'host/1' }), [])
   assert.deepEqual(editorFindNeeds({ type: 'host', creating: true }), [])
-  assert.ok(editorFindNeeds({ type: 'tags', fields: { ip_space: 'office' } }).length)
   assert.deepEqual(editorFindNeeds({ type: 'tags', fields: { ip_space: 'office', address: '10.0.0.0/24' } }), [])
+})
+test('Tags keeps the old optional fields, including a whole site with the default IP space', () => {
+  for (const fields of [{}, { ip_space: 'office' }, { site: 'branch' }, { ip_space: 'office', site: 'branch' }]) {
+    assert.deepEqual(editorFindNeeds({ type: 'tags', fields }), [])
+  }
 })
 test('none of the new flows can jump past a missing answer or bypass Apply', () => {
   const steps = [{ body: 'kind' }, { body: 'find', needs: editorFindNeeds({ type: 'host' }) }, { body: 'change' }, { body: 'check', write: true }, { body: 'done' }]

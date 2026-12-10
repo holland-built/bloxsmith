@@ -6,6 +6,8 @@
 // not a domain is returned in `bad`, so the page can say what it left out
 // instead of dropping it quietly. The server checks every domain again.
 
+export const MAX_SITES = 50000
+
 // Same rule as the server's isFQDN: two or more labels, a letters-only TLD.
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/
 export function isDomain(s) {

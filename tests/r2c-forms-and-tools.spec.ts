@@ -52,6 +52,8 @@ test('R2-D2: the Drift page is called "Compare to template", with a Compare butt
 
 // R2-D3: the Tags form picks template and site from lists, and sizes in plain words.
 test('R2-D3: Editor Tags picks the site template and site from lists', async ({ page }) => {
+  let sent: Record<string, unknown> | null = null;
+  await page.route('**/api/retag/block', r => { sent = r.request().postDataJSON(); return r.fulfill(json({ ok: true, dry_run: true })); });
   await page.route('**/api/templates*', (r) => r.fulfill(json([{ name: 'amer-site-1', type: 'site' }])));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [
     { id: 'b1', address: '10.20.0.0', cidr: 16, name: 'core', tags: { Site: 'dallas-01' } },
@@ -61,12 +63,17 @@ test('R2-D3: Editor Tags picks the site template and site from lists', async ({ 
   const form = wizard(page);
   await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
   await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.20.0.0/16 (65,536 addresses)' })).toBeAttached();
-  await form.getByRole('combobox', { name: 'Address block' }).selectOption({ index: 1 });
+  // Retagging a whole site must not require choosing one address block first.
+  await expect(form.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await goToWizardStep(page, 3);
   await expect(form.getByRole('combobox', { name: 'Site template' }).locator('option', { hasText: 'amer-site-1' })).toBeAttached();
   await expect(form.getByRole('combobox', { name: 'Site', exact: true }).locator('option', { hasText: 'dallas-01' })).toBeAttached();
   await expect(form.getByText(/number after the slash/)).toHaveCount(0);
   await expect(form.getByRole('combobox', { name: 'Address block' })).toHaveCount(0);
+  await form.getByRole('combobox', { name: 'Site template' }).selectOption({ label: 'amer-site-1' });
+  await form.getByRole('combobox', { name: 'Site', exact: true }).selectOption({ label: 'dallas-01' });
+  await checkWizard(page);
+  await expect.poll(() => sent).toEqual({ ip_space: 'Baseline Space', template: 'amer-site-1', site: 'dallas-01', dry: true });
 });
 
 // R2-D4 and D6: one name per thing.

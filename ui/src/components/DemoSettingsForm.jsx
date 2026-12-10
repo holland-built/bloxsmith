@@ -121,7 +121,7 @@ export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, 
         body: <>{step.keys.map(field)}{index === 0 && <p>Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.</p>}{index === 2 && message}</>,
         ...(index === 2 ? { onNext: save } : {}),
       })),
-      { title: 'Check', needs: ready || flow?.status === 'applied' ? [] : ['press Preview and fix any checks marked Not ready'], body: checkBody(demoPreviewNeed(errors)) },
+      { title: 'Check', needs: ready || flow?.buildStarted || flow?.status === 'applied' ? [] : ['press Preview and fix any checks marked Not ready'], body: checkBody(demoPreviewNeed(errors)) },
       { title: 'Build', write: true, body: buildBody },
     ]} />
 }

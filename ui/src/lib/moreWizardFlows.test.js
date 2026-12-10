@@ -9,12 +9,13 @@ import * as wizardState from './wizardState.js'
 import { focusPageHeading } from './focusTrap.js'
 import { editorLines, changesLabel, tickedCount } from './writeLines.js'
 import { compareTop, neverAdd, parseCsv, parsePasted } from './siteList.js'
+import * as siteList from './siteList.js'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...rules, focusPageHeading,
+    ...rules, focusPageHeading, MAX_SITES: siteList.MAX_SITES,
     React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
@@ -171,7 +172,7 @@ test('Editor Tags changing IP space clears the old block and site before Preview
   field(1, 'ip_space').props.onChange('Space B'); page.render()
   assert.equal(field(1, 'address').props.value, '')
   assert.equal(field(2, 'site').props.value, '')
-  assert.ok(page.current.props.steps[1].needs.includes('pick an address block'))
+  assert.equal(wizardStep(3, page.current.props.steps), 3, 'the Site picker stays reachable without a block')
 })
 function pickHost(page) {
   const find = nodes(page.current.props.steps[1].body, n => typeof n.type === 'function' && n.type.name === 'FindExisting')[0]
@@ -307,4 +308,181 @@ test('a kept Editor finishing a write cannot change the open job’s address', (
   assert.equal(addresses.length, 1)
   assert.equal(addresses[0].params.job, 'edit')
   assert.equal(addresses[0].params.step, 5)
+})
+
+const textOf = node => Array.isArray(node) ? node.map(textOf).join(' ') : node?.props ? textOf(node.props.children) : typeof node === 'string' ? node : ''
+
+test('Tags can reach Site without choosing a block and preview the whole site', async () => {
+  const sent = []
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    useApi: path => ({ data: path === '/api/ipam/spaces' ? { spaces: [{ id: 'space/1', name: 'Office' }] }
+      : path?.startsWith('/api/ipam/blocks') ? { blocks: [{ address: '10.0.0.0', cidr: 24, tags: { Site: 'branch' } }] } : {} }),
+    tokenFetch: async (_url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ ok: true }) } },
+  }, { start: { type: 'tags' } })
+  const space = nodes(page.current.props.steps[1].body, n => n.props.f?.key === 'ip_space')[0]
+  space.props.onChange('Office'); page.render()
+  assert.equal(wizardStep(3, page.current.props.steps), 3)
+  const site = nodes(page.current.props.steps[2].body, n => n.props.f?.key === 'site')[0]
+  assert.equal(site.props.disabled, false)
+  site.props.onChange('branch'); page.render()
+  page.current.props.flow.onPreview(); await settle(page)
+  assert.deepEqual(sent, [{ ip_space: 'Office', site: 'branch', dry: true }])
+})
+
+test('Tags preview keeps the server default IP space for a site-only link', async () => {
+  const sent = []
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    tokenFetch: async (_url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ ok: true }) } },
+  }, { start: { type: 'tags', site: 'branch' } })
+  page.current.props.flow.onPreview(); await settle(page)
+  assert.deepEqual(sent, [{ site: 'branch', dry: true }])
+})
+
+function demoPage() {
+  const streams = []
+  const page = mount('../tabs/DemoServer.jsx', 'DemoServer', { ...base,
+    PageRail: 'rail', PageTitle: 'h1', AboutPage: 'about', CardGrid: 'grid', Card: 'card', Empty: 'empty',
+    FeedUnavailable: 'failure', FetchError: 'error', ItemLink: 'link', DemoSettingsForm: 'settings',
+    useApi: () => ({ data: { settings: demo, steps: [{ ID: 'network', Says: 'Make the network' }], runs: [] }, refetch() {} }),
+    useRefGate: () => ({}), withToken: url => url, withChangeRef: url => url,
+    EventSource: class {
+      constructor(url) { this.url = url; streams.push(this) }
+      close() { this.closed = true }
+    },
+  })
+  return {
+    page, streams,
+    settings: () => nodes(page.current, n => n.type === 'settings')[0].props,
+    async frame(data) { streams.at(-1).onmessage({ data: JSON.stringify(data) }); await settle(page) },
+  }
+}
+
+test('a failed demo build keeps step five, marks and log, and rechecks before retrying', async () => {
+  const demo = demoPage()
+  demo.settings().flow.onPreview(); demo.page.render()
+  await demo.frame({ done: true, ready: true })
+  const form = mount('../components/DemoSettingsForm.jsx', 'DemoSettingsForm', base, demo.settings())
+  const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, form.current.props)
+  demo.settings().flow.onApply(); demo.page.render()
+  await demo.frame({ event: { step: 'network', state: 'fail', note: 'Could not make the network' } })
+  await demo.frame({ error: 'The host stopped answering.' })
+  assert.equal(demo.streams.every(s => s.closed), true)
+  form.render(demo.settings())
+  wizard.render(form.current.props)
+  assert.equal(wizardStep(5, form.current.props.steps, form.current.props.maxStep, form.current.props.flow.status), 5)
+  assert.match(textOf(form.current.props.steps[4].body), /Could not make the network/)
+  assert.equal(nodes(form.current.props.steps[4].body, n => n.type?.name === 'Mark')[0].props.state, 'fail')
+  assert.equal(form.current.props.flow.error, 'The host stopped answering.')
+  assert.equal(nodes(wizard.current, n => n.type === 'button' && n.props.children.includes('Preview')).length, 1)
+  assert.equal(demo.streams.length, 2, 'showing the failure must not restart a run')
+  demo.settings().flow.onApply(); assert.equal(demo.streams.length, 2, 'a failed build needs new checks')
+  demo.settings().flow.onPreview(); demo.page.render()
+  form.render(demo.settings())
+  assert.equal(wizardStep(5, form.current.props.steps), 5, 'retry checks must keep the log in view')
+  await demo.frame({ done: true, ready: true })
+  demo.settings().flow.onApply(); demo.page.render()
+  await demo.frame({ done: true })
+  assert.equal(demo.settings().flow.status, 'applied')
+  assert.deepEqual(demo.streams.map(s => s.url), [
+    '/api/provision/demo/stream?dry=1', '/api/provision/demo/stream?dry=0',
+    '/api/provision/demo/stream?dry=1', '/api/provision/demo/stream?dry=0',
+  ])
+  assert.equal(demo.streams.every(s => s.closed), true)
+})
+
+test('demo and Wizard announce building while a build is running', async () => {
+  const demo = demoPage()
+  demo.settings().flow.onPreview(); demo.page.render()
+  await demo.frame({ done: true, ready: true })
+  demo.settings().flow.onApply(); demo.page.render()
+  const form = mount('../components/DemoSettingsForm.jsx', 'DemoSettingsForm', base, demo.settings())
+  const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, form.current.props)
+  assert.match(textOf(wizard.current), /Building the demo server…/)
+  assert.doesNotMatch(textOf(wizard.current), /Checking what will be made/)
+  await demo.frame({ done: true })
+})
+
+test('failed checks during a demo build retry stay visible with another Preview', async () => {
+  const demo = demoPage()
+  demo.settings().flow.onPreview(); demo.page.render()
+  await demo.frame({ done: true, ready: true })
+  demo.settings().flow.onApply(); demo.page.render()
+  await demo.frame({ error: 'The host stopped answering.' })
+  demo.settings().flow.onPreview(); demo.page.render()
+  await demo.frame({ done: true, ready: false, checks: [{ ok: false, says: 'The host answers', fix: 'Check the saved sign-in key.' }] })
+  const preview = demo.settings().flow.renderPreview(() => 'Build it')
+  assert.match(textOf(preview), /Not ready/)
+  assert.match(textOf(preview), /Check the saved sign-in key/)
+  assert.equal(nodes(preview, n => n.type === 'button' && n.props.children.includes('Preview')).length, 1)
+  assert.equal(demo.settings().flow.applyDisabled, true)
+})
+
+async function lookupReply(reply) {
+  const picked = []
+  const page = mount('../tabs/Editor.jsx', 'FindExisting', { ...editorBase,
+    tokenFetch: async () => { if (reply instanceof Error) throw reply; return reply }, setTimeout, clearTimeout,
+    failureText: () => 'Check the connection in Settings.',
+  }, { type: 'host', label: 'Host', picked: '', onPick: item => picked.push(item), onClear() {} })
+  nodes(nodes(page.current, n => n.type === 'details')[0], n => n.type === 'input')[0].props.onChange({ target: { value: 'host/7' } })
+  page.render()
+  await nodes(page.current, n => n.type === 'button' && n.props.children.includes('Find this item'))[0].props.onClick()
+  page.render()
+  return { page, picked }
+}
+
+for (const status of [401, 502, 200]) {
+  test(`ID lookup failure ${status} shows its reason, never not-found`, async () => {
+    const { page, picked } = await lookupReply({ ok: status === 200, status, json: async () => ({ error: 'Service refused the read' }) })
+    assert.match(textOf(page.current), /Couldn't load it: Service refused the read/)
+    assert.doesNotMatch(textOf(page.current), /could not be found|Couldn't search/)
+    assert.equal(picked.length, 0)
+  })
+}
+test('ID lookup distinguishes missing items from unreadable replies and connection failures', async () => {
+  for (const reply of [
+    { ok: false, status: 404, json: async () => ({ error: 'not found' }) },
+    { ok: true, status: 200, json: async () => ({ items: [] }) },
+  ]) {
+    assert.match(textOf((await lookupReply(reply)).page.current), /That item could not be found/)
+  }
+  for (const reply of [
+    new Error('Connection interrupted'),
+    { ok: true, status: 200, json: async () => ({}) },
+    { ok: false, status: 502, json: async () => { throw new Error('Unreadable reply') } },
+  ]) {
+    const { page } = await lookupReply(reply)
+    assert.match(textOf(page.current), /Couldn't load it:/)
+    assert.doesNotMatch(textOf(page.current), /could not be found/)
+  }
+})
+
+test('a failed Editor preview has one error, while deletion errors stay visible before Check', async () => {
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    tokenFetch: async () => ({ ok: false, status: 502, json: async () => ({ error: 'Preview failed' }) }),
+    madeKind: () => true, checkDelete: async () => ({ ok: false, data: { error: 'Delete check failed' } }),
+  }, { start: { type: 'host' } })
+  const errorsAt = step => {
+    const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step }) }, {
+      ...page.current.props, flow: { ...page.current.props.flow, onPreview() {} },
+    })
+    return nodes(wizard.current, n => n.props.role === 'alert' || (n.type === 'preview' && n.props.error))
+  }
+  pickHost(page); changeComment(page, 'new')
+  page.current.props.flow.onPreview(); await settle(page)
+  assert.equal(errorsAt(4).length, 1)
+  page.current.props.flow.reset(); page.render()
+  nodes(page.current.props.footer, n => n.type === 'button')[0].props.onClick(); await settle(page)
+  assert.equal(errorsAt(2).length, 1)
+  assert.equal(errorsAt(4).length, 1)
+})
+
+test('site-list entry and wizard use one shared 50,000-site limit', () => {
+  assert.equal(siteList.MAX_SITES, 50000)
+  for (const [file, from] of [['../tabs/SiteLists.jsx', '../lib/siteList.js'], ['./moreWizardRules.js', './siteList.js']]) {
+    assert.ok(read(file).split('\n').some(line => line.startsWith('import ') && line.includes('MAX_SITES') && line.includes(from)), file)
+    assert.doesNotMatch(read(file), /\b50000\b/)
+  }
+  const options = { source: 'paste', listMode: 'new', listName: 'sites', policyId: '1', policy: { rules: [] }, position: '0' }
+  assert.equal(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES).fill('example.com') })[0].length, 0)
+  assert.deepEqual(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES + 1).fill('example.com') })[0], ['use at most 50,000 sites'])
 })

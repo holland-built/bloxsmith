@@ -127,7 +127,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
         {flow.renderPreview}
       </PreviewApply>
       {flow.status === 'previewed' && !flow.stale && flow.recipe}
-      {(flow.status === 'busy') && <p role="status">Checking what will be made…</p>}
+      {(flow.status === 'busy') && <p role="status">{flow.busyLabel || 'Checking what will be made…'}</p>}
       {(flow.status === 'idle' || flow.stale) && <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={flow.onPreview}>Preview</button>}
     </div>}
     {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}

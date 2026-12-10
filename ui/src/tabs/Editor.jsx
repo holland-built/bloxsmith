@@ -207,7 +207,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
       get(byId)
         .then((items) => (byId && items.length === 0 ? get('') : items))
         .then((items) => { if (live) setState({ q, items, error: null }) })
-        .catch((e) => { if (live) setState({ q, items: null, error: String(e?.message || e) }) })
+        .catch((e) => { if (live) setState({ q, items: null, error: `Couldn't search: ${String(e?.message || e)}` }) })
     }, 300)
     return () => { live = false; clearTimeout(id) }
   }, [text, type, initialQ])
@@ -238,7 +238,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      {state.error && <div className="text-note" style={{ color: COLORS.crit }}>Couldn't search: {state.error}</div>}
+      {state.error && <div className="text-note" style={{ color: COLORS.crit }}>{state.error}</div>}
       {fresh && state.items.length === 0 && <div className="text-note text-muted">Nothing matches “{state.q}”.</div>}
       {fresh && state.items.length > 0 && (
         <ul aria-label={`Matching ${noun} items`} className="flex flex-col gap-1 max-h-56 overflow-y-auto">
@@ -272,12 +272,15 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
           setFindingId(true)
           try {
             const r = await tokenFetch(`/api/edit/${type}/find?q=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}`)
-            const j = await r.json()
+            const j = await r.json().catch(() => null)
             if (generation !== idLookup.current) return
-            const item = r.ok && j.items?.find((it) => it.id === id)
+            if (r.status !== 404 && (!r.ok || j?.error || j?.ok === false || !Array.isArray(j?.items))) {
+              throw new Error(j?.error || failureText(r.status, 'load that item'))
+            }
+            const item = r.ok && j?.items?.find((it) => it.id === id)
             if (item) onPick(item)
             else setState({ q: '', items: null, error: 'That item could not be found. Check its ID or search by name.' })
-          } catch { if (generation === idLookup.current) setState({ q: '', items: null, error: 'Could not find that item. Reload, or check the connection in Settings.' }) }
+          } catch (e) { if (generation === idLookup.current) setState({ q: '', items: null, error: `Couldn't load it: ${String(e?.message || e)}` }) }
           finally { if (generation === idLookup.current) setFindingId(false) }
         }}>{findingId ? 'Finding…' : 'Find this item'}</button>
       </details>
@@ -561,7 +564,7 @@ export default function Editor({ start: params = {}, ro = false }) {
     checkDelete(type, id).then((c) => {
       if (run !== delCheckRef.current) return
       if (!c.ok || c.data?.blocked || c.data?.gone) {
-        setResult({ ok: false, msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
+        setResult({ ok: false, action: 'delete', msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
         return
       }
       delConfirmRef.current = c.data.confirm
@@ -585,7 +588,7 @@ export default function Editor({ start: params = {}, ro = false }) {
       .then(({ ok, status: code, data }) => {
         const j = data || {}
         if (!ok || !data || j.error || j.ok === false) {
-          setResult({ ok: false, msg: writeFailureText(code, data, 'delete this item') })
+          setResult({ ok: false, action: 'delete', msg: writeFailureText(code, data, 'delete this item') })
           setStatus('idle')
           return
         }
@@ -619,13 +622,13 @@ export default function Editor({ start: params = {}, ro = false }) {
     flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),
-      error: result && !result.ok ? result.msg : null,
+      error: result && !result.ok && result.action !== 'delete' ? result.msg : null,
       renderPreview: (apply) => status === 'previewed' && preview
         ? (plan.lines.length ? <WritePreview lines={plan.lines} tech={plan.tech} checkedRes={preview} about={plan.about} apply={apply} />
           : <p role="status">Nothing would change.</p>) : null,
     }} applyLabel={changesLabel(tickedCount(plan.lines))}
     footer={<>
-      {result && status !== 'applied' && <p role={result.ok ? 'status' : 'alert'}>{result.msg}</p>}
+      {result && (result.ok || result.action === 'delete') && status !== 'applied' && <p role={result.ok ? 'status' : 'alert'}>{result.msg}</p>}
           {canDelete && (
             <div className="flex pt-1 border-t border-border">
               <button

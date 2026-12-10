@@ -56,6 +56,7 @@ export default function DemoServer() {
   const refGate = useRefGate()
   const st = status.data
   const [built, setBuilt] = useState(false)
+  const [buildStarted, setBuildStarted] = useState(false)
 
   const [busy, setBusy] = useState(false)
   const [plan, setPlan] = useState(null) // dry-run frame: checks, ready, code
@@ -86,6 +87,7 @@ export default function DemoServer() {
 
   async function build() {
     if (!plan?.ready || busy) return
+    setBuildStarted(true)
     setBusy(true); setSteps({}); setNotes([]); setBuildErr(null)
     const end = await stream('/api/provision/demo/stream?dry=0', (j) => onEvent(j.event))
     if (end.error) setBuildErr(end.error)
@@ -112,7 +114,7 @@ export default function DemoServer() {
   const code = plan?.code || {}
   const stepList = st?.steps || []
   const runs = st?.runs || []
-  const reset = () => { setPlan(null); setBuildErr(null); setBuilt(false) }
+  const reset = () => { setPlan(null); setBuildErr(null); setBuilt(false); setBuildStarted(false) }
   const buildProgress = <div className="flex flex-col gap-3">
     {built ? <p role="status">The demo server is built. See Runs below for its address.</p> : <p>Build it creates the demo server and its network items. Nothing is built until you press it.</p>}
     <ol className="flex flex-col gap-2 list-decimal pl-5">{stepList.map((s) => <li key={s.ID} className="text-copy">
@@ -148,9 +150,13 @@ export default function DemoServer() {
             <DemoSettingsForm st={st} wizard onSaved={status.refetch} onChange={reset} ready={!!plan?.ready}
               checkBody={check} buildBody={buildProgress} flow={{
                 status: busy ? 'busy' : built ? 'applied' : plan ? 'previewed' : 'idle',
+                buildStarted, busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
                 error: buildErr, reset, onPreview: () => { if (!plan) preview() }, onApply: build,
                 applyDisabled: !plan?.ready,
-                renderPreview: (apply) => plan?.ready ? <div>{apply('Build it')}</div> : null,
+                renderPreview: (apply) => {
+                  if (plan?.ready) return <div>{apply('Build it')}</div>
+                  return buildStarted && plan ? check('') : null
+                },
               }} />
           </>}
         </div>
