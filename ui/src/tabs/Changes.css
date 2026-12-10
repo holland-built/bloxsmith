@@ -3,7 +3,7 @@
    read as one product; only what is particular to this page is here. */
 
 /* The page's two panels take the soft card of Overview's top half. */
-.chg [data-panel-id] { border-color: var(--ov-line); box-shadow: var(--ov-shadow) }
+.chg [data-panel-id] { border-color: var(--ov-line) }
 
 .chg-pills { display: inline-flex; flex-wrap: wrap; gap: 8px }
 .chg-dim { color: var(--ov-muted) }
