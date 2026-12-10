@@ -40,7 +40,7 @@
 .vl-readout { min-height: 20px; font-size: var(--text-label); line-height: 20px; font-variant-numeric: tabular-nums }
 .vl-readout strong { font-weight: 600 }
 .vl-spark { display: flex; align-items: flex-end; gap: 2px; height: 96px }
-.vl-spark.is-live { cursor: pointer; border-radius: var(--radius-control); touch-action: pan-y; -webkit-tap-highlight-color: transparent }
+.vl-spark.is-live { cursor: pointer; border-radius: var(--radius-mark); touch-action: pan-y; -webkit-tap-highlight-color: transparent }
 .vl-spark.is-live:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px }
 .vl-bar { flex: 1 1 0; min-width: 0; height: var(--h); border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--color-series); transition: background-color 120ms ease-out }
 .vl-bar.is-peak { outline: 1px dashed var(--color-txt); outline-offset: -1px }

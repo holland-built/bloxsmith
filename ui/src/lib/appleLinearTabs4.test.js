@@ -117,3 +117,7 @@ test('Status rings and information controls stay circular', () => {
     assert.doesNotMatch(rule, /border-radius:/)
   }
 })
+
+test('The live Value sparkline uses mark corners', () => {
+  assert.match(read('tabs/value/Value.css'), /\.vl-spark\.is-live \{[^}]+border-radius: var\(--radius-mark\)/)
+})
