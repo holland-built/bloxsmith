@@ -1,6 +1,12 @@
-- main "Incidents tab":
+- main "Incidents page":
   - heading "Incidents" [level=1]
   - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: Review incidents and suggested actions.
+  - term: When to use it
+  - definition: Use it to decide what needs attention next.
+  - term: What it can change
+  - definition: Changes your Infoblox Resolve and Reopen change an action in Infoblox.
   - button "Arrange panels"
   - button "About incidents-severity": ⓘ
   - button "Options for Severity Counts": ⋯
@@ -72,14 +78,14 @@
         - cell "Baseline suspicious domain":
           - button "Baseline suspicious domain"
         - cell "Open Resolve":
-          - text: Open
+          - text: ""
           - button "Resolve"
       - row "Low Baseline resolved lookup Resolved Reopen":
         - cell "Low"
         - cell "Baseline resolved lookup":
           - button "Baseline resolved lookup"
         - cell "Resolved Reopen":
-          - text: Resolved
+          - text: ""
           - button "Reopen"
   - heading "Action volume" [level=2]
   - text: by day

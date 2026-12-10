@@ -1,10 +1,15 @@
-- main "Site lists tab":
-  - heading "Site lists" [level=1]
-  - paragraph: Put a list of websites into a security policy, to block, allow, log or redirect them.
+- main "Block or allow sites page":
+  - heading "Block or allow sites" [level=1]
+  - term: What it is for
+  - definition: Put website names into a security policy.
+  - term: When to use it
+  - definition: Use it to block, allow or record visits to a list of sites.
+  - term: What it can change
+  - definition: Changes your Infoblox The rule affects every policy that uses the list.
   - region "Make the list":
     - heading "Make the list" [level=2]
     - group "Where the sites come from":
-      - text: Where the sites come from
+      - text: ""
       - 'radio "Top sites: the most popular, and your network''s busiest" [checked]'
       - text: "Top sites: the most popular, and your network's busiest"
       - radio "A CSV file"
@@ -18,7 +23,7 @@
       - /placeholder: e.g. example.com
     - button "Save never-add list" [disabled]
     - group "The list they go into":
-      - text: The list they go into
+      - text: ""
       - radio "Make a new list" [checked]
       - text: Make a new list
       - radio "Add to a list I have"
@@ -26,7 +31,7 @@
       - textbox "New list name":
         - /placeholder: e.g. top-sites
     - group "Policy":
-      - text: Policy
+      - text: ""
       - status
       - combobox "Policy":
         - option "Select policy…" [selected]

@@ -845,8 +845,10 @@ const PER_PAGE: Record<string, Handler[]> = {
   // Automate opens on Get an IP address (2026-12-01): Get an address,
   // Provision and the Editor are jobs on it now, and their addresses open it.
   automate: [
-    { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
-    { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES, required: true },
+    // The wizard reads the IP spaces only when the Where step opens, so the first
+    // screen (What do you want to do) does not ask for them.
+    { method: 'GET', path: '/api/ipam/spaces', body: SPACES },
+    { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES },
     // Its recorded jobs, for the made list under the form.
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
     // The other jobs' lists, read only once that job is opened.

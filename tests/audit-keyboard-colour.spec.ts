@@ -242,7 +242,9 @@ test('Security: Threat Feed Activity has a colour key beside each total', async 
 test('Quick jobs: the chosen job has a checked radio and advances to Where', async ({ page }) => {
   await open(page, 'automate');
   const job = page.getByRole('radio', { name: 'Add a DNS name', exact: true });
-  await job.check();
+  // The pick re-renders the wizard under a new address, so click and wait for the
+  // checked state instead of check(), which reads the old element straight away.
+  await job.click();
   await expect(job).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Get an IP address', exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Next', exact: true }).click();

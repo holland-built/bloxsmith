@@ -1,11 +1,17 @@
-- main "Visibility tab":
-  - heading "Visibility Assessment" [level=1]
+- main "Visibility page":
+  - heading "Visibility" [level=1]
   - strong: Baseline Tenant
   - text: /· Report Jan 1, \d+ Updated \d+:\d+ PM/
   - link "Glean report file":
     - /url: /api/visibility-counts
   - link "Counts (CSV)":
     - /url: /api/visibility-counts?format=csv
+  - term: What it is for
+  - definition: Review missing records, device coverage and other findings.
+  - term: When to use it
+  - definition: Use it to prepare a visibility assessment.
+  - term: What it can change
+  - definition: Read only Downloading the report changes nothing in Infoblox.
   - button /Security risk \d+ items found · 6 checks · 1 not read/ [pressed]
   - button /Exposure \d+ items found · 2 checks/
   - button /Cost \d+ items found · 4 checks/

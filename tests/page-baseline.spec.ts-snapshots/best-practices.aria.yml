@@ -1,7 +1,12 @@
-- main "Best practices tab":
-  - heading "Best practices" [level=1]
-  - text: /Updated \d+:\d+ [AP]M/
-  - paragraph: Checks your Infoblox design against best practices and lists what to fix. This page only reads; it changes nothing.
+- main "Health check page":
+  - heading "Health check" [level=1]
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: Find problems in your Infoblox setup.
+  - term: When to use it
+  - definition: Use it before a review or when checking a new setup.
+  - term: What it can change
+  - definition: Read only It lists findings and does not fix them.
   - region "Checks at a glance":
     - list:
       - listitem: To fix 1 of 3 1 high

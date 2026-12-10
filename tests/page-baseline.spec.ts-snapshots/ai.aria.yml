@@ -1,20 +1,24 @@
-- main "Ask AI tab":
+- main "Ask AI page":
   - heading "Ask AI" [level=1]
-  - paragraph: Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.
+  - term: What it is for
+  - definition: Ask questions about your network in plain words.
+  - term: When to use it
+  - definition: Use it when you need help finding or understanding something.
+  - term: What it can change
+  - definition: Changes your Infoblox Questions only read; job forms can make changes after Preview.
   - heading "Ask AI" [level=2]
   - 'button "About: Ask AI"': "About: ⓘ"
   - paragraph: What do you want to know or do?
-  - textbox "Ask a question or describe a job":
-    - /placeholder: Ask a question or describe a job
+  - textbox "Ask a question or describe a job"
   - button "Ask" [disabled]
   - status
   - group "Do a job":
     - paragraph: Do a job
-    - button "Get an IP address for printer-02"
-    - button "Make a network for 14 devices called lab-cameras"
+    - button /Get an IP address for printer-\d+/
+    - button /Make a network for \d+ devices called lab-cameras/
   - group "Ask about your network":
     - paragraph: Ask about your network
-    - button "Which subnets are over 80% full?"
+    - button /Which subnets are over \d+% full\?/
     - button "Which sites are on known-bad lists?"
     - button "Any lookalike domains of my brand?"
     - button "Are any of my DNS zones set up wrong?"

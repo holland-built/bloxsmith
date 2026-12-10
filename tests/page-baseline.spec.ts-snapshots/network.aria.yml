@@ -1,7 +1,12 @@
-- main "Network tab":
+- main "Network page":
   - heading "Network" [level=1]
-  - text: /Updated \d+:\d+ [AP]M/
-  - paragraph: How full your subnets and IP spaces are, and every DHCP lease.
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: See your networks, available addresses and DHCP leases.
+  - term: When to use it
+  - definition: Use it when a network is filling up or a device needs an address.
+  - term: What it can change
+  - definition: Read only Edit links open a separate job.
   - list "Headline numbers":
     - listitem:
       - button "Subnets 3"
@@ -40,6 +45,14 @@
       - button /\d+\.\d+\.0\.0\/8 3 spaces/
     - listitem:
       - button /\d+\.\d+\.0\.0\/\d+ 2 spaces/
+  - 'heading "Cloud: planned vs built" [level=2]'
+  - 'button "About: Cloud: planned vs built"': "About: ⓘ"
+  - 'button "Options: Cloud: planned vs built"'
+  - text: Planned IP space
+  - combobox "Planned IP space":
+    - option "Choose…" [selected]
+    - option "Plan"
+  - text: Pick the IP space that holds your plan.
   - heading "Which Subnets Run Out First?" [level=2]
   - text: tiny networks (8 addresses or fewer) left out
   - checkbox "Show unused networks"

@@ -1,6 +1,12 @@
-- main "DNS tab":
+- main "DNS page":
   - heading "DNS" [level=1]
-  - text: /Updated \d+:\d+ [AP]M/
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: See how DNS is answering and check your zones.
+  - term: When to use it
+  - definition: Use it when a name does not work or lookups are slow.
+  - term: What it can change
+  - definition: Read only Comparing DNS views changes nothing.
   - list "Headline numbers":
     - listitem:
       - button /DNS queries \d+ a second/
@@ -104,7 +110,7 @@
   - heading "Query Volume — 7d" [level=2]
   - 'button "About: Query Volume — 7d"': "About: ⓘ"
   - 'button "Options: Query Volume — 7d"'
-  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1/
+  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Jan 1/
   - heading "DNS Zones" [level=2]
   - text: 2 zones
   - textbox "Filter zones":

@@ -1,11 +1,23 @@
-- main "Security tab":
+- main "Security page":
   - heading "Security" [level=1]
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: Review threats and devices exposed to risk.
+  - term: When to use it
+  - definition: Use it when a security event needs a closer look.
+  - term: What it can change
+  - definition: Changes your Infoblox Write buttons can change security settings after you review them.
   - region "Headline numbers":
-    - button /Critical or high \d+ events/
+    - button "Critical or high 3 events"
+    - text: 1 critical, 2 high
     - button /Blocked \d+ events/
-    - button /Suspicious lookalikes of \d+ \d+/
+    - text: Threat events your security policy blocked
+    - button "Suspicious lookalikes of 1 1"
+    - text: Marked suspicious, out of all the lookalikes detected
     - button "Exposures None reported"
-    - button /Credentials \d+ suppliers \d+ exposed/
+    - text: Infoblox answered with no exposures
+    - button "Credentials 2 suppliers 9 exposed"
+    - text: Credentials exposed across the suppliers Axur monitors
   - button "Arrange panels"
   - heading "Triage inbox" [level=2]
   - group "Show by severity":
@@ -35,7 +47,9 @@
         - cell "Mark bad.baseline.example as seen":
           - checkbox "Mark bad.baseline.example as seen"
         - cell "High"
-        - cell "bad.baseline.example"
+        - cell "bad.baseline.example":
+          - link "bad.baseline.example":
+            - /url: "#dossier?kind=address&q=bad.baseline.example"
         - cell "Blocked"
         - cell /Jan 1, \d+, \d+:\d+ AM/
         - cell "Blocked"
@@ -43,23 +57,25 @@
         - cell "Mark watch.baseline.example as seen":
           - checkbox "Mark watch.baseline.example as seen"
         - cell "Medium"
-        - cell "watch.baseline.example"
+        - cell "watch.baseline.example":
+          - link "watch.baseline.example":
+            - /url: "#dossier?kind=address&q=watch.baseline.example"
         - cell "Logged"
         - cell /Jan 1, \d+, 8:\d+ AM/
         - cell "Block":
           - button "Block"
-  - text: Showing the newest 2 of 20 events.
+  - text: /Showing the newest 2 of \d+ events\./
   - heading "Response summary" [level=2]
   - 'button "About: Response summary"': "About: ⓘ"
   - 'button "Options: Response summary"'
-  - text: /Critical, not yet reviewed, of the 2 listed 0 Blocked, last hour \d+ Logged, last hour 8 Total events 20/
+  - text: /Critical, not yet reviewed, of the 2 listed 0 Blocked, last hour \d+ Logged, last hour 8 Total events \d+/
   - heading "Threat events by hour" [level=2]
-  - text: 20 events
+  - text: /\d+ events/
   - 'button "About: Threat events by hour"': "About: ⓘ"
   - 'button "Options: Threat events by hour"'
-  - text: critical 1 high 2 medium 3 low 4 Info or no severity 10
-  - application "Threat events by hour chart": /\d+:\d+( \d+:\d+)+/
-  - text: Showing the newest 2 of 20 events.
+  - text: /critical 1 high 2 medium 3 low 4 Info or no severity \d+/
+  - application "Threat events by hour chart": /2:\d+ 5:\d+ 8:\d+ \d+:\d+ \d+:\d+ \d+:\d+ \d+:\d+ \d+:\d+/
+  - text: /Showing the newest 2 of \d+ events\./
   - heading "Threat feed activity" [level=2]
   - 'button "About: Threat feed activity"': "About: ⓘ"
   - 'button "Options: Threat feed activity"'

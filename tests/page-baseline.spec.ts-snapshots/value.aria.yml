@@ -1,8 +1,13 @@
-- main "Value tab":
-  - heading "Value" [level=1]
-  - paragraph: /Results from Infoblox and Bloxsmith over the last \d+ days\. This page is read-only\./
+- main "Results page":
+  - heading "Results" [level=1]
+  - term: What it is for
+  - definition: /See security results and completed work over the last \d+ days\./
+  - term: When to use it
+  - definition: Use it for a monthly review or a printed report.
+  - term: What it can change
+  - definition: Read only Printing saves or prints a copy of the report.
   - paragraph: /Dec 2 to Dec \d+, \d+/
-  - text: /Updated \d+:\d+ [AP]M/
+  - text: /Updated \d+:\d+ PM/
   - button "Print report"
   - button "Arrange panels"
   - heading /Security results — \d+ days/ [level=2]
