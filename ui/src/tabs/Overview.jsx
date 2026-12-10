@@ -646,8 +646,9 @@ function LicenseInventory({ licenses, panelId }) {
   return (
     <Card
       panelId={panelId}
+      // Four columns leave room for Licence use beside the inventory.
+      // Keep the short Qty header readable with the six inventory columns.
       span={4}
-      fit={false}
       title="License inventory"
       right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses{licenses.error ? ' · last check failed, showing the list from before' : ''}</span>}
     >

@@ -10,7 +10,7 @@ export default function IPHistory({ cqid, ip, onSelect }) {
   const data = history.data
   const title = cqid ? 'Past addresses' : `Who has had ${ip}`
   const rows = ipHistoryRows(Array.isArray(data?.rows) ? data.rows : [])
-  const failed = !!history.error || data?.availability === 'error' || (!history.loading && !data)
+  const failed = !!history.error || (!history.loading && (!['ok', 'empty'].includes(data?.availability) || !Array.isArray(data?.rows)))
   const labels = cqid ? ['Address', 'From', 'Until', 'How long'] : ['Device', 'Type', 'From', 'Until', 'How long']
 
   return (

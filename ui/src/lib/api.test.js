@@ -1779,3 +1779,36 @@ test('Refresh now tells self-reading pages to reload once the cache is cleared; 
   await refreshFeeds({ bust: false })
   assert.deepEqual(order, [])
 })
+
+for (const outcome of ['unchanged', 'failed']) {
+  test(`opt-in refetch waits for the ${outcome} reading while keeping old data`, async (t) => {
+    let answer
+    const pending = new Promise(resolve => { answer = resolve })
+    harness(t, [jsonOk({ rows: 7 }), () => pending])
+    const hook = mountHook(() => useApi('/api/licence-retry', { poll: 900000, waitForRefetch: true }))
+    t.after(() => hook.unmount())
+    await settle()
+    const request = hook.current.refetch()
+    assert.equal(typeof request?.then, 'function')
+    let finished = false
+    request.then(() => { finished = true })
+    await settle()
+    assert.equal(finished, false)
+    assert.deepEqual(hook.current.data, { rows: 7 })
+    answer(new Response(JSON.stringify(outcome === 'unchanged' ? { rows: 7 } : { error: 'failed' }), { status: outcome === 'unchanged' ? 200 : 500 }))
+    await request
+    await settle()
+    assert.equal(finished, true)
+    assert.deepEqual(hook.current.data, { rows: 7 })
+    assert.equal(!!hook.current.error, outcome === 'failed')
+  })
+}
+
+test('ordinary refetch keeps its existing immediate return', async (t) => {
+  harness(t, [jsonOk({ rows: 7 })])
+  const hook = mountHook(() => useApi('/api/ordinary-refetch'))
+  t.after(() => hook.unmount())
+  await settle()
+  assert.equal(hook.current.refetch(), undefined)
+  await settle()
+})

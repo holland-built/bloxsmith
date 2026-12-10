@@ -79,7 +79,7 @@ export default function Assets() {
   // matched nothing", which are different things to put on screen.
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
-  const historyIP = historyAddress(input)
+  const historyIP = historyAddress(q)
   // The type filter lives in the address (#assets?type=Unclassified), so the
   // Unclassified tile at the top is a plain link to "show them", and a
   // filtered view can be shared or bookmarked.

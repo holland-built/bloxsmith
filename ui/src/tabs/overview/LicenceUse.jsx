@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useApi } from '../../lib/api.js'
 import { Card, FeedUnavailable, FOCUS_RING, Skeleton } from '../../components/ui.jsx'
 import { licenceModel } from './licenceModel.js'
@@ -26,7 +27,7 @@ function Reading({ pool, retry, loading }) {
 }
 
 export default function LicenceUse({ panelId }) {
-  const api = useApi('/api/csp/licence-use', { poll: 15 * 60 * 1000 })
+  const api = useApi('/api/csp/licence-use', { poll: 15 * 60 * 1000, waitForRefetch: true })
   const model = licenceModel(api.data)
   const pool = id => model.pools.find(item => item.id === id)
   const objects = pool('management-objects')
@@ -34,26 +35,31 @@ export default function LicenceUse({ panelId }) {
   const readable = model.pools.some(item => item.availability !== 'error')
   const empty = model.availability === 'empty'
   const dated = typeof model.asOf === 'string' && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(model.asOf) && Number.isFinite(Date.parse(model.asOf))
-  const retry = () => api.refetch()
-  const reading = id => <Reading pool={pool(id)} retry={retry} loading={api.loading} />
+  const [retrying, setRetrying] = useState([])
+  const retry = async id => {
+    setRetrying(ids => [...ids, id])
+    try { await api.refetch() }
+    finally { setRetrying(ids => ids.filter(item => item !== id)) }
+  }
+  const reading = id => <Reading pool={pool(id)} retry={() => retry(id)} loading={retrying.includes(id)} />
 
   return (
     <Card panelId={panelId} span={2} fit={false} title="Licence use" className="record-panel">
       <p className="text-muted mb-2">tokens used, by pool</p>
       {api.loading && !api.data ? <Skeleton h={220} /> : !readable ? (
-        <FeedUnavailable label="Couldn't read licence use" reason={api.error?.message || api.data?.reason} onRetry={retry} />
+        <FeedUnavailable label="Couldn't read licence use" reason={api.error?.message || api.data?.reason} onRetry={() => retry(null)} />
       ) : empty ? (
         <p role="status" className="py-3">Nothing on record yet. Infoblox has no token use on record in the last 7 days.</p>
       ) : (
         <>
-          {api.error && <FeedUnavailable label="Couldn't refresh licence use" reason="Showing the previous readings." onRetry={retry} />}
+          {api.error && <FeedUnavailable label="Couldn't refresh licence use" reason="Showing the previous readings." onRetry={() => retry(null)} />}
           <div>
             <section className="licence-pool" aria-label="Management">
               <div className="licence-reading"><h3 className="font-semibold">Management</h3>{reading('management')}</div>
               <p className="text-muted">purchased amount not available</p>
               <details>
                 <summary className={FOCUS_RING}>What uses these tokens</summary>
-                {!objects || objects.availability !== 'ok' ? <Reading pool={objects} retry={retry} loading={api.loading} /> : (
+                {!objects || objects.availability !== 'ok' ? reading('management-objects') : rows.length === 0 ? <p>No objects reported.</p> : (
                   <dl>{rows.map((row, index) => <div key={index}>
                     <dt>{[row.object_type, row.object_sub_type, row.category].filter(value => typeof value === 'string' && value).join(' · ') || 'Unlabelled objects'}</dt>
                     <dd className="tabular-nums shrink-0">{typeof row.tokens === 'number' && Number.isFinite(row.tokens) ? `${row.tokens.toLocaleString('en-GB')} tokens` : 'Not recorded'}</dd>
