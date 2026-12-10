@@ -41,14 +41,14 @@ function hostStatusCard(page: import('@playwright/test').Page) {
   return page.locator('h2', { hasText: 'Host Status' }).first().locator(CARD);
 }
 /**
- * One legend row: swatch <i>, name <span class="text-muted flex-1">, percentage <b>.
- * Found by the legend's own name span rather than by the word alone: since
+ * One legend row: swatch <i>, name <span>, percentage <b>.
+ * Scoped to the shared chart legend rather than the label's colour classes: since
  * 2026-10-03 the Overview panel also lists the hosts that are not active, each
  * with its state as a word, so "Unknown" by itself names the legend entry AND
- * those list rows. Infra's legend has the same span, so this serves both tabs.
+ * those list rows.
  */
 function legendRow(page: import('@playwright/test').Page, name: string) {
-  return hostStatusCard(page).locator('span.text-muted.flex-1').filter({ hasText: new RegExp(`^${name}$`) }).locator('..');
+  return hostStatusCard(page).locator('.chart-legend').getByText(name, { exact: true }).locator('..');
 }
 
 // 10 hosts, deliberately chosen so every bucket lands on a distinct, whole
@@ -103,7 +103,7 @@ test.describe('Infra → Host Status donut (hosts reported as "unknown")', () =>
 
     // Severity order matches Infra's bucket order — Unknown above Other, since
     // "we were not told" is a thing to go and check and "pending" is not.
-    await expect(card.locator('span.text-muted.flex-1')).toHaveText(['Active', 'Review', 'Not online', 'Unknown', 'Other']);
+    await expect(card.locator('.chart-legend > div > span')).toHaveText(['Active', 'Review', 'Not online', 'Unknown', 'Other']);
   });
 
   test('an estate with no unknown hosts shows no Unknown slice at all', async ({ page }) => {
@@ -117,7 +117,7 @@ test.describe('Infra → Host Status donut (hosts reported as "unknown")', () =>
     await expect(card.getByText('Active', { exact: true })).toBeVisible();
     await expect(card.getByText('Unknown', { exact: true })).toHaveCount(0);
     await expect(card.getByText('0%', { exact: true })).toHaveCount(0);
-    await expect(card.locator('span.text-muted.flex-1')).toHaveText(['Active', 'Other']);
+    await expect(card.locator('.chart-legend > div > span')).toHaveText(['Active', 'Other']);
 
     // The surviving buckets still add up over the loaded rows.
     await expect(legendRow(page, 'Active').locator('b')).toHaveText('80%');

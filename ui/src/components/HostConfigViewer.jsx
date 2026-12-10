@@ -140,7 +140,7 @@ export default function HostConfigViewer({ host, onClose }) {
   const facts = [data?.version && `version ${data.version}`, when && `saved ${when}`].filter(Boolean).join(' · ')
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--color-scrim)]" onClick={onClose} onKeyDown={onKeyDown}>
       <div
         ref={panelRef}
         role="dialog"

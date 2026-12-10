@@ -446,7 +446,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   }
 
   return (
-    <div className="fixed inset-0 z-[200] flex justify-end bg-black/60" onClick={closeIfIdle} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[200] flex justify-end bg-[var(--color-scrim)]" onClick={closeIfIdle} onKeyDown={onKeyDown}>
       <div
         ref={panelRef}
         role="dialog"

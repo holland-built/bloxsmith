@@ -166,7 +166,7 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
   const title = heading?.type === 'heading' ? heading.text : null
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/40 flex justify-end" onClick={onClose} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[200] bg-[var(--color-scrim)] flex justify-end" onClick={onClose} onKeyDown={onKeyDown}>
       <aside
         ref={panelRef}
         role="dialog"

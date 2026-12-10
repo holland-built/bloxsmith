@@ -50,7 +50,7 @@ export default function Tip({ tip, children, className = '', as: Tag = 'span', p
     >
       {children}
       {/* A click on the open tip, to select its words, must not close it. */}
-      <span role="tooltip" id={id} className={`${prefix}-tip`} onClick={(e) => e.stopPropagation()}>{tip}</span>
+      <span role="tooltip" id={id} className={`${prefix}-tip`} style={{ borderRadius: 'var(--radius-surface)', boxShadow: 'var(--shadow-overlay)' }} onClick={(e) => e.stopPropagation()}>{tip}</span>
     </Tag>
   )
 }

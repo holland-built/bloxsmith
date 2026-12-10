@@ -18,21 +18,22 @@ test('the full band is coloured, healthy is not', async ({ page }) => {
   const strip = page.getByRole('list', { name: 'Headline numbers' });
   const full = strip.getByRole('button', { name: /^≥90% 1$/ });
   await expect(full).toBeVisible({ timeout: 20_000 });
-  // The shared headline strip (GUI audit B9): a problem tile takes a faint 6%
-  // wash of its colour and its number carries the colour itself.
-  const wash = await page.evaluate(() => {
+  // The Apple-Linear headline strip has neutral tiles; the problem number
+  // and warning icon carry the status colour.
+  const cardColor = await page.evaluate(() => {
     const el = document.createElement('span');
-    el.style.backgroundColor = 'color-mix(in srgb, var(--color-crit) 6%, transparent)';
+    el.style.backgroundColor = 'var(--color-card)';
     document.body.appendChild(el);
     const c = getComputedStyle(el).backgroundColor;
     el.remove();
     return c;
   });
-  expect(await full.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(wash);
+  expect(await full.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(cardColor);
   const num = full.locator('.kpi-num');
   const numColor = await num.evaluate((el) => getComputedStyle(el).color);
   const subnetsColor = await strip.getByRole('button', { name: /^Subnets/ }).locator('.kpi-num').evaluate((el) => getComputedStyle(el).color);
   expect(numColor).not.toBe(subnetsColor);
+  await expect(num.locator('svg')).toBeVisible();
   // The explanation is the tile's description, not part of its name.
   await expect(full).toHaveAccessibleDescription(/90% full or more/);
 

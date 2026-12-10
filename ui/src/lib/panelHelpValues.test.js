@@ -516,7 +516,7 @@ const CLAIMS = [
     says: /Green is under 70% full, amber 70–89%, red 90% or more/,
     file: NETWORK,
     proofs: [
-      { re: /label: `<\$\{UTIL_WARN\}%`, test: \(u\) => utilBand\(u\) === 'ok', color: paleOk\(COLORS\.ok\)/, expect: "the green bar is utilBand()'s 'ok' band, labelled from UTIL_WARN" },
+      { re: /label: `<\$\{UTIL_WARN\}%`, test: \(u\) => utilBand\(u\) === 'ok', color: 'var\(--color-status-success-quiet\)'/, expect: "the quiet green bar is utilBand()'s 'ok' band, labelled from UTIL_WARN" },
       { re: /label: `\$\{UTIL_WARN\}–\$\{UTIL_CRIT - 1\}%`, test: \(u\) => utilBand\(u\) === 'warn', color: COLORS\.warn/, expect: "the amber bar is the 'warn' band, labelled 70–89%" },
       { re: /label: `≥\$\{UTIL_CRIT\}%`, test: \(u\) => utilBand\(u\) === 'crit', color: COLORS\.crit/, expect: "the red bar is the 'crit' band, labelled from UTIL_CRIT" },
     ],
@@ -769,16 +769,17 @@ const CLAIMS = [
     says: /the green part was blocked, the grey cap on top was let through/,
     file: SECURITY,
     proofs: [
-      // RE-POINTED 2026-08-10, and the copy is unchanged because the colours
-      // are unchanged. The chart body moved to ui/src/charts/StackedDayBars.jsx
+      // The step-2 brief freezes wording: the green/grey sentence above is a
+      // reported copy mismatch. These assertions pin the new series wiring.
+      // The chart body moved to ui/src/charts/StackedDayBars.jsx
       // so recharts could be loaded lazily; the two series now take their fill
       // from props, and it is Security.jsx that still decides WHICH colour each
       // one gets. That decision is what this sentence is about, so this is
       // where the proof belongs. Which series sits on TOP — the other half of
       // "the blue cap on top" — is proven in the entry immediately below, in
       // the module that now owns the stacking.
-      { re: /blockedColor=\{COLORS\.series\}/, expect: 'the blocked series is COLORS.series (green)' },
-      { re: /allowedColor=\{COLORS\.other\}/, expect: 'the allowed series is COLORS.other (grey)' },
+      { re: /blockedColor=\{COLORS\.series\}/, expect: 'the blocked series is COLORS.series (slot 1)' },
+      { re: /allowedColor=\{COLORS\.series2\}/, expect: 'the allowed series is COLORS.series2 (slot 2)' },
     ],
   },
   {
@@ -786,8 +787,8 @@ const CLAIMS = [
     says: /the green part was blocked, the grey cap on top was let through/,
     file: CHART_STACKED,
     proofs: [
-      { re: /dataKey="blocked" stackId="day" fill=\{blockedColor\}/, expect: 'blocked is the lower half of the stack' },
-      { re: /dataKey="allowed" stackId="day" radius=\{\[3, 3, 0, 0\]\} fill=\{allowedColor\}/, expect: 'allowed sits on top and carries the rounded cap' },
+      { re: /dataKey="blocked" stackId="day" stroke="var\(--color-card\)" strokeWidth=\{1\} fill=\{blockedColor\}/, expect: 'blocked is the lower half of the stack' },
+      { re: /dataKey="allowed" stackId="day" stroke="var\(--color-card\)" strokeWidth=\{1\} radius=\{\[markRadius, markRadius, 0, 0\]\} fill=\{allowedColor\}/, expect: 'allowed sits on top and carries the rounded cap' },
     ],
   },
   {

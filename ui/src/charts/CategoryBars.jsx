@@ -1,3 +1,5 @@
+import { NoChartData } from './ChartExtras.jsx'
+import { useThemeColors } from '../lib/theme.jsx'
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
@@ -14,16 +16,9 @@ import { BAR_HOVER } from './hoverCursor.js'
 // on `label`, Incidents keys on `date`/`count`, formats its ticks and uses one
 // flat colour instead of a colour per bar. That is the whole option surface.
 //
-// COLOURS ARRIVE AS DATA OR AS ONE `fill`, they are never looked up here. A row
-// may carry its own resolved `color` (Audit, Network); a caller with one colour
-// for every bar passes `fill` instead (Incidents). Either way this module never
-// touches the theme context, which matters for a lazily-loaded chunk: it can
-// render the moment it arrives rather than waiting on a provider.
-//
-// The axis styling reads CSS custom properties for the same reason. That is not
-// a substitution — `useThemeColors()` resolves `grid` and `tick` by reading
-// exactly these two variables (lib/theme.jsx:77-78), so this is the same value
-// by a shorter route, and it follows a theme switch without a re-render.
+// Colours arrive as data or as one fill; Other always uses the neutral mark.
+// The theme hook supplies the mark radius; named CSS roles keep the axes and
+// grid in sync with a theme switch.
 // `minTickGap` is stated by the caller rather than inferred from whether a
 // `tickFormat` was passed. The inference was written first and was wrong the
 // moment a fourth caller appeared: Security's hourly chart wants a 30px gap
@@ -59,6 +54,7 @@ export default function CategoryBars({
 }) {
   // Printed numbers need about 56px a bar. A narrower chart lays its bars
   // sideways so each number has a row to itself.
+  const { markRadius } = useThemeColors()
   const [chartWidth, setChartWidth] = useState(0)
   const onResize = values ? (w) => setChartWidth(w) : undefined
   const tooNarrow = values && chartWidth > 0 && chartWidth < (data?.length ?? 0) * MIN_BAR_WIDTH
@@ -69,7 +65,7 @@ export default function CategoryBars({
       : Math.abs(v) > 0 && Math.abs(v) < 1 ? v.toLocaleString(undefined, { maximumSignificantDigits: 2 })
         : v.toLocaleString(undefined, { maximumFractionDigits: 1 })
   const valueLabel = values ? (
-    <LabelList dataKey={yKey} position={sideways ? 'right' : 'top'} formatter={fmt} fill="var(--color-tick)" className="text-note tabular-nums" />
+    <LabelList dataKey={yKey} position={sideways ? 'right' : 'top'} formatter={fmt} fill="var(--color-chart-tick)" className="text-note tabular-nums" />
   ) : null
   // Build a chart's asset bars open the Infoblox Portal on those assets. A bar
   // with no link (a blank value, a split the portal has no field for) is not
@@ -80,6 +76,7 @@ export default function CategoryBars({
     if (u) window.open(u, '_blank', 'noopener,noreferrer')
   }
   const cellStyle = (d) => (hrefOf(d) ? { cursor: 'pointer' } : undefined)
+  if (!data?.some(d => Number.isFinite(d[yKey]))) return <NoChartData height={height} />
   const summary = describePoints(
     (data ?? []).map((d) => ({ label: tickFormat ? tickFormat(d[xKey]) : d[xKey], value: d[yKey] })),
     unit,
@@ -94,7 +91,7 @@ export default function CategoryBars({
     return (
       <ResponsiveContainer width="100%" height={horizontal ? height : Math.max(height, data.length * 26 + 8)} onResize={onResize}>
         <BarChart layout="vertical" data={data} margin={{ top: 4, right: values ? 56 : 12, left: 0, bottom: 0 }} {...chartA11y(label, summary)}>
-          <CartesianGrid stroke="var(--color-grid)" strokeDasharray="3 3" horizontal={false} />
+          <CartesianGrid stroke="var(--color-chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis type="number" hide />
           <YAxis
             type="category"
@@ -102,13 +99,13 @@ export default function CategoryBars({
             width={labelWidth}
             interval={0}
             tickFormatter={tickFormat}
-            tick={{ fill: 'var(--color-tick)', className: 'text-note' }}
-            axisLine={{ stroke: 'var(--color-grid)' }}
+            tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }}
+            axisLine={{ stroke: 'var(--color-chart-axis)' }}
             tickLine={false}
           />
           <Tooltip content={<ChartTip name={unit} />} cursor={BAR_HOVER} />
-          <Bar dataKey={yKey} fill={fill} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={values ? 3 : 0} onClick={barHref ? open : undefined}>
-            {data.map((d) => <Cell key={d[xKey]} fill={fill ?? d.color} style={cellStyle(d)} />)}
+          <Bar dataKey={yKey} fill={fill} radius={[0, markRadius, markRadius, 0]} isAnimationActive={false} minPointSize={values ? 3 : 0} onClick={barHref ? open : undefined}>
+            {data.map((d) => <Cell key={d[xKey]} fill={d[xKey] === 'Other' ? 'var(--color-chart-other)' : fill ?? d.color} style={cellStyle(d)} />)}
             {valueLabel}
           </Bar>
         </BarChart>
@@ -118,25 +115,25 @@ export default function CategoryBars({
   return (
     <ResponsiveContainer width="100%" height={height} onResize={onResize}>
       <BarChart data={data} margin={{ top: values ? 18 : 4, right: 4, left: 0, bottom: 0 }} {...chartA11y(label, summary)}>
-        <CartesianGrid stroke="var(--color-grid)" strokeDasharray="3 3" vertical={false} />
+        <CartesianGrid stroke="var(--color-chart-grid)" strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey={xKey}
           tickFormatter={tickFormat}
-          tick={{ fill: 'var(--color-tick)', className: 'text-note' }}
-          axisLine={{ stroke: 'var(--color-grid)' }}
+          tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }}
+          axisLine={{ stroke: 'var(--color-chart-axis)' }}
           tickLine={false}
           minTickGap={minTickGap}
         />
         {showY ? (
-          <YAxis tick={{ fill: 'var(--color-tick)', className: 'text-note' }} axisLine={{ stroke: 'var(--color-grid)' }} tickLine={false} allowDecimals={false} />
+          <YAxis tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }} axisLine={{ stroke: 'var(--color-chart-axis)' }} tickLine={false} allowDecimals={false} />
         ) : (
           <YAxis hide />
         )}
         {/* The bar's own category is the hover's first line, so the number
             underneath only needs its unit. */}
         <Tooltip content={<ChartTip name={unit} />} cursor={BAR_HOVER} />
-        <Bar dataKey={yKey} fill={fill} radius={[3, 3, 0, 0]} isAnimationActive={false} minPointSize={values ? 3 : 0} onClick={barHref ? open : undefined}>
-          {data.map((d) => <Cell key={d[xKey]} fill={fill ?? d.color} style={cellStyle(d)} />)}
+        <Bar dataKey={yKey} fill={fill} radius={[markRadius, markRadius, 0, 0]} isAnimationActive={false} minPointSize={values ? 3 : 0} onClick={barHref ? open : undefined}>
+          {data.map((d) => <Cell key={d[xKey]} fill={d[xKey] === 'Other' ? 'var(--color-chart-other)' : fill ?? d.color} style={cellStyle(d)} />)}
           {valueLabel}
         </Bar>
       </BarChart>

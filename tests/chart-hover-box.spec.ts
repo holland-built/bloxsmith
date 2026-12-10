@@ -36,6 +36,6 @@ for (const c of CHARTS) {
     const cursor = card.locator('.recharts-tooltip-cursor').first();
     await expect(cursor).toBeAttached({ timeout: 2_000 });
     const attr = c.kind === 'bar' ? 'fill' : 'stroke';
-    await expect(cursor).toHaveAttribute(attr, 'var(--color-grid)');
+    await expect(cursor).toHaveAttribute(attr, 'var(--color-chart-grid)');
   });
 }

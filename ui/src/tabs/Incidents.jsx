@@ -708,7 +708,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
   const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--color-scrim)]" onClick={onClose} onKeyDown={onKeyDown}>
       <div
         ref={panelRef}
         role="dialog"
@@ -717,7 +717,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
         tabIndex={-1}
         // bg-panel WAS NOT A TOKEN. `@theme` in index.css declares no
         // --color-panel, so Tailwind emitted no rule at all and this drawer
-        // painted its content straight onto the bg-black/40 scrim behind it.
+        // painted its content straight onto the bg-[var(--color-scrim)] scrim behind it.
         // bg-card is the surface every other drawer and dialog uses
         // (DocsPanel, HeaderHelp, TenantManager).
         className="h-full w-full max-w-[420px] bg-card border-l border-card-border p-4 overflow-y-auto outline-none"

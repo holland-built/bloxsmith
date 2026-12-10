@@ -7,7 +7,7 @@
 .ht-button[aria-pressed="true"] { background: var(--color-pick-bg); border-color: var(--color-field-border); font-weight: 600; }
 .ht-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .ht-tip-button { border: 1px solid var(--color-field-border); border-radius: 50%; width: 24px; height: 24px; min-height: 24px; padding: 0; color: var(--color-muted); font-weight: 400; cursor: pointer; }
-.ht-tip-button .ov-tip { font-size: var(--text-copy); text-align: left; background: var(--color-card); box-shadow: var(--shadow-surface); border: 1px solid var(--color-card-border); }
+.ht-tip-button .ov-tip { font-size: var(--text-copy); text-align: left; background: var(--color-card); box-shadow: var(--shadow-overlay); border: 1px solid var(--color-card-border); }
 .ht-note, .ht-empty, .ht-truncated { display: flex; align-items: flex-start; gap: 8px; }
 .ht-note { border: 1px solid var(--color-warn); border-radius: var(--radius-control); padding: 8px 12px; margin: 8px 0; }
 .ht-note svg, .ht-empty svg, .ht-truncated svg { flex: none; margin-top: 2px; }
@@ -21,9 +21,9 @@
 .ht-link { color: var(--color-link); text-decoration: underline; background: transparent; border: 0; padding: 6px 4px; min-height: 32px; cursor: pointer; border-radius: var(--radius-control); }
 .ht-rank { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .ht-name { font-weight: 600; }
-.ht-scrim { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .4); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.ht-scrim { position: fixed; inset: 0; z-index: 50; background: var(--color-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .ht-scrim[hidden] { display: none; }
-.ht-dialog { width: min(520px, 100%); padding: 16px; background: var(--color-card); color: var(--color-txt); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-surface); outline: none; overflow-wrap: anywhere; }
+.ht-dialog { width: min(520px, 100%); padding: 16px; background: var(--color-card); color: var(--color-txt); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay); outline: none; overflow-wrap: anywhere; }
 .ht-dialog-head { flex-wrap: nowrap; align-items: flex-start; }
 .ht-dialog-head > div { min-width: 0; }
 .ht-dialog-head > button { flex: none; }

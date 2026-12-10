@@ -8,7 +8,7 @@
   --frame-tint: var(--color-accent-muted);
   --frame-ring: transparent;
   --frame-hover: var(--color-accent-muted);
-  --frame-pop: 0 12px 32px -8px rgb(0 0 0 / .35), 0 0 0 1px color-mix(in srgb, var(--color-txt) 10%, transparent);
+  --frame-pop: var(--shadow-overlay);
 }
 
 .frame-root { min-height: 100dvh; display: flex; }
@@ -237,10 +237,10 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 
 /* menu groups */
 .menu-group-note, .menu-subheading { --text-label: 13px; }
-.menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
+.menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
 .menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
-.menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: 10px; color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
+.menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: var(--radius-control); color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
 .menu-page[aria-current='page'] { background: var(--color-accent-muted); font-weight: 600; }
 .menu-group-caret { display: inline-flex; rotate: -90deg; }
 .menu-group-heading[aria-expanded='true'] .menu-group-caret { rotate: 0deg; }

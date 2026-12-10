@@ -24,12 +24,12 @@ const computed = (page: Page, prop: 'color' | 'backgroundColor', value: string) 
     return c;
   }, [prop, value]);
 
-// Contrast of a fill (any CSS colour, translucent or not) laid over the card
-// colour, measured from the pixel a canvas paints.
-const contrastOnCard = (page: Page, fill: string) =>
-  page.evaluate((f) => {
+// Contrast of a fill (any CSS colour, translucent or not) laid over its
+// surface, measured from the pixel a canvas paints.
+const contrastOnSurface = (page: Page, fill: string, surface = 'var(--color-card)') =>
+  page.evaluate(([f, surface]) => {
     const probe = document.createElement('span');
-    probe.style.color = 'var(--color-card)';
+    probe.style.color = surface;
     document.body.appendChild(probe);
     const card = getComputedStyle(probe).color;
     probe.style.color = f;
@@ -46,7 +46,7 @@ const contrastOnCard = (page: Page, fill: string) =>
     const a = lum(px(card));
     const b = lum(px(fillC));
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  }, fill);
+  }, [fill, surface]);
 
 for (const theme of ['dark', 'light']) {
   test.describe(`${theme} theme`, () => {
@@ -92,17 +92,38 @@ for (const theme of ['dark', 'light']) {
       expect(bg).toBe(await computed(page, 'backgroundColor', 'color-mix(in srgb, var(--color-warn) 6%, transparent)'));
     });
 
-    test('B13: the healthy green in Network\'s chart and Infra\'s donut reaches 3:1 on the panel', async ({ page }) => {
+    test('B13: healthy marks stay quiet and reach 3:1 on their surfaces', async ({ page }) => {
       await page.goto('/#network');
       const bar = panel(page, 'network-utilization-distribution').locator('.recharts-bar-rectangle path').first();
       await expect(bar).toBeVisible({ timeout: 20_000 });
       const barFill = await bar.evaluate((el) => getComputedStyle(el).fill);
-      expect(await contrastOnCard(page, barFill), `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
+      const fullGreen = await computed(page, 'color', 'var(--color-ok)');
+      expect(barFill, 'healthy chart bars must be paler than full green').not.toBe(fullGreen);
+      const barContrast = await contrastOnSurface(page, barFill);
+      expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
+      const tracks = [
+        ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first()],
+        ['Subnet', panel(page, 'network-exhaustion').locator('tbody tr').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
+      ] as const;
+      for (const [name, mark] of tracks) {
+        await expect(mark).toBeVisible();
+        const { fill, surface } = await mark.evaluate(el => ({
+          fill: getComputedStyle(el).backgroundColor,
+          surface: getComputedStyle(el.parentElement!).backgroundColor,
+        }));
+        expect(fill, `${name} must use the same quiet healthy mark`).toBe(barFill);
+        const ratio = await contrastOnSurface(page, fill, surface);
+        expect(ratio, `${name} fill ${fill} on ${surface}`).toBeGreaterThanOrEqual(3);
+        console.log(`${theme} ${name} healthy contrast: ${ratio.toFixed(4)}:1`);
+      }
       await page.goto('/#infra');
       const slice = panel(page, 'infra-host-status').locator('.recharts-pie-sector path').first();
       await expect(slice).toBeVisible({ timeout: 20_000 });
       const sliceFill = await slice.evaluate((el) => getComputedStyle(el).fill);
-      expect(await contrastOnCard(page, sliceFill), `slice fill ${sliceFill}`).toBeGreaterThanOrEqual(3);
+      expect(sliceFill, 'healthy donut slices must match the quiet bars').toBe(barFill);
+      const sliceContrast = await contrastOnSurface(page, sliceFill);
+      expect(sliceContrast, `slice fill ${sliceFill}`).toBeGreaterThanOrEqual(3);
+      console.log(`${theme} healthy contrast: chart ${barContrast.toFixed(4)}:1; donut ${sliceContrast.toFixed(4)}:1`);
     });
   });
 }

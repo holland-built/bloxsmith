@@ -90,7 +90,7 @@ export default function ItemMenu({ item, at, anchor, onClose }) {
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       style={{ position: 'fixed', left: pos.left, top: pos.top }}
-      className="min-w-[214px] max-w-[min(360px,calc(100vw-16px))] z-50 bg-card border border-border rounded-surface shadow-lg p-1.5"
+      className="min-w-[214px] max-w-[min(360px,calc(100vw-16px))] z-50 bg-card border border-border rounded-surface shadow-[var(--shadow-overlay)] p-1.5"
     >
       <div aria-hidden="true" className="px-2.5 pt-1 pb-1 text-note text-dim truncate">
         {word}: <span className="font-mono">{item.q}</span>

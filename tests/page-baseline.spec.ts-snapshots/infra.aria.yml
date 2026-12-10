@@ -81,8 +81,9 @@
   - heading "Host Status" [level=2]
   - 'button "About: Host Status"': "About: ⓘ"
   - 'button "Options: Host Status"'
+  - text: /Active \d+% Review \d+% Not online \d+%/
   - application "Host Status chart"
-  - text: /3 hosts Active \d+% Review \d+% Not online \d+% CPU and memory, latest reading/
+  - text: 3 hosts CPU and memory, latest reading
   - table:
     - rowgroup:
       - row "Host CPU Memory":

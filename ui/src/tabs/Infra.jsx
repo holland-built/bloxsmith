@@ -327,14 +327,12 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   const buckets = { Active: 0, Review: 0, Offline: 0, Unknown: 0, Other: 0 }
   for (const h of hosts) buckets[BUCKET_LABEL[statusBucket(h.status)]]++
   const colorMap = {
-    // Healthy is paler so the red and amber slices are what the eye lands on,
-    // but at 76%: the house green at 74% measured 2.98:1 in the browser,
-    // under the 3:1 a chart mark needs (GUI audit B13).
-    Active: `color-mix(in srgb, ${COLORS.ok} 76%, transparent)`,
+    // Healthy stays quiet while retaining 3:1 contrast on the card.
+    Active: 'var(--color-status-success-quiet)',
     Review: COLORS.warn,
     Offline: COLORS.crit,
     Unknown: COLORS.other,
-    Other: COLORS.purple,
+    Other: COLORS.other,
   }
   // Headline uses the real estate total when the backend has it; the pie is
   // always built from the fetched rows only (loaded !== estate), so its
@@ -358,7 +356,21 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
       ) : total === 0 ? (
         <Empty>No hosts found</Empty>
       ) : (
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col gap-4">
+          <div className="chart-legend">
+            {pieData.map((d) => (
+              <div key={d.key} className="flex items-center gap-1.5 text-copy">
+                <i className="inline-block" style={{ width: 10, height: 10, background: d.color }} />
+                <span className="text-txt">{d.name}</span>
+                <b>{((d.value / loaded) * 100).toFixed(0)}%</b>
+              </div>
+            ))}
+            {partial && (
+              <div className="text-dim text-note leading-tight">
+                breakdown of {loaded.toLocaleString()} loaded of {total.toLocaleString()} total
+              </div>
+            )}
+          </div>
           <div className="relative w-[130px] h-[130px] shrink-0">
             {/* No skeleton in the fallback: the ring sits under an absolutely
                 positioned count that is already legible on its own, so a grey
@@ -371,20 +383,6 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
               <span className="text-copy font-semibold">{total.toLocaleString()}</span>
               <span className="text-dim text-note">{totalHosts == null ? 'hosts (loaded)' : 'hosts'}</span>
             </div>
-          </div>
-          <div className="flex-1 flex flex-col gap-2">
-            {pieData.map((d) => (
-              <div key={d.key} className="flex items-center gap-1.5 text-note">
-                <i className="w-2 h-2 rounded-mark inline-block" style={{ background: d.color }} />
-                <span className="text-muted flex-1">{d.name}</span>
-                <b>{((d.value / loaded) * 100).toFixed(0)}%</b>
-              </div>
-            ))}
-            {partial && (
-              <div className="text-dim text-note leading-tight">
-                breakdown of {loaded.toLocaleString()} loaded of {total.toLocaleString()} total
-              </div>
-            )}
           </div>
         </div>
       )}

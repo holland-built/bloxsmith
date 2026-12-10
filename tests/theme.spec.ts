@@ -95,7 +95,7 @@ test('charts recolor under light theme', async ({ page }) => {
 
   expect(stroke).not.toBeNull();
   expect(stroke).not.toBe('#222');
-  const isLight = stroke === 'var(--color-grid)' || /^#(f|e|d|c)/i.test(stroke as string);
+  const isLight = stroke === 'var(--color-chart-grid)' || /^#(f|e|d|c)/i.test(stroke as string);
   expect(isLight).toBe(true);
 });
 

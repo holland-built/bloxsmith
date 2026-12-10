@@ -307,7 +307,7 @@ function ActivitySummary({ raw, entries, chain, panelId }) {
                 <div
                   className="h-full rounded-full"
                   // A routine kind's bar is pale, so the refusals and failures lead.
-                  style={{ width: `${biggest ? Math.max((r.count / biggest) * 100, 1) : 0}%`, background: r.color === COLORS.other ? `color-mix(in srgb, ${r.color} 45%, transparent)` : r.color }}
+                  style={{ width: `${biggest ? Math.max((r.count / biggest) * 100, 1) : 0}%`, background: r.color }}
                 />
               </div>
             </div>

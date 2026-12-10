@@ -57,7 +57,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 px-4" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--color-scrim)] px-4" onKeyDown={onKeyDown}>
       <div
         ref={panelRef}
         role="dialog"

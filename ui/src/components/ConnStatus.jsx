@@ -381,7 +381,7 @@ export default function ConnStatus({ write }) {
           {/* Click-away, behind the menu. A menu that only closes by reselecting
               is a trap on a narrow screen. */}
           <button type="button" aria-label="Close tenant menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
-          <div ref={listRef} role="listbox" aria-label="Switch tenant" className="frame-tenant-list mt-1.5 z-50 rounded-control border border-border bg-card shadow-lg py-1">
+          <div ref={listRef} role="listbox" aria-label="Switch tenant" className="frame-tenant-list mt-1.5 z-50 rounded-surface border border-border bg-card shadow-[var(--shadow-overlay)] py-1">
             {tenants.map((t) => {
               const isActive = t.id === activeTenant
               return (

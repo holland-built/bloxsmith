@@ -731,7 +731,7 @@ function DnsHero({ dns, health, panelId }) {
       // the popup and the heading on screen are the same phrase to look for.
       panelName="DNS query rate — 24 hours"
       title={<span role="button" tabIndex={0} onClick={() => { location.hash = 'dns' }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'dns' } }} className="cursor-pointer hover:opacity-80 transition-opacity">DNS query rate — 24 hours</span>}
-      right={<span className="flex items-center gap-1.5 text-note text-muted"><i className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.series }} />queries per second</span>}
+      right={<span className="flex items-center gap-1.5 text-note text-muted">queries per second</span>}
     >
       {dns.loading ? (
         <Skeleton h={250} />
