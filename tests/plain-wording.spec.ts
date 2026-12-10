@@ -28,7 +28,21 @@ async function visibleProblems(page: Page, id: string) {
   await expect(page.locator('h1').first()).toBeVisible();
   await page.waitForTimeout(900);
   const text = await page.locator('body').innerText();
-  return BANNED.filter(([, re]) => re.test(text)).map(([name, re]) => `${name}: "${text.slice(Math.max(0, text.search(re) - 40), text.search(re) + 30).replace(/\s+/g, ' ')}"`);
+  // The approved chart spec requires exactly "No data" beside its empty shape.
+  // Keep the wording ban elsewhere, and require the shape for every exception.
+  const emptyCharts = page.locator('.chart-no-data:visible');
+  const allowedNoData = await emptyCharts.count();
+  for (let i = 0; i < allowedNoData; i++) {
+    await expect(emptyCharts.nth(i)).toHaveText('No data');
+    const shape = emptyCharts.nth(i).locator('i');
+    await expect(shape).toHaveCount(1);
+    await expect(shape).toHaveCSS('border-top-width', '1px');
+    await expect(shape).toHaveCSS('border-top-style', 'solid');
+    await expect(shape).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  return BANNED.filter(([name, re]) => name === 'no data'
+    ? (text.match(/\bno data\b/gi)?.length ?? 0) > allowedNoData
+    : re.test(text)).map(([name, re]) => `${name}: "${text.slice(Math.max(0, text.search(re) - 40), text.search(re) + 30).replace(/\s+/g, ' ')}"`);
 }
 
 const answer = (body: unknown, status = 200) => (route: Route) => {

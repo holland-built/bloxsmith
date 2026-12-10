@@ -59,8 +59,7 @@
 .ov-kpi-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-label) }
 
 .ov-ticks { display: flex; gap: 2px; height: 24px }
-.ov-ticks i { flex: 1; border-radius: var(--radius-mark); background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
-.ov-ticks i:is(.on, .run, .stop) { outline: none }
+.ov-ticks i { flex: 1; border-radius: var(--radius-mark); background: var(--ov-line2) }
 .ov-ticks i.on.ok { background: var(--ov-ok) }
 .ov-ticks i.on.warn { background: var(--ov-warn) } .ov-ticks i.on.crit { background: var(--ov-crit) }
 .ov-ticks i.on.none { background: var(--ov-muted) }
