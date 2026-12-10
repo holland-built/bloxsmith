@@ -19,6 +19,10 @@ export function deletedWhen(iso) {
 
 const valueText = (v) => typeof v === 'object' && v !== null ? Object.values(v).map(valueText).join(', ') : String(v ?? '')
 
+export function restoreOmissions(values) {
+  return Array.isArray(values) ? values.filter((v) => typeof v === 'string').map((v) => v.trim()).filter(Boolean) : []
+}
+
 export function restoreSummary(kind, body = {}) {
   const p = body || {}
   let what = kindWord(kind)

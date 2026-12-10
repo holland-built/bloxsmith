@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deletedWhen, restoreFailureHeading, restoreItem, restoreSummary } from './madeRestore.js'
+import { deletedWhen, restoreFailureHeading, restoreItem, restoreOmissions, restoreSummary } from './madeRestore.js'
 
 test('restore sends identity only, then the server confirmation', async () => {
   const oldFetch = globalThis.fetch
@@ -41,4 +41,11 @@ test('uncertain or completed restores never claim that nothing happened', () => 
 test('deleted dates retain date and time, with an honest missing-date fallback', () => {
   assert.match(deletedWhen('2026-12-09T14:02:00Z'), /9 Dec, \d\d:\d\d/)
   assert.equal(deletedWhen('bad'), 'Date not recorded')
+})
+
+test('restore omissions keep the server wording and order, without empty or malformed notes', () => {
+  assert.deepEqual(restoreOmissions(['The records inside the zone', ' Inherited DNS settings ', '', null, 42, {}, '  ']), [
+    'The records inside the zone', 'Inherited DNS settings',
+  ])
+  for (const value of [undefined, null, [], 'Not a list', {}]) assert.deepEqual(restoreOmissions(value), [])
 })

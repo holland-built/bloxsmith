@@ -107,7 +107,7 @@ export default function MadeList({ ro, empty }) {
     const deleted = it.deletion?.object
     const hasCopy = deleted?.before && Object.keys(deleted.before).length > 0
     const canRestore = here(r) && deleted?.state === 'removed' && hasCopy && RESTORE_KINDS.has(it.kind)
-    if (it.status === 'gone' && !it.jobOnly && !held[it.key]) return (
+    if (it.status === 'gone' && it.deletion && !it.jobOnly && !held[it.key]) return (
       <li key={it.key} data-made-item={it.key} data-status="gone" className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 px-3 border-t border-border text-copy">
         <div className="flex-[1_1_200px] min-w-0 [overflow-wrap:anywhere]">
           <span className="font-medium text-txt">{it.name}</span>

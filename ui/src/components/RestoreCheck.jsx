@@ -3,7 +3,7 @@ import { COLORS, FOCUS_RING, GREYED } from './ui.jsx'
 import { useRefGate } from '../lib/refGate.js'
 import { failureText } from '../lib/api.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
-import { restoreFailureHeading, restoreItem, restoreSummary } from '../lib/madeRestore.js'
+import { restoreFailureHeading, restoreItem, restoreOmissions, restoreSummary } from '../lib/madeRestore.js'
 
 function StatusIcon({ tone }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" style={{ color: COLORS[tone] }}>
@@ -52,6 +52,10 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
     setAttempt((n) => n + 1)
   }
 
+  function close() {
+    if (!pending.current) onClose()
+  }
+
   async function apply() {
     if (pending.current || busy || ro || gate.blocked || !preview?.confirm || result) return
     pending.current = true
@@ -67,10 +71,12 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
   }
 
   const summary = restoreSummary(item.kind, preview?.would_create)
+  const omissions = restoreOmissions(preview?.not_restored)
+  const applying = busy && !!preview
   const disabled = busy || ro || gate.blocked
   return (
     <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} data-restore-card=""
-      onKeyDown={(e) => dialogKeyDown(e, panel.current, onClose)}
+      onKeyDown={(e) => dialogKeyDown(e, panel.current, close)}
       className={`mt-4 max-w-xl min-w-0 rounded-surface border border-card-border bg-card p-4 flex flex-col gap-3 text-copy break-words [overflow-wrap:anywhere] ${FOCUS_RING}`}>
       <h2 id={titleId} className={result ? 'sr-only' : 'font-semibold text-copy'}>Bring back {item.name}?</h2>
       {busy && !preview && <p role="status">Checking what can come back…</p>}
@@ -78,10 +84,14 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
       {preview && !result && <>
         <dl className="flex flex-col gap-2">
           <div><dt className="inline font-semibold">What comes back: </dt><dd className="inline">{summary.what}</dd></div>
+          {omissions.length > 0 && <div>
+            <dt className="flex items-start gap-2 font-semibold"><StatusIcon tone="warn" /><span id={`${titleId}-omissions`}>Not brought back:</span></dt>
+            <dd className="ml-7"><ul aria-labelledby={`${titleId}-omissions`} className="list-disc pl-5">{omissions.map((note, i) => <li key={i}>{note}</li>)}</ul></dd>
+          </div>}
           <div><dt className="inline font-semibold">Where: </dt><dd className="inline">{summary.where}</dd></div>
         </dl>
         <div className="flex items-start gap-2"><StatusIcon tone="warn" /><p><b>Heads up.</b> It gets a new ID. Anything that pointed at the old one will not point at this one.</p></div>
-        <div className="[&_.text-note]:text-copy">{gate.box}</div>
+        {!ro && <div className="[&_.text-note]:text-copy">{gate.box}</div>}
         {ro && <p className="text-muted">This tenant is read-only, so Restore is off. You can still see what would come back.</p>}
       </>}
       {result && <div role={result.ok ? 'status' : 'alert'} className="flex items-start gap-2">
@@ -94,7 +104,7 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
           style={disabled ? GREYED : { background: 'var(--color-action-solid)', color: 'var(--color-on-action)' }}>{busy ? 'Restoring…' : 'Restore it'}</button>}
         {result?.ok && <button ref={showResult} type="button" onClick={() => onShow(result.id)} className={`underline underline-offset-2 py-2 ${FOCUS_RING}`} style={{ color: COLORS.link }}>Show it in the list</button>}
         {result && !result.ok && result.heading === 'Nothing was restored.' && <button type="button" onClick={checkAgain} className={`rounded-control px-3 py-2 font-medium ${FOCUS_RING}`} style={{ background: 'var(--color-action-solid)', color: 'var(--color-on-action)' }}>Try again</button>}
-        {!result?.ok && <button ref={cancel} type="button" onClick={onClose} className={`rounded-control px-3 py-2 ${FOCUS_RING}`}>{result || error ? 'Close' : 'Cancel'}</button>}
+        {!result?.ok && <button ref={cancel} type="button" disabled={applying} onClick={close} className={`rounded-control px-3 py-2 disabled:cursor-not-allowed disabled:text-muted ${FOCUS_RING}`}>{result || error ? 'Close' : 'Cancel'}</button>}
       </div>
     </div>
   )

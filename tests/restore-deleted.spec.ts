@@ -1,7 +1,6 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 
 const TENANT = 'restore-test/-';
 const NAME = 'app1.example.com';
@@ -10,6 +9,7 @@ const NEW_ID = 'dns/record/new';
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const before = { type: 'A', rdata: { address: '10.1.2.3' }, ttl: 300, zone: 'dns/auth_zone/example.com' };
 const preview = { ok: true, dry_run: true, confirm: 'checked-code', label: NAME, would_create: before };
+const notRestored = ['Automatically creating a reverse (PTR) record', 'Inherited DNS settings'];
 const card = (page: Page) => page.getByRole('dialog', { name: `Bring back ${NAME}?` });
 const restore = (page: Page) => page.getByRole('button', { name: `Restore ${NAME}`, exact: true });
 
@@ -30,11 +30,12 @@ async function setup(page: Page, opts: { required?: boolean; readOnly?: boolean;
       { kind: 'dns_record', id: 'dns/record/old-test', label: 'old-test.example.com', state: 'removed' },
     ] },
     { id: 'maker-run', source: 'dns', tenant: TENANT, status: 'built', created: '2026-12-09T10:00:00Z', objects: [{ kind: 'dns_record', id: ID, label: NAME, state: 'created' }] },
+    { id: 'gone-run', source: 'dns', tenant: TENANT, status: 'built', created: '2026-12-09T09:00:00Z', objects: [{ kind: 'dns_record', id: 'dns/record/gone', label: 'gone.example.com', state: 'gone' }] },
   ] }));
   await page.route('**/api/made/restore', async (route) => {
     const body = route.request().postDataJSON();
     calls.push({ body, ref: route.request().headers()['x-change-ref'] });
-    if (body.dry) return opts.refuse ? json(route, { ok: false, error: opts.refuse }, 409) : json(route, preview);
+    if (body.dry) return opts.refuse ? json(route, { ok: false, error: opts.refuse }, 409) : json(route, { ...preview, not_restored: notRestored });
     if (opts.delay) await wait;
     if (opts.fail) return json(route, { ok: false, error: opts.fail }, 409);
     restored = true;
@@ -54,10 +55,22 @@ test('Deleted rows offer Restore only when there is a saved copy', async ({ page
   await expect(old.getByRole('button', { name: /Restore/ })).toHaveCount(0);
 });
 
+test('gone rows without a delete record keep their previous wording and layout', async ({ page }) => {
+  await setup(page);
+  const gone = page.locator('[data-made-item]').filter({ hasText: 'gone.example.com' });
+  await expect(gone).toHaveAttribute('data-made-id', 'dns/record/gone');
+  await expect(gone).toHaveClass(/pl-8/);
+  await expect(gone).toContainText('Automate');
+  await expect(gone.getByText('Deleted', { exact: true })).toBeVisible();
+  await expect(gone).not.toContainText('Deleted before Bloxsmith kept a copy');
+  await expect(gone).not.toContainText('Cannot be restored');
+});
+
 test('preview uses delete identity, shows returned fields and closes by Escape with focus returned', async ({ page }) => {
   const { calls } = await setup(page);
   await restore(page).click();
   await expect(card(page)).toContainText('A record, 10.1.2.3, TTL 300');
+  await expect(card(page).getByRole('list', { name: 'Not brought back:' }).getByRole('listitem')).toHaveText(notRestored);
   await expect(card(page)).toContainText('DNS zone dns/auth_zone/example.com (still there)');
   await expect(card(page)).toContainText('It gets a new ID. Anything that pointed at the old one will not point at this one.');
   await expect(card(page).getByLabel('Change reference')).toHaveCount(0);
@@ -66,6 +79,15 @@ test('preview uses delete identity, shows returned fields and closes by Escape w
   await page.keyboard.press('Escape');
   await expect(card(page)).toHaveCount(0);
   await expect(restore(page)).toBeFocused();
+});
+
+test('preview has no omissions list when the server returns none', async ({ page }) => {
+  await setup(page);
+  await page.route('**/api/made/restore', (route) => json(route, { ...preview, not_restored: [] }));
+  await restore(page).click();
+  await expect(card(page)).toContainText('A record, 10.1.2.3, TTL 300');
+  await expect(card(page)).not.toContainText('Not brought back:');
+  await expect(card(page).getByRole('list')).toHaveCount(0);
 });
 
 test('required reference gates Restore and travels in the existing header', async ({ page }) => {
@@ -83,10 +105,11 @@ test('required reference gates Restore and travels in the existing header', asyn
 });
 
 test('read-only tenant can preview but cannot restore', async ({ page }) => {
-  const { calls } = await setup(page, { readOnly: true });
+  const { calls } = await setup(page, { readOnly: true, required: true });
   await restore(page).click();
   await expect(card(page).getByRole('button', { name: 'Restore it', exact: true })).toBeDisabled();
   await expect(card(page)).toContainText('This tenant is read-only, so Restore is off.');
+  await expect(card(page).getByLabel('Change reference')).toHaveCount(0);
   expect(calls).toHaveLength(1);
 });
 
@@ -149,6 +172,7 @@ test('an incomplete success response is uncertain, not a claim that nothing happ
 });
 
 test('Escape returns focus to the list when a refresh removed the Restore link', async ({ page }) => {
+  await page.clock.install();
   await setup(page);
   await restore(page).click();
   await card(page).getByRole('button', { name: 'Restore it', exact: true }).click();
@@ -172,6 +196,33 @@ test('a second press while restoring sends one apply', async ({ page }) => {
   await expect(card(page).getByRole('status')).toContainText(`Brought back ${NAME} with a new ID.`);
 });
 
+for (const fail of [undefined, 'That name is already in use.']) {
+  test(`Cancel and Escape wait for the restore ${fail ? 'failure' : 'success'} result`, async ({ page }) => {
+    const { release } = await setup(page, { delay: true, fail });
+    await restore(page).click();
+    await card(page).getByRole('button', { name: 'Restore it', exact: true }).click();
+    const cancel = card(page).getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancel).toBeDisabled();
+    await cancel.evaluate((button: HTMLButtonElement) => button.click());
+    await expect(card(page)).toBeVisible();
+    await card(page).focus();
+    await page.keyboard.press('Escape');
+    await expect(card(page)).toBeVisible();
+    release();
+    if (fail) {
+      await expect(card(page).getByRole('alert')).toContainText(fail);
+      const close = card(page).getByRole('button', { name: 'Close', exact: true });
+      await expect(close).toBeEnabled();
+      await close.click();
+    } else {
+      await expect(card(page).getByRole('status')).toContainText(`Brought back ${NAME} with a new ID.`);
+      await page.keyboard.press('Escape');
+    }
+    await expect(card(page)).toHaveCount(0);
+    await expect(restore(page)).toBeFocused();
+  });
+}
+
 for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
   test(`screens and no sideways scroll: ${theme}, ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
@@ -179,6 +230,7 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
     await setup(page, { required: true });
     const shot = async (state: string) => {
       await page.evaluate(() => window.scrollTo(0, 0));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: `mockups/restore-deleted-${state}-${theme}-${width}.png`, fullPage: true });
     };
     await shot('list');
@@ -193,10 +245,8 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(4.5);
-    console.log(`Restore button contrast: ${theme}, ${width}px: ${contrast.toFixed(2)}:1`);
     await shot('preview');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const textSizes = await card(page).locator('p, dt, dd, h2, button, label, input, .text-note').evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+    const textSizes = await card(page).locator('p, dt, dd, li, h2, button, label, input, .text-note').evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
     expect(Math.min(...textSizes)).toBeGreaterThanOrEqual(14);
     await card(page).getByRole('button', { name: 'Restore it', exact: true }).click();
     await expect(card(page).getByRole('status')).toContainText(`Brought back ${NAME} with a new ID.`);
@@ -210,23 +260,9 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
     await card(page).getByRole('button', { name: 'Restore it', exact: true }).click();
     await expect(card(page).getByRole('alert')).toContainText('Nothing was restored.');
     await shot('failure');
-    await setup(page, { readOnly: true });
+    await setup(page, { readOnly: true, required: true });
     await restore(page).click();
     await expect(card(page).getByRole('button', { name: 'Restore it', exact: true })).toBeDisabled();
     await shot('read-only');
   });
 }
-
-// Optional local comparison capture; the approved reference is not shipped.
-test('capture approved mockup for comparison when supplied', async ({ page }) => {
-  test.skip(!process.env.RESTORE_MOCKUP, 'Set RESTORE_MOCKUP to the approved local HTML reference to capture it.');
-  const html = readFileSync(process.env.RESTORE_MOCKUP!, 'utf8');
-  await page.route('**/__restore-reference', (route) => route.fulfill({ contentType: 'text/html', body: html }));
-  for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-    await page.goto('/__restore-reference');
-    await page.locator(`[data-th="${theme}"]`).click();
-    await page.getByLabel('This tenant asks for a change reference').check();
-    await page.screenshot({ path: `mockups/restore-deleted-reference-${theme}-${width}.png`, fullPage: true });
-  }
-});
