@@ -303,7 +303,7 @@ function CategoryChips({ categories: fromServer, signals = [], truncated = false
                 type="button"
                 aria-pressed={on}
                 onClick={() => onCategory(on ? '' : c.category)}
-                className="inc-chip"
+                className="inc-chip rounded-full"
               >
                 {/* Hidden from screen readers: the dot is the worst severity, and
                     read first it would say "Critical" ahead of the split. */}
@@ -506,7 +506,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
             </button>
           )}
           {confirmClear ? (
-            <span role="group" aria-label="Clear seen marks?" className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-crit/10 border border-crit/40">
+            <span role="group" aria-label="Clear seen marks?" className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-fill-quiet border border-crit">
               <span className="text-note text-crit">Clear all seen marks?</span>
               <button aria-label="Confirm clear seen marks" onClick={() => { setConfirmClear(false); onClearAcks() }} className="px-2 py-0.5 rounded-control border border-crit text-crit text-note">Clear</button>
               <button aria-label="Keep seen marks" onClick={() => setConfirmClear(false)} className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt">Keep seen marks</button>
@@ -633,7 +633,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
         return (
           <div className="flex flex-col gap-0.5">
             <div className="inc-status">
-              <span className={`inc-state ${s.cls}`}>{s.word}</span>
+              <span className={`inc-state rounded-full ${s.cls}`}>{s.word}</span>
               <button
                 type="button"
                 disabled={st.pending || ro.readOnly}
@@ -720,7 +720,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
         // painted its content straight onto the bg-[var(--color-scrim)] scrim behind it.
         // bg-card is the surface every other drawer and dialog uses
         // (DocsPanel, HeaderHelp, TenantManager).
-        className="h-full w-full max-w-[420px] bg-card border-l border-card-border p-4 overflow-y-auto outline-none"
+        className="h-full w-full max-w-[420px] bg-card shadow-[var(--shadow-overlay)] border-l border-card-border p-4 overflow-y-auto outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

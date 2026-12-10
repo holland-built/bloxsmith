@@ -25,14 +25,14 @@
 }
 
 /* Category chips: a pill each; the chosen one takes the soft accent fill. */
-.inc-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--color-border); border-radius: 999px; padding: 4px 12px; font-size: var(--text-hint); background: var(--color-card); color: var(--color-txt); max-width: 100% }
+.inc-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--color-border); padding: 4px 12px; font-size: var(--text-hint); background: var(--color-card); color: var(--color-txt); max-width: 100% }
 .inc-chip:hover { border-color: var(--color-border-hover) }
-.inc-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--color-accent) 9%, var(--color-card)); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent) }
+.inc-chip[aria-pressed="true"] { background: var(--color-pick-bg); border-color: var(--color-border) }
 .inc-chip b { font-weight: 600; font-variant-numeric: tabular-nums }
 
 /* IQ action status: the state as a chip, the action beside it. */
 .inc-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: nowrap }
-.inc-state { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
+.inc-state { display: inline-block; padding: 2px 9px; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
 .inc-state.open { background: var(--pill-warn-bg); color: var(--pill-warn-fg) }
 .inc-state.done { background: var(--color-fill-quiet); color: var(--color-muted) }
 .inc-act { border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); border-radius: var(--radius-control); padding: 2px 8px; font-size: var(--text-hint) }
