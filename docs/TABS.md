@@ -37,6 +37,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | What changed | Read only |
 | Activity log | Read only |
 | Health check | Read only |
+| Health Check report | Read only |
 | Results | Read only |
 | Compare to template | Read only |
 | Charts | Read only |
@@ -566,3 +567,19 @@ What it can change: Changes your Infoblox. It also creates or removes items in A
 The computer running Bloxsmith needs OpenTofu and a signed-in AWS command line tool. Bloxsmith does not save AWS keys. The Infoblox Portal may take about 12 minutes to catch up with the Grid.
 
 Tear down lists its items first. It keeps a network, zone or AWS network that now holds something else. It refuses a different Infoblox or AWS account. Checking that DNS names answer is not done by this page.
+
+## Health Check report
+
+What it is for: Read a printable report of connected NIOS grids and the problems the Infoblox Portal can show.
+When to use it: Review a grid before a health discussion or download its network map.
+What it can change: Read only. It reads your Infoblox Portal and changes nothing.
+
+### How do I read a report?
+
+1. Open Settings > Write access and turn on Show the Health Check report for the current account. This switch works for read-only accounts too.
+2. Leave Settings > Pages > Health check on, then open Health Check report after Health check in Dashboard.
+3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
+4. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.
+5. Use Print report for a light, letter-sized copy, or Download network map (.drawio) to open the map in diagrams.net.
+
+The account name and time read identify this report. The map button is off when no NIOS grids are connected. Loading disables both buttons. A failed report shows the reason and Try again. Turning either report switch off hides the page from the menu and stops report reads; a saved page address explains which switch is off.

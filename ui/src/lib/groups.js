@@ -17,7 +17,7 @@ export const PAGE_GROUPS = {
   made: ['product'], ai: ['product'], chart: ['product'], value: ['product'],
   // One page with jobs from two groups (jobOn below).
   automate: ['product', 'demo'],
-  daily: ['health'], 'best-practices': ['health'], visibility: ['health'], drift: ['health'], 'protected-names': ['health'],
+  daily: ['health'], 'best-practices': ['health'], 'health-report': ['health'], visibility: ['health'], drift: ['health'], 'protected-names': ['health'],
   demo: ['demo'], 'protected-demo': ['demo'], lab: ['demo'],
 }
 

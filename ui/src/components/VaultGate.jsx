@@ -215,6 +215,12 @@ export default function VaultGate({ children }) {
       .catch(() => { if (alive.current) setStatusError(true) })
   }, [])
 
+  const ready = () => {
+    refresh()
+    // App's account settings were first read before the vault was unlocked.
+    window.dispatchEvent(new Event('bx:write-target'))
+  }
+
   useEffect(() => {
     alive.current = true
     refresh()
@@ -246,7 +252,7 @@ export default function VaultGate({ children }) {
   }
 
   if (!st.vaultMode) return children
-  if (st.exists && !st.unlocked) return <Unlock onDone={refresh} />
+  if (st.exists && !st.unlocked) return <Unlock onDone={ready} />
   if (!setupRequired(st)) return children
-  return <GetStarted status={st} onDone={refresh} />
+  return <GetStarted status={st} onDone={ready} />
 }

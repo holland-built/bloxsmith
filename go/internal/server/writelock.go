@@ -544,8 +544,10 @@ func (d *Deps) registerWriteLockRoutes(mux router) {
 			"label":    label,
 			"writable": d.Vault != nil && d.Vault.WriteAllowed(id),
 			// Whether live changes need a change reference (changeref.go).
-			"require_ref": d.Vault != nil && d.Vault.RequireRef(id),
+			"require_ref":   d.Vault != nil && d.Vault.RequireRef(id),
+			"health_report": d.Vault != nil && d.Vault.HealthReport(id),
 		})
 	})
 	d.registerChangeRefRoutes(mux)
+	d.registerHealthReportRoutes(mux)
 }

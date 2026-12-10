@@ -5,7 +5,7 @@ import { getGroups, jobOn, pageOn, setGroups } from './groups.js'
 const only = (g) => ({ product: false, health: false, demo: false, [g]: true })
 const PAGES = {
   product: ['overview', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'audit', 'changes', 'automate', 'lists', 'made', 'ai', 'chart', 'value'],
-  health: ['daily', 'best-practices', 'visibility', 'drift', 'protected-names'],
+  health: ['daily', 'best-practices', 'health-report', 'visibility', 'drift', 'protected-names'],
   demo: ['automate', 'demo', 'protected-demo', 'lab'],
 }
 
