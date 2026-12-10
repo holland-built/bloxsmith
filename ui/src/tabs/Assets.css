@@ -22,7 +22,7 @@
 .as-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .as-count { color: var(--as-ink); font-weight: 500 }
 .as-share { width: 46px; text-align: right; color: var(--as-muted); font-size: var(--text-hint) }
-.as-bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: var(--radius-mark); background: var(--color-card) }
+.as-bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: var(--radius-mark); background: color-mix(in srgb, var(--color-chart-other) 35%, var(--color-card)) }
 /* A share is an amount, not something to click, so its bar is grey, not the
    button blue (fix 6, 2026-11-24). That also leaves the amber gap bar below
    as the only coloured one. */

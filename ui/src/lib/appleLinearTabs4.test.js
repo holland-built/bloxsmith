@@ -4,12 +4,39 @@ import fs from 'node:fs'
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
 
+function colour(theme, token) {
+  const css = read('index.css')
+  const start = css.indexOf(':root[data-theme="light"] {')
+  const block = theme === 'light' ? css.slice(0, start) + css.slice(start, css.indexOf('\n}', start)) : css.slice(0, start)
+  const tokens = Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;{}]+);/g)].map(([, k, v]) => [k, v.trim()]))
+  let raw = tokens[token]
+  while (raw?.startsWith('var(')) raw = tokens[raw.slice(4, -1)]
+  assert.match(raw, /^#[\da-f]{6}$/i)
+  return [1, 3, 5].map(i => parseInt(raw.slice(i, i + 2), 16))
+}
+
+function contrast(a, b) {
+  const lum = rgb => rgb.map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+    .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0)
+  const [lo, hi] = [lum(a), lum(b)].sort((a, b) => a - b)
+  return (hi + .05) / (lo + .05)
+}
+
 test('Assets keeps selected and hovered rows visible and uses role corners', () => {
   const css = read('tabs/Assets.css')
   const jsx = read('tabs/Assets.jsx')
   assert.doesNotMatch(css, /border-radius:\s*\d/)
   assert.match(css, /\.as-row:hover\s*\{ background: var\(--color-pick-bg\)/)
-  assert.match(css, /\.as-bar \{[^}]+background: var\(--color-card\)/)
+  const track = css.match(/\.as-bar \{[^}]+background: color-mix\(in srgb, var\(--color-chart-other\) (\d+)%, var\(--color-card\)\)/)
+  assert.ok(track, 'the track must mix a chart mark with the card, not equal the card')
+  assert.equal(Number(track[1]), 35)
+  for (const theme of ['light', 'dark']) {
+    const card = colour(theme, '--color-card')
+    const mark = colour(theme, '--color-chart-other')
+    const mix = card.map((c, i) => c + (mark[i] - c) * Number(track[1]) / 100)
+    const ratio = contrast(mix, card)
+    assert.ok(ratio >= 1.3, `${theme} track: ${ratio.toFixed(3)}:1`)
+  }
   assert.match(jsx, /rowStyle=[^\n]+background: 'var\(--color-pick-bg\)'/)
 })
 
