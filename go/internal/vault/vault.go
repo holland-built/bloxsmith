@@ -94,6 +94,9 @@ type payload struct {
 	// send none and let the provider decide. Absent in older vaults.
 	LLMEffort    string   `json:"llm_effort,omitempty"`
 	WriteAllowed []string `json:"write_allowed,omitempty"`
+	// RequireRef lists the identities that need a change reference on every
+	// live write. Absent in older vaults, which load as off.
+	RequireRef []string `json:"require_ref,omitempty"`
 }
 
 // fileEnvelope is the cleartext on-disk wrapper (server.py:2778).
@@ -153,6 +156,9 @@ type Vault struct {
 	// writeAllowed holds the identities explicitly opted in to being written to
 	// (see writelock.go). Empty means nothing is writable, which is the default.
 	writeAllowed []string
+	// requireRef holds the identities that need a change reference on every live
+	// write (see writelock.go). Empty is off, the default.
+	requireRef []string
 
 	// onAuthReset is the coordinated auth reset the server registers once at
 	// startup (main): clear the portal Bearer override, reset account.Manager
@@ -214,6 +220,7 @@ type vaultSnap struct {
 	llmModel     string
 	llmEffort    string
 	writeAllowed []string
+	requireRef   []string
 }
 
 // snapshot captures the current mutable state (caller holds v.mu).
@@ -227,7 +234,9 @@ func (v *Vault) snapshot() vaultSnap {
 	}
 	w := make([]string, len(v.writeAllowed))
 	copy(w, v.writeAllowed)
-	return vaultSnap{tenants: t, active: a, groq: v.groq, axur: v.axur, kentikEmail: v.kentikEmail, kentikToken: v.kentikToken, demo: v.demo, llmBase: v.llmBase, llmModel: v.llmModel, llmEffort: v.llmEffort, writeAllowed: w}
+	rr := make([]string, len(v.requireRef))
+	copy(rr, v.requireRef)
+	return vaultSnap{requireRef: rr, tenants: t, active: a, groq: v.groq, axur: v.axur, kentikEmail: v.kentikEmail, kentikToken: v.kentikToken, demo: v.demo, llmBase: v.llmBase, llmModel: v.llmModel, llmEffort: v.llmEffort, writeAllowed: w}
 }
 
 // restore rolls the mutable state back to a snapshot (caller holds v.mu).
@@ -242,6 +251,7 @@ func (v *Vault) restore(s vaultSnap) {
 	v.llmModel = s.llmModel
 	v.llmEffort = s.llmEffort
 	v.writeAllowed = s.writeAllowed
+	v.requireRef = s.requireRef
 }
 
 // LLMCreds returns a lock-guarded snapshot of the stored LLM credentials (Groq
@@ -485,6 +495,7 @@ func (v *Vault) Unlock(passphrase string) error {
 	v.llmModel = p.LLMModel
 	v.llmEffort = p.LLMEffort
 	v.writeAllowed = p.WriteAllowed
+	v.requireRef = p.RequireRef
 	v.key, v.ver = key, env.V
 	v.salt = env.Salt
 	// (3) The unlock has already succeeded. Whatever the upgrade does or fails
@@ -562,6 +573,7 @@ func (v *Vault) save() error {
 		LLMModel:     v.llmModel,
 		LLMEffort:    v.llmEffort,
 		WriteAllowed: v.writeAllowed,
+		RequireRef:   v.requireRef,
 	}
 	plain, err := json.Marshal(p)
 	if err != nil {
@@ -710,6 +722,7 @@ func (v *Vault) lockLocked() {
 	// therefore says no while locked, which is the right answer — nothing is
 	// writable when nothing is unlocked.
 	v.writeAllowed = nil
+	v.requireRef = nil
 	v.key = nil
 }
 

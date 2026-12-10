@@ -28,7 +28,7 @@ import (
 // An optional DNS record comes AFTER the reservation. If it fails, the
 // reservation stays (the device still gets its address) and the result says
 // the record was not made; nothing is released.
-func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, dry bool) (M, int) {
+func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, dry bool, ref string) (M, int) {
 	hw, err := net.ParseMAC(strings.TrimSpace(pyStr(dhcp["mac"])))
 	if err != nil || len(hw) != 6 {
 		return M{"ok": false, "error": "the MAC address must look like aa:bb:cc:dd:ee:ff"}, 400
@@ -126,10 +126,12 @@ func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, d
 		return result, 200
 	}
 
-	resp, fstatus, _ := c.Rest.Write("POST", "/api/ddi/v1/dhcp/fixed_address", M{
+	fixedBody := M{
 		"address": address, "match_type": "mac", "match_value": mac,
-		"name": devName, "ip_space": space, "tags": withMadeTag(nil),
-	}, nil)
+		"name": devName, "ip_space": space,
+	}
+	stampLive(fixedBody, ref)
+	resp, fstatus, _ := c.Rest.Write("POST", "/api/ddi/v1/dhcp/fixed_address", fixedBody, nil)
 	switch {
 	case writeUnreadable(resp, fstatus) || (fstatus != 200 && fstatus != 201 && rest.UnclearFailure(fstatus)):
 		res, code := createdUnreadable("DHCP reservation", fstatus, ""), statusOr(fstatus, 502)
@@ -148,7 +150,7 @@ func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, d
 	out := M{"ok": true, "addresses": []any{M{"id": made["id"], "address": address}}, "fixed_address": fixed}
 
 	if dns != nil {
-		rresp, rstatus := c.createAddressRecord(dns, address)
+		rresp, rstatus := c.createAddressRecord(dns, address, ref)
 		switch {
 		case (rstatus == 200 || rstatus == 201) && asMap(rresp) != nil:
 			out["record"] = M{"ok": true, "id": recordID(rresp), "status": rstatus}

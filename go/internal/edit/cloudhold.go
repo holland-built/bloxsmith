@@ -77,10 +77,11 @@ func CloudHeld(cloud string, p netip.Prefix) []Held {
 // Infoblox call for one address (Ipamsvc AddressCreate). The label goes in the
 // comment, which is free text; names is left out because whether a name may
 // hold spaces could not be checked without writing to a tenant.
-func (c *Client) holdCloudAddresses(cloud string, made netip.Prefix, space string) (held, notHeld []any) {
+func (c *Client) holdCloudAddresses(cloud string, made netip.Prefix, space, ref string) (held, notHeld []any) {
 	held, notHeld = []any{}, []any{}
 	for _, h := range CloudHeld(cloud, made) {
-		body := M{"address": h.Address, "space": space, "comment": h.Label, "tags": withMadeTag(nil)}
+		body := M{"address": h.Address, "space": space, "comment": h.Label}
+		stampLive(body, ref)
 		resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/address", body, nil)
 		id := pyStr(asMap(resultOrSelf(resp))["id"])
 		switch {

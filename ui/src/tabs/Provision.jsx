@@ -12,7 +12,7 @@ import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
 import { DevicesInput, PageRail } from '../components/kit.jsx'
 import { dhcpSkips } from '../lib/dhcpSkips.js'
-import { authFetch, withToken } from '../lib/authFetch.js'
+import { authFetch, withChangeRef, withToken } from '../lib/authFetch.js'
 import { templateScanErrors } from '../lib/templateScanErrors.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
@@ -216,7 +216,7 @@ function useStreamFlow(path) {
     changedRef.current = false
     // withToken: EventSource can't send X-Auth-Token, so a token deployment
     // needs the ?token= query fallback or the stream 403s.
-    const es = new EventSource(withToken(`${path}?${qs}`))
+    const es = new EventSource(withToken(withChangeRef(`${path}?${qs}`)))
     esRef.current = es
     const stop = (next) => { esRef.current?.close(); esRef.current = null; setStatus(next) }
     es.onmessage = (e) => {

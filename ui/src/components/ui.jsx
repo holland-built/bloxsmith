@@ -4,6 +4,8 @@ import { useFontsLoaded } from '../lib/fonts.js'
 import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, useViaScope, ViaScope } from '../lib/api.js'
 import ViaLine from './ViaLine.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
+import { useChangeRef } from '../lib/writeTarget.js'
+import ChangeRefField from './ChangeRefField.jsx'
 import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY, writeAfter, writeBefore } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
@@ -3109,6 +3111,10 @@ export function PreviewApply({
   const showApply = status === 'previewed' && !stale && !busy
   const writeWay = useWriteWay(mcpWrite && showApply)
   const needsId = useId()
+  // A tenant that asks for a change reference: the box sits above Apply and
+  // Apply waits for a valid one. Pages pass nothing.
+  const cr = useChangeRef()
+  const refMissing = cr.on && !cr.valid
   const why = disabled && !busy ? needsSentence(needs) : ''
 
   const previewBtn = (
@@ -3138,17 +3144,20 @@ export function PreviewApply({
   const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full order-last !mt-0" />
   const bitsFor = (label) => showApply && (
     <>
+      {cr.on && <ChangeRefField value={cr.ref} onChange={cr.change} />}
       <button
         type="button"
         onClick={onApply}
-        disabled={applyDisabled}
+        disabled={applyDisabled || refMissing}
         className={PA_BTN}
         style={{ background: destructive ? COLORS.crit : COLORS.accent, color: destructive ? COLORS.onCrit : COLORS.onAccent }}
       >
         {label}
       </button>
-      {applyDisabled && applyNote && (
+      {applyDisabled && applyNote ? (
         <span className="text-note text-muted">{applyNote}</span>
+      ) : refMissing && (
+        <span className="text-note text-muted">Add a change reference to apply.</span>
       )}
       {beforeLine}
     </>

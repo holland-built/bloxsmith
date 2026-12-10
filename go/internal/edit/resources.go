@@ -66,7 +66,7 @@ func (c *Client) ZoneCreate(body M) (M, int) {
 	if truthyDry(body["dry"]) {
 		return M{"ok": true, "dry_run": true, "would_create": zoneBody}, 200
 	}
-	zoneBody["tags"] = withMadeTag(zoneBody["tags"])
+	stampLive(zoneBody, refOf(body))
 	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/dns/auth_zone", zoneBody, nil)
 	if writeUnreadable(resp, status) {
 		return createdUnreadable("DNS zone", status, ""), status
@@ -299,12 +299,13 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 		return out, 409
 	}
 
-	patchBody := M{"tags": withMadeTag(tags)}
+	ref := refOf(body)
+	patchBody := M{"tags": withMadeTagRef(tags, ref)}
 	if name != "" {
 		patchBody["name"] = name
 	}
-	if comment != "" {
-		patchBody["comment"] = comment
+	if comment != "" || ref != "" {
+		patchBody["comment"] = stampComment(comment, ref)
 	}
 	// The subnet now EXISTS on the live tenant. This PATCH is what makes it
 	// findable again: site teardown selects subnets by tag filter
@@ -379,7 +380,7 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 		if err != nil {
 			out["hold_error"] = "Infoblox did not say which network it made, so none of " + cloudNames[cloud] + "'s addresses were held back"
 		} else {
-			out["held"], out["not_held"] = c.holdCloudAddresses(cloud, got, hspace)
+			out["held"], out["not_held"] = c.holdCloudAddresses(cloud, got, hspace, ref)
 		}
 	}
 	return out, 200
@@ -559,6 +560,7 @@ func (c *Client) BlockCreate(body M) (M, int) {
 		return M{"ok": true, "dry_run": true, "would_create": blockBody,
 			"checked": snap.Counts.MapWith(r.Warnings), "skipped": []any{}, "warnings": freecheck.WarnList(r.Warnings)}, 200
 	}
+	stampRefOnly(blockBody, refOf(body))
 	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/address_block", blockBody, nil)
 	if writeUnreadable(resp, status) {
 		return createdUnreadable("address block", status, ""), status
@@ -605,7 +607,7 @@ func (c *Client) RangeCreate(body M) (M, int) {
 		return M{"ok": true, "dry_run": true, "would_create": rangeBody,
 			"checked": snap.Counts.MapWith(r.Warnings), "skipped": []any{}, "warnings": freecheck.WarnList(r.Warnings)}, 200
 	}
-	rangeBody["tags"] = withMadeTag(rangeBody["tags"])
+	stampLive(rangeBody, refOf(body))
 	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/range", rangeBody, nil)
 	if writeUnreadable(resp, status) {
 		return createdUnreadable("DHCP range", status, ""), status
@@ -703,7 +705,7 @@ func (c *Client) HostCreate(body M) (M, int) {
 		return M{"ok": true, "dry_run": true, "would_create": hostBody,
 			"checked": snap.Counts.MapWith(warns), "skipped": []any{}, "warnings": freecheck.WarnList(warns)}, 200
 	}
-	hostBody["tags"] = withMadeTag(hostBody["tags"])
+	stampLive(hostBody, refOf(body))
 	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/host", hostBody, nil)
 	if writeUnreadable(resp, status) {
 		return createdUnreadable("host", status, ""), status
@@ -750,6 +752,9 @@ func (c *Client) applyUpdate(body M, id, objPath string, up M, fields, noun, key
 	}
 	if truthyDry(body["dry"]) {
 		return M{"ok": true, "dry_run": true, "id": id, "would_update": up}, 200
+	}
+	if fail, st := c.stampUpdate(up, objPath, refOf(body)); fail != nil {
+		return fail, st
 	}
 	resp, status, method := c.patchThenPut(objPath, up)
 	if updateFailed(status) {

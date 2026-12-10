@@ -3,6 +3,7 @@
 import { useId, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import WritePreview from './WritePreview.jsx'
+import { useRefGate } from '../lib/refGate.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import { failureText } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -125,6 +126,7 @@ function useRemoval(body, onChanged) {
 // mockup A 1): a line per item, its own red Delete counting them, and Cancel.
 // An item that is already gone, or will be kept, is shown greyed and unticked.
 function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
+  const refGate = useRefGate()
   if (plan.length === 0) {
     return (
       <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
@@ -150,11 +152,14 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
         checked={`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`}
         tech={plan.filter((o) => o.exists && !o.blocked).map((o) => `Delete ${o.label} (${o.id})`)}
         apply={n > 0 && (
-          <button type="button" disabled={busy || off} onClick={() => onYes(plan.filter((o) => o.exists && !o.blocked).map((o) => o.id))}
+          <>
+          {refGate.box}
+          <button type="button" disabled={busy || off || refGate.blocked} onClick={() => onYes(plan.filter((o) => o.exists && !o.blocked).map((o) => o.id))}
             className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40"
             style={{ background: COLORS.crit, color: COLORS.onCrit }}>
             {busy ? 'Removing…' : changesLabel(n)}
           </button>
+          </>
         )} />
     </div>
   )

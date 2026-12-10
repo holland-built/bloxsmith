@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { PageRail, PageTitle } from '../components/kit.jsx'
 import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError, TabIntro } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
-import { withToken } from '../lib/authFetch.js'
+import { withChangeRef, withToken } from '../lib/authFetch.js'
+import { useRefGate } from '../lib/refGate.js'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 
 // The Demo server page: build a NIOS-X VM on Proxmox with the next free IP,
@@ -27,7 +28,7 @@ function tearDownOff(run, tenant) {
 // It resolves with the last frame (done or error).
 function stream(url, onFrame) {
   return new Promise((resolve) => {
-    const es = new EventSource(withToken(url))
+    const es = new EventSource(withToken(withChangeRef(url)))
     let last = null
     es.onmessage = (e) => {
       let j = null
@@ -51,6 +52,7 @@ function Mark({ state }) {
 
 export default function DemoServer() {
   const status = useApi('/api/demo/status')
+  const refGate = useRefGate()
   const st = status.data
   // Settings fold away once they are saved and complete; "Change settings"
   // opens them again.
@@ -147,9 +149,11 @@ export default function DemoServer() {
                   {busy && !plan ? 'Checking…' : 'Preview'}
                 </button>
                 {plan?.ready && (
-                  <button className={btnCls} style={primary} disabled={busy} onClick={build}>{busy ? 'Building…' : 'Build it'}</button>
+                  <button className={btnCls} style={primary} disabled={busy || refGate.blocked} onClick={build}>{busy ? 'Building…' : 'Build it'}</button>
                 )}
               </div>
+              {plan?.ready && refGate.box}
+              {plan?.ready && refGate.blocked && <div className="text-note text-muted">Add a change reference to build.</div>}
               {!st && !status.loading && <div className="text-note text-muted">Preview waits until the settings load.</div>}
               {problems.length > 0 && <div className="text-note text-muted">Fill in the settings first.</div>}
               {plan && (
@@ -239,7 +243,8 @@ export default function DemoServer() {
                               <div className="text-note">This removes:</div>
                               <ul className="text-note list-disc pl-5">{removing.removes.map((x) => <li key={x}>{x}</li>)}</ul>
                               <div className="flex gap-2">
-                                <button className={btnCls} style={danger} onClick={() => removeRun(r.change)}>Remove these</button>
+                                {refGate.box}
+                                <button className={btnCls} style={danger} disabled={refGate.blocked} onClick={() => removeRun(r.change)}>Remove these</button>
                                 <button className={btnCls} onClick={() => setRemoving(null)}>Keep these</button>
                               </div>
                             </div>

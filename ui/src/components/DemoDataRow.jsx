@@ -6,6 +6,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import WritePreview from './WritePreview.jsx'
+import { useRefGate } from '../lib/refGate.js'
 
 // "Your demo data": the one IP space, DNS view, zone and network named after
 // the person (mockup demo.html, C 1). Set up previews first, then makes it, and
@@ -49,6 +50,7 @@ const madeOn = (run) => {
 export default function DemoDataRow({ removable = false, missing = '' }) {
   const api = useDemoData()
   const ro = useReadOnly()
+  const refGate = useRefGate()
   const d = api.data
   const read = demoState(d)
   const { state, text } = missing && read.state === 'ready' ? { state: 'partial', text: missing } : read
@@ -123,7 +125,12 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
     if (count === 0) return <p role="status" className="text-copy text-txt">Nothing to change: everything here is kept.</p>
     const confirm = () => send(step.kind, { dry: false, confirm: step.res.confirm })
     const cls = step.kind === 'make' ? PRIMARY : `${BTN} bg-crit text-on-crit`
-    return <button type="button" className={cls} disabled={!canWrite} onClick={confirm}>{changesLabel(count)}</button>
+    return (
+      <>
+        {refGate.box}
+        <button type="button" className={cls} disabled={!canWrite || refGate.blocked} onClick={confirm}>{changesLabel(count)}</button>
+      </>
+    )
   }
   return (
     <div data-demo-data="" data-demo-state={state} className="border border-card-border rounded-control px-3.5 py-3">
