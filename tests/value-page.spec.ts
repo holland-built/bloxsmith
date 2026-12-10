@@ -169,3 +169,31 @@ for (const theme of ['light', 'dark']) test(`house print colours stay light from
   await expect(report.locator('.vl-bar:not(.is-missing)').first()).toHaveCSS('background-color', 'rgb(0, 113, 227)');
   await expect(report.locator('.vl-bar.is-missing').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
 });
+
+for (const theme of ['light', 'dark']) test(`Print button has house hover and pressed colours in ${theme}`, async ({ page }) => {
+  await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+  const button = page.locator('.vl-print');
+  await button.hover();
+  await expect(button).toHaveCSS('background-color', 'rgb(0, 106, 214)');
+  await page.mouse.down();
+  await expect(button).toHaveCSS('background-color', 'rgb(0, 95, 194)');
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+});
+
+for (const theme of ['light', 'dark']) test(`shared primary utilities have house states in ${theme}`, async ({ page }) => {
+  await page.evaluate(t => {
+    document.documentElement.dataset.theme = t;
+    const button = document.createElement('button');
+    button.id = 'primary-proof'; button.className = 'bg-accent text-on-accent'; button.textContent = 'Test primary';
+    button.style.cssText = 'position:fixed;top:10px;left:10px;z-index:9999;padding:20px'; document.body.append(button);
+  }, theme);
+  const button = page.locator('#primary-proof');
+  await button.hover();
+  await expect(button).toHaveCSS('background-color', 'rgb(0, 106, 214)');
+  await page.mouse.down();
+  await expect(button).toHaveCSS('background-color', 'rgb(0, 95, 194)');
+  await page.mouse.up();
+  await button.evaluate(el => el.classList.add('hover:bg-fill-quiet'));
+  await expect(button).toHaveCSS('background-color', theme === 'light' ? 'rgb(242, 242, 247)' : 'rgb(28, 29, 33)');
+});

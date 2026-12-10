@@ -94,6 +94,17 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     }
   })
 
+  test(`${name}: primary button states use the house colours and readable white text`, () => {
+    for (const [state, hex] of [['hover', '#006ad6'], ['pressed', '#005fc2']]) {
+      assert.equal(value(block, `--color-accent-${state}`), hex)
+      assert.ok(contrast(value(block, '--color-on-accent'), value(block, `--color-accent-${state}`)) >= 4.5)
+    }
+    const print = fs.readFileSync(path.join(SRC, 'tabs/value/Value.css'), 'utf8')
+    assert.match(print, /\.vl-print:not\(:disabled\):hover\s*\{ background: var\(--color-accent-hover\)/)
+    assert.match(print, /\.vl-print:not\(:disabled\):active\s*\{[^}]*background: var\(--color-accent-pressed\)/)
+    assert.match(css, /\.bg-accent\.text-on-accent:not\(:disabled\):not\(\[class\*="hover:"\]\):hover\s*\{ background-color: var\(--color-accent-hover\)/)
+  })
+
   test(`${name}: every converted alias and chart role matches Apple-Linear`, () => {
     const expected = Object.fromEntries(HOUSE_NAMES.map((token, i) => [token, HOUSE[name][i]]))
     for (const [tokens, source] of [

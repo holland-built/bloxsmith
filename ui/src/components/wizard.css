@@ -16,6 +16,8 @@
 .wizard-next { display:flex; flex-wrap:wrap; gap:12px; }
 .wizard-primary, .wizard-back { min-height:40px; padding:9px 16px; border-radius:var(--radius-control); font-size:var(--text-copy); }
 .wizard-primary { background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
+@media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } }
+.wizard-primary:not(:disabled):active { background:var(--color-accent-pressed); }
 .wizard-primary:disabled { background:var(--color-field); color:var(--color-muted); cursor:not-allowed; }
 .wizard-back { color:var(--color-txt); }
 .wizard-choices { display:grid; gap:10px; min-width:0; }
