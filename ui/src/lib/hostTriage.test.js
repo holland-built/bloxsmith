@@ -11,6 +11,19 @@ const metric = (name, key, value) => ({ host: name, host_name: name, metric_name
 // Dynamic import keeps the first missing implementation failure under a named check.
 const implementation = () => import('./hostTriage.js')
 
+test('pending means waiting to be set up, ranks first, and is not a site outage', async () => {
+  const { mergeHostTriage } = await implementation()
+  const result = mergeHostTriage({ triage: triage([
+    host('a-pending', 'pending', { location: 'Dallas' }),
+    host('b-pending', 'pending', { location: 'Dallas' }),
+    host('offline', 'offline', { location: 'Dallas' }), host('healthy'),
+  ]), services: services(), metrics: metrics() })
+  assert.deepEqual(result.rows[0].reasons, ['Waiting to be set up'])
+  assert.equal(result.rows[0].rank, 0)
+  assert.deepEqual(result.location_notes, [])
+  assert.equal(result.groups.by_reason['Waiting to be set up'], 2)
+})
+
 test('ranks offline and error before stopped services, degraded, high load, unknown and healthy', async () => {
   const { mergeHostTriage } = await implementation()
   const result = mergeHostTriage({

@@ -54,8 +54,10 @@ func rankHosts(raw []any) []map[string]any {
 		delete(row, "type")
 		reasons := []string{}
 		switch row["status"] {
-		case "offline", "error", "pending":
+		case "offline", "error":
 			reasons = append(reasons, "Not online")
+		case "pending":
+			reasons = append(reasons, "Waiting to be set up")
 		case "degraded":
 			reasons = append(reasons, "Degraded")
 		case "unknown":

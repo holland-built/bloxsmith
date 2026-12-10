@@ -72,7 +72,8 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
     const issues = hostServices(host, services, data.rows, !data.truncated)
     const load = hostLoad(host, metrics, data.rows)
     const reasons = []
-    if (bucket === 'offline' || bucket === 'other' && words(host.status)) reasons.push('Not online')
+    if (words(host.status).toLowerCase() === 'pending') reasons.push('Waiting to be set up')
+    else if (bucket === 'offline' || bucket === 'other' && words(host.status)) reasons.push('Not online')
     const stopped = issues.filter((issue) => issue.state !== 'unknown')
     for (const issue of stopped) reasons.push(`A service on it is not running: ${issue.name}`)
     if (bucket === 'degraded') reasons.push('Degraded')
@@ -80,7 +81,7 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
     if (load.memory.value >= thresholds.memory) reasons.push(`Memory ${load.memory.text}`)
     if (bucket === 'unknown' || !words(host.status)) reasons.push('Status not reported')
     for (const issue of issues.filter((issue) => issue.state === 'unknown')) reasons.push(`Service status not reported: ${issue.name}`)
-    const rank = reasons.includes('Not online') ? 0 : stopped.length ? 1 : bucket === 'degraded' ? 2
+    const rank = reasons.some((r) => r === 'Not online' || r === 'Waiting to be set up') ? 0 : stopped.length ? 1 : bucket === 'degraded' ? 2
       : reasons.some((r) => /^(CPU|Memory) /.test(r)) ? 3 : reasons.length ? 4 : 5
     return { ...host, reasons, reason_line: reasons.join('; '), rank, load }
   }).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))

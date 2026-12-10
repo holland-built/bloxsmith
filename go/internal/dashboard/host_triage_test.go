@@ -8,6 +8,16 @@ import (
 	"testing"
 )
 
+func TestRankHosts_PendingWaitsForSetup(t *testing.T) {
+	rows := rankHosts([]any{
+		map[string]any{"display_name": "degraded", "composite_status": "degraded"},
+		map[string]any{"display_name": "pending", "composite_status": "pending"},
+	})
+	if rows[0]["name"] != "pending" || !reflect.DeepEqual(rows[0]["reasons"], []string{"Waiting to be set up"}) {
+		t.Fatalf("pending must rank first and wait for setup: %v", rows)
+	}
+}
+
 func TestRankHosts_StatusOrderAndUnknown(t *testing.T) {
 	raw := []any{
 		map[string]any{"display_name": "healthy", "composite_status": "online"},
