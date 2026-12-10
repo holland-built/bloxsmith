@@ -121,3 +121,16 @@ test('Status rings and information controls stay circular', () => {
 test('The live Value sparkline uses mark corners', () => {
   assert.match(read('tabs/value/Value.css'), /\.vl-spark\.is-live \{[^}]+border-radius: var\(--radius-mark\)/)
 })
+
+test('DNS issue text follows severity with a plain-colour fallback', () => {
+  const css = read('tabs/Dns.css')
+  const jsx = read('tabs/Dns.jsx')
+  assert.match(css, /\.dns-kind:hover \.dns-kind-n \{ color: var\(--c-pick, var\(--c\)\)/)
+  assert.ok(jsx.includes('const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted)))`'))
+  assert.match(jsx, /'--c-pick': ZONE_ISSUE_COLOR/)
+  assert.match(jsx, /style=\{\{ color: ZONE_ISSUE_COLOR \}\}/)
+  for (const theme of ['light', 'dark']) for (const severity of ['crit', 'warn', 'ok', 'none', 'note']) {
+    const token = ['none', 'note'].includes(severity) ? '--color-muted' : `--color-${severity}-on-pick`
+    assert.ok(contrast(colour(theme, token), colour(theme, '--color-pick-bg')) >= 4.5, `${theme}: ${severity}`)
+  }
+})
