@@ -1247,3 +1247,6 @@ func writeFailed(what string, status int) string {
 	}
 	return fmt.Sprintf("%s failed (%s)", what, statusPhrase(status))
 }
+
+// SameRecordData uses the create builder's DNS value comparison for restores.
+func SameRecordData(want, got M) bool { return sameRdata(want, got) }

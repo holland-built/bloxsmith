@@ -325,7 +325,7 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 		return madeState{}, 502, fmt.Errorf("could not read it from Infoblox (%d)", st)
 	}
 	look := lookOf(kind, obj)
-	before, _ := json.Marshal(obj)
+	before := restoreSnapshot(kind, obj)
 	m := madeState{label: look, look: look, ver: anyStr(obj["updated_at"]), before: before}
 	if m.label == "" {
 		m.label = id
@@ -520,6 +520,9 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 				}
 			} else {
 				x.Objects[0].Error = anyStr(res["error"])
+				if status >= 400 && status < 500 && status != http.StatusRequestTimeout {
+					x.Objects[0].Before = nil
+				}
 			}
 			return nil
 		}); err != nil {

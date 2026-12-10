@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -465,6 +464,9 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 			// check, which is not the same thing.
 			row := map[string]any{"id": o.ID, "kind": o.Kind, "label": o.Label,
 				"exists": st == 200, "gone": st == 404, "status": st}
+			if st != 200 && st != 404 {
+				row["blocked"] = "The object could not be read from Infoblox. Nothing will be deleted."
+			}
 			if st == 200 {
 				if why := runBlocker(cli, o, ours); why != "" {
 					row["blocked"] = why
@@ -566,7 +568,7 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 				failed++
 				continue
 			}
-			o.Before, _ = json.Marshal(before)
+			o.Before = restoreSnapshot(o.Kind, before)
 			if err := l.Change(id, func(x *runs.Run) error { x.Objects = objs; return nil }); err != nil {
 				o.State, o.Error, o.Outcome = runs.Error, "The saved copy could not be recorded. Nothing was deleted.", outcomeNotSent
 				failed++
@@ -587,6 +589,9 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 					// This retry was refused, but the first delete may have landed.
 					o.Error, o.Outcome = rest.OutcomeUnknown, outcomeUnknown
 				}
+				if status >= 400 && status < 500 && status != http.StatusRequestTimeout && o.Outcome != outcomeUnknown {
+					o.Before = nil
+				}
 				failed++
 			}
 		}
@@ -599,17 +604,6 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		} else {
 			x.Status = runs.Removed
 			x.Error = ""
-			// A completed Remove is the delete record; retain its job and IDs.
-			// Partial removals keep their source so remaining items stay findable.
-			allRemoved := true
-			for _, o := range objs {
-				if o.State != runs.Deleted && o.State != runs.Gone {
-					allRemoved = false
-				}
-			}
-			if allRemoved && run.Job != "demo" {
-				x.Source = "delete"
-			}
 		}
 		run = *x
 		return nil

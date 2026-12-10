@@ -61,7 +61,7 @@ type Object struct {
 	// lookOf). A delete compares it with the object now, so something someone
 	// else has since changed is not called safe. Empty on older records.
 	Look string `json:"look,omitempty"`
-	// Before is the full API body saved before a real delete, never a preview.
+	// Before holds only restore inputs saved before a real delete, never a preview.
 	Before json.RawMessage `json:"before,omitempty"`
 	// NewID names the replacement after a restore; the original ID stays above.
 	NewID string `json:"new_id,omitempty"`
@@ -104,6 +104,15 @@ func Open(stateDir string) *Ledger {
 	l := &Ledger{path: filepath.Join(stateDir, "desk_runs.json")}
 	_ = l.update(func(rs []Run) ([]Run, error) {
 		for i := range rs {
+			for j := range rs[i].Objects {
+				o := &rs[i].Objects[j]
+				if (o.State == "restoring" || o.State == "restored") && o.NewID == "" {
+					// A crash can happen after the POST reached Infoblox. Without
+					// its new ID we cannot safely retry: keep the claim locked.
+					o.State, o.Outcome = "restored", "unknown"
+					o.Error = "Bloxsmith stopped during restore. Check Infoblox before trying again; the item may already exist."
+				}
+			}
 			switch rs[i].Status {
 			case Building:
 				rs[i].Status = Failed
@@ -143,6 +152,7 @@ func (l *Ledger) load() ([]Run, error) {
 // save writes the file atomically: temp file, fsync, rename. A lost write here
 // would lose the only record of what to remove.
 func (l *Ledger) save(rs []Run) error {
+	trimRestoreBodies(rs, time.Now())
 	if err := os.MkdirAll(filepath.Dir(l.path), 0o755); err != nil {
 		return err
 	}
@@ -275,4 +285,38 @@ func (l *Ledger) MarkObject(runID, kind, id, state string) error {
 		}
 		return nil
 	})
+}
+
+// trimRestoreBodies runs on every rewrite, including startup recovery. Unknown
+// dates on legacy runs still count toward the cap, and sort before dated runs.
+func trimRestoreBodies(rs []Run, now time.Time) {
+	type copyAt struct {
+		run, object int
+		created     time.Time
+	}
+	var copies []copyAt
+	for i := range rs {
+		created, _ := time.Parse(time.RFC3339, rs[i].Created)
+		for j := range rs[i].Objects {
+			o := &rs[i].Objects[j]
+			if len(o.Before) == 0 {
+				continue
+			}
+			supported := false
+			switch o.Kind {
+			case "dns_record", "dns_zone", "subnet", "address_block", "dhcp_range", "host":
+				supported = true
+			}
+			if !supported || (!created.IsZero() && created.Before(now.Add(-30*24*time.Hour))) {
+				o.Before = nil
+				continue
+			}
+			copies = append(copies, copyAt{i, j, created})
+		}
+	}
+	sort.SliceStable(copies, func(i, j int) bool { return copies[i].created.After(copies[j].created) })
+	for i := 500; i < len(copies); i++ {
+		c := copies[i]
+		rs[c.run].Objects[c.object].Before = nil
+	}
 }

@@ -20,7 +20,7 @@ const restoreNote = "It gets a new ID. Anything that pointed at the old one will
 // Only these kinds have create builders. A saved copy is never a raw POST body.
 var restoreFields = map[string]string{
 	"dns_record":    "zone name_in_zone absolute_name_spec type rdata ttl comment tags disabled",
-	"dns_zone":      "fqdn view comment tags disabled",
+	"dns_zone":      "fqdn view comment tags disabled primary_type",
 	"subnet":        "address cidr name comment tags space disabled",
 	"address_block": "address cidr space comment tags",
 	"dhcp_range":    "start end space comment tags disabled",
@@ -66,7 +66,9 @@ func (d *Deps) madeRestore(w http.ResponseWriter, r *http.Request, b map[string]
 		refuse(404, "The delete record was not found.")
 		return
 	}
-	if run.Source != "delete" || run.Tenant != tenant {
+	// Desk removals keep their maker source. A saved body plus the confirmed
+	// Deleted object state below is the delete record, even on a maker run.
+	if run.Tenant != tenant {
 		refuse(409, "Only a recorded delete on this account can be restored.")
 		return
 	}
@@ -119,7 +121,7 @@ func (d *Deps) madeRestore(w http.ResponseWriter, r *http.Request, b map[string]
 	}
 	binding, _ := json.Marshal([]any{runID, obj.State, json.RawMessage(obj.Before), state, would})
 	confirm := confirmCode(tenant, "restore:"+kind, id, string(binding), true)
-	out := map[string]any{"ok": true, "dry_run": dry, "run": runID, "kind": kind, "old_id": id, "label": label, "path": path, "would_create": would, "note": restoreNote}
+	out := map[string]any{"ok": true, "dry_run": dry, "run": runID, "kind": kind, "old_id": id, "label": label, "path": path, "would_create": would, "note": restoreNote, "not_restored": restoreOmissions[kind]}
 	if dry {
 		out["confirm"] = confirm
 		d.json(w, r, 200, out)
@@ -132,7 +134,7 @@ func (d *Deps) madeRestore(w http.ResponseWriter, r *http.Request, b map[string]
 	// Claim under the ledger lock BEFORE the upstream write. Even an uncertain
 	// response or a process restart must not let a second press create a duplicate.
 	if err := l.Change(runID, func(x *runs.Run) error {
-		if x.Source != "delete" || x.Tenant != tenant {
+		if x.Tenant != tenant {
 			return fmt.Errorf("the delete record changed")
 		}
 		for i := range x.Objects {
@@ -142,6 +144,7 @@ func (d *Deps) madeRestore(w http.ResponseWriter, r *http.Request, b map[string]
 					return fmt.Errorf("already restored or changed")
 				}
 				o.State = "restored"
+				o.Outcome = outcomeUnknown
 				o.Error = "Restore started. Check Infoblox if no new ID is recorded."
 				return nil
 			}
@@ -178,6 +181,14 @@ func (d *Deps) madeRestore(w http.ResponseWriter, r *http.Request, b map[string]
 			for i := range x.Objects {
 				if x.Objects[i].Kind == kind && x.Objects[i].ID == id {
 					x.Objects[i].Error = why
+					// Only a definite refusal permits retry. A timeout (including
+					// HTTP 408), 5xx or unreadable success may have created it.
+					if status >= 400 && status < 500 && status != http.StatusRequestTimeout && !createdUnreadable(res) && !resultOK(res) {
+						x.Objects[i].State = runs.Deleted
+						x.Objects[i].Outcome = outcomeRefused
+					} else {
+						x.Objects[i].Outcome = outcomeUnknown
+					}
 				}
 			}
 			return nil
@@ -200,7 +211,7 @@ func (d *Deps) madeRestore(w http.ResponseWriter, r *http.Request, b map[string]
 		for i := range x.Objects {
 			if x.Objects[i].Kind == kind && x.Objects[i].ID == id {
 				x.Objects[i].NewID = newID
-				x.Objects[i].Error = ""
+				x.Objects[i].Error, x.Objects[i].Outcome = "", ""
 			}
 		}
 		return nil
@@ -296,9 +307,6 @@ func restoreInput(cli *edit.Client, kind string, saved map[string]any) (map[stri
 			}
 			name = strings.TrimSuffix(strings.TrimSuffix(absolute, suffix), ".")
 		}
-		if err := clash("dns/record", map[string]any{"zone": saved["zone"], "name_in_zone": name}); err != nil {
-			return nil, nil, err
-		}
 		input["zone_id"], input["name_in_zone"] = saved["zone"], name
 		if name == "" {
 			input["name_in_zone"] = "@"
@@ -308,6 +316,32 @@ func restoreInput(cli *edit.Client, kind string, saved map[string]any) (map[stri
 			return nil, nil, err
 		}
 		input["value"] = value
+		wanted, err := edit.Rdata(strings.ToUpper(anyStr(saved["type"])), value)
+		if err != nil {
+			return nil, nil, err
+		}
+		zoneTerm, err := eq("zone", saved["zone"])
+		if err != nil {
+			return nil, nil, fmt.Errorf("The saved DNS zone cannot be checked.")
+		}
+		nameTerm, err := eq("name_in_zone", name)
+		if err != nil {
+			return nil, nil, fmt.Errorf("The saved DNS name cannot be checked.")
+		}
+		rows, err := cli.Rest.GetStrict("/api/ddi/v1/dns/record", map[string]string{"_filter": zoneTerm + " and " + nameTerm, "_limit": "1000"})
+		if err != nil {
+			return nil, nil, fmt.Errorf("The DNS name could not be checked. Nothing was created.")
+		}
+		for _, row := range rows {
+			record, _ := row.(map[string]any)
+			rdata, _ := record["rdata"].(map[string]any)
+			if anyStr(record["type"]) == "" || rdata == nil {
+				return nil, nil, fmt.Errorf("A record is already there, but its type or data could not be checked. Nothing was created.")
+			}
+			if strings.EqualFold(anyStr(record["type"]), anyStr(saved["type"])) && edit.SameRecordData(wanted, rdata) {
+				return nil, nil, fmt.Errorf("That DNS record already exists with the same type and data. Nothing was created.")
+			}
+		}
 	case "dns_zone":
 		if anyStr(saved["primary_type"]) != "" && saved["primary_type"] != "cloud" {
 			return nil, nil, fmt.Errorf("Only cloud DNS zones can be restored with this builder.")
