@@ -330,7 +330,7 @@ const GroupSection = ({ group, tab, onPick }) => {
           onClick={onPick}
           className={
             'flex items-center justify-between gap-2 h-8 px-2.5 rounded-control text-copy no-underline ' +
-            (t.id === tab ? 'bg-fill-quiet text-txt font-semibold' : 'text-field-txt hover:bg-fill-quiet hover:text-txt')
+            (t.id === tab ? 'bg-pick-bg text-txt font-semibold' : 'text-field-txt hover:bg-pick-bg hover:text-txt')
           }
         >
           <span>{t.label}</span>

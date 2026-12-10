@@ -18,7 +18,10 @@
 .dns-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column }
 .dns-kind { all: unset; box-sizing: border-box; position: relative; display: flex; justify-content: space-between; gap: 10px; width: 100%;
   padding: 8px 8px 10px; border-radius: var(--radius-control); cursor: pointer; font-size: var(--text-label) }
-.dns-kind:hover { background: color-mix(in srgb, var(--ov-soft) 70%, transparent) }
+@media (hover: hover) {
+  .dns-kind:hover { background: var(--color-pick-bg) }
+  .dns-kind:hover .dns-kind-n { color: var(--c-pick, var(--c)) }
+}
 .dns-kind:focus-visible { outline: 2px solid var(--ov-accent); outline-offset: 0 }
 .dns-kind-name { min-width: 0 }
 .dns-kind-n { font-weight: 600; color: var(--c) }

@@ -77,7 +77,7 @@ function WriteAccessBanner({ isAdmin }) {
   if (!wt.readOnly) return null
 
   return (
-    <div role="status" className="mb-4 rounded-control border px-3 py-2.5 text-copy" style={{ borderColor: 'var(--color-warn)' }}>
+    <div role="status" className="mb-4 rounded-surface border px-3 py-2.5 text-copy" style={{ borderColor: 'var(--color-warn)' }}>
       <p>
         <strong>{wt.name} is read-only.</strong> Preview works, because it changes nothing. Apply is off until the tenant is switched to read-write.
       </p>

@@ -57,6 +57,8 @@
   --color-text-secondary: #8A8F98;
   --color-border: #23252A;
   --color-accent: #0071E3;
+  --color-accent-hover: #006AD6;
+  --color-accent-pressed: #005FC2;
   /* The restore preview uses the same blue action as the rest of the app. */
   --color-action-solid: #0071E3;
   --color-on-action: #FFFFFF;
@@ -229,6 +231,8 @@
   --color-text-secondary: #66666B;
   --color-border: #D2D2D7;
   --color-accent: #0071E3;
+  --color-accent-hover: #006AD6;
+  --color-accent-pressed: #005FC2;
   --color-accent-muted: #E8E8ED;
   --color-field-border: #86868B;
   --color-info: #0066CC;
@@ -910,3 +914,11 @@ main tr:has(input[type="checkbox"]:checked) > td,
 .chart-legend i { display: inline-block; width: 10px; height: 10px; flex: none; }
 .chart-no-data { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--color-muted); }
 .chart-no-data i { width: 24px; height: 24px; border-radius: var(--radius-mark); background: var(--color-chart-no-data); border: 1px solid var(--color-chart-no-data-edge); }
+
+/* Primary actions without their own hover style use the house states. */
+@layer utilities {
+  @media (hover: hover) {
+    .bg-accent.text-on-accent:not(:disabled):not([class*="hover:"]):hover { background-color: var(--color-accent-hover) }
+  }
+  .bg-accent.text-on-accent:not(:disabled):not([class*="hover:"]):active { background-color: var(--color-accent-pressed) }
+}

@@ -31,8 +31,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 function Chip({ on, onClick, children }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={`text-copy px-3 py-1.5 rounded-control border ${on ? 'bg-field font-medium text-txt' : 'border-border text-muted hover:border-border-hover'}`}
-      style={on ? { borderColor: COLORS.link } : undefined}>
+      className={`text-copy px-3 py-1.5 rounded-control border ${on ? 'bg-pick-bg border-border font-medium text-txt' : 'border-border text-muted hover:border-border-hover'}`}>
       {children}
     </button>
   )

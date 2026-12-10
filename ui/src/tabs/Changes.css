@@ -3,7 +3,7 @@
    read as one product; only what is particular to this page is here. */
 
 /* The page's two panels take the soft card of Overview's top half. */
-.chg [data-panel-id] { --radius-surface: 16px; border-color: var(--ov-line); box-shadow: var(--ov-shadow) }
+.chg [data-panel-id] { border-color: var(--ov-line) }
 
 .chg-pills { display: inline-flex; flex-wrap: wrap; gap: 8px }
 .chg-dim { color: var(--ov-muted) }
@@ -12,9 +12,10 @@
 .chg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ov-line) }
 .chg-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 10px; border-right: 1px solid var(--ov-line); min-width: 0; color: var(--ov-ink2) }
 .chg-tile:last-child { border-right: 0 }
-.chg-tile:hover { background: color-mix(in srgb, var(--ov-soft) 70%, transparent) }
+.chg-tile:hover { background: var(--color-pick-bg) }
 .chg-tile .ov-num { color: var(--ov-ink) }
 .chg-tile .ov-num.chg-alarm { color: var(--ov-crit) }
+.chg-tile:hover .ov-num.chg-alarm, .chg-tile:hover .ov-verdict.crit { color: var(--color-crit-on-pick) }
 .chg-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 @media (max-width: 760px) {
   .chg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -29,14 +30,14 @@
 .chg-cap { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--text-hint); color: var(--ov-ink2) }
 /* Above the list, it lines up with the list's own lines. */
 [data-changes-cap-region] .chg-cap { margin: 0 8px 8px }
-.chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ov-line2); font-size: var(--text-note); font-style: italic; color: var(--ov-muted) }
+.chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; @apply rounded-full; outline: 1px solid var(--color-chart-other); outline-offset: -1px; font-size: var(--text-note); font-style: italic; color: var(--ov-muted) }
 
 .chg-do { color: var(--ov-muted) }
 
 /* The key to the coloured dots that start each row of the feed. */
 .chg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 8px 8px; font-size: var(--text-hint); color: var(--ov-muted) }
 .chg-legend > span { display: inline-flex; align-items: center; gap: 6px }
-.chg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50% }
+.chg-dot { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-mark) }
 
 .chg-span { padding: 0 8px 8px; font-size: var(--text-label); color: var(--ov-muted) }
 .chg-span b { color: var(--ov-ink); font-weight: 600 }

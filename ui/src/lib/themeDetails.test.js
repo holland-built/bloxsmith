@@ -73,7 +73,7 @@ test('retired blue fills do not remain in UI source', () => {
 })
 
 test('Visibility uses the neutral selected fill', () => {
-  assert.match(read('tabs/visibility/Visibility.css'), /\.vis-tile\.on\s*\{\s*background: var\(--color-accent-muted\)/)
+  assert.match(read('tabs/visibility/Visibility.css'), /\.vis-tile\.on\s*\{\s*background: var\(--color-pick-bg\)/)
 })
 
 test('tab styles no longer hard-code 8px or 9px corners', () => {

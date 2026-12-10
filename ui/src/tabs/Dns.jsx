@@ -46,6 +46,7 @@ import UpdatedPill from './UpdatedPill.jsx'
 // broken. (zones pulls dnsViews server-side to resolve view names; that is the
 // server's dependency closure, not something this tab reads.)
 const SLICES = ['zones']
+const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted)))`
 
 // Both charts on this tab share one shape; only they wait for recharts.
 const GradientArea = lazy(() => import('../charts/GradientArea.jsx'))
@@ -545,7 +546,7 @@ function ZoneKpis({ panelId, zones, zonesStatus, loading }) {
             <li key={k}>
               <button type="button" className="dns-kind" onClick={() => open(k)} aria-label={`${issueWord(k)}: ${countOf(n, 'zone')}. Show them.`}>
                 <span className="dns-kind-name">{issueWord(k)}</span>
-                <span className="dns-kind-n" style={{ '--c': COLORS[PROBLEM_SEV.zoneIssues] }}>{n.toLocaleString()}</span>
+                <span className="dns-kind-n" style={{ '--c': COLORS[PROBLEM_SEV.zoneIssues], '--c-pick': ZONE_ISSUE_COLOR }}>{n.toLocaleString()}</span>
                 <i className="dns-kind-bar" aria-hidden="true" style={{ '--w': `${(n / top) * 100}%`, '--c': COLORS[PROBLEM_SEV.zoneIssues] }} />
               </button>
             </li>
@@ -738,7 +739,7 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
   const rows = useMemo(() => sorted.map((z) => {
     const issues = hasIssues(z)
     const issuesCell = issues ? (
-      <span className="text-note inline-flex items-center gap-1.5" style={{ color: COLORS[PROBLEM_SEV.zoneIssues] }}>
+      <span className="text-note inline-flex items-center gap-1.5" style={{ color: ZONE_ISSUE_COLOR }}>
         <i aria-hidden="true" className="w-2 h-2 rounded-full inline-block shrink-0" style={{ background: COLORS[PROBLEM_SEV.zoneIssues] }} />
         {z.issues.map(issueWord).join(', ')}
       </span>

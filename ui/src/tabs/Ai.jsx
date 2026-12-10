@@ -109,7 +109,7 @@ function Message({ item, onRetry, onAsk }) {
                   type="button"
                   disabled={!onAsk}
                   onClick={() => onAsk(sg)}
-                  className="w-full text-left py-2.5 px-0.5 text-txt hover:bg-fill-quiet disabled:opacity-60"
+                  className="w-full text-left py-2.5 px-0.5 text-txt hover:bg-pick-bg disabled:opacity-60"
                 >
                   {sg}
                 </button>
@@ -712,7 +712,7 @@ function ChatCard({ panelId }) {
         ref={askRef}
         type="button"
         className="shrink-0 min-w-16 px-4.5 py-2 border border-transparent bg-clip-border rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
-        style={{ background: busy ? '#a12b3a' : COLORS.accent }}
+        style={{ background: busy ? COLORS.crit : COLORS.accent, color: busy ? 'var(--color-on-crit)' : 'var(--color-on-accent)' }}
         // The second press of a double-click on Ask must not stop it.
         onClick={(e) => { if (!busy) submit(); else if (e.detail < 2) stop() }}
         disabled={!busy && (!input.trim() || !accepted(egress))}
@@ -756,7 +756,7 @@ function ChatCard({ panelId }) {
               <div className={EXAMPLE_GRID}>
                 {QUESTIONS.map((sg) => (
                   <button key={sg} type="button" onClick={() => ask(sg)}
-                    className="text-left text-copy px-3 py-2.5 rounded-control border border-border text-field-txt hover:bg-fill-quiet">
+                    className="text-left text-copy px-3 py-2.5 rounded-control border border-border text-field-txt hover:bg-pick-bg">
                     {sg}
                   </button>
                 ))}

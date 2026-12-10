@@ -40,7 +40,7 @@
 .vl-readout { min-height: 20px; font-size: var(--text-label); line-height: 20px; font-variant-numeric: tabular-nums }
 .vl-readout strong { font-weight: 600 }
 .vl-spark { display: flex; align-items: flex-end; gap: 2px; height: 96px }
-.vl-spark.is-live { cursor: pointer; border-radius: 4px; touch-action: pan-y; -webkit-tap-highlight-color: transparent }
+.vl-spark.is-live { cursor: pointer; border-radius: var(--radius-mark); touch-action: pan-y; -webkit-tap-highlight-color: transparent }
 .vl-spark.is-live:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px }
 .vl-bar { flex: 1 1 0; min-width: 0; height: var(--h); border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--color-series); transition: background-color 120ms ease-out }
 .vl-bar.is-peak { outline: 1px dashed var(--color-txt); outline-offset: -1px }
@@ -77,8 +77,8 @@
 .vl-report td.vl-word { font-size: var(--text-label); font-weight: 500 }
 .vl-report footer { padding-top: 8px; border-top: 1px solid var(--color-line-2); color: var(--color-muted); font-size: var(--text-hint) }
 
-@media (hover: hover) { .vl-print:not(:disabled):hover { background: color-mix(in srgb, var(--color-accent) 88%, black) } }
-.vl-print:not(:disabled):active { scale: .96 }
+@media (hover: hover) { .vl-print:not(:disabled):hover { background: var(--color-accent-hover) } }
+.vl-print:not(:disabled):active { scale: .96; background: var(--color-accent-pressed) }
 
 /* Motion: the bars rise once, only for people who have not asked for less. */
 @media (prefers-reduced-motion: no-preference) {
@@ -103,12 +103,13 @@
   /* A dark theme's color-scheme paints the page margins dark otherwise. */
   html:has(.vl-report) { color-scheme: light !important }
   body:has(.vl-report) *:not(:has(.vl-report)):not(.vl-report):not(.vl-report *) { display: none !important }
-  html:has(.vl-report), body:has(.vl-report), body:has(.vl-report) *:has(.vl-report) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #fff !important; transform: none !important; animation: none !important }
+  html:has(.vl-report), body:has(.vl-report), body:has(.vl-report) *:has(.vl-report) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #FFFFFF !important; transform: none !important; animation: none !important }
   .vl-report {
     display: flex !important;
-    --color-card: #fff; --color-card-border: #fff; --color-txt: #111; --color-muted: #444; --color-line-2: #ddd; --color-border: #999; --color-accent: #2456b8; --color-grid: #ddd;
-    page: vl-report; max-width: none; padding: 0 !important; gap: 30px; border: 0; box-shadow: none; color: #111; background: #fff; animation: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact
+    --color-card: #FFFFFF; --color-card-border: #86868B; --color-txt: #1D1D1F; --color-muted: #66666B; --color-line-2: #86868B; --color-border: #86868B; --color-accent: #0071E3; --color-series: #0071E3; --color-chart-tick: #66666B; --color-chart-no-data: #E8E8ED; --color-chart-no-data-edge: #86868B; --color-grid: #86868B;
+    page: vl-report; max-width: none; padding: 0 !important; gap: 30px; border: 0; box-shadow: none; color: var(--color-txt); background: #FFFFFF; animation: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact
   }
+  .vl-report > header { border-bottom-color: var(--color-border) }
   .vl-answer { font-size: 18px }
   .vl-report .vl-big { font-size: 54px }
   .vl-report .vl-spark { height: 150px }

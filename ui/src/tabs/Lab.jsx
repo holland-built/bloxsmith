@@ -202,7 +202,7 @@ export default function Lab() {
           {STEPS.map((label, i) => (
             <button key={label} type="button" aria-current={step === i ? 'step' : undefined} disabled={!reachable[i] || !!busy}
               onClick={() => setStep(i)}
-              className={`px-4 py-2 text-copy border border-card-border border-b-4 ${step === i ? 'font-bold bg-fill-quiet' : 'bg-card'} ${FOCUS_RING} disabled:text-dim`}
+              className={`px-4 py-2 text-copy border border-card-border border-b-4 ${step === i ? 'font-bold bg-pick-bg' : 'bg-card'} ${FOCUS_RING} disabled:text-dim`}
               style={step === i ? { borderBottomColor: COLORS.accent } : undefined}>{label}</button>
           ))}
         </nav>
@@ -377,7 +377,7 @@ export default function Lab() {
               <ul className="list-disc pl-5 text-copy mb-3 break-words" aria-label="Left in place">{build.left.map((x) => <li key={x}>{x}</li>)}</ul>
             )}
             {removal && (
-              <div className="border border-card-border rounded-control p-3 mb-3 text-copy">
+              <div className="border border-card-border rounded-surface p-3 mb-3 text-copy">
                 <p className="font-semibold mb-1">Tear down removes these:</p>
                 <ul className="list-disc pl-5 mb-2 break-words">{removal.removes.map((x) => <li key={x}>{x}</li>)}</ul>
                 {removal.left.length > 0 && (<>

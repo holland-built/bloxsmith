@@ -900,7 +900,7 @@ export function ManageRecordsPanel({ start = {} }) {
                 const isEditing = editingId === row.id
                 const isArmed = armedId === row.id
                 return (
-                  <div key={row.id} className="rounded-control border border-border p-2">
+                  <div key={row.id} className="rounded-surface border border-border p-2">
                     <div className="flex flex-wrap items-center gap-2 text-copy">
                       <span className="font-mono text-note w-[110px] shrink-0 truncate" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
                       <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
@@ -1124,7 +1124,7 @@ export function ManageAddressesPanel({ start = {} }) {
               {addresses.map((row) => {
                 const isArmed = armedId === row.id
                 return (
-                  <div key={row.id} className="rounded-control border border-border p-2">
+                  <div key={row.id} className="rounded-surface border border-border p-2">
                     <div className="flex flex-wrap items-center gap-2 text-copy">
                       <span className="font-mono text-note w-[140px] shrink-0 truncate" title={row.address}><ItemLink kind="address" value={row.address} /></span>
                       <span className="text-note text-muted w-[80px] shrink-0 truncate" title={row.state}>{row.state}</span>

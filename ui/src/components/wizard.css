@@ -4,7 +4,7 @@
 .wizard-bar { display:grid; gap:4px; margin:8px 0 20px; padding:0; list-style:none; }
 .wizard-bar li { min-width:0; }
 .wizard-bar button { display:block; width:100%; height:20px; position:relative; border-radius:var(--radius-mark); }
-.wizard-bar button::after { content:''; position:absolute; inset:8px 0; background:var(--color-border); border-radius:var(--radius-mark); }
+.wizard-bar button::after { content:''; position:absolute; inset:8px 0; background:var(--color-chart-other); border-radius:var(--radius-mark); }
 .wizard-bar button[data-done="true"]::after { background:var(--color-accent); }
 .wizard-bar button:disabled { cursor:default; }
 .wizard-body > h2 { font-size:var(--text-title); line-height:1.25; font-weight:650; margin:0 0 6px; }
@@ -16,6 +16,8 @@
 .wizard-next { display:flex; flex-wrap:wrap; gap:12px; }
 .wizard-primary, .wizard-back { min-height:40px; padding:9px 16px; border-radius:var(--radius-control); font-size:var(--text-copy); }
 .wizard-primary { background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
+@media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } }
+.wizard-primary:not(:disabled):active { background:var(--color-accent-pressed); }
 .wizard-primary:disabled { background:var(--color-field); color:var(--color-muted); cursor:not-allowed; }
 .wizard-back { color:var(--color-txt); }
 .wizard-choices { display:grid; gap:10px; min-width:0; }

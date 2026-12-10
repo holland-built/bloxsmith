@@ -142,3 +142,15 @@ test('following a subnet link opens the Editor with that subnet picked', async (
   await expect(page.getByRole('button', { name: 'Delete Subnet' })).toBeVisible();
   expect(finds).toEqual(['10.3.0.0']);
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`Apple-Linear Network: overlap hover remains visible in ${theme}`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await page.goto('/#network');
+    const row = panel(page).getByRole('button', { name: /10\.0\.0\.0\/8/ });
+    await row.hover();
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+  });
+}

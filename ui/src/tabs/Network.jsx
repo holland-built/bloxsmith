@@ -420,7 +420,7 @@ function Overlaps({ panelId, overlaps, only, hp }) {
                   aria-expanded={isOpen}
                   aria-controls={isOpen ? `${listId}-${i}` : undefined}
                   onClick={() => setOpen(isOpen ? null : g.range)}
-                  className="w-full flex items-center gap-2 text-note text-left py-0.5 px-1 rounded-control cursor-pointer hover:bg-fill-quiet"
+                  className="w-full flex items-center gap-2 text-note text-left py-0.5 px-1 rounded-control cursor-pointer hover:bg-pick-bg"
                 >
                   <span aria-hidden="true" className="w-3 text-muted">{isOpen ? '−' : '+'}</span>
                   <span className="w-[120px] truncate text-muted font-mono" title={g.range}>{g.range}</span>

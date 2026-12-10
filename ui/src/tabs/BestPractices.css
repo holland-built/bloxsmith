@@ -21,12 +21,12 @@
 .bp-cell.unknown { background: transparent; box-shadow: none; outline: 1.5px dashed var(--bp-unknown); outline-offset: -1.5px }
 
 /* marks: ring with a symbol */
-.bp-ring { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; font-size: var(--text-label); font-weight: 700; line-height: 1 }
+.bp-ring { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; @apply rounded-full; font-size: var(--text-label); font-weight: 700; line-height: 1 }
 .bp-ring.sm { width: 18px; height: 18px; font-size: var(--text-note) }
 .bp-ring.ok { color: var(--pill-ok-fg); background: var(--pill-ok-bg) }
 .bp-ring.unknown { color: var(--bp-unknown); border: 1.5px dashed var(--bp-unknown) }
 .bp-ring.crit { color: var(--color-on-crit); background: var(--ov-crit) } .bp-ring.warn { color: var(--color-on-warn); background: var(--ov-warn) }
-.bp-ring.none { color: var(--ov-muted); border: 1.5px solid var(--ov-line2) }
+.bp-ring.none { color: var(--ov-muted); border: 1.5px solid var(--color-field-border) }
 
 /* the list: one row per check, the number in front */
 .bp-list { list-style: none; margin: 0; padding: 0 }
@@ -45,7 +45,7 @@
 .bp-act { padding-top: 4px }
 
 /* a problem opens to show what is affected */
-.bp-main summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 6px }
+.bp-main summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: var(--radius-control) }
 .bp-main summary::-webkit-details-marker { display: none }
 .bp-main summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: 2px; border-right: 1.5px solid var(--ov-muted); border-bottom: 1.5px solid var(--ov-muted); transform: rotate(-45deg); transition: transform .15s }
 .bp-main[open] summary::after { transform: rotate(45deg) translate(-2px, -2px) }
