@@ -620,6 +620,8 @@ function LookalikeTable({ panelId, lookalikes }) {
         // Previously byte-identical to a genuinely empty result ("no data") —
         // a dead feed read as a clean estate.
         <FeedUnavailable reason={lookalikes.error.message || undefined} label="Couldn't load Lookalike domain information" />
+      ) : d.unavailable && !d.not_entitled ? (
+        <FeedUnavailable reason={d.unavailable} label="Couldn't load Lookalike Domains service" />
       ) : d.unavailable || rows.length === 0 ? (
         <Empty>{d.unavailable || 'No lookalike domains found'}</Empty>
       ) : (

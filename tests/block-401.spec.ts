@@ -32,7 +32,7 @@ const HUB_SECURITY_ONE_EVENT = {
   availability: 'ok',
 };
 
-test('block-domain 401 with no dashToken surfaces "token required" message', async ({ page }) => {
+test('block-domain 401 with no dashToken says where to enter the dashboard token', async ({ page }) => {
   await page.route('**/api/hub/security*', (route) => fulfillJson(route, HUB_SECURITY_ONE_EVENT));
   // A writable tenant: on a read-only one Block is off and never sends (uiux-read-only.spec.ts).
   await page.route('**/api/vault/write-target*', (route) => fulfillJson(route, { known: true, tenant: 't/-', label: 'T', writable: true }));
@@ -54,5 +54,6 @@ test('block-domain 401 with no dashToken surfaces "token required" message', asy
   await expect(rows.first()).toBeVisible();
 
   await rows.first().getByRole('button', { name: 'Block' }).click();
-  await expect(page.getByText(/token required.*Settings/)).toBeVisible();
+  await expect(rows.first().getByText('Enter the dashboard token in Settings at the top right, under Security.', { exact: true })).toBeVisible();
+  await expect(rows.first().getByText('blocked ✓', { exact: true })).toHaveCount(0);
 });

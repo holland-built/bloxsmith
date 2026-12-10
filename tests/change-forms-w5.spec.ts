@@ -304,14 +304,20 @@ test('D1: a subnet\'s address block is picked within one IP space, so same-addre
   let sent: Record<string, unknown> | null = null;
   await page.route('**/api/edit/subnet', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true, would_create: {} } }); });
   await page.goto('/#editor?type=subnet');
+  await newEditorItem(page);
   const form = page.locator('[data-editor-form]');
   const blocks = form.getByRole('combobox', { name: 'Address block' });
+  await expect(blocks).toBeDisabled();
+  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Space A' });
+  await expect(blocks.locator('option')).toHaveCount(2);
+  await blocks.selectOption('ipam/address_block/in-a');
   // Every option that can be picked reads differently from the others.
-  await page.waitForLoadState('networkidle');
   const labels = (await blocks.locator('option').allTextContents()).slice(1);
   expect(new Set(labels).size).toBe(labels.length);
 
   await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Space B' });
+  await expect(blocks).toHaveValue('');
+  await expect(blocks.locator('option[value="ipam/address_block/in-a"]')).toHaveCount(0);
   await expect(blocks.locator('option')).toHaveCount(2);
   await blocks.selectOption('ipam/address_block/in-b');
   await form.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
@@ -320,4 +326,5 @@ test('D1: a subnet\'s address block is picked within one IP space, so same-addre
   expect(sent).toMatchObject({ block_id: 'ipam/address_block/in-b', cidr: 26 });
   // The space only narrows the list; the subnet create does not take it.
   expect(sent).not.toHaveProperty('space');
+  expect(sent).not.toHaveProperty('block_space');
 });

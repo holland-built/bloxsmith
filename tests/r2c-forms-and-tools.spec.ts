@@ -146,7 +146,9 @@ test('R2-E5: with policies failed, Site lists says to wait for them, not to pick
   await goToWizardStep(page, 3);
   await expect(page.getByText('Could not load security policies.')).toBeVisible();
   await expect(page.getByText(/pick a policy/)).toHaveCount(0);
-  await expect(page.getByText(/wait for the security policies to load/)).toBeVisible();
+  await expect(wizard(page).getByText(/wait for the security policies to load/)).toBeVisible();
+  await expect(page.locator('[data-daily]').getByText(/wait for the security policies to load/)).toBeVisible();
+  await expect(page.locator('[data-daily]').getByRole('button', { name: 'Propose changes every day' })).toBeDisabled();
   await expect(wizard(page).getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
 });
 

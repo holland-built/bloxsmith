@@ -1,4 +1,4 @@
-import { goToWizardStep, checkWizard } from './wizard-helpers';
+import { goToWizardStep, checkWizard, expectStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 
 // Site lists (owner, 2026-11-12): sites from the top sites, a CSV or pasted
@@ -7,6 +7,10 @@ import { test, expect } from './fixtures';
 // and a never-add list is left out (owner, 2026-11-13).
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+test.beforeEach(async ({ page }) => {
+  // Apply tests own their permission state, just as they own the write replies.
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: 'site-lists-test/-', label: 'Site lists test', writable: true, require_ref: false })));
+});
 const TARGETS = {
   ok: true,
   lists: [{ id: 5, name: 'vip', item_count: 3, policies: ['Office'] }],
@@ -64,8 +68,9 @@ test('pasted sites go into a new list, placed where asked, with the action asked
   expect(sent.at(-1)).toMatchObject({ dry: true, domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 
   await page.getByRole('button', { name: 'Make these 2 changes' }).click();
+  await expectStep(wizard(page), 5, 'Done');
   await expect(page.getByText('Done. top-sites gained 2 sites, and Office now uses it (rule 2).')).toBeVisible();
-  expect(sent.at(-1)).toMatchObject({ dry: false, fingerprint: 'fp-1' });
+  expect(sent.at(-1)).toMatchObject({ dry: false, fingerprint: 'fp-1', domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 });
 
 test('the top sites compare InfoRank with this network, and the owner picks which go in', async ({ page }) => {

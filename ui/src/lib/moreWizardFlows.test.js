@@ -68,6 +68,45 @@ function nodes(node, match) {
 }
 const settle = async (page) => { await new Promise(resolve => setImmediate(resolve)); page.render() }
 
+test('failed policies keep both the wizard and daily proposals waiting for policies', () => {
+  const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
+    ...base, compareTop, neverAdd, parseCsv, parsePasted, changesLabel, tickedCount,
+    useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => ({ status: 'idle' }),
+    useApi: path => path.endsWith('targets') ? { error: { message: 'offline' } } : { data: { sites: [] } },
+    PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
+  })
+  const wizard = nodes(page.current, n => n.type === 'wizard')[0]
+  assert.ok(wizard.props.steps[2].needs.includes('wait for the security policies to load'))
+  const daily = nodes(page.current, n => n.type?.name === 'DailyProposals')[0]
+  assert.match(daily.props.why, /wait for the security policies to load/)
+  assert.doesNotMatch(daily.props.why, /pick a policy/)
+  assert.equal(daily.props.setup, null)
+})
+
+test('lookalike outages, missing subscription and a genuinely empty answer stay distinct', () => {
+  const supplied = { useChartTheme: () => ({ COLORS: {} }), Card: 'card', Empty: 'empty', Skeleton: 'skeleton', FeedUnavailable: 'failure', DataTable: 'table' }
+  const page = mount('../tabs/Security.jsx', 'LookalikeTable', supplied, {
+    lookalikes: { data: { domains: [], unavailable: 'Lookalike Domains service unavailable', not_entitled: false } },
+  })
+  const failure = nodes(page.current, n => n.type === 'failure')[0]
+  assert.equal(failure?.props.label, "Couldn't load Lookalike Domains service")
+  assert.equal(nodes(page.current, n => n.type === 'empty').length, 0)
+  assert.equal(page.current.props.right, null)
+  page.render({ lookalikes: { data: { domains: [], unavailable: 'Lookalike Domains is not included in your subscription', not_entitled: true } } })
+  assert.equal(nodes(page.current, n => n.type === 'failure').length, 0)
+  assert.equal(nodes(page.current, n => n.type === 'empty')[0].props.children[0], 'Lookalike Domains is not included in your subscription')
+  page.render({ lookalikes: { data: { domains: [] } } })
+  assert.equal(nodes(page.current, n => n.type === 'failure').length, 0)
+  assert.equal(nodes(page.current, n => n.type === 'empty')[0].props.children[0], 'No lookalike domains found')
+  assert.ok(page.current.props.right)
+})
+
+test('the job chooser defers account permission controls until they are needed', () => {
+  const source = read('../components/Wizard.jsx')
+  assert.match(source, /lazy\(\(\) => import\('\.\/WizardAccess\.jsx'\)\)/)
+  assert.doesNotMatch(source, /\/api\/vault\//)
+})
+
 test('demo keeps the successful build on step five after the preview is cleared', () => {
   const page = mount('../components/DemoSettingsForm.jsx', 'DemoSettingsForm', base, {
     st: { settings: demo }, wizard: true, ready: false, flow: { status: 'applied' },
@@ -104,6 +143,25 @@ const editorBase = {
   DevicesInput: 'devices', PrefixInput: 'prefix', FilterSelect: 'picker', FetchError: 'error',
   WritePreview: 'preview', ConfirmStep: 'confirm', setHashParams() {}, madeKind: () => false,
 }
+test('a delete check landing after changing the Editor kind or item cannot arm deletion', async () => {
+  for (const change of ['kind', 'item', 'back']) {
+    let release
+    const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+      madeKind: () => true, checkDelete: () => new Promise(resolve => { release = resolve }), whoMade: () => 'Made here',
+    }, { start: { type: 'dns_zone', id: 'zone-1' } })
+    nodes(page.current.props.footer, n => n.type === 'button')[0].props.onClick()
+    page.render()
+    if (change === 'kind') {
+      nodes(page.current.props.steps[0].body, n => n.type === 'button' && n.props.children.includes('Address block'))[0].props.onClick()
+    } else if (change === 'item') {
+      nodes(page.current.props.steps[1].body, n => n.type?.name === 'FindExisting')[0].props.onPick({ id: 'zone-2', fields: { fqdn: 'new.example' } })
+    } else page.current.props.flow.reset()
+    page.render()
+    release({ ok: true, data: { confirm: 'old-code' } })
+    await settle(page)
+    assert.equal(nodes(page.current.props.footer, n => n.type === 'confirm').length, 0, change)
+  }
+})
 test('Editor Tags changing IP space clears the old block and site before Preview', () => {
   const page = mount('../tabs/Editor.jsx', 'Editor', editorBase, {
     start: { type: 'tags', ip_space: 'Space A', address: '10.0.0.0/16', site: 'site-a' },

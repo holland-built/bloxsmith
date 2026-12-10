@@ -536,7 +536,7 @@ export default function SiteLists() {
     source !== 'top' && 'pick Top sites',
     source === 'top' && !tops && 'press Get both lists',
     (listMode !== 'existing' || !dailyList) && 'pick a list under Add to a list I have (make a new list first)',
-    !policyId && 'pick a policy',
+    (!policyId || !policy) && (targets.error && !policies.length ? 'wait for the security policies to load' : 'pick a policy'),
   ].filter(Boolean).join(', ')
   const dailySetup = dailyWhy ? null : {
     list_id: dailyList.id, list_name: dailyList.name, use, top: Number(top), policy_id: Number(policyId), action,

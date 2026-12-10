@@ -2,6 +2,7 @@ import { recentItems } from './made-helpers';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld, openTask } from './page-fixtures';
+import { goToWizardStep } from './wizard-helpers';
 
 // The safety and honest-results audit: a destructive press always has a separate
 // confirm with no timer, a failed load never reads as "nothing here", and a
@@ -157,12 +158,17 @@ test('2. a delete check that lands after switching item never arms the delete', 
   // ID box is gone).
   await page.route('**/api/edit/address_block/find*', (r) =>
     json(r, { items: [{ id: 'block-y', label: '10.9.0.0/16', fields: {} }] }));
+  await goToWizardStep(page, 1);
   await page.getByRole('button', { name: 'Address block', exact: true }).click();
+  await goToWizardStep(page, 2);
   await page.getByPlaceholder('Find by address or comment').fill('10.9');
   await page.getByRole('button', { name: '10.9.0.0/16' }).click();
   await expect(page.getByRole('button', { name: 'Delete Address block' })).toBeVisible();
+  const lateReply = page.waitForResponse('**/api/made/delete');
   release();
-  await page.waitForTimeout(300);
+  await (await lateReply).finished();
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.getByRole('button', { name: 'Delete Address block' })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'Permanently delete' })).toHaveCount(0);
 });
 

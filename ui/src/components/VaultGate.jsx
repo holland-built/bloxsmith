@@ -7,7 +7,7 @@ import { setGroups } from '../lib/groups.js'
 import { readDraft, saveDraft, setupSteps, setupRequired } from '../lib/wizardState.js'
 
 const Wizard = lazy(() => import('./Wizard.jsx'))
-const WizardAccess = lazy(() => import('./Wizard.jsx').then((m) => ({ default: m.WizardAccess })))
+const WizardAccess = lazy(() => import('./WizardAccess.jsx'))
 const AiProviderForm = lazy(() => import('./AiProviderForm.jsx'))
 
 const inCls =

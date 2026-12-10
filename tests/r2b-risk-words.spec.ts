@@ -63,9 +63,10 @@ test('C7 C12: Incidents failure starts in plain words and the pill matches other
   await fail(page, '**/api/incidents');
   await page.goto('/#incidents');
   await expect(page.getByText('Information is unavailable').first()).toBeVisible();
+  await expect(page.getByText("Couldn't load Incidents information", { exact: true })).toBeVisible();
   const text = await page.locator('main').innerText();
   expect(text).not.toContain('could not load incidents');
-  expect(text).not.toContain("Couldn't load");
+  expect(text).not.toMatch(/no incidents|0 incidents/i);
 });
 
 test('R2-C4 C11: Audit Portal rows say Worked or Failed, newest first, in plain words', async ({ page }) => {

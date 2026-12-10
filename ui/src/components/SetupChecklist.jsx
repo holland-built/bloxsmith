@@ -3,7 +3,7 @@ import { useApi } from '../lib/api.js'
 import DemoSettingsForm from './DemoSettingsForm.jsx'
 import { useGroups } from '../lib/groups.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
-const WizardAccess = lazy(() => import('./Wizard.jsx').then((m) => ({ default: m.WizardAccess })))
+const WizardAccess = lazy(() => import('./WizardAccess.jsx'))
 const AiProviderForm = lazy(() => import('./AiProviderForm.jsx'))
 
 // "Finish setting up": the optional setup after the first Infoblox key. It
