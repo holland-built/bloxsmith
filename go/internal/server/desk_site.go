@@ -108,7 +108,7 @@ func (d *Deps) buildSite(r *http.Request, template, site, spaceName string, dry 
 		errs, _ := v["errors"].([]provision.M)
 		return map[string]any{"ok": false, "error": invalidTemplateMessage(template, errs)}, 400
 	}
-	params := map[string]any{"site": site, "dry": dry}
+	params := map[string]any{"site": site, "dry": dry, "change_ref": ctxRef(r)}
 	if spaceName != "" {
 		params["ip_space"] = spaceName
 	}
@@ -190,7 +190,7 @@ func (d *Deps) buildKit(r *http.Request, in map[string]any, dry bool) (map[strin
 	failed := 0
 	for i, n := range sampleNames {
 		rec, _ := cli.DNSRecordCreate(map[string]any{"zone_id": zone, "name_in_zone": n, "type": "A",
-			"value": addrs[i].String(), "dry": false})
+			"value": addrs[i].String(), "dry": false, "change_ref": ctxRef(r)})
 		m, _ := rec["record"].(map[string]any)
 		if id := anyStr(m["id"]); resultOK(rec) && id != "" {
 			made = append(made, map[string]any{"id": id, "label": sampleLabel(n, res, addrs[i])})

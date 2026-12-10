@@ -191,4 +191,67 @@ func (v *Vault) forgetTenantWrites(tid string) {
 		kept = append(kept, a)
 	}
 	v.writeAllowed = kept
+	// The change-reference setting goes with the tenant it was set for.
+	keptRef := make([]string, 0, len(v.requireRef))
+	for _, a := range v.requireRef {
+		if !strings.HasPrefix(a, prefix) {
+			keptRef = append(keptRef, a)
+		}
+	}
+	v.requireRef = keptRef
+}
+
+// RequireRef reports whether this identity requires a change reference on every
+// live write (server/changeref.go). Off by default; a locked vault says off,
+// because the write lock itself already refuses while nothing is unlocked.
+func (v *Vault) RequireRef(id string) bool {
+	if strings.TrimSpace(id) == "" {
+		return false
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, a := range v.requireRef {
+		if a == id {
+			return true
+		}
+	}
+	return false
+}
+
+// SetRequireRef turns the change-reference requirement on or off for an
+// identity, then saves. Like SetWritable it needs an unlocked vault.
+func (v *Vault) SetRequireRef(id string, on bool) map[string]any {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return fail("tenant id required")
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.unlocked {
+		return fail("locked")
+	}
+	has := false
+	kept := make([]string, 0, len(v.requireRef)+1)
+	for _, a := range v.requireRef {
+		if a == id {
+			has = true
+			if !on {
+				continue
+			}
+		}
+		kept = append(kept, a)
+	}
+	if on && !has {
+		kept = append(kept, id)
+	}
+	if on == has {
+		return map[string]any{"ok": true, "id": id, "require_ref": on, "changed": false}
+	}
+	snap := v.snapshot()
+	v.requireRef = kept
+	if err := v.save(); err != nil {
+		v.restore(snap)
+		return fail(err.Error())
+	}
+	return map[string]any{"ok": true, "id": id, "require_ref": on, "changed": true}
 }

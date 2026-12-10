@@ -96,7 +96,7 @@ func TestCloudHold_OnlyAClearRefusalSaysRefused(t *testing.T) {
 	}{{500, false}, {503, false}, {202, false}, {403, true}, {409, true}} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(tc.st) }))
 		t.Cleanup(srv.Close)
-		_, notHeld := newTestClient(srv).holdCloudAddresses("aws", made, "ipam/ip_space/sp-1")
+		_, notHeld := newTestClient(srv).holdCloudAddresses("aws", made, "ipam/ip_space/sp-1", "")
 		if len(notHeld) == 0 {
 			t.Fatalf("status %d: nothing listed", tc.st)
 		}

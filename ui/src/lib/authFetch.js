@@ -1,3 +1,5 @@
+import { getRef, validRef } from './changeRef.js'
+
 // dashToken reads the operator's DASHBOARD_TOKEN from localStorage (set in
 // TenantManager). Wrapped because localStorage throws in a sandboxed frame.
 export function dashToken() {
@@ -44,8 +46,23 @@ export function withToken(url) {
 // authFetch.guard.test.js fails the build if a bare fetch() write comes back.
 export function tokenFetch(url, opts = {}) {
   const token = dashToken()
-  if (!token || !sameOrigin(url)) return fetch(url, opts)
-  return fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Auth-Token': token } })
+  if (!sameOrigin(url)) return fetch(url, opts)
+  const headers = { ...(opts.headers || {}) }
+  if (token) headers['X-Auth-Token'] = token
+  // The change reference rides on writes only, to this server only. A tenant
+  // that does not ask for one ignores it.
+  const ref = getRef().trim()
+  const method = String(opts.method || 'GET').toUpperCase()
+  if (ref && validRef(ref) && method !== 'GET' && method !== 'HEAD') headers['X-Change-Ref'] = ref
+  return Object.keys(headers).length ? fetch(url, { ...opts, headers }) : fetch(url, opts)
+}
+
+// withChangeRef is withToken's twin for EventSource, which cannot set headers:
+// the reference goes in the query as change_ref. A preview ignores it.
+export function withChangeRef(url) {
+  const ref = getRef().trim()
+  if (!ref || !validRef(ref) || !sameOrigin(url)) return url
+  return `${url}${url.includes('?') ? '&' : '?'}change_ref=${encodeURIComponent(ref)}`
 }
 
 // vpost POSTs JSON and always resolves {ok, data}, never throws.

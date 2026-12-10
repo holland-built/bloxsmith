@@ -50,6 +50,7 @@ type SiteConfig struct {
 	CreateReverseZone bool
 	IfNotExists       bool
 	ExtraTags         M
+	ChangeRef         string // the ticket number the server checked; stamped on each object made
 	SubnetPlan        []SubnetDef
 	Hosts             []HostDef
 }
@@ -158,6 +159,7 @@ func TemplateToSiteConfig(template, params M) (*SiteConfig, error) {
 		Site: site, Region: region, Environment: environment, Location: location,
 		IPSpace: ipSpace, DNSParent: dnsParent, DNSView: dnsView, Owner: owner,
 		SubnetSize: subnetSize, DryRun: TruthyDry(params["dry"]),
+		ChangeRef:         strings.TrimSpace(pyStr(params["change_ref"])),
 		CreateZone:        resolveBool(params["create_zone"], dnsSec["create_zone"]),
 		CreateReverseZone: resolveBool(params["create_reverse_zone"], dnsSec["create_reverse_zone"]),
 		IfNotExists:       resolveBool(params["if_not_exists"], false),
@@ -551,6 +553,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 	p.free.Add(freecheck.Network(freecheck.KindSubnet, p.spaceID, sid, made))
 	patchBody := M{"name": sdef.Name,
 		"comment": fmt.Sprintf("%s site - %s network", capitalize(p.cfg.Site), sdef.Purpose), "tags": tags}
+	stampRef(patchBody, p.cfg.ChangeRef)
 	presp, pstatus, _ := p.e.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
 	if pstatus != 200 && pstatus != 201 && rest.UnclearFailure(pstatus) {
 		return nil, perr("Subnet %s was created, but the tagging needed for teardown got no clear answer (status %d) "+
@@ -673,6 +676,7 @@ func (p *SiteProvisioner) createDHCPRange(subnet M, sdef SubnetDef, result M) er
 	}
 	body := M{"start": start, "end": end, "space": p.spaceID,
 		"comment": fmt.Sprintf("DHCP range for %s", sdef.Name), "tags": tags}
+	stampRef(body, p.cfg.ChangeRef)
 	resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/ipam/range", body, nil)
 	if (status != 200 && status != 201) || resp == nil {
 		return failedWrite("create DHCP range for", sdef.Name, status, resp)
@@ -720,8 +724,9 @@ func (p *SiteProvisioner) createDNSZone() (M, error) {
 	if !p.cfg.CreateZone {
 		return nil, perr(`DNS zone "%s" does not exist in view "%s"; set dns.create_zone: true to create it`, fqdn, p.cfg.DNSView)
 	}
-	resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/dns/auth_zone",
-		M{"fqdn": fqdn, "view": p.viewID, "primary_type": "cloud"}, nil)
+	zoneBody := M{"fqdn": fqdn, "view": p.viewID, "primary_type": "cloud"}
+	stampRef(zoneBody, p.cfg.ChangeRef)
+	resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/dns/auth_zone", zoneBody, nil)
 	if (status != 200 && status != 201) || resp == nil {
 		return nil, failedWrite("create DNS zone", fqdn, status, resp)
 	}
@@ -781,8 +786,9 @@ func (p *SiteProvisioner) createReverseZone(subnetAddr string, cidr int) (M, boo
 			fqdn, pyStr(zone["id"]))})
 		return zone, false, nil
 	}
-	resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/dns/auth_zone",
-		M{"fqdn": fqdn, "view": p.viewID, "primary_type": "cloud"}, nil)
+	revBody := M{"fqdn": fqdn, "view": p.viewID, "primary_type": "cloud"}
+	stampRef(revBody, p.cfg.ChangeRef)
+	resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/dns/auth_zone", revBody, nil)
 	if (status != 200 && status != 201) || resp == nil {
 		return nil, false, failedWrite("create reverse zone", fqdn, status, resp)
 	}
@@ -945,6 +951,7 @@ func (p *SiteProvisioner) provisionHosts(subnets map[string]M) ([]M, error) {
 			"auto_generate_records": true,
 			"host_names":            []any{M{"name": hdef.Hostname, "zone": p.zoneID, "primary_name": true}},
 		}
+		stampRef(body, p.cfg.ChangeRef)
 		resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/ipam/host", body, nil)
 		if status == 409 {
 			p.emit(M{"step": fmt.Sprintf("  Host %s already exists — skipping", fqdn)})

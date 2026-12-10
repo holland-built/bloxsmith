@@ -8,6 +8,7 @@ import { UpdateCheck } from './UpdateCheck.jsx'
 import AiProviderForm from './AiProviderForm.jsx'
 import PurposeChoice from './PurposeChoice.jsx'
 import GroupSwitches from './GroupSwitches.jsx'
+import Switch from './Switch.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
@@ -393,6 +394,16 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
     } else setGrantErr(data.error || 'Could not change the write permission.')
   }
 
+  // The change-reference switch, for the same tenant the box above names.
+  const setRequireRef = async (on) => {
+    setGrantErr('')
+    const { ok, data } = await vpost('/api/vault/tenant-require-ref', { require_ref: on })
+    if (ok && data.ok) {
+      load()
+      window.dispatchEvent(new Event('bx:write-target'))
+    } else setGrantErr(data.error || 'Could not change the change-reference setting.')
+  }
+
   const lockNow = async () => {
     if (saving) return
     setLocking(true)
@@ -702,6 +713,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                   </div>
                   {grantErr && <div role="alert" className="mt-2 text-note text-crit">{grantErr}</div>}
                   {writeTarget.writable ? (
+                    <>
                     <button
                       className="w-full mt-2.5 px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover disabled:opacity-50"
                       disabled={grantBusy}
@@ -709,6 +721,24 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                     >
                       {grantBusy ? 'Saving…' : 'Make read-only'}
                     </button>
+                    <div className="mt-3 pt-3 border-t border-card-border">
+                      <Switch
+                        checked={!!writeTarget.require_ref}
+                        onChange={setRequireRef}
+                        label={<span className="font-medium">Ask for a change reference</span>}
+                      />
+                      <div className="text-note text-dim mt-1">
+                        {writeTarget.require_ref
+                          ? 'Every change to this tenant needs a ticket number, such as CHG0012345. It is saved on what you make, and in the history. Previews never ask.'
+                          : 'Off. Changes can be made without a ticket number.'}
+                      </div>
+                      {writeTarget.require_ref && (
+                        <div className="text-note text-dim mt-1.5">
+                          Deleting and tearing down need one too. An edit saves the ticket at the start of the comment.
+                        </div>
+                      )}
+                    </div>
+                    </>
                   ) : confirmGrant ? (
                     <div className="mt-2.5">
                       <div className="text-note mb-2" style={{ color: 'var(--color-warn)' }}>

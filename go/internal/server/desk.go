@@ -90,7 +90,7 @@ var deskJobs = map[string]deskJobDef{
 		deskJob: deskJob{
 			build: func(d *Deps, r *http.Request, in map[string]any, dry bool) (map[string]any, int) {
 				return d.editOneFor(r).SelfserviceAllocate(map[string]any{"subnet_id": inStr(in, "subnet_id"), "count": 1,
-					"name": inStr(in, "name"), "dry": dry})
+					"name": inStr(in, "name"), "dry": dry, "change_ref": ctxRef(r)})
 			},
 			collect: func(res, _ map[string]any) ([]runs.Object, string) { return allocatedObjects(res) },
 			title: func(in map[string]any) string {
@@ -119,7 +119,7 @@ var deskJobs = map[string]deskJobDef{
 			build: func(d *Deps, r *http.Request, in map[string]any, dry bool) (map[string]any, int) {
 				return d.editOneFor(r).DNSRecordCreate(map[string]any{"zone_id": inStr(in, "zone_id"),
 					"name_in_zone": inStr(in, "name_in_zone"), "type": strings.ToUpper(inStr(in, "type")),
-					"value": inStr(in, "value"), "dry": dry})
+					"value": inStr(in, "value"), "dry": dry, "change_ref": ctxRef(r)})
 			},
 			collect: dnsObjects,
 			title:   func(in map[string]any) string { return "DNS name " + dnsLabel(in) },
@@ -139,7 +139,7 @@ var deskJobs = map[string]deskJobDef{
 		deskJob: deskJob{
 			build: func(d *Deps, r *http.Request, in map[string]any, dry bool) (map[string]any, int) {
 				return d.editOneFor(r).SubnetCreate(map[string]any{"block_id": inStr(in, "block_id"),
-					"cidr": in["cidr"], "name": inStr(in, "name"), "cloud": inStr(in, "cloud"), "dry": dry})
+					"cidr": in["cidr"], "name": inStr(in, "name"), "cloud": inStr(in, "cloud"), "dry": dry, "change_ref": ctxRef(r)})
 			},
 			collect: subnetObjects,
 			title: func(in map[string]any) string {
