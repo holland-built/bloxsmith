@@ -70,3 +70,21 @@ test('an empty exposures answer reads None reported on the tile, matching the pa
   await expect(num).toHaveText('None reported');
   await expect(num).toHaveClass(/sec-none/);
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`Apple-Linear Security: tinted headline numbers remain readable in ${theme}`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await page.goto('/#security');
+    const head = page.getByRole('region', { name: 'Headline numbers' });
+    await expect(head).toHaveCSS('border-radius', '12px');
+    for (const [key, light, dark] of [
+      ['attacks', 'rgb(191, 46, 55)', 'rgb(255, 112, 93)'],
+      ['lookalikes', 'rgb(128, 98, 0)', 'rgb(255, 206, 47)'],
+    ]) {
+      const tile = head.locator(`[data-key="${key}"]`);
+      await expect(tile.locator('.sec-num')).toHaveCSS('color', theme === 'light' ? light : dark);
+      await tile.hover();
+      await expect(tile.locator('.ov-kpi-in')).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    }
+  });
+}
