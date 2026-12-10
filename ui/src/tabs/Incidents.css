@@ -34,7 +34,7 @@
 .inc-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: nowrap }
 .inc-state { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
 .inc-state.open { background: var(--pill-warn-bg); color: var(--pill-warn-fg) }
-.inc-state.done { background: var(--color-line-2); color: var(--color-muted) }
+.inc-state.done { background: var(--color-fill-quiet); color: var(--color-muted) }
 .inc-act { border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); border-radius: var(--radius-control); padding: 2px 8px; font-size: var(--text-hint) }
 .inc-act:disabled { opacity: .5; cursor: not-allowed }
 /* Reopen is rare, so on a resolved row it shows on the row under the pointer

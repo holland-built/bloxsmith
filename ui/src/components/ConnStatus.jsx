@@ -393,7 +393,7 @@ export default function ConnStatus({ write }) {
                   disabled={switching}
                   className={
                     'w-full text-left px-2.5 py-1.5 flex items-center gap-2 disabled:opacity-60 ' +
-                    (isActive ? 'text-link font-medium bg-line/50' : 'text-field-txt hover:bg-line/40')
+                    (isActive ? 'text-link font-medium bg-fill-quiet/50' : 'text-field-txt hover:bg-fill-quiet/40')
                   }
                   onClick={() => switchTenant(t.id)}
                 >

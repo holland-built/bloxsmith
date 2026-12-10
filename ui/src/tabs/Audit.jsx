@@ -588,7 +588,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
               type="button"
               aria-expanded={nightlyOpen}
               onClick={() => setNightlyOpen((o) => !o)}
-              className="flex items-center gap-2 max-w-full max-md:min-h-11 text-note text-left rounded-control cursor-pointer hover:bg-line"
+              className="flex items-center gap-2 max-w-full max-md:min-h-11 text-note text-left rounded-control cursor-pointer hover:bg-fill-quiet"
             >
               <span aria-hidden="true" className="w-3 text-muted">{nightlyOpen ? '−' : '+'}</span>
               <span>{v}</span>
@@ -753,7 +753,7 @@ function CspAuditTable({ panelId }) {
       render: (v) => (
         // A row with no result gets no colour. It used to be green, which
         // is a claim that the action succeeded when nothing said so.
-        <span className="line-clamp-2" title={v || undefined} style={{ color: !v ? COLORS.other : /fail/i.test(v) ? COLORS.crit : COLORS.ok }}>{resultWord(v) || '—'}</span>
+        <span className="line-clamp-2" title={v || undefined} style={{ color: !v ? COLORS.otherText : /fail/i.test(v) ? COLORS.crit : COLORS.ok }}>{resultWord(v) || '—'}</span>
       ),
     },
   ]

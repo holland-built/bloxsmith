@@ -82,7 +82,7 @@ export default function WritePreview({ lines, onToggle, checkedRes, about, check
           <button
             type="button"
             onClick={() => (back ? back.onClick() : backToForm(box.current))}
-            className="px-3.5 py-1.5 rounded-control text-copy bg-line text-txt"
+            className="px-3.5 py-1.5 rounded-control text-copy bg-fill-quiet text-txt"
           >
             {back ? back.label : 'Change the form'}
           </button>

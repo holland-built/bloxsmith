@@ -660,7 +660,7 @@ export default function Editor({ start: params = {}, ro = false }) {
             disabled={status === 'busy'}
             className={`px-2.5 py-1.5 rounded-control border text-copy disabled:opacity-50 pick${type === t.key ? ' pick-on' : ''}`}
             style={type === t.key
-              ? { borderColor: COLORS.accent, background: 'var(--color-line-2)', color: 'var(--color-txt)' }
+              ? { borderColor: COLORS.accent, background: 'var(--color-fill-quiet)', color: 'var(--color-txt)' }
               : { borderColor: 'var(--color-border)', background: 'var(--color-field)', color: 'var(--color-field-txt)' }}
           >
             {t.label}

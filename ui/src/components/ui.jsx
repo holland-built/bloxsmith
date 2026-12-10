@@ -54,7 +54,7 @@ function usePanelAbout(panelId, helpKey, open) {
 // which resolves real hex per theme.
 export const COLORS = {
   accent: 'var(--color-accent)', link: 'var(--color-link)', series: 'var(--color-series)', purple: 'var(--color-purple)', warn: 'var(--color-warn)',
-  crit: 'var(--color-crit)', ok: 'var(--color-ok)', other: 'var(--color-other)',
+  crit: 'var(--color-crit)', ok: 'var(--color-ok)', other: 'var(--color-other)', otherText: 'var(--color-other-text)',
   // Foregrounds for the three FILLED buttons. These are not decoration: white
   // measured 3.79:1 on dark crit, 1.74:1 on dark ok and 3.30:1 on light ok, all
   // below WCAG AA's 4.5:1, and all three were shipping as `color: '#fff'`.
@@ -83,11 +83,11 @@ export const COLORS = {
 export const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
 // A box marked aria-invalid gets a red outline, so the mark a screen reader
 // hears and the one a person sees are the same mark. A disabled box has dimmer
-// words, the row-hover fill and a "not allowed" pointer, but no fade: fading it
+// words, the card fill and a "not allowed" pointer, but no fade: fading it
 // took its outline below the 3:1 that tests/contrast.spec.ts holds every field
 // to. The fill is what tells it apart in light theme, where dim words are close
 // to body text (GUI audit round 2, R2-E12).
-export const FIELD_CLS = `px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt text-copy outline-none focus-visible:border-accent aria-[invalid=true]:border-crit disabled:text-dim disabled:bg-line disabled:cursor-not-allowed ${FOCUS_RING}`
+export const FIELD_CLS = `px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt text-copy outline-none focus-visible:border-accent aria-[invalid=true]:border-crit disabled:text-dim disabled:bg-card disabled:cursor-not-allowed ${FOCUS_RING}`
 
 // The line under a box that says what is wrong with it. The box points at it
 // with aria-describedby={id} and aria-invalid, so the reason is read out when
@@ -2358,7 +2358,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       onKeyDown={onHandleKey}
       onBlur={onHandleBlur}
       className={`${PANEL_MENU_ROW} cursor-grab touch-none select-none ${
-        moveActive ? 'bg-line text-link' : 'text-field-txt hover:bg-line'
+        moveActive ? 'bg-fill-quiet text-link' : 'text-field-txt hover:bg-fill-quiet'
       }`}
     >
       <span aria-hidden="true" className="w-4 text-center text-dim">⠿</span>
@@ -2414,7 +2414,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       {...(title ? { 'aria-labelledby': `${hideWordId} ${titleId}` } : { 'aria-label': `Take off the page ${panelName || panelId}` })}
       title="Hide this panel. The Arrange panels button puts it back."
       onClick={onHide}
-      className={`${PANEL_MENU_ROW} cursor-pointer text-field-txt hover:bg-line`}
+      className={`${PANEL_MENU_ROW} cursor-pointer text-field-txt hover:bg-fill-quiet`}
     >
       <span aria-hidden="true" className="w-4 text-center text-dim">✕</span>
       <span id={title ? hideWordId : undefined}>Take off the page</span>
@@ -2500,7 +2500,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         title="Move or hide this panel"
         onClick={() => setMenuOpen((o) => !o)}
         className={`shrink-0 cursor-pointer rounded-control border border-transparent px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
-          menuShown ? 'bg-line text-field-txt' : 'bg-transparent text-dim hover:text-field-txt hover:bg-line'
+          menuShown ? 'bg-fill-quiet text-field-txt' : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-quiet'
         }`}
       >
         {title && <span id={menuWordId} className="sr-only">Options:</span>}
@@ -2669,10 +2669,10 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         // a preview gets the same treatment, and the closed state keeps
         // the CSS :hover fallback for anything the JS previews miss.
         helpPinned
-          ? 'bg-line text-field-txt'
+          ? 'bg-fill-quiet text-field-txt'
           : helpOpen
-            ? 'bg-line text-field-txt'
-            : 'bg-transparent text-dim hover:text-field-txt hover:bg-line'
+            ? 'bg-fill-quiet text-field-txt'
+            : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-quiet'
       }`}
     >
       {title && <span id={aboutWordId} className="sr-only">About:</span>}
@@ -2700,7 +2700,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       // TabIntro (further down this file) keeps its 80ch cap: it is a permanent
       // line of page furniture under the tab heading, not a block the operator
       // opened on purpose, and nothing was reported about it.
-      className="mb-2 rounded-control border border-line-2 bg-line px-2.5 py-2 text-note leading-relaxed text-muted"
+      className="mb-2 rounded-control border border-line-2 bg-fill-quiet px-2.5 py-2 text-note leading-relaxed text-muted"
     >
       {help && (
         <>
@@ -3006,7 +3006,7 @@ export function PageHelp({ anchor }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Help for this page"
-        className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-control text-copy text-txt hover:bg-line"
+        className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-control text-copy text-txt hover:bg-fill-quiet"
       >
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" />
@@ -3411,7 +3411,7 @@ export function FeedUnavailable({ reason, label = 'Information unavailable', onR
 export function Skeleton({ h = 140 }) {
   return (
     <div role="status" className="relative w-full" style={{ height: h }}>
-      <div className="absolute inset-0 animate-pulse motion-reduce:animate-none bg-line rounded-control" />
+      <div className="absolute inset-0 animate-pulse motion-reduce:animate-none bg-fill-quiet rounded-control" />
       <span className="absolute inset-0 grid place-items-center text-note text-muted">Loading…</span>
     </div>
   )

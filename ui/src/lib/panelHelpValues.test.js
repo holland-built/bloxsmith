@@ -265,6 +265,7 @@ const COLOUR_TOKENS = {
   ok: { word: 'green', cssVar: '--color-ok' },
   series: { word: 'green', cssVar: '--color-series' },
   other: { word: 'grey', cssVar: '--color-other' },
+  otherText: { word: 'grey', cssVar: '--color-other-text' },
   sevHigh: { word: 'pink', cssVar: '--color-sev-high' },
 }
 
@@ -591,7 +592,7 @@ const CLAIMS = [
     panel: 'network-exhaustion',
     says: /A subnet nobody measured gets a grey Unknown badge/,
     file: NETWORK,
-    proofs: [{ re: /font-medium bg-line text-muted">Unknown<\/span>/, expect: 'an unmeasured subnet gets a neutral Unknown badge, not a graded one' }],
+    proofs: [{ re: /font-medium bg-fill-quiet text-muted">Unknown<\/span>/, expect: 'an unmeasured subnet gets a neutral Unknown badge, not a graded one' }],
   },
 
   // ---- time windows (Go) ----
@@ -830,7 +831,7 @@ const CLAIMS = [
     panel: 'audit-csp-portal',
     says: /Failed results are red, successful ones green/,
     file: AUDIT,
-    proofs: [{ re: /!v \? COLORS\.other : \/fail\/i\.test\(v\) \? COLORS\.crit : COLORS\.ok/, expect: 'a failing result is COLORS.crit (red), any other result COLORS.ok (green), and a missing one neither' }],
+    proofs: [{ re: /!v \? COLORS\.otherText : \/fail\/i\.test\(v\) \? COLORS\.crit : COLORS\.ok/, expect: 'a failing result is COLORS.crit (red), any other result COLORS.ok (green), and a missing one neither' }],
   },
   {
     panel: 'provision-subnet-log',

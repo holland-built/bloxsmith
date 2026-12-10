@@ -8,10 +8,10 @@
 .vis-who { color: var(--color-muted) }
 .vis-who strong { color: var(--color-txt); font-weight: 500 }
 .vis-sp { flex: 1 1 0; min-width: 0 }
-.vis-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: var(--radius-control); border: 0; background: var(--color-line); color: var(--color-txt); font: inherit; cursor: pointer; white-space: nowrap; text-decoration: none }
+.vis-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: var(--radius-control); border: 0; background: var(--color-fill-quiet); color: var(--color-txt); font: inherit; cursor: pointer; white-space: nowrap; text-decoration: none }
 .ov-look a.vis-btn, .ov-look a.vis-btn:hover { color: var(--color-txt); text-decoration: none }
 .vis-btn:disabled { opacity: .6; cursor: default }
-@media (hover: hover) { .vis-btn:not(:disabled):hover { background: color-mix(in srgb, var(--color-line) 70%, var(--color-border)) } }
+@media (hover: hover) { .vis-btn:not(:disabled):hover { background: color-mix(in srgb, var(--color-fill-quiet) 70%, var(--color-border)) } }
 .vis-btn svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
 
 .vis-err { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 16px; color: var(--color-muted) }

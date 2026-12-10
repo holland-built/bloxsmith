@@ -40,7 +40,7 @@ export default function DensitySwitch({ className = 'flex' }) {
             aria-label={`${LABELS[id]} density`}
             aria-pressed={density === id}
             className={`w-6 h-6 rounded-full flex items-center justify-center ${
-              density === id ? 'bg-line text-txt' : 'text-dim hover:text-muted'
+              density === id ? 'bg-fill-quiet text-txt' : 'text-dim hover:text-muted'
             }`}
           >
             <Icon />

@@ -315,7 +315,7 @@ function RecentWhenSeen({ ready, ...props }) {
 function JobLink({ href, current = false, onClick, children }) {
   return (
     <a href={href} aria-current={current ? 'page' : undefined} onClick={onClick}
-      className={`block px-3 py-2 text-copy text-txt no-underline hover:bg-line ${FOCUS_RING} ${current ? 'font-semibold' : ''}`}
+      className={`block px-3 py-2 text-copy text-txt no-underline hover:bg-fill-quiet ${FOCUS_RING} ${current ? 'font-semibold' : ''}`}
       style={{ borderLeftStyle: 'solid', borderLeftWidth: 3, borderLeftColor: current ? COLORS.accent : 'transparent' }}>
       {children}
     </a>

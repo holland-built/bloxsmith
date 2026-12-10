@@ -82,7 +82,7 @@ function Report({ report }) {
                   type="button"
                   aria-pressed={filter === f.id}
                   onClick={() => { setFilter(f.id); setPage(0) }}
-                  className={`px-3 py-1 rounded-control border cursor-pointer text-copy ${filter === f.id ? 'border-accent bg-accent/15' : 'border-transparent hover:bg-line'} ${FOCUS_RING}`}
+                  className={`px-3 py-1 rounded-control border cursor-pointer text-copy ${filter === f.id ? 'border-accent bg-accent/15' : 'border-transparent hover:bg-fill-quiet'} ${FOCUS_RING}`}
                 >
                   <b className={`text-figure tabular-nums ${f.warn && n ? 'text-warn' : ''}`}>{n.toLocaleString()}</b> {f.word}
                 </button>

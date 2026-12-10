@@ -16,7 +16,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 
 const inCls =
   `${FIELD_CLS} w-full`
-const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-line'
+const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-fill-quiet'
 const miniBtn = 'px-2 py-1 rounded-control border border-border text-note text-muted hover:text-txt hover:border-border-hover'
 
 // The seven sections of the drawer, in the order they are listed.
@@ -478,7 +478,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 onClick={() => setSection(s.id)}
                 className={
                   'shrink-0 h-8 px-3 rounded-control text-copy text-left whitespace-nowrap ' +
-                  (section === s.id ? 'bg-line-2 text-txt font-medium' : 'text-muted hover:bg-line hover:text-txt')
+                  (section === s.id ? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-quiet hover:text-txt')
                 }
               >
                 {s.label}

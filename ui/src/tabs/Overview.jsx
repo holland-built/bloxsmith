@@ -582,7 +582,7 @@ function LicenseInventory({ licenses, panelId }) {
         <span className="flex items-center gap-1.5">
           <span>{state || '—'}</span>
           {r._evaluation && (
-            <span className="inline-block rounded-full px-2 py-0.5 text-note font-medium bg-line text-muted">Eval</span>
+            <span className="inline-block rounded-full px-2 py-0.5 text-note font-medium bg-fill-quiet text-muted">Eval</span>
           )}
         </span>
       ),

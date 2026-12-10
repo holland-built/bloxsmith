@@ -67,7 +67,7 @@ function Message({ item, onRetry, onAsk }) {
   if (item.role === 'user') {
     return (
       <div data-role="user" className="flex justify-end">
-        <div className="max-w-[85%] px-4 py-2.5 rounded-surface bg-line-2 text-txt text-copy whitespace-pre-wrap">{item.text}</div>
+        <div className="max-w-[85%] px-4 py-2.5 rounded-surface bg-fill-quiet text-txt text-copy whitespace-pre-wrap">{item.text}</div>
       </div>
     )
   }
@@ -109,7 +109,7 @@ function Message({ item, onRetry, onAsk }) {
                   type="button"
                   disabled={!onAsk}
                   onClick={() => onAsk(sg)}
-                  className="w-full text-left py-2.5 px-0.5 text-txt hover:bg-line disabled:opacity-60"
+                  className="w-full text-left py-2.5 px-0.5 text-txt hover:bg-fill-quiet disabled:opacity-60"
                 >
                   {sg}
                 </button>
@@ -745,7 +745,7 @@ function ChatCard({ panelId }) {
               <div className={EXAMPLE_GRID}>
                 {jobs.map((ex) => (
                   <button key={ex.ask} type="button" data-job-example={ex.job} onClick={() => showJob(ex)}
-                    className="text-left text-copy px-3 py-2.5 rounded-control border border-line bg-line text-txt hover:bg-line-2">
+                    className="text-left text-copy px-3 py-2.5 rounded-control border border-line bg-fill-quiet text-txt hover:bg-fill-hover">
                     {ex.ask}
                   </button>
                 ))}
@@ -756,7 +756,7 @@ function ChatCard({ panelId }) {
               <div className={EXAMPLE_GRID}>
                 {QUESTIONS.map((sg) => (
                   <button key={sg} type="button" onClick={() => ask(sg)}
-                    className="text-left text-copy px-3 py-2.5 rounded-control border border-border text-field-txt hover:bg-line-2">
+                    className="text-left text-copy px-3 py-2.5 rounded-control border border-border text-field-txt hover:bg-fill-quiet">
                     {sg}
                   </button>
                 ))}

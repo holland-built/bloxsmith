@@ -213,7 +213,7 @@ function subnetSize(network, total) {
 
 // Healthy in the same pale green everywhere on this page: chart, bars, table.
 // The healthy mark needs at least 3:1 against the house card in both themes.
-const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 74%, transparent)`
+const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 76%, transparent)`
 const barColor = (status) => (status.label === 'Healthy' ? paleOk() : status.color)
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
@@ -328,7 +328,7 @@ function IpamSpaces({ panelId, ipam }) {
                     <span className="truncate">{r.label}</span>
                   </ItemLink>
                 ) : r.id || '—'}</span>
-                <div className="h-[6px] rounded-full bg-line overflow-hidden flex-1">
+                <div className="h-[6px] rounded-full bg-fill-quiet overflow-hidden flex-1">
                   <div className="h-full" style={{ width: `${(r.used / maxUsed) * 100}%`, background: barColor(status) }} />
                 </div>
                 <span className="w-12 text-right text-muted">{r.used.toLocaleString()}</span>
@@ -424,11 +424,11 @@ function Overlaps({ panelId, overlaps, only, hp }) {
                   aria-expanded={isOpen}
                   aria-controls={isOpen ? `${listId}-${i}` : undefined}
                   onClick={() => setOpen(isOpen ? null : g.range)}
-                  className="w-full flex items-center gap-2 text-note text-left py-0.5 px-1 rounded-control cursor-pointer hover:bg-line"
+                  className="w-full flex items-center gap-2 text-note text-left py-0.5 px-1 rounded-control cursor-pointer hover:bg-fill-quiet"
                 >
                   <span aria-hidden="true" className="w-3 text-muted">{isOpen ? '−' : '+'}</span>
                   <span className="w-[120px] truncate text-muted font-mono" title={g.range}>{g.range}</span>
-                  <span className="h-[6px] rounded-full bg-line overflow-hidden flex-1">
+                  <span className="h-[6px] rounded-full bg-fill-quiet overflow-hidden flex-1">
                     <span className="block h-full" style={{ width: `${(g.spaces / maxSpaces) * 100}%`, background: 'var(--color-series)' }} />
                   </span>
                   <span className="w-[72px] text-right text-muted tabular-nums">{g.spaces.toLocaleString()} spaces</span>
@@ -806,7 +806,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
         const status = r.util === null ? null : utilStatus(r.util)
         return (
           <div className="flex items-center gap-2">
-            <div className="h-[5px] rounded-full bg-line overflow-hidden flex-1 min-w-[70px]">
+            <div className="h-[5px] rounded-full bg-fill-quiet overflow-hidden flex-1 min-w-[70px]">
               {/* no bar at all for an unknown util — a zero-width bar and a 0%
                   bar are indistinguishable, and one of them is a lie */}
               {status && <div className="h-full" style={{ width: `${Math.min(100, r.util)}%`, background: barColor(status) }} />}
@@ -824,7 +824,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
         // both false) — a green badge on a subnet nobody measured. Unknown
         // gets its own neutral badge instead.
         if (r.util === null) {
-          return <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium bg-line text-muted">Unknown</span>
+          return <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium bg-fill-quiet text-muted">Unknown</span>
         }
         const status = utilStatus(r.util)
         // Healthy is a quiet word with no fill, so the red and amber chips
