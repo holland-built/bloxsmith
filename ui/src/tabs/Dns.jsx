@@ -267,7 +267,7 @@ function QpsHero({ panelId, qps }) {
       {qps.loading ? (
         <Skeleton h={250} />
       ) : (qps.error && !qps.data) || status === 'error' ? (
-        <FeedUnavailable label="DNS Query Rate unavailable" reason={failReason(qps)} />
+        <FeedUnavailable label="Couldn't load DNS Query Rate" reason={failReason(qps)} />
       ) : chartData.length === 0 ? (
         <Empty>No DNS query rate readings for this period</Empty>
       ) : (
@@ -340,7 +340,7 @@ function DnsAnswers({ panelId, health }) {
       {health.loading && !health.data ? (
         <Skeleton h={180} />
       ) : dead ? (
-        <FeedUnavailable label="DNS Answers unavailable" reason={failReason(health)} />
+        <FeedUnavailable label="Couldn't load DNS Answers" reason={failReason(health)} />
       ) : (
         <>
           <div className="text-note text-muted pt-1">Average time to answer</div>
@@ -511,7 +511,7 @@ function ZoneKpis({ panelId, zones, zonesStatus, loading }) {
   if (zones.length === 0 && zonesStatus === 'error') {
     return (
       <Card panelId={panelId} span={2} title="Zone problems">
-        <FeedUnavailable label="Zone problems unavailable" reason={COULD_NOT_READ} />
+        <FeedUnavailable label="Couldn't load Zone problems" reason={COULD_NOT_READ} />
       </Card>
     )
   }
@@ -583,7 +583,7 @@ function DnsServices({ panelId, services }) {
       {services.loading ? (
         <Skeleton h={180} />
       ) : (services.error && !services.data) || status === 'error' ? (
-        <FeedUnavailable label="DNS Services unavailable" reason={failReason(services)} />
+        <FeedUnavailable label="Couldn't load DNS Services" reason={failReason(services)} />
       ) : rows.length === 0 ? (
         <Empty>No DNS services found</Empty>
       ) : (
@@ -623,7 +623,7 @@ function QueryVolume7d({ panelId, analytics }) {
         // "no data" in the body with "feed unavailable" in small grey beside
         // the title was the wrong way round: the empty-looking half was the
         // one people read.
-        <FeedUnavailable label="Query Volume unavailable" reason={failReason(analytics)} />
+        <FeedUnavailable label="Couldn't load Query Volume" reason={failReason(analytics)} />
       ) : (
         /* The label is now the day itself, so both the axis and the hover
            have to spell it — an ISO timestamp on the axis would just be a
@@ -858,11 +858,11 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
         // nor "the feed is dead".
         <Skeleton h={250} />
       ) : notSigned && signingFailed ? (
-        <FeedUnavailable label="DNS Zones unavailable" reason={COULD_NOT_READ} />
+        <FeedUnavailable label="Couldn't load DNS Zones" reason={COULD_NOT_READ} />
       ) : issuesOnly && listFailed ? (
-        <FeedUnavailable label="DNS Zones unavailable" reason={COULD_NOT_READ} />
+        <FeedUnavailable label="Couldn't load DNS Zones" reason={COULD_NOT_READ} />
       ) : !notSigned && zones.length === 0 ? (
-        zonesStatus === 'error' ? <FeedUnavailable label="DNS Zones unavailable" reason={COULD_NOT_READ} /> : <Empty>No DNS zones found</Empty>
+        zonesStatus === 'error' ? <FeedUnavailable label="Couldn't load DNS Zones" reason={COULD_NOT_READ} /> : <Empty>No DNS zones found</Empty>
       ) : sorted.length === 0 ? (
         <Empty>no zones match</Empty>
       ) : (
@@ -934,7 +934,7 @@ function DnssecHealth({ panelId, dnssec }) {
       {dnssec.loading ? (
         <Skeleton h={280} />
       ) : failed ? (
-        <FeedUnavailable label="Zone signing unavailable" reason={failReason(dnssec)} />
+        <FeedUnavailable label="Couldn't load Zone signing" reason={failReason(dnssec)} />
       ) : rows.length === 0 ? (
         <Empty>No zone signing information</Empty>
       ) : (
@@ -1027,7 +1027,7 @@ function RpzPanel({ panelId, rpz }) {
       {rpz.loading ? (
         <Skeleton h={200} />
       ) : (rpz.error && !rpz.data) || status === 'error' ? (
-        <FeedUnavailable label="Blocklist zones unavailable" reason={failReason(rpz)} />
+        <FeedUnavailable label="Couldn't load Blocklist zones" reason={failReason(rpz)} />
       ) : rows.length === 0 ? (
         <Empty>No blocklist zones</Empty>
       ) : (
@@ -1068,7 +1068,7 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
       {dtcLbdn.loading ? (
         <Skeleton h={200} />
       ) : (dtcLbdn.error && !dtcLbdn.data) || status === 'error' ? (
-        <FeedUnavailable label="Load-balanced names unavailable" reason={failReason(dtcLbdn)} />
+        <FeedUnavailable label="Couldn't load Load-balanced names" reason={failReason(dtcLbdn)} />
       ) : rows.length === 0 ? (
         <Empty>No load-balanced names</Empty>
       ) : (

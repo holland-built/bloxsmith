@@ -15,7 +15,7 @@ import { useReadOnly } from '../lib/writeTarget.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { compareTop, neverAdd, parseCsv, parsePasted } from '../lib/siteList.js'
 import { authFetch } from '../lib/authFetch.js'
-import { ColumnHeading, FormColumns, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
+import { ColumnHeading, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
@@ -23,6 +23,9 @@ import MadeRecent from '../components/MadeRecent.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
+import Wizard from '../components/Wizard.jsx'
+import { setHashParams } from '../lib/hash.js'
+import { siteListNeeds } from '../lib/moreWizardRules.js'
 
 // The six actions a policy takes for a list, in the order people reach for
 // them, each with what it means for someone visiting one of the sites.
@@ -39,7 +42,7 @@ const MAX = 50000
 // A plain button: the quiet hairline buttons keep (DESIGN.md, Fields). When it
 // cannot be pressed its words go dim, as a greyed Preview's do.
 const QUIET_BTN = 'px-3 py-1.5 rounded-control border text-copy disabled:cursor-not-allowed'
-const quietStyle = (off) => ({ borderColor: 'var(--color-border)', color: off ? 'var(--color-dim)' : 'var(--color-txt)', background: 'var(--color-field)' })
+const quietStyle = (off) => ({ borderColor: 'var(--color-border)', color: off ? 'var(--color-muted)' : 'var(--color-txt)', background: 'var(--color-field)' })
 
 function Field({ label, group = false, children }) {
   const id = useId()
@@ -144,7 +147,7 @@ function PlanView({ plan, threatProps, apply }) {
     ? `${plural(plan.never_add_left_out, 'site')} on the never-add list ${plan.never_add_left_out === 1 ? 'is' : 'are'} left out.`
     : ''
   if (!lines.length) {
-    return <p role="status" className="text-copy">Every site is already in {list.name}, and {policy.name} already uses it (rule {policy.existing_rule}), so nothing changes.</p>
+    return <><ThreatView threats={plan.threats} {...threatProps} /><p role="status" className="text-copy">{plan.threats?.risky?.length || plan.threats?.unchecked ? `No changes are ready for ${list.name} and ${policy.name}. Review any sites left out above.` : `Every site is already in ${list.name}, and ${policy.name} already uses it (rule ${policy.existing_rule}), so nothing changes.`}</p></>
   }
   return (
     <WritePreview lines={lines} tech={tech} apply={apply}>
@@ -505,7 +508,8 @@ export default function SiteLists() {
   }
 
   const isRedirect = action.startsWith('action_redirect')
-  const listReady = listMode === 'new' ? listName.trim() !== '' : listId !== ''
+  const stepNeeds = siteListNeeds({ source, domains, left: split.left, listMode, listName, listId, policyId, policy, position, policiesFailed: !!targets.error && !policies.length })
+  const allNeeds = stepNeeds.flat()
   // Every candidate goes to the server, which leaves out the never-add sites
   // itself and says how many in the preview.
   const body = () => ({
@@ -542,16 +546,11 @@ export default function SiteLists() {
   const applyProps = {
     status: flow.status,
     stale: flow.stale,
-    disabled: domains.length === 0 || domains.length > MAX || !listReady || !policyId,
-    needs: [
-      domains.length === 0 && split.left.length > 0 && 'every site is on the never-add list',
-      domains.length === 0 && !split.left.length && (source === 'top' ? 'press Get both lists' : source === 'csv' ? 'choose a CSV file' : 'paste some sites'),
-      domains.length > MAX && `use at most ${MAX.toLocaleString()} sites`,
-      !listReady && (listMode === 'new' ? 'name the new list' : 'pick a list'),
-      !policyId && (targets.error && policies.length === 0 ? 'wait for the security policies to load' : 'pick a policy'),
-    ],
-    onPreview: () => flow.runPreview(body(), 'Add to policy'),
-    onApply: () => flow.runApply(body(), doneMsg),
+    disabled: allNeeds.length > 0,
+    needs: allNeeds,
+    onPreview: () => { if (!allNeeds.length) flow.runPreview(body(), 'Add to policy') },
+    onApply: () => { if (!ro.readOnly && !allNeeds.length && flow.status === 'previewed' && !flow.stale) flow.runApply(body(), doneMsg) },
+    applyDisabled: ro.readOnly,
     applyLabel: flow.status === 'previewed' && flow.previewReply ? changesLabel(tickedCount(planLines(flow.previewReply).lines)) : 'Add to policy',
     error: flow.error,
     // The preview says itself that nothing has changed yet.
@@ -563,11 +562,15 @@ export default function SiteLists() {
       <PageTitle className="mb-1">Block or allow sites</PageTitle>
       <AboutPage page="Block or allow sites" />
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
-      <FormColumns form={
-        <section aria-labelledby="sl-form-h" className="flex flex-col gap-5">
-          <ColumnHeading id="sl-form-h">Make the list</ColumnHeading>
-
-          <fieldset className="flex flex-col gap-2">
+      <Wizard id="site-lists" title="Add websites to a policy" route="lists"
+        applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.readOnly,
+          renderPreview: (apply) => flow.previewReply && flow.status === 'previewed'
+            ? <PlanView plan={flow.previewReply} threatProps={threatProps} apply={apply} /> : null,
+        }}
+        onFinish={() => { flow.reset(); setPasted(''); setTops(null); setLoaded(null); setRiskyOk([]); setUncheckedOk(false); setHashParams('lists', { step: 1 }) }} finishLabel="Start another"
+        steps={[
+          { title: 'Where the sites come from', needs: stepNeeds[0], body: <>
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-note text-muted mb-1">Where the sites come from</legend>
             <Choice name="sl-source" value="top" checked={source === 'top'} onChange={pickSource}>Top sites: the most popular, and your network's busiest</Choice>
             <Choice name="sl-source" value="csv" checked={source === 'csv'} onChange={pickSource}>A CSV file</Choice>
@@ -575,7 +578,7 @@ export default function SiteLists() {
             <div className="pl-6 flex flex-col gap-2">
               {source === 'top' && (
                 <>
-                  <div className="flex items-end gap-2">
+                  <div className="flex flex-wrap items-end gap-2">
                     <Field label="How many, from the top">
                       <input {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX} value={top}
                         onChange={(e) => { loadSeq.current++; setTop(e.target.value); setTops(null); setLoading(false); flow.markStale() }} />
@@ -636,7 +639,9 @@ export default function SiteLists() {
             <FetchError error={neverApi.error} what="the never-add list" />
           </div>
 
-          <fieldset className="flex flex-col gap-2">
+          </> },
+          { title: 'Which list', needs: stepNeeds[1], body: <>
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-note text-muted mb-1">The list they go into</legend>
             <Choice name="sl-list" value="new" checked={listMode === 'new'} onChange={edit(setListMode)}>Make a new list</Choice>
             <Choice name="sl-list" value="existing" checked={listMode === 'existing'} onChange={edit(setListMode)}>Add to a list I have</Choice>
@@ -654,6 +659,9 @@ export default function SiteLists() {
             </div>
           </fieldset>
 
+            <FetchError error={targets.error} stale={lists.length > 0} what="site lists" />
+          </> },
+          { title: 'Which policy', needs: stepNeeds[2], body: <>
           <Field label="Policy" group>
             <FilterSelect label="Policy" value={policyId} placeholder="Select policy…"
               onChange={(v) => { setPolicyId(v); setPosition('0'); flow.markStale() }}
@@ -686,18 +694,10 @@ export default function SiteLists() {
             </select>
           </Field>
 
-          <PreviewApply {...applyProps} part="start" />
-        </section>
-      } result={
-        <section aria-labelledby="sl-result-h" data-result-of="lists">
-          <ColumnHeading id="sl-result-h">Preview</ColumnHeading>
-          <PreviewApply {...applyProps} part="outcome">
-            {(apply) => (flow.previewReply && flow.status === 'previewed'
-              ? <PlanView plan={flow.previewReply} threatProps={threatProps} apply={apply} />
-              : !flow.message && <p className="text-copy text-muted">Pick the sites, the list and the policy, then press Preview. Nothing changes in Infoblox until you press the button that appears after Preview.</p>)}
-          </PreviewApply>
-        </section>
-      } />
+          </> },
+          { title: 'Check', write: true, body: <p>Review the sites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
+          { title: 'Done', body: <p role="status">{flow.message}</p> },
+        ]} />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.readOnly} />}
       <DailyProposals setup={dailySetup} why={dailyWhy} />
       <MadeRecent id="lists-made-h" sources={['lists']} ro={ro.readOnly} />

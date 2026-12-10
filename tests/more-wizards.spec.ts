@@ -1,0 +1,138 @@
+import { expectStep, goToWizardStep, wizard } from './wizard-helpers';
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+const settings = {
+  pve: 'root@10.0.0.2', pveName: 'pve1', pveIp: '10.0.0.2', pool: 'local-zfs', bridge: 'vmbr9',
+  subnet: '10.99.0.0/24', gateway: '10.99.0.1', image: '/tmp/server.qcow2', owner: 'demo',
+  ram: 4096, cores: 3, disk: '64G', hasJoinToken: false,
+};
+const sse = (data: object) => ({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify(data)}\n\n` });
+
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
+
+test('demo validates each step, keeps the code out of browser storage, and checks before building', async ({ page }) => {
+  const saves: Record<string, unknown>[] = [], runs: string[] = [];
+  let ready = false;
+  await page.route('**/api/demo/status', r => r.fulfill({ json: { settings, problems: ['Add a sign-up code'], runs: [], steps: [] } }));
+  await page.route('**/api/vault/demo', r => { saves.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true } }); });
+  await page.route('**/api/provision/demo/stream?*', r => {
+    const dry = new URL(r.request().url()).searchParams.get('dry'); runs.push(dry!);
+    return r.fulfill(sse(dry === '1' ? { done: true, ready, checks: [{ ok: ready, says: 'The host answers', fix: 'Check the saved sign-in key.' }] } : { done: true }));
+  });
+  await page.goto('/#demo');
+  const box = wizard(page);
+  await expectStep(box, 1, 'Your Proxmox host');
+  await expect(box.locator('input')).toHaveCount(4);
+  const address = page.getByLabel('Proxmox computer address', { exact: true });
+  await address.fill('999.0.0.2');
+  await expect(address).toHaveAttribute('aria-invalid', 'true');
+  await expect(address).toHaveAccessibleDescription('Enter an address such as 10.0.0.2.');
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await expect(box.getByRole('button', { name: 'Preview', exact: true })).toHaveAccessibleDescription(/finish step 1: Your Proxmox host/);
+  expect(saves).toEqual([]);
+  await address.fill('10.0.0.2');
+  await goToWizardStep(page, 2);
+  await expect(box.locator('input')).toHaveCount(3);
+  await goToWizardStep(page, 3);
+  await expect(box.locator('input')).toHaveCount(5);
+  await page.getByLabel('Server sign-up code from the Infoblox Portal').fill('SECRET-JOIN-ONLY-IN-MEMORY');
+  await goToWizardStep(page, 4);
+  expect(saves).toHaveLength(1);
+  expect(saves[0].joinToken).toBe('SECRET-JOIN-ONLY-IN-MEMORY');
+  const browserState = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, address: location.href }));
+  expect(browserState).not.toContain('SECRET-JOIN-ONLY-IN-MEMORY');
+  await box.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(box.getByText('Check the saved sign-in key.')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  expect(runs).toEqual(['1']);
+  ready = true;
+  await box.getByRole('button', { name: 'Preview', exact: true }).click();
+  await goToWizardStep(page, 5);
+  await expectStep(box, 5, 'Build');
+  expect(runs).toEqual(['1', '1']);
+  await box.getByRole('button', { name: 'Build it', exact: true }).click();
+  await expect(box.getByText('The demo server is built. See Runs below for its address.')).toBeVisible();
+  expect(runs).toEqual(['1', '1', '0']);
+  await expectStep(box, 5, 'Build');
+});
+
+test('Editor finds a name, checks only the changed field, and finishes after Apply', async ({ page }) => {
+  const writes: Record<string, unknown>[] = [];
+  await page.route('**/api/edit/host/find*', r => r.fulfill({ json: { items: [{ id: 'host/7', label: 'web7', fields: { name: 'web7', addresses: '10.0.0.7', comment: 'old' } }] } }));
+  await page.route('**/api/edit/host/*', r => {
+    if (r.request().method() !== 'PATCH') return r.fallback();
+    const body = r.request().postDataJSON(); writes.push(body);
+    return r.fulfill({ json: body.dry ? { ok: true, would_update: { comment: body.comment } } : { ok: true, message: 'Host updated.' } });
+  });
+  await page.goto('/#automate?job=edit');
+  const box = wizard(page);
+  await expectStep(box, 1, 'What kind of thing');
+  await expect(box.locator('button.pick')).toHaveCount(6);
+  await box.getByRole('button', { name: 'Host', exact: true }).click();
+  await goToWizardStep(page, 2);
+  await expect(page.getByLabel('Item ID', { exact: true })).toBeHidden();
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await page.getByPlaceholder('Find by name or comment').fill('web');
+  await page.getByRole('button', { name: 'web7', exact: true }).click();
+  await goToWizardStep(page, 3);
+  await page.getByRole('textbox', { name: 'Comment (optional)', exact: true }).fill('new');
+  await goToWizardStep(page, 4);
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toEqual({ comment: 'new', dry: true });
+  await box.getByRole('button', { name: 'Make this change', exact: true }).click();
+  await expectStep(box, 5, 'Done');
+  await expect(box.getByText('Host updated.', { exact: true })).toBeVisible();
+  expect(writes[1]).toEqual({ comment: 'new', dry: false });
+});
+
+test('Enter an ID is an explicit lookup, not permission to change an unchecked item', async ({ page }) => {
+  await page.route('**/api/edit/host/find*', r => r.fulfill({ json: { items: [] } }));
+  await page.goto('/#automate?job=edit&type=host');
+  await goToWizardStep(page, 2);
+  await page.getByText('Enter an ID', { exact: true }).click();
+  await page.getByLabel('Item ID', { exact: true }).fill('host/missing');
+  await page.getByRole('button', { name: 'Find this item', exact: true }).click();
+  await expect(page.getByText(/That item could not be found/)).toBeVisible();
+  await expect(wizard(page).getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete Host', exact: true })).toHaveCount(0);
+});
+
+test('another job’s address step cannot preview the kept Editor or lose its answers', async ({ page }) => {
+  const writes: Record<string, unknown>[] = [];
+  await page.route('**/api/edit/host/find*', r => r.fulfill({ json: { items: [{ id: 'host/7', label: 'web7', fields: { name: 'web7', addresses: '10.0.0.7', comment: 'old' } }] } }));
+  await page.route('**/api/edit/host/*', r => {
+    if (r.request().method() !== 'PATCH') return r.fallback();
+    writes.push(r.request().postDataJSON());
+    return r.fulfill({ json: { ok: true, would_update: { comment: 'keep this answer' } } });
+  });
+  await page.goto('/#automate?job=edit&type=host');
+  await goToWizardStep(page, 2);
+  await page.getByPlaceholder('Find by name or comment').fill('web');
+  await page.getByRole('button', { name: 'web7', exact: true }).click();
+  await goToWizardStep(page, 3);
+  await page.getByRole('textbox', { name: 'Comment (optional)', exact: true }).fill('keep this answer');
+
+  await page.evaluate(() => { window.location.hash = '#automate?job=ip&step=4'; });
+  await expect(wizard(page)).toHaveAttribute('data-wizard', 'job-ip');
+  await page.evaluate(() => { window.location.hash = '#automate?job=edit&step=3'; });
+  await expectStep(wizard(page), 3, 'Change it');
+  await expect(page.getByRole('textbox', { name: 'Comment (optional)', exact: true })).toHaveValue('keep this answer');
+  expect(writes).toEqual([]);
+});
+
+for (const width of [320, 1440]) {
+  for (const route of ['demo', 'lists', 'automate?job=edit']) {
+    test(`${route} keeps one narrow wizard without sideways scrolling at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/#${route}`);
+      const box = wizard(page);
+      await expect(box).toBeVisible();
+      const bounds = (await box.boundingBox())!;
+      expect(bounds.width).toBeLessThanOrEqual(560);
+      if (width === 1440) expect(bounds.width).toBeCloseTo(560, 0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await expect(box.getByRole('list', { name: 'Steps', exact: true }).locator(':scope > li')).toHaveCount(5);
+    });
+  }
+}

@@ -56,7 +56,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const [name, failure, failText] of [
   ['the server errors', { status: 500, body: { error: 'upstream exploded' } }, 'upstream exploded'],
-  ['the search reports itself unavailable', { status: 200, body: { entities: [], availability: 'error', reason: 'upstream timed out' } }, 'Threat lookup unavailable'],
+  ['the search reports itself unavailable', { status: 200, body: { entities: [], availability: 'error', reason: 'upstream timed out' } }, "Couldn't load Threat lookup"],
   ['the answer is not readable', { status: 200, body: null }, 'unreadable response'],
 ] as const) {
   test(`a retry of the same search whose entity search fails (${name}) keeps the last good matches, labelled`, async ({ page }) => {
@@ -87,7 +87,7 @@ for (const [name, failure] of [
     await lookUp(page, Q);
     await expect(page.locator(LOOKUP).getByText('KEPTLAND').first()).toBeVisible();
     await lookUp(page, Q);
-    await expect(page.locator(LOOKUP).getByText('Dossier unavailable')).toBeVisible();
+    await expect(page.locator(LOOKUP).getByText("Couldn't load Dossier")).toBeVisible();
     await expect(page.locator(KEPT)).toHaveCount(1);
 
     const kept = page.locator(KEPT);
@@ -107,7 +107,7 @@ test('a different search that fails shows only its own error, never the earlier 
   await lookUp(page, Q);
   await expect(page.locator(LOOKUP).getByText('KEPTLAND').first()).toBeVisible();
   await lookUp(page, 'other.example.com');
-  await expect(page.locator(LOOKUP).getByText('Dossier unavailable')).toBeVisible();
+  await expect(page.locator(LOOKUP).getByText("Couldn't load Dossier")).toBeVisible();
   await expect(page.locator(LOOKUP).getByText('upstream exploded')).toBeVisible();
 
   // One reading, after both parts have answered.

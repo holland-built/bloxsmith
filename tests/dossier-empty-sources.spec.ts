@@ -73,13 +73,13 @@ test.describe('Dossier panel (a lookup that examined no source)', () => {
     // when the guard regresses: no verdict pill of any kind.
     await expect(card.getByText(/\bCLEAN\b/)).toHaveCount(0);
     await expect(card.getByText(/\bMALICIOUS\b/)).toHaveCount(0);
-    await expect(card.getByText(/dossier unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load dossier/i)).toBeVisible();
     await expect(card.getByText(/nothing was checked/i)).toBeVisible();
   });
 
   test('the server-degraded body renders its own reason, not a verdict', async ({ page }) => {
     const card = await lookup(page, SERVER_DEGRADED, 'nothing-checked.example.com');
-    await expect(card.getByText(/dossier unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load dossier/i)).toBeVisible();
     await expect(card.getByText(/no usable sources/i)).toBeVisible();
     // "ran and answered with nothing" must not read as "the fetch failed".
     await expect(card.getByText(/fetch failed/i)).toHaveCount(0);
@@ -89,6 +89,6 @@ test.describe('Dossier panel (a lookup that examined no source)', () => {
   test('one genuinely examined source still renders CLEAN', async ({ page }) => {
     const card = await lookup(page, ONE_SOURCE_EXAMINED, 'benign.example.com');
     await expect(card.getByText(/\bCLEAN\b/)).toBeVisible();
-    await expect(card.getByText(/dossier unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load dossier/i)).toHaveCount(0);
   });
 });

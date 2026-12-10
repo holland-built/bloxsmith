@@ -1,7 +1,7 @@
+import { goToWizardStep, newEditorItem, wizard, startJob } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
-import { startJob } from './wizard-helpers';
 
 // A long list is one box (ui/src/components/FilterSelect.jsx): it reads as a
 // text box, opens a list under it, and typing narrows the list. Owner's pick
@@ -264,6 +264,7 @@ test('disabled: the box looks off and does not open', async ({ page }) => {
   await world(page, 9);
   // A DHCP range keeps its space, so an existing one's is switched off.
   await page.goto('/#editor?type=dhcp_range&id=ipam%2Frange%2F1');
+  await goToWizardStep(page, 3);
   const box = page.locator('[data-editor-form]').getByRole('combobox', { name: 'IP space', exact: true });
   await expect(box).toHaveJSProperty('tagName', 'INPUT', { timeout: 20_000 });
   await expect(box).toBeDisabled();
@@ -396,28 +397,22 @@ for (const theme of ['dark', 'light']) {
 // Editor greys Preview until every required box is filled, so this mark cannot
 // be reached by a click today. It is the guard behind that one, so the test
 // calls the button's own handler.
-test('Editor: an empty required picker of nine or more is marked and says why', async ({ page }) => {
+test('Editor: an empty required picker of nine or more blocks Next and says why', async ({ page }) => {
   await installBaselineWorld(page);
   const all = Array.from({ length: 9 }, (_, i) => ({ id: `ipam/ip_space/${i}`, name: `space ${i}` }));
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: all })));
   await page.goto('/#editor?type=address_block');
+  await newEditorItem(page);
   const box = page.locator('[data-editor-form]').getByRole('combobox', { name: 'IP space', exact: true });
   await expect(box).toBeVisible({ timeout: 20_000 });
   for (const b of await page.locator('[data-editor-form] [data-field] input:not([role="combobox"])').all()) {
     if (await b.isEditable()) await b.fill((await b.getAttribute('type')) === 'number' ? '200' : '10.0.0.0');
   }
-  const look = () => box.evaluate((el) => getComputedStyle(el).borderTopColor);
-  const before = await look();
-  await page.getByRole('button', { name: 'Preview', exact: true }).first().evaluate((el) => {
-    const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'))!;
-    (el as unknown as Record<string, { onClick: () => void }>)[key].onClick();
-  });
-  await expect(box).toHaveAttribute('aria-invalid', 'true');
-  await expect(box).toHaveAccessibleDescription(/\S/);
-  await expect(box).toBeFocused();
-  await page.keyboard.press('Tab');
-  expect(await look()).not.toBe(before);
+  const next = wizard(page).getByRole('button', { name: 'Next', exact: true });
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveAccessibleDescription(/pick an IP space/);
   await box.fill('space 3');
   await page.keyboard.press('Enter');
   await expect(box).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(next).toBeEnabled();
 });

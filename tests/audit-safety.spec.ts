@@ -313,7 +313,7 @@ for (const status of [401, 403]) {
     await page.goto('/#incidents');
     const panel = page.locator('[data-panel-id="incidents-triage"]');
     await expect(panel.getByText("You don't have permission to see this. Check the key in Settings.")).toBeVisible({ timeout: 20_000 });
-    await expect(panel.getByText('Incidents information is unavailable')).toHaveCount(0);
+    await expect(panel.getByText("Couldn't load Incidents information")).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     // This panel puts words before the status, and must read the same.
     const categories = page.locator('[data-panel-id="incidents-categories"]');
@@ -566,14 +566,14 @@ test('R4. Changes shows no permission when the audit read was refused', async ({
   await page.goto('/#changes');
   await expect(page.locator('[data-panel-id="changes-notability"]').getByText(NO_PERM)).toBeVisible();
   await expect(page.locator('[data-panel-id="changes-changed-objects"]').getByText(NO_PERM)).toBeVisible();
-  await expect(page.getByText('The list of changes is unavailable')).toHaveCount(0);
+  await expect(page.getByText("Couldn't load The list of changes")).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
 
 test('R4. Changes still says unavailable for any other audit failure', async ({ page }) => {
   await page.route('**/api/csp-audit*', (r) => json(r, { rows: [], count: 0, truncated: false, status: 'error' }));
   await page.goto('/#changes');
-  await expect(page.getByText('The list of changes is unavailable').first()).toBeVisible();
+  await expect(page.getByText("Couldn't load The list of changes").first()).toBeVisible();
   await expect(page.getByText(NO_PERM)).toHaveCount(0);
 });
 
@@ -583,7 +583,7 @@ test('R5. a refused IQ Actions read is a permission problem and keeps its reason
   const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
   await expect(queue.getByText(REFUSED)).toBeVisible();
   await expect(queue.getByText('No permission')).toBeVisible();
-  await expect(queue.getByText('Suggested actions are unavailable')).toHaveCount(0);
+  await expect(queue.getByText("Couldn't load Suggested actions")).toHaveCount(0);
   await expect(queue.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
 
@@ -724,7 +724,7 @@ test('L4. an old denial does not hide a newer failure on Changes', async ({ page
   fail = true;
   await page.clock.fastForward(10 * 60 * 1000);
   await page.clock.runFor(1000);
-  await expect(page.getByText('The list of changes is unavailable').first()).toBeVisible();
+  await expect(page.getByText("Couldn't load The list of changes").first()).toBeVisible();
   await expect(page.getByText(NO_PERM)).toHaveCount(0);
 });
 
@@ -733,7 +733,7 @@ test('L5. the Audit tab shows no permission for a refused portal read', async ({
   await page.goto('/#audit');
   const panel = page.locator('[data-panel-id="audit-csp-portal"]');
   await expect(panel.getByText(NO_PERM)).toBeVisible();
-  await expect(panel.getByText('Portal audit information is unavailable')).toHaveCount(0);
+  await expect(panel.getByText("Couldn't load Portal audit information")).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
 
@@ -741,6 +741,6 @@ test('L5. the Audit tab keeps Try again for any other portal failure', async ({ 
   await page.route('**/api/csp-audit*', (r) => json(r, { rows: [], count: 0, truncated: false, status: 'error' }));
   await page.goto('/#audit');
   const panel = page.locator('[data-panel-id="audit-csp-portal"]');
-  await expect(panel.getByText('Portal audit information is unavailable')).toBeVisible();
+  await expect(panel.getByText("Couldn't load Portal audit information")).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible();
 });

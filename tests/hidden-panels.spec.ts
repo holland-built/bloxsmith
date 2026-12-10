@@ -98,7 +98,7 @@ test.describe('a service the tenant does not own', () => {
     //
     // CTEM is matched by its HEADING, not by its text. getByText is a
     // case-insensitive substring match, so `getByText('CTEM Exposure')` also
-    // matches this panel's own error state, "CTEM exposure feed unavailable" —
+    // matches this panel's own error state, "Couldn't load CTEM exposure" —
     // two elements, and a strict-mode violation — on any day the CTEM feed is
     // down. What this line is actually asserting is that the panel is still on
     // the tab, which is true whether its feed is up or not, so the feed state

@@ -1,3 +1,4 @@
+import { goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -14,7 +15,8 @@ test.beforeEach(async ({ page }) => {
 // required boxes are filled, and the hint beside it names each empty one.
 test('Editor: Preview is grey until the required boxes are filled, and the hint names them', async ({ page }) => {
   await page.goto('/#editor');
-  const preview = page.getByRole('button', { name: 'Preview' }).first();
+  await newEditorItem(page);
+  const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview).toBeDisabled();
   await expect(preview).toHaveAccessibleDescription('To preview, fill in the zone name and pick a DNS view.');
@@ -30,9 +32,10 @@ test('Editor: Preview is grey until the required boxes are filled, and the hint 
 test('Editor: an empty device count keeps Preview grey and is named in the hint', async ({ page }) => {
   await page.goto('/#editor');
   await page.getByRole('button', { name: 'Subnet', exact: true }).click();
+  await newEditorItem(page);
   await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
   await page.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/baseline-1');
-  const preview = page.getByRole('button', { name: 'Preview' }).first();
+  const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeDisabled();
   await expect(preview).toHaveAccessibleDescription('To preview, enter how many devices need an address.');
   await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('200');
@@ -105,20 +108,19 @@ for (const [hash, label, widths] of HINTS) {
 
 // Round 3 (R3-D4): an empty new form greys Preview instead of marking a box,
 // so picking an existing item is what clears the hint and turns Preview on.
-test('Editor: picking an existing item clears the empty-box hint and turns Preview on', async ({ page }) => {
+test('Editor: picking an existing item clears the Find requirement', async ({ page }) => {
   await page.route('**/api/edit/dns_zone/find**', (r) => r.fulfill({ json: {
     items: [{ id: 'dns/auth_zone/abc', label: 'lab.example.com.', fields: { fqdn: 'lab.example.com.', view: 'dns/view/1' } }],
   } }));
   await page.goto('/#editor');
-  const preview = page.getByRole('button', { name: 'Preview' }).first();
-  await expect(preview).toBeVisible({ timeout: 20_000 });
-  await expect(preview).toBeDisabled();
-  await expect(page.getByText(/^To preview, fill in the zone name/)).toBeVisible();
-
-  await page.getByRole('searchbox').first().fill('lab');
+  await goToWizardStep(page, 2);
+  const next = wizard(page).getByRole('button', { name: 'Next', exact: true });
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveAccessibleDescription(/find and pick an item/);
+  await page.getByPlaceholder('Find by zone name or comment').fill('lab');
   await page.getByRole('button', { name: 'lab.example.com.' }).click();
-  await expect(preview).toBeEnabled();
-  await expect(page.getByText(/^To preview,/)).toHaveCount(0);
+  await expect(next).toBeEnabled();
+  await goToWizardStep(page, 3);
   await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
 });
 

@@ -26,3 +26,34 @@ export async function nextStep(box: Locator, number: number, title: string) {
   await box.getByRole('button', { name: 'Next', exact: true }).click();
   await expectStep(box, number, title);
 }
+
+// These helpers walk the visible controls; they never change the address to
+// bypass an unanswered step or provide an answer the test did not request.
+export async function goToWizardStep(page: Page, target: number) {
+  const box = wizard(page);
+  await expect(box.locator('.wizard-count strong')).toBeVisible();
+  let current = Number((await box.locator('.wizard-count strong').innerText()).split(' ')[0]);
+  if (current > target) {
+    await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button', { name: new RegExp(`^${target}\\.`) }).click();
+    await expect(box.locator('.wizard-count strong')).toHaveText(`${target} of 5`);
+    return;
+  }
+  while (current < target) {
+    await box.getByRole('button', { name: 'Next', exact: true }).click();
+    current++;
+    await expect(box.locator('.wizard-count strong')).toHaveText(`${current} of 5`);
+  }
+}
+
+export async function newEditorItem(page: Page) {
+  await goToWizardStep(page, 2);
+  await wizard(page).getByRole('button', { name: 'Make a new one', exact: true }).click();
+  await goToWizardStep(page, 3);
+}
+
+export async function checkWizard(page: Page) {
+  const count = wizard(page).locator('.wizard-count strong');
+  if ((await count.innerText()).startsWith('4 ')) {
+    await wizard(page).getByRole('button', { name: 'Preview', exact: true }).click();
+  } else await goToWizardStep(page, 4);
+}

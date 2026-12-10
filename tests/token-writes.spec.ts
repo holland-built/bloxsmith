@@ -70,10 +70,11 @@ test('saving demo server settings carries the token and says Saved', async ({ pa
   // "r.json is not a function" whatever the server said.
   const seen: (string | undefined)[] = [];
   await page.route('**/api/demo/status', (route) =>
-    json(route, { settings: { pve: 'root@10.0.0.2', hasJoinToken: false }, problems: [], steps: [], runs: [], unlocked: true }));
+    json(route, { settings: { pve: 'root@10.0.0.2', pveName: 'pve1', pveIp: '10.0.0.2', pool: 'local-zfs', bridge: 'vmbr9', subnet: '10.99.0.0/24', gateway: '10.99.0.1', image: '/tmp/server.qcow2', ram: 4096, cores: 3, disk: '64G', hasJoinToken: true }, problems: [], steps: [], runs: [], unlocked: true }));
   await page.route('**/api/vault/demo', tokenServer(seen, { ok: true, problems: [] }));
 
   await page.goto('/#demo');
+  await page.getByRole('button', { name: 'Show all settings' }).click();
   await page.getByRole('button', { name: 'Save settings' }).click();
 
   await expect.poll(() => seen).toEqual([TOKEN]);

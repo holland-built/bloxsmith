@@ -18,6 +18,7 @@ import {
 import { utilBand } from '../lib/utilBands.js'
 import { SEV_WORD } from '../lib/severity.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
+import { loadFailureLabel, LOAD_NEXT_STEP } from '../lib/loadFailure.js'
 
 // Every About's words (lib/panelHelp.js) and where each panel's numbers come
 // from (dashboard/panel_sources.go). Loaded the first time any About opens, not
@@ -3373,6 +3374,7 @@ export function Empty({ children = 'Nothing to show' }) {
 // page-wide answer, which is the point: threading a callback through 75 render
 // sites is the per-call-site mistake this codebase has already had to undo.
 export function FeedUnavailable({ reason, label = 'Information unavailable', onRetry }) {
+  label = loadFailureLabel(label)
   const { COLORS } = useChartTheme()
   // failed = something on this page is broken; retrying = something is already
   // loading again. The pair separates "hold on" from "this is as far as it got".
@@ -3399,6 +3401,7 @@ export function FeedUnavailable({ reason, label = 'Information unavailable', onR
     >
       <span className="font-semibold" style={{ color: COLORS.crit }}>{denied ? 'No permission' : label}</span>
       {reason ? <span className="text-muted" data-failure-reason="">{plainReason(reason)}</span> : null}
+      {!denied && <span className="text-muted">{LOAD_NEXT_STEP}</span>}
       <RetryPart denied={denied} showButton={showButton} retrying={retrying} onRetry={onRetry || retryFailedFeeds} />
     </div>
   )

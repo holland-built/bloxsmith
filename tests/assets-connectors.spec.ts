@@ -53,6 +53,6 @@ test('a connection list that could not be read says so', async ({ page }) => {
     availability: 'error', reason: 'Infoblox returned an error (status 502).', connectors: [],
   } }));
   await page.goto('/#assets');
-  await expect(panel(page)).toContainText('Connection list unavailable');
+  await expect(panel(page)).toContainText("Couldn't load Connection list");
   await expect(panel(page)).toContainText('status 502');
 });

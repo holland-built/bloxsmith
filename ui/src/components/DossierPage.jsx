@@ -587,7 +587,7 @@ function BlockDomainButton({ domain, disabled }) {
       </div>
     )
   }
-  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>A dashboard token is required. Open Settings, then Security, and enter the dashboard token.</div>
+  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.</div>
   if (state === 'error') {
     // Only a click runs it again, never a timer: an unconfirmed change may
     // already have applied, so its button says it sends the change again.

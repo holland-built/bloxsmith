@@ -98,7 +98,7 @@ test('Block without the dashboard token says to set it', async ({ page }) => {
   const lookup = page.locator('[data-threat-lookup]');
   await lookup.getByRole('button', { name: 'Block domain' }).click();
   await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByText('A dashboard token is required. Open Settings, then Security, and enter the dashboard token.')).toBeVisible();
+  await expect(lookup.getByText('A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.')).toBeVisible();
 });
 
 test('a name with no dot has matches but no Block', async ({ page }) => {
@@ -150,7 +150,7 @@ test('a failed threat source no longer points at the AI page', async ({ page }) 
   await page.goto(`/#dossier?q=${Q}`);
   await expect(page.locator('[data-dossier-why="threat"]')).toBeVisible();
   await expect(page.locator('[data-dossier-why="threat"] a')).toHaveCount(0);
-  await expect(page.locator('[data-dossier-panel]').getByText('Dossier unavailable')).toBeVisible();
+  await expect(page.locator('[data-dossier-panel]').getByText("Couldn't load Dossier")).toBeVisible();
 });
 
 for (const width of [390, 1440]) {

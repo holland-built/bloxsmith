@@ -168,8 +168,8 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    await expect(list.locator('[data-feed-unavailable="Asset list unavailable"]')).toBeVisible();
-    await expect(list.getByText('Asset list unavailable')).toBeVisible();
+    await expect(list.locator('[data-feed-unavailable="Couldn\'t load Asset list"]')).toBeVisible();
+    await expect(list.getByText("Couldn't load Asset list")).toBeVisible();
 
     // THE ASSERTION WITH TEETH. `rows: []` arrives on the error body too, so
     // once L290's guard stops firing the same fixture falls through to L375-376
@@ -202,7 +202,7 @@ test.describe('Assets → filter bar (availability:"error")', () => {
     await page.goto('/#assets');
 
     const bar = panel(page, 'assets-filter-bar');
-    await expect(bar.locator('[data-feed-unavailable="Asset Inventory unavailable"]')).toBeVisible();
+    await expect(bar.locator('[data-feed-unavailable="Couldn\'t load Asset Inventory"]')).toBeVisible();
 
     // THE ASSERTION WITH TEETH, and it is the line directly below, not the one
     // after it. FILTERS_ERROR carries `types: []` exactly as the server does, so
@@ -267,7 +267,7 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
     // The review found the total printed three times on one page; the panel
     // no longer repeats the tile.
     await expect(bar.getByText('2,375', { exact: true })).toHaveCount(0);
-    await expect(bar.getByText(/total unavailable/)).toHaveCount(0);
+    await expect(bar.getByText(/Couldn't load total/)).toHaveCount(0);
   });
 });
 
@@ -345,7 +345,7 @@ test.describe('Assets → detail (three states)', () => {
     await routeAssets(page, { detail: DETAIL_ERROR });
     const detail = await openFirstRow(page);
 
-    await expect(detail.locator('[data-feed-unavailable="Asset detail unavailable"]')).toBeVisible();
+    await expect(detail.locator('[data-feed-unavailable="Couldn\'t load Asset detail"]')).toBeVisible();
 
     await expect(detail.getByText(/this asset no longer exists/)).toHaveCount(0);
     // No field grid either: a dl of "not recorded" rows is the third wrong

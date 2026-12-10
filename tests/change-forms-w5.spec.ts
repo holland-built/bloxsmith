@@ -1,5 +1,5 @@
 import { recentItems } from './made-helpers';
-import { startJob } from './wizard-helpers';
+import { goToWizardStep, newEditorItem, checkWizard, wizard, startJob } from './wizard-helpers';
 import { test, expect, type Page, type Locator } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -50,22 +50,27 @@ test('D1: the Editor asks for a DNS view, address block and IP space by name, ne
   let sent: Record<string, unknown> | null = null;
   await page.route('**/api/edit/dns_zone', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true, would_create: {} } }); });
   await page.goto('/#editor');
+  await newEditorItem(page);
   const form = page.locator('[data-editor-form]');
   await expect(form.getByRole('textbox', { name: /DNS view ID/ })).toHaveCount(0);
   await expect(form.getByText(/ID of an existing one/)).toHaveCount(0);
   await expect(form.getByPlaceholder(/object id/)).toHaveCount(0);
   await form.getByRole('textbox', { name: /Zone name/ }).fill('lab.example.');
   await form.getByRole('combobox', { name: 'DNS view' }).selectOption({ label: 'default' });
-  await form.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ fqdn: 'lab.example.', view: 'dns/view/baseline-1' });
 
+  await goToWizardStep(page, 1);
   await page.getByRole('button', { name: 'Subnet', exact: true }).click();
+  await newEditorItem(page);
   await expect(form.getByRole('textbox', { name: /Address block ID/ })).toHaveCount(0);
   await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
   await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.10.0.0/16' })).toHaveCount(1);
 
+  await goToWizardStep(page, 1);
   await page.getByRole('button', { name: 'Address block', exact: true }).click();
+  await newEditorItem(page);
   await expect(form.getByRole('textbox', { name: /IP space/i })).toHaveCount(0);
   await expect(form.getByRole('combobox', { name: 'IP space' }).locator('option', { hasText: 'Baseline Space' })).toHaveCount(1);
   await expect(form.getByText('Each tag is a name and a value, like env=prod. Separate tags with commas.')).toBeVisible();
@@ -75,9 +80,11 @@ test('D1: the block-tags form sends the IP space by name, as the server looks it
   let sent: Record<string, unknown> | null = null;
   await page.route('**/api/retag/block', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true } }); });
   await page.goto('/#editor?type=tags');
-  const form = page.locator('[data-editor-form]');
+  await goToWizardStep(page, 2);
+  const form = wizard(page);
   await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
-  await form.getByRole('button', { name: 'Preview' }).click();
+  await form.getByRole('combobox', { name: 'Address block' }).selectOption({ index: 1 });
+  await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ ip_space: 'Baseline Space' });
 });
@@ -85,7 +92,8 @@ test('D1: the block-tags form sends the IP space by name, as the server looks it
 test('D15: Editor titles are in sentence case and optional fields say so', async ({ page }) => {
   await page.goto('/#editor');
   for (const name of ['DNS zone', 'Address block', 'DHCP range']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-  await expect(page.locator('#editor-form-h')).toHaveText('New DNS zone');
+  await newEditorItem(page);
+  await expect(wizard(page).getByRole('heading', { name: 'Change it', exact: true })).toBeVisible();
   const form = page.locator('[data-editor-form]');
   await expect(form.getByText('*', { exact: false }).filter({ hasText: /\*$/ })).toHaveCount(0);
   await expect(form.getByRole('textbox', { name: 'Comment (optional)' })).toBeVisible();
@@ -307,7 +315,7 @@ test('D1: a subnet\'s address block is picked within one IP space, so same-addre
   await expect(blocks.locator('option')).toHaveCount(2);
   await blocks.selectOption('ipam/address_block/in-b');
   await form.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
-  await form.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ block_id: 'ipam/address_block/in-b', cidr: 26 });
   // The space only narrows the list; the subnet create does not take it.

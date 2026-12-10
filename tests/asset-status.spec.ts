@@ -71,7 +71,7 @@ test.describe('Security → Asset Insights panel (asset-insights feed)', () => {
     );
     await page.goto('/#security');
     const card = page.locator('text=Asset Insights').locator('..').locator('..');
-    await expect(card.getByText(/asset insights unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load asset insights/i)).toBeVisible();
     await expect(card.getByText(/No asset insights found/)).toHaveCount(0);
   });
 
@@ -82,7 +82,7 @@ test.describe('Security → Asset Insights panel (asset-insights feed)', () => {
     await page.goto('/#security');
     const card = page.locator('text=Asset Insights').locator('..').locator('..');
     await expect(card.getByText(/No asset insights found/)).toBeVisible();
-    await expect(card.getByText(/asset insights unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load asset insights/i)).toHaveCount(0);
   });
 
   test('asset insights feed ok renders the real total', async ({ page }) => {
@@ -92,7 +92,7 @@ test.describe('Security → Asset Insights panel (asset-insights feed)', () => {
     await page.goto('/#security');
     const card = page.locator('text=Asset Insights').locator('..').locator('..');
     await expect(card.getByText('7')).toBeVisible();
-    await expect(card.getByText(/asset insights unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load asset insights/i)).toHaveCount(0);
     await expect(card.getByText(/No asset insights found/)).toHaveCount(0);
   });
 });

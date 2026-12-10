@@ -1,3 +1,4 @@
+import { goToWizardStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -31,6 +32,7 @@ const sse = (frames: object[]) => ({
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/demo/status', (r) => r.fulfill({ json: STATUS }));
+  await page.route('**/api/vault/demo', (r) => r.fulfill({ json: { ok: true } }));
 });
 
 test('Preview shows the checks and the code, and a failed check hides Build', async ({ page }) => {
@@ -45,6 +47,7 @@ test('Preview shows the checks and the code, and a failed check hides Build', as
   });
   await page.goto('/#demo');
   await expect(page.locator('h1').first()).toHaveText(/^Demo server/);
+  await goToWizardStep(page, 4);
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByText('SSH to Proxmox works')).toBeVisible();
   await expect(page.getByText("Add this computer's key to the host")).toBeVisible();
@@ -75,15 +78,18 @@ test('Tear down lists what it removes and sends nothing live until confirmed', a
   await expect.poll(() => calls).toEqual(['dry', 'dry', 'live']);
 });
 
-test('saved settings fold away, and the join token box opens empty saying a token is stored', async ({ page }) => {
+test('the wizard keeps the sign-up code empty and Show all settings keeps all thirteen fields', async ({ page }) => {
   await page.goto('/#demo');
-  const folded = page.locator('[data-settings-folded]');
-  await expect(folded).toContainText('Saved and ready');
-  await expect(page.getByLabel('Server sign-up code from the Infoblox Portal')).toHaveCount(0);
-  await folded.getByRole('button', { name: 'Change settings' }).click();
+  await expect(wizard(page).locator('.wizard-count strong')).toHaveText('1 of 5');
+  await expect(wizard(page).locator('input')).toHaveCount(4);
+  await goToWizardStep(page, 3);
   const box = page.getByLabel('Server sign-up code from the Infoblox Portal');
   await expect(box).toHaveValue('');
   await expect(box).toHaveAttribute('placeholder', /Stored/);
+  await expect(wizard(page).locator('input')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Show all settings' }).click();
+  await expect(page.getByRole('region', { name: 'All demo settings' }).locator('input')).toHaveCount(13);
+  await expect(page.getByRole('button', { name: 'Save settings' })).toBeVisible();
 });
 
 // Fix 3 (2026-11-24): at 320 wide the Runs table pushed the whole page sideways,

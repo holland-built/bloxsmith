@@ -1,7 +1,7 @@
+import { expectStep, nextStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
-import { expectStep, nextStep, wizard } from './wizard-helpers';
 
 // The five quick jobs share one wizard. Old addresses still open their
 // matching job; the existing full forms keep their explicit links.
@@ -40,6 +40,9 @@ for (const [from, job, title] of OLD) {
     if (job === 'ip' || job === 'dns') {
       await expectStep(shownJob(page), 1, 'What do you want to do');
       await expect(shownJob(page).getByRole('radio', { name: title, exact: true })).toBeChecked();
+    } else if (job === 'edit') {
+      await expectStep(wizard(page), 1, 'What kind of thing');
+      await expect(page.getByRole('navigation', { name: 'Automate jobs' })).toBeHidden();
     } else {
       await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
       await expect(page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');

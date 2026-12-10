@@ -35,7 +35,7 @@ test.describe('Search result → threat details (DossierPanel)', () => {
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
     await page.goto('/#dossier?q=evil.example.com');
     const card = page.locator('[data-dossier-panel]');
-    await expect(card.getByText('Dossier unavailable', { exact: true })).toBeVisible();
+    await expect(card.getByText("Couldn't load Dossier", { exact: true })).toBeVisible();
     await expect(card.getByText('CLEAN', { exact: true })).toHaveCount(0);
     await expect(card.getByText('MALICIOUS', { exact: true })).toHaveCount(0);
   });
@@ -46,7 +46,7 @@ test.describe('Search result → threat details (DossierPanel)', () => {
     await page.goto('/#dossier?q=benign.example.com');
     const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText('CLEAN', { exact: true })).toBeVisible();
-    await expect(card.getByText('Dossier unavailable', { exact: true })).toHaveCount(0);
+    await expect(card.getByText("Couldn't load Dossier", { exact: true })).toHaveCount(0);
   });
 });
 
@@ -60,7 +60,7 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
     await page.route('**/api/insights*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#security');
     const card = page.locator('[data-panel-id="security-soc-insights"]');
-    await expect(card.getByText(/^threat insights unavailable$/i)).toBeVisible();
+    await expect(card.getByText(/^Couldn't load threat insights$/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
@@ -69,7 +69,7 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
     await page.goto('/#security');
     const card = page.locator('[data-panel-id="security-soc-insights"]');
     await expect(card.getByText(/^No threat insights found$/i)).toBeVisible();
-    await expect(card.getByText(/^threat insights unavailable$/i)).toHaveCount(0);
+    await expect(card.getByText(/^Couldn't load threat insights$/i)).toHaveCount(0);
   });
 });
 
@@ -80,7 +80,7 @@ test.describe('Security → Threat Feed Activity panel', () => {
     await page.route('**/api/csp/threats*', (route) => fulfillJson(route, { rows: [], status: 'error' }));
     await page.goto('/#security');
     const card = page.locator('text=Threat Feed Activity').locator('..').locator('..');
-    await expect(card.getByText(/threat feed activity is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load threat feed activity/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
@@ -89,7 +89,7 @@ test.describe('Security → Threat Feed Activity panel', () => {
     await page.goto('/#security');
     const card = page.locator('text=Threat Feed Activity').locator('..').locator('..');
     await expect(card.getByText(/^No threat feed activity found$/i)).toBeVisible();
-    await expect(card.getByText(/threat feed activity is unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load threat feed activity/i)).toHaveCount(0);
   });
 });
 
@@ -105,7 +105,7 @@ test.describe('Security → Threat Events by Severity panel (hub.error transport
     await page.route('**/api/hub/security*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await page.goto('/#security');
     const card = page.locator('text=Threat Events by hour').locator('..').locator('..');
-    await expect(card.getByText(/threat information is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load threat information/i)).toBeVisible();
     await expect(card.getByText('0 events', { exact: true })).toHaveCount(0);
   });
 
@@ -114,7 +114,7 @@ test.describe('Security → Threat Events by Severity panel (hub.error transport
     await page.goto('/#security');
     const card = page.locator('text=Threat Events by hour').locator('..').locator('..');
     await expect(card.getByText('0 events', { exact: true })).toBeVisible();
-    await expect(card.getByText(/threat information is unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load threat information/i)).toHaveCount(0);
   });
 });
 
@@ -155,7 +155,7 @@ test.describe('Overview → License Inventory panel', () => {
     await page.route('**/api/csp/license-alerts*', (route) => fulfillJson(route, { licenses: [], status: 'error' }));
     await page.goto('/#overview');
     const card = page.locator('text=License inventory').locator('..').locator('..');
-    await expect(card.getByText(/license information is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load license information/i)).toBeVisible();
     await expect(card.getByText('0 licenses', { exact: true })).toHaveCount(0);
   });
 
@@ -165,7 +165,7 @@ test.describe('Overview → License Inventory panel', () => {
     const card = page.locator('text=License inventory').locator('..').locator('..');
     await expect(card.getByText('No licenses found', { exact: true })).toBeVisible();
     await expect(card.getByText('0 licenses', { exact: true })).toBeVisible();
-    await expect(card.getByText(/license information is unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load license information/i)).toHaveCount(0);
   });
 });
 
@@ -181,7 +181,7 @@ test.describe('VaultGate (failed vault status read)', () => {
     await page.route('**/api/vault/status*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
-    await expect(page.getByText(/vault status unavailable/i)).toBeVisible();
+    await expect(page.getByText(/Couldn't load vault status/i)).toBeVisible();
     await expect(page.locator('header button[data-menu]')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: /^Overview/ })).toHaveCount(0);
   });
@@ -192,6 +192,6 @@ test.describe('VaultGate (failed vault status read)', () => {
     await page.goto('/');
     await expect(page.locator('nav[aria-label="Pages"]')).toBeVisible();
     await expect(page.locator('h1').first()).toHaveText(/^Overview/);
-    await expect(page.getByText(/vault status unavailable/i)).toHaveCount(0);
+    await expect(page.getByText(/Couldn't load vault status/i)).toHaveCount(0);
   });
 });

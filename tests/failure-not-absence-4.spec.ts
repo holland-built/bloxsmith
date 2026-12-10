@@ -89,25 +89,25 @@ test.describe('Overview → service board (/api/data empty)', () => {
     await expect(tile('Hosts')).toContainText('0 of 0 not online');
     await expect(row('Hosts')).toContainText('No open issues');
     for (const name of ['DHCP', 'IPAM', 'Hosts']) await expect(tile(name)).not.toContainText('unavailable');
-    await expect(page.locator('[data-coverage]')).not.toContainText('Inventory information is unavailable');
+    await expect(page.locator('[data-coverage]')).not.toContainText("Inventory information is unavailable");
   });
 });
 
 // ---------- 2. Network ← /api/data ----------
 
 test.describe('Network → Utilization Distribution + exhaustion table (/api/data down)', () => {
-  test('a dead /api/data shows "Utilization Distribution unavailable" and no loaded count, not "0 loaded"', async ({ page }) => {
+  test('a dead /api/data shows "Couldn\'t load Utilization Distribution" and no loaded count, not "0 loaded"', async ({ page }) => {
     await page.route('**/api/data*', dead);
     await page.goto('/#network');
 
     const bands = card(page, 'Utilization Distribution');
-    await expect(bands.getByText('Utilization Distribution unavailable')).toBeVisible();
+    await expect(bands.getByText("Couldn't load Utilization Distribution")).toBeVisible();
     // No count at all beside the error (GUI audit round 2, B15).
     await expect(bands.getByText(/loaded/)).toHaveCount(0);
     await expect(bands.getByText(/\b0 loaded\b/)).toHaveCount(0);
 
     const exhaustion = card(page, 'Which Subnets Run Out First?');
-    await expect(exhaustion.getByText('Subnets unavailable')).toBeVisible();
+    await expect(exhaustion.getByText("Couldn't load Subnets")).toBeVisible();
     await expect(exhaustion.locator('tbody tr')).toHaveCount(0);
   });
 
@@ -119,7 +119,7 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
 
     const bands = card(page, 'Utilization Distribution');
     await expect(bands.getByText('0 loaded of 0 total', { exact: true })).toBeVisible();
-    await expect(bands.getByText('Utilization Distribution unavailable')).toHaveCount(0);
+    await expect(bands.getByText("Couldn't load Utilization Distribution")).toHaveCount(0);
     await expect(bands.getByText('— loaded (count unavailable)', { exact: true })).toHaveCount(0);
   });
 });
@@ -127,14 +127,14 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
 // ---------- 3. Infra ← /api/data ----------
 
 test.describe('Infra → Host Status + Host Inventory (/api/data down)', () => {
-  test('a dead /api/data shows "Host Status unavailable", "Host Inventory unavailable" and "— hosts", not "0 hosts"', async ({ page }) => {
+  test('a dead /api/data shows "Couldn\'t load Host Status", "Couldn\'t load Host Inventory" and "— hosts", not "0 hosts"', async ({ page }) => {
     await page.route('**/api/data*', dead);
     await page.goto('/#infra');
 
-    await expect(card(page, 'Host Status').getByText('Host Status unavailable')).toBeVisible();
+    await expect(card(page, 'Host Status').getByText("Couldn't load Host Status")).toBeVisible();
 
     const inventory = card(page, 'Host Inventory');
-    await expect(inventory.getByText('Host Inventory unavailable')).toBeVisible();
+    await expect(inventory.getByText("Couldn't load Host Inventory")).toBeVisible();
     await expect(inventory.getByText('— hosts', { exact: true })).toBeVisible();
     await expect(inventory.getByText('0 hosts', { exact: true })).toHaveCount(0);
     await expect(inventory.locator('tbody tr')).toHaveCount(0);
@@ -149,7 +149,7 @@ test.describe('Infra → Host Status + Host Inventory (/api/data down)', () => {
     const inventory = card(page, 'Host Inventory');
     await expect(inventory.getByText('0 hosts', { exact: true })).toBeVisible();
     await expect(inventory.getByText('— hosts', { exact: true })).toHaveCount(0);
-    await expect(page.getByText(/Host (Status|Inventory) unavailable/)).toHaveCount(0);
+    await expect(page.getByText(/Couldn't load Host (Status|Inventory)/)).toHaveCount(0);
   });
 });
 
@@ -164,19 +164,19 @@ test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data d
     await expect(page.getByText('no DNS zone issues')).toHaveCount(0);
 
     const hosts = card(page, 'Hosts needing attention');
-    await expect(hosts.getByText('Host information is unavailable')).toBeVisible();
+    await expect(hosts.getByText("Couldn't load Host information")).toBeVisible();
     // An unknown count is left out, not shown as a dash or a 0 (screen audit A11).
     await expect(hosts.getByText(/listed$/)).toHaveCount(0);
 
     const zones = card(page, 'DNS zone issues');
-    await expect(zones.getByText('DNS zone information is unavailable')).toBeVisible();
+    await expect(zones.getByText("Couldn't load DNS zone information")).toBeVisible();
 
-    await expect(card(page, 'Top capacity risks').getByText('Subnet information is unavailable')).toBeVisible();
+    await expect(card(page, 'Top capacity risks').getByText("Couldn't load Subnet information")).toBeVisible();
 
     // All three counts dead: one message with Try again in place of three
     // red words, and still no 0 and no Healthy (screen audit A11).
     const issues = card(page, 'Open issues');
-    await expect(issues.getByText('Inventory information is unavailable')).toBeVisible();
+    await expect(issues.getByText("Couldn't load Inventory information")).toBeVisible();
     for (const key of ['subnets', 'hosts', 'zones'] as const) await expect(kpi(page, key)).toHaveCount(0);
     await expect(issues.getByText('0', { exact: true })).toHaveCount(0);
     await expect(issues.getByText('Healthy', { exact: true })).toHaveCount(0);
@@ -191,7 +191,7 @@ test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data d
     const hosts = card(page, 'Hosts needing attention');
     await expect(hosts.getByText('all hosts online')).toBeVisible();
     await expect(hosts.getByText('0 listed', { exact: true })).toBeVisible();
-    await expect(hosts.getByText('Host information is unavailable')).toHaveCount(0);
+    await expect(hosts.getByText("Couldn't load Host information")).toHaveCount(0);
 
     const zones = card(page, 'DNS zone issues');
     await expect(zones.getByText('no DNS zone issues')).toBeVisible();
@@ -289,7 +289,7 @@ test.describe('Incidents → severity tiles + categories (/api/incidents down)',
     await page.route('**/api/incidents*', dead);
     await page.goto('/#incidents');
 
-    const sev = page.getByText('Severity counts unavailable').locator(CARD);
+    const sev = page.getByText("Couldn't load Severity counts").locator(CARD);
     await expect(sev).toBeVisible();
     for (const label of ['Critical', 'High', 'Medium', 'Low']) {
       await expect(sev.getByText(label, { exact: true })).toHaveCount(0);
@@ -297,7 +297,7 @@ test.describe('Incidents → severity tiles + categories (/api/incidents down)',
     await expect(sev.getByText('0', { exact: true })).toHaveCount(0);
 
     const cats = card(page, 'Categories');
-    await expect(cats.getByText('Categories unavailable')).toBeVisible();
+    await expect(cats.getByText("Couldn't load Categories")).toBeVisible();
     await expect(cats.getByText('no active categories')).toHaveCount(0);
   });
 
@@ -309,11 +309,11 @@ test.describe('Incidents → severity tiles + categories (/api/incidents down)',
       const cell = page.getByText(label, { exact: true }).first().locator('..');
       await expect(cell.getByText('0', { exact: true })).toBeVisible();
     }
-    await expect(page.getByText('Severity counts unavailable')).toHaveCount(0);
+    await expect(page.getByText("Couldn't load Severity counts")).toHaveCount(0);
 
     const cats = card(page, 'Categories');
     await expect(cats.getByText('no active categories')).toBeVisible();
-    await expect(cats.getByText('Categories unavailable')).toHaveCount(0);
+    await expect(cats.getByText("Couldn't load Categories")).toHaveCount(0);
   });
 });
 
@@ -334,7 +334,7 @@ test.describe('Daily → Security Today (/api/hub/security down)', () => {
     await page.goto('/#daily');
 
     const sec = card(page, 'Security today');
-    await expect(sec.getByText('Threat information is unavailable')).toBeVisible();
+    await expect(sec.getByText("Couldn't load Threat information")).toBeVisible();
     await expect(sec.getByText(/events/)).toHaveCount(0);
     await expect(sec.getByText('critical', { exact: true })).toHaveCount(0);
   });
@@ -347,7 +347,7 @@ test.describe('Daily → Security Today (/api/hub/security down)', () => {
     const sec = card(page, 'Security today');
     await expect(sec.getByText('0 events', { exact: true })).toBeVisible();
     await expect(sec.getByText('critical', { exact: true })).toBeVisible();
-    await expect(sec.getByText('Threat information is unavailable')).toHaveCount(0);
+    await expect(sec.getByText("Couldn't load Threat information")).toHaveCount(0);
   });
 });
 
@@ -360,11 +360,11 @@ test.describe('Security → Exposures + Lookalike Domains (failed fetch)', () =>
     await page.goto('/#security');
 
     const exposures = card(page, 'Exposures');
-    await expect(exposures.getByText('Exposure information is unavailable')).toBeVisible();
+    await expect(exposures.getByText("Couldn't load Exposure information")).toBeVisible();
     await expect(exposures.getByText('No exposures found')).toHaveCount(0);
 
     const lookalikes = card(page, 'Lookalike Domains');
-    await expect(lookalikes.getByText('Lookalike domain information is unavailable')).toBeVisible();
+    await expect(lookalikes.getByText("Couldn't load Lookalike domain information")).toBeVisible();
     // No count at all when nothing was read (GUI audit R2-C9).
     await expect(lookalikes.getByText(/detected/)).toHaveCount(0);
     await expect(lookalikes.getByText('0 detected', { exact: true })).toHaveCount(0);
@@ -379,12 +379,12 @@ test.describe('Security → Exposures + Lookalike Domains (failed fetch)', () =>
 
     const exposures = card(page, 'Exposures');
     await expect(exposures.getByText('No exposures found')).toBeVisible();
-    await expect(exposures.getByText('Exposure information is unavailable')).toHaveCount(0);
+    await expect(exposures.getByText("Couldn't load Exposure information")).toHaveCount(0);
 
     const lookalikes = card(page, 'Lookalike Domains');
     await expect(lookalikes.getByText('0 detected', { exact: true })).toBeVisible();
     await expect(lookalikes.getByText('— detected', { exact: true })).toHaveCount(0);
-    await expect(lookalikes.getByText('Lookalike domain information is unavailable')).toHaveCount(0);
+    await expect(lookalikes.getByText("Couldn't load Lookalike domain information")).toHaveCount(0);
   });
 });
 

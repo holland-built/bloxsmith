@@ -36,5 +36,5 @@ test('a failed refresh over an empty subnet list shows the failure, not "No subn
   assert.equal(check('ok', false), false)
 })
 test('an empty subnet list after a failed refresh says unavailable in the body too, matching the top line', () => {
-  assert.match(source(), /\) : base\.length === 0 \? \(\n\s+listFailed && !unused \? <FeedUnavailable label="Subnets unavailable"/)
+  assert.match(source(), /\) : base\.length === 0 \? \(\n\s+listFailed && !unused \? <FeedUnavailable label="Couldn't load Subnets"/)
 })

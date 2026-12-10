@@ -248,7 +248,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     );
     await page.goto('/#changes');
 
-    await expect(page.getByText(/the list of changes is unavailable/i).first()).toBeVisible();
+    await expect(page.getByText(/Couldn't load the list of changes/i).first()).toBeVisible();
     await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
     // No band either: four "None" cells would answer four questions nobody
     // could actually ask.
@@ -264,7 +264,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.goto('/#changes');
 
     await expect(page.getByText(/nothing changed in the last 24 hours/i)).toBeVisible();
-    await expect(page.getByText(/the list of changes is unavailable/i)).toHaveCount(0);
+    await expect(page.getByText(/Couldn't load the list of changes/i)).toHaveCount(0);
   });
 
   test('the request asks the server for the last 24 h', async ({ page }) => {
@@ -336,7 +336,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     people = { count: 0, rows: [], status: 'error', truncated: false };
     await page.reload();
-    await expect(page.getByText('Changes by people are unavailable')).toBeVisible();
+    await expect(page.getByText("Couldn't load Changes by people")).toBeVisible();
     await expect(page.locator('[data-changes-band]')).toHaveCount(0);
     // The list still has its own good read.
     await expect(page.locator('[data-changes-automated]')).toHaveText('434 of these 500 are automated');

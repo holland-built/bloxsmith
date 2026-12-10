@@ -58,7 +58,7 @@ test('a coverage read that failed says unavailable, not zero', async ({ page }) 
     availability: 'error', reason: 'the asset source query failed in Infoblox', total: null, network: [], gaps: [],
   } }));
   await page.goto('/#assets');
-  await expect(panel(page)).toContainText('Coverage gaps unavailable');
+  await expect(panel(page)).toContainText("Couldn't load Coverage gaps");
   await expect(panel(page)).toContainText('the asset source query failed in Infoblox');
 });
 

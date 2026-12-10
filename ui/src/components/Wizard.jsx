@@ -87,6 +87,9 @@ export function JobWizardStart({ job, start, allowed, account, onMore, ...props 
 
 export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer }) {
   const hp = useHashParams()
+  // Automate keeps the Editor mounted while another job is open. Its steps
+  // and late write replies must not preview or navigate that other job.
+  const active = !job || !hp.job || hp.job === job
   const [requestedStep, setStep] = useState(hp.step || initialStep)
   const step = wizardStep(requestedStep, steps, maxStep, flow?.status)
   const [busy, setBusy] = useState(false)
@@ -105,26 +108,28 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (route) setHashParams(route, { ...(job ? { job } : {}), step: n })
   }
   useEffect(() => {
-    if (!hp.step) return
+    if (!active || !hp.step) return
     const completed = flowRef.current?.status === 'applied' && entered.current === stepsRef.current.length
     const next = wizardStep(hp.step, stepsRef.current, maxStep, flowRef.current?.status, completed)
     if (completed && next === 1 && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     if (next < entered.current) flowRef.current?.reset?.()
     setStep(completed ? next : hp.step)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hp.step, maxStep])
+  }, [active, hp.step, maxStep])
   useEffect(() => {
+    if (!active) return
     const heading = panel.current?.querySelector('h2')
     focusPageHeading(heading)
     if (entered.current !== step && isWrite && flowRef.current?.status !== 'applied') flowRef.current?.onPreview?.()
     entered.current = step
-  }, [step, isWrite])
+  }, [active, step, isWrite])
   useEffect(() => {
+    if (!active) return
     const was = lastStatus.current
     lastStatus.current = flow?.status
     if (isWrite && flow?.status === 'applied' && was !== 'applied' && step < steps.length) move(step + 1)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flow?.status, isWrite])
+  }, [active, flow?.status, isWrite])
   const back = (n = step - 1) => {
     if (flowRef.current?.status === 'applied' && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     goBack(step, () => { flowRef.current?.reset?.(); flowRef.current?.markStale?.() })
@@ -158,7 +163,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     </div>}
     {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
     <div className="wizard-nav">
-      {step > 1 && step < steps.length ? <button type="button" className={`wizard-back ${FOCUS_RING}`} disabled={busy || flow?.status === 'busy'} onClick={() => back()}>Back</button> : <span />}
+      {step > 1 && (step < steps.length || (isWrite && flow?.status !== 'applied')) ? <button type="button" className={`wizard-back ${FOCUS_RING}`} disabled={busy || flow?.status === 'busy'} onClick={() => back()}>Back</button> : <span />}
       {!isWrite && step < steps.length && <div className="wizard-next">
         {current.skip && <button type="button" className={`wizard-back ${FOCUS_RING}`} onClick={() => move(step + 1)}>Skip for now</button>}
         <button type="button" className={`wizard-primary ${FOCUS_RING}`} disabled={!!why || busy} aria-describedby={why ? `${id}-needs` : undefined} onClick={next}>{busy ? 'Saving…' : 'Next'}</button>

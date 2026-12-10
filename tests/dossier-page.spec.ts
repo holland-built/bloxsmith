@@ -446,7 +446,7 @@ test.describe('availability states', () => {
     // 300px block does not break the five-jack scan — refuses the same body on
     // its own unedited guard, and paints no CLEAN pill.
     const panel = page.locator('[data-dossier-panel]');
-    await expect(panel).toContainText(/Dossier unavailable/i);
+    await expect(panel).toContainText(/Couldn't load Dossier/i);
     await expect(panel).not.toContainText(/\bCLEAN\b/);
   });
 });

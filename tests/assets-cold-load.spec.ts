@@ -7,7 +7,7 @@ import { test, expect } from './fixtures';
 // deliberately does not poll — so any visit more than five minutes after the
 // last one pays full price. Measured cold against the live tenant 2026-08-10:
 // 11.2s, 11.0s and 18.5s for the inventory read, 9.4s for the filters, against
-// a 12s browser budget. The tab therefore showed "Asset inventory unavailable"
+// a 12s browser budget. The tab therefore showed "Couldn't load Asset inventory"
 // perhaps half the time, for a read that had not failed and was still coming.
 // The server finished and cached it regardless, so an immediate Refresh always
 // worked — which is exactly what made the failure look random rather than
@@ -98,14 +98,14 @@ test('a cold Assets read that outlives the old budget still renders', async ({ p
   // that way first and did exactly that.
   //
   // What actually differs is what the operator SEES on the way: without the
-  // override the panel puts up "Asset list unavailable" — a statement that
+  // override the panel puts up "Couldn't load Asset list" — a statement that
   // the feed is broken — for a read that was merely slow, and then quietly
   // replaces it with data. That false claim is the bug, so that is the
   // assertion. The sampler watches for the failure copy for the whole load
   // rather than checking once at the end, because it is transient by nature.
   const failureSeen: string[] = [];
   const sample = async () => {
-    for (const phrase of ['Asset list unavailable', 'Asset Inventory unavailable']) {
+    for (const phrase of ["Couldn't load Asset list", "Couldn't load Asset Inventory"]) {
       try {
         if (await page.getByText(phrase).count()) failureSeen.push(phrase);
       } catch { /* page mid-navigation */ }
