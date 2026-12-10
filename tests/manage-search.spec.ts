@@ -38,7 +38,7 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
   await expect(card.getByText('showing 300 of 300')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Show 200 more' })).toHaveCount(0);
 
-  const row = card.locator('.rounded-control.border.border-border.p-2').filter({ hasText: '10.0.1.0' });
+  const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: '10.0.1.0' });
   await row.getByRole('button', { name: 'Delete' }).click();
   await expect(row.getByText('This deletes A host250 -> 10.0.1.0')).toBeVisible();
   const reread = seen.find((u) => u.searchParams.get('name'));

@@ -315,7 +315,7 @@ test('an empty 403 on a record update says nothing was changed', async ({ page }
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await card.locator('select').selectOption(ZONE.id);
-  const row = card.locator('.rounded-control.border.border-border.p-2').filter({ hasText: RECORD.dns_rdata });
+  const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: RECORD.dns_rdata });
   await row.getByRole('button', { name: 'Edit' }).click();
   await row.locator('input').first().fill('10.0.0.2');
   await row.getByRole('button', { name: 'Preview' }).click();

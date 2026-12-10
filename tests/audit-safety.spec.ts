@@ -18,7 +18,7 @@ const SUBNET = { id: 'subnet1', address: '10.0.0.0', cidr: 24, name: 'sub' };
 const RECORD = { id: 'rec-1', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: 'web' };
 const ADDRESS = { id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: 'lab' };
 const rowOf = (scope: ReturnType<Page['locator']>, text: string) =>
-  scope.locator('.rounded-control.border.border-border.p-2').filter({ hasText: text });
+  scope.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: text });
 
 async function stubDelete(page: Page) {
   const live: Record<string, unknown>[] = [];
