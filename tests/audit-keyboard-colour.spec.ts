@@ -242,14 +242,14 @@ test('Security: Threat Feed Activity has a colour key beside each total', async 
 test('Quick jobs: the chosen job has a checked radio and advances to Where', async ({ page }) => {
   await open(page, 'automate');
   const job = page.getByRole('radio', { name: 'Add a DNS name', exact: true });
-  // The pick re-renders the wizard under a new address, so click and wait for the
-  // checked state instead of check(), which reads the old element straight away.
+  // A pick moves straight on to the Where step.
   await job.click();
-  await expect(job).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Get an IP address', exact: true })).not.toBeChecked();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
   await expect(page.locator('.wizard-bar [aria-current="step"]')).toContainText('Where');
+  // Going back shows the choice as a checked radio, and only that one.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Add a DNS name', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Get an IP address', exact: true })).not.toBeChecked();
 });
 
 test('Assets: sorting keeps keyboard focus on the column heading', async ({ page }) => {

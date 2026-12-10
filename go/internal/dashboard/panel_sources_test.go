@@ -12,11 +12,11 @@ import (
 func TestPanelSources_PlainPageNames(t *testing.T) {
 	want := map[string]string{
 		"daily-open-issues": "Daily report",
-		"assets-list": "Devices",
-		"audit-log": "Activity log",
-		"automate-recent": "Quick jobs",
-		"made-all": "Undo and history",
-		"value-security": "Results",
+		"assets-list":       "Devices",
+		"audit-log":         "Activity log",
+		"automate-recent":   "Quick jobs",
+		"made-all":          "Undo and history",
+		"value-security":    "Results",
 	}
 	for _, p := range PanelSources() {
 		if name, ok := want[p.ID]; ok && p.Page != name {
