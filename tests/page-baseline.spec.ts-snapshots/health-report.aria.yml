@@ -124,6 +124,107 @@
     - heading "Checks that could not tell" [level=2]
     - heading "Couldn't tell Backup status" [level=3]
     - paragraph: The Portal did not report backups.
+    - region "More facts":
+      - heading "More facts" [level=2]
+      - heading "Services" [level=3]
+      - region "Service rollup":
+        - heading "Service rollup" [level=3]
+        - region "Service rollup, scroll sideways for more columns":
+          - table:
+            - rowgroup:
+              - row "Service Status Detail":
+                - columnheader "Service"
+                - columnheader "Status"
+                - columnheader "Detail"
+            - rowgroup:
+              - row "DNS Healthy 2/2 online":
+                - cell "DNS"
+                - cell "Healthy"
+                - cell "2/2 online"
+      - region "Service inventory":
+        - heading "Service inventory" [level=3]
+        - region "Service inventory, scroll sideways for more columns":
+          - table:
+            - rowgroup:
+              - row "Service type":
+                - columnheader "Service type"
+            - rowgroup:
+              - row "dns":
+                - cell "dns"
+              - row "dhcp":
+                - cell "dhcp"
+      - region "Portal licences":
+        - heading "Portal licences" [level=3]
+        - region "Portal licences, scroll sideways for more columns":
+          - table:
+            - rowgroup:
+              - row "Name SKU State Packages Quantity Expiry":
+                - columnheader "Name"
+                - columnheader "SKU"
+                - columnheader "State"
+                - columnheader "Packages"
+                - columnheader "Quantity"
+                - columnheader "Expiry"
+            - rowgroup:
+              - row "DDI licence DDI-100 active DNS, DHCP 100 2027-12-10":
+                - cell "DDI licence"
+                - cell "DDI-100"
+                - cell "active"
+                - cell "DNS, DHCP"
+                - cell "100"
+                - cell "2027-12-10"
+      - region "Overlapping address space":
+        - heading "Overlapping address space" [level=3]
+        - region "Overlapping address space, scroll sideways for more columns":
+          - table:
+            - rowgroup:
+              - row "Group range IP space Ranges in this space":
+                - columnheader "Group range"
+                - columnheader "IP space"
+                - columnheader "Ranges in this space"
+            - rowgroup:
+              - row "10.0.0.0/8 Production 10.0.0.0/8":
+                - cell "10.0.0.0/8"
+                - cell "Production"
+                - cell "10.0.0.0/8"
+              - row "10.0.0.0/8 Lab 10.1.0.0/16":
+                - cell "10.0.0.0/8"
+                - cell "Lab"
+                - cell "10.1.0.0/16"
+      - region "IP space use":
+        - heading "IP space use" [level=3]
+        - region "IP space use, scroll sideways for more columns":
+          - table:
+            - rowgroup:
+              - row "IP space Used Total Use":
+                - columnheader "IP space"
+                - columnheader "Used"
+                - columnheader "Total"
+                - columnheader "Use"
+            - rowgroup:
+              - row "Production 0 100 0%":
+                - cell "Production"
+                - cell "0"
+                - cell "100"
+                - cell "0%"
+      - region "Fullest subnets":
+        - heading "Fullest subnets" [level=3]
+        - region "Fullest subnets, scroll sideways for more columns":
+          - table:
+            - rowgroup:
+              - row "Name Subnet Used Total Use":
+                - columnheader "Name"
+                - columnheader "Subnet"
+                - columnheader "Used"
+                - columnheader "Total"
+                - columnheader "Use"
+            - rowgroup:
+              - row "Office 10.1.0.0/24 Not reported Not reported Not reported":
+                - cell "Office"
+                - cell "10.1.0.0/24"
+                - cell "Not reported"
+                - cell "Not reported"
+                - cell "Not reported"
     - region "What this report could not see":
       - heading "What this report could not see" [level=2]
       - paragraph: This report only reads what the Portal shows. A clean result here does not cover these.

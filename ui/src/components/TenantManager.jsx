@@ -10,7 +10,7 @@ import PurposeChoice from './PurposeChoice.jsx'
 import GroupSwitches from './GroupSwitches.jsx'
 import Switch from './Switch.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
-import { tokenFetch, vpost } from '../lib/authFetch.js'
+import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 
@@ -73,8 +73,23 @@ function McpTest() {
   )
 }
 
-export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
-  const [section, setSection] = useState('connections')
+export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initialSection = 'connections' }) {
+  const [section, setSection] = useState(initialSection)
+  const [role, setRole] = useState(null)
+  const isAdmin = role === 'admin'
+  useEffect(() => {
+    let live = true
+    let seq = 0
+    const loadRole = async () => {
+      const mine = ++seq
+      setRole(null)
+      const r = await authFetch('/api/whoami', { cache: 'no-store' })
+      if (live && mine === seq) setRole(r.ok ? r.data?.role : null)
+    }
+    loadRole()
+    window.addEventListener('bx:token-changed', loadRole)
+    return () => { live = false; window.removeEventListener('bx:token-changed', loadRole) }
+  }, [])
   const [status, setStatus] = useState(null)
   const [statusError, setStatusError] = useState(false)
   const [accounts, setAccounts] = useState([])
@@ -408,7 +423,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
   }
 
   const setHealthReport = async (on) => {
-    if (reportSaving.current) return
+    if (!isAdmin || reportSaving.current) return
     reportSaving.current = true
     setReportBusy(true)
     setReportErr('')
@@ -729,7 +744,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                       : 'Provisioning, teardown and record edits are refused. Nothing here can change this tenant.'}
                   </div>
                   {grantErr && <div role="alert" className="mt-2 text-note text-crit">{grantErr}</div>}
-                  <fieldset disabled={reportBusy} className="mt-3 pt-3 border-t border-card-border text-copy">
+                  <fieldset disabled={reportBusy || !isAdmin} className="mt-3 pt-3 border-t border-card-border text-copy">
                     <Switch checked={!!writeTarget.health_report} onChange={setHealthReport}
                       label={<span className="font-medium">Show the Health Check report</span>} />
                     <p className="text-copy text-muted mt-1">
@@ -737,6 +752,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                         ? 'On: the Health Check report page shows in the menu. It reads your Infoblox Portal and changes nothing.'
                         : 'Off: the page is hidden from the menu. Nothing is read until you turn it on.'}
                     </p>
+                    {!isAdmin && <p className="text-copy text-muted mt-1">Only an admin can change this</p>}
                     {reportBusy && <p role="status">Saving…</p>}
                     {reportErr && <p role="alert" className="text-crit">{reportErr}</p>}
                   </fieldset>

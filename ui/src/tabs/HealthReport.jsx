@@ -3,7 +3,7 @@ import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import { useGroups } from '../lib/groups.js'
-import { gridMembers, LIMITS, problemItems, reportChecks, REPORT_SECTIONS, reportState } from '../lib/healthReport.js'
+import { gridMembers, LIMITS, problemItems, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
 import './HealthReport.css'
 
 const STATUS = {
@@ -31,8 +31,8 @@ function Problem({ check }) {
   </article>
 }
 
-function Grid({ grid, members, membersStatus }) {
-  const rows = gridMembers(grid, members)
+function Grid({ grid, members }) {
+  const rows = gridMembers(grid, members?.status === 'ok' ? members.data : [])
   return <section className="hr-grid" aria-label={`Grid ${grid.name}`}>
     <h3>{grid.name}</h3>
     <div className="hr-grid-summary">
@@ -40,7 +40,7 @@ function Grid({ grid, members, membersStatus }) {
       <div className="hr-card"><p className="hr-muted">High availability</p><Mark status="unknown" /><p className="hr-muted">The Portal does not say whether a standby is ready.</p></div>
       <div className="hr-card"><p className="hr-muted">Members seen</p><strong>{grid.members ?? 'Not reported'}</strong></div>
     </div>
-    {membersStatus === 'error' ? <p>Not read</p> : <div className={`hr-table ${FOCUS_RING}`} tabIndex={0} role="region" aria-label={`${grid.name} members, scroll sideways for more columns`}>
+    {members?.status !== 'ok' ? <p>{sectionReason(members)}</p> : <div className={`hr-table ${FOCUS_RING}`} tabIndex={0} role="region" aria-label={`${grid.name} members, scroll sideways for more columns`}>
       <table><thead><tr>{['Name', 'Role', 'Status', 'Version', 'Address', 'Location'].map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
         <tbody>{rows.map((member, i) => <tr key={member.id || i}>
           <td>{member.name || 'Not reported'}</td><td>{member.role || 'Not reported'}</td>
@@ -49,6 +49,43 @@ function Grid({ grid, members, membersStatus }) {
         </tr>)}</tbody>
       </table>
     </div>}
+  </section>
+}
+
+const rows = value => Array.isArray(value) ? value : []
+const percent = value => value === null || value === undefined || value === '' ? 'Not reported' : `${value}%`
+function FactTable({ name, section, columns, data }) {
+  return <section className="hr-fact" aria-label={name}>
+    <h3>{name}</h3>
+    {section?.status !== 'ok' ? <p>{sectionReason(section)}</p> : data.length === 0 ? <p>No rows returned.</p> :
+      <div className={`hr-table ${FOCUS_RING}`} tabIndex={0} role="region" aria-label={`${name}, scroll sideways for more columns`}>
+        <table><thead><tr>{columns.map(([label]) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{data.map((row, i) => <tr key={i}>{columns.map(([label, value]) => <td key={label}>{text(value(row)) || 'Not reported'}</td>)}</tr>)}</tbody>
+        </table>
+      </div>}
+  </section>
+}
+function MoreFacts({ report }) {
+  return <section aria-labelledby="hr-facts-title"><h2 id="hr-facts-title">More facts</h2>
+    <h3>Services</h3>
+    <FactTable name="Service rollup" section={report.services} data={rows(report.services?.data)} columns={[
+      ['Service', r => r.name], ['Status', r => r.statusLabel], ['Detail', r => r.meta],
+    ]} />
+    <FactTable name="Service inventory" section={report.service_inventory} data={rows(report.service_inventory?.data?.service_types)} columns={[
+      ['Service type', r => r],
+    ]} />
+    <FactTable name="Portal licences" section={report.portal_licences} data={rows(report.portal_licences?.data?.licenses)} columns={[
+      ['Name', r => r.name], ['SKU', r => r.sku], ['State', r => r.state], ['Packages', r => r.packages], ['Quantity', r => r.quantity], ['Expiry', r => r.expiry],
+    ]} />
+    <FactTable name="Overlapping address space" section={report.overlaps} data={rows(report.overlaps?.data?.groups).flatMap(g => rows(g.members).map(m => ({ ...m, range: g.range })))} columns={[
+      ['Group range', r => r.range], ['IP space', r => r.name || r.id], ['Ranges in this space', r => rows(r.prefixes).join(', ')],
+    ]} />
+    <FactTable name="IP space use" section={report.ip_space_utilization} data={rows(report.ip_space_utilization?.data?.rows)} columns={[
+      ['IP space', r => r.label || r.id], ['Used', r => r.used], ['Total', r => r.total], ['Use', r => percent(r.pct)],
+    ]} />
+    <FactTable name="Fullest subnets" section={report.fullest_subnets} data={rows(report.fullest_subnets?.data)} columns={[
+      ['Name', r => r.name], ['Subnet', r => r.addr && r.cidr != null ? `${r.addr}/${r.cidr}` : 'Not reported'], ['Used', r => r.used], ['Total', r => r.total], ['Use', r => percent(r.util)],
+    ]} />
   </section>
 }
 
@@ -98,8 +135,9 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   const failure = setting?.error || error
   const state = result ? reportState(result) : ''
   const ready = enabled && !!result && !loading && !failure
-  const canMap = ready && result.grids.data.length > 0
-  const checks = reportChecks(result?.checks)
+  const canMap = ready && result.grids.status === 'ok' && result.grids.data.length > 0
+  const summary = reportSummary(result)
+  const checks = reportChecks(summary.read ? result?.checks : [])
   const download = async () => {
     setMapBusy(true)
     setMapError('')
@@ -131,18 +169,18 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
     </header>
     {mapError && <p role="alert">{mapError}</p>}
     {loading ? <div role="status"><div className="hr-tiles" aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <Skeleton key={n} h={84} />)}</div><p>Reading your Infoblox Portal…</p><Skeleton h={180} /></div>
-      : off ? <div className="hr-card"><h2>The Health Check report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Health Check report” in Settings > Write access for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={onOpenSettings}>Open Settings</button></div>
+      : off ? <div className="hr-card"><h2>The Health Check report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Health Check report” in Settings > Write access for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.health ? 'write' : 'pages')}>Open Settings</button></div>
       : failure ? <div className="hr-card" role="alert"><h2>The report could not be read</h2><p>{failure}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => { if (setting?.error) window.dispatchEvent(new Event('bx:write-target')); else setAttempt(n => n + 1) }}>Try again</button></div>
       : ready && <>
         {state === 'empty' ? <div className="hr-card"><h2>No NIOS grids are connected to this account</h2><p className="hr-muted">The report reads NIOS grids. When one is connected to {setting.name}, it shows up here.</p><p id="hr-no-map" className="hr-muted">The map button is off because there is no grid to draw.</p></div> : <>
-          <ul className="hr-tiles" aria-label="Checks at a glance">{Object.keys(STATUS).map(key => <li className="hr-card" key={key}><span className="kpi-num hr-number">{result.summary?.[key] ?? '—'}</span><Mark status={key} /></li>)}</ul>
-          <p className="hr-verdict">{result.summary?.sentence}</p>
-          <section><h2>Your Grid</h2>{result.grids.status === 'error' ? <p>Not read</p> : result.grids.data.map(grid => <Grid key={grid.key || `${grid.name}|${grid.gridmaster_ip}`} grid={grid} members={result.members?.data} membersStatus={result.members?.status} />)}</section>
+          <ul className="hr-tiles" aria-label="Checks at a glance">{Object.keys(STATUS).map(key => <li className="hr-card" key={key}><span className="kpi-num hr-number">{summary[key] ?? '—'}</span><Mark status={key} />{!summary.read && <span className="hr-muted block">Not read</span>}</li>)}</ul>
+          <p className="hr-verdict">{summary.sentence}</p>
+          <section><h2>Your Grid</h2>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(grid => <Grid key={grid.key || `${grid.name}|${grid.gridmaster_ip}`} grid={grid} members={result.members} />)}</section>
           <section><h2>Problems, highest first</h2>{result.checks_status !== 'ok' ? <p>Not read</p> : checks.problems.length ? checks.problems.map(check => <Problem key={check.id} check={check} />) : <p>No problems found in the checks we could read.</p>}</section>
           {checks.passed.length > 0 && <Passed checks={checks.passed} />}
           {checks.unknown.length > 0 && <section><h2>Checks that could not tell</h2>{checks.unknown.map(check => <div className="hr-card" key={check.id}><h3><Mark status="unknown" /> {check.title}</h3><p className="hr-muted">{check.reason}</p></div>)}</section>}
         </>}
-        {REPORT_SECTIONS.some(([key]) => result[key]?.status !== 'ok') && <section><h2>Data we could not read</h2>{REPORT_SECTIONS.filter(([key]) => result[key]?.status !== 'ok').map(([key, name]) => <section className="hr-card" key={key} aria-label={name}><h3>{name}</h3>{!result[key] || result[key].status === 'error' ? <p>Not read</p> : <><p>{result[key].label || "Couldn't tell"}</p><p className="hr-muted">{result[key].reason}</p></>}</section>)}</section>}
+        <MoreFacts report={result} />
       </>}
     <Limits appendix={ready ? result.appendix || [] : []} />
   </article>

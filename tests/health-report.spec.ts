@@ -18,6 +18,7 @@ async function world(page: Page, { on = true, health = true } = {}) {
     const body = r.request().postDataJSON(); writes.push(body); enabled = body.health_report;
     return json(r, { ok: true, changed: true });
   });
+  await page.route('**/api/whoami', r => json(r, { role: 'admin' }));
   await page.route('**/api/accounts', r => json(r, { accounts: [], active: '' }));
   await page.route('**/api/health-report', r => { calls++; return json(r, HEALTH_REPORT); });
   return { calls: () => calls, writes };
@@ -30,7 +31,7 @@ for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account
   await page.goto('/#health-report');
   await expect(report(page)).toContainText(groupOff ? 'Turn on the “Health check” group' : 'Turn on “Show the Health Check report”');
   await expect(page.locator('a[href="#health-report"]')).toHaveCount(0);
-  await expect(print(page)).toBeDisabled(); expect(w.calls()).toBe(0);
+  await expect(print(page)).toBeDisabled(); await expect(map(page)).toBeDisabled(); expect(w.calls()).toBe(0);
 });
 test('ready follows Best practices in the existing status menu, with problems highest first and first 50 items', async ({ page }) => {
   await world(page); await page.goto('/#health-report'); await expect(print(page)).toBeEnabled();
@@ -68,10 +69,10 @@ test('error shows the reason and Try again reads a new report', async ({ page })
   await expect(print(page)).toBeDisabled(); fail = false;
   await report(page).getByRole('button', { name: 'Try again' }).click(); await expect(print(page)).toBeEnabled();
 });
-test('one failed section says Not read alone and preserves the rest', async ({ page }) => {
+test('one failed section gives its reason alone and preserves the rest', async ({ page }) => {
   await world(page); await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, services: { status: 'error', reason: 'Failed feed', data: [{ name: 'stale service' }] } }));
   await page.goto('/#health-report');
-  await expect(report(page).getByRole('region', { name: 'Service rollup', exact: true }).locator('p')).toHaveText('Not read');
+  await expect(report(page).getByRole('region', { name: 'Service rollup', exact: true }).locator('p')).toHaveText("Couldn't tell: Failed feed");
   await expect(report(page)).not.toContainText('stale service'); await expect(report(page)).toContainText('gm01.corp.example');
   await expect(print(page)).toBeEnabled();
 });
@@ -118,6 +119,15 @@ for (const theme of ['light', 'dark']) {
     await page.evaluate(t => document.documentElement.dataset.theme = t, theme); await page.emulateMedia({ media: 'print' });
     await expect(report(page)).toBeVisible(); await expect(print(page)).not.toBeVisible();
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).not.toBeVisible();
+    await expect(page.locator('.frame-top')).not.toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Pages', exact: true })).not.toBeVisible();
+    await expect(page.locator('[data-tab-live]')).not.toBeVisible();
+    await expect(report(page)).toHaveCSS('color', 'rgb(17, 17, 17)');
+    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(68, 68, 68)');
+    await expect(report(page).locator('.hr-grid')).toHaveCSS('break-inside', 'auto');
+    await expect(report(page).locator('.hr-problem').first()).toHaveCSS('break-inside', 'avoid');
+    await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');
+    expect(await report(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(report(page).locator('.hr-passed-print')).toBeVisible();
     await expect(report(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -159,4 +169,82 @@ test('an enabled report becomes available after unlocking the vault', async ({ p
   await page.getByLabel('Passphrase', { exact: true }).fill('synthetic-test-passphrase');
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
   await expect(print(page)).toBeEnabled();
+});
+
+for (const status of ['unknown', 'partial', 'error']) {
+  test(`unread checks ${status} show Not read in all five tiles`, async ({ page }) => {
+    await world(page);
+    await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, checks_status: status }));
+    await page.goto('/#health-report');
+    await expect(print(page)).toBeEnabled();
+    await expect(report(page).locator('.hr-tiles .hr-number')).toHaveText(['—', '—', '—', '—', '—']);
+    await expect(report(page).locator('.hr-tiles').getByText('Not read', { exact: true })).toHaveCount(5);
+    await expect(report(page).locator('.hr-verdict')).toHaveText('Checks could not be read.');
+    await expect(report(page).locator('.hr-problem, .hr-passed')).toHaveCount(0);
+    if (status === 'unknown') await report(page).screenshot({ path: 'mockups/health-report-not-read.png' });
+  });
+  for (const section of ['grids', 'members']) test(`${section} ${status} replaces rows with the reason`, async ({ page }) => {
+    await world(page);
+    await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, [section]: { status, reason: 'Incomplete host list', data: HEALTH_REPORT[section].data } }));
+    await page.goto('/#health-report');
+    await expect(print(page)).toBeEnabled();
+    const grid = report(page).locator('section').filter({ has: page.getByRole('heading', { name: 'Your Grid', exact: true }) });
+    await expect(grid).toContainText("Couldn't tell: Incomplete host list");
+    await expect(grid.locator('table')).toHaveCount(0);
+    await expect(grid).not.toContainText('gm01.corp.example');
+  });
+}
+test('null unread grid data preserves independent facts', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, grids: { status: 'unknown', reason: 'No consistent total', data: null } }));
+  await page.goto('/#health-report');
+  await expect(print(page)).toBeEnabled(); await expect(map(page)).toBeDisabled();
+  await expect(report(page)).toContainText("Couldn't tell: No consistent total");
+});
+for (const role of ['viewer', 'operator']) test(`${role} cannot change the report setting`, async ({ page }) => {
+  const w = await world(page, { on: false });
+  await page.route('**/api/whoami', r => json(r, { role }));
+  await page.goto('/#health-report');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
+  await expect(dialog.getByRole('switch', { name: 'Show the Health Check report' })).toBeDisabled();
+  await expect(dialog).toContainText('Only an admin can change this');
+  expect(w.writes).toEqual([]);
+});
+
+test('Open Settings selects the relevant settings area', async ({ page }) => {
+  await world(page, { on: false }); await page.goto('/#health-report');
+  await report(page).getByRole('button', { name: 'Open Settings', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('switch', { name: 'Show the Health Check report' })).toBeVisible();
+});
+const factSections = ['services', 'service_inventory', 'portal_licences', 'overlaps', 'ip_space_utilization', 'fullest_subnets'];
+const factNames = ['Service rollup', 'Service inventory', 'Portal licences', 'Overlapping address space', 'IP space use', 'Fullest subnets'];
+for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status} hides incomplete data independently`, async ({ page }) => {
+  await world(page);
+  const data = structuredClone(HEALTH_REPORT);
+  for (const key of factSections) data[key] = { ...data[key], status, reason: `${key} failed` };
+  await page.route('**/api/health-report', r => json(r, data));
+  await page.goto('/#health-report');
+  for (const [i, name] of factNames.entries()) {
+    const part = report(page).getByRole('region', { name, exact: true });
+    await expect(part).toContainText(`Couldn't tell: ${factSections[i]} failed`);
+    await expect(part.locator('table')).toHaveCount(0);
+  }
+  await expect(report(page)).toContainText('gm01.corp.example');
+});
+test('More facts presents each backend shape, keeps zero, and labels missing use', async ({ page }) => {
+  await world(page); await page.goto('/#health-report');
+  await expect(print(page)).toBeEnabled();
+  const expected = ['DNS', 'dns', 'DDI licence', 'Production', 'Production', 'Office'];
+  for (const [i, name] of factNames.entries()) {
+    const part = report(page).getByRole('region', { name, exact: true });
+    await expect(part.locator('table')).toBeVisible();
+    await expect(part).toContainText(expected[i]);
+  }
+  await expect(report(page).getByRole('region', { name: 'IP space use', exact: true })).toContainText('0%');
+  await expect(report(page).getByRole('region', { name: 'Fullest subnets', exact: true })).toContainText('Not reported');
+  const headings = await report(page).locator('h2').allTextContents();
+  expect(headings.indexOf('More facts')).toBeGreaterThan(headings.indexOf('1 check passed'));
+  expect(headings.indexOf('More facts')).toBeLessThan(headings.indexOf('What this report could not see'));
 });

@@ -850,9 +850,12 @@ export const HEALTH_REPORT = {
     { id: 'gm', name: 'gm01.corp.example', role: 'Grid Master', status: 'online', version: '9.0.4', ip_address: '10.0.0.1', location: 'Chicago', grid: 'corp-grid', gridmaster_ip: '10.0.0.1' },
     { id: 'dns', name: 'dns01.corp.example', role: 'DNS and DHCP', status: 'offline', version: '9.0.1', ip_address: '10.0.0.2', location: { name: 'Dallas' }, grid: 'corp-grid', gridmaster_ip: '10.0.0.1' },
   ] },
-  services: { status: 'ok', label: 'Read', data: [] }, service_inventory: { status: 'ok', label: 'Read', data: {} },
-  portal_licences: { status: 'ok', label: 'Read', data: {} }, overlaps: { status: 'ok', label: 'Read', data: {} },
-  ip_space_utilization: { status: 'ok', label: 'Read', data: {} }, fullest_subnets: { status: 'ok', label: 'Read', data: [] },
+  services: { status: 'ok', label: 'Read', data: [{ name: 'DNS', statusLabel: 'Healthy', meta: '2/2 online' }] },
+  service_inventory: { status: 'ok', label: 'Read', data: { service_types: ['dns', 'dhcp'] } },
+  portal_licences: { status: 'ok', label: 'Read', data: { licenses: [{ name: 'DDI licence', sku: 'DDI-100', state: 'active', packages: 'DNS, DHCP', quantity: 100, expiry: '2027-12-10' }] } },
+  overlaps: { status: 'ok', label: 'Read', data: { groups: [{ range: '10.0.0.0/8', spaces: 2, members: [{ name: 'Production', prefixes: ['10.0.0.0/8'] }, { name: 'Lab', prefixes: ['10.1.0.0/16'] }] }] } },
+  ip_space_utilization: { status: 'ok', label: 'Read', data: { rows: [{ label: 'Production', used: 0, total: 100, pct: 0 }] } },
+  fullest_subnets: { status: 'ok', label: 'Read', data: [{ name: 'Office', addr: '10.1.0.0', cidr: 24, used: null, total: null, util: null }] },
   appendix: ['DDNS settings: completeness is not established.'],
 };
 

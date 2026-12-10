@@ -689,7 +689,7 @@ export default function App() {
               <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {allowed(tab) || tab === 'health-report' ? <Active healthReport={healthReport} onOpenSettings={() => setShowAccounts(true)} /> : (
+                    {allowed(tab) || tab === 'health-report' ? <Active healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[TABS.find((t) => t.id === tab)?.gate || tab])} in Settings.</p>
                     )}
                   </Suspense>
@@ -722,7 +722,7 @@ export default function App() {
                 </div>
               }
             >
-              <TenantManager onClose={() => setShowAccounts(false)} onOpenHelp={openHelpFromSettings} onOpenSetup={() => { setShowAccounts(false); setShowSetup(true) }} />
+              <TenantManager initialSection={typeof showAccounts === 'string' ? showAccounts : 'connections'} onClose={() => setShowAccounts(false)} onOpenHelp={openHelpFromSettings} onOpenSetup={() => { setShowAccounts(false); setShowSetup(true) }} />
             </Suspense>
           </SettingsBoundary>
         )}

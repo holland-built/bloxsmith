@@ -1,11 +1,5 @@
 import { order } from './bestPractices.js'
 
-export const REPORT_SECTIONS = [
-  ['grids', 'Grid summary'], ['members', 'Members'], ['services', 'Service rollup'],
-  ['service_inventory', 'Service inventory'], ['portal_licences', 'Portal licences'],
-  ['overlaps', 'Overlapping address space'], ['ip_space_utilization', 'IP space utilization'],
-  ['fullest_subnets', 'Fullest subnets'],
-]
 export const LIMITS = [
   ['Grid settings', 'Security, authentication and logging settings'],
   ['Capacity and database percent', 'How full each member is'],
@@ -14,7 +8,7 @@ export const LIMITS = [
   ['Feature use', 'Which features are switched on and used'],
 ]
 export function reportState(report) {
-  if (!report || !report.grids || !Array.isArray(report.grids.data)) return 'error'
+  if (!report?.grids || (report.grids.status === 'ok' && !Array.isArray(report.grids.data))) return 'error'
   return report.grids.status === 'ok' && report.grids.data.length === 0 ? 'empty' : 'ready'
 }
 export function problemItems(check) {
@@ -26,3 +20,9 @@ export function reportChecks(checks = []) {
   const sorted = order(checks || [])
   return { problems: sorted.filter(c => c.status === 'problem'), passed: sorted.filter(c => c.status === 'passed'), unknown: sorted.filter(c => c.status !== 'problem' && c.status !== 'passed') }
 }
+
+export function reportSummary(report) {
+  if (report?.checks_status === 'ok') return { ...report.summary, read: true }
+  return { read: false, high: '—', medium: '—', low: '—', passed: '—', unknown: '—', sentence: 'Checks could not be read.' }
+}
+export const sectionReason = section => `Couldn't tell: ${section?.reason || 'This data could not be read.'}`

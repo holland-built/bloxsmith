@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reportState, problemItems, gridMembers, reportChecks } from './healthReport.js'
+import { reportSummary, reportState, problemItems, gridMembers, reportChecks } from './healthReport.js'
 
 test('only a complete, empty grid read is empty', () => {
   assert.equal(reportState({ grids: { status: 'ok', data: [] } }), 'empty')
@@ -29,4 +29,19 @@ test('problems sort highest first without mutating checks; unknown never passes'
   assert.deepEqual(reportChecks(checks).unknown.map(c => c.id), ['unknown'])
   assert.deepEqual(reportChecks(checks).passed.map(c => c.id), ['passed'])
   assert.equal(checks[0].id, 'low')
+})
+
+for (const status of ['unknown', 'partial', 'error']) {
+  test(`unread grids with null data remain an independent ${status} section`, () => {
+    assert.equal(reportState({ grids: { status, data: null } }), 'ready')
+  })
+  test(`unread checks (${status}) never show stale counts or a healthy verdict`, () => {
+    const summary = reportSummary({ checks_status: status, summary: { high: 0, medium: 0, low: 0, passed: 0, unknown: 0, sentence: '0 high, 0 medium' } })
+    assert.equal(summary.read, false)
+    assert.equal(summary.sentence, 'Checks could not be read.')
+    for (const key of ['high', 'medium', 'low', 'passed', 'unknown']) assert.equal(summary[key], '—')
+  })
+}
+test('read checks retain real zero counts and the backend verdict', () => {
+  assert.deepEqual(reportSummary({ checks_status: 'ok', summary: { high: 0, sentence: 'No high problems.' } }), { read: true, high: 0, sentence: 'No high problems.' })
 })
