@@ -23,3 +23,12 @@ test('Incidents uses neutral selection, role pills, and one drawer shadow', () =
   assert.match(jsx, /shadow-\[var\(--shadow-overlay\)\]/)
   assert.doesNotMatch(jsx, /bg-crit\/10/)
 })
+
+test('Audit tiles keep hairline edges and a readable neutral status surface', () => {
+  const css = read('tabs/Audit.css')
+  assert.doesNotMatch(css, /border-radius:\s*\d|box-shadow:|color-mix\(/)
+  for (const tone of ['crit', 'warn']) {
+    assert.ok(css.includes(`.au-tile.${tone} .au-in { background: var(--color-fill-quiet); outline: 1px solid var(--color-border); outline-offset: -1px }`))
+  }
+  assert.match(read('tabs/Audit.jsx'), /hover:bg-pick-bg/)
+})
