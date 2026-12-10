@@ -45,10 +45,13 @@ test('Auto follows the computer, including changes while the page is open', asyn
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(8, 9, 10)');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
 });
 
@@ -95,3 +98,28 @@ test('charts recolor under light theme', async ({ page }) => {
   const isLight = stroke === 'var(--color-grid)' || /^#(f|e|d|c)/i.test(stroke as string);
   expect(isLight).toBe(true);
 });
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`${theme}: unused chart slots remain available in the built CSS`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await page.goto('/#overview');
+    const names = ['series', 'sequential', 'diverging'];
+    const actual = await page.evaluate((families) => {
+      const style = getComputedStyle(document.documentElement);
+      return families.flatMap((family, f) => Array.from({ length: [8, 5, 7][f] }, (_, i) =>
+        style.getPropertyValue(`--color-${family}-${i + 1}`).trim().toLowerCase()
+          .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')));
+    }, names);
+    expect(actual).toEqual(theme === 'dark' ? [
+      '#2997ff', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5',
+      '#12283f', '#17406e', '#1c5fa8', '#2997ff', '#a9d4ff',
+      '#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff',
+    ] : [
+      '#0071e3', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f',
+      '#dcebfb', '#a9cef5', '#62a5ec', '#0071e3', '#00458f',
+      '#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f',
+    ]);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'))).toBe(true);
+  });
+}

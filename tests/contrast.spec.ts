@@ -375,8 +375,8 @@ for (const theme of ['dark', 'light'] as const) {
     await open(page, theme, '#overview');
     const tokens = ['--color-bg', '--color-card', '--color-txt', '--color-muted', '--color-border', '--color-accent', '--color-on-accent', '--color-accent-muted', '--color-field-border'];
     const expected = theme === 'light'
-      ? ['#ffffff', '#f9f9f9', '#0d0d0d', '#5d5d5d', '#ededed', '#181818', '#ffffff', '#ebebeb', '#8f8f8f']
-      : ['#000000', '#181818', '#ffffff', '#b9b9b9', '#303030', '#f3f3f3', '#0d0d0d', '#262626', '#7a7a7a'];
+      ? ['#ffffff', '#f5f5f7', '#1d1d1f', '#66666b', '#d2d2d7', '#0071e3', '#ffffff', '#e8e8ed', '#86868b']
+      : ['#08090a', '#141516', '#f7f8f8', '#8a8f98', '#23252a', '#0071e3', '#ffffff', '#1c1d21', '#62666d'];
     const actual = await page.evaluate((names) => {
       const style = getComputedStyle(document.documentElement);
       return names.map((name) => style.getPropertyValue(name).trim().toLowerCase().replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3'));

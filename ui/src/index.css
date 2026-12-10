@@ -46,57 +46,57 @@
   unicode-range: U+0100-0130, U+0132-0148, U+014A-0151, U+0154-01C3, U+01C5-0254, U+0256-027B, U+027E-0284, U+0286-0290, U+0292-02A4, U+02A6-02BA, U+02BD-02C5, U+02C7-02D9, U+02DB, U+02DD-0303, U+0306-0307, U+0309-030A, U+030C, U+030F, U+0313, U+0315, U+031B, U+0323, U+0326-0328, U+032C, U+0337-0338, U+0342-0343, U+0346-036F, U+0374-0376, U+037A-037F, U+0384-038A, U+038C, U+038E-0393, U+0395-03A1, U+03A3-03D7, U+03DC-03DD, U+03F0-03F6, U+03F9-03FA, U+03FC-0479, U+0480-049D, U+04A0-04FF, U+052F, U+0E3F, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-1DF5, U+1DFC-1E9B, U+1E9D-1F15, U+1F18-1F1D, U+1F20-1F45, U+1F48-1F4D, U+1F50-1F57, U+1F59, U+1F5B, U+1F5D, U+1F5F-1F7D, U+1F80-1FB4, U+1FB6-1FC4, U+1FC6-1FD3, U+1FD6-1FDB, U+1FDD-1FEF, U+1FF2-1FF4, U+1FF6-1FFE, U+2070-2071, U+2074-208E, U+2090-209C, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20C0, U+20DB-20DE, U+20E8, U+20F0, U+2100-2101, U+2103, U+2105-2106, U+2109, U+2113, U+2116-2117, U+211E-2121, U+2126, U+212A-212B, U+212E, U+2132, U+213B, U+214D, U+2150-217F, U+2183-2186, U+2189, U+2202, U+2205-2206, U+220F, U+2211, U+221A, U+221E, U+222B, U+2236, U+2295-2298, U+2303-2305, U+2325-2327, U+232B, U+2380, U+2387, U+238B, U+23CE-23CF, U+2423, U+2460-2468, U+24B6-24CF, U+24EA, U+2600, U+2605-2606, U+263C, U+2661, U+2665, U+266A-266B, U+26A0, U+2717, U+2756, U+2764, U+2780-2788, U+27EF, U+27F5-27FA, U+2913, U+2A38, U+2B06, U+2B12-2B13, U+2B1C, U+2B24, U+2C7C, U+2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF, U+A92E, U+E000, U+E002-E05E, U+E06A-E0BD, U+E0C8-E0CC, U+E0DC-E0E6, U+E0F3-E0F5, U+E106, U+E109-E10A, U+E10C-E10F, U+E111-E113, U+E117-E118, U+E121-E122, U+E124, U+E12A-E15E, U+E163, U+E1C3, U+E1D2-E1DF, U+E1E1-E2DC, U+EE01-EE07, U+EE09-EE0A, U+EE0C-EE12, U+EE14, U+EE17, U+EE1D-EE45, U+EE47-EE84, U+EE87-EED6, U+EED8-EEE1, U+F6C3, U+1F12F-1F149, U+1F16A-1F16B, U+1F850, U+1F852;
 }
 
-/* House colours: OpenAI neutrals, with Astryx status colours and corners.
-   Existing names remain aliases so every screen reads the same source tokens.
-   Links use a stronger light blue than info to clear 4.5:1 on cards and picks. */
+/* Apple light, Linear dark, with the existing Astryx corner scale.
+   Existing token names remain aliases so components keep their roles.
+   Chart colours are declared here; their wiring is the next conversion step. */
 @theme {
   --container-ledger: 1118px;
-  --color-background-body: #000000;
-  --color-background-card: #181818;
-  --color-text-primary: #FFFFFF;
-  --color-text-secondary: #B9B9B9;
-  --color-border: #303030;
-  --color-accent: #F3F3F3;
-  /* Blue action in the approved restore preview; existing screens keep their theme. */
+  --color-background-body: #08090A;
+  --color-background-card: #141516;
+  --color-text-primary: #F7F8F8;
+  --color-text-secondary: #8A8F98;
+  --color-border: #23252A;
+  --color-accent: #0071E3;
+  /* The restore preview uses the same blue action as the rest of the app. */
   --color-action-solid: #0071E3;
   --color-on-action: #FFFFFF;
-  --color-accent-muted: #262626;
+  --color-accent-muted: #1C1D21;
   --color-pick-bg: var(--color-accent-muted);
 
   --color-bg: var(--color-background-body);
   --color-card: var(--color-background-card);
   --color-card-border: var(--color-border);
-  --color-line: var(--color-background-card);
-  --color-line-2: var(--color-background-card);
+  --color-line: var(--color-border);
+  --color-line-2: var(--color-border);
   --color-field: var(--color-background-body);
-  --color-border-hover: var(--color-text-secondary);
+  --color-border-hover: var(--color-field-border);
   /* Fields need a stronger edge than the decorative card border. */
-  --color-field-border: #7A7A7A;
+  --color-field-border: #62666D;
   --color-txt: var(--color-text-primary);
   --color-field-txt: var(--color-text-primary);
   --color-muted: var(--color-text-secondary);
   --color-dim: var(--color-text-secondary);
   --color-grid: var(--color-border);
   --color-tick: var(--color-text-secondary);
-  --color-info: #6D9CFE;
+  --color-info: #2997FF;
   --color-link: var(--color-info);
   /* A measured series and a healthy state remain separate roles. */
-  --color-series: #64AF4C;
-  --color-purple: #b877d9;
+  --color-series: #2997FF;
+  --color-purple: #1E8A96;
   --color-ok: #64AF4C;
   --color-warn: #FFCE2F;
   --color-crit: #FF705D;
-  --color-other: #B9B9B9;
+  --color-other: #62666D;
   --color-sev-high: #FF705D;
   /* Astryx: small marks, controls, and cards/menus. Dashboard pills stay pills. */
   --radius-surface: 12px;
   --radius-control: 10px;
   --radius-mark: 6px;
 
-  --color-on-accent: #0D0D0D;
-  --color-on-crit: #0D0D0D;
-  --color-on-ok: #0D0D0D;
-  --color-on-warn: #0D0D0D;
+  --color-on-accent: #FFFFFF;
+  --color-on-crit: #08090A;
+  --color-on-ok: #08090A;
+  --color-on-warn: #08090A;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
   /* ---------- type: three sizes, and weight carries the rest ----------
@@ -146,44 +146,130 @@
 }
 
 :root {
+  /* Chart roles for step 2. Series labels use text colours, not mark colours. */
+  --color-series-1: #2997FF;
+  --color-series-2: #F0883E;
+  --color-series-3: #D9E8FF;
+  --color-series-4: #1E8A96;
+  --color-series-5: #FFB86B;
+  --color-series-6: #5E6AD2;
+  --color-series-7: #F472B6;
+  --color-series-8: #2CC5C5;
+  --color-status-success: var(--color-ok);
+  --color-status-error: var(--color-crit);
+  --color-status-warning: var(--color-warn);
+  --color-status-warning-fill: #FFCE2F;
+  --color-status-warning-edge: var(--color-warn);
+  --color-chart-other: var(--color-other);
+  --color-chart-no-data: var(--color-accent-muted);
+  --color-chart-no-data-edge: var(--color-other);
+  /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
+  --color-sequential-1: #12283F;
+  --color-sequential-2: #17406E;
+  --color-sequential-3: #1C5FA8;
+  --color-sequential-4: #2997FF;
+  --color-sequential-5: #A9D4FF;
+  --color-diverging-1: #FFC79A;
+  --color-diverging-2: #F0883E;
+  --color-diverging-3: #8A4E22;
+  --color-diverging-4: #3A3D44;
+  --color-diverging-5: #1C5FA8;
+  --color-diverging-6: #2997FF;
+  --color-diverging-7: #A9D4FF;
+  --color-chart-grid: var(--color-border);
+  --color-chart-axis: var(--color-border);
+  --color-chart-tick: var(--color-text-secondary);
+  --color-chart-tooltip: #1C1D21;
+  --color-chart-tooltip-border: #62666D;
+  --color-chart-tooltip-text: var(--color-text-primary);
+  --color-chart-tooltip-muted: var(--color-text-secondary);
+  --shadow-chart-tooltip: var(--shadow-overlay);
+
   --pill-crit-bg: var(--color-background-body);
   --pill-crit-fg: var(--color-crit);
   --pill-warn-bg: var(--color-background-body);
   --pill-warn-fg: var(--color-warn);
   --pill-ok-bg: #1e3324;
   --pill-ok-fg: var(--color-ok);
-  --pill-neutral-bg: #262626;
-  --pill-neutral-fg: #B9B9B9;
-  --shadow-surface: 0 1px 2px rgb(0 0 0 / .5), 0 4px 12px rgb(0 0 0 / .4);
+  --pill-neutral-bg: var(--color-accent-muted);
+  --pill-neutral-fg: var(--color-text-secondary);
+  --shadow-surface: none;
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / .35);
   --color-pick-ring: transparent;
 }
 
 :root[data-theme="light"] {
-  --color-other: #5D5D5D;
+  --color-other: #86868B;
   --color-sev-high: #C9303A;
-  --pill-neutral-bg: #EBEBEB;
-  --pill-neutral-fg: #5D5D5D;
+  --pill-neutral-bg: var(--color-background-body);
+  --pill-neutral-fg: var(--color-text-secondary);
   --color-background-body: #FFFFFF;
-  --color-background-card: #F9F9F9;
-  --color-text-primary: #0D0D0D;
-  --color-text-secondary: #5D5D5D;
-  --color-border: #EDEDED;
-  --color-accent: #181818;
-  --color-accent-muted: #EBEBEB;
-  --color-field-border: #8F8F8F;
-  --color-info: #0071DD;
-  --color-link: #0068CC;
-  --color-series: #198100;
-  --color-purple: #9e50c6;
+  --color-background-card: #F5F5F7;
+  --color-text-primary: #1D1D1F;
+  --color-text-secondary: #66666B;
+  --color-border: #D2D2D7;
+  --color-accent: #0071E3;
+  --color-accent-muted: #E8E8ED;
+  --color-field-border: #86868B;
+  --color-info: #0066CC;
+  --color-link: #0066CC;
+  --color-series: #0071E3;
+  --color-purple: #0A7E8C;
   --color-ok: #198100;
-  --color-warn: #8A5A00;
-  --color-crit: #C7303A;
+  --color-warn: #8A6A00;
+  --color-crit: #C9303A;
   --color-on-accent: #FFFFFF;
   --color-on-ok: #FFFFFF;
   --color-on-crit: #FFFFFF;
   --color-on-warn: #FFFFFF;
   --pill-ok-bg: #f1f8ee;
-  --shadow-surface: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .06);
+  --shadow-surface: none;
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / .12);
+
+  /* Chart roles for step 2. Series labels use text colours, not mark colours. */
+  --color-series-1: #0071E3;
+  --color-series-2: #C2570C;
+  --color-series-3: #12305F;
+  --color-series-4: #0A7E8C;
+  --color-series-5: #7A5230;
+  --color-series-6: #C2338B;
+  --color-series-7: #8250DF;
+  --color-series-8: #5B6B7F;
+  --color-status-success: var(--color-ok);
+  --color-status-error: var(--color-crit);
+  --color-status-warning: var(--color-warn);
+  --color-status-warning-fill: #FFCE2F;
+  --color-status-warning-edge: var(--color-warn);
+  --color-chart-other: var(--color-other);
+  --color-chart-no-data: var(--color-accent-muted);
+  --color-chart-no-data-edge: var(--color-other);
+  /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
+  --color-sequential-1: #DCEBFB;
+  --color-sequential-2: #A9CEF5;
+  --color-sequential-3: #62A5EC;
+  --color-sequential-4: #0071E3;
+  --color-sequential-5: #00458F;
+  --color-diverging-1: #8A3C06;
+  --color-diverging-2: #C2570C;
+  --color-diverging-3: #EBB088;
+  --color-diverging-4: #D2D2D7;
+  --color-diverging-5: #A9CEF5;
+  --color-diverging-6: #0071E3;
+  --color-diverging-7: #00458F;
+  --color-chart-grid: var(--color-border);
+  --color-chart-axis: var(--color-border);
+  --color-chart-tick: var(--color-text-secondary);
+  --color-chart-tooltip: #FFFFFF;
+  --color-chart-tooltip-border: #D2D2D7;
+  --color-chart-tooltip-text: var(--color-text-primary);
+  --color-chart-tooltip-muted: var(--color-text-secondary);
+  --shadow-chart-tooltip: var(--shadow-overlay);
+}
+
+/* Only elevated surfaces retain the shadow; cards resolve to none. */
+:where([role="dialog"], [role="tooltip"], .recharts-tooltip-wrapper) {
+  --shadow-surface: var(--shadow-overlay);
+  --ov-shadow: var(--shadow-overlay);
 }
 
 /* ---------- density tokens ----------

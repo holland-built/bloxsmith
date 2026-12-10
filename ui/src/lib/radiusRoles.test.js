@@ -19,8 +19,8 @@
 // So the utilities say what a thing IS:
 //
 //   rounded-surface  12px  cards, dialogs, drawers, the command palette
-//   rounded-control   8px  anything you click or type into
-//   rounded-mark      4px  smaller than a control: inline code, swatches
+//   rounded-control  10px  anything you click or type into
+//   rounded-mark      6px  smaller than a control: inline code, swatches
 //   rounded-full       —   pills, the one shape that is not on the scale
 //
 // This test is the guard, and it is an ALLOWLIST. A denylist of the five

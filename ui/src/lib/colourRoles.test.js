@@ -5,8 +5,8 @@
 //
 // Until 2026-10-03 one token, --color-accent, was the button fill, the chart
 // line and the mark for "healthy". That worked while the accent was a
-// near-white. It is a blue now (the owner chose Grafana's scheme), and a blue
-// chart line or a blue "healthy" dot is the wrong answer for both:
+// near-white. The Apple-Linear palette now shares a blue hue between buttons and series,
+// while keeping separate tokens; green means healthy only:
 //
 //   --color-accent   what you click or focus
 //   --color-series   a measured series: a chart line, a bar that is not a state
@@ -68,10 +68,22 @@ function contrast(fg, bg) {
 }
 
 const HOUSE = {
-  dark: ['#000000', '#181818', '#ffffff', '#b9b9b9', '#303030', '#f3f3f3', '#0d0d0d', '#262626', '#7a7a7a', '#6d9cfe', '#64af4c', '#ff705d', '#ffce2f'],
-  light: ['#ffffff', '#f9f9f9', '#0d0d0d', '#5d5d5d', '#ededed', '#181818', '#ffffff', '#ebebeb', '#8f8f8f', '#0071dd', '#198100', '#c7303a', '#8a5a00'],
+  dark: ['#08090a', '#141516', '#f7f8f8', '#8a8f98', '#23252a', '#0071e3', '#ffffff', '#1c1d21', '#62666d', '#2997ff', '#64af4c', '#ff705d', '#ffce2f'],
+  light: ['#ffffff', '#f5f5f7', '#1d1d1f', '#66666b', '#d2d2d7', '#0071e3', '#ffffff', '#e8e8ed', '#86868b', '#0066cc', '#198100', '#c9303a', '#8a6a00'],
 }
 const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'info', 'ok', 'crit', 'warn']
+const CHART_PALETTE = {
+  dark: {
+    series: ['#2997ff', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
+    sequential: ['#12283f', '#17406e', '#1c5fa8', '#2997ff', '#a9d4ff'],
+    diverging: ['#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff'],
+  },
+  light: {
+    series: ['#0071e3', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f'],
+    sequential: ['#dcebfb', '#a9cef5', '#62a5ec', '#0071e3', '#00458f'],
+    diverging: ['#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f'],
+  },
+}
 
 for (const [name, block] of [['dark', dark], ['light', light]]) {
   test(`${name}: the source tokens match the picked house palette`, () => {
@@ -79,6 +91,43 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     for (const [old, source] of [['bg', 'background-body'], ['card', 'background-card'], ['txt', 'text-primary'], ['muted', 'text-secondary'], ['pick-bg', 'accent-muted']]) {
       assert.equal(properties(dark)[`--color-${old}`], `var(--color-${source})`, `${old} must follow ${source}`)
       assert.equal(value(block, `--color-${old}`), value(block, `--color-${source}`))
+    }
+  })
+
+  test(`${name}: every converted alias and chart role matches Apple-Linear`, () => {
+    const expected = Object.fromEntries(HOUSE_NAMES.map((token, i) => [token, HOUSE[name][i]]))
+    for (const [tokens, source] of [
+      [['card-border', 'line', 'line-2', 'grid', 'chart-grid', 'chart-axis'], 'border'],
+      [['border-hover', 'other', 'chart-other', 'chart-no-data-edge'], 'field-border'],
+      [['field'], 'background-body'],
+      [['txt', 'field-txt', 'chart-tooltip-text'], 'text-primary'],
+      [['muted', 'dim', 'tick', 'chart-tick', 'chart-tooltip-muted'], 'text-secondary'],
+      [['pick-bg', 'chart-no-data'], 'accent-muted'],
+      [['link'], 'info'], [['status-success'], 'ok'],
+      [['sev-high', 'status-error'], 'crit'], [['status-warning', 'status-warning-edge'], 'warn'],
+    ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
+    assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
+    assert.equal(value(block, '--color-purple'), CHART_PALETTE[name].series[3])
+    for (const family of ['series', 'sequential', 'diverging']) {
+      CHART_PALETTE[name][family].forEach((hex, i) => assert.equal(value(block, `--color-${family}-${i + 1}`), hex))
+    }
+    assert.equal(value(block, '--color-status-warning-fill'), '#ffce2f')
+    assert.equal(value(block, '--color-chart-tooltip'), name === 'dark' ? '#1c1d21' : '#ffffff')
+    assert.equal(value(block, '--color-chart-tooltip-border'), name === 'dark' ? '#62666d' : '#d2d2d7')
+    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#08090a' : '#ffffff')
+    assert.equal(value(block, '--color-pick-ring'), 'transparent')
+    assert.equal(value(block, '--shadow-surface'), 'none')
+    assert.equal(value(block, '--shadow-chart-tooltip'), value(block, '--shadow-overlay'))
+  })
+
+  test(`${name}: series and status marks clear 3:1; tooltip text clears 4.5:1`, () => {
+    const marks = [...Array.from({ length: 8 }, (_, i) => `series-${i + 1}`), 'status-success', 'status-error', 'status-warning', 'chart-other']
+    for (const fg of marks) for (const bg of ['bg', 'card']) {
+      assert.ok(contrast(value(block, `--color-${fg}`), value(block, `--color-${bg}`)) >= 3, `${fg} on ${bg}`)
+    }
+    assert.ok(contrast(value(block, '--color-chart-no-data-edge'), value(block, '--color-chart-no-data')) >= 3)
+    for (const fg of ['chart-tooltip-text', 'chart-tooltip-muted']) {
+      assert.ok(contrast(value(block, `--color-${fg}`), value(block, '--color-chart-tooltip')) >= 4.5, fg)
     }
   })
 
@@ -281,7 +330,7 @@ test('no text is written in the button colour', () => {
 })
 
 // A share bar is a measured amount, not something to click, so it takes the
-// series colour (or grey), never the button blue. Assets' type list drew its
+// series token (or grey), never the action token. Assets' type list drew its
 // bars in --as-accent until 2026-11-24.
 test('the Assets share bars are not drawn in the button colour', () => {
   const assets = fs.readFileSync(path.join(SRC, 'tabs/Assets.css'), 'utf8')

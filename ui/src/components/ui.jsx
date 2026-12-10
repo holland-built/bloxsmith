@@ -83,11 +83,11 @@ export const COLORS = {
 export const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
 // A box marked aria-invalid gets a red outline, so the mark a screen reader
 // hears and the one a person sees are the same mark. A disabled box has dimmer
-// words, the row-hover fill and a "not allowed" pointer, but no fade: fading it
+// words, the card fill and a "not allowed" pointer, but no fade: fading it
 // took its outline below the 3:1 that tests/contrast.spec.ts holds every field
 // to. The fill is what tells it apart in light theme, where dim words are close
 // to body text (GUI audit round 2, R2-E12).
-export const FIELD_CLS = `px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt text-copy outline-none focus-visible:border-accent aria-[invalid=true]:border-crit disabled:text-dim disabled:bg-line disabled:cursor-not-allowed ${FOCUS_RING}`
+export const FIELD_CLS = `px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt text-copy outline-none focus-visible:border-accent aria-[invalid=true]:border-crit disabled:text-dim disabled:bg-card disabled:cursor-not-allowed ${FOCUS_RING}`
 
 // The line under a box that says what is wrong with it. The box points at it
 // with aria-describedby={id} and aria-invalid, so the reason is read out when
