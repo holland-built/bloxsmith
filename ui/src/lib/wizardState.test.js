@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, stepItems, goBack, setupSteps, plainJobError, blockAction } from './wizardState.js'
+import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction } from './wizardState.js'
 
 test('only named safe answers are saved; secrets and previews never survive', () => {
   const store = new Map()
@@ -39,4 +39,19 @@ test('a domain action is inert until Apply confirms the exact domain', () => {
 test('transport errors explain what to try without exposing HTTP jargon', () => {
   for (const e of ['HTTP 502', 'request failed', 'network error']) assert.match(plainJobError(e), /Try again/)
   assert.equal(plainJobError('Pick a different network.'), 'Pick a different network.')
+})
+test('step from the address follows each change and rejects invalid steps', () => {
+  const steps = [{ body: 'choose' }, { body: 'where' }, { body: 'details' }, { body: 'preview', write: true }, { body: 'built' }]
+  assert.deepEqual(['3', '1', '3', '4'].map(n => wizardStep(n, steps)), [3, 1, 3, 4])
+  assert.deepEqual(['3', '1', '3', '4'].map(n => opensJobStep(n)), [true, false, true, true])
+  for (const n of ['0', '-1', '1.5', 'nope', 'Infinity']) {
+    assert.equal(wizardStep(n, steps), 1)
+    assert.equal(opensJobStep(n), false)
+  }
+  assert.equal(opensJobStep('3', false), false, 'a completed draft starts a new job')
+  assert.equal(wizardStep('99', steps), 4)
+  assert.equal(wizardStep('5', steps, 5, 'idle'), 4, 'a link cannot open an empty Built')
+  assert.equal(wizardStep('5', steps, 5, 'applied'), 5)
+  assert.equal(wizardStep('4', [{ body: 'choose' }, {}, {}, {}, {}]), 1)
+  assert.equal(wizardStep('4', [{ body: 'choose' }, { body: 'where', needs: ['pick a space'] }, { body: 'details' }]), 2)
 })

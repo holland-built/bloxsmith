@@ -21,6 +21,7 @@ import { useWriteFlow } from '../lib/writeFlow.js'
 import { cleanAnswers, plainJobError, readDraft, saveDraft } from '../lib/wizardState.js'
 import { allocateLines, recordLines } from '../lib/writeLines.js'
 import { networkWithRoom, quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
+import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
 const QuickWritePreview = lazy(() => import('../components/WritePreview.jsx'))
@@ -416,8 +417,8 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const desk = useDeskFlow(job, onBuilt)
   const simple = job === 'ip' || job === 'dns'
   const f = simple ? direct : desk
-  const reset = () => { if (simple) direct.markStale(); else desk.reset() }
-  const change = (values) => { setA((v) => ({ ...v, ...values })); reset() }
+  const reset = () => f.reset()
+  const change = (values) => { setA((v) => ({ ...v, ...values })); if (simple) direct.markStale(); else desk.reset() }
   useEffect(() => { saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status])
   useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
   const blocksApi = useApi((job === 'network' || job === 'ip') && a.space ? `/api/ipam/blocks?space=${encodeURIComponent(a.space)}` : null)
@@ -466,11 +467,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const macOk = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(a.mac.trim())
   const macBad = a.mac.trim() !== '' && !macOk
   const single = Number(a.count) === 1
-  const detailsNeeds = job === 'ip' ? [(!Number.isInteger(Number(a.count)) || Number(a.count) < 1) && 'enter a whole number of addresses', single && a.device && !macOk && 'enter the device’s MAC address', single && a.dnsOn && (!a.name.trim() || !zone) && 'type a name and pick its DNS zone']
-    : job === 'dns' ? [!a.value.trim() && 'type the value', a.ttl !== '' && (!Number.isInteger(Number(a.ttl)) || Number(a.ttl) < 0) && 'enter a whole number for the lifetime']
-    : job === 'network' ? [!a.cidr && 'enter how many devices need an address']
-    : job === 'branch' ? [!a.template && 'pick a site template', a.site.length < 2 && 'type the site name (2 letters or more)']
-    : [a.customer.length < 2 && 'type the customer or call name (2 letters or more)']
+  const detailsNeeds = quickDetailsNeeds(job, a, zone)
   function input(apply = false) {
     if (job === 'ip') return { subnet_id: subnet?.id, count: Number(a.count), name: a.name,
       ...(dnsName && (!apply || plan.dnsOn) ? { dns: { zone_id: a.dnsZone, name: a.name.trim(), type: rtype, ...(apply && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),

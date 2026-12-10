@@ -55,6 +55,7 @@ import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
 import OneBox from './components/OneBox.jsx'
 import { JobRail, NavIcon } from './components/JobNav.jsx'
+import { navPages } from './lib/navPages.js'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg, BrandEdit } from './components/BrandLogo.jsx'
@@ -143,7 +144,7 @@ const GROUPS = [
   {
     id: 'dashboard', label: 'Dashboard', note: 'Look, nothing changes',
     tabIds: ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'value', 'drift', 'chart', 'ai', 'visibility', 'protected-names'],
-    subheadings: { overview: 'Today', network: 'What we have', security: 'Are we safe', 'best-practices': 'Reports' },
+    subheadings: { overview: 'Today', daily: 'Today', network: 'What we have', dns: 'What we have', assets: 'What we have', infra: 'What we have', security: 'Are we safe', incidents: 'Are we safe', changes: 'Are we safe', audit: 'Are we safe', 'best-practices': 'Reports', value: 'Reports', drift: 'Reports', chart: 'Reports', ai: 'Reports', visibility: 'Reports', 'protected-names': 'Reports' },
   },
   {
     id: 'automate', label: 'Automate', note: 'Changes your Infoblox',
@@ -309,7 +310,7 @@ const MenuPanel = ({ ref, label, onKeyDown, children }) => (
 // simply does not exist for a screen reader. The heading row is aria-hidden
 // because the group's own name now carries it.
 const GroupSection = ({ group, tab, onPick }) => {
-  const tabs = group.tabIds.map((id) => TABS.find((t) => t.id === id))
+  const tabs = navPages(group, TABS)
   return (
     <div role="group" aria-label={group.label}>
       <div aria-hidden="true" className="px-2.5 pt-2 pb-1 text-note text-dim">
@@ -318,7 +319,7 @@ const GroupSection = ({ group, tab, onPick }) => {
       {group.note && <p aria-hidden="true" className="menu-group-note">{group.note}</p>}
       {tabs.map((t) => (
         <div key={t.id}>
-        {group.subheadings?.[t.id] && <p aria-hidden="true" className="menu-subheading">{group.subheadings[t.id]}</p>}
+        {t.heading && <p aria-hidden="true" className="menu-subheading">{t.heading}</p>}
         <a
           href={t.href || `#${t.id}`}
           role="menuitem"

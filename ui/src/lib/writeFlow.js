@@ -20,6 +20,19 @@ export function useWriteFlow(url) {
   // An edit made while Preview is still loading must leave that preview stale,
   // or Apply would send fields the preview never checked.
   const editedWhileBusy = useRef(false)
+  const generation = useRef(0)
+
+  function reset() {
+    generation.current++
+    editedWhileBusy.current = false
+    setStatus('idle')
+    setStale(false)
+    setPreview(null)
+    setPreviewReply(null)
+    setMessage(null)
+    setError(null)
+    setVia(null)
+  }
 
   function markStale() {
     if (status === 'previewed') setStale(true)
@@ -27,6 +40,7 @@ export function useWriteFlow(url) {
   }
 
   function post(body, dry) {
+    const mine = ++generation.current
     editedWhileBusy.current = false
     setStatus('busy')
     setError(null)
@@ -38,6 +52,7 @@ export function useWriteFlow(url) {
     })
       .then(async (r) => {
         const data = await r.json().catch(() => null)
+        if (dry && mine !== generation.current) return null
         const j = data ?? {}
         if (!r.ok || j.error || j.ok === false || (!dry && data === null)) {
           // A preview changes nothing, so only a real write can have an unknown outcome.
@@ -49,6 +64,7 @@ export function useWriteFlow(url) {
         return j
       })
       .catch((e) => {
+        if (dry && mine !== generation.current) return null
         setError(dry ? String(e?.message || e) : WRITE_UNKNOWN)
         setStatus('idle')
         setPreview(null)
@@ -80,5 +96,5 @@ export function useWriteFlow(url) {
     })
   }
 
-  return { status, stale, preview, previewReply, message, error, via, markStale, runPreview, runApply }
+  return { status, stale, preview, previewReply, message, error, via, reset, markStale, runPreview, runApply }
 }

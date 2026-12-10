@@ -22,6 +22,18 @@ export function resumeStep(requested, needs, max = needs.length, completed = fal
   const missing = needs.findIndex((n) => n.filter(Boolean).length)
   return missing < 0 ? wanted : Math.min(wanted, missing + 1)
 }
+export function opensJobStep(requested, started = true) {
+  const n = Number(requested)
+  return started && Number.isInteger(n) && n > 1
+}
+// A chooser lists the later steps without loading their bodies. A write's
+// result is available only after this visit has successfully made something.
+export function wizardStep(requested, steps, max = steps.length, status, completed = false) {
+  const empty = steps.findIndex((s) => s.body == null || s.body === false)
+  const write = steps.findIndex((s) => s.write)
+  const available = Math.min(max, empty < 0 ? steps.length : Math.max(1, empty), write < 0 || status === 'applied' ? steps.length : write + 1)
+  return resumeStep(requested, steps.map((s) => s.needs || []), available, completed && available === steps.length)
+}
 export function goBack(step, clearPreview) { clearPreview?.(); return Math.max(1, step - 1) }
 export const setupSteps = ['Choose a passphrase', 'Paste your Infoblox key', 'Look only, or allow changes', 'AI answers', 'Done']
 export function setupRequired(status) { return !status.ready }

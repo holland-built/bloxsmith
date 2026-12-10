@@ -90,3 +90,11 @@ test('10: job headings and their three-line introduction follow the selected job
   for (const [id, title] of [['ip', 'Get an address'], ['dns', 'Quick jobs'], ['network', 'Build a network or site'], ['branch', 'Build a network or site'], ['demo', 'Get a demo ready'], ['edit', 'Edit one item'], [undefined, 'Quick jobs'], ['toString', 'Quick jobs']]) assert.equal(jobs.quickPageTitle(id), title)
   assert.match(read('../tabs/AutomatePage.jsx'), /<AboutPage page=\{quickPageTitle\(/)
 })
+
+test('the draft account waits for vault status and is independent of the runs reply order', () => {
+  assert.equal(jobs.quickJobAccount(undefined, { tenant: 'runs-account' }), '')
+  assert.equal(jobs.quickJobAccount({ active: 'vault-account' }, undefined), 'vault-account')
+  assert.equal(jobs.quickJobAccount({ active: 'vault-account' }, { tenant: 'runs-account' }), 'vault-account')
+  assert.equal(jobs.quickJobAccount({ active: '' }, { tenant: 'environment-account' }), 'environment-account')
+  assert.equal(jobs.quickJobAccount({ active: 'new-account' }, { tenant: 'old-account' }), 'new-account')
+})

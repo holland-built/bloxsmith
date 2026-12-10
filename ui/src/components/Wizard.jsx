@@ -3,7 +3,7 @@ import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence, PreviewApply } from './ui.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { goBack, readDraft, saveDraft, resumeStep, stepItems } from '../lib/wizardState.js'
+import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems } from '../lib/wizardState.js'
 import { JOB_GROUPS } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
 import './wizard.css'
@@ -63,28 +63,31 @@ export function MoreJobOptions({ job, onOpen }) {
 export function JobWizardStart({ job, start, allowed, account, onMore, ...props }) {
   const hp = useHashParams()
   const [fresh, setFresh] = useState(() => !!readDraft(localStorage, `job-${job}`, account).completed)
-  const [opened, setOpened] = useState(Number(hp.step) > 1 && !fresh)
+  const [started, setStarted] = useState(!fresh)
+  const opened = opensJobStep(hp.step, started)
   const restart = () => {
     saveDraft(localStorage, `job-${job}`, account, {})
     setFresh(true)
-    setOpened(false)
+    setStarted(false)
     setHashParams('automate', { job, step: 1 })
   }
   if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={fresh ? {} : start} account={account}
     allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
     { title: 'What do you want to do', body: <JobChoices job={job} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 1 })} />,
-      onNext: () => { if (fresh) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: 2 }); setOpened(true); return false } },
+      onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: 2 }); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
 }
 
 export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer }) {
   const hp = useHashParams()
-  const [step, setStep] = useState(() => resumeStep(hp.step || initialStep, steps.map((s) => s.needs || []), maxStep))
+  const [requestedStep, setStep] = useState(hp.step || initialStep)
+  const step = wizardStep(requestedStep, steps, maxStep, flow?.status)
   const [busy, setBusy] = useState(false)
   const panel = useRef(null)
   const entered = useRef(0)
+  const lastStatus = useRef(flow?.status)
   const current = steps[step - 1]
   const isWrite = !!current.write
   const why = needsSentence(current.needs)
@@ -99,10 +102,10 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   useEffect(() => {
     if (!hp.step) return
     const completed = flowRef.current?.status === 'applied' && entered.current === stepsRef.current.length
-    const next = resumeStep(hp.step, stepsRef.current.map((s) => s.needs || []), maxStep, completed)
-    if (completed && next === 1 && onRestart) { onRestart(); return }
+    const next = wizardStep(hp.step, stepsRef.current, maxStep, flowRef.current?.status, completed)
+    if (completed && next === 1 && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     if (next < entered.current) flowRef.current?.reset?.()
-    setStep(next)
+    setStep(completed ? next : hp.step)
   }, [hp.step, maxStep])
   useEffect(() => {
     const heading = panel.current?.querySelector('h2')
@@ -111,10 +114,12 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     entered.current = step
   }, [step, isWrite])
   useEffect(() => {
-    if (isWrite && flow?.status === 'applied' && step < steps.length) move(step + 1)
+    const was = lastStatus.current
+    lastStatus.current = flow?.status
+    if (isWrite && flow?.status === 'applied' && was !== 'applied' && step < steps.length) move(step + 1)
   }, [flow?.status, isWrite])
   const back = (n = step - 1) => {
-    if (flowRef.current?.status === 'applied' && onRestart) { onRestart(); return }
+    if (flowRef.current?.status === 'applied' && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     goBack(step, () => { flowRef.current?.reset?.(); flowRef.current?.markStale?.() })
     move(n)
   }

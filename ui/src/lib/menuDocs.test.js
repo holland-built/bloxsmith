@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { movedAddress } from './automateJobs.js'
+import { navPages } from './navPages.js'
 import * as help from './panelHelp.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -86,7 +87,8 @@ test('the visible menu has the picked order and Dashboard subheadings', () => {
     ['automate', 'selfservice', 'provision', 'editor', 'lists', 'made'],
     ['demo', 'demo-data', 'demo-ready'],
   ])
-  assert.deepEqual(groups[0].subheadings, { overview: 'Today', network: 'What we have', security: 'Are we safe', 'best-practices': 'Reports' })
+  const headingStarts = Object.fromEntries(navPages(groups[0], tabs.filter((t) => !hidden.has(t.id))).filter((t) => t.heading).map((t) => [t.id, t.heading]))
+  assert.deepEqual(headingStarts, { overview: 'Today', network: 'What we have', security: 'Are we safe', 'best-practices': 'Reports' })
   assert.ok(app.includes('GROUPS must cover every TABS id exactly once'))
 })
 

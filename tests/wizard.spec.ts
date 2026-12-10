@@ -380,6 +380,100 @@ test('a failed Preview uses plain words and offers a fresh Preview without writi
   await expect.poll(() => posts).toBe(2);
 });
 
+for (const option of ['Lock to one device (MAC address)', 'Also give it a DNS name']) {
+  test(`two addresses ignore the hidden ${option} fields, including after reload`, async ({ page }) => {
+    const posts: Record<string, unknown>[] = [];
+    await page.route('**/api/selfservice/allocate', (r) => {
+      const body = r.request().postDataJSON(); posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, 'ip');
+    await box.getByRole('checkbox', { name: option, exact: true }).check();
+    await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    await box.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
+    await expect(box.getByRole('checkbox', { name: option, exact: true })).toBeDisabled();
+    await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+    await expect.poll(() => page.evaluate((account) => JSON.parse(localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(account)}:job-ip`) || '{}').count, ACCOUNT)).toBe('2');
+    await page.reload();
+    await expectStep(box, 3, 'Details');
+    await expect(box.getByRole('textbox', { name: 'Device MAC address' })).toHaveCount(0);
+    await expect(box.getByRole('combobox', { name: 'Zone', exact: true })).toHaveCount(0);
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    expect(posts).toEqual([{ dry: true, subnet_id: SUBNET, count: 2, name: 'test-printer' }]);
+  });
+}
+
+test('Back twice after choosing a different job reopens the saved Details step', async ({ page }) => {
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await details(page, 'ip');
+  await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
+  await expectStep(wizard(page), 1, 'What do you want to do');
+  await wizard(page).getByRole('radio', { name: 'Add a DNS name', exact: true }).check();
+  await expect(page).toHaveURL(/job=dns&step=1$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/job=ip&step=1$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/job=ip&step=3$/);
+  await expectStep(box, 3, 'Details');
+  await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  expect(posts).toHaveLength(1);
+});
+
+for (const id of ['ip', 'dns']) for (const earlier of [2, 3]) {
+  test(`${id}: clicking step ${earlier} from Built starts fresh and the next check previews once`, async ({ page }) => {
+    const posts: { dry: boolean }[] = [];
+    const endpoint = id === 'ip' ? '/api/selfservice/allocate' : '/api/dns/records';
+    await page.route(`**${endpoint}`, (r) => {
+      const body = r.request().postDataJSON(); posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, id);
+    await nextStep(box, 4, 'Check what will be made');
+    await box.getByRole('button', { name: id === 'ip' ? 'Get the address' : 'Create', exact: true }).click();
+    await expectStep(box, 5, 'Built');
+    await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(earlier - 1).click();
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await nextStep(wizard(page), 2, 'Where');
+    if (id === 'ip') {
+      await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+      await box.getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
+    } else await box.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(ZONE);
+    await nextStep(box, 3, 'Details');
+    if (id === 'dns') await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.8');
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    await expectStep(box, 4, 'Check what will be made');
+    expect(posts.map(p => p.dry)).toEqual([true, false, true]);
+  });
+}
+
+test('a later runs reply for a different account name does not replace the open wizard', async ({ page }) => {
+  let release = () => {};
+  let arrived = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/desk/runs*', async (r) => {
+    await held;
+    await r.fulfill({ json: { tenant: 'a-different-runs-name', runs: [] } });
+    arrived = true;
+  });
+  try {
+    const box = await details(page);
+    const name = await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).elementHandle();
+    release();
+    await expect.poll(() => arrived).toBe(true);
+    await expectStep(box, 3, 'Details');
+    await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
+    expect(await name!.evaluate(el => el.isConnected)).toBe(true);
+  } finally { release(); }
+});
+
 for (const id of jobs.map(([id]) => id)) {
   test(`${id} fits 390px through Where, Details and Preview`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

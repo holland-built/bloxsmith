@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { navPages } from '../lib/navPages.js'
 
 const ICONS = {
   overview: 'M2.5 2.5h4.5v5h-4.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4h-4.5z',
@@ -73,14 +74,10 @@ export function JobRail({ tab, groups, tabs, logo }) {
               {open.has(g.id) && (
                 <div id={`nav-${g.id}`} role="group" aria-label={g.label}>
                   {g.note && <p className="menu-group-note">{g.note}</p>}
-                  {g.tabIds.map((id) => {
-                    const page = tabs.find((t) => t.id === id)
-                    if (!page) return null
-                    return <div key={id}>
-                      {g.subheadings?.[id] && <p className="menu-subheading">{g.subheadings[id]}</p>}
-                      <a href={page.href || `#${id}`} aria-current={id === tab ? 'page' : undefined} className="menu-page">{page.label}</a>
-                    </div>
-                  })}
+                  {navPages(g, tabs).map((page) => <div key={page.id}>
+                    {page.heading && <p className="menu-subheading">{page.heading}</p>}
+                    <a href={page.href || `#${page.id}`} aria-current={page.id === tab ? 'page' : undefined} className="menu-page">{page.label}</a>
+                  </div>)}
                 </div>
               )}
             </div>

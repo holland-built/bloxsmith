@@ -1,0 +1,224 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import { transformSync } from 'rolldown/experimental'
+import * as wizardState from './wizardState.js'
+import * as quickJobs from './quickJobs.js'
+import { JOB_GROUPS } from './automateJobs.js'
+import { navPages } from './navPages.js'
+import { pageOn } from './groups.js'
+import { quickDetailsNeeds } from './quickJobDetails.js'
+import { allocateLines, recordLines } from './writeLines.js'
+
+const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
+
+// Same state/effect approach as protectedNamesComparison.test.js: run the
+// production handlers without a browser; Playwright checks the rendered page.
+function mount(file, name, supplied = {}, initialProps = {}) {
+  let cursor = 0, dirty = false, props = initialProps, current
+  const slots = [], effects = []
+  const context = {
+    ...wizardState, ...quickJobs, JOB_GROUPS,
+    React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
+    ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
+    needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
+    localStorage: { getItem: () => null, setItem() {} },
+    element: (type, props, ...children) => ({ type, props: { ...props, children } }),
+    useState(initial) {
+      const i = cursor++
+      if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial
+      return [slots[i], (next) => {
+        const value = typeof next === 'function' ? next(slots[i]) : next
+        if (!Object.is(value, slots[i])) { slots[i] = value; dirty = true }
+      }]
+    },
+    useRef(initial) { const i = cursor++; return slots[i] ||= { current: initial } },
+    useCallback(fn) { return fn },
+    useMemo(fn) { return fn() },
+    useEffect(fn, deps) {
+      const i = cursor++
+      if (!slots[i] || !deps || deps.some((dep, j) => !Object.is(dep, slots[i].deps?.[j]))) {
+        const previous = slots[i]
+        slots[i] = { deps }
+        effects.push(() => { previous?.cleanup?.(); slots[i].cleanup = fn() })
+      }
+    },
+    ...supplied,
+  }
+  const source = read(file).replace(/^import .*\n/gm, '').replace(/export (?:default )?/g, '')
+  const { code, errors } = transformSync(file, source, { jsx: { runtime: 'classic', pragma: 'element' } })
+  assert.deepEqual(errors, [])
+  const component = vm.runInNewContext(`${code}\n${name}`, context)
+  function render(next = props) {
+    props = next
+    for (let i = 0; i < 20; i++) {
+      dirty = false; cursor = 0
+      current = component(props)
+      effects.splice(0).forEach(fn => fn())
+      if (!dirty) return current
+    }
+    assert.fail('render did not settle')
+  }
+  render()
+  return { render, get current() { return current }, context }
+}
+
+test('B: a kept chooser follows Back to Details without a remount', () => {
+  let hp = { step: '1' }
+  const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: 'ip', account: 'a' })
+  assert.notEqual(page.current.type, 'suspense')
+  hp = { step: '3' }
+  page.render()
+  assert.equal(page.current.type, 'suspense', 'the address must open the full job, not keep the chooser')
+  hp = { step: '1' }
+  page.render()
+  assert.notEqual(page.current.type, 'suspense')
+  hp = { step: '4' }
+  page.render()
+  assert.equal(page.current.type, 'suspense')
+})
+
+test('B: the rendered step never points at a placeholder with no body', () => {
+  const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => ({ step: '4' }) }, {
+    id: 'test', title: 'Test', steps: [{ title: 'Pick', body: 'choices' }, { title: 'Where', body: 'fields' }, { title: 'Details' }, { title: 'Built' }],
+  })
+  assert.equal(page.current.props.children[0].props.children[0].props.children[0], 2)
+})
+
+test('B: the address step resumes after the saved network finishes loading', () => {
+  const props = { id: 'test', title: 'Test', steps: [{ body: 'choose' }, { body: 'where', needs: ['pick a network'] }, { body: 'details' }] }
+  const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => ({ step: '3' }) }, props)
+  assert.equal(page.current.props.children[0].props.children[0].props.children[0], 2)
+  page.render({ ...props, steps: [{ body: 'choose' }, { body: 'where' }, { body: 'details' }] })
+  assert.equal(page.current.props.children[0].props.children[0].props.children[0], 3)
+})
+
+for (const url of ['/api/selfservice/allocate', '/api/dns/records']) {
+  test(`C: ${url} resets an applied flow and makes one fresh preview`, async () => {
+    const requests = []
+    const flow = mount('./writeFlow.js', 'useWriteFlow', {
+      tokenFetch: async (path, options) => {
+        requests.push({ path, body: JSON.parse(options.body) })
+        return { ok: true, json: async () => ({ ok: true, addresses: [{ address: '10.0.0.8' }], _via: { api: 1 } }) }
+      },
+    }, url)
+    const settle = async () => { await new Promise(resolve => setImmediate(resolve)); flow.render() }
+    flow.current.runPreview({ name: 'printer' }, 'Create')
+    await settle()
+    flow.current.runApply({ name: 'printer' }, () => 'Made it.')
+    await settle()
+    assert.equal(flow.current.status, 'applied')
+    flow.current.reset?.()
+    flow.render()
+    assert.equal(flow.current.status, 'idle', 'going back must clear applied before another preview')
+    assert.equal(flow.current.message, null)
+    assert.equal(flow.current.previewReply, null)
+    assert.equal(flow.current.via, null)
+
+    let hp = { step: '3' }
+    const props = () => ({ id: 'test', title: 'Test', maxStep: 4,
+      steps: [{ body: 'choose' }, { body: 'where' }, { body: 'details' }, { body: 'check', write: true }, { body: 'built' }],
+      flow: { ...flow.current, onPreview: () => flow.current.runPreview({ name: 'printer' }, 'Create') },
+    })
+    const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => hp }, props())
+    hp = { step: '4' }
+    page.render(props())
+    await settle()
+    page.render(props())
+    page.render(props())
+    assert.deepEqual(requests.map(r => r.body.dry), [true, false, true])
+    assert.equal(page.current.props.children[0].props.children[0].props.children[0], 4)
+  })
+}
+
+test('a reset ignores a slow old preview, including its failure, while the next preview is loading', async () => {
+  for (const failed of [false, true]) {
+    const requests = []
+    const flow = mount('./writeFlow.js', 'useWriteFlow', {
+      tokenFetch: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
+    }, '/api/selfservice/allocate')
+    flow.current.runPreview({ name: 'old' }, 'Create')
+    flow.current.reset()
+    flow.render()
+    flow.current.runPreview({ name: 'new' }, 'Create')
+    if (failed) requests[0].reject(new Error('old request failed'))
+    else requests[0].resolve({ ok: true, json: async () => ({ record: { name: 'old' } }) })
+    await new Promise(resolve => setImmediate(resolve)); flow.render()
+    assert.equal(flow.current.status, 'busy')
+    assert.equal(flow.current.error, null)
+    requests[1].resolve({ ok: true, json: async () => ({ record: { name: 'new' } }) })
+    await new Promise(resolve => setImmediate(resolve)); flow.render()
+    assert.equal(flow.current.status, 'previewed')
+    assert.equal(flow.current.preview.name, 'new')
+  }
+})
+
+for (const job of ['ip', 'dns']) {
+  test(`C: the ${job} quick form wires navigation to reset, not markStale`, () => {
+    let resets = 0, stale = 0
+    const direct = { status: 'applied', reset: () => resets++, markStale: () => stale++ }
+    const page = mount('../tabs/Automate.jsx', 'QuickJob', {
+      useWriteFlow: () => direct, useApi: () => ({ data: {}, loading: false }),
+      quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+      FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
+      JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
+    }, { job, account: 'a' })
+    page.current.props.flow.reset()
+    assert.equal(resets, 1)
+    assert.equal(stale, 0)
+  })
+}
+
+test('a new job keeps its draft when returning through the chooser', () => {
+  let hp = { step: '5' }
+  const values = new Map([[wizardState.draftKey('job-ip', 'a'), JSON.stringify({ completed: true })]])
+  const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
+  const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
+    useHashParams: () => hp, localStorage: storage, setHashParams: (_route, params) => { hp = params },
+  }, { job: 'ip', account: 'a' })
+  page.current.props.steps[0].onNext()
+  page.render()
+  wizardState.saveDraft(storage, 'job-ip', 'a', { name: 'new printer' })
+  hp = { step: '1' }; page.render()
+  page.current.props.steps[0].onNext()
+  page.render()
+  assert.equal(wizardState.readDraft(storage, 'job-ip', 'a').name, 'new printer')
+})
+
+test('D: every visible dashboard page stays under its own heading with switches off', () => {
+  const app = read('../App.jsx')
+  const group = vm.runInNewContext(`(${app.match(/id: 'dashboard'[\s\S]*?subheadings: (\{[^\n]+\})/)[1]})`)
+  assert.equal(group.daily, 'Today', 'Daily report must not depend on Overview')
+  for (const id of ['value', 'drift', 'chart', 'ai']) assert.equal(group[id], 'Reports', `${id} must not depend on Health check`)
+})
+
+for (const switches of [{ product: true, health: false }, { product: false, health: true }, { product: false, health: false }]) {
+  test(`D: visible headings survive Product=${switches.product}, Health=${switches.health}`, () => {
+    const app = read('../App.jsx')
+    const group = JSON.parse(JSON.stringify(vm.runInNewContext(`({${app.match(/id: 'dashboard',[\s\S]*?subheadings: \{[^\n]+\}/)[0]}})`)))
+    group.tabIds = group.tabIds.filter(id => pageOn(switches, id))
+    const pages = navPages(group, group.tabIds.map(id => ({ id })))
+    assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), switches.product ? ['Today', 'What we have', 'Are we safe', 'Reports'] : switches.health ? ['Today', 'Reports'] : [])
+    const rail = mount('../components/JobNav.jsx', 'JobRail', { navPages }, { tab: group.tabIds[0], groups: [group], tabs: group.tabIds.map(id => ({ id, label: id })) })
+    const headings = []
+    function walk(node) {
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (!node?.props) return
+      if (node.props.className === 'menu-subheading') headings.push(node.props.children[0])
+      walk(node.props.children)
+    }
+    walk(rail.current)
+    assert.deepEqual(headings, pages.filter(p => p.heading).map(p => p.heading))
+  })
+}
+
+test('the wizard key stays stable when the runs account arrives before or after vault status', () => {
+  const expression = read('../tabs/AutomatePage.jsx').match(/<JobWizardStart key=\{(`[^`]+`)\}/)[1]
+  const key = (vault, runs) => vm.runInNewContext(expression, {
+    job: 'ip', slots: { ip: { n: 0 } }, vaultApi: { data: vault }, runsApi: { data: runs },
+    account: quickJobs.quickJobAccount?.(vault, runs),
+  })
+  assert.equal(key({ active: 'vault-account' }, undefined), key({ active: 'vault-account' }, { tenant: 'runs-account' }))
+  assert.equal(key(undefined, undefined), key(undefined, { tenant: 'runs-account' }), 'runs alone must not mount a form for an account that vault status may replace')
+})

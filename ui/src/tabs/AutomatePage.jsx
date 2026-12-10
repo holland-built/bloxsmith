@@ -12,7 +12,7 @@ import { useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
-import { quickPageTitle } from '../lib/quickJobs.js'
+import { quickJobAccount, quickPageTitle } from '../lib/quickJobs.js'
 import { saveDraft } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
@@ -182,6 +182,7 @@ export default function AutomatePage() {
   }, [])
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
   const vaultApi = useApi('/api/vault/status')
+  const account = quickJobAccount(vaultApi.data, runsApi.data)
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)
 
@@ -196,7 +197,7 @@ export default function AutomatePage() {
   }, [job])
 
   const openPlanned = (j) => {
-    saveDraft(localStorage, `job-${j.job}`, vaultApi.data?.active || runsApi.data?.tenant, {})
+    saveDraft(localStorage, `job-${j.job}`, account, {})
     setState((s) => ({ job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
     if (j.job === job) focusJob(job)
     window.location.hash = hrefOf(j.job, QUICK.has(j.job) ? { step: 2 } : {})
@@ -211,9 +212,12 @@ export default function AutomatePage() {
       <div><PageTitle className="mb-1">{quickPageTitle(hp.job)}</PageTitle><AboutPage page={quickPageTitle(hp.job)} /></div>
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
         {demo && <div className="max-w-[560px] mx-auto"><Suspense fallback={null}><DemoExamples job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
-        <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${vaultApi.data?.active || runsApi.data?.tenant || ''}`}
-          job={job} start={slots[job]?.answers || {}} account={vaultApi.data?.active || runsApi.data?.tenant || ''}
-          ro={ro.readOnly} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>
+        {!account ? vaultApi.error || runsApi.error
+          ? <p role="alert">Could not check this account. <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={() => { vaultApi.refetch(); runsApi.refetch() }}>Retry</button></p>
+          : Wait
+          : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
+            job={job} start={slots[job]?.answers || {}} account={account}
+            ro={ro.readOnly} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
       </section>
       <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
     </div>

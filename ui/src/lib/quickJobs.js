@@ -26,6 +26,12 @@ export function moreOptionsHref(job) {
   return ['network', 'branch', 'demo'].includes(job) ? `#automate?job=${job}&more=1` : ''
 }
 
+// Wait for vault status before falling back to the runs account. Otherwise a
+// faster runs reply can mount a draft that the vault reply immediately replaces.
+export function quickJobAccount(vault, runs) {
+  return vault ? vault.active || runs?.tenant || '' : ''
+}
+
 export function networkWithRoom(networks, picked, count) {
   if (picked) return networks.find((n) => n.id === picked)
   return networks.filter((n) => Number(n.utilization?.free) >= Number(count))
