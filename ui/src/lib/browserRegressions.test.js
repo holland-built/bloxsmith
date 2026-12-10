@@ -28,9 +28,9 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
   for (const file of ['Network.jsx', 'Infra.jsx']) {
     test(`${theme}: ${file} healthy chart fill reaches 3:1 on the card`, () => {
       const source = read(`../tabs/${file}`)
-      const alpha = Number(source.match(/(?:\$\{ok\}|\$\{COLORS.ok\}) (\d+)%/)[1]) / 100
+      assert.match(source, file === 'Infra.jsx' ? /Active: COLORS\.ok/ : /color: COLORS\.ok/)
       const card = rgb(tokens['--color-card'], tokens)
-      const measured = ratio(mix(rgb(tokens['--color-ok'], tokens), card, alpha), card)
+      const measured = ratio(rgb(tokens['--color-ok'], tokens), card)
       assert.ok(measured >= 3, `healthy fill: ${measured.toFixed(3)}:1`)
     })
   }

@@ -53,8 +53,16 @@ function usePanelAbout(panelId, helpKey, open) {
 // theme), NOT for Recharts SVG props/gradients — chart code uses useChartTheme()
 // which resolves real hex per theme.
 export const COLORS = {
+  series1: 'var(--color-series-1)',
+  series2: 'var(--color-series-2)',
+  series3: 'var(--color-series-3)',
+  series4: 'var(--color-series-4)',
+  series5: 'var(--color-series-5)',
+  series6: 'var(--color-series-6)',
+  series7: 'var(--color-series-7)',
+  series8: 'var(--color-series-8)',
   accent: 'var(--color-accent)', link: 'var(--color-link)', series: 'var(--color-series)', purple: 'var(--color-purple)', warn: 'var(--color-warn)',
-  crit: 'var(--color-crit)', ok: 'var(--color-ok)', other: 'var(--color-other)', otherText: 'var(--color-other-text)',
+  crit: 'var(--color-crit)', ok: 'var(--color-ok)', other: 'var(--color-chart-other)', otherText: 'var(--color-other-text)',
   // Foregrounds for the three FILLED buttons. These are not decoration: white
   // measured 3.79:1 on dark crit, 1.74:1 on dark ok and 3.30:1 on light ok, all
   // below WCAG AA's 4.5:1, and all three were shipping as `color: '#fff'`.
@@ -102,12 +110,20 @@ export function useChartTheme() {
     COLORS: {
       accent: colors.accent,
       series: colors.series,
+      series1: colors.series1,
+      series2: colors.series2,
+      series3: colors.series3,
+      series4: colors.series4,
+      series5: colors.series5,
+      series6: colors.series6,
+      series7: colors.series7,
+      series8: colors.series8,
       purple: colors.purple,
-      warn: colors.warn,
-      crit: colors.crit,
-      ok: colors.ok,
-      other: colors.other,
-      sevHigh: colors.sevHigh,
+      warn: 'var(--color-warn)',
+      crit: 'var(--color-crit)',
+      ok: 'var(--color-ok)',
+      other: 'var(--color-chart-other)',
+      sevHigh: 'var(--color-sev-high)',
     },
   }
 }
@@ -168,13 +184,14 @@ export function ChartTip({
   return (
     <div
       style={{
-        background: colors.field,
-        border: `1px solid ${colors.border}`,
+        background: 'var(--color-chart-tooltip)',
+        border: '1px solid var(--color-chart-tooltip-border)',
+        boxShadow: 'var(--shadow-chart-tooltip)',
         // var() strings, not values read out through getComputedStyle: these
         // are CSS declarations on a real element, so the browser resolves them
         // at paint. Reading the tokens in JS would mean reading them before the
         // stylesheet has applied on a cold load and baking in an empty string.
-        borderRadius: 'var(--radius-control)',
+        borderRadius: 'var(--radius-surface)',
         fontSize: 'var(--text-note)',
         padding: '6px 9px',
         lineHeight: 1.45,
@@ -184,7 +201,7 @@ export function ChartTip({
         pointerEvents: 'none',
       }}
     >
-      {head ? <div style={{ color: colors.muted, marginBottom: 2 }}>{head}</div> : null}
+      {head ? <div style={{ color: 'var(--color-chart-tooltip-muted)', marginBottom: 2 }}>{head}</div> : null}
       {rows.map((p, i) => {
         const seriesLabel = names ? (names[p.dataKey] ?? names[p.name] ?? null) : null
         const value = valueFormat(p.value, p)
@@ -195,15 +212,15 @@ export function ChartTip({
                 <i
                   aria-hidden="true"
                   style={{
-                    width: 8, height: 8, borderRadius: 'var(--radius-mark)', display: 'inline-block', flex: 'none',
+                    width: 10, height: 10, borderRadius: 'var(--radius-mark)', display: 'inline-block', flex: 'none',
                     background: p.color || p.fill || p.stroke || colors.muted,
                   }}
                 />
-                <span style={{ color: colors.muted }}>{seriesLabel}</span>
-                <span style={{ color: colors.txt, fontWeight: 600, marginLeft: 'auto', paddingLeft: 10 }}>{value}</span>
+                <span style={{ color: 'var(--color-chart-tooltip-muted)' }}>{seriesLabel}</span>
+                <span style={{ color: 'var(--color-chart-tooltip-text)', fontWeight: 600, marginLeft: 'auto', paddingLeft: 10 }}>{value}</span>
               </>
             ) : (
-              <span style={{ color: colors.txt }}>{name ? `${value} ${name}` : value}</span>
+              <span style={{ color: 'var(--color-chart-tooltip-text)' }}>{name ? `${value} ${name}` : value}</span>
             )}
           </div>
         )
@@ -1372,7 +1389,7 @@ function ArrangeDialog({ items, hiddenTiles, nameOf, onMove, onDrop, onTakeOff, 
       // and the later declaration in the same inline style wins.
       line = overlayEl(
         'data-arrange-insert-line',
-        'height:3px;border-radius:2px;background:var(--color-accent);z-index:210;',
+        'height:3px;border-radius:var(--radius-mark);background:var(--color-accent);z-index:210;',
       )
       document.body.style.userSelect = 'none'
       dragCancelRef.current = () => finish(false)
@@ -1438,7 +1455,7 @@ function ArrangeDialog({ items, hiddenTiles, nameOf, onMove, onDrop, onTakeOff, 
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 px-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--color-scrim)] px-4"
       // Clicking the backdrop closes the window — unless the "click" is the
       // tail of a drag that happened to be released out here, which is a move,
       // not a dismissal.
@@ -1452,7 +1469,7 @@ function ArrangeDialog({ items, hiddenTiles, nameOf, onMove, onDrop, onTakeOff, 
         aria-labelledby="arrange-title"
         data-arrange-dialog=""
         tabIndex={-1}
-        className="w-[460px] max-w-full max-h-[80vh] overflow-y-auto bg-card border border-card-border rounded-surface p-5 outline-none"
+        className="w-[460px] max-w-full max-h-[80vh] overflow-y-auto bg-card border border-card-border rounded-surface shadow-[var(--shadow-overlay)] p-5 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center mb-4">
@@ -1991,7 +2008,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       }
       const { track, gap, trackCount } = geo
       let span = spanFromWidth(item.getBoundingClientRect().width, track, gap, trackCount)
-      const line = overlayEl('data-layout-resize-indicator', 'width:2px;border-radius:1px;background:var(--color-accent);')
+      const line = overlayEl('data-layout-resize-indicator', 'width:2px;border-radius:var(--radius-mark);background:var(--color-accent);')
       const place = (rect, s) => {
         line.style.left = `${rect.left + s * track + (s - 1) * gap - 1}px`
         line.style.top = `${rect.top}px`
@@ -2156,7 +2173,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
             'opacity:.9;padding:var(--sp-ghost-pad);font:600 13px var(--font-sans);color:var(--color-txt);overflow:hidden;',
         )
         ghost.textContent = labelText()
-        line = overlayEl('data-layout-insert-line', 'width:3px;border-radius:2px;background:var(--color-accent);')
+        line = overlayEl('data-layout-insert-line', 'width:3px;border-radius:var(--radius-mark);background:var(--color-accent);')
         // Scoped to the gesture and reversed in finish(): without it a drag
         // across the page selects every heading it crosses.
         document.body.style.userSelect = 'none'
@@ -2514,7 +2531,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         // LEFT, so it cannot widen `right` (headNeed reads rightRef.scrollWidth,
         // and overflow to the left is not scrollable overflow) and it stays on
         // screen for the panel in the last column.
-        className="absolute right-0 top-full mt-1 z-30 flex flex-col gap-0.5 rounded-control border border-border bg-card p-1 shadow-lg"
+        className="absolute right-0 top-full mt-1 z-30 flex flex-col gap-0.5 rounded-surface border border-border bg-card p-1 shadow-[var(--shadow-overlay)]"
       >
         {hideBtn}
         {handle}
@@ -2751,7 +2768,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       // The ring is drawn OUTSIDE the border box (ring, not an extra border),
       // so entering move mode does not change the card's content width and
       // cannot nudge a measured table by a pixel.
-      className={`relative bg-card border border-card-border rounded-surface shadow-[var(--shadow-surface)] p-[var(--sp-card-pad)] ${moveActive ? 'ring-2 ring-accent' : ''} ${spanClass} ${className}`}
+      className={`relative bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)] ${moveActive ? 'ring-2 ring-accent' : ''} ${spanClass} ${className}`}
     >
       {managed && (
         // An 8px strip over the card's own right padding, not over its
@@ -3247,7 +3264,7 @@ export function PreviewBox({ data, note = 'preview — nothing applied yet', sum
     </pre>
   )
   return (
-    <div className="rounded-control border border-border bg-field p-3">
+    <div className="rounded-surface border border-border bg-field p-3">
       <div className="text-note text-dim mb-1.5">{note}</div>
       {summary ? (
         <>

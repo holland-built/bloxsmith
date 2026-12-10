@@ -202,9 +202,16 @@
   --shadow-surface: none;
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / .35);
   --color-pick-ring: transparent;
+  --color-scrim: rgb(0 0 0 / .4);
+  --color-ok-on-pick: #64AF4C;
+  --color-crit-on-pick: #FF705D;
+  --color-warn-on-pick: #FFCE2F;
 }
 
 :root[data-theme="light"] {
+  --color-ok-on-pick: #177900;
+  --color-crit-on-pick: #BF2E37;
+  --color-warn-on-pick: #806200;
   /* Measured quiet fill: all house status text clears 4.5:1 here. */
   --color-fill-quiet: #F2F2F7;
   --color-fill-hover: #D2D2D7;
@@ -768,8 +775,8 @@ a.text-link,
   color: var(--color-txt);
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.25);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-overlay);
 }
 
 /* Scrolling past the end of a pop-up panel stays in the panel. */
@@ -823,7 +830,7 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
   background: var(--color-card-border);
   border: 1px solid var(--color-card-border);
   border-radius: var(--radius-surface);
-  box-shadow: var(--shadow-surface);
+  box-shadow: none;
   overflow: hidden;
 }
 /* A tile fills its cell, edge to edge between the lines: an inset, rounded
@@ -836,13 +843,13 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
 }
 .kpi-tile:hover { background: color-mix(in srgb, var(--color-fill-quiet) 70%, transparent) }
 .kpi-label { font-size: var(--text-label) }
-.kpi-num { font-size: var(--text-num); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; color: var(--color-txt) }
+.kpi-num { font-size: var(--text-num); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: var(--color-txt) }
 .kpi-num small { font-size: var(--text-label); letter-spacing: 0; color: var(--color-muted); font-weight: 400 }
 .kpi-num.kpi-none { color: var(--color-muted); font-size: var(--text-copy); line-height: 31px }
 .kpi-note { font-size: var(--text-hint); margin-top: auto }
 /* Pale when fine, coloured only when the number is a problem. */
-.kpi-tile[data-tone="crit"] { background: color-mix(in srgb, var(--color-crit) 6%, transparent) }
-.kpi-tile[data-tone="warn"] { background: color-mix(in srgb, var(--color-warn) 6%, transparent) }
+.kpi-tile[data-tone="crit"] { background: var(--color-card) }
+.kpi-tile[data-tone="warn"] { background: var(--color-card) }
 .kpi-tile[data-tone="crit"] .kpi-num { color: var(--color-crit) }
 .kpi-tile[data-tone="warn"] .kpi-num { color: var(--color-warn) }
 @media (max-width: 520px) {
@@ -885,3 +892,19 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
 
 /* Keep the composer and examples readable when the conversation fills the card. */
 .ai-chat > :not([role="log"]) { flex-shrink: 0; }
+
+/* Status text keeps its family when a row or service tile is selected. */
+main tr:has(input[type="checkbox"]:checked) > td,
+.ov-kpi[aria-pressed="true"] .ov-kpi-in {
+  --color-ok: var(--color-ok-on-pick);
+  --color-crit: var(--color-crit-on-pick);
+  --color-sev-high: var(--color-crit-on-pick);
+  --color-warn: var(--color-warn-on-pick);
+  --ov-warn: var(--color-warn-on-pick);
+  --ov-crit: var(--color-crit-on-pick);
+}
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--color-txt); font-size: var(--text-copy); }
+.chart-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { display: inline-block; width: 10px; height: 10px; flex: none; }
+.chart-no-data { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--color-muted); }
+.chart-no-data i { width: 24px; height: 24px; border-radius: var(--radius-mark); background: var(--color-chart-no-data); border: 1px solid var(--color-chart-no-data-edge); }

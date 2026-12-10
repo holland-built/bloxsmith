@@ -367,3 +367,24 @@ test('Settings Appearance keeps the selected-row fill separate from hover fills'
   const settings = fs.readFileSync(path.join(SRC, 'components/TenantManager.jsx'), 'utf8')
   assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-quiet hover:text-txt'/)
 })
+
+test('chart furniture and tooltips use their named chart roles', () => {
+  for (const file of ['CategoryBars', 'GradientArea', 'StackedDayBars']) {
+    const source = fs.readFileSync(path.join(SRC, 'charts', `${file}.jsx`), 'utf8')
+    assert.match(source, /var\(--color-chart-axis\)/, file)
+    assert.match(source, /var\(--color-chart-tick\)/, file)
+    assert.doesNotMatch(source, /#[\da-f]{3,8}\b|COLORS\.(ok|warn|crit|purple)\b/i, file)
+  }
+  const ui = fs.readFileSync(path.join(SRC, 'components/ui.jsx'), 'utf8')
+  const tip = ui.slice(ui.indexOf('export function ChartTip'), ui.indexOf('// ---------- shared bits'))
+  for (const role of ['--color-chart-tooltip', '--color-chart-tooltip-border', '--color-chart-tooltip-text', '--color-chart-tooltip-muted', '--shadow-chart-tooltip']) assert.ok(tip.includes(role), role)
+})
+
+for (const [name, block] of [['dark', dark], ['light', light]]) {
+  test(`${name}: selected status text and state pills retain their meaning and contrast`, () => {
+    for (const kind of ['ok', 'warn', 'crit']) {
+      assert.ok(contrast(value(block, `--color-${kind}-on-pick`), value(block, '--color-pick-bg')) >= 4.5, kind)
+      assert.equal(value(block, `--pill-${kind}-fg`), value(block, `--color-${kind}`))
+    }
+  })
+}

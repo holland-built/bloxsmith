@@ -42,17 +42,18 @@
 .vl-spark { display: flex; align-items: flex-end; gap: 2px; height: 96px }
 .vl-spark.is-live { cursor: pointer; border-radius: 4px; touch-action: pan-y; -webkit-tap-highlight-color: transparent }
 .vl-spark.is-live:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px }
-.vl-bar { flex: 1 1 0; min-width: 0; height: var(--h); border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--color-series) 42%, transparent); transition: background-color 120ms ease-out }
-.vl-bar.is-peak, .vl-bar.is-active { background: var(--color-series) }
+.vl-bar { flex: 1 1 0; min-width: 0; height: var(--h); border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--color-series); transition: background-color 120ms ease-out }
+.vl-bar.is-peak { outline: 1px dashed var(--color-txt); outline-offset: -1px }
+.vl-bar.is-active { outline: 2px solid var(--color-txt); outline-offset: -2px }
 .vl-bar.is-latest { background: transparent; border: 1px dashed var(--color-series); border-bottom: 0 }
-.vl-bar.is-latest.is-active { background: color-mix(in srgb, var(--color-series) 40%, transparent) }
-.vl-bar.is-missing { height: 100%; background: transparent; border: 1px dashed var(--color-border) }
+.vl-bar.is-latest.is-active { background: var(--color-series) }
+.vl-bar.is-missing { height: 100%; background: var(--color-chart-no-data); border: 1px solid var(--color-chart-no-data-edge) }
 .vl-bar.is-missing.is-active { border-color: var(--color-txt) }
-.vl-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--color-tick); font-size: var(--text-hint) }
+.vl-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--color-chart-tick); font-size: var(--text-hint) }
 .vl-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--color-muted); font-size: var(--text-hint) }
 .vl-legend span { display: inline-flex; align-items: center; gap: 6px }
-.vl-key { flex: none; width: 12px; height: 12px; border-radius: 2px; border: 1.5px dashed var(--color-series) }
-.vl-key.is-missing { border: 1px dashed var(--color-border) }
+.vl-key { flex: none; width: 12px; height: 12px; border-radius: var(--radius-mark); border: 1.5px dashed var(--color-series) }
+.vl-key.is-missing { background: var(--color-chart-no-data); border: 1px solid var(--color-chart-no-data-edge) }
 .vl-chart-note { padding: 14px; border: 1px dashed var(--color-border); border-radius: var(--radius-surface); color: var(--color-muted); font-size: var(--text-copy); text-align: center }
 
 /* The Monthly report: only ever on paper */
@@ -62,7 +63,7 @@
 .vl-report > header p { color: var(--color-muted); font-size: var(--text-copy) }
 .vl-report > header .vl-account { color: var(--color-txt); font-size: var(--text-copy); font-weight: 500; overflow-wrap: anywhere }
 .vl-report > header > div { min-width: 0 }
-.vl-report .vl-bar.is-latest { border: 0; background: color-mix(in srgb, var(--color-accent) 20%, transparent) }
+.vl-report .vl-bar.is-latest { border: 0; background: var(--color-series) }
 .vl-answer { max-width: 62ch; font-size: var(--text-title); font-weight: 500; line-height: 1.4; text-wrap: pretty }
 .vl-report-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 20px 40px }
 .vl-report .vl-spark { height: 72px }

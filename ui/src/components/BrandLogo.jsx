@@ -157,7 +157,7 @@ export function BrandEdit({ onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 px-4" onClick={onClose} onKeyDown={(e) => trapTab(e, panelRef.current)}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--color-scrim)] px-4" onClick={onClose} onKeyDown={(e) => trapTab(e, panelRef.current)}>
       <div
         ref={panelRef}
         role="dialog"

@@ -38,7 +38,7 @@ export default function HeaderHelp({ onClose }) {
   if (guide) return <Suspense fallback={<p role="status">Loading Help…</p>}><DocsPanel document={guide} onClose={() => setGuide(null)} /></Suspense>
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 px-4" onClick={onClose} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--color-scrim)] px-4" onClick={onClose} onKeyDown={onKeyDown}>
       <div
         ref={panelRef}
         role="dialog"

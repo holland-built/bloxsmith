@@ -14,10 +14,10 @@
 
 /* one cell per check, in list order */
 .bp-strip { display: flex; gap: 4px; padding: 0 20px 16px }
-.bp-cell { flex: 1; height: 10px; border-radius: 999px; display: block; min-width: 10px }
+.bp-cell { flex: 1; height: 10px; border-radius: var(--radius-mark); display: block; min-width: 10px }
 .bp-cell.crit { background: var(--ov-crit) } .bp-cell.warn { background: var(--ov-warn) }
 .bp-cell.none { background: var(--ov-ink2) }
-.bp-cell.ok { background: color-mix(in srgb, var(--ov-ok) 30%, transparent) }
+.bp-cell.ok { background: var(--ov-ok) }
 .bp-cell.unknown { background: transparent; box-shadow: none; outline: 1.5px dashed var(--bp-unknown); outline-offset: -1.5px }
 
 /* marks: ring with a symbol */

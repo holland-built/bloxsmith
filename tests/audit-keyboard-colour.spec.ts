@@ -231,11 +231,15 @@ test('Security: the events panel is by hour, with plain totals and no colour key
   await expect(card.locator('i.rounded-mark')).toHaveCount(0);
 });
 
-test('Security: Threat Feed Activity has a colour key beside each total', async ({ page }) => {
+test('Security: Threat Feed Activity has its two-series legend above the chart', async ({ page }) => {
   await open(page, 'security');
   const card = page.locator('[data-panel-id="security-threat-feed-activity"]');
   await expect(card.getByText('Blocked, last 7 days', { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(card.locator('[data-swatch]')).toHaveCount(2);
+  await expect(card.locator('.chart-legend i')).toHaveCount(2);
+  await expect(card.locator('.chart-legend')).toHaveText('BlockedAllowed');
+  const legend = await card.locator('.chart-legend').boundingBox();
+  const chart = await card.locator('.recharts-surface').boundingBox();
+  expect(legend!.y + legend!.height).toBeLessThanOrEqual(chart!.y);
 });
 
 // The picked wizard shows its selection with a checked radio as well as colour.

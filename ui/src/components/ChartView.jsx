@@ -1,5 +1,8 @@
 import { lazy, Suspense, useMemo } from 'react'
 import { Skeleton, useChartTheme } from './ui.jsx'
+import { chartSeries } from '../lib/chartSeries.js'
+import { ChartLegend } from '../charts/ChartExtras.jsx'
+import { useSeriesPatterns } from '../lib/useSeriesPatterns.js'
 import { useCubeNames } from '../lib/cubeNames.js'
 import { chartData, chartKind, fieldName, shortLabel, sideways, wideLabel } from '../lib/chartBuilder.js'
 
@@ -13,7 +16,7 @@ const GradientArea = lazy(() => import('../charts/GradientArea.jsx'))
 const StackedDayBars = lazy(() => import('../charts/StackedDayBars.jsx'))
 const StatusDonut = lazy(() => import('../charts/StatusDonut.jsx'))
 
-const DONUT_KEYS = ['series', 'purple', 'ok', 'warn', 'crit', 'other']
+
 
 /** The chart for one set of picks. label names it for a screen reader ("<label> chart"). */
 export default function ChartView({ label, opts, picks, rows, barHref }) {
@@ -22,19 +25,25 @@ export default function ChartView({ label, opts, picks, rows, barHref }) {
   const data = useMemo(() => chartData(opts, picks, rows, cube), [opts, picks, rows, cube])
   const unit = fieldName(opts, opts.counts.find((c) => c.id === picks.count).measure, cube)
   const kind = chartKind(picks)
+  const series = kind === 'donut' ? chartSeries(data, COLORS) : []
+  const patterned = useSeriesPatterns(series.length)
   return (
     <Suspense fallback={<Skeleton h={220} />}>
       {kind === 'line' ? (
         <GradientArea label={label} data={data} color={COLORS.series} gradientId="chartBuilderFill" unit={unit} height={220} />
       ) : kind === 'stacked' ? (
-        <StackedDayBars label={label} data={data} blockedColor={COLORS.crit} allowedColor={COLORS.series} height={220} />
+        <StackedDayBars label={label} data={data} blockedColor={COLORS.series} allowedColor={COLORS.series2} height={220} />
       ) : kind === 'donut' ? (
-        <div className="h-[160px]">
+        <div>
+          <ChartLegend items={series} patterned={patterned} />
+          <div className="h-[160px]">
           <StatusDonut
             label={label}
             unit={unit}
-            data={data.map((d, i) => ({ ...d, color: COLORS[DONUT_KEYS[i % DONUT_KEYS.length]] }))}
+            data={series}
+            categorical
           />
+          </div>
         </div>
       ) : kind === 'number' ? (
         <BigNumber label={label} name={data[0].name} value={data[0].value} />
@@ -62,7 +71,7 @@ export default function ChartView({ label, opts, picks, rows, barHref }) {
 export function BigNumber({ label, name, value }) {
   const text = value.toLocaleString(undefined, { maximumFractionDigits: 1 })
   return (
-    <div role="img" aria-label={`${label} chart: ${name}, ${text}`} className="h-[160px] flex flex-col items-center justify-center gap-1">
+    <div role="img" aria-label={`${label} chart: ${name}, ${text}`} className="h-[160px] flex flex-col items-center justify-center gap-1 rounded-surface border border-card-border bg-card text-txt">
       <span className="text-figure font-semibold tabular-nums">{text}</span>
       <span className="text-note text-muted">{name}</span>
     </div>

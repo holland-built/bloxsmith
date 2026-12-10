@@ -13,7 +13,7 @@ export default function DeskPreview({ kind, res, args = {}, where = '', apply, c
     const would = res?.would_create
     if (!plan.lines.length) {
       return (
-        <p role="status" className="rounded-control border border-border bg-card px-4 py-3 text-copy text-txt">
+        <p role="status" className="rounded-surface border border-border bg-card px-4 py-3 text-copy text-txt">
           {would?.address_preview === 'none-available'
             ? 'This block has no free network of that size. Pick a smaller size or another block.'
             : `Infoblox could not say which network it would make${would?.reason ? ` (${would.reason})` : ''}. Try Preview again.`}

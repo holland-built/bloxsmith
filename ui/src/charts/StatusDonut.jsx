@@ -1,3 +1,6 @@
+import { useId } from 'react'
+import { NoChartData, SeriesMark } from './ChartExtras.jsx'
+import { useSeriesPatterns } from '../lib/useSeriesPatterns.js'
 import { Cell, PieChart, Pie, Tooltip, ResponsiveContainer } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
 import { chartA11y, describePoints } from '../lib/chartSummary.js'
@@ -30,11 +33,16 @@ import { chartA11y, describePoints } from '../lib/chartSummary.js'
 // names its unit instead. Geometry, the escape behaviour, and reading the label
 // off the payload row rather than the axis are identical, which is why this is
 // one file and not two.
-export default function StatusDonut({ label, data, unit, valueFormat, onSliceClick }) {
+export default function StatusDonut({ label, data, unit, valueFormat, onSliceClick, categorical = false }) {
+  const id = useId()
+  const manySeries = useSeriesPatterns(data.length)
+  const patterned = categorical && manySeries
+  if (!data.some(d => Number.isFinite(d.value))) return <NoChartData />
   const summary = describePoints(data.map((d) => ({ label: d.name, value: d.value })), unit)
   return (
     <ResponsiveContainer width="100%" height="100%">
       <PieChart {...chartA11y(label, summary)}>
+        {patterned && <defs>{data.map((d, i) => <pattern key={d.name} id={`${id}-${i}`} width="10" height="10" patternUnits="userSpaceOnUse"><SeriesMark color={d.color} index={i} /></pattern>)}</defs>}
         <Pie
           data={data}
           dataKey="value"
@@ -42,13 +50,14 @@ export default function StatusDonut({ label, data, unit, valueFormat, onSliceCli
           outerRadius={62}
           startAngle={90}
           endAngle={-270}
-          stroke="none"
+          stroke="var(--color-card)"
+          strokeWidth={2}
           isAnimationActive={false}
           cursor={onSliceClick ? 'pointer' : undefined}
           onClick={onSliceClick}
         >
-          {data.map((d) => (
-            <Cell key={d.name} fill={d.color} />
+          {data.map((d, i) => (
+            <Cell key={d.name} fill={patterned ? `url(#${id}-${i})` : d.color} />
           ))}
         </Pie>
         {/* A pie has no category axis, so recharts hands the tooltip no

@@ -290,7 +290,7 @@ class TabErrorBoundary extends Component {
 // group button or off the collapsed Menu button, so the two forms cannot drift
 // apart.
 const MenuPanel = ({ ref, label, onKeyDown, children }) => (
-  <div ref={ref} className="absolute left-0 top-full mt-2 min-w-[214px] max-h-[calc(100dvh-132px)] overflow-y-auto z-50 bg-card border border-border rounded-surface shadow-lg p-1.5">
+  <div ref={ref} className="absolute left-0 top-full mt-2 min-w-[214px] max-h-[calc(100dvh-132px)] overflow-y-auto z-50 bg-card border border-border rounded-surface shadow-[var(--shadow-overlay)] p-1.5">
     <div role="menu" aria-label={label} onKeyDown={onKeyDown}>
       {children}
     </div>
@@ -724,7 +724,7 @@ export default function App() {
                 fetch that never answers must not hold the page. */}
             <Suspense
               fallback={
-                <div className="fixed inset-0 z-[200] grid place-items-center bg-black/60 text-copy text-txt">
+                <div className="fixed inset-0 z-[200] grid place-items-center bg-[var(--color-scrim)] text-copy text-txt">
                   <div className="flex items-center gap-3 border border-border bg-card p-4">
                     <span role="status">Loading settings…</span>
                     <button type="button" onClick={() => setShowAccounts(false)} className={SHEET_BTN}>Cancel</button>

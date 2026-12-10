@@ -1,3 +1,4 @@
+import { NoChartData } from './ChartExtras.jsx'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
 import { chartA11y, describePoints } from '../lib/chartSummary.js'
@@ -28,6 +29,7 @@ export default function GradientArea({
   tickFormat,
   yDomain,
 }) {
+  if (!data?.some(d => Number.isFinite(d.value))) return <NoChartData height={height} />
   // The labels are spelled the way the axis spells them.
   const summary = describePoints(
     (data ?? []).map((d) => ({ label: tickFormat ? tickFormat(d.label) : d.label, value: d.value })),
@@ -42,12 +44,12 @@ export default function GradientArea({
             <stop offset="100%" stopColor={color} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid stroke="var(--color-grid)" strokeDasharray="3 3" vertical={false} />
+        <CartesianGrid stroke="var(--color-chart-grid)" strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey="label"
           tickFormatter={tickFormat}
-          tick={{ fill: 'var(--color-tick)', className: 'text-note' }}
-          axisLine={{ stroke: 'var(--color-grid)' }}
+          tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }}
+          axisLine={{ stroke: 'var(--color-chart-axis)' }}
           tickLine={false}
           minTickGap={40}
         />

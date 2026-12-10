@@ -211,17 +211,13 @@ function subnetSize(network, total) {
 
 // ---------- utilization distribution ----------
 
-// Healthy in the same pale green everywhere on this page: chart, bars, table.
-// The healthy mark needs at least 3:1 against the house card in both themes.
-const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 76%, transparent)`
-const barColor = (status) => (status.label === 'Healthy' ? paleOk() : status.color)
+// Status marks use the full token so each clears 3:1 in both themes.
+const barColor = (status) => status.color
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
   const { COLORS } = useChartTheme()
   const BANDS = [
-    // Healthy is pale, as on Infra's host donut, so the full bands are what
-    // the eye lands on even when nearly every subnet is fine.
-    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok', color: paleOk(COLORS.ok) },
+    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok', color: COLORS.ok },
     { key: 'warn', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%`, test: (u) => utilBand(u) === 'warn', color: COLORS.warn },
     { key: 'crit', label: `≥${UTIL_CRIT}%`, test: (u) => utilBand(u) === 'crit', color: COLORS.crit },
   ]

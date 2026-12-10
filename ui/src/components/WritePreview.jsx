@@ -55,7 +55,7 @@ function Line({ line, onToggle }) {
 export default function WritePreview({ lines, onToggle, checkedRes, about, checked, tech = [], apply, back, children }) {
   const box = useRef(null)
   return (
-    <div ref={box} data-write-preview="" className="rounded-control border border-border bg-card px-4 py-3.5 min-w-0">
+    <div ref={box} data-write-preview="" className="rounded-surface border border-border bg-card px-4 py-3.5 min-w-0">
       <p className="text-note text-dim mb-2">Preview. Nothing has been changed yet.</p>
       <ul className="mb-3 list-none p-0">
         {lines.map((l) => <Line key={l.key} line={l} onToggle={onToggle} />)}

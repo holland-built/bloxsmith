@@ -73,7 +73,7 @@ test('every chart axis tick paints at the note token, not a hand-written size', 
   expect(wrong, `Axis ticks off the type scale:\n  ${wrong.join('\n  ')}`).toEqual([]);
 });
 
-test('the chart tooltip paints at the note and control tokens', async ({ page }) => {
+test('the chart tooltip paints at the note and surface tokens', async ({ page }) => {
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
   const box = await chartBox(page, 'dns-hero');
@@ -95,8 +95,12 @@ test('the chart tooltip paints at the note and control tokens', async ({ page })
           fontSize: cs.fontSize,
           borderRadius: cs.borderTopLeftRadius,
           note: rootCs.getPropertyValue('--text-note').trim(),
-          control: rootCs.getPropertyValue('--radius-control').trim(),
+          surface: rootCs.getPropertyValue('--radius-surface').trim(),
           mark: rootCs.getPropertyValue('--radius-mark').trim(),
+          background: cs.backgroundColor,
+          border: cs.borderTopColor,
+          shadow: cs.boxShadow,
+          expectedShadow: rootCs.getPropertyValue('--shadow-chart-tooltip').trim(),
           swatchRadius: swatch ? getComputedStyle(swatch).borderTopLeftRadius : null,
         };
       });
@@ -109,9 +113,69 @@ test('the chart tooltip paints at the note and control tokens', async ({ page })
   // An unresolved var() computes to the initial value — 'normal'/'0px', never
   // the token — so these comparisons catch a var() that did not resolve as
   // surely as they catch a hand-written number.
+  expect(found.shadow).not.toBe('none');
+  expect(found.shadow.split(/,(?![^()]*\))/)).toHaveLength(1);
   expect(found.fontSize, 'tooltip text is not --text-note').toBe(found.note);
-  expect(found.borderRadius, 'tooltip corner is not --radius-control').toBe(found.control);
+  expect(found.borderRadius, 'tooltip corner is not --radius-surface').toBe(found.surface);
   if (found.swatchRadius !== null) {
     expect(found.swatchRadius, 'legend swatch corner is not --radius-mark').toBe(found.mark);
   }
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: selected service and table status text clears AA`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await page.goto('/#overview');
+    const selected = page.locator('.ov-kpi').filter({ hasText: 'DHCP' });
+    await selected.click();
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    const verdict = selected.locator('.ov-verdict');
+    const measured = await verdict.evaluate(el => {
+      const color = getComputedStyle(el).color;
+      const bg = getComputedStyle(el.closest('.ov-kpi-in')!).backgroundColor;
+      const rgb = (s: string) => s.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = (s: string) => rgb(s).map(n => n / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4).reduce((s, n, i) => s + n * [.2126, .7152, .0722][i], 0);
+      const [a, b] = [lum(color), lum(bg)].sort((a, b) => b - a);
+      return (a + .05) / (b + .05);
+    });
+    expect(measured).toBeGreaterThanOrEqual(4.5);
+    await page.goto('/#security');
+    // Inspect the existing row's selected styling without sending an Ack.
+    const selectedText = await page.locator('main tr').filter({ has: page.locator('input[type="checkbox"]') }).first().evaluate(el => {
+      const checkbox = el.querySelector('input') as HTMLInputElement;
+      checkbox.checked = true;
+      const status = el.querySelector('span[style*="color"]')!;
+      const cs = getComputedStyle(status);
+      const td = status.closest('td')!;
+      return { text: cs.color, bg: getComputedStyle(td).backgroundColor };
+    });
+    expect(selectedText.bg).toBe(theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    expect(selectedText.text).toBe(theme === 'light' ? 'rgb(191, 46, 55)' : 'rgb(255, 112, 93)');
+  });
+}
+
+for (const [theme, count, patterned] of [['light', 4, false], ['light', 5, true], ['dark', 6, false], ['dark', 7, true], ['light', 10, true]] as const) {
+  test(`${theme}: ${count} categories use the ordered palette and readable shapes`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await page.route('**/api/chart?*', r => r.fulfill({ json: { status: 'ok', rows: Array.from({ length: count }, (_, i) => ({ 'DnsActivityV1.query_type': `Type ${i}`, 'DnsActivityV1.total_query_count': i === 0 ? 96 : 1 })) } }));
+    await page.goto('/#chart?count=dns&split=qtype&window=7d&over=none&top=10');
+    const chart = page.locator('[data-chart-result]');
+    const expected = Math.min(count, 8);
+    await expect(chart.locator('.recharts-pie-sector')).toHaveCount(expected);
+    await expect(chart.locator('.chart-legend > span')).toHaveCount(expected);
+    await expect(chart.locator('.chart-legend svg')).toHaveCount(patterned ? expected : 0);
+    await expect(chart.locator('.recharts-pie-label-text')).toHaveCount(0);
+    const colors = await chart.locator('.recharts-pie-sector path').evaluateAll(els => els.map(el => el.getAttribute('fill')));
+    if (patterned) {
+      expect(new Set(colors).size).toBe(expected);
+      expect(colors.every(c => c!.startsWith('url(#'))).toBe(true);
+      const shapes = await chart.locator('pattern path').evaluateAll(els => els.map(el => el.getAttribute('d')));
+      expect(new Set(shapes).size).toBe(expected);
+    } else {
+      const expectedColors = await page.evaluate(n => Array.from({ length: n }, (_, i) => getComputedStyle(document.documentElement).getPropertyValue(`--color-series-${i + 1}`).trim().toLowerCase()), count);
+      expect(colors.map(c => c!.toLowerCase())).toEqual(expectedColors);
+    }
+    if (count > 8) await expect(chart.locator('.chart-legend')).toContainText('Other');
+    await page.screenshot({ path: `mockups/al-shared/donut-${theme}-${count}.png`, fullPage: true });
+  });
+}

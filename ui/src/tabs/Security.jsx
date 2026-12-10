@@ -830,15 +830,15 @@ function ThreatFeed({ panelId, threats }) {
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
           <div className="flex gap-5 mb-2">
-            <div><span className="text-figure font-semibold">{totals.block.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted"><i data-swatch aria-hidden="true" className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.series }} />Blocked, last 7 days</div></div>
-            <div><span className="text-figure font-semibold">{totals.allow.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted"><i data-swatch aria-hidden="true" className="w-2 h-2 rounded-mark inline-block" style={{ background: COLORS.other }} />Allowed, last 7 days</div></div>
+            <div><span className="text-figure font-semibold">{totals.block.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted">Blocked, last 7 days</div></div>
+            <div><span className="text-figure font-semibold">{totals.allow.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted">Allowed, last 7 days</div></div>
           </div>
           <Suspense fallback={<Skeleton h={150} />}>
             <StackedDayBars
               label="Threat feed activity"
               data={chartData}
               blockedColor={COLORS.series}
-              allowedColor={COLORS.other}
+              allowedColor={COLORS.series2}
               tickFormat={fmtShortDay}
               height={150}
             />

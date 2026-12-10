@@ -56,6 +56,9 @@ test('the day chart reads by keyboard and by tap', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(readout).toContainText('Oct 9: 100 blocked');
   await expect(chart).toHaveAttribute('aria-valuetext', /Oct 9: 100 blocked/);
+  await expect(chart.locator('.is-active')).toHaveCSS('outline-style', 'solid');
+  await expect(chart.locator('.is-active')).toHaveCSS('outline-width', '2px');
+  await expect(chart.locator('.is-peak:not(.is-active)')).toHaveCSS('outline-style', 'dashed');
   await page.keyboard.press('Home');
   await expect(readout).toContainText('Oct 1:');
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');

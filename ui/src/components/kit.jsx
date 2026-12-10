@@ -67,6 +67,7 @@ export function HeadlineStrip({ items, label }) {
           <>
             <span className="kpi-label">{it.label}</span>
             <span className={`kpi-num tabular-nums${it.value == null ? ' kpi-none' : ''}`}>
+              {tone === 'crit' || tone === 'warn' ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" className="inline-block align-baseline"><path d="M10 2 19 18H1Z" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M10 7v5m0 3v1" stroke="currentColor" strokeWidth="2" /></svg> : null}
               {it.value == null ? (it.loading ? 'Loading…' : '—') : it.value}
               {it.unit ? <small> {it.unit}</small> : null}
             </span>

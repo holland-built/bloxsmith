@@ -26,8 +26,8 @@
 /* A share is an amount, not something to click, so its bar is grey, not the
    button blue (fix 6, 2026-11-24). That also leaves the amber gap bar below
    as the only coloured one. */
-.as-bar i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--as-muted) 70%, transparent) }
-.as-row:hover .as-bar i { background: var(--as-ink2) }
+.as-bar i { display: block; height: 100%; border-radius: 2px; background: var(--color-chart-other) }
+.as-row:hover .as-bar i { background: var(--color-chart-other) }
 
 /* The gap the page is about: assets discovery could not name. Its bar is
    amber and its name bold, so it does not rely on colour alone. */

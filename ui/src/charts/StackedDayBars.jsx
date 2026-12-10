@@ -1,4 +1,6 @@
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { NoChartData, ChartLegend } from './ChartExtras.jsx'
+import { useThemeColors } from '../lib/theme.jsx'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
 import { chartA11y, describePoints } from '../lib/chartSummary.js'
 import { BAR_HOVER } from './hoverCursor.js'
@@ -8,23 +10,28 @@ import { BAR_HOVER } from './hoverCursor.js'
 // measurement.
 //
 // NOT FOLDED INTO CategoryBars, deliberately. This one stacks two named series
-// with two colours, a two-key tooltip and a hover cursor, and has no
-// CartesianGrid at all. Expressing that as flags on the single-series chart
+// with two colours, a two-key tooltip and a hover cursor. Expressing that
+// as flags on the single-series chart
 // would mean four more props that only this caller ever sets, and a component
 // whose body is mostly branches — the version of "reuse" that costs more than
 // the duplication it removes.
 export default function StackedDayBars({ label, data, blockedColor, allowedColor, tickFormat, height = 150 }) {
+  const { markRadius } = useThemeColors()
+  if (!data?.some(d => Number.isFinite(d.blocked) || Number.isFinite(d.allowed))) return <NoChartData height={height} />
   // Two runs over the same days, one sentence each, in the tooltip's order.
   const run = (key) => (data ?? []).map((d) => ({ label: tickFormat ? tickFormat(d.day) : d.day, value: d[key] }))
   const summary = `${describePoints(run('blocked'), 'blocked')} ${describePoints(run('allowed'), 'allowed')}`
   return (
+    <>
+    <ChartLegend items={[{ name: 'Blocked', color: blockedColor }, { name: 'Allowed', color: allowedColor }]} />
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} {...chartA11y(label, summary)}>
+        <CartesianGrid stroke="var(--color-chart-grid)" strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey="day"
           tickFormatter={tickFormat}
-          tick={{ fill: 'var(--color-tick)', className: 'text-note' }}
-          axisLine={{ stroke: 'var(--color-grid)' }}
+          tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }}
+          axisLine={{ stroke: 'var(--color-chart-axis)' }}
           tickLine={false}
           minTickGap={30}
         />
@@ -39,9 +46,10 @@ export default function StackedDayBars({ label, data, blockedColor, allowedColor
         {/* Stacked, so the column height is the day's whole matched
             volume and the split is visible inside it. Allowed sits on
             top and carries the rounded cap. */}
-        <Bar dataKey="blocked" stackId="day" fill={blockedColor} isAnimationActive={false} />
-        <Bar dataKey="allowed" stackId="day" radius={[3, 3, 0, 0]} fill={allowedColor} isAnimationActive={false} />
+        <Bar dataKey="blocked" stackId="day" stroke="var(--color-card)" strokeWidth={1} fill={blockedColor} isAnimationActive={false} />
+        <Bar dataKey="allowed" stackId="day" stroke="var(--color-card)" strokeWidth={1} radius={[markRadius, markRadius, 0, 0]} fill={allowedColor} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
+    </>
   )
 }

@@ -59,14 +59,15 @@
 .ov-kpi-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-label) }
 
 .ov-ticks { display: flex; gap: 2px; height: 24px }
-.ov-ticks i { flex: 1; border-radius: 1px; background: var(--ov-line2) }
-.ov-ticks i.on.ok { background: color-mix(in srgb, var(--ov-ok) 70%, transparent) }
+.ov-ticks i { flex: 1; border-radius: var(--radius-mark); background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
+.ov-ticks i:is(.on, .run, .stop) { outline: none }
+.ov-ticks i.on.ok { background: var(--ov-ok) }
 .ov-ticks i.on.warn { background: var(--ov-warn) } .ov-ticks i.on.crit { background: var(--ov-crit) }
 .ov-ticks i.on.none { background: var(--ov-muted) }
 /* Services up: running is grey and half height, stopped is full height in the
    state colour, so the problem is the only colour and also the only tall mark. */
 .ov-ticks-good { align-items: flex-end }
-.ov-ticks-good i.run { height: 50%; background: color-mix(in srgb, var(--ov-ink2) 30%, transparent) }
+.ov-ticks-good i.run { height: 50%; background: var(--color-chart-other) }
 .ov-ticks-good i.stop { height: 100%; background: var(--ov-warn) }
 .ov-ticks-good i.stop.crit { background: var(--ov-crit) } .ov-ticks-good i.stop.none { background: var(--ov-muted) }
 
@@ -94,12 +95,12 @@
 .ov-issue:hover .ov-ask, .ov-issue:focus-within .ov-ask { opacity: 1 }
 @media (hover: none) { .ov-ask { opacity: 1 } }
 
-/* status strip: pale when fine, bright when not, outlined when not on record */
+/* Status strip: full marks, a shorter warning, outlined when not on record. */
 .ov-strip { display: flex; gap: 3px; min-width: 150px }
-.ov-day { flex: 1; height: 22px; min-width: 7px; border-radius: 3px; display: block }
-.ov-day.ok { background: color-mix(in srgb, var(--ov-ok) 35%, transparent) }
+.ov-day { flex: 1; height: 22px; min-width: 7px; border-radius: var(--radius-mark); display: block }
+.ov-day.ok { background: var(--ov-ok) }
 .ov-day.warn { background: linear-gradient(var(--ov-warn) 0 0) bottom / 100% 60% no-repeat } .ov-day.crit { background: var(--ov-crit) }
-.ov-day.none { background: transparent; box-shadow: inset 0 0 0 1px var(--ov-line2) }
+.ov-day.none { background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
 
 .ov-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ov-muted) }
 .ov-dot.warn { background: var(--ov-warn) } .ov-dot.crit { background: var(--ov-crit) }

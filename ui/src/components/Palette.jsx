@@ -99,14 +99,14 @@ export default function Palette({ tabs, jobs = [], onPick }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center pt-[18vh]"
+      className="fixed inset-0 z-50 bg-[var(--color-scrim)] flex items-start justify-center pt-[18vh]"
       onClick={() => setOpen(false)}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-[420px] max-w-full rounded-surface border border-border bg-card shadow-2xl overflow-hidden"
+        className="w-[420px] max-w-full rounded-surface border border-border bg-card shadow-[var(--shadow-overlay)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <input {...MACHINE_TEXT}
