@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -548,6 +549,29 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 				failed++
 				continue
 			}
+			body, st, readErr := cli.Rest.GetEx(p, nil)
+			if st == 404 {
+				o.State, o.Error = runs.Gone, ""
+				continue
+			}
+			before, _ := body.(map[string]any)
+			if v, ok := before["result"].(map[string]any); ok {
+				before = v
+			}
+			if readErr != nil || st != 200 || before == nil {
+				o.State, o.Error, o.Outcome = runs.Error, "The object could not be read to save a copy. Nothing was deleted.", outcomeNotSent
+				if earlier == outcomeUnknown {
+					o.Error, o.Outcome = rest.OutcomeUnknown, outcomeUnknown
+				}
+				failed++
+				continue
+			}
+			o.Before, _ = json.Marshal(before)
+			if err := l.Change(id, func(x *runs.Run) error { x.Objects = objs; return nil }); err != nil {
+				o.State, o.Error, o.Outcome = runs.Error, "The saved copy could not be recorded. Nothing was deleted.", outcomeNotSent
+				failed++
+				continue
+			}
 			res, status := cli.Delete(p)
 			switch {
 			case resultOK(res) && res["already_gone"] == true:
@@ -575,6 +599,17 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 		} else {
 			x.Status = runs.Removed
 			x.Error = ""
+			// A completed Remove is the delete record; retain its job and IDs.
+			// Partial removals keep their source so remaining items stay findable.
+			allRemoved := true
+			for _, o := range objs {
+				if o.State != runs.Deleted && o.State != runs.Gone {
+					allRemoved = false
+				}
+			}
+			if allRemoved && run.Job != "demo" {
+				x.Source = "delete"
+			}
 		}
 		run = *x
 		return nil

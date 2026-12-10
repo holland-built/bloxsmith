@@ -72,7 +72,7 @@ var routeGroups = map[group][]string{
 		"/api/provision/site/stream", "/api/teardown/site/stream",
 		"/api/lists/inforank", "/api/lists/busiest", "/api/lists/never-add", "/api/lists/targets", "/api/lists/items",
 		"/api/lists/apply", "/api/lists/watches", "/api/lists/watch", "/api/lists/proposals", "/api/lists/proposal/apply",
-		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete",
+		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete", "/api/made/restore",
 	},
 	grpHealth: {
 		"/api/best-practices", "/api/drift/check", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",

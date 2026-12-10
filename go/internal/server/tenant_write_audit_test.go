@@ -96,6 +96,7 @@ var tenantWriteAuditEvents = map[string][]string{
 	"POST /api/lists/apply":          {"site-list-apply"},
 	"POST /api/lists/proposal/apply": {"site-list-sync"},
 	"POST /api/made/delete":          {"made-delete"},
+	"POST /api/made/restore":         {"made-restore"},
 	"POST /api/demo-data":            {"demo-data-setup"},
 	"POST /api/lab/build":            {"lab-build", "lab-build-error"},
 	"POST /api/lab/resume":           {"lab-resume", "lab-resume-error"},

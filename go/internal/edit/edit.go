@@ -491,6 +491,12 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 	}
 
 	recordBody := M{"name_in_zone": nameInZone, "zone": zoneID, "type": rtype, "rdata": rdata}
+	if tags, ok := body["tags"]; ok {
+		recordBody["tags"] = tags
+	}
+	if disabled, ok := body["disabled"].(bool); ok {
+		recordBody["disabled"] = disabled
+	}
 	if has(body, "ttl") {
 		ttl, ok := intCoerce(body["ttl"])
 		if !ok {

@@ -61,6 +61,10 @@ type Object struct {
 	// lookOf). A delete compares it with the object now, so something someone
 	// else has since changed is not called safe. Empty on older records.
 	Look string `json:"look,omitempty"`
+	// Before is the full API body saved before a real delete, never a preview.
+	Before json.RawMessage `json:"before,omitempty"`
+	// NewID names the replacement after a restore; the original ID stays above.
+	NewID string `json:"new_id,omitempty"`
 }
 
 // Run is one Build from the desk.
