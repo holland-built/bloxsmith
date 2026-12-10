@@ -47,7 +47,7 @@ function stream(url, onFrame) {
 
 function Mark({ state }) {
   const map = { ok: ['Done', COLORS.ok], fail: ['Failed', COLORS.crit], start: ['Running', COLORS.link] }
-  const [txt, col] = map[state] || ['Waiting', 'var(--color-muted, gray)']
+  const [txt, col] = map[state] || ['Waiting', 'var(--color-muted)']
   return <span className="text-note font-medium" style={{ color: col }}>{txt}</span>
 }
 
@@ -174,7 +174,7 @@ export default function DemoServer() {
                 {Object.entries(code[codeTab] || {}).map(([name, src]) => (
                   <div key={name}>
                     <div className="text-note text-muted mb-1">{name}</div>
-                    <pre className="font-mono text-note overflow-x-auto p-3 rounded-control" style={{ background: 'var(--color-surface-2, rgba(127,127,127,.08))' }}>{src}</pre>
+                    <pre className="font-mono text-note overflow-x-auto p-3 rounded-surface" style={{ background: 'var(--color-field)' }}>{src}</pre>
                   </div>
                 ))}
               </div>
@@ -199,7 +199,7 @@ export default function DemoServer() {
                   </thead>
                   <tbody>
                     {runs.map((r) => (
-                      <tr key={r.change} className="align-top border-t" style={{ borderColor: 'var(--color-border, rgba(127,127,127,.2))' }}>
+                      <tr key={r.change} className="align-top border-t" style={{ borderColor: 'var(--color-border)' }}>
                         <td className="py-2 pr-3 font-mono text-note">{r.change}</td>
                         <td className="py-2 pr-3">{r.status}{r.error && <div className="text-note" style={{ color: COLORS.crit }}>{r.error}</div>}
                           {r.proof?.length > 0 && <div className="text-note text-muted">{r.proof.join(' · ')}</div>}</td>
