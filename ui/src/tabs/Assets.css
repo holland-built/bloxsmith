@@ -4,8 +4,8 @@
    chosen row. Both themes follow the shared app tokens. The meaning
    colour (warn) is the app's own. */
 .as-look {
-  --as-soft: var(--color-accent-muted); --as-ink: var(--color-txt); --as-ink2: var(--color-muted); --as-muted: var(--color-muted);
-  --as-line: var(--color-border); --as-accent: var(--color-accent); --as-warn: var(--color-warn);
+  --as-ink: var(--color-txt); --as-ink2: var(--color-muted); --as-muted: var(--color-muted);
+  --as-accent: var(--color-accent); --as-warn: var(--color-warn);
   font-variant-numeric: tabular-nums;
 }
 
@@ -15,18 +15,18 @@
 .as-rank-head { display: flex; justify-content: space-between; font-size: var(--text-hint); color: var(--as-muted); padding: 0 66px 4px 10px }
 .as-rank { list-style: none; margin: 0; padding: 0 }
 .as-row { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
-  min-height: 40px; padding: 6px 10px 10px; border-radius: 10px; cursor: pointer; color: var(--as-ink2); font-size: var(--text-label) }
-.as-row:hover { background: color-mix(in srgb, var(--as-soft) 70%, transparent) }
+  min-height: 40px; padding: 6px 10px 10px; border-radius: var(--radius-control); cursor: pointer; color: var(--as-ink2); font-size: var(--text-label) }
+.as-row:hover { background: var(--color-pick-bg) }
 .as-row:focus-visible { outline: 2px solid var(--as-accent); outline-offset: -2px }
 .as-row[aria-pressed="true"] { background: var(--color-accent-muted); color: var(--as-ink) }
 .as-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .as-count { color: var(--as-ink); font-weight: 500 }
 .as-share { width: 46px; text-align: right; color: var(--as-muted); font-size: var(--text-hint) }
-.as-bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--as-line) }
+.as-bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: var(--radius-mark); background: var(--color-card) }
 /* A share is an amount, not something to click, so its bar is grey, not the
    button blue (fix 6, 2026-11-24). That also leaves the amber gap bar below
    as the only coloured one. */
-.as-bar i { display: block; height: 100%; border-radius: 2px; background: var(--color-chart-other) }
+.as-bar i { display: block; height: 100%; border-radius: var(--radius-mark); background: var(--color-chart-other) }
 .as-row:hover .as-bar i { background: var(--color-chart-other) }
 
 /* The gap the page is about: assets discovery could not name. Its bar is

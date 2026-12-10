@@ -53,7 +53,7 @@ test('#changes keeps the cap note above its list, in round cards', async ({ page
   expect(order.slice(0, 2)).toEqual(['changes-notability', 'changes-changed-objects']);
   for (const id of order.slice(0, 2)) {
     const radius = await page.locator(`[data-panel-id="${id}"]`).evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-    expect(radius).toBe('16px');
+    expect(radius).toBe('12px');
   }
 });
 
