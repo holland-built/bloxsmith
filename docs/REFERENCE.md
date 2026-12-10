@@ -73,6 +73,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 |---|---|---|---|---|
 | Overview | DNS Query Rate — 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | Overview | License Inventory | the licence list | No | it is a list, not a chart |
+| Overview | Licence use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 | Daily report | Open Issues | the subnet, host and zone lists | No | the issues are worked out in the app |
 | Daily report | Security Today | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
 | Daily report | Top Capacity Risks | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |

@@ -1,23 +1,35 @@
 # IP history and licence use
 
-Work only on `feat/ip-licence` in this copy; commit locally, without pushing,
-starting a dev server, or rebuilding `go/web`. UI components are out of scope.
+Build the screens on `feat/ip-licence` in this copy. Commit locally without
+pushing, starting a dev server, touching 8090/9090, or rebuilding `go/web`.
 
-1. Add and prove the IP history reader: CQID/IP filtering, IPv6, error versus
-   empty, newest first, at most 200 rows, and no claim of complete history.
-2. Add and prove independent V1 licence pool reads with bounded dates, latest
-   groups, one-hour caching, honest failures, and no purchased amount or percent.
-3. Register GET-only routes and groups; keep panel metadata and docs in step.
-4. Add pure JS models and prove history wording and tokens-only licence output.
-5. Run changed Go packages and JS tests, record all 12 named checks, and commit.
+1. Follow `change-reference/mockups/ip-licence.html`, picks A1/B1: Licence use
+   beside License inventory; numbers and labels, never bars or percentages.
+2. Past addresses inside Asset Detail and Who has had this address above the
+   result list: newest first, device links, dates/durations, honest history footer.
+3. Loading, empty, failed/retry and partial states; keep healthy licence pools
+   visible, Management breakdown, supplied freshness, 15-minute polling.
+4. Existing app tokens/parts, 14px minimum, keyboard access, 390px without
+   horizontal scrolling. Keep the five draft metadata/doc files.
+5. Pass panel-help and pure tests; mocked remote Playwright state tests;
+   screenshots at 1440/390 in both themes; local commit and exact handoff.
 
-The brief supplies the approach and acceptance checks. Tests use fake upstreams;
-live tenant queries and rendered components are not part of this job.
+Use existing backend routes and pure models unchanged. Servers contains the
+three separately named server readings, without inventing a combined entitlement.
+Numeric last_updated has an unverified unit: show it honestly without guessing.
 
-## Handoff
+## Checks
 
-Backend, routes and pure JS implemented. All 12 numbered checks pass in the
-working copy; full changed Go packages and 36 JS tests pass. The requested panel
-registration conflicts with the existing UI/help coverage test while its UI is
-deferred. Keep those five metadata/doc files as an uncommitted integration draft;
-do not weaken that test. Details and exact results: `IPLICENCE-REPORT.md`.
+Before UI changes, panelHelp: 12 tests, 11 passed, 1 failed; missing licence-use.
+
+Completed 2026-12-10: panel help 12/12; full UI unit suite 1341/1341;
+focused final checks 34/34; remote Playwright 20/20 (22.7s); Go panel-source
+checks passed. UI build, focused lint and diff whitespace checks passed.
+Screenshots for all three panels at 1440/390, light/dark, are in `mockups/`;
+`mockups/ip-licence-compare.html` shows the mockup beside the built panels.
+Independent review found no blocker; numeric-string freshness was covered.
+
+Not checked: live Infoblox data, the full Go suite, or the full browser suite.
+The brief prohibits publishing and rebuilding `go/web`; those are left alone.
+`DESIGN.md` is absent here, so its existing main-repository copy was read only.
+The already-tracked `IPLICENCE-REPORT.md` was not changed or staged.

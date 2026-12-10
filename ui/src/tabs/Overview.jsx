@@ -10,6 +10,7 @@ import { statusBucket } from '../lib/statusBucket.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import Briefing from './overview/Briefing.jsx'
+import LicenceUse from './overview/LicenceUse.jsx'
 import { dnsTrend, openProblems, vsWords } from './overview/model.js'
 import './Overview.css'
 import { formatDay, formatTime } from '../lib/dates.js'
@@ -108,6 +109,7 @@ export default function Overview() {
       <CardGrid layoutKey="overview">
         <DnsHero panelId="dns-hero" dns={dns} health={health} />
         <LicenseInventory panelId="license-inventory" licenses={licenses} />
+        <LicenceUse panelId="licence-use" />
         {savedCharts}
       </CardGrid>
     </div>
@@ -644,12 +646,8 @@ function LicenseInventory({ licenses, panelId }) {
   return (
     <Card
       panelId={panelId}
-      // span 6, not 4: this panel now carries six columns (name, sku, state,
-      // expiry, time left, quantity). At span 4 the added column pushed the
-      // total past the card width, so the auto-sizer shrank headers until
-      // "QUANTITY" clipped to "QUAN…" — while two grid columns sat empty to the
-      // right. Full width removes both the clip and the dead space.
-      span={6}
+      span={4}
+      fit={false}
       title="License inventory"
       right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses{licenses.error ? ' · last check failed, showing the list from before' : ''}</span>}
     >

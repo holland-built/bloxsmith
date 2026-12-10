@@ -1,0 +1,250 @@
+import { test, expect } from './fixtures';
+import type { Page, Route } from '@playwright/test';
+import { FIXED_NOW, IP_HISTORY, LICENCE_USE, installFixtures } from './page-fixtures';
+import fs from 'node:fs';
+
+const licence = (page: Page) => page.locator('[data-panel-id="licence-use"]');
+const who = (page: Page) => page.getByRole('region', { name: 'Who has had 10.1.2.3', exact: true });
+const past = (page: Page) => page.getByRole('region', { name: 'Past addresses', exact: true });
+const search = (page: Page) => page.getByRole('textbox', { name: 'Search assets by name, IP address or hardware (MAC) address' });
+
+async function setup(page: Page, tab: 'overview' | 'assets') {
+  await page.clock.setFixedTime(FIXED_NOW);
+  const fx = await installFixtures(page, tab);
+  await page.route('**/api/views**', r => r.fulfill({ json: { views: [] } }));
+  await page.route('**/api/csp/asset-detail?*', r => r.fulfill({ json: {
+    availability: 'ok', detail: { os: 'Linux', ip_addresses: '10.1.2.3', model: 'Test printer', location: 'Test office' },
+  } }));
+  return fx;
+}
+
+async function openHistory(page: Page, kind: 'past' | 'who') {
+  await page.goto('/#assets');
+  if (kind === 'past') await page.locator('[data-panel-id="assets-list"]').getByRole('button', { name: /baseline-asset-a/ }).press('Enter');
+  else await search(page).fill('10.1.2.3');
+  return kind === 'past' ? past(page) : who(page);
+}
+
+for (const kind of ['past', 'who'] as const) {
+  test(`${kind}: loading, newest-first records and plain status labels`, async ({ page }) => {
+    await setup(page, 'assets');
+    let answer!: () => void;
+    const wait = new Promise<void>(resolve => { answer = resolve; });
+    await page.route('**/api/csp/ip-history?*', async r => { await wait; await r.fulfill({ json: { ...IP_HISTORY, rows: [...IP_HISTORY.rows].reverse() } }); });
+    const panel = await openHistory(page, kind);
+    await expect(panel).toContainText('Loading');
+    answer();
+    await expect(panel).toContainText('still seen');
+    await expect(panel).toContainText('seen once');
+    await expect(panel.locator('tbody tr').first()).toContainText(kind === 'past' ? '10.1.2.3' : 'print-srv-02');
+    await expect(panel).toContainText('31 days');
+    await expect(panel).toContainText('an old holder may be missing');
+  });
+
+  test(`${kind}: empty history differs from failure`, async ({ page }) => {
+    await setup(page, 'assets');
+    await page.route('**/api/csp/ip-history?*', r => r.fulfill({ json: { availability: 'empty', rows: [] } }));
+    const panel = await openHistory(page, kind);
+    await expect(panel).toContainText(kind === 'past' ? 'No addresses on record' : 'No device on record');
+    await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(panel).not.toContainText("Couldn't");
+  });
+
+  test(`${kind}: failed read retries and keeps the surrounding device data`, async ({ page }) => {
+    await setup(page, 'assets');
+    let calls = 0;
+    await page.route('**/api/csp/ip-history?*', r => r.fulfill({ json: ++calls === 1 ? { availability: 'error', reason: 'Test history read failed', rows: [] } : IP_HISTORY }));
+    const panel = await openHistory(page, kind);
+    await expect(panel).toContainText('Test history read failed');
+    if (kind === 'past') await expect(page.locator('[data-panel-id="assets-detail"]')).toContainText('Test printer');
+    await panel.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(panel).toContainText('still seen');
+    expect(calls).toBe(2);
+  });
+
+  test(`${kind}: partial history keeps records with the cutoff warning`, async ({ page }) => {
+    await setup(page, 'assets');
+    await page.route('**/api/csp/ip-history?*', r => r.fulfill({ json: { ...IP_HISTORY, truncated: true } }));
+    const panel = await openHistory(page, kind);
+    await expect(panel).toContainText('Some history may be missing. Showing the newest 200 records.');
+    await expect(panel.locator('tbody tr')).toHaveCount(2);
+  });
+}
+
+test('only complete IPs show history; changing or clearing a query discards stale replies', async ({ page }) => {
+  const fx = await setup(page, 'assets');
+  let pending: Route | undefined;
+  await page.route('**/api/csp/ip-history?*', r => {
+    if (new URL(r.request().url()).searchParams.get('ip') === '10.1.2.3') { pending = r; return; }
+    return r.fulfill({ json: IP_HISTORY });
+  });
+  await page.goto('/#assets');
+  for (const value of ['printer', 'aa:bb:cc:dd:ee:ff', '999.1.2.3', '10.1.2.3/24', '10.1.2']) {
+    await search(page).fill(value);
+    await expect(page.locator('.ip-history')).toHaveCount(0);
+  }
+  await search(page).fill('10.1.2.3');
+  await expect(who(page)).toContainText('Loading');
+  await expect.poll(() => !!pending).toBe(true);
+  await search(page).fill('2001:db8::1');
+  await expect(page.getByRole('region', { name: 'Who has had 2001:db8::1', exact: true })).toContainText('print-srv-02');
+  await pending!.fulfill({ json: IP_HISTORY });
+  await expect(who(page)).toHaveCount(0);
+  await search(page).fill('');
+  await expect(page.locator('.ip-history')).toHaveCount(0);
+  expect(fx.unmatched()).toEqual([]);
+});
+
+test('a history device opens the correct detail by keyboard and returns focus on Close', async ({ page }) => {
+  await setup(page, 'assets');
+  let selected = '';
+  await page.route('**/api/csp/asset-detail?*', r => { selected = new URL(r.request().url()).searchParams.get('cqid')!; return r.fulfill({ json: { availability: 'ok', detail: { os: 'Linux' } } }); });
+  await openHistory(page, 'who');
+  const device = who(page).getByRole('button', { name: 'print-srv-02', exact: true });
+  await device.focus();
+  await page.keyboard.press('Enter');
+  const detail = page.locator('[data-panel-id="assets-detail"]');
+  await expect(detail).toContainText('Past addresses');
+  expect(selected).toBe('cq/printer');
+  await expect(detail.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(device).toBeFocused();
+});
+
+test('a record without a device identifier has no dead link', async ({ page }) => {
+  await setup(page, 'assets');
+  await page.route('**/api/csp/ip-history?*', r => r.fulfill({ json: { ...IP_HISTORY, rows: [{ ...IP_HISTORY.rows[0], cqid: null }] } }));
+  const panel = await openHistory(page, 'who');
+  await expect(panel).toContainText('print-srv-02');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+});
+
+test('licence loading becomes four groups with numbers, no percentages or bars, and a Management breakdown', async ({ page }) => {
+  await setup(page, 'overview');
+  let answer!: () => void;
+  const wait = new Promise<void>(resolve => { answer = resolve; });
+  await page.route('**/api/csp/licence-use', async r => { await wait; await r.fulfill({ json: LICENCE_USE }); });
+  await page.goto('/#overview');
+  await expect(licence(page)).toContainText('Loading');
+  answer();
+  await expect(licence(page)).toContainText('12,480 tokens used');
+  await expect(licence(page).locator('.licence-pool')).toHaveCount(4);
+  await expect(licence(page)).toContainText('0 tokens used');
+  await expect(licence(page).locator('time')).toHaveAttribute('datetime', '2026-01-01T11:00:00Z');
+  await expect(licence(page).locator('time')).toContainText('2026');
+  await expect(licence(page).getByText('purchased amount not available', { exact: true })).toHaveCount(4);
+  const disclosure = licence(page).locator('summary');
+  await disclosure.focus();
+  await page.keyboard.press('Enter');
+  await expect(licence(page).getByText('Protected DDI objects')).toBeVisible();
+  await expect(licence(page)).toContainText('7,900 tokens');
+  await expect(licence(page)).not.toContainText('%');
+  await expect(licence(page).locator('[role="progressbar"], progress, meter, svg, canvas, .bar')).toHaveCount(0);
+});
+
+test('licence empty reading is distinct from an error', async ({ page }) => {
+  await setup(page, 'overview');
+  await page.route('**/api/csp/licence-use', r => r.fulfill({ json: { ...LICENCE_USE, pools: LICENCE_USE.pools.map(p => ({ ...p, availability: 'empty', tokens: null, rows: [] })) } }));
+  await page.goto('/#overview');
+  await expect(licence(page)).toContainText('Nothing on record yet');
+  await expect(licence(page)).not.toContainText("Couldn't");
+  await expect(licence(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
+
+test('licence full failure has a working Try again', async ({ page }) => {
+  await setup(page, 'overview');
+  let calls = 0;
+  await page.route('**/api/csp/licence-use', r => r.fulfill({ json: ++calls === 1 ? { availability: 'error', reason: 'Test connection failed', pools: [] } : LICENCE_USE }));
+  await page.goto('/#overview');
+  await expect(licence(page)).toContainText("Couldn't read licence use");
+  await licence(page).getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(licence(page)).toContainText('12,480 tokens used');
+  expect(calls).toBe(2);
+});
+
+test('partial licence failure and retry preserve healthy pools and server readings', async ({ page }) => {
+  await setup(page, 'overview');
+  let calls = 0;
+  await page.route('**/api/csp/licence-use', r => r.fulfill({ json: ++calls === 1 ? { ...LICENCE_USE, availability: 'error', pools: LICENCE_USE.pools.map(p => p.id === 'security' || p.id === 'nios' ? { ...p, availability: 'error', reason: 'Test pool failed', tokens: null } : p) } : LICENCE_USE }));
+  await page.goto('/#overview');
+  await expect(licence(page)).toContainText('12,480 tokens used');
+  await expect(licence(page)).toContainText('2,000 tokens used');
+  await expect(licence(page).getByRole('button', { name: 'Try again', exact: true })).toHaveCount(2);
+  const security = licence(page).getByRole('region', { name: 'Security', exact: true });
+  await expect(security).toContainText("couldn't read");
+  await security.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(security).toContainText('0 tokens used');
+  await expect(licence(page)).toContainText('215 tokens used');
+  await expect(licence(page)).not.toContainText('%');
+});
+
+test('numeric freshness is not guessed; polling waits 15 minutes and stops after leaving', async ({ page }) => {
+  await setup(page, 'overview');
+  await page.clock.install({ time: FIXED_NOW });
+  let calls = 0;
+  await page.route('**/api/csp/licence-use', r => { calls++; return r.fulfill({ json: { ...LICENCE_USE, as_of: calls === 1 ? 1796892900 : '1796892900' } }); });
+  await page.goto('/#overview');
+  await expect(licence(page)).toContainText('timestamp format not supplied');
+  await expect(licence(page)).toContainText('1796892900');
+  const first = calls;
+  await page.clock.fastForward(14 * 60 * 1000);
+  expect(calls).toBe(first);
+  await page.clock.fastForward(60 * 1000);
+  await expect.poll(() => calls).toBe(first + 1);
+  await expect(licence(page)).toContainText('1796892900 (Management) · timestamp format not supplied');
+  await expect(licence(page).locator('time')).toHaveCount(0);
+  await page.goto('/#assets');
+  await expect(licence(page)).toHaveCount(0);
+  await page.clock.fastForward(15 * 60 * 1000);
+  expect(calls).toBe(first + 1);
+});
+
+for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+  test(`${width}px ${theme}: screenshots, readable text and no sideways scroll`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.addInitScript(theme => localStorage.setItem('theme', theme), theme);
+    await setup(page, 'overview');
+    await page.goto('/#overview');
+    await expect(licence(page)).toContainText('12,480 tokens used');
+    await licence(page).scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    fs.mkdirSync('mockups', { recursive: true });
+    await licence(page).screenshot({ path: `mockups/ip-licence-use-${width}-${theme}.png` });
+    expect(await licence(page).locator('.licence-number').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBe(20);
+    if (width === 1440) {
+      const inventory = await page.locator('[data-panel-id="license-inventory"]').boundingBox();
+      const use = await licence(page).boundingBox();
+      expect(Math.abs(inventory!.y - use!.y)).toBeLessThan(2);
+      expect(use!.x).toBeGreaterThan(inventory!.x);
+    }
+    await expect(licence(page)).not.toContainText('%');
+    await expect(licence(page).locator('[role="progressbar"], progress, meter, svg, canvas, .bar')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await setup(page, 'assets');
+    await openHistory(page, 'who');
+    await expect(who(page)).toContainText('print-srv-02');
+    await who(page).screenshot({ path: `mockups/ip-history-search-${width}-${theme}.png` });
+    await who(page).getByRole('button', { name: 'print-srv-02', exact: true }).click();
+    await expect(past(page)).toContainText('still seen');
+    await page.locator('[data-panel-id="assets-detail"]').screenshot({ path: `mockups/ip-history-detail-${width}-${theme}.png` });
+    for (const panel of [who(page), past(page)]) {
+      expect(await panel.evaluate(el => [...el.querySelectorAll('*')].filter(n => n.textContent?.trim() && n.children.length === 0).every(n => parseFloat(getComputedStyle(n).fontSize) >= 14))).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (fs.existsSync('mockups/ip-licence-reference.html')) {
+      await page.setContent(fs.readFileSync('mockups/ip-licence-reference.html', 'utf8'));
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+      await page.locator('#ldesk .card').last().screenshot({ path: `mockups/ip-licence-reference-${width}-${theme}.png` });
+      await page.locator('#adesk .card').first().screenshot({ path: `mockups/ip-history-search-reference-${width}-${theme}.png` });
+      await page.locator('#adesk .card').last().screenshot({ path: `mockups/ip-history-detail-reference-${width}-${theme}.png` });
+    }
+    if (fs.existsSync('mockups/ip-licence-compare.html')) {
+      await page.route('**/ip-*.png', r => r.fulfill({ contentType: 'image/png', body: fs.readFileSync(`mockups/${new URL(r.request().url()).pathname.split('/').pop()}`) }));
+      await page.setContent(fs.readFileSync('mockups/ip-licence-compare.html', 'utf8'));
+      await page.locator('#width').selectOption(String(width));
+      await page.locator('#theme').selectOption(theme);
+      await expect.poll(() => page.locator('img').evaluateAll(images => images.length === 6 && images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  });
+}

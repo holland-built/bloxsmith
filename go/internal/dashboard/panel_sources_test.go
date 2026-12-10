@@ -68,8 +68,8 @@ func TestPanelSources_FactsHoldTogether(t *testing.T) {
 			t.Errorf("%s: a | would break the docs table", p.ID)
 		}
 	}
-	if len(seen) != 93 {
-		t.Errorf("%d panels, want 93: the 85 in panel-inventory.md (Overview dropped 5 on 2026-11-09, Infra merged 2 away on 2026-11-10, and Get an address, Editor, Drift and Build a chart dropped their 11 on 2026-11-11 for plain two-column forms), the 4 on Demo server, the 2 on Automate, the 1 on Best practices, the 2 on Made with Bloxsmith (2026-11-13), and Network's Overlapping ranges (2026-11-16), and Assets' Coverage gaps and Discovery connections (2026-11-17), and DNS Answers on DNS (2026-11-20), and the 3 on Value (2026-11-20), and Failed Lookups on DNS and DHCP Requests on Network (2026-11-20), less AI's Threat lookup and Automate's job panel, which became a plain form (2026-12-01), and the 6 finding groups on Visibility (2026-12-02), and Cloud: planned vs built on Network (2026-12-07), and the Demo server's Settings and Build, which became one wizard (2026-12-10)", len(seen))
+	if len(seen) != 94 {
+		t.Errorf("%d panels, want 94: the 85 in panel-inventory.md (Overview dropped 5 on 2026-11-09, Infra merged 2 away on 2026-11-10, and Get an address, Editor, Drift and Build a chart dropped their 11 on 2026-11-11 for plain two-column forms), the 4 on Demo server, the 2 on Automate, the 1 on Best practices, the 2 on Made with Bloxsmith (2026-11-13), and Network's Overlapping ranges (2026-11-16), and Assets' Coverage gaps and Discovery connections (2026-11-17), and DNS Answers on DNS (2026-11-20), and the 3 on Value (2026-11-20), and Failed Lookups on DNS and DHCP Requests on Network (2026-11-20), less AI's Threat lookup and Automate's job panel, which became a plain form (2026-12-01), and the 6 finding groups on Visibility (2026-12-02), and Cloud: planned vs built on Network (2026-12-07), and the Demo server's Settings and Build, which became one wizard (2026-12-10), plus Licence use (2026-12-10)", len(seen))
 	}
 }
 
@@ -160,4 +160,33 @@ func TestAuditANoteLicenseSource(t *testing.T) {
 		}
 	}
 	t.Fatal("license-inventory missing")
+}
+
+func TestPanelSourcesLicenceUse(t *testing.T) {
+	var found bool
+	for _, p := range PanelSources() {
+		if p.ID == "licence-use" {
+			found = true
+			if p.Page != "Overview" || p.Name != "Licence use" || p.Kind != "cube" || p.Builder != "no" {
+				t.Fatalf("licence panel: %+v", p)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("licence-use missing")
+	}
+	doc, err := os.ReadFile("../../../docs/TABS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const start, end = "<!-- panel-sources:start -->", "<!-- panel-sources:end -->"
+	i, j := strings.Index(string(doc), start), strings.Index(string(doc), end)
+	if i < 0 || j < i {
+		t.Fatal("TABS.md has no panel-sources markers")
+	}
+	for _, line := range strings.Split(PanelSourcesTable(), "\n") {
+		if strings.Contains(line, "| Licence use |") && !strings.Contains(string(doc)[i:j], line) {
+			t.Fatal("Licence use row missing or different in TABS.md")
+		}
+	}
 }

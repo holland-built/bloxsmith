@@ -9,6 +9,8 @@ import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTh
 import { DataTable } from '../components/DataTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
+import IPHistory from '../components/IPHistory.jsx'
+import { historyAddress } from '../lib/historyAddress.js'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -77,6 +79,7 @@ export default function Assets() {
   // matched nothing", which are different things to put on screen.
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
+  const historyIP = historyAddress(input)
   // The type filter lives in the address (#assets?type=Unclassified), so the
   // Unclassified tile at the top is a plain link to "show them", and a
   // filtered view can be shared or bookmarked.
@@ -157,6 +160,7 @@ export default function Assets() {
         />
         <AssetList
           panelId="assets-list"
+          history={historyIP ? <IPHistory key={historyIP} ip={historyIP} onSelect={setSelected} /> : null}
           search={(
             <SearchRow
               input={input}
@@ -373,7 +377,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 
 // ---------- the list ----------
 
-function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search }) {
+function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, history }) {
   // A new sort order keeps the current rows up until it lands. Swapping the
   // table for a skeleton would destroy the heading that holds keyboard focus.
   // Only for a sort: rows from another search must never show under this one.
@@ -472,6 +476,7 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
       title="Asset list"
       right={search}
     >
+      {history}
       {list.loading && !d ? (
         <Skeleton h={320} />
       ) : unavailable ? (
@@ -650,6 +655,7 @@ function AssetDetail({ cqid, row, onClose, panelId }) {
           ))}
         </dl>
       )}
+      <IPHistory key={cqid} cqid={cqid} />
     </Card>
   )
 }

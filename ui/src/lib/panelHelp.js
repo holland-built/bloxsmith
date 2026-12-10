@@ -55,6 +55,10 @@ export const PANEL_HELP = {
     what: 'Every Infoblox licence on this account, what it covers, when it runs out, and how many you hold.',
     look: 'Time Left turns amber under 90 days and red under 30. Sort by that column to see what expires soonest.',
   },
+  'licence-use': {
+    what: 'Tokens used in each pool, from the latest readings in the last 7 days. Purchased amounts are not supplied.',
+    look: 'Expand Management to see what uses its tokens. A failed reading has its own Try again; other readings stay visible. The supplied date belongs to Management only.',
+  },
 
   // ---- Daily ----
   'daily-open-issues': {
