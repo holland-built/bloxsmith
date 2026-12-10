@@ -317,14 +317,13 @@ What it can change: Changes your Infoblox. Preview shows the plan before you run
 
 ### Ask for a change reference
 
-Some teams need a ticket number on every change. In **Settings**, under **Write access**, switch on **Ask for a change reference**. The switch shows once the tenant allows changes, it is off until you turn it on, and it belongs to that one tenant. Only an admin can use it.
+Some teams need a ticket number on every change. In **Settings**, under **Write access**, switch on **Ask for a change reference**. The switch shows once the account allows changes. It starts off, and it belongs to that one account. Only an admin can use it.
 
-With it on, a **Change reference** box appears next to every **Apply** button, and **Apply** stays off until the box holds a ticket number such as CHG0012345: letters, numbers, dashes and underscores, up to 64 characters, no spaces. The last number you typed is kept until you close the browser tab, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
+With it on, a **Change reference** box appears next to every **Apply** button. **Apply** stays off until the box holds a ticket number such as CHG0012345. Use letters, numbers, dashes and underscores, up to 64 characters, with no spaces. Bloxsmith keeps the last number you typed until you close the browser window, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
 
-The number is saved on what Bloxsmith makes: as a tag called `change_ref`, and at the start of the comment in square brackets. An edit adds it to the tags and comment already there and keeps everything else; if Bloxsmith cannot read the item first, the edit is not made. Deleting and tearing down need a number too, but there is nothing left to tag, so those are recorded only in the **Audit** history, with the number. The number is tagged on what these make: the Automate jobs, Get an address, Provision (sites, blocks and single networks), the demo seeding and the Editor. It is only in the Audit history, not on the item, for lab builds, your demo data, site lists, protected names, block and unblock domain, and the Edit-anything-else retag. Those changes still need the number.
+Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into the **Activity log**. These jobs tag the number on what they make: the Quick jobs, Get an address, Build a network or site, the demo data and Edit one item. For lab builds, your demo data, site lists, protected names, block and unblock domain, and the retag in Edit one item, the number goes only into the **Activity log**. Those changes still need a number.
 
-If a change reaches the server without a valid number, the server refuses it with "needs a change reference. Nothing was changed." and the page shows that sentence. With the switch off, nothing changes anywhere.
-
+If a change reaches the server without a valid number, the server refuses it and the page says "needs a change reference. Nothing was changed." With the switch off, nothing changes anywhere.
 
 ### How do I run a job?
 
