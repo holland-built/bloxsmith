@@ -127,6 +127,7 @@ var panelSources = []PanelSource{
 	// ---- Infra ----
 	restPanel("infra-host-inventory", "Infra", "Host Inventory", srcHosts, whyList),
 	restPanel("infra-host-status", "Infra", "Host Status", srcHosts, "the hosts are counted by status in the app"),
+	restPanel("infra-host-triage", "Infra", "Hosts to look at first", "the host list, service list and host metrics", "fixed rules rank hosts by status, stopped services and CPU or memory thresholds"),
 	restPanel("infra-service-health", "Infra", "Service Health", "the service list", "each group's health is rolled up in the app"),
 	restPanel("infra-onprem-hosts", "Infra", "Host Apps", "the on-prem host list", whyList),
 	restPanel("infra-jobs", "Infra", "Jobs", "the job list", whyList),

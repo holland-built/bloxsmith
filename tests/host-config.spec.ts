@@ -51,7 +51,7 @@ test('a host row opens its settings, DNS then DHCP, with no secret on screen', a
   });
   await openInfra(page);
   // A mouse clicks anywhere on the row.
-  await page.getByRole('row', { name: /nios-x-east/ }).click();
+  await page.locator('[data-panel-id="infra-host-inventory"]').getByRole('row', { name: /nios-x-east/ }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });
   await expect(dialog).toBeVisible();
