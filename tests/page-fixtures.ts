@@ -300,6 +300,26 @@ const HOST_METRICS = {
   ],
 };
 
+// Read-only host triage uses the normalized host inventory fields.
+export const HOST_TRIAGE = {
+  status: 'ok', total: 8, truncated: false, reason: '',
+  thresholds: { cpu: 90, memory: 80 },
+  rows: [
+    ['nios-x-east', 'offline', 'Dallas', '9.6.2'],
+    ['nios-x-dal-2', 'offline', 'Dallas', '9.6.2'],
+    ['nios-x-dal-3', 'offline', 'Dallas', '9.6.0'],
+    ['bloxone-sj-01', 'online', 'San Jose', '3.12.1'],
+    ['bloxone-ny-04', 'online', 'New York', '3.12.1'],
+    ['bloxone-lon-02', 'online', 'London', '3.12.1'],
+    ['bloxone-syd-01', 'unknown', 'Sydney', '3.11.8'],
+    ['nios-x-dal-4', 'online', 'Dallas', '9.6.2'],
+  ].map(([name, status, location, version], i) => ({
+    id: `infra/host/triage-${i}`, name, status, location, version,
+    ip: `10.20.4.${17 + i}`, nat_ip: `203.0.113.${40 + i}`,
+    ophid: String(i + 1).padStart(32, '0'), host_type: '3', reasons: [],
+  })),
+};
+
 const DNS_QPS = {
   status: 'ok',
   count: 3,
@@ -952,6 +972,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/service-inventory', body: SERVICE_INVENTORY, required: true },
   ],
   infra: [
+    { method: 'GET', path: '/api/csp/host-triage', body: { ...HOST_TRIAGE, rows: HOST_TRIAGE.rows.map((h) => ({ ...h, name: `baseline-${h.name}` })) }, required: true },
     { method: 'GET', path: '/api/csp/dfp', body: DFP, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
     // The Discovered assets tile reads the Assets page's own count (GUI audit R3-B3).

@@ -38,6 +38,7 @@ func (d *Deps) registerCSPRoutes(mux router) {
 		})
 	}
 	tile("/api/csp/host-health", (*dashboard.Service).CSPHostHealth)
+	tile("/api/csp/host-triage", (*dashboard.Service).HostTriage)
 	tile("/api/csp/onprem-hosts", (*dashboard.Service).CSPOnpremHosts)
 	tile("/api/csp/jobs", (*dashboard.Service).CSPJobs)
 	tile("/api/csp/dfp", (*dashboard.Service).CSPDFP)
