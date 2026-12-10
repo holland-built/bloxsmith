@@ -42,13 +42,13 @@ async function setUp(page: import('@playwright/test').Page, requireRef: boolean)
 
 test('setting off: no change reference box at Apply', async ({ page }) => {
   const panel = await setUp(page, false);
-  await expect(panel.getByRole('button', { name: 'Allocate' })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Make this change' })).toBeEnabled();
   await expect(panel.getByLabel('Change reference')).toHaveCount(0);
 });
 
 test('setting on: the box shows and Apply waits for a valid number', async ({ page }) => {
   const panel = await setUp(page, true);
-  const apply = panel.getByRole('button', { name: 'Allocate' });
+  const apply = panel.getByRole('button', { name: 'Make this change' });
   await expect(panel.getByLabel('Change reference')).toBeVisible();
   await expect(apply).toBeDisabled();
   await expect(panel.getByText('Add a change reference to apply.')).toBeVisible();
@@ -72,6 +72,18 @@ test('setting on: a refusal from the server is shown as its sentence', async ({ 
     return json(route, { ok: false, error: 'needs a change reference. Nothing was changed.' }, 428);
   });
   await panel.getByLabel('Change reference').fill('CHG0012345');
-  await panel.getByRole('button', { name: 'Allocate' }).click();
+  await panel.getByRole('button', { name: 'Make this change' }).click();
   await expect(panel.getByRole('alert').filter({ hasText: 'needs a change reference. Nothing was changed.' })).toBeVisible();
 });
+
+// Pictures of the built page for the mockup comparison: mockups/ (not committed).
+for (const on of [false, true]) {
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    test(`picture: setting ${on ? 'on' : 'off'} at ${w}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      const panel = await setUp(page, on);
+      await panel.getByRole('button', { name: 'Make this change' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `mockups/change-reference-built-${on ? 'on' : 'off'}-${w}.png` });
+    });
+  }
+}

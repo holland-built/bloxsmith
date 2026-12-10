@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
 import { authFetch, vpost } from '../lib/authFetch.js'
-import { useRefGate } from '../components/ChangeRefField.jsx'
+import { useRefGate } from '../lib/refGate.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 // Build a lab: one customer's network, reservations and DNS names in a NIOS

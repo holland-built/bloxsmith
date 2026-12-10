@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import WritePreview from './WritePreview.jsx'
-import { useRefGate } from './ChangeRefField.jsx'
+import { useRefGate } from '../lib/refGate.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import { failureText } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'

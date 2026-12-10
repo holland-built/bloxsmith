@@ -6,7 +6,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import WritePreview from './WritePreview.jsx'
-import { useRefGate } from './ChangeRefField.jsx'
+import { useRefGate } from '../lib/refGate.js'
 
 // "Your demo data": the one IP space, DNS view, zone and network named after
 // the person (mockup demo.html, C 1). Set up previews first, then makes it, and

@@ -4,7 +4,7 @@ import { PageRail, PageTitle } from '../components/kit.jsx'
 import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError, TabIntro } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
 import { withChangeRef, withToken } from '../lib/authFetch.js'
-import { useRefGate } from '../components/ChangeRefField.jsx'
+import { useRefGate } from '../lib/refGate.js'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 
 // The Demo server page: build a NIOS-X VM on Proxmox with the next free IP,
