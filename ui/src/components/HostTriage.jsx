@@ -1,19 +1,19 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Card, FOCUS_RING, Skeleton } from './ui.jsx'
+import { Card, FeedUnavailable, FOCUS_RING, Skeleton } from './ui.jsx'
 import Tip from './Tip.jsx'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { mergeHostTriage, troubleshootHost } from '../lib/hostTriage.js'
 import { mergeVia } from '../lib/via.js'
-import { formatTime } from '../lib/dates.js'
+import { DataTable } from './DataTable.jsx'
 import './HostTriage.css'
 
 const FILTERS = [
   ['All', () => true],
   ['Not online', (h) => h.reasons.includes('Not online')],
   ['Service not running', (h) => h.reasons.some((r) => r.startsWith('A service on it is not running:'))],
-  ['Degraded', (h) => h.reasons.includes('Degraded')],
+  ['Review', (h) => h.reasons.includes('Degraded')],
   ['Busy', (h) => h.reasons.some((r) => /^(CPU|Memory) /.test(r))],
   ['Not reported', (h) => h.reasons.some((r) => r.includes('not reported'))],
 ]
@@ -35,7 +35,7 @@ function Mark({ kind = 'warn' }) {
 function Reason({ text }) {
   const down = text === 'Not online'
   const kind = down ? 'down' : /^(CPU|Memory) /.test(text) ? 'load' : text.includes('not reported') ? 'unknown' : 'warn'
-  return <span className={`ht-reason ${down ? 'ht-down' : 'ht-warn'}`}><Mark kind={kind} /><span>{text}</span></span>
+  return <span className={`ht-reason ${down ? 'ht-down' : 'ht-warn'}`}><Mark kind={kind} /><span>{text === 'Degraded' ? 'Review' : text}</span></span>
 }
 
 function Troubleshoot({ host, feeds, onClose }) {
@@ -85,7 +85,6 @@ export default function HostTriage({ panelId, triage, services, metrics, dns }) 
   const [selected, setSelected] = useState(null)
   const feeds = { triage, services, metrics, dns }
   const model = mergeHostTriage(feeds)
-  const updated = useMemo(() => triage.data ? formatTime(new Date()) : null, [triage.data])
   const waiting = [triage, services, metrics].some(isLoading)
   const attention = model.rows.filter((h) => h.reasons.length)
   const filters = attention.some((h) => h.reasons.includes('Waiting to be set up'))
@@ -99,19 +98,24 @@ export default function HostTriage({ panelId, triage, services, metrics, dns }) 
   return <Card panelId={panelId} span={4} title="Hosts to look at first" className="host-triage" via={mergeVia([triage.via, services.via, metrics.via])}>
     <div className="ht-body" data-host-triage="">
       {waiting ? <div role="status"><p className="font-semibold">Checking hosts...</p>{[1, 2, 3, 4, 5].map((n) => <div className="ht-skeleton" key={n}><Skeleton h={36} /></div>)}</div>
-        : model.status === 'error' ? <div role="alert" className="ht-error"><span className="ht-down"><Mark kind="down" /></span><div><strong>Hosts feed unavailable</strong><p className="text-muted">{triage.error || model.reason} This is not the same as no problems. Try again in a minute.</p></div></div>
+        : model.status === 'error' ? <div role="alert"><FeedUnavailable label="Couldn't load Hosts to look at first" reason={triage.error || triage.data?.reason || "Couldn't read hosts from Infoblox."} onRetry={triage.refetch} /></div>
           : <>
             <div className="ht-summary"><span className="font-semibold">{number(attention.length)} of {number(partial ? model.rows.length : total)} {partial ? 'checked ' : ''}hosts need a look{' '}
-              <Tip as="button" type="button" aria-label="How hosts are ranked" className={`ht-tip-button ${FOCUS_RING}`} tip={<><b>How the list is ordered</b><br />Not online or waiting to be set up first, then a service not running, then degraded, then busy, then not reported. Ties go by host name.<br /><br /><b>Busy</b> means CPU at or above {model.thresholds.cpu}% or memory at or above {model.thresholds.memory}%.</>}>i</Tip>
-            </span><span className="text-muted">Updated {updated}</span></div>
+              <Tip as="button" type="button" aria-label="How hosts are ranked" className={`ht-tip-button ${FOCUS_RING}`} tip={<><b>How the list is ordered</b><br />Not online or waiting to be set up first, then a service not running, then Review, then busy, then not reported. Ties go by host name.<br /><br /><b>Busy</b> means CPU at or above {model.thresholds.cpu}% or memory at or above {model.thresholds.memory}%.</>}>i</Tip>
+            </span></div>
             {model.truncated && <p className="ht-truncated"><Mark kind="unknown" /><span>Showing the first {number(model.rows.length)} of {model.total == null ? 'an unknown number of' : number(model.total)} hosts; others not checked.</span></p>}
             {notices.map((notice) => <p key={notice} className="ht-truncated"><Mark kind="unknown" /><span>{notice}</span></p>)}
             {attention.length === 0 ? <div className="ht-empty"><span className={partial || notices.length ? 'ht-warn' : 'text-ok'}><Mark kind={partial || notices.length ? 'unknown' : 'ok'} /></span><div><strong>{partial || notices.length ? 'None found in the readings checked.' : 'No hosts need attention.'}</strong><p className="text-muted">{partial || notices.length ? 'Some readings were not checked, so this is not a clean bill of health.' : 'No problems found in the readings available.'}</p></div></div> : <>
               <div className="ht-filters" role="group" aria-label="Filter hosts by reason">{filters.map(([label, matches]) => <button key={label} type="button" className={buttonClass} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}<span className="text-muted"> {number(attention.filter(matches).length)}</span></button>)}</div>
               {model.location_notes.map((note) => { const split = note.indexOf('. Check'); return <div className="ht-note" role="note" key={note}><span className="ht-warn"><Mark /></span><span><strong>{note.slice(0, split + 1)}</strong>{note.slice(split + 1)}</span></div> })}
-              {rows.length ? <table className="ht-table"><thead><tr><th scope="col">#</th><th scope="col">Host</th><th scope="col">Why</th><th scope="col">Location</th><th scope="col">Version</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead><tbody>{rows.map((h) => <tr key={h.id || h.name}>
-                <td className="ht-rank">{attention.indexOf(h) + 1}</td><td className="ht-name">{h.name}</td><td className="ht-reasons">{h.reasons.map((r) => <Reason key={r} text={r} />)}</td><td className="ht-location text-muted">{h.location}</td><td className="ht-version text-muted">{h.version}</td><td className="ht-action"><button type="button" className={linkClass} aria-label={`Troubleshoot ${h.name}`} onClick={() => setSelected(h)}>Troubleshoot</button></td>
-              </tr>)}</tbody></table> : <p className="ht-empty">No hosts match this filter.</p>}
+              {rows.length ? <DataTable rows={rows} rowKey={(h) => h.id || h.name} rowCap={rows.length} maxHeight="none" columns={[
+                { key: 'rank', label: '#', render: (_v, h) => <span className="ht-rank">{attention.indexOf(h) + 1}</span> },
+                { key: 'name', label: 'Host', grow: true, render: (name) => <span className="ht-name">{name}</span> },
+                { key: 'reasons', label: 'Why', render: (reasons) => <div>{reasons.map((r) => <Reason key={r} text={r} />)}</div> },
+                { key: 'location', label: 'Location' },
+                { key: 'version', label: 'Version' },
+                { key: 'action', label: 'Action', render: (_v, h) => <button type="button" className={linkClass} aria-label={`Troubleshoot ${h.name}`} onClick={() => setSelected(h)}>Troubleshoot</button> },
+              ]} /> : <p className="ht-empty">No hosts match this filter.</p>}
             </>}
           </>}
     </div>

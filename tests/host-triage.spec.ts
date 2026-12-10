@@ -33,7 +33,7 @@ test('normal: first panel, donut kept, reasons ranked, filters and location note
   await expect(p.getByRole('row').nth(1)).toContainText('CPU 94%');
   await filters.getByRole('button', { name: /^Not online/ }).click();
   await expect(p.getByRole('row')).toHaveCount(4);
-  await filters.getByRole('button', { name: /^Degraded/ }).click();
+  await filters.getByRole('button', { name: /^Review/ }).click();
   await expect(p).toContainText('No hosts match this filter.');
   await expect(p.getByRole('button', { name: /restart|reboot|^run\b/i })).toHaveCount(0);
 });
@@ -48,7 +48,7 @@ test('empty has its own message', async ({ page }) => {
 test('failed feed shows the reason and never looks empty', async ({ page }) => {
   await page.route('**/api/csp/host-triage*', (r) => json(r, { status: 'error', rows: [], reason: 'Infoblox timed out.' }));
   await page.goto('/#infra');
-  await expect(panel(page).getByRole('alert')).toContainText('Hosts feed unavailable');
+  await expect(panel(page).getByRole('alert')).toContainText("Couldn't load Hosts to look at first");
   await expect(panel(page)).toContainText('Infoblox timed out.');
   await expect(panel(page)).not.toContainText('No hosts need attention.');
 });
