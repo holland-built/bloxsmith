@@ -34,3 +34,8 @@ export function saveChat(account, items) {
   if (!account) return
   try { sessionStorage.setItem(KEY + account, JSON.stringify(items.slice(-40))) } catch { /* storage full or off */ }
 }
+
+// Leave one line of space below the card; its title can wrap at any width.
+export function fitChatHeight(viewport, top, bottom) {
+  return Math.max(200, viewport - top - bottom - 16)
+}

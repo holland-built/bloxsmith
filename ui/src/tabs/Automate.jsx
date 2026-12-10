@@ -14,7 +14,7 @@ const LazyDeskPreview = lazy(() => import('../components/DeskPreview.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { sizeWords, withSize } from '../lib/sizes.js'
-import { findRange, findSpace } from '../lib/prefill.js'
+import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import Wizard, { JobChoices, MoreJobOptions } from '../components/Wizard.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
@@ -412,6 +412,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
     ...(start.dns_zone ? { dnsOn: true, dnsZone: start.dns_zone } : {}),
     ...(start.reserve ? { device: true } : {}) })
   const [a, setA] = useState(initial)
+  const linked = useNetworkPrefill(job === 'ip' ? start : {})
   const [ticks, setTicks] = useState({ dns: true, ptr: false })
   const direct = useWriteFlow(job === 'ip' ? '/api/selfservice/allocate' : '/api/dns/records')
   const desk = useDeskFlow(job, onBuilt)
@@ -455,7 +456,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
       if (wanted) setA((v) => ({ ...v, zone: wanted.id }))
     }
   }, [subnetsApi.data, blocksApi.data, zonesApi.data])
-  const pickSpace = useCallback((id, name) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { subnet: '', block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset])
+  const pickSpace = useCallback((id, name, fromLink) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { subnet: fromLink ? linked.subnet : '', block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset, linked.subnet])
   const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<input {...MACHINE_TEXT} className={FIELD_CLS}
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
@@ -477,7 +478,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
     if (job === 'branch') return { space: a.space, space_name: a.spaceName, template: a.template, site: a.site }
     return { space: a.space, space_name: a.spaceName, customer: a.customer, region: a.region, include_server: a.server }
   }
-  const where = <>{job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
+  const where = <>{job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={job === 'ip' && (start.subnet || start.network) ? linked.space : start.space || undefined} />}
     {job === 'ip' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Any address block' : 'Pick an IP space first')}
       {picker('subnet', 'Network', subnets.map((s) => ({ value: s.id, label: withSize(`${s.address}/${s.cidr}`) + (s.name ? `, ${s.name}` : '') })), !a.subnet && subnet ? `Any network with room (now ${subnet.address}/${subnet.cidr})` : a.space ? 'Pick a network' : 'Pick an IP space first')}
       {!subnetsApi.loading && a.space && !subnets.length && <p>You have no networks in this IP space yet. Create one in Infoblox first, then come back.</p>}</>}

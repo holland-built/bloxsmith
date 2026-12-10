@@ -178,6 +178,14 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 /* ---------- phone bottom bar ---------- */
 .frame-dock { display: none; }
 
+/* With the full side list, the header has only 512px at tablet width.
+   Keep every control reachable by letting its rows wrap. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .frame-top { flex-wrap: wrap; }
+  .frame-search { order: 3; flex: 1 0 100%; }
+  .frame-tools { flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
+}
+
 /* ---------- phone ---------- */
 @media (max-width: 767px) {
   :root { --frame-top: 52px; }

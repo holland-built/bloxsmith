@@ -10,7 +10,7 @@ const focusedIs = (page: Page, selector: string) =>
 
 async function open(page: Page, hash: string, ready = 'main h1') {
   await installBaselineWorld(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', JSON.stringify(['status', 'inventory', 'risk', 'change', 'ask'])));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', JSON.stringify(['dashboard', 'automate', 'demo'])));
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
 }
@@ -51,8 +51,7 @@ test.describe('side menu', () => {
 
       test('Shift+Tab from the page top reaches the last link of an open group, and Tab returns', async ({ page }) => {
         await open(page, 'overview');
-        await page.locator('.frame-rail').getByRole('button', { name: 'Full menu' }).click();
-        const last = page.locator('.frame-rail .frame-sublink').last();
+        const last = page.locator('.frame-rail .menu-page').last();
         await expect(last).toHaveCount(1);
         await page.locator('.frame-top').locator('a:visible,button:visible,input:visible').first().focus();
         await page.keyboard.press('Shift+Tab');
@@ -239,18 +238,16 @@ test('Security: Threat Feed Activity has a colour key beside each total', async 
   await expect(card.locator('[data-swatch]')).toHaveCount(2);
 });
 
-// The owner picked mockup A 1 on 2026-12-01: the chosen job is bold with a 3px
-// bar down its left edge, which replaced the 2026-11-24 tint and ring.
-test('Automate: the chosen job is bold with the bar the picked mockup draws', async ({ page }) => {
+// The picked wizard shows its selection with a checked radio as well as colour.
+test('Quick jobs: the chosen job has a checked radio and advances to Where', async ({ page }) => {
   await open(page, 'automate');
-  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
-  const job = nav.getByRole('link', { name: 'Add a DNS name' });
-  await job.click();
-  await expect(job).toHaveAttribute('aria-current', 'page');
-  const look = await job.evaluate((el) => { const c = getComputedStyle(el); return [c.fontWeight, c.borderLeftWidth]; });
-  expect(look).toEqual(['600', '3px']);
-  const other = await nav.getByRole('link', { name: 'Get an IP address' }).evaluate((el) => getComputedStyle(el).borderLeftColor);
-  expect(other).toBe('rgba(0, 0, 0, 0)');
+  const job = page.getByRole('radio', { name: 'Add a DNS name', exact: true });
+  await job.check();
+  await expect(job).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Get an IP address', exact: true })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
+  await expect(page.locator('.wizard-bar [aria-current="step"]')).toContainText('Where');
 });
 
 test('Assets: sorting keeps keyboard focus on the column heading', async ({ page }) => {

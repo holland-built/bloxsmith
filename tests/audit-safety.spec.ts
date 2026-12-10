@@ -1,3 +1,4 @@
+import { recentItems } from './made-helpers';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld, openTask } from './page-fixtures';
@@ -270,6 +271,7 @@ test('a teardown delete with an unconfirmed answer is not called deleted or kept
 test('7. a failed list never says there is nothing', async ({ page }) => {
   await page.route('**/api/desk/runs', (r) => json(r, { error: 'down' }, 500));
   await page.goto('/#automate');
+  await recentItems(page);
   await expect(page.locator('[data-panel-id="automate-recent"]').getByRole('alert')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Nothing made on this page is still in this account.')).toHaveCount(0);
   await page.goto('/#made');

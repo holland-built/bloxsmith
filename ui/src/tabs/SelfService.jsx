@@ -94,7 +94,7 @@ function deleteFailure(status, data, what, notDone) {
 // mockup (2026-12-01).
 const ONE_COL = ''
 
-export function AllocatePanel({ start = {} }) {
+export function AllocatePanel({ start = {}, ro = false }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const spaceOpts = useSpaceOptions()
   const [space, setSpace] = useState('')
@@ -248,6 +248,8 @@ export function AllocatePanel({ start = {} }) {
   // One set of props for both halves of the Preview/Apply flow, so the button
   // under the inputs and the Allocate beside the preview never disagree.
   const applyProps = {
+    applyDisabled: ro,
+    applyNote: 'This account is read-only, so Apply is off.',
     status: flow.status,
     stale: flow.stale,
     disabled: !target || dnsIncomplete || (device && !macOk),
@@ -262,7 +264,7 @@ export function AllocatePanel({ start = {} }) {
       device && mac.trim() && !macOk && 'fix the MAC address',
     ],
     onPreview: () => { if (!subnetId && target) setSubnetId(target); setTicks({ dns: true, ptr: false }); flow.runPreview(body(false), device ? 'Reserve' : 'Allocate') },
-    onApply: () => flow.runApply(body(true), (j) => { saveLast(tenant, space, target); return allocatedMsg(j, plan.dnsOn ? dnsName : '') }),
+    onApply: () => !ro && flow.runApply(body(true), (j) => { saveLast(tenant, space, target); return allocatedMsg(j, plan.dnsOn ? dnsName : '') }),
     applyLabel: changesLabel(tickedCount(plan.lines)),
     error: flow.error,
     // The preview says itself that nothing has changed yet.
@@ -402,7 +404,7 @@ export function AllocatePanel({ start = {} }) {
 
 // ---------- dns ----------
 
-export function DnsPanel({ start = {} }) {
+export function DnsPanel({ start = {}, ro = false }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState('')
   const [name, setName] = useState(start.name_in_zone || '')
@@ -455,12 +457,14 @@ export function DnsPanel({ start = {} }) {
   const unchecked = reply?.duplicate_check === 'unavailable'
 
   const applyProps = {
+    applyDisabled: ro,
+    applyNote: 'This account is read-only, so Apply is off.',
     status: flow.status,
     stale: flow.stale,
     disabled: !zoneId || !value,
     needs: [!zoneId && 'pick a zone', !value && 'type a value'],
     onPreview: () => { setTicks({ ptr: false }); flow.runPreview(body(false), 'Create') },
-    onApply: () => flow.runApply(body(true), () => `Done. ${owner} now points to ${value.trim()}${ptr ? ', and its reverse record is made' : ''}.`),
+    onApply: () => !ro && flow.runApply(body(true), () => `Done. ${owner} now points to ${value.trim()}${ptr ? ', and its reverse record is made' : ''}.`),
     applyLabel: changesLabel(tickedCount(plan.lines)),
     error: flow.error,
     // The preview says itself that nothing has changed yet.

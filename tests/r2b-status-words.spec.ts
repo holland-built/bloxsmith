@@ -77,5 +77,5 @@ test('R2-A9: Daily says "90% full or more", as Overview does', async ({ page }) 
 
 test('A15: the Infra page title matches its menu name', async ({ page }) => {
   await page.goto('/#infra');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Infra');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers');
 });

@@ -1,3 +1,4 @@
+import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -86,6 +87,7 @@ test('R2-D4: Get an address and Provision label the box "IP space"', async ({ pa
 test('R2-D5: Automate\'s made list uses the same words as the other pages', async ({ page }) => {
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: 't/-', runs: [] })));
   await page.goto('/#automate');
+  await recentItems(page);
   await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
 });

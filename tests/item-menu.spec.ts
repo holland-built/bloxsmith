@@ -313,7 +313,8 @@ test('Automate: a space picked by hand after the prefill stays when the prefill 
   const space = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await space.selectOption('ipam/ip_space/baseline-1');
-  await setHash(page, '#automate');
+  await setHash(page, '#automate?job=network');
+  await nextStep(wizard(page), 2, 'Where');
   await expect(space).toHaveValue('ipam/ip_space/baseline-1');
 });
 
@@ -370,25 +371,25 @@ test('Get an address: following a second link with another space picks that link
       ? [{ id: 'ipam/subnet/two-0', address: '10.50.0.0', cidr: 24, utilization: { free: 9 } }, { id: 'ipam/subnet/two-1', address: '10.50.1.0', cidr: 24, utilization: { free: 9 } }]
       : [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, utilization: { free: 5 } }] }));
   });
-  await page.goto('/#selfservice?space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
+  await page.goto('/#selfservice?more=1&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
   const panel = page.locator('[data-automate-job="ip"]');
   await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/baseline-3');
 
-  await setHash(page, '#selfservice?space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Ftwo-1');
+  await setHash(page, '#selfservice?more=1&space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Ftwo-1');
   await expect(panel.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/a');
   await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/two-1');
 });
 
 test('Get an address: a Block picked by hand stays when a plain visit takes the link back', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/a', name: 'Corp' }] })));
-  await page.goto('/#selfservice?space=ipam%2Fip_space%2Fa');
+  await page.goto('/#selfservice?more=1&space=ipam%2Fip_space%2Fa');
   const panel = page.locator('[data-automate-job="ip"]');
   const space = panel.getByRole('combobox', { name: 'IP space' });
   await panel.getByText('More options').click();
   const block = panel.getByRole('combobox', { name: 'Address block' });
   await expect(space).toHaveValue('ipam/ip_space/a');
   await block.selectOption('ipam/address_block/a1');
-  await setHash(page, '#selfservice');
+  await setHash(page, '#selfservice?more=1');
   // The link filled the space only; the Block was picked by hand, on that space.
   await expect(block).toHaveValue('ipam/address_block/a1');
   await expect(space).toHaveValue('ipam/ip_space/a');

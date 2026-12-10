@@ -24,6 +24,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} },
+    useNetworkPrefill: (start = {}) => ({ space: start.space || '', subnet: start.subnet || '', pending: false }),
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
     useState(initial) {
       const i = cursor++
@@ -221,4 +222,65 @@ test('the wizard key stays stable when the runs account arrives before or after 
   })
   assert.equal(key({ active: 'vault-account' }, undefined), key({ active: 'vault-account' }, { tenant: 'runs-account' }))
   assert.equal(key(undefined, undefined), key(undefined, { tenant: 'runs-account' }), 'runs alone must not mount a form for an account that vault status may replace')
+})
+
+function nodes(node, predicate) {
+  if (Array.isArray(node)) return node.flatMap(n => nodes(n, predicate))
+  if (!node?.props) return []
+  return [...(predicate(node) ? [node] : []), ...nodes(node.props.children, predicate)]
+}
+function automatePage(hp, extra = {}) {
+  const events = {}
+  const context = {
+    DESCRIBE: ['describe', 'Describe a job'], JOB_TITLES: Object.fromEntries(JOB_GROUPS.flatMap(([, jobs]) => jobs)),
+    FORMS: { edit: 'editor-form' }, useReadOnly: () => ({ readOnly: false }), usePurpose: () => 'network',
+    useGroups: () => ({ product: true, health: true, demo: true }), jobOn: () => true,
+    useHashParams: () => hp, useApi: () => ({ data: { active: 'account-a', runs: [] }, refetch() {} }),
+    PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'access', COLORS: {}, URLSearchParams,
+    window: { location: {}, addEventListener: (name, fn) => { events[name] = fn }, removeEventListener() {} },
+    document: { getElementById: () => null },
+    setHashParams: (_route, params) => { Object.keys(hp).forEach(k => delete hp[k]); Object.assign(hp, params) },
+    ...extra,
+  }
+  const page = mount('../tabs/AutomatePage.jsx', 'AutomatePage', context)
+  return { page, events }
+}
+test('switching to a quick job keeps the Editor mounted with its typed answers', () => {
+  const hp = { job: 'edit', type: 'dhcp_range' }
+  const { page } = automatePage(hp)
+  assert.equal(nodes(page.current, n => n.type === 'editor-form').length, 1)
+  hp.job = 'ip'; delete hp.type
+  page.render()
+  assert.equal(nodes(page.current, n => n.type === 'editor-form').length, 1, 'the Editor must stay mounted while the wizard is open')
+  assert.equal(nodes(page.current, n => n.props['data-automate-job'] === 'edit')[0].props.hidden, true)
+})
+test('changing account leaves Check and clears the old account answers', () => {
+  const hp = { job: 'ip', step: '4' }
+  const { page, events } = automatePage(hp)
+  events['bx:tenant-changed']()
+  page.render()
+  assert.equal(String(hp.step), '2', 'an account change returns to Where before another preview can run')
+  const form = nodes(page.current, n => n.props.account === 'account-a')[0]
+  assert.deepEqual(JSON.parse(JSON.stringify(form.props.start)), {})
+})
+
+test('a quick address link resolves its network space before offering a default', () => {
+  let resolved = { space: '', subnet: 'network-1', pending: true }
+  const direct = { status: 'idle', reset() {}, markStale() {} }
+  const supplied = {
+    useWriteFlow: () => direct, useApi: () => ({ data: {}, loading: false }),
+    useNetworkPrefill: () => resolved, quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+    FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
+    JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
+  }
+  const page = mount('../tabs/Automate.jsx', 'QuickJob', supplied, { job: 'ip', account: 'a', start: { subnet: 'network-1' } })
+  const picker = () => nodes(page.current.props.steps[1].body, n => n.props.onChange && 'want' in n.props)[0]
+  assert.equal(picker().props.want, '', 'a pending network lookup must not pick the first space')
+  resolved = { space: 'space-b', subnet: 'network-1', pending: false }
+  page.render()
+  assert.equal(picker().props.want, 'space-b')
+  picker().props.onChange('space-b', 'Second space', true)
+  page.render()
+  const network = nodes(page.current.props.steps[1].body, n => n.props.label === 'Network' && n.props.options)[0]
+  assert.equal(network.props.value, 'network-1', 'resolving the space must retain the linked network')
 })

@@ -126,6 +126,7 @@ test('a mouse still opens a row from its first cell, and that cell stays the thi
   await page.goto('/#assets');
   const first = panel(page, 'assets-list').locator('tbody tr').first().locator('td').first();
   await expect(first).toBeVisible({ timeout: 20_000 });
+  await first.scrollIntoViewIfNeeded();
 
   // The button lies over this cell. If it took the pointer, the cell's own
   // tooltip would stop appearing and its text could not be selected.

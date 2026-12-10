@@ -115,7 +115,7 @@ test('a cold Assets read that outlives the old budget still renders', async ({ p
 
   await page.clock.install();
   await page.goto('/#assets');
-  await expect(page.locator('main h1')).toHaveText('Assets');
+  await expect(page.locator('main h1')).toHaveText('Devices');
 
   // Both reads are in flight and held. Move the page's clock through the hold
   // half a second at a time, sampling the screen after each step: the failure

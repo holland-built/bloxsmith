@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { openJob, shownJob } from './page-fixtures';
+import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { expectStep, nextStep, wizard } from './wizard-helpers';
 
 // The five quick jobs share one wizard. Old addresses still open their
@@ -11,6 +11,7 @@ const SPACE = 'ipam/ip_space/1';
 const SUBNET = 'ipam/subnet/1';
 
 async function fakeLists(page: Page) {
+  await installBaselineWorld(page);
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: SPACE, name: 'acme-systems' }] })));
   await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces: [{ id: SPACE, name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [] })));
@@ -74,11 +75,15 @@ test('an old link followed while the app is open opens its job too', async ({ pa
   await expect(page).toHaveURL(/#overview$/);
 });
 
-test('the page menu no longer lists Get an address, Provision or Editor', async ({ page }) => {
+test('the page menu names each full form once and links to it', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  for (const name of ['Get an address', 'Provision', 'Editor']) {
+  for (const [name, href] of [['Get an address', '#automate?job=ip'], ['Build a network or site', '#automate?job=network&more=1'], ['Edit one item', '#automate?job=edit']]) {
+    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
+    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+  }
+  for (const name of ['Provision', 'Editor']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }

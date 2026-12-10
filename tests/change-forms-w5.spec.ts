@@ -1,3 +1,4 @@
+import { recentItems } from './made-helpers';
 import { startJob } from './wizard-helpers';
 import { test, expect, type Page, type Locator } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -97,7 +98,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
   const held = new Promise<void>((res) => { answer = res; });
   await page.route('**/api/whoami', async (r) => { await held; return r.fulfill({ json: { actor: 'a', role: 'admin', tenant: 't', token_auth: false } }); });
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Automate');
+  await expect(page.locator('main h1')).toHaveText('Build a network or site');
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
   answer!();
   const badge = page.locator('[data-role-badge]');
@@ -109,7 +110,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
 test('D3: a failed role check never shows Viewer', async ({ page }) => {
   await page.route('**/api/whoami', (r) => r.fulfill({ status: 502, json: { error: 'x' } }));
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Automate');
+  await expect(page.locator('main h1')).toHaveText('Build a network or site');
   await page.waitForTimeout(500);
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
 });
@@ -141,7 +142,9 @@ test('D10: Provision uses the page width', async ({ page }) => {
   await expect(job.locator('[data-provision-page]')).toBeVisible();
   const [w, col] = await job.evaluate((el) => [el.querySelector('[data-provision-page]')!.getBoundingClientRect().width, el.getBoundingClientRect().width]);
   expect(w).toBeGreaterThan(col - 2);
-  expect(w).toBeGreaterThan(800);
+  // The fixed 256px side menu leaves less room than the former icon rail.
+  expect(w).toBeCloseTo((1440 - 256 - 48 - 28) * 2.2 / 3.2, 0);
+  expect(w).toBeLessThanOrEqual(col);
 });
 
 test('codex D12: the Live log says nothing can run while the IP spaces failed to load', async ({ page }) => {
@@ -178,6 +181,7 @@ test('the IP space question is one control, with no suggestion buttons over it',
 
 test('D10: Automate\'s own list is called Made with Bloxsmith on this page, like the other pages', async ({ page }) => {
   await page.goto('/#automate');
+  await recentItems(page);
   await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Your recent changes')).toHaveCount(0);
 });
@@ -218,7 +222,7 @@ test('D16: the greyed Compare is readable in the light theme', async ({ page }) 
 
 test('codex D13: the Drift intro is a plain sentence', async ({ page }) => {
   await page.goto('/#drift');
-  await expect(page.getByText('Shows what is missing from Infoblox, what is extra, and what differs from the template.')).toBeVisible();
+  await expect(page.locator('[data-about-page="Compare to template"]').getByText('Compare a saved template with what exists in Infoblox.')).toBeVisible();
 });
 
 test('D14: Drift results use plain sentence-case words', async ({ page }) => {

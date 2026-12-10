@@ -8,7 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { useHashParams } from '../lib/hash.js'
+import { setHashParams, useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
@@ -176,10 +176,13 @@ export default function AutomatePage() {
   // its preview belong to the old one, so the open job starts afresh and the
   // others are dropped. A preview still on its way lands in a form that is gone.
   useEffect(() => {
-    const fresh = () => setState((s) => ({ job: s.job, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
+    const fresh = () => {
+      setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: 2 } : {}) })
+      setState((s) => ({ job: s.job, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
+    }
     window.addEventListener('bx:tenant-changed', fresh)
     return () => window.removeEventListener('bx:tenant-changed', fresh)
-  }, [])
+  }, [job, hp.more])
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
   const vaultApi = useApi('/api/vault/status')
   const account = quickJobAccount(vaultApi.data, runsApi.data)
@@ -207,11 +210,10 @@ export default function AutomatePage() {
   const openMore = (answers = {}) => setState((s) => ({ ...s, slots: { ...s.slots,
     [job]: { n: (s.slots[job]?.n || 0) + 1, given: { more: '1' }, answers: { ...answers, more: '1' } },
   } }))
-  if (quick && jobOn(switches, job)) return (
-    <div className="w-full px-4 sm:px-6 py-5 flex flex-col gap-4">
-      <div><PageTitle className="mb-1">{quickPageTitle(hp.job)}</PageTitle><AboutPage page={quickPageTitle(hp.job)} /></div>
+  let quickForm = null
+  if (quick && jobOn(switches, job)) quickForm = (
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
-        {demo && <div className="max-w-[560px] mx-auto"><Suspense fallback={null}><DemoExamples job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
+        {demo && <div className="max-w-[560px] mx-auto"><Suspense fallback={null}><DemoExamples key={job} job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
         {!account ? vaultApi.error || runsApi.error
           ? <p role="alert">Could not check this account. <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={() => { vaultApi.refetch(); runsApi.refetch() }}>Retry</button></p>
           : Wait
@@ -219,17 +221,19 @@ export default function AutomatePage() {
             job={job} start={slots[job]?.answers || {}} account={account}
             ro={ro.readOnly} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
       </section>
-      <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
-    </div>
   )
 
+  const pageTitle = quick ? quickPageTitle(hp.job) : ({ ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', edit: 'Edit one item', demo: 'Get a demo ready' }[hp.job] || 'Quick jobs')
+
   return (
-    <div className="w-full px-6 py-5 flex flex-col gap-4">
+    <div className={`w-full ${quickForm ? 'px-4 sm:px-6' : 'px-6'} py-5 flex flex-col gap-4`}>
       <div>
-        <PageTitle className="mb-1">{({ ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', edit: 'Edit one item', demo: 'Get a demo ready' }[hp.job] || 'Quick jobs')}</PageTitle>
-        <AboutPage page={({ ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', edit: 'Edit one item', demo: 'Get a demo ready' }[hp.job] || 'Quick jobs')} />
+        <PageTitle className="mb-1">{pageTitle}</PageTitle>
+        <AboutPage page={quickPageTitle(hp.job)} />
       </div>
-      {!full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
+      {quickForm}
+      {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
+      <div hidden={!!quickForm}>
       <div className="grid gap-7 md:grid-cols-[minmax(230px,1fr)_minmax(0,2.2fr)]">
         <div className="md:hidden text-copy">
           {JOB_TITLES[job]}{' '}
@@ -262,11 +266,11 @@ export default function AutomatePage() {
           </div>}
         </nav>
         <div className="min-w-0">
-          {Object.entries(slots).map(([id, slot]) => {
+          {Object.entries(slots).filter(([id, slot]) => !QUICK.has(id) || slot.given.more || !jobOn(switches, id)).map(([id, slot]) => {
             const Form = FORMS[id]
             const props = { start: slot.answers, ro: ro.readOnly, onBuilt: runsApi.refetch }
             return (
-              <section key={id} data-automate-job={id} hidden={id !== job} aria-labelledby={`automate-job-${id}`}>
+              <section key={id} data-automate-job={id} hidden={!!quickForm || id !== job} aria-labelledby={`automate-job-${id}`}>
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
                 <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
                 {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
@@ -282,6 +286,7 @@ export default function AutomatePage() {
             )
           })}
         </div>
+      </div>
       </div>
       <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
     </div>

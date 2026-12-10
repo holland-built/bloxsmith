@@ -62,7 +62,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(current).toHaveAttribute('aria-current', 'page');
     const style = await current.evaluate((el) => {
       const probe = document.createElement('span');
-      probe.style.backgroundColor = 'var(--color-line-2)';
+      probe.style.backgroundColor = 'var(--color-accent-muted)';
       el.appendChild(probe);
       const expected = getComputedStyle(probe).backgroundColor;
       probe.remove();

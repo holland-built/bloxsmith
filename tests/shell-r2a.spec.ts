@@ -37,13 +37,14 @@ test('Arrange panels has a button\'s border and fill', async ({ page }) => {
   expect(s.bg, 'no fill').not.toBe('rgba(0, 0, 0, 0)');
 });
 
-test.describe('phone bar', () => {
+test.describe('phone header', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   for (const id of ['made', 'lists', 'demo']) {
-    test(`on ${id}, a long page name leaves every other icon 44px wide`, async ({ page }) => {
+    test(`on ${id}, a long page name leaves every All pages target at least 44px wide`, async ({ page }) => {
       await installBaselineWorld(page);
       await page.goto(`/#${id}`);
-      const items = page.locator('.frame-dock-item:not([aria-current="page"])');
+      await page.getByRole('button', { name: 'All pages', exact: true }).click();
+      const items = page.getByRole('menu', { name: 'All pages' }).getByRole('menuitem');
       await expect(items.first()).toBeVisible({ timeout: 20_000 });
       const widths = await items.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
       expect(Math.min(...widths), `icon widths ${widths}`).toBeGreaterThanOrEqual(44);

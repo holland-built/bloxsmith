@@ -172,7 +172,7 @@ type Sample = {
 
 // Overview's top half has its own grey (Overview.css, 2026-11-10): .ov-muted,
 // the unit after each number, and the grey state words. Scanned like the rest.
-const QUIET_TEXT = '.text-dim, .text-muted, thead th, .ov-muted, .ov-look small, .ov-verdict, .ov-delta, .ov-chip';
+const QUIET_TEXT = '.text-dim, .text-muted, thead th, .ov-muted, .ov-look small, .ov-verdict, .ov-delta, .ov-chip, .chg-dim, .chg-span, .chg-colhead, .chg-legend, .chg-do';
 
 // Every panel on these four screens renders `Skeleton` (ui.jsx) while its own
 // fetch is in flight, so the number of skeletons still on the page is the app
@@ -379,7 +379,7 @@ for (const theme of ['dark', 'light'] as const) {
       : ['#000000', '#181818', '#ffffff', '#b9b9b9', '#303030', '#f3f3f3', '#0d0d0d', '#262626', '#7a7a7a'];
     const actual = await page.evaluate((names) => {
       const style = getComputedStyle(document.documentElement);
-      return names.map((name) => style.getPropertyValue(name).trim().toLowerCase());
+      return names.map((name) => style.getPropertyValue(name).trim().toLowerCase().replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3'));
     }, tokens);
     expect(actual).toEqual(expected);
   });

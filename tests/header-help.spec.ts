@@ -33,9 +33,9 @@ const TERMS = [
   'All pages',
   'Search or ask',
   'Update v…',
-  'The tenant name',
+  'The account name',
   'Refresh',
-  'The sliders button',
+  'Settings',
   'Sun · Monitor · Moon',
   'The two row icons',
 ];

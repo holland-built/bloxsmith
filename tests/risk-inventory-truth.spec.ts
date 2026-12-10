@@ -173,7 +173,7 @@ test.describe('Changes', () => {
     await fail(page, '**/api/csp-audit*');
     await page.goto('/#changes');
     await expect(page.locator('[data-feed-unavailable]').first()).toBeVisible();
-    await expect(page.locator('main').getByText(/24 hours/)).toHaveCount(0);
+    await expect(page.locator('[data-changes-window]').filter({ hasText: /24 hours/ })).toHaveCount(0);
   });
 
   // The phone list now stacks each change into lines (round 2 phone job), so

@@ -465,7 +465,8 @@ test('check 9b: switching account reloads, so a filled example and its preview a
   await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
   const before = calls.get;
-  await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }).then(() => window.location.reload()));
+  await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }));
+  await page.reload();
   await openJob(page, 'Get an IP address');
   await shownJob(page).getByRole('combobox', { name: 'IP space' }).selectOption(REAL_SPACE.id);
   await nextStep(shownJob(page), 3, 'Details');
@@ -551,6 +552,7 @@ test('check 10d: the folded examples and their rows work from the keyboard', asy
   await page.keyboard.press('Tab');
   await expect(examples(page).getByRole('button', { name: /printer-02/ })).toBeFocused();
   await page.keyboard.press('Space');
+  await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
   // The two choices are one radio group: arrow keys move between them.
   const purpose = await openPurposeSettings(page);
@@ -569,6 +571,7 @@ test.describe('on a touch screen', () => {
     await openJob(page, 'Get an IP address');
     await examples(page).locator('summary').tap();
     await examples(page).getByRole('button', { name: /printer-02/ }).tap();
+    await nextStep(shownJob(page), 3, 'Details');
     await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
     // No sideways scroll at phone width with the examples open.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

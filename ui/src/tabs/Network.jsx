@@ -212,10 +212,8 @@ function subnetSize(network, total) {
 // ---------- utilization distribution ----------
 
 // Healthy in the same pale green everywhere on this page: chart, bars, table.
-// 70%, not 35%: at 35% the bar measured 2.1:1 on a dark panel and 1.8:1 on a
-// light one, under the 3:1 a chart mark needs (GUI audit B13). 70% is 4.6:1
-// and 3.6:1, still quieter than the amber and red bands beside it.
-const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 70%, transparent)`
+// The healthy mark needs at least 3:1 against the house card in both themes.
+const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 74%, transparent)`
 const barColor = (status) => (status.label === 'Healthy' ? paleOk() : status.color)
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {

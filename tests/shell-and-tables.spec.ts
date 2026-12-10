@@ -32,35 +32,37 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
   expect(fade).toBe(0);
 });
 
-// A12, D13, E3. The phone bar lists five jobs. On any other page it marked
-// nothing, so it gave no sign of where you were. It now shows the page's name,
-// and that item alone is marked as the current page.
-for (const [id, name] of [['value', 'Value'], ['provision', 'Automate'], ['lists', 'Site lists'], ['made', 'Made with Bloxsmith']] as const) {
-  test(`on a phone the bottom bar names the current page on ${name}`, async ({ page }) => {
+// A12, D13, E3. All pages replaces the phone bottom bar. The current
+// page is named in words and is the only menu entry marked current.
+for (const [id, name] of [['value', 'Results'], ['provision', 'Build a network or site'], ['lists', 'Block or allow sites'], ['made', 'Undo and history']] as const) {
+  test(`on a phone All pages names the current page on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#${id}`);
-    const bar = page.locator('[data-job-bar]');
+    await page.getByRole('button', { name: 'All pages', exact: true }).click();
+    const bar = page.getByRole('menu', { name: 'All pages' });
     await expect(bar).toBeVisible();
     const current = bar.locator('[aria-current="page"]');
     await expect(current).toHaveCount(1);
     await expect(current).toHaveAccessibleName(name);
     await expect(current).toBeVisible();
     // The name is shown in words, not only read out.
-    const shown = await current.evaluate((el) => {
-      const r = [...el.querySelectorAll('span')].find((s) => s.textContent === el.textContent)?.getBoundingClientRect();
+    const shown = await current.evaluate((el, label) => {
+      const r = [...el.querySelectorAll('span')].find((s) => s.textContent === label)?.getBoundingClientRect();
       return !!r && r.width > 20 && r.height > 8;
-    });
+    }, name);
     expect(shown).toBe(true);
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(390);
   });
 }
 
-test('on a phone a job page is marked in the bar with no extra item', async ({ page }) => {
+test('on a phone a page is marked once in All pages', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#daily');
-  const bar = page.locator('[data-job-bar]');
-  await expect(bar.getByRole('link')).toHaveText(['Overview', 'Automate', 'Daily report', 'Build a chart']);
+  await page.getByRole('button', { name: 'All pages', exact: true }).click();
+  const bar = page.getByRole('menu', { name: 'All pages' });
+  await expect(bar.getByRole('menuitem', { name: 'Daily report', exact: true })).toHaveCount(1);
+  await expect(bar.getByRole('menuitem', { name: 'Daily report', exact: true })).toHaveAttribute('href', '#daily');
   await expect(bar.locator('[aria-current="page"]')).toHaveAccessibleName('Daily report');
   await expect(bar.locator('[aria-current]')).toHaveCount(1);
 });
@@ -99,28 +101,28 @@ for (const width of [390, 1440]) {
   });
 }
 
-// Codex review of w2 (2026-11-25). The Search result page is not in TABS (it
-// is one of App.jsx's HIDDEN_PAGES), so the phone bar showed no page name there.
-test('on a phone the bottom bar names the Search result page', async ({ page }) => {
+// Search result is outside the page menu. Opening and dismissing that menu
+// must preserve both the current query and the page that names it.
+test('on a phone All pages keeps the current search intact', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
-  const current = page.locator('[data-job-bar] [aria-current="page"]');
-  await expect(current).toHaveCount(1);
-  await expect(current).toHaveAccessibleName('Search result');
-  await expect(current).toBeVisible();  // It is the page you are on: tapping it keeps the search, not an empty one.
-  await current.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Search result — everything about app-dc1-prod.acme.corp' })).toBeAttached();
+  await expect(page.getByRole('textbox', { name: 'Search everything', exact: true })).toHaveValue('app-dc1-prod.acme.corp');
+  await page.getByRole('button', { name: 'All pages', exact: true }).click();
+  await expect(page.getByRole('menu', { name: 'All pages' }).locator('[aria-current="page"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#dossier\?q=app-dc1-prod\.acme\.corp$/);
 });
 
-// Codex review round 2: a second search on the page must not leave the bar
-// item pointing at the first one (copy link, open in a new tab).
-test('the Search result bar item follows a new search', async ({ page }) => {
+test('the Search result heading and search box follow a new search', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#dossier?q=alpha.example');
-  const current = page.locator('[data-job-bar] [aria-current="page"]');
-  await expect(current).toHaveAttribute('href', '#dossier?q=alpha.example');
+  const search = page.getByRole('textbox', { name: 'Search everything', exact: true });
+  await expect(search).toHaveValue('alpha.example');
   await page.evaluate(() => { location.hash = 'dossier?q=beta.example'; });
-  await expect(current).toHaveAttribute('href', '#dossier?q=beta.example');
+  await expect(search).toHaveValue('beta.example');
+  await expect(page.getByRole('heading', { level: 1, name: 'Search result — everything about beta.example' })).toBeAttached();
+  await expect(page).toHaveURL(/#dossier\?q=beta\.example$/);
 });
 
 // Codex review of w2 pinned the swiping table's focus ring. The phone table no

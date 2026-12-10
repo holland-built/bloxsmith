@@ -9,7 +9,7 @@ async function world(page: Page, groups: Record<string, boolean>) {
   await installBaselineWorld(page);
   await page.addInitScript(() => {
     localStorage.setItem('bloxsmith.nav.full', '1');
-    localStorage.setItem('bloxsmith.nav.open', '["status","inventory","risk","change","ask"]');
+    localStorage.setItem('bloxsmith.nav.open', '["dashboard","automate","demo"]');
   });
   await page.route('**/api/vault/status*', (route) =>
     json(route, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups }));
@@ -99,6 +99,10 @@ test('the switches in Settings change the open page at once', async ({ page }) =
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Health check');
   await expect(link(page, 'drift')).toHaveCount(0);
   await box('Demo').click();
+  await expect(page.getByRole('button', { name: 'Demo pages', includeHidden: true })).toBeAttached();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  const demoGroup = page.getByRole('button', { name: 'Demo pages' });
+  if (await demoGroup.getAttribute('aria-expanded') === 'false') await demoGroup.click();
   await expect(link(page, 'demo').first()).toBeAttached();
 });
 

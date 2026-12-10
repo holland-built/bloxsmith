@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openTask } from './page-fixtures';
 
 // HOW MANY REQUESTS A PAGE SENDS, counted at the network layer.
 //
@@ -82,8 +82,10 @@ test('Network: the header dot shares the page\'s /api/data poll', async ({ page 
 });
 
 test('Self-service: each picker list is read once per visit', async ({ page }) => {
-  const c = await open(page, 'selfservice', () =>
-    expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 }));
+  const c = await open(page, 'selfservice', async () => {
+    const form = await openTask(page, 'address');
+    await expect(form.getByRole('combobox', { name: 'IP space' }).locator('option[value]:not([value=""])').first()).toBeAttached();
+  });
   const mount = c.dump();
   const mountTotal = c.api();
   c.reset();

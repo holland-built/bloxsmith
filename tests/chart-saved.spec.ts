@@ -100,7 +100,7 @@ test('Remove in the About takes it off the page for good', async ({ page }) => {
   await addToInfra(page);
   await page.goto('/#infra');
   await page.getByRole('button', { name: `About: ${NAME}`, exact: true }).click();
-  await expect(page.getByText('A chart you made in Build a chart and added to this page.')).toBeVisible();
+  await expect(page.getByText('A chart you made in Charts and added to this page.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove from this page' }).click();
   await expect(saved(page)).toHaveCount(0);
   await page.reload();

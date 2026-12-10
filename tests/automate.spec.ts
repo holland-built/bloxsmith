@@ -1,3 +1,4 @@
+import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { expectStep, nextStep, startJob } from './wizard-helpers';
@@ -28,11 +29,7 @@ const RUN = {
 
 // The made list under the form is fetched once it scrolls into view.
 async function madeList(page: import('@playwright/test').Page) {
-  // Scroll the list itself into view: a form that grows after a scroll to the
-  // bottom would push it out of view again, and then it never loads.
-  const list = page.locator('[data-panel-id="automate-recent"]');
-  await list.scrollIntoViewIfNeeded();
-  return list;
+  return recentItems(page);
 }
 
 const BLOCKS = { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] };
@@ -489,7 +486,7 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   await expect(plan).toContainText('Not planned: the Thursday date');
   await plan.getByRole('button', { name: 'Open this job' }).click();
   const job = page.locator('[data-automate-job]:not([hidden])');
-  await nextStep(job, 2, 'Where');
+  await expectStep(job, 2, 'Where');
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await nextStep(job, 3, 'Details');
   await expect(job.getByRole('textbox', { name: 'Customer or call name' })).toHaveValue('acme-bank');

@@ -18,7 +18,7 @@ async function open(page: Page, width = 1440, after?: () => Promise<void>) {
   const session = await installFixtures(page, 'visibility');
   if (after) await after();
   await page.goto('/#visibility');
-  await expect(page.getByRole('heading', { level: 1, name: 'Visibility Assessment' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Visibility' })).toBeVisible();
   await expect(page.locator('[data-panel-id]')).toHaveCount(6);
   return session;
 }

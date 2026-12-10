@@ -1,5 +1,5 @@
 import pages from '../../../docs/TABS.md?raw'
-import { pageAbout } from '../lib/panelHelp.js'
+import { pageAbout } from '../lib/pageAbout.js'
 import { PageTitle } from './kit.jsx'
 
 export default function AboutPage({ page, title = false }) {

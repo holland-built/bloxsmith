@@ -22,9 +22,8 @@ const NARROW = 300
 // (acronyms such as IP or DNS), so "IP space" stays "IP space".
 const inSentence = (label) => label.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ')
 
-// The picked row. Mixed here because it must stay readable under muted words,
-// which the two themes allow at different strengths.
-const PICKED_CLS = 'bg-[color-mix(in_srgb,var(--color-accent)_32%,var(--color-line))] [:root[data-theme=light]_&]:bg-[color-mix(in_srgb,var(--color-accent)_18%,var(--color-line))]'
+// The selected row uses the house fill, which keeps both names and notes readable.
+const PICKED_CLS = 'bg-pick-bg'
 
 // One box for a long list: it reads as a text box, shows the pick when closed,
 // and opens a list that typing narrows (a WAI-ARIA combobox). Only a click on a

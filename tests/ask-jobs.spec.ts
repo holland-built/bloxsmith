@@ -214,6 +214,7 @@ test('on a read-only account the chat says so and its job button is as on Automa
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
   await expect(runButton(job)).toBeVisible();
+  await expect(runButton(job)).toBeDisabled();
   const inChat = await runButton(job).isEnabled();
 
   await page.goto(`/#automate?job=ip&space=${encodeURIComponent(DEMO_SPACE.id)}&subnet=${encodeURIComponent(DEMO.subnet.id)}&name=voip-desk-7`);

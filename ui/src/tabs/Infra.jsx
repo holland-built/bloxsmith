@@ -327,7 +327,7 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
     // Healthy is paler so the red and amber slices are what the eye lands on,
     // but at 70%, not 35%: 35% measured 2.1:1 on the panel, under the 3:1 a
     // chart mark needs (GUI audit B13).
-    Active: `color-mix(in srgb, ${COLORS.ok} 70%, transparent)`,
+    Active: `color-mix(in srgb, ${COLORS.ok} 74%, transparent)`,
     Review: COLORS.warn,
     Offline: COLORS.crit,
     Unknown: COLORS.other,

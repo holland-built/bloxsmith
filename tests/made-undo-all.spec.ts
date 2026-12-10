@@ -291,6 +291,6 @@ test('Undo all: an IP space and a DNS view that still hold things stay, with wha
 test('Undo all: hidden when nothing is left', async ({ page }) => {
   await stub(page, { empty: true });
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Undo and history' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Undo all/ })).toHaveCount(0);
 });

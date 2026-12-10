@@ -22,7 +22,7 @@ const checks = [
 test('problems come first and open to show what is affected; the rest say passed or couldn\'t tell', async ({ page }) => {
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
   await page.goto('/#best-practices');
-  await expect(page.getByRole('heading', { level: 1, name: 'Best practices' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Health check' })).toBeVisible();
   const list = page.getByRole('list', { name: 'Best practice checks' });
   const rows = list.locator(':scope > li');
   await expect(rows).toHaveCount(3);
@@ -79,7 +79,7 @@ test('Help opens the section for this page', async ({ page }) => {
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
   await page.goto('/#best-practices');
   await page.getByRole('button', { name: 'Help for this page' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Help: Best practices');
+  await expect(page.getByRole('dialog')).toContainText('Help: Health check');
   await expect(page.getByRole('dialog')).toContainText('A check never says passed when it couldn');
 });
 

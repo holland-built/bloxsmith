@@ -2,7 +2,7 @@ import AboutPage from '../components/AboutPage.jsx'
 import { questionFromHash } from '../lib/oneBox.js'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
-import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
+import { readAccount, readChat, saveChat, fitChatHeight } from '../lib/aiChat.js'
 import { useChartTheme, Card, CardGrid } from '../components/ui.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
 import { parseInline } from '../lib/markdown.js'
@@ -440,6 +440,25 @@ function ChatCard({ panelId }) {
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
   }, [input])
+  const hasChat = items.length > 0
+  const chatBox = useRef(null)
+  useLayoutEffect(() => {
+    const el = chatBox.current
+    if (!el || !hasChat) return
+    const card = el.closest('[data-panel-id]')
+    const fit = () => {
+      const box = el.getBoundingClientRect()
+      const below = card.getBoundingClientRect().bottom - box.bottom
+      el.style.height = `${fitChatHeight(window.innerHeight, box.top + window.scrollY, below)}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(card)
+    const header = document.querySelector('.frame-top')
+    if (header) observer.observe(header)
+    window.addEventListener('resize', fit)
+    return () => { observer.disconnect(); window.removeEventListener('resize', fit) }
+  }, [hasChat])
   const logRef = useRef(null)
   // Put the latest question at the top of the box, so its answer reads from
   // the start. Scrolling to the very end hid the bold answer above the fold.
@@ -699,7 +718,7 @@ function ChatCard({ panelId }) {
   return (
     <Card panelId={panelId} title="Ask AI" span={6}>
       {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
-      <div className={`mx-auto w-full max-w-[760px] flex flex-col ${items.length ? 'h-[calc(100dvh-212px)] min-h-[420px]' : 'pt-6 pb-3'}`}>
+      <div ref={chatBox} style={items.length ? undefined : { height: 'auto' }} className={`mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
         <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know or do?</p>
         {composer}
         {/* Always here, so a screen reader hears it change. */}
