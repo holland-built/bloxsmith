@@ -96,7 +96,8 @@ type payload struct {
 	WriteAllowed []string `json:"write_allowed,omitempty"`
 	// RequireRef lists the identities that need a change reference on every
 	// live write. Absent in older vaults, which load as off.
-	RequireRef []string `json:"require_ref,omitempty"`
+	RequireRef   []string `json:"require_ref,omitempty"`
+	HealthReport []string `json:"health_report,omitempty"`
 }
 
 // fileEnvelope is the cleartext on-disk wrapper (server.py:2778).
@@ -158,7 +159,8 @@ type Vault struct {
 	writeAllowed []string
 	// requireRef holds the identities that need a change reference on every live
 	// write (see writelock.go). Empty is off, the default.
-	requireRef []string
+	requireRef   []string
+	healthReport []string
 
 	// onAuthReset is the coordinated auth reset the server registers once at
 	// startup (main): clear the portal Bearer override, reset account.Manager
@@ -221,6 +223,7 @@ type vaultSnap struct {
 	llmEffort    string
 	writeAllowed []string
 	requireRef   []string
+	healthReport []string
 }
 
 // snapshot captures the current mutable state (caller holds v.mu).
@@ -236,7 +239,8 @@ func (v *Vault) snapshot() vaultSnap {
 	copy(w, v.writeAllowed)
 	rr := make([]string, len(v.requireRef))
 	copy(rr, v.requireRef)
-	return vaultSnap{requireRef: rr, tenants: t, active: a, groq: v.groq, axur: v.axur, kentikEmail: v.kentikEmail, kentikToken: v.kentikToken, demo: v.demo, llmBase: v.llmBase, llmModel: v.llmModel, llmEffort: v.llmEffort, writeAllowed: w}
+	hr := append([]string(nil), v.healthReport...)
+	return vaultSnap{healthReport: hr, requireRef: rr, tenants: t, active: a, groq: v.groq, axur: v.axur, kentikEmail: v.kentikEmail, kentikToken: v.kentikToken, demo: v.demo, llmBase: v.llmBase, llmModel: v.llmModel, llmEffort: v.llmEffort, writeAllowed: w}
 }
 
 // restore rolls the mutable state back to a snapshot (caller holds v.mu).
@@ -252,6 +256,7 @@ func (v *Vault) restore(s vaultSnap) {
 	v.llmEffort = s.llmEffort
 	v.writeAllowed = s.writeAllowed
 	v.requireRef = s.requireRef
+	v.healthReport = s.healthReport
 }
 
 // LLMCreds returns a lock-guarded snapshot of the stored LLM credentials (Groq
@@ -496,6 +501,7 @@ func (v *Vault) Unlock(passphrase string) error {
 	v.llmEffort = p.LLMEffort
 	v.writeAllowed = p.WriteAllowed
 	v.requireRef = p.RequireRef
+	v.healthReport = p.HealthReport
 	v.key, v.ver = key, env.V
 	v.salt = env.Salt
 	// (3) The unlock has already succeeded. Whatever the upgrade does or fails
@@ -574,6 +580,7 @@ func (v *Vault) save() error {
 		LLMEffort:    v.llmEffort,
 		WriteAllowed: v.writeAllowed,
 		RequireRef:   v.requireRef,
+		HealthReport: v.healthReport,
 	}
 	plain, err := json.Marshal(p)
 	if err != nil {
@@ -723,6 +730,7 @@ func (v *Vault) lockLocked() {
 	// writable when nothing is unlocked.
 	v.writeAllowed = nil
 	v.requireRef = nil
+	v.healthReport = nil
 	v.key = nil
 }
 

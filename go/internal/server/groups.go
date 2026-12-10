@@ -48,7 +48,7 @@ var routeGroups = map[group][]string{
 	grpAlways: {
 		"/healthz", "/api/groups",
 		"/api/vault/status", "/api/vault/init", "/api/vault/unlock", "/api/vault/tenant", "/api/vault/tenant-remove",
-		"/api/vault/tenant-update", "/api/vault/tenant-writable", "/api/vault/tenant-require-ref", "/api/vault/write-target", "/api/vault/active",
+		"/api/vault/tenant-update", "/api/vault/tenant-writable", "/api/vault/tenant-require-ref", "/api/vault/tenant-health-report", "/api/vault/write-target", "/api/vault/active",
 		"/api/vault/groq", "/api/vault/llm", "/api/vault/llm-test", "/api/vault/llm-models", "/api/vault/axur",
 		"/api/vault/kentik", "/api/vault/test-key", "/api/vault/conn-test", "/api/vault/refresh-names",
 		"/api/vault/lock", "/api/vault/reset",
@@ -75,6 +75,7 @@ var routeGroups = map[group][]string{
 		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete",
 	},
 	grpHealth: {
+		"/api/health-report", "/api/topology",
 		"/api/best-practices", "/api/drift/check", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",
 	},
 	grpDemo: {

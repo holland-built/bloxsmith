@@ -242,7 +242,7 @@ func gmResilienceCheck(hosts []any, readOK, whole bool) bpCheck {
 			continue
 		}
 		// Grid names repeat across grids, so the Grid Master address is part of the key.
-		key := name + "|" + getStr(t["host/gridmaster_ip"])
+		key := hostGridKey(h)
 		gr := grids[key]
 		if gr == nil {
 			gr = &grid{name: name, nodes: map[string]bool{}}
