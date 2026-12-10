@@ -197,6 +197,6 @@ for (const theme of ['light', 'dark']) test(`shared primary utilities have house
   await page.mouse.down();
   await expect(button).toHaveCSS('background-color', 'rgb(0, 95, 194)');
   await page.mouse.up();
-  await button.evaluate(el => el.classList.add('hover:bg-fill-quiet'));
-  await expect(button).toHaveCSS('background-color', theme === 'light' ? 'rgb(242, 242, 247)' : 'rgb(28, 29, 33)');
+  await button.evaluate(el => el.classList.add('hover:bg-fill-row-hover'));
+  await expect(button).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
 });
