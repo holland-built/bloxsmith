@@ -30,7 +30,7 @@
 .chg-cap { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--text-hint); color: var(--ov-ink2) }
 /* Above the list, it lines up with the list's own lines. */
 [data-changes-cap-region] .chg-cap { margin: 0 8px 8px }
-.chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: var(--radius-mark); outline: 1px solid var(--color-chart-other); outline-offset: -1px; font-size: var(--text-note); font-style: italic; color: var(--ov-muted) }
+.chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; @apply rounded-full; outline: 1px solid var(--color-chart-other); outline-offset: -1px; font-size: var(--text-note); font-style: italic; color: var(--ov-muted) }
 
 .chg-do { color: var(--ov-muted) }
 

@@ -108,3 +108,11 @@ test('Health and Value print on white with field edges and readable text', () =>
     }
   }
 })
+
+test('Status rings and information controls stay circular', () => {
+  for (const [file, selector] of [['tabs/BestPractices.css', '.bp-ring'], ['tabs/Changes.css', '.chg-cap-i'], ['components/HostTriage.css', '.ht-tip-button']]) {
+    const rule = read(file).split(`${selector} {`)[1]?.split('}')[0]
+    assert.ok(rule?.includes('@apply rounded-full;'), selector)
+    assert.doesNotMatch(rule, /border-radius:/)
+  }
+})

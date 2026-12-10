@@ -172,7 +172,7 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#infra');
     const tip = panel(page).getByRole('button', { name: 'How hosts are ranked' });
-    await expect(tip).toHaveCSS('border-radius', '10px');
+    expect(await tip.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= Math.max(el.clientWidth, el.clientHeight) / 2)).toBe(true);
     await expect(panel(page).getByRole('note')).toHaveCSS('border-radius', '12px');
     await tip.hover();
     await expect(tip.getByRole('tooltip')).toBeVisible();
