@@ -145,7 +145,11 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
         const values = (rgb.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((n) => n / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
       };
-      const bg = luminance(getComputedStyle(el).backgroundColor);
+      // Use the nearest painted ancestor: a transparent panel would otherwise read as black.
+      let node: Element | null = el;
+      let paint = getComputedStyle(node).backgroundColor;
+      while (node && /rgba\(.*,\s*0\)$|transparent/.test(paint)) { node = node.parentElement; paint = node ? getComputedStyle(node).backgroundColor : 'rgb(255, 255, 255)'; }
+      const bg = luminance(paint);
       return ['.ht-down', '.ht-warn', '.ht-link'].map((selector) => {
         const fg = luminance(getComputedStyle(el.querySelector(selector)!).color);
         return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
