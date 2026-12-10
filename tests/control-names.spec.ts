@@ -397,13 +397,12 @@ test('the contrast reader measures a tinted button as painted, and still catches
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.evaluate(installContrastReader);
-  const viewHosts = page.locator('.br a.br-btn', { hasText: 'View hosts' });
+  const viewHosts = page.locator('.br-list a', { hasText: 'View hosts' });
   await expect(viewHosts).toBeVisible({ timeout: 20_000 });
 
-  const read = await page.evaluate(() => {
+  const read = await viewHosts.evaluate((real) => {
     type Reader = { bgOf: (e: Element) => number[]; fgOf: (e: Element) => number[]; ratio: (a: number[], b: number[]) => number };
     const { bgOf, fgOf, ratio } = (window as unknown as { __contrast: Reader }).__contrast;
-    const real = document.querySelector('.br a.br-btn')!;
     // Rebuild the old blue tint with fixed colours, so the reader check
     // stays independent of the current house palette (about 5.2:1).
     const tinted = document.createElement('span');

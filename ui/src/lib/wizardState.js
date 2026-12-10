@@ -12,6 +12,15 @@ export function saveDraft(storage, id, account, answers) {
   if (!account) return
   try { storage.setItem(draftKey(id, account), JSON.stringify(cleanAnswers(answers))) } catch { /* Private browsing may refuse storage. */ }
 }
+// Account data can arrive before the tenant-change event. Drop the old forms
+// before rendering a new account, so their answers cannot enter its drafts.
+export function scopeWizardAccount(state, account) {
+  if (!account || state.account === account) return state
+  if (!state.account) return { ...state, account }
+  return { ...state, account, slots: {
+    [state.job]: { n: (state.slots[state.job]?.n ?? 0) + 1, given: {}, answers: {} },
+  } }
+}
 export function stepItems(total, step) {
   return Array.from({ length: total }, (_, i) => ({ number: i + 1, current: i + 1 === step, clickable: i + 1 < step }))
 }

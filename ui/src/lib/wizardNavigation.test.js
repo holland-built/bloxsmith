@@ -264,6 +264,39 @@ test('changing account leaves Check and clears the old account answers', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(form.props.start)), {})
 })
 
+for (const order of ['account first', 'reset event first']) {
+  test(`an account switch cannot save the old example in the new draft: ${order}`, () => {
+    const hp = { job: 'ip', step: '2' }
+    let account = 't1'
+    const values = new Map()
+    const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
+    const { page, events } = automatePage(hp, {
+      usePurpose: () => 'demo', localStorage: storage,
+      useApi: () => ({ data: { active: account, runs: [] }, refetch() {} }),
+    })
+    nodes(page.current, n => n.props.job === 'ip' && n.props.onPick)[0].props.onPick({ name: 'printer-02', space: 'old-space' })
+    page.render()
+    const form = () => nodes(page.current, n => n.props.account)[0]
+    const saveForm = () => mount('../tabs/Automate.jsx', 'QuickJob', {
+      localStorage: storage, useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }),
+      useApi: () => ({ data: {}, loading: false }), quickDetailsNeeds, allocateLines, recordLines,
+      MACHINE_TEXT: {}, FIELD_CLS: '', FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard',
+      MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
+    }, form().props)
+    saveForm()
+    assert.equal(wizardState.readDraft(storage, 'job-ip', 't1').name, 'printer-02')
+    if (order === 'reset event first') { events['bx:tenant-changed'](); page.render(); saveForm() }
+    account = 't2'
+    page.render()
+    saveForm()
+    assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').name, '', 'the new account must never receive the old example')
+    assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').space, '')
+    if (order === 'account first') { events['bx:tenant-changed'](); page.render(); saveForm() }
+    assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').name, '')
+    assert.equal(wizardState.readDraft(storage, 'job-ip', 't1').name, 'printer-02', 'the old account keeps its own draft')
+  })
+}
+
 test('a quick address link resolves its network space before offering a default', () => {
   let resolved = { space: '', subnet: 'network-1', pending: true }
   const direct = { status: 'idle', reset() {}, markStale() {} }

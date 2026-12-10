@@ -18,13 +18,14 @@
 @media (pointer: coarse) { .br-down-retry { min-height: 44px } }
 .br-down-wait { font-size: var(--text-hint); color: var(--color-dim) }
 
-.br a.br-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; white-space: nowrap; transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out }
+.br a.br-btn, .br a.br-secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; white-space: nowrap; transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out }
 /* The briefing action uses the shared primary button pair. */
-.br a.br-btn { min-height: 32px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--color-border); font-size: var(--text-copy); color: var(--color-on-accent); background: var(--color-accent) }
-.br-list li + li a.br-btn { color: var(--color-txt); background: var(--color-card) }
-.br a.br-btn:active { scale: .96 }
+.br a.br-btn, .br a.br-secondary { min-height: 32px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid transparent; font-size: var(--text-copy) }
+.br a.br-btn { color: var(--color-on-accent); background: var(--color-accent) }
+.br a.br-secondary { color: var(--color-txt); background: var(--color-accent-muted) }
+.br a.br-btn:active, .br a.br-secondary:active { scale: .96 }
 @media (hover: hover) {
-  .br a.br-btn:hover { border-color: var(--color-border-hover) }
+  .br a.br-btn:hover, .br a.br-secondary:hover { border-color: var(--color-border-hover) }
 }
 
 /* One slim row: the page name and date on the left, Updated on the right.
@@ -50,14 +51,14 @@
 .br-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-block: 10px; border-bottom: 1px solid var(--ov-line) }
 .br-title { font-size: var(--text-copy); line-height: 1.35; min-width: 0; overflow-wrap: anywhere }
 .br-list .crit .br-title { font-weight: 600 }
-@media (pointer: coarse) { .br a.br-btn { min-height: 44px } }
+@media (pointer: coarse) { .br a.br-btn, .br a.br-secondary { min-height: 44px } }
 @media (max-width: 560px) {
   .br-fact { grid-template-columns: minmax(0, 1fr) }
   /* The action is a plain link on the issue's own line. Its 44px height is the
      row's height, so the row needs no padding of its own. */
   .br-list li { padding-block: 0 }
   .br-list .br-title { padding-block: 6px }
-  .br .br-list a.br-btn { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
+  .br .br-list a.br-btn, .br .br-list a.br-secondary { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
 }
 
 /* The tiles and Services board below the briefing, kept readable on a phone:
@@ -87,7 +88,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .br-rail, .br-read > section { animation: br-fade 200ms linear both }
-  .br a.br-btn:active { scale: 1 }
+  .br a.br-btn:active, .br a.br-secondary:active { scale: 1 }
 }
 @keyframes br-in { from { opacity: 0; filter: blur(4px); transform: translateY(12px) } }
 @keyframes br-fade { from { opacity: 0 } }

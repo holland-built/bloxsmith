@@ -58,6 +58,7 @@
   --color-border: #303030;
   --color-accent: #F3F3F3;
   --color-accent-muted: #262626;
+  --color-pick-bg: var(--color-accent-muted);
 
   --color-bg: var(--color-background-body);
   --color-card: var(--color-background-card);
@@ -151,7 +152,6 @@
   --pill-neutral-bg: #262626;
   --pill-neutral-fg: #B9B9B9;
   --shadow-surface: 0 1px 2px rgb(0 0 0 / .5), 0 4px 12px rgb(0 0 0 / .4);
-  --color-pick-bg: var(--color-accent-muted);
   --color-pick-ring: transparent;
 }
 

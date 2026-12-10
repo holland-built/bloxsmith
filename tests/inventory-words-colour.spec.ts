@@ -66,7 +66,18 @@ for (const theme of ['dark', 'light']) {
       // "View hosts" and Hide are secondary buttons, field-coloured, not the
       // picked tint (GUI audit R2-A8).
       const primaryText = await computed(page, 'color', 'var(--color-on-accent)');
+      await expect(page.locator('.br a.br-btn')).toHaveCount(1);
       for (const el of await page.locator('.br a.br-btn').all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(primaryText);
+      const primaryFill = await computed(page, 'backgroundColor', 'var(--color-accent)');
+      expect(await page.locator('.br a.br-btn').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(primaryFill);
+      const quietActions = page.locator('.br a.br-secondary');
+      expect(await quietActions.count()).toBeGreaterThan(0);
+      const quietText = await computed(page, 'color', 'var(--color-txt)');
+      const quietFill = await computed(page, 'backgroundColor', 'var(--color-accent-muted)');
+      for (const el of await quietActions.all()) {
+        expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(quietText);
+        expect(await el.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(quietFill);
+      }
       const field = await computed(page, 'color', 'var(--color-field-txt)');
       for (const el of await page.locator('.ov-btn').all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(field);
     });

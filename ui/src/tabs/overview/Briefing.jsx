@@ -94,11 +94,11 @@ export default function Briefing({ board, services, dns, licenses, audit, update
             </h2>
             {problems.length ? (
               <ol className="br-list">
-                {problems.map((r) => (
+                {problems.map((r, i) => (
                   <li key={r.key} className={r.sev} data-problem={r.key}>
                     <Mark sev={r.sev} />
                     <Tip tip={tipFor(r)} className="br-title">{r.title}{r.isNew && <em className="br-new">New</em>}</Tip>
-                    <a className="br-btn" href={r.href} aria-label={`${r.action}: ${r.title}`}>{r.action}</a>
+                    <a className={i === 0 ? 'br-btn' : 'br-secondary'} href={r.href} aria-label={`${r.action}: ${r.title}`}>{r.action}</a>
                   </li>
                 ))}
               </ol>

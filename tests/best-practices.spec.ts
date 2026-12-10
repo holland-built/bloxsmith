@@ -80,7 +80,8 @@ test('Help opens the section for this page', async ({ page }) => {
   await page.goto('/#best-practices');
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Help: Health check');
-  await expect(page.getByRole('dialog')).toContainText('A check never says passed when it couldn');
+  await expect(page.getByRole('dialog')).toContainText('What it is for: Find problems in your Infoblox setup.');
+  await expect(page.getByRole('dialog')).toContainText("Passed means the whole list was checked and no problem was found. Couldn't tell means the data was missing, incomplete or unable to prove the answer.");
 });
 
 test('with the backend unreachable, no check claims to have passed', async ({ page }) => {

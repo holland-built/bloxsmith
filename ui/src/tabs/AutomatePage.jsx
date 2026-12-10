@@ -13,7 +13,7 @@ import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { quickJobAccount, quickPageTitle } from '../lib/quickJobs.js'
-import { saveDraft } from '../lib/wizardState.js'
+import { saveDraft, scopeWizardAccount } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
@@ -69,7 +69,7 @@ function follow(state, hp) {
   else if (Object.keys(given).length === 0) slot = { ...old, given, answers: { clear: (old.answers.clear || 0) + 1 } }
   else slot = { n: old.n + (needsFresh(job, old.given, given) ? 1 : 0), given, answers: answersFor(job, given) }
   if (job === state.job && slot === old) return state
-  return { job, slots: { ...state.slots, [job]: slot } }
+  return { ...state, job, slots: { ...state.slots, [job]: slot } }
 }
 
 const hrefOf = (id, given = {}) => `#automate?${new URLSearchParams({ job: id, ...given })}`
@@ -168,7 +168,12 @@ export default function AutomatePage() {
   const demo = usePurpose() === 'demo'
   const switches = useGroups()
   const hp = useHashParams()
-  const [state, setState] = useState(() => follow({ job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
+  const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
+  const vaultApi = useApi('/api/vault/status')
+  const account = quickJobAccount(vaultApi.data, runsApi.data)
+  const [savedState, setState] = useState(() => follow({ account, job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
+  const state = scopeWizardAccount(savedState, account)
+  if (state !== savedState) setState(state)
   const { job, slots } = state
   const hpKey = JSON.stringify(hp)
   useEffect(() => { setState((s) => follow(s, JSON.parse(hpKey))) }, [hpKey])
@@ -178,14 +183,11 @@ export default function AutomatePage() {
   useEffect(() => {
     const fresh = () => {
       setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: 2 } : {}) })
-      setState((s) => ({ job: s.job, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
+      setState((s) => ({ ...s, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
     }
     window.addEventListener('bx:tenant-changed', fresh)
     return () => window.removeEventListener('bx:tenant-changed', fresh)
   }, [job, hp.more])
-  const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
-  const vaultApi = useApi('/api/vault/status')
-  const account = quickJobAccount(vaultApi.data, runsApi.data)
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)
 
@@ -201,7 +203,7 @@ export default function AutomatePage() {
 
   const openPlanned = (j) => {
     saveDraft(localStorage, `job-${j.job}`, account, {})
-    setState((s) => ({ job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
+    setState((s) => ({ ...s, job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
     if (j.job === job) focusJob(job)
     window.location.hash = hrefOf(j.job, QUICK.has(j.job) ? { step: 2 } : {})
   }
