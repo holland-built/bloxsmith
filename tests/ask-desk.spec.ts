@@ -124,3 +124,18 @@ test('the menu, the page title and the panel all say Ask AI, and #ai opens it', 
   await expect(rail.getByRole('link', { name: 'Ask AI', exact: true })).toHaveAttribute('href', '#ai');
   await expect(rail.getByRole('link', { name: 'AI', exact: true })).toHaveCount(0);
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: Stop uses the error fill and its readable foreground`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
+    await page.route('**/api/query', () => {});
+    await page.goto('/#ai');
+    await page.getByPlaceholder('Ask a question or describe a job').fill('Show the hosts');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const stop = page.getByRole('button', { name: 'Stop', exact: true });
+    await expect(stop).toHaveCSS('background-color', theme === 'light' ? 'rgb(201, 48, 58)' : 'rgb(255, 112, 93)');
+    await expect(stop).toHaveCSS('color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(8, 9, 10)');
+    await stop.click();
+    await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeVisible();
+  });
+}
