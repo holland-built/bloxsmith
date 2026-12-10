@@ -251,6 +251,11 @@ for (const theme of ['light', 'dark']) {
     const trackColour = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
     const picked = theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)';
     await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
+    // Changing only the mark token must recolour the track; field edges are unrelated.
+    await track.evaluate(el => el.style.setProperty('--color-chart-other', 'rgb(123, 124, 125)'));
+    await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::after').backgroundColor)).toBe('rgb(123, 124, 125)');
+    await track.evaluate(el => el.style.removeProperty('--color-chart-other'));
+    await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
     await expect(selected).toHaveCSS('background-color', picked);
     await expect(selected).toHaveCSS('font-weight', '600');
     await hover.hover();
