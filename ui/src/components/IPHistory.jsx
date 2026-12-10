@@ -1,0 +1,44 @@
+import { useApi, SLOW_COLD_TIMEOUT_MS } from '../lib/api.js'
+import { ipHistoryRows } from '../lib/ipHistory.js'
+import { FeedUnavailable, Skeleton, FOCUS_RING } from './ui.jsx'
+import './RecordPanels.css'
+
+const NOTE = 'This is what Infoblox has on record. It lists addresses it has seen, so an old holder may be missing.'
+
+export default function IPHistory({ cqid, ip, onSelect }) {
+  const history = useApi(`/api/csp/ip-history?${cqid ? 'cqid' : 'ip'}=${encodeURIComponent(cqid || ip)}`, { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const data = history.data
+  const title = cqid ? 'Past addresses' : `Who has had ${ip}`
+  const rows = ipHistoryRows(Array.isArray(data?.rows) ? data.rows : [])
+  const failed = !!history.error || (!history.loading && (!['ok', 'empty'].includes(data?.availability) || !Array.isArray(data?.rows)))
+  const labels = cqid ? ['Address', 'From', 'Until', 'How long'] : ['Device', 'Type', 'From', 'Until', 'How long']
+
+  return (
+    <section className="ip-history record-panel" aria-label={title}>
+      <h3 className="text-copy font-semibold mb-3">{title}</h3>
+      {history.loading && !data ? <Skeleton h={120} /> : failed ? (
+        <FeedUnavailable label={cqid ? "Couldn't read past addresses" : `Couldn't look up ${ip}`} reason={data?.reason || history.error?.message} onRetry={history.refetch} />
+      ) : rows.length === 0 ? (
+        <p role="status" className="py-3">{cqid ? 'No addresses on record' : 'No device on record'}. Infoblox has no matching history.</p>
+      ) : (
+        <>
+          {data.truncated && <p role="status" className="text-warn mb-2">Some history may be missing. Showing the newest 200 records.</p>}
+          <table className="history-table" aria-label={title}>
+            <thead><tr>{labels.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <tbody>{rows.map((row, i) => {
+              const device = row.cqid ? <button type="button" className={`text-link text-left ${FOCUS_RING}`} onClick={() => onSelect({ cqid: row.cqid, name: row.name })}>{row.name || row.cqid}</button> : <span>{row.name || 'Name not recorded'}</span>
+              const cells = [
+                ...(cqid ? [row.ip] : [device, row.resource_type || 'Not recorded']),
+                row.heldFrom,
+                row.status === 'seen once' ? 'seen once' : row.stillSeen ? 'still seen' : row.until,
+                row.howLong,
+              ]
+              return <tr key={`${row.cqid}-${row.ip}-${row.from_time}-${i}`}>{cells.map((cell, index) => <td key={labels[index]} data-label={labels[index]}><span>{cell}</span></td>)}</tr>
+            })}</tbody>
+          </table>
+        </>
+      )}
+      <p className="text-muted mt-3">{NOTE}</p>
+    </section>
+  )
+}

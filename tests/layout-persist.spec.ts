@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-const DECLARED_ORDER = ['dns-hero', 'license-inventory'];
+const DECLARED_ORDER = ['dns-hero', 'license-inventory', 'licence-use'];
 
 // A saved order naming only license-inventory. dns-hero, declared FIRST, is
 // deliberately OMITTED — an omitted panel must go to the end rather than vanish
@@ -60,7 +60,8 @@ const SAVED_SPANS = { 'dns-hero': 6, 'license-inventory': 2 };
 
 const EXPECTED_ORDER = [
   'license-inventory',
-  'dns-hero', // omitted from the saved order -> goes to the end
+  'dns-hero', // omitted panels follow the saved order, in their declared order
+  'licence-use',
 ];
 
 const SAVE_BODY = {
@@ -74,7 +75,7 @@ type Page = import('@playwright/test').Page;
 async function gotoOverview(page: Page, width = 1920) {
   await page.setViewportSize({ width, height: 1080 });
   await page.goto('/#overview');
-  // Both panels mounted. The layout GET resolves on mount and the grid
+  // All three panels mounted. The layout GET resolves on mount and the grid
   // re-applies on a rAF, so wait for the count and then let that settle.
   await page.waitForFunction(
     (n) => document.querySelectorAll('[data-panel-id]').length === n,

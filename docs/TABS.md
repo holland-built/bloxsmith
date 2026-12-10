@@ -70,6 +70,14 @@ Updated shows when the inventory arrived. Point at it to see how much was read. 
 
 DNS Query Rate shows the average number of lookups each second. License Inventory shows each licence and when it expires.
 
+Licence use sits beside License Inventory and shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
+
+<!-- panel-sources:start -->
+| Page | Panel | Built from | Can Build a chart redraw it? | Why not |
+|---|---|---|---|---|
+| Overview | Licence use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
+<!-- panel-sources:end -->
+
 ## Daily report
 
 What it is for: See the issues to review today.
@@ -137,6 +145,8 @@ What it can change: Read only. Search and filters do not change a device.
 3. Open a row to see its addresses, model and location.
 
 A name search checks every device on the server. An address search checks devices seen in the last seven days, so a device that has been offline longer may not appear. The type filter does not apply to an address search.
+
+Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its detail and Past addresses. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
 
 Coverage gaps compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off.
 

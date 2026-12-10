@@ -67,12 +67,12 @@ test.beforeEach(async ({ page }, testInfo) => {
 const VIEW = '__layout_overview';
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-// Two since the service board (2026-11-09). At 1920 each fills its own row:
+// Three since Licence use joined the inventory (2026-12-10). At 1920:
 // license-inventory needs more than the two tracks dns-hero (span 4) leaves, so
 // the flush-rows rule hands dns-hero those two and it renders span 6 with no
 // user override. Tests below compare against the span a panel had before the
 // gesture rather than asserting an empty inline span.
-const DECLARED_ORDER = ['dns-hero', 'license-inventory'];
+const DECLARED_ORDER = ['dns-hero', 'license-inventory', 'licence-use'];
 
 type Page = import('@playwright/test').Page;
 
@@ -182,7 +182,7 @@ test('P9a: dragging card A past card B persists the new order and it survives a 
   // dns-hero is first; drop it on the right half of the card in slot 1.
   await dragOntoRightHalfOf(page, 'dns-hero', 1);
 
-  const AFTER_DRAG = ['license-inventory', 'dns-hero'];
+  const AFTER_DRAG = ['license-inventory', 'dns-hero', 'licence-use'];
   expect(await domOrder(page)).toEqual(AFTER_DRAG);
 
   const blob = await savedBlob(request);
@@ -204,15 +204,14 @@ test('two drags in a row keep DOM order and visual order in step', async ({ page
   test.setTimeout(120_000);
   await gotoOverview(page, 1920, 2400);
 
-  // Two panels, so two drags is a round trip: dns-hero goes after
-  // license-inventory, then license-inventory goes back after it.
+  // Swap the first two panels twice; Licence use stays third throughout.
   await dragOntoRightHalfOf(page, 'dns-hero', 1);
-  expect(await domOrder(page)).toEqual(['license-inventory', 'dns-hero']);
+  expect(await domOrder(page)).toEqual(['license-inventory', 'dns-hero', 'licence-use']);
 
   // Dropped on the RIGHT half of the card in slot 1, so it lands after that
   // card, not before it.
   await dragOntoRightHalfOf(page, 'license-inventory', 1);
-  expect(await domOrder(page)).toEqual(['dns-hero', 'license-inventory']);
+  expect(await domOrder(page)).toEqual(['dns-hero', 'license-inventory', 'licence-use']);
 
   // Visual order is read off the rendered boxes (top, then left) and must be
   // the same list. This is the assertion a CSS-`order` implementation fails.
@@ -366,13 +365,13 @@ test('P9c: a keyboard-only run moves a card a position, changes its span, and bo
   await page.keyboard.press('Enter');
   expect(await activeHandlePanel(page)).toBe('dns-hero');
   await expect(page.locator('[data-panel-id="dns-hero"] [data-layout-handle]')).toHaveAttribute('aria-pressed', 'true');
-  expect(await liveText(page)).toContain('Position 1 of 2');
+  expect(await liveText(page)).toContain('Position 1 of 3');
 
-  // One position right: Overview has two panels, so dns-hero lands last.
+  // One position right: dns-hero lands between inventory and Licence use.
   await page.keyboard.press('ArrowRight');
-  expect(await liveText(page)).toBe('Moved to position 2 of 2');
+  expect(await liveText(page)).toBe('Moved to position 2 of 3');
 
-  const AFTER_MOVE = ['license-inventory', 'dns-hero'];
+  const AFTER_MOVE = ['license-inventory', 'dns-hero', 'licence-use'];
   expect(await domOrder(page)).toEqual(AFTER_MOVE);
   // Focus survived two re-sorts of the real DOM children.
   expect(await activeHandlePanel(page)).toBe('dns-hero');
@@ -694,7 +693,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 // counted in the browser on 2026-08-08 and written down by hand. `provision`
 // is the subnet mode, which is the one it opens on.
 const TAB_PANEL_COUNTS: Record<string, number> = {
-  overview: 2,
+  overview: 3,
   daily: 5,
   network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups
