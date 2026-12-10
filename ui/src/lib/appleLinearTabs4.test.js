@@ -47,3 +47,14 @@ test('Undo and history uses a neutral selected chip and the restore overlay shad
   assert.doesNotMatch(list, /borderColor: COLORS\.link/)
   assert.match(read('components/RestoreCheck.jsx'), /shadow-\[var\(--shadow-overlay\)\]/)
 })
+
+test('Drift already uses themed status pills and control corners', () => {
+  const source = read('tabs/Drift.jsx').replace(/\/\/[^\n]*/g, '')
+  assert.doesNotMatch(source, /#[\da-f]{3,8}\b|rgba?\(|hsla?\(|borderRadius:/i)
+  for (const role of ['crit', 'warn', 'ok']) {
+    assert.ok(source.includes(`var(--pill-${role}-bg)`))
+    assert.ok(source.includes(`var(--pill-${role}-fg)`))
+  }
+  assert.match(source, /rounded-control/)
+  assert.match(source, /background: COLORS\.accent, color: COLORS\.onAccent/)
+})
