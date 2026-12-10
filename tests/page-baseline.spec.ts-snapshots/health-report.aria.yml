@@ -1,0 +1,152 @@
+- main "Health Check report page":
+  - article:
+    - heading "Health Check report" [level=1]
+    - paragraph: Reads your Infoblox Portal. Changes nothing.
+    - paragraph:
+      - text: Baseline Tenant · Read
+      - time: 12/10/2026, 11:42:00 AM
+    - button "Print report"
+    - button "Download network map (.drawio)"
+    - list "Checks at a glance":
+      - listitem: 1 High
+      - listitem: 1 Medium
+      - listitem: 0 Low
+      - listitem: 1 Passed
+      - listitem: 1 Couldn't tell
+    - paragraph: One high problem needs attention; one more needs review.
+    - heading "Your Grid" [level=2]
+    - region "Grid corp-grid":
+      - heading "corp-grid" [level=3]
+      - paragraph: Grid Master
+      - strong: 10.0.0.1
+      - paragraph: High availability
+      - text: Couldn't tell
+      - paragraph: The Portal does not say whether a standby is ready.
+      - paragraph: Members seen
+      - strong: "2"
+      - region "corp-grid members, scroll sideways for more columns":
+        - table:
+          - rowgroup:
+            - row "Name Role Status Version Address Location":
+              - columnheader "Name"
+              - columnheader "Role"
+              - columnheader "Status"
+              - columnheader "Version"
+              - columnheader "Address"
+              - columnheader "Location"
+          - rowgroup:
+            - row "gm01.corp.example Grid Master ✓ Online 9.0.4 10.0.0.1 Chicago":
+              - cell "gm01.corp.example"
+              - cell "Grid Master"
+              - cell "✓ Online"
+              - cell "9.0.4"
+              - cell "10.0.0.1"
+              - cell "Chicago"
+            - row "dns01.corp.example DNS and DHCP ▲ offline 9.0.1 10.0.0.2 Dallas":
+              - cell "dns01.corp.example"
+              - cell "DNS and DHCP"
+              - cell "▲ offline"
+              - cell "9.0.1"
+              - cell "10.0.0.2"
+              - cell "Dallas"
+    - heading "Problems, highest first" [level=2]
+    - article:
+      - heading "High The Grid has no standby for the Grid Master" [level=3]
+      - term: What we found
+      - definition: The Grid has no standby for the Grid Master
+      - term: Why it matters
+      - definition: If the Grid Master stops, changes must wait.
+      - term: Affected
+      - definition:
+        - list:
+          - listitem: corp-grid · No candidate found
+    - article:
+      - heading "Medium Zones need another name server" [level=3]
+      - term: What we found
+      - definition: Zones need another name server
+      - term: Why it matters
+      - definition: A single server can stop answering.
+      - term: Affected
+      - definition:
+        - list:
+          - listitem: zone-1.example · One name server
+          - listitem: zone-2.example · One name server
+          - listitem: zone-3.example · One name server
+          - listitem: zone-4.example · One name server
+          - listitem: zone-5.example · One name server
+          - listitem: zone-6.example · One name server
+          - listitem: zone-7.example · One name server
+          - listitem: zone-8.example · One name server
+          - listitem: zone-9.example · One name server
+          - listitem: zone-10.example · One name server
+          - listitem: zone-11.example · One name server
+          - listitem: zone-12.example · One name server
+          - listitem: zone-13.example · One name server
+          - listitem: zone-14.example · One name server
+          - listitem: zone-15.example · One name server
+          - listitem: zone-16.example · One name server
+          - listitem: zone-17.example · One name server
+          - listitem: zone-18.example · One name server
+          - listitem: zone-19.example · One name server
+          - listitem: zone-20.example · One name server
+          - listitem: zone-21.example · One name server
+          - listitem: zone-22.example · One name server
+          - listitem: zone-23.example · One name server
+          - listitem: zone-24.example · One name server
+          - listitem: zone-25.example · One name server
+          - listitem: zone-26.example · One name server
+          - listitem: zone-27.example · One name server
+          - listitem: zone-28.example · One name server
+          - listitem: zone-29.example · One name server
+          - listitem: zone-30.example · One name server
+          - listitem: zone-31.example · One name server
+          - listitem: zone-32.example · One name server
+          - listitem: zone-33.example · One name server
+          - listitem: zone-34.example · One name server
+          - listitem: zone-35.example · One name server
+          - listitem: zone-36.example · One name server
+          - listitem: zone-37.example · One name server
+          - listitem: zone-38.example · One name server
+          - listitem: zone-39.example · One name server
+          - listitem: zone-40.example · One name server
+          - listitem: zone-41.example · One name server
+          - listitem: zone-42.example · One name server
+          - listitem: zone-43.example · One name server
+          - listitem: zone-44.example · One name server
+          - listitem: zone-45.example · One name server
+          - listitem: zone-46.example · One name server
+          - listitem: zone-47.example · One name server
+          - listitem: zone-48.example · One name server
+          - listitem: zone-49.example · One name server
+          - listitem: zone-50.example · One name server
+        - paragraph: and 13 more
+    - group: 1 check passed (open to see them)
+    - heading "Checks that could not tell" [level=2]
+    - heading "Couldn't tell Backup status" [level=3]
+    - paragraph: The Portal did not report backups.
+    - region "What this report could not see":
+      - heading "What this report could not see" [level=2]
+      - paragraph: This report only reads what the Portal shows. A clean result here does not cover these.
+      - list:
+        - listitem:
+          - text: Not read
+          - strong: Grid settings.
+          - text: Security, authentication and logging settings
+        - listitem:
+          - text: Not read
+          - strong: Capacity and database percent.
+          - text: How full each member is
+        - listitem:
+          - text: Not read
+          - strong: Backup schedule.
+          - text: Whether backups run and where they go
+        - listitem:
+          - text: Not read
+          - strong: Grid licences.
+          - text: What is licensed and when it ends
+        - listitem:
+          - text: Not read
+          - strong: Feature use.
+          - text: Which features are switched on and used
+      - list:
+        - listitem: "DDNS settings: completeness is not established."

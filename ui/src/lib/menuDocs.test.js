@@ -21,7 +21,7 @@ test('the menu has Dashboard, Automate and Demo, with every page grouped exactly
 })
 
 test('existing page addresses still reach a page and old job links keep their answers', () => {
-  for (const id of ['overview', 'daily', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'audit', 'changes', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab', 'ai', 'chart']) {
+  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'audit', 'changes', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab', 'ai', 'chart']) {
     assert.ok(tabs.some((t) => t.id === id), id)
   }
   assert.equal(movedAddress('#selfservice?space=one'), '#automate?job=ip&space=one')
@@ -83,7 +83,7 @@ test('the requested messages give a plain result or a next step', () => {
 test('the visible menu has the picked order and Dashboard subheadings', () => {
   const hidden = new Set([...app.matchAll(/\{ id: '([^']+)'[^\n]+hidden: true/g)].map((m) => m[1]))
   assert.deepEqual(groups.map((g) => g.tabIds.filter((id) => !hidden.has(id))), [
-    ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'value', 'drift', 'chart', 'ai'],
+    ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'health-report', 'value', 'drift', 'chart', 'ai'],
     ['automate', 'selfservice', 'provision', 'editor', 'lists', 'made'],
     ['demo', 'demo-data', 'demo-ready'],
   ])

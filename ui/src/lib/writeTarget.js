@@ -50,3 +50,25 @@ export function useChangeRef() {
   }, [])
   return { on, ref, change: setRef, valid: validRef(ref) }
 }
+
+// A report is opt-in even on a read-only account. Clear the old answer while
+// re-reading so a setting change cannot keep the previous account's report on.
+export function useHealthReportSetting() {
+  const [state, setState] = useState({ loading: true, enabled: false, name: '' })
+  useEffect(() => {
+    let live = true
+    let seq = 0
+    const load = async () => {
+      const mine = ++seq
+      setState({ loading: true, enabled: false, name: '' })
+      const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
+      if (!live || mine !== seq) return
+      const d = r.data
+      setState({ loading: false, enabled: !!(r.ok && d?.known && d.health_report), name: d?.label || d?.tenant || 'This account', tenant: d?.tenant || '', error: !r.ok || !d?.known ? (d?.reason || d?.error || 'Could not read the report setting.') : '' })
+    }
+    load()
+    window.addEventListener('bx:write-target', load)
+    return () => { live = false; window.removeEventListener('bx:write-target', load) }
+  }, [])
+  return state
+}

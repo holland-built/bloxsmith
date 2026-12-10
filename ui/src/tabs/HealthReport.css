@@ -1,0 +1,49 @@
+.health-report { padding: 24px; color: var(--color-txt); font-size: var(--text-copy); line-height: 1.5; overflow-wrap: anywhere; min-width: 0 }
+.health-report h2, .health-report h3 { font-size: var(--text-copy); font-weight: 600 }
+.health-report h2 { margin-bottom: 8px }
+.health-report > section, .health-report > div, .hr-verdict { margin-top: 24px }
+.hr-header { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap }
+.hr-header p { margin-top: 4px }
+.hr-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap }
+.hr-button { padding: 8px 12px; min-height: 44px; border: 1px solid transparent; border-radius: var(--radius-control); font: inherit; color: var(--color-txt); cursor: pointer; background: transparent }
+/* The approved report keeps its one blue action in both app themes. */
+.hr-primary { --color-accent: #0071e3; --color-on-accent: #fff; background: var(--color-accent); color: var(--color-on-accent) }
+.hr-button:disabled { opacity: .5; cursor: default }
+@media (hover: hover) { .hr-button:not(:disabled):hover { text-decoration: underline } }
+.hr-muted { color: var(--color-muted) }
+.hr-crit { color: var(--color-crit) }.hr-warn { color: var(--color-warn) }.hr-ok { color: var(--color-ok) }.hr-link { color: var(--color-link) }
+.hr-card { background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); padding: 16px; min-width: 0 }
+.hr-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; padding: 0; list-style: none }
+.hr-tiles .hr-card { padding: 12px }
+.hr-number { display: block; line-height: 1.1; margin-bottom: 4px; font-weight: 600; font-variant-numeric: tabular-nums }
+.hr-mark { display: inline-flex; gap: 6px; align-items: center; font-weight: 500 }
+.hr-mark > span { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border: 1.5px solid currentColor; border-radius: var(--radius-mark); font-weight: 600; line-height: 1 }
+.hr-verdict { margin-top: 14px; font-size: var(--text-copy); font-weight: 500 }
+.hr-grid { margin-top: 12px }.hr-grid-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0 12px }
+.hr-table { max-width: 100%; overflow-x: auto; border: 1px solid var(--color-card-border); border-radius: var(--radius-control) }
+.hr-table table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: inherit }
+.hr-table th, .hr-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-card-border) }
+.hr-table th { color: var(--color-muted); font-weight: 500 }.hr-table tr:last-child td { border-bottom: 0 }
+.hr-problem { margin-top: 10px; padding: 14px }.hr-problem h3 { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap }
+.hr-problem dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; margin-top: 10px }
+.hr-problem dt { color: var(--color-muted) }.hr-problem dd { margin: 0 }.health-report ul:not(.hr-tiles) { padding-left: 20px; list-style: disc }
+.hr-passed { padding: 0 14px }
+.hr-passed summary { cursor: pointer; min-height: 44px; align-content: center }.hr-passed ul { margin-top: 12px }.hr-passed-print { display: none }
+.hr-limits ul:not(.hr-appendix) { padding: 0; list-style: none; margin-top: 12px }.hr-limits li { margin-top: 8px }.hr-limits ul:not(.hr-appendix) li { display: flex; gap: 10px; align-items: baseline }
+.hr-tag { flex: none; color: var(--color-muted); border: 1px solid var(--color-border); border-radius: var(--radius-mark); padding: 1px 6px }
+.hr-appendix { margin-top: 16px; color: var(--color-muted) }
+@media (max-width: 767px) {
+  .health-report { padding: 16px }.hr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .hr-grid-summary { grid-template-columns: minmax(0, 1fr) }.hr-actions, .hr-actions .hr-button { width: 100% }.hr-problem dl { grid-template-columns: minmax(0, 1fr) }.hr-problem dt { margin-top: 4px }
+}
+@page health-report { size: letter; margin: 0.5in }
+@media print {
+  html:has(.health-report) { color-scheme: light !important }
+  body:has(.health-report) *:not(:has(.health-report)):not(.health-report):not(.health-report *) { display: none !important }
+  html:has(.health-report), body:has(.health-report), body:has(.health-report) *:has(.health-report) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #fff !important; transform: none !important; animation: none !important }
+  .health-report { page: health-report; padding: 0; background: #fff; color: #111; --color-card: #fff; --color-txt: #111; --color-muted: #444; --color-card-border: #ccc; --color-border: #999; --color-crit: #a71919; --color-warn: #805000; --color-ok: #166534; --color-link: #2456b8; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  .hr-actions, .hr-passed { display: none !important }.hr-passed-print { display: block }
+  .hr-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)) }.hr-tiles > :last-child { grid-column: auto }
+  .hr-grid-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) }.hr-table { overflow: visible }.hr-table table { min-width: 0; table-layout: fixed }.hr-table th, .hr-table td { padding: 6px }
+  .health-report section, .health-report article, .health-report tr, .hr-card { break-inside: avoid }
+}

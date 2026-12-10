@@ -24,6 +24,7 @@ const Drift = lazy(() => import('./tabs/Drift.jsx'))
 const SiteLists = lazy(() => import('./tabs/SiteLists.jsx'))
 const ProtectedNames = lazy(() => import('./tabs/ProtectedNames.jsx'))
 const Made = lazy(() => import('./tabs/Made.jsx'))
+const HealthReport = lazy(() => import('./tabs/HealthReport.jsx'))
 const BestPractices = lazy(() => import('./tabs/BestPractices.jsx'))
 const Value = lazy(() => import('./tabs/Value.jsx'))
 const Visibility = lazy(() => import('./tabs/Visibility.jsx'))
@@ -59,6 +60,7 @@ import { navPages } from './lib/navPages.js'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg, BrandEdit } from './components/BrandLogo.jsx'
+import { useHealthReportSetting } from './lib/writeTarget.js'
 import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js'
 
 const Provision = lazy(() => import('./tabs/Provision.jsx'))
@@ -73,6 +75,7 @@ const TABS = [
   { id: 'overview', label: 'Overview', el: Overview },
   { id: 'daily', label: 'Daily report', el: Daily },
   { id: 'best-practices', label: 'Health check', el: BestPractices },
+  { id: 'health-report', label: 'Health Check report', el: HealthReport },
   { id: 'value', label: 'Results', el: Value },
   { id: 'visibility', label: 'Visibility', el: Visibility, hidden: true },
   { id: 'network', label: 'Network', el: Network },
@@ -143,8 +146,8 @@ function hashTab() {
 const GROUPS = [
   {
     id: 'dashboard', label: 'Dashboard', note: 'Look, nothing changes',
-    tabIds: ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'value', 'drift', 'chart', 'ai', 'visibility', 'protected-names'],
-    subheadings: { overview: 'Today', daily: 'Today', network: 'What we have', dns: 'What we have', assets: 'What we have', infra: 'What we have', security: 'Are we safe', incidents: 'Are we safe', changes: 'Are we safe', audit: 'Are we safe', 'best-practices': 'Reports', value: 'Reports', drift: 'Reports', chart: 'Reports', ai: 'Reports', visibility: 'Reports', 'protected-names': 'Reports' },
+    tabIds: ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'health-report', 'value', 'drift', 'chart', 'ai', 'visibility', 'protected-names'],
+    subheadings: { overview: 'Today', daily: 'Today', network: 'What we have', dns: 'What we have', assets: 'What we have', infra: 'What we have', security: 'Are we safe', incidents: 'Are we safe', changes: 'Are we safe', audit: 'Are we safe', 'best-practices': 'Reports', 'health-report': 'Reports', value: 'Reports', drift: 'Reports', chart: 'Reports', ai: 'Reports', visibility: 'Reports', 'protected-names': 'Reports' },
   },
   {
     id: 'automate', label: 'Automate', note: 'Changes your Infoblox',
@@ -345,7 +348,8 @@ export default function App() {
   const navTab = tab === 'automate'
     ? ({ ip: 'selfservice', network: 'provision', branch: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
     : tab
-  const allowed = (id) => pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
+  const healthReport = useHealthReportSetting()
+  const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
@@ -685,7 +689,7 @@ export default function App() {
               <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {allowed(tab) ? <Active /> : (
+                    {allowed(tab) || tab === 'health-report' ? <Active healthReport={healthReport} onOpenSettings={() => setShowAccounts(true)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[TABS.find((t) => t.id === tab)?.gate || tab])} in Settings.</p>
                     )}
                   </Suspense>
