@@ -26,7 +26,7 @@ async function setup(page: Page, opts: { required?: boolean; readOnly?: boolean;
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: TENANT, runs: [
     ...(restored ? [{ id: 'replacement', source: 'restore', tenant: TENANT, status: 'built', created: '2026-12-10T14:02:00Z', objects: [{ kind: 'dns_record', id: NEW_ID, label: NAME, state: 'created' }] }] : []),
     { id: 'delete-run', source: 'delete', tenant: TENANT, status: 'built', created: '2026-12-09T14:02:00Z', objects: [
-      { kind: 'dns_record', id: ID, label: NAME, state: restored ? 'restored' : 'removed', before, ...(restored ? { new_id: NEW_ID } : {}) },
+      { kind: 'dns_record', id: ID, label: NAME, state: restored ? 'restored' : 'removed', has_copy: true, ...(restored ? { new_id: NEW_ID } : {}) },
       { kind: 'dns_record', id: 'dns/record/old-test', label: 'old-test.example.com', state: 'removed' },
     ] },
     { id: 'maker-run', source: 'dns', tenant: TENANT, status: 'built', created: '2026-12-09T10:00:00Z', objects: [{ kind: 'dns_record', id: ID, label: NAME, state: 'created' }] },

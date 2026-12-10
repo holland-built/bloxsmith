@@ -325,17 +325,17 @@ func TestDeleteSavesFullBodyOnlyOnApply(t *testing.T) {
 			}
 			rs, _ = d.ledger().List()
 			for _, x := range rs {
-				if x.Source == "delete" {
+				if x.Source == "delete" || desk {
 					raw, _ = json.Marshal(x.Objects[0])
 					var saved map[string]any
 					json.Unmarshal(raw, &saved)
 					before, _ := saved["before"].(map[string]any)
-					if before != nil && before["extra"] != nil && saved["state"] == "removed" {
+					if before != nil && before["rdata"] != nil && before["extra"] == nil && saved["state"] == "removed" {
 						return
 					}
 				}
 			}
-			t.Fatal("delete did not save full body on a delete run")
+			t.Fatal("delete did not save the allowlisted restore fields (and nothing else) on a delete run")
 		})
 	}
 }

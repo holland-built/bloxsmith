@@ -105,7 +105,7 @@ export default function MadeList({ ro, empty }) {
     // A kind with no delete on this page: say so, since there is no button to explain it.
     const noDelete = it.o && it.status === 'there' && it.o.state === 'created' && it.o.kind !== 'demo_server' && !canDelete(it.o.kind) && here(r)
     const deleted = it.deletion?.object
-    const hasCopy = deleted?.before && Object.keys(deleted.before).length > 0
+    const hasCopy = deleted?.has_copy === true || (deleted?.before && Object.keys(deleted.before).length > 0)
     const canRestore = here(r) && deleted?.state === 'removed' && hasCopy && RESTORE_KINDS.has(it.kind)
     if (it.status === 'gone' && it.deletion && !it.jobOnly && !held[it.key]) return (
       <li key={it.key} data-made-item={it.key} data-status="gone" className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 px-3 border-t border-border text-copy">

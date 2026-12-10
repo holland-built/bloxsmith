@@ -63,6 +63,9 @@ type Object struct {
 	Look string `json:"look,omitempty"`
 	// Before holds only restore inputs saved before a real delete, never a preview.
 	Before json.RawMessage `json:"before,omitempty"`
+	// HasCopy is set only on API responses, where Before is withheld, so the
+	// screen can tell a restorable delete from one with no saved copy.
+	HasCopy bool `json:"has_copy,omitempty"`
 	// NewID names the replacement after a restore; the original ID stays above.
 	NewID string `json:"new_id,omitempty"`
 }

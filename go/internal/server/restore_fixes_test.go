@@ -26,6 +26,10 @@ func TestRestoreRunResponsesHideBodies(t *testing.T) {
 	if strings.Contains(rr.Body.String(), `"before"`) {
 		t.Error("run list exposes before")
 	}
+	// The screen cannot see the saved copy, so the list must say a copy exists.
+	if !strings.Contains(rr.Body.String(), `"has_copy":true`) {
+		t.Error("run list does not tell the screen a saved copy exists (has_copy)")
+	}
 	_, pre := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"run":"deleted-run","dry":true}`)
 	raw, _ := json.Marshal(pre)
 	if strings.Contains(string(raw), `"before"`) {

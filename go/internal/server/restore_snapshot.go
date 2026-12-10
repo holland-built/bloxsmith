@@ -87,6 +87,7 @@ func withoutRestoreBodies(value any) any {
 			v.Objects = objects
 		}
 		for i := range v.Objects {
+			v.Objects[i].HasCopy = len(v.Objects[i].Before) > 0
 			v.Objects[i].Before = nil
 		}
 		return v
