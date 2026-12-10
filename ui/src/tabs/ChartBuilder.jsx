@@ -466,7 +466,7 @@ function HowPanel({ opts, picks, result, cube, any }) {
           </dl>
           <details>
             <summary className="text-note font-semibold cursor-pointer select-none">The query as sent</summary>
-            <pre className="text-note bg-field border border-border rounded-control p-2 mt-2 overflow-x-auto">
+            <pre className="text-note bg-field border border-border rounded-surface p-2 mt-2 overflow-x-auto">
               {JSON.stringify(query, null, 2)}
             </pre>
             {table.rows.length > 0 && (
