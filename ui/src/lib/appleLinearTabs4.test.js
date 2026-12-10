@@ -85,3 +85,12 @@ test('Drift already uses themed status pills and control corners', () => {
   assert.match(source, /rounded-control/)
   assert.match(source, /background: COLORS\.accent, color: COLORS\.onAccent/)
 })
+
+test('Unread Visibility rows retain a one-pixel edge in both themes', () => {
+  const css = read('tabs/visibility/Visibility.css')
+  assert.match(css, /\.vis-fr\.unk \{[^}]+outline: 1px solid var\(--color-warn-on-pick\); outline-offset: -1px/)
+  for (const theme of ['light', 'dark']) {
+    assert.ok(contrast(colour(theme, '--color-warn-on-pick'), colour(theme, '--color-card')) >= 3)
+    assert.ok(contrast(colour(theme, '--color-warn-on-pick'), colour(theme, '--color-fill-quiet')) >= 3)
+  }
+})

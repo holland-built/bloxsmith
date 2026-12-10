@@ -55,7 +55,7 @@
 .vis-fr.zero .vis-ct, .vis-fr.zero .vis-nm { color: var(--color-dim); font-weight: 400 }
 .vis-ct .vis-zero-n { color: var(--color-dim); text-decoration-color: color-mix(in srgb, var(--color-dim) 50%, transparent) }
 .vis-ct .vis-approx { color: var(--color-warn); text-decoration-color: color-mix(in srgb, var(--color-warn) 50%, transparent) }
-.vis-fr.unk { background: var(--color-fill-quiet); padding-left: 10px; padding-right: 8px; border-radius: var(--radius-mark) }
+.vis-fr.unk { background: var(--color-fill-quiet); outline: 1px solid var(--color-warn-on-pick); outline-offset: -1px; padding-left: 10px; padding-right: 8px; border-radius: var(--radius-mark) }
 .vis-unread { color: var(--color-warn); font-weight: 600; font-size: var(--text-copy); display: inline-flex; gap: 6px; align-items: center }
 .vis-unread svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.5 }
 .vis-where { grid-column: 1 / -1; font-size: var(--text-label); color: var(--color-txt); overflow-wrap: anywhere }
