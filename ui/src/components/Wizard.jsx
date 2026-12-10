@@ -22,6 +22,7 @@ export function WizardAccess({ onChanged }) {
     if (r.ok && r.data?.known) { setTarget(r.data); setError(''); onChanged?.(!!r.data.writable) }
     else setError('Could not check this account’s permission. Try again.')
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, []) // Read afresh each time this step opens.
   const makeReadOnly = async () => {
     setBusy(true)
@@ -106,6 +107,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (completed && next === 1 && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     if (next < entered.current) flowRef.current?.reset?.()
     setStep(completed ? next : hp.step)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hp.step, maxStep])
   useEffect(() => {
     const heading = panel.current?.querySelector('h2')
@@ -117,6 +119,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     const was = lastStatus.current
     lastStatus.current = flow?.status
     if (isWrite && flow?.status === 'applied' && was !== 'applied' && step < steps.length) move(step + 1)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow?.status, isWrite])
   const back = (n = step - 1) => {
     if (flowRef.current?.status === 'applied' && onRestart) { flowRef.current?.reset?.(); onRestart(); return }

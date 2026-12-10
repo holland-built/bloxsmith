@@ -421,6 +421,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const reset = () => f.reset()
   const change = (values) => { setA((v) => ({ ...v, ...values })); if (simple) direct.markStale(); else desk.reset() }
   useEffect(() => { saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
   const blocksApi = useApi((job === 'network' || job === 'ip') && a.space ? `/api/ipam/blocks?space=${encodeURIComponent(a.space)}` : null)
   const subnetsApi = useApi(job === 'ip' && a.space ? `/api/ipam/subnets?space=${encodeURIComponent(a.space)}${a.block ? `&block=${encodeURIComponent(a.block)}` : ''}` : null)
@@ -455,7 +456,9 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
       const wanted = zones.find((z) => String(z.fqdn || z.name).replace(/\.$/, '') === start.zone_name.replace(/\.$/, ''))
       if (wanted) setA((v) => ({ ...v, zone: wanted.id }))
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subnetsApi.data, blocksApi.data, zonesApi.data])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const pickSpace = useCallback((id, name, fromLink) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { subnet: fromLink ? linked.subnet : '', block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset, linked.subnet])
   const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<input {...MACHINE_TEXT} className={FIELD_CLS}
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>

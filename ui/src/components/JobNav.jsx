@@ -26,6 +26,7 @@ export const NavIcon = ({ name, size = 16 }) => (
 // Saved names from the previous five groups are discarded. The current
 // page opens its group, so an old saved menu cannot hide where you are.
 const OPEN_KEY = 'bloxsmith.nav.open'
+// eslint-disable-next-line react/only-export-components
 export function readOpen(groups) {
   try {
     const saved = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')
