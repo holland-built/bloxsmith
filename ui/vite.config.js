@@ -1,10 +1,26 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // Dev: proxy API to the running Go server (:8090 launchd dev copy)
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name: 'page-introductions',
+    // Keep the full guide behind DocsPanel's lazy import. Page introductions
+    // need only the three opening lines, still taken from the same source.
+    load(id) {
+      if (!id.endsWith('/docs/TABS.md?about')) return null
+      const file = id.slice(0, -'?about'.length)
+      this.addWatchFile(file)
+      const introductions = readFileSync(file, 'utf8').split('\n## ').slice(1)
+        .map(section => {
+          const [heading, ...body] = section.split('\n')
+          return `\n## ${heading}\n${body.join('\n').trimStart().split('\n').slice(0, 3).join('\n')}`
+        }).join('\n')
+      return `export default ${JSON.stringify(introductions)}`
+    },
+  }],
   server: {
     port: 8095,
     proxy: {

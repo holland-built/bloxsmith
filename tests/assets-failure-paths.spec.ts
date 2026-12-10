@@ -126,12 +126,13 @@ const DETAIL_EMPTY = { detail: null, availability: 'empty' };
 
 // ---------- routing ----------
 
-// Every test routes ALL THREE endpoints, including the ones it is not grading.
+// Every test routes the inventory, filters, detail and past-address endpoints,
+// including the ones it is not grading.
 // An unrouted endpoint reaches the e2e server, which runs against
 // INFOBLOX_URL=https://csp.invalid (scripts/e2e.sh) and answers with its own
 // availability-error shape after its own latency — so the panel next to the one
 // under test would be rendering a body this file did not choose, on a schedule
-// it does not control. Defaulting the other two to healthy keeps each test's
+// it does not control. Defaulting the other feeds to healthy keeps each test's
 // input entirely on this page.
 //
 // The globs are disjoint: `**/api/csp/assets*` does not match `asset-filters`
@@ -143,6 +144,7 @@ async function routeAssets(
   await page.route('**/api/csp/assets*', (r) => fulfillJson(r, o.assets ?? ASSETS_OK));
   await page.route('**/api/csp/asset-filters*', (r) => fulfillJson(r, o.filters ?? FILTERS_OK));
   await page.route('**/api/csp/asset-detail*', (r) => fulfillJson(r, o.detail ?? DETAIL_OK));
+  await page.route('**/api/csp/ip-history?*', (r) => fulfillJson(r, { availability: 'empty', rows: [] }));
 }
 
 // Cards are located by panelId, not by title. ui.jsx:2278 puts data-panel-id on
@@ -362,6 +364,7 @@ test.describe('Assets → detail (three states)', () => {
       detail.getByText('this asset no longer exists — it was removed since the list loaded'),
     ).toBeVisible();
 
+    await expect(detail.getByRole('region', { name: 'Past addresses' })).toContainText('No addresses on record');
     await expect(detail.locator('[data-feed-unavailable]')).toHaveCount(0);
     await expect(detail.getByText('not recorded')).toHaveCount(0);
   });
@@ -377,6 +380,7 @@ test.describe('Assets → detail (three states)', () => {
       await expect(detail.getByText(value, { exact: true })).toBeVisible();
     }
 
+    await expect(detail.getByRole('region', { name: 'Past addresses' })).toContainText('No addresses on record');
     await expect(detail.locator('[data-feed-unavailable]')).toHaveCount(0);
     await expect(detail.getByText(/this asset no longer exists/)).toHaveCount(0);
   });
