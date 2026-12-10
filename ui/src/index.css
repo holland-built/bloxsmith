@@ -162,6 +162,8 @@
   --color-series-7: #F472B6;
   --color-series-8: #2CC5C5;
   --color-status-success: var(--color-ok);
+  /* Quiet healthy marks still clear 3:1 on cards and bar tracks. */
+  --color-status-success-quiet: color-mix(in srgb, var(--color-ok) 76%, transparent);
   --color-status-error: var(--color-crit);
   --color-status-warning: var(--color-warn);
   --color-status-warning-fill: #FFCE2F;

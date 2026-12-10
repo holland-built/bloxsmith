@@ -211,13 +211,13 @@ function subnetSize(network, total) {
 
 // ---------- utilization distribution ----------
 
-// Status marks use the full token so each clears 3:1 in both themes.
-const barColor = (status) => status.color
+// Healthy stays quiet across the chart and both sets of bars.
+const barColor = (status) => status.label === 'Healthy' ? 'var(--color-status-success-quiet)' : status.color
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
   const { COLORS } = useChartTheme()
   const BANDS = [
-    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok', color: COLORS.ok },
+    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok', color: 'var(--color-status-success-quiet)' },
     { key: 'warn', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%`, test: (u) => utilBand(u) === 'warn', color: COLORS.warn },
     { key: 'crit', label: `≥${UTIL_CRIT}%`, test: (u) => utilBand(u) === 'crit', color: COLORS.crit },
   ]

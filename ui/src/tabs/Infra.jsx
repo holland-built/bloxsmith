@@ -327,8 +327,8 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   const buckets = { Active: 0, Review: 0, Offline: 0, Unknown: 0, Other: 0 }
   for (const h of hosts) buckets[BUCKET_LABEL[statusBucket(h.status)]]++
   const colorMap = {
-    // Full status marks clear 3:1 on the card in both themes.
-    Active: COLORS.ok,
+    // Healthy stays quiet while retaining 3:1 contrast on the card.
+    Active: 'var(--color-status-success-quiet)',
     Review: COLORS.warn,
     Offline: COLORS.crit,
     Unknown: COLORS.other,
