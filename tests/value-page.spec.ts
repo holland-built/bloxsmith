@@ -159,3 +159,13 @@ test('with no report period the panel says Not available', async ({ page }) => {
   await expect(jobs.locator('.vl-num')).toHaveText('Not available');
   await expect(page.locator('[data-value-work] [data-stat="objects"]')).toHaveCount(0);
 });
+
+for (const theme of ['light', 'dark']) test(`house print colours stay light from ${theme}`, async ({ page }) => {
+  await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+  await page.emulateMedia({ media: 'print' });
+  const report = page.locator('[data-value-report]');
+  await expect(report).toHaveCSS('color', 'rgb(29, 29, 31)');
+  await expect(report).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(report.locator('.vl-bar:not(.is-missing)').first()).toHaveCSS('background-color', 'rgb(0, 113, 227)');
+  await expect(report.locator('.vl-bar.is-missing').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
+});

@@ -122,8 +122,8 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('.frame-top')).not.toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Pages', exact: true })).not.toBeVisible();
     await expect(page.locator('[data-tab-live]')).not.toBeVisible();
-    await expect(report(page)).toHaveCSS('color', 'rgb(17, 17, 17)');
-    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(68, 68, 68)');
+    await expect(report(page)).toHaveCSS('color', 'rgb(29, 29, 31)');
+    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(102, 102, 107)');
     await expect(report(page).locator('.hr-grid')).toHaveCSS('break-inside', 'auto');
     await expect(report(page).locator('.hr-problem').first()).toHaveCSS('break-inside', 'avoid');
     await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');

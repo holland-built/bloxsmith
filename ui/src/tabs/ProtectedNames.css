@@ -9,6 +9,7 @@
 .pn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .pn-head, .pn-spread { justify-content: space-between }
 .pn-page button, .pn-page select { font: inherit; color: var(--color-txt); background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 6px 12px; max-width: 100%; cursor: pointer; overflow-wrap: anywhere }
+.pn-page select { border-color: var(--color-field-border) }
 .pn-page button.pn-primary { background: var(--color-accent); border-color: transparent; color: var(--color-on-accent); font-weight: 500 }
 @media (pointer: coarse) { .pn-page :is(button, select) { min-height: 44px } }
 .pn-page button:disabled, .pn-page select:disabled { opacity: .5; cursor: not-allowed }
@@ -25,7 +26,7 @@
 .pn-page th, .pn-page td { text-align: left; padding: 8px; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; vertical-align: top }
 .pn-page th { color: var(--color-muted); font-weight: 500 }
 .pn-page th:first-child { width: 31% }
-main .pn-page tr:has(input[type="checkbox"]:checked) > td { background: transparent; box-shadow: none }
+main .pn-page tr:has(input[type="checkbox"]:checked) > td { background: var(--color-pick-bg); box-shadow: none }
 .pn-name { display: flex; align-items: start; gap: 6px }
 .pn-name span { min-width: 0; overflow-wrap: anywhere }
 .pn-page .pn-context { font-size: var(--text-hint); margin-left: 22px }
@@ -50,12 +51,13 @@ main .pn-page tr:has(input[type="checkbox"]:checked) > td { background: transpar
   .pn-demo button { padding-inline: 6px }
 }
 @media print {
+  html:has(.pn-print) { color-scheme: light !important }
   body:has(.pn-print) *:not(:has(.pn-print)):not(.pn-print):not(.pn-print *) { display: none !important }
-  html:has(.pn-print), body:has(.pn-print), body:has(.pn-print) *:has(.pn-print) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #fff !important; transform: none !important }
-  .pn-print { display: block; color: #111; font: 10pt/1.3 Arial, sans-serif }
+  html:has(.pn-print), body:has(.pn-print), body:has(.pn-print) *:has(.pn-print) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #FFFFFF !important; transform: none !important }
+  .pn-print { display: block; color: #1D1D1F; font: 10pt/1.3 Arial, sans-serif }
   .pn-print h1 { font-size: 18pt; margin: 0 0 6pt }
   .pn-print h2 { font-size: 12pt; margin: 10pt 0 4pt }
-  .pn-print p { color: #333; margin: 3pt 0 }
+  .pn-print p { color: #66666B; margin: 3pt 0 }
   .pn-print dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8pt; margin: 10pt 0 }
   .pn-print dd { margin: 4pt 0; font-size: 12pt }
   .pn-print ul { margin: 4pt 0; padding-left: 14pt }
@@ -65,13 +67,13 @@ main .pn-page tr:has(input[type="checkbox"]:checked) > td { background: transpar
 .pn-note { margin: 14px 0; padding: 12px 14px; background: var(--pill-warn-bg); border: 1px solid var(--color-border); border-radius: var(--radius-control) }
 .pn-small { font-size: var(--text-hint); color: var(--color-muted) }
 .pn-next-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px }
-.pn-next-steps article { padding: 14px; background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--radius-control); min-width: 0 }
+.pn-next-steps article { padding: 14px; background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--radius-surface); min-width: 0 }
 .pn-next-steps h3 { margin-top: 0 }
 .pn-next-steps ol { color: var(--color-muted) }
 .pn-next-steps li { margin: 5px 0 }
 .pn-scenario { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1.2fr); gap: 16px }
 .pn-scenario-actions { display: grid; align-content: start; gap: 10px; min-width: 0 }
-.pn-demo-result { padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-field); min-width: 0 }
+.pn-demo-result { padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-field); min-width: 0 }
 @media (max-width: 700px) {
   .pn-page { padding: 18px 14px 45px }
   .pn-next-steps, .pn-scenario { grid-template-columns: minmax(0, 1fr) }

@@ -26,6 +26,8 @@ test('problems come first and open to show what is affected; the rest say passed
   const list = page.getByRole('list', { name: 'Best practice checks' });
   const rows = list.locator(':scope > li');
   await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0).locator('summary')).toHaveCSS('border-radius', '10px');
+  await expect(rows.nth(1).locator('.bp-ring')).toHaveCSS('border-radius', '6px');
   // The count leads the row, ahead of the sentence, and is said once.
   await expect(rows.nth(0)).toContainText('2 on-prem hosts are offline or in error');
   await expect(rows.nth(0).locator('.bp-count')).toHaveText('2');

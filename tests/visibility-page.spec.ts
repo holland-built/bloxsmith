@@ -226,3 +226,19 @@ test('an unread cloud zone overlap count keeps its outcome and reason', async ({
   await expect(row(page, 19).locator('.vis-where')).toContainText("Infoblox didn't send a total");
   await expect(row(page, 19).locator('.vis-where')).toContainText('UDDI DDI: DNS Zones');
 });
+
+for (const theme of ['light', 'dark']) test(`house surfaces and tooltip text in ${theme}`, async ({ page }) => {
+  await open(page);
+  await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+  const first = page.locator('.vis-tile').first();
+  await expect(first).toHaveCSS('box-shadow', 'none');
+  await expect(first).toHaveCSS('border-radius', '12px');
+  await first.click();
+  await expect(first).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+  const how = page.locator('.vis-links').first().locator('.ov-tipwrap').nth(1);
+  await page.keyboard.press('Tab');
+  await how.focus();
+  const tip = page.getByRole('tooltip').filter({ hasText: 'Portal:' });
+  await expect(tip).toBeVisible();
+  await expect(tip.locator('.vis-muted')).toHaveCSS('color', theme === 'light' ? 'rgb(102, 102, 107)' : 'rgb(138, 143, 152)');
+});

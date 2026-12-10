@@ -106,6 +106,12 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
   await page.getByRole('button', { name: 'Create sample conflict' }).click();
   await expect(page.locator('.pn-groups')).toContainText('Sample device, 192.0.2.66');
   await expect(page.getByRole('status')).toContainText('Sample device planted');
+  const picked = page.locator('.pn-groups tr').filter({ has: page.locator('input:checked') }).first();
+  await expect(picked).toBeVisible();
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+    await expect(picked.locator('td').first()).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+  }
   await page.getByRole('combobox', { name: 'Policy' }).selectOption('7');
   await page.getByRole('button', { name: 'Preview demo policy' }).click();
   await expect(page.getByRole('region', { name: 'Preview changes' })).toContainText('Review the sample rule order.');
@@ -124,6 +130,14 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
   expect(writes[0].body).toEqual({ action: 'plant', demo: true });
   expect(writes[3].body).toMatchObject({ demo: true, dry: true });
   expect(writes[4].body).toMatchObject({ demo: true, dry: false, fingerprint: 'sample-undo' });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.pn-print')).toBeVisible();
+    await expect(page.locator('.pn-print')).toHaveCSS('color', 'rgb(29, 29, 31)');
+    await expect(page.locator('.pn-print p').first()).toHaveCSS('color', 'rgb(102, 102, 107)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  }
 });
 
 for (const width of [1440, 390]) {
@@ -136,3 +150,10 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+for (const theme of ['light', 'dark']) test(`DNS system field has the house field edge in ${theme}`, async ({ page }) => {
+  await prepare(page);
+  await page.goto('/#protected-names');
+  await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+  await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)');
+});
