@@ -738,7 +738,7 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
   const rows = useMemo(() => sorted.map((z) => {
     const issues = hasIssues(z)
     const issuesCell = issues ? (
-      <span className="text-note inline-flex items-center gap-1.5" style={{ color: COLORS[PROBLEM_SEV.zoneIssues] }}>
+      <span className="text-note inline-flex items-center gap-1.5" style={{ color: `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick)` }}>
         <i aria-hidden="true" className="w-2 h-2 rounded-full inline-block shrink-0" style={{ background: COLORS[PROBLEM_SEV.zoneIssues] }} />
         {z.issues.map(issueWord).join(', ')}
       </span>

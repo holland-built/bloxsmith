@@ -121,3 +121,27 @@ test('query rate: a missing latest reading is a dash with no change, never 0 or 
   await expect(hero.locator('[data-qps-change]')).toHaveCount(0);
   await expect(hero.getByText('—', { exact: true })).toBeVisible();
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`Apple-Linear DNS: visible hover and readable issue count in ${theme}`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await setup(page, qps(3, () => 10));
+    await page.goto('/#dns');
+    const row = page.locator('.dns-kind').first();
+    await row.hover();
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    await expect(row.locator('.dns-kind-n')).toHaveCSS('color', theme === 'light' ? 'rgb(128, 98, 0)' : 'rgb(255, 206, 47)');
+    await row.click();
+    await expect(page).toHaveURL(/#dns\?issues=/);
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`Apple-Linear DNS: warning text stays readable on a tinted zone row in ${theme}`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await setup(page, qps(3, () => 10));
+    await page.goto('/#dns');
+    const row = zoneCard(page).locator('tbody tr').filter({ hasText: 'yyy.example.' });
+    await expect(row.locator('td').last().locator('span').first()).toHaveCSS('color', theme === 'light' ? 'rgb(128, 98, 0)' : 'rgb(255, 206, 47)');
+  });
+}
