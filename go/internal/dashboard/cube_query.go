@@ -7,6 +7,16 @@ import (
 	"time"
 )
 
+// Cube returns both RFC3339 timestamps and UTC timestamps without a zone.
+func cubeTimestamp(value any) (time.Time, bool) {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999", "2006-01-02"} {
+		if stamp, err := time.Parse(layout, getStr(value)); err == nil {
+			return stamp, true
+		}
+	}
+	return time.Time{}, false
+}
+
 // cubeGet runs one Cube.js query against endpoint.
 //
 // A query for the security service (cubeSecurityEndpoint) that it refuses or

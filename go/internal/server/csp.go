@@ -58,6 +58,7 @@ func (d *Deps) registerCSPRoutes(mux router) {
 	tile("/api/csp/ipam-util", (*dashboard.Service).CSPIpamUtil)
 	tile("/api/csp/dhcp-leases", (*dashboard.Service).CSPDHCPLeases)
 	tile("/api/csp/license-alerts", (*dashboard.Service).CSPLicenseAlerts)
+	tile("/api/csp/licence-use", (*dashboard.Service).CSPLicenceUse)
 	tile("/api/csp/value-platform", (*dashboard.Service).CSPValuePlatform)
 	tile("/api/csp/dnssec", (*dashboard.Service).CSPDnssec)
 	// Not a tile(): the answer depends on ?window=, so the window is part of
@@ -148,6 +149,12 @@ func (d *Deps) registerCSPRoutes(mux router) {
 	mux.HandleFunc("GET /api/csp/asset-filters", func(w http.ResponseWriter, r *http.Request) {
 		defer d.recover500(w, r, "/api/csp/asset-filters")
 		d.json(w, r, 200, d.dash(r).FetchAssetFilters(r.Context()))
+	})
+
+	mux.HandleFunc("GET /api/csp/ip-history", func(w http.ResponseWriter, r *http.Request) {
+		defer d.recover500(w, r, "/api/csp/ip-history")
+		q := r.URL.Query()
+		d.json(w, r, 200, d.dash(r).FetchIPHistory(r.Context(), q.Get("cqid"), q.Get("ip")))
 	})
 
 	// Coverage gaps: devices seen on the network but not by a tool meant to

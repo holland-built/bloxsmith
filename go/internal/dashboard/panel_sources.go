@@ -71,6 +71,8 @@ var panelSources = []PanelSource{
 	{ID: "dns-hero", Page: "Overview", Name: "DNS Query Rate — 24h", Kind: "cube", Source: srcQps, Builder: "copy",
 		Why: "the latest-hour figure and the comparison beside it are worked out in the app", Picks: picksQps},
 	restPanel("license-inventory", "Overview", "License Inventory", "the licence list", whyList),
+	{ID: "licence-use", Page: "Overview", Name: "Licence use", Kind: "cube", Source: "Infoblox's V1 token use records", Builder: "no",
+		Why: "it reads the newest value per group in each pool; purchased amounts are unavailable"},
 
 	// ---- Daily ----
 	restPanel("daily-open-issues", "Daily report", "Open Issues", "the subnet, host and zone lists", "the issues are worked out in the app"),

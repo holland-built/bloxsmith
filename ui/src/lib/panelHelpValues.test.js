@@ -360,6 +360,12 @@ const SEV_COLOUR_PROOFS = [
 // ---------------------------------------------------------------------------
 const CLAIMS = [
   {
+    panel: 'licence-use',
+    says: /Tokens used in each pool, from the latest readings in the last 7 days\./,
+    file: 'go/internal/dashboard/licenceuse.go',
+    proofs: [{ re: /"dateRange": "last 7 days"/, expect: 'licence reads are bounded to the last 7 days' }],
+  },
+  {
     panel: 'value-security',
     says: /Last 30 days\./,
     file: 'go/internal/dashboard/value_security.go',
