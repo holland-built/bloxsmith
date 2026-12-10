@@ -7,30 +7,30 @@
   --ov-ink: var(--color-txt); --ov-ink2: var(--color-muted); --ov-muted: var(--color-muted);
   --ov-line: var(--color-border); --ov-line2: var(--color-border);
   --ov-accent: var(--color-accent); --ov-ok: var(--color-ok); --ov-warn: var(--color-warn); --ov-crit: var(--color-crit);
-  --ov-tip: var(--color-card); --ov-shadow: var(--shadow-surface);
+  --ov-tip: var(--color-chart-tooltip);
   display: flex; flex-direction: column; gap: 16px;
   color: var(--ov-ink); font-variant-numeric: tabular-nums;
 }
 
 .ov-look a { color: inherit; text-decoration: none }
 .ov-look a:hover { text-decoration: underline }
-.ov-look :focus-visible { outline: 2px solid var(--ov-accent); outline-offset: 2px; border-radius: 6px }
+.ov-look :focus-visible { outline: 2px solid var(--ov-accent); outline-offset: 2px; border-radius: var(--radius-mark) }
 .ov-muted { color: var(--ov-muted) } .ov-small { font-size: var(--text-hint) } .ov-pad { padding: 14px 18px }
 
 .ov-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px }
 .ov-head h1 { margin: 0 }
-.ov-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line2); background: var(--ov-card); border-radius: 999px; padding: 4px 12px; font-size: var(--text-hint); color: var(--ov-ink2) }
-.ov-live { width: 7px; height: 7px; border-radius: 50%; background: var(--ov-ok) }
+.ov-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line2); background: var(--ov-card); @apply rounded-full; padding: 4px 12px; font-size: var(--text-hint); color: var(--ov-ink2) }
+.ov-live { width: 7px; height: 7px; @apply rounded-full; background: var(--ov-ok) }
 .ov-live.down { background: var(--ov-crit) } .ov-live.wait { background: var(--ov-muted) }
 
-.ov-card { background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: 16px; box-shadow: var(--ov-shadow) }
+.ov-card { background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: var(--radius-surface); box-shadow: none }
 .ov-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 14px 18px 8px }
 .ov-card-head h2 { font-size: var(--text-copy); font-weight: 600; margin: 0 }
 .ov-head-right { display: inline-flex; gap: 12px; align-items: baseline; min-width: 0; text-align: right }
 /* A button that looks like one, not like a link (screen audit A13). The soft
    accent tint is the one the briefing's item buttons use. */
 /* A quiet filled secondary button. */
-.ov-btn { border: 1px solid var(--color-border); min-height: 28px; padding: 0 12px; border-radius: var(--radius-control, 10px); font: inherit; font-size: var(--text-copy); color: var(--color-field-txt); background: var(--color-card); cursor: pointer }
+.ov-btn { border: 1px solid var(--color-border); min-height: 28px; padding: 0 12px; border-radius: var(--radius-control); font: inherit; font-size: var(--text-copy); color: var(--color-field-txt); background: var(--color-card); cursor: pointer }
 .ov-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px }
 @media (hover: hover) { .ov-btn:hover { border-color: var(--color-border-hover) } }
 @media (pointer: coarse) { .ov-btn { min-height: 44px } }
@@ -50,9 +50,11 @@
 @media (max-width: 420px) { .ov-kpis:not(.sec-kpis) { grid-template-columns: 1fr } }
 .ov-kpi { all: unset; box-sizing: border-box; padding: 8px; border-right: 1px solid var(--ov-line); cursor: pointer; display: block }
 .ov-kpi:last-child { border-right: 0 }
-.ov-kpi-in { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; color: var(--ov-ink2) }
-.ov-kpi:hover .ov-kpi-in { background: color-mix(in srgb, var(--ov-soft) 70%, transparent) }
-.ov-kpi[aria-pressed="true"] .ov-kpi-in { background: var(--color-accent-muted); color: var(--ov-ink) }
+.ov-kpi-in { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); color: var(--ov-ink2) }
+@media (hover: hover) {
+  .ov-kpi:hover .ov-kpi-in { background: var(--color-pick-bg); --ov-warn: var(--color-warn-on-pick); --ov-crit: var(--color-crit-on-pick) }
+}
+.ov-kpi[aria-pressed="true"] .ov-kpi-in { background: var(--color-pick-bg); color: var(--ov-ink) }
 .ov-kpi:disabled { cursor: default }
 .ov-kpi:disabled .ov-kpi-in { background: none; color: var(--ov-muted) }
 .ov-kpi:focus-visible { outline: none } .ov-kpi:focus-visible .ov-kpi-in { outline: 2px solid var(--ov-accent) }
@@ -81,7 +83,7 @@
 .ov-board .ov-mid { min-width: 0 }
 .ov-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
 .ov-issue { display: inline-flex; align-items: center; gap: 8px; max-width: 100% }
-.ov-flag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line2); border-radius: 999px; padding: 3px 10px; font-size: var(--text-hint); max-width: 100% }
+.ov-flag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line2); @apply rounded-full; padding: 3px 10px; font-size: var(--text-hint); max-width: 100% }
 .ov-flag.crit { border-color: color-mix(in srgb, var(--ov-crit) 45%, transparent) }
 .ov-flag.warn { border-color: color-mix(in srgb, var(--ov-warn) 45%, transparent) }
 .ov-flag.standing { color: var(--ov-ink2) }
@@ -101,9 +103,9 @@
 .ov-day.warn { background: linear-gradient(var(--ov-warn) 0 0) bottom / 100% 60% no-repeat } .ov-day.crit { background: var(--ov-crit) }
 .ov-day.none { background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
 
-.ov-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ov-muted) }
+.ov-dot { display: inline-block; width: 8px; height: 8px; @apply rounded-full; flex: none; background: var(--ov-muted) }
 .ov-dot.warn { background: var(--ov-warn) } .ov-dot.crit { background: var(--ov-crit) }
-.ov-chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
+.ov-chip { display: inline-block; @apply rounded-full; padding: 2px 10px; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
 .ov-chip.none { background: var(--ov-soft); color: var(--ov-muted) }
 .ov-chip.ok { background: var(--pill-ok-bg); color: var(--pill-ok-fg) }
 .ov-chip.warn { background: var(--pill-warn-bg); color: var(--pill-warn-fg) }
@@ -120,7 +122,7 @@
 .ov-tipwrap { position: relative; cursor: help }
 .ov-tip { position: absolute; z-index: 30; left: 50%; bottom: calc(100% + 8px); transform: translateX(calc(-50% + var(--tip-shift, 0px))); width: max-content; max-width: min(280px, calc(100vw - 16px));
   background: var(--ov-tip); color: var(--color-txt); border-radius: var(--radius-surface); padding: 8px 11px; font-size: var(--text-hint); line-height: 1.4; font-weight: 400; letter-spacing: 0;
-  box-shadow: 0 12px 32px -8px rgb(0 0 0 / .4); text-align: left; white-space: normal; display: none }
+  box-shadow: var(--shadow-overlay); outline: 1px solid var(--color-chart-tooltip-border); outline-offset: -1px; text-align: left; white-space: normal; display: none }
 /* Bridges the gap, so the pointer can reach the tip without closing it. */
 .ov-tip::after { content: ''; position: absolute; inset-inline: 0; top: 100%; height: 8px }
 .ov-tip[data-below] { top: calc(100% + 8px); bottom: auto }
