@@ -1,0 +1,23 @@
+.record-panel { font-size: var(--text-copy); line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.record-panel .text-note { font-size: var(--text-copy); }
+.ip-history { container-type: inline-size; padding-block: 16px; }
+.history-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: var(--text-copy); }
+.history-table th { text-align: left; color: var(--color-muted); font-weight: 500; padding: 0 12px 2px; }
+.history-table td { padding: 8px 12px; background: var(--color-bg); border-block: 1px solid var(--color-border); }
+.history-table td:first-child { border-left: 1px solid var(--color-border); border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.history-table td:last-child { border-right: 1px solid var(--color-border); border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+@container (max-width: 640px) {
+  .history-table, .history-table tbody, .history-table tr, .history-table td { display: block; }
+  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .history-table tr { border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-bg); margin-bottom: 8px; padding-block: 4px; }
+  .history-table td, .history-table td:first-child, .history-table td:last-child { border: 0; border-radius: 0; background: none; padding: 4px 12px; display: flex; justify-content: space-between; gap: 12px; }
+  .history-table td::before { content: attr(data-label); color: var(--color-muted); flex: none; }
+  .history-table td > span { min-width: 0; text-align: right; }
+}
+.licence-pool { padding-block: 12px; border-top: 1px solid var(--color-border); }
+.licence-pool:first-child { border-top: 0; }
+.licence-reading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.licence-number { font-size: var(--text-title); line-height: 1.4; font-weight: 600; }
+.licence-pool summary { cursor: pointer; color: var(--color-link); margin-top: 8px; }
+.licence-pool dl { margin-top: 8px; }
+.licence-pool dl > div { display: flex; justify-content: space-between; gap: 12px; margin-block: 4px; }

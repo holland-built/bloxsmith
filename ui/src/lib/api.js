@@ -625,7 +625,7 @@ export function noteTenant(active) {
  * `live: true` marks a feed that reports connection state or a job in progress.
  * It keeps its own poll whatever the header's refresh choice says, including Off.
  */
-export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false } = {}) {
+export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false, waitForRefetch = false } = {}) {
   useViaScopeUrl(url)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -870,15 +870,15 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         cancel()
         if (answered) answered()
       })
-    // Only Refresh now waits on this. A plain refetch keeps returning nothing,
-    // because call sites already await it and must not start waiting longer.
-    if (refresh) return settled
+    // A row retry can opt in to waiting until its button should be enabled.
+    // Existing callers keep the immediate return they already rely on.
+    if (refresh || waitForRefetch) return settled
     // coldMs is read inside (budgetMs above) and was missing from this list, so
     // a call site that changed it would have kept fetching on the old budget.
     // Safe to add: every caller passes a module constant
     // (tabs/Assets.jsx: SLOW_COLD_TIMEOUT_MS), so `load` does not churn identity
     // and the effect at the bottom of this hook does not refire.
-  }, [url, poll, coldMs, adoptIfFresherThan])
+  }, [url, poll, coldMs, adoptIfFresherThan, waitForRefetch])
 
   /** Start over: full attempt budget, optionally after a spreading delay. */
   const retry = useCallback(

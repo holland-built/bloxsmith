@@ -25,6 +25,15 @@
     "why": "it is a list, not a chart"
   },
   {
+    "id": "licence-use",
+    "page": "Overview",
+    "name": "Licence use",
+    "kind": "cube",
+    "source": "Infoblox's V1 token use records",
+    "builder": "no",
+    "why": "it reads the newest value per group in each pool; purchased amounts are unavailable"
+  },
+  {
     "id": "daily-open-issues",
     "page": "Daily report",
     "name": "Open Issues",

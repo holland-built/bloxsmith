@@ -53,9 +53,10 @@ package dashboard
 //	  main service                                                                     service (sunset 2028-09-25).
 //	TokenUtilProtoSrvIQMonthly              tokens, category, timestamp                NOT RETIRING. No change.
 const (
-	cubeDHCP    = "DhcpLeaseActivityV1"
-	cubeHost    = "HostMetricsV1"
-	cubeActions = "ActionsV1"
+	cubeIPHistory = "IpHistoryV1"
+	cubeDHCP      = "DhcpLeaseActivityV1"
+	cubeHost      = "HostMetricsV1"
+	cubeActions   = "ActionsV1"
 	// Held on the old name (see the table): one row per asset Infoblox holds now.
 	cubeAssets = "AssetDetails_ch_agg"
 )

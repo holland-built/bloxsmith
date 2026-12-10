@@ -582,6 +582,23 @@ const ASSETS = {
   total: 1,
   rows: [{ cqid: 'cq/baseline-1', last_seen: agoIso(5 * HOUR), name: 'baseline-asset-a', provider: 'baseline-provider', type: 'Server', vendor: 'baseline-vendor' }],
 };
+export const IP_HISTORY = {
+  availability: 'ok', truncated: false,
+  rows: [
+    { cqid: 'cq/printer', name: 'print-srv-02', ip: '10.1.2.3', resource_type: 'Server', from_time: '2025-12-01T11:00:00Z', to_time: '2026-01-01T11:00:00Z', last_discovered: '2026-01-01T11:00:00Z' },
+    { cqid: 'cq/scanner', name: 'scanner-12', ip: '10.1.2.77', resource_type: 'Handheld', from_time: '2025-11-01T12:00:00Z', to_time: '2025-11-01T12:00:00Z', last_discovered: '2025-11-01T12:00:00Z' },
+  ],
+};
+export const LICENCE_USE = {
+  availability: 'ok', purchased: null, as_of: '2026-01-01T11:00:00Z', as_of_source: 'Management last_updated',
+  pools: [
+    ['management', 'Management', 12480], ['management-objects', 'Management objects', 12480],
+    ['protocol-self-managed', 'Protocol servers (self-managed)', 2000], ['protocol-as-a-service', 'Protocol servers (as a service)', 1000],
+    ['nios', 'NIOS', 215], ['reporting', 'Reporting', 860], ['security', 'Security', 0],
+  ].map(([id, name, tokens]) => ({ id, name, tokens, availability: 'ok', purchased: null, rows: id === 'management-objects' ? [
+    { object_type: 'Protected DDI objects', tokens: 7900 }, { object_type: 'Active IP addresses', tokens: 2900 }, { object_type: 'Managed assets', tokens: 1680 },
+  ] : [] })),
+};
 // An IP or MAC in the Assets search box goes to Infoblox's asset search
 // instead of the name search (go/internal/dashboard/assetsearch.go). The reply
 // carries mode "address" and the search's 7-day window, so the page can say
@@ -882,6 +899,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/dns-qps', body: DNS_QPS, required: true },
     { method: 'GET', path: '/api/csp/dns-health', body: DNS_HEALTH, required: true },
     { method: 'GET', path: '/api/csp/license-alerts', body: LICENSE_ALERTS, required: true },
+    { method: 'GET', path: '/api/csp/licence-use', body: LICENCE_USE },
     // The summary column beside the panels (Overview.jsx EstateRail).
     { method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
@@ -960,6 +978,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/host-metrics', body: HOST_METRICS, required: true },
   ],
   assets: [
+    { method: 'GET', path: '/api/csp/ip-history', body: IP_HISTORY },
     { method: 'GET', path: '/api/csp/asset-filters', body: ASSET_FILTERS, required: true },
     { method: 'GET', path: '/api/csp/assets', body: ASSETS, required: true },
     { method: 'GET', path: '/api/csp/asset-coverage', body: ASSET_COVERAGE, required: true },
