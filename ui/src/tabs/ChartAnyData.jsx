@@ -128,7 +128,7 @@ function AnyChart({ set, picks, rows, cube }) {
         label="Your"
         data={data}
         unit={unit}
-        fill={COLORS.series}
+        fill={COLORS.series1}
         values
         {...(wide
           ? { height: Math.max(160, data.length * 26 + 8), tickFormat: wideLabel, horizontal: true }
@@ -158,7 +158,7 @@ export function AnyHow({ any: { set, result } }) {
       </p>
       <details>
         <summary className="text-note font-semibold cursor-pointer select-none">The query as sent</summary>
-        <pre className="text-note bg-field border border-border rounded-control p-2 mt-2 overflow-x-auto">
+        <pre className="text-note bg-field border border-border rounded-surface p-2 mt-2 overflow-x-auto">
           {JSON.stringify(result.data.query, null, 2)}
         </pre>
       </details>
