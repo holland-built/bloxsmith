@@ -16,7 +16,7 @@ import (
 const ChangeRefKey = "change_ref"
 
 // leadingRefRe is an earlier "[REF] " prefix at the start of a comment.
-var leadingRefRe = regexp.MustCompile(`^\[[A-Za-z0-9_-]{1,64}\](?: +|$)`)
+var leadingRefRe = regexp.MustCompile(`^\[([A-Za-z0-9_-]{1,64})\](?: +|$)`)
 
 var changeRefRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
@@ -31,15 +31,18 @@ func ValidChangeRef(s string) (string, bool) {
 func refOf(body M) string { return strOr(body, ChangeRefKey) }
 
 // stampComment is "[REF] comment", or the comment unchanged with no ref.
-//
-// A comment that already starts with a reference prefix (an earlier edit's) has
-// that prefix replaced, so editing twice never gives "[CHG1] [CHG1] note".
-func stampComment(comment, ref string) string {
+func stampComment(comment, ref string) string { return stampCommentOver(comment, ref, "") }
+
+// stampCommentOver is stampComment for an update. A leading "[X] " is dropped
+// only when X is the new ref or oldRef, the change_ref tag the object already
+// had: that prefix is ours, so editing twice never gives "[CHG1] [CHG1] note".
+// Any other bracket ("[production] router") is the user's text and is kept.
+func stampCommentOver(comment, ref, oldRef string) string {
 	if ref == "" {
 		return comment
 	}
-	if m := leadingRefRe.FindString(comment); m != "" {
-		comment = strings.TrimSpace(comment[len(m):])
+	if m := leadingRefRe.FindStringSubmatch(comment); m != nil && (m[1] == ref || (oldRef != "" && m[1] == oldRef)) {
+		comment = strings.TrimSpace(comment[len(m[0]):])
 	}
 	if comment == "" {
 		return "[" + ref + "]"
@@ -117,7 +120,7 @@ func mergeStamp(up, obj M, ref string) {
 	if !has(up, "comment") {
 		comment = pyStr(obj["comment"])
 	}
-	up["comment"] = stampComment(comment, ref)
+	up["comment"] = stampCommentOver(comment, ref, pyStr(asMap(obj["tags"])[ChangeRefKey]))
 	tags := withTagRef(obj["tags"], "")
 	for k, v := range asMap(up["tags"]) {
 		tags[k] = v

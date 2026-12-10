@@ -31,17 +31,25 @@ func TestChangeRef_Allocate_NoRefNoNameNoNewWarning(t *testing.T) {
 // G7: a second edit under the same ticket does not stack the prefix, and a new
 // ticket replaces an older leading one.
 func TestStampComment_DoesNotStack(t *testing.T) {
-	if got := stampComment("[CHG1] note", "CHG1"); got != "[CHG1] note" {
+	if got := stampCommentOver("[CHG1] note", "CHG1", ""); got != "[CHG1] note" {
 		t.Errorf("same ref stacked: %q", got)
 	}
-	if got := stampComment("[CHG1] note", "CHG2"); got != "[CHG2] note" {
-		t.Errorf("older ref not replaced: %q", got)
+	// The object's saved ticket is the one being replaced.
+	if got := stampCommentOver("[CHG1] note", "CHG2", "CHG1"); got != "[CHG2] note" {
+		t.Errorf("saved ref not replaced: %q", got)
 	}
-	if got := stampComment("[CHG1]", "CHG2"); got != "[CHG2]" {
-		t.Errorf("bare older ref: %q", got)
+	if got := stampCommentOver("[CHG1]", "CHG2", "CHG1"); got != "[CHG2]" {
+		t.Errorf("bare saved ref: %q", got)
 	}
-	if got := stampComment("[not a ref] note", "CHG2"); got != "[CHG2] [not a ref] note" {
-		t.Errorf("a bracket that is not a reference was eaten: %q", got)
+}
+
+// The user's own bracket is text, not a reference, and is never eaten.
+func TestStampComment_KeepsAUsersOwnBracket(t *testing.T) {
+	if got := stampCommentOver("[production] router", "CHG2", ""); got != "[CHG2] [production] router" {
+		t.Errorf("got %q", got)
+	}
+	if got := stampCommentOver("[production] router", "CHG2", "CHG1"); got != "[CHG2] [production] router" {
+		t.Errorf("a bracket that is not the saved ref was eaten: %q", got)
 	}
 }
 

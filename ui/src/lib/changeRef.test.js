@@ -3,7 +3,7 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { tokenFetch, withChangeRef } from './authFetch.js'
-import { setRef, setRefTenant, validRef } from './changeRef.js'
+import { forgetRefs, setRef, setRefTenant, validRef } from './changeRef.js'
 import { writeFailureText } from './writeFailure.js'
 
 const saved = {}
@@ -19,6 +19,7 @@ beforeEach(() => {
   define('sessionStorage', { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v } })
   sent = []
   define('fetch', async (url, opts = {}) => { sent.push({ url, opts }); return new Response('{}') })
+  forgetRefs()
   setRefTenant('t1/-')
 })
 
@@ -87,6 +88,19 @@ test('two fields share one store: editing one updates what the other reads', asy
   // The value the next write sends is the value both boxes just showed.
   await tokenFetch('/api/x', { method: 'POST' })
   assert.equal(sent[0].opts.headers['X-Change-Ref'], getRef())
+})
+
+test('with storage unavailable the typed value is still kept and sent', async () => {
+  const { getRef } = await import('./changeRef.js')
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    value: { getItem() { throw new Error('denied') }, setItem() { throw new Error('denied') } },
+    configurable: true, writable: true,
+  })
+  setRefTenant('t-nostore/-')
+  setRef('CHG42')
+  assert.equal(getRef(), 'CHG42')
+  await tokenFetch('/api/x', { method: 'POST' })
+  assert.equal(sent[0].opts.headers['X-Change-Ref'], 'CHG42')
 })
 
 test('a 428 shows the server sentence', () => {

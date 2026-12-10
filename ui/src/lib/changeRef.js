@@ -28,17 +28,27 @@ export function setRefTenant(id) {
 
 const key = () => `bx:changeRef:${tenant}`
 
+// The value lives in memory first, so it works where storage throws or is
+// missing; sessionStorage only remembers it across a reload of this tab.
+const mem = new Map()
+// For tests: forget what was typed.
+export const forgetRefs = () => mem.clear()
+
 export function getRef() {
+  const k = key()
+  if (mem.has(k)) return mem.get(k)
   try {
-    return globalThis.sessionStorage?.getItem(key()) || ''
+    return globalThis.sessionStorage?.getItem(k) || ''
   } catch {
     return ''
   }
 }
 
 export function setRef(v) {
+  const k = key()
+  mem.set(k, v)
   try {
-    globalThis.sessionStorage?.setItem(key(), v)
-  } catch { /* a sandboxed frame: the box still works for this one change */ }
+    globalThis.sessionStorage?.setItem(k, v)
+  } catch { /* storage is off: the value stays in memory */ }
   notify()
 }
