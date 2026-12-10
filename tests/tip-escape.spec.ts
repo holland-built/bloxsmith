@@ -1,40 +1,84 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import type { Locator, Page } from '@playwright/test';
 
-// A hover/focus tip must close on Escape even when it was reached with the
-// keyboard. A key press turns on :focus-visible, which the CSS uses to show the
-// tip, so Escape has to win over it (data-closed). Daily had this fixed first
-// (v3.146.0); the six other pages carried their own copies of the old Tip.
-// All seven now share ui/src/components/Tip.jsx; Daily keeps its own dy- classes.
-
-const PAGES: [string, string][] = [
-  ['overview', 'ov'], ['dns', 'ov'], ['best-practices', 'ov'], ['audit', 'ov'],
-  ['changes', 'ov'], ['incidents', 'ov'], ['daily', 'dy'],
+// Every page uses Tip.jsx. Exercise its two CSS variants plus the native
+// button consumer, instead of repeating the same UpdatedPill on every page.
+const TIPS = [
+  { name: 'UpdatedPill (ov)', page: 'daily', selector: '.ov-tipwrap[data-updated]' },
+  { name: 'Daily (dy)', page: 'daily', selector: '.dy-tipwrap' },
+  { name: 'HostTriage button (ov)', page: 'infra', selector: 'button[aria-label="How hosts are ranked"]' },
 ];
 
-for (const [id, prefix] of PAGES) {
-  const wrap = `.${prefix}-tipwrap`;
-  test(`${id}: a tip reached with Tab closes on Escape`, async ({ page }) => {
-    await installBaselineWorld(page);
-    await page.goto(`/#${id}`);
-    const wraps = page.locator(wrap);
-    await expect(wraps.first()).toBeVisible();
+async function forEachTip(page: Page, theme: string, check: (trigger: Locator, tip: Locator) => Promise<void>) {
+  for (const item of TIPS) {
+    await test.step(item.name, async () => {
+      await page.goto(`/#${item.page}`);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const trigger = page.locator(item.selector).first();
+      await expect(trigger).toBeVisible();
+      await check(trigger, trigger.locator(':scope > [role="tooltip"]'));
+    });
+  }
+}
 
-    // Tab until a tip trigger has focus: real keyboard focus, so :focus-visible is on.
-    let found = false;
-    for (let i = 0; i < 150 && !found; i++) {
-      await page.keyboard.press('Tab');
-      found = await page.evaluate((cls) => !!document.activeElement?.classList.contains(cls), `${prefix}-tipwrap`);
-    }
-    expect(found, 'Tab reached a tip trigger').toBe(true);
+for (const theme of ['dark', 'light'] as const) {
+  test.describe(theme, () => {
+    test.beforeEach(async ({ page }) => {
+      await installBaselineWorld(page);
+      await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    });
 
-    const tip = page.locator(`${wrap}:focus > [role="tooltip"]`);
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Shift');
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    // Focus stays where it was; only the tip goes.
-    await expect(page.locator(`${wrap}:focus`)).toHaveCount(1);
+    test('hover: Escape closes until the pointer leaves and returns', async ({ page }) => {
+      await forEachTip(page, theme, async (trigger, tip) => {
+        await trigger.hover();
+        await expect(trigger).not.toBeFocused();
+        await expect(tip).toBeVisible();
+        // Unlike trigger.press, this leaves focus away from the hovered trigger.
+        await page.keyboard.press('Escape');
+        await expect(tip).toBeHidden();
+        expect(await trigger.evaluate(el => el.matches(':hover'))).toBe(true);
+        await page.keyboard.press('Shift');
+        await expect(tip).toBeHidden();
+        await page.mouse.move(0, 0);
+        await expect(tip).toBeHidden();
+        await trigger.hover();
+        await expect(tip).toBeVisible();
+      });
+    });
+
+    test('focus: a tip reached with Tab closes on Escape and keeps focus', async ({ page }) => {
+      await forEachTip(page, theme, async (trigger, tip) => {
+        // Real keyboard focus enables :focus-visible.
+        let found = false;
+        for (let i = 0; i < 150 && !found; i++) {
+          await page.keyboard.press('Tab');
+          found = await trigger.evaluate(el => el === document.activeElement);
+        }
+        expect(found, 'Tab reached the tip trigger').toBe(true);
+        await expect(tip).toBeVisible();
+        await page.keyboard.press('Shift');
+        await expect(tip).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(tip).toBeHidden();
+        await expect(trigger).toBeFocused();
+      });
+    });
+
+    test.describe('touch', () => {
+      test.use({ hasTouch: true });
+      test('tap: Escape closes the tip in a touch-capable context', async ({ page }) => {
+        await forEachTip(page, theme, async (trigger, tip) => {
+          expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(0);
+          await trigger.tap();
+          await expect(trigger).toHaveAttribute('data-open', 'true');
+          await expect(tip).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(tip).toBeHidden();
+          await page.keyboard.press('Shift');
+          await expect(tip).toBeHidden();
+        });
+      });
+    });
   });
 }

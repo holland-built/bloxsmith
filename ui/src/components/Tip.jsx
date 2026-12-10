@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 // The hover/tap tip the restyled pages share. Hover or keyboard focus shows it,
 // a tap toggles it, Escape closes it, and leaving or blurring resets it.
@@ -29,12 +29,29 @@ function keepOnScreen(wrap) {
 
 export default function Tip({ tip, children, className = '', as: Tag = 'span', prefix = 'ov', ...rest }) {
   const id = useId()
+  const wrap = useRef(null)
   // null follows hover and focus; true is opened by a tap; false is closed by
   // Escape, which has to beat :focus-visible (a key press turns it on).
   const [open, setOpen] = useState(null)
+  useEffect(() => {
+    if (!tip) return
+    // Hover does not move focus. Listen outside the trigger, and consume
+    // Escape only for a visible tip, before a surrounding popup can close.
+    const onEscape = (e) => {
+      if (e.key !== 'Escape') return
+      const bubble = wrap.current?.querySelector(':scope > [role="tooltip"]')
+      if (!bubble?.getClientRects().length) return
+      e.preventDefault()
+      e.stopPropagation()
+      setOpen(false)
+    }
+    document.addEventListener('keydown', onEscape, true)
+    return () => document.removeEventListener('keydown', onEscape, true)
+  }, [tip])
   if (!tip) return <Tag className={className} {...rest}>{children}</Tag>
   return (
     <Tag
+      ref={wrap}
       className={`${prefix}-tipwrap ${className}`}
       tabIndex={0}
       aria-describedby={id}
@@ -45,7 +62,6 @@ export default function Tip({ tip, children, className = '', as: Tag = 'span', p
       onClick={(e) => { keepOnScreen(e.currentTarget); setOpen((o) => o !== true) }}
       onBlur={() => setOpen(null)}
       onMouseLeave={() => setOpen((o) => (o === false ? null : o))}
-      onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
       {...rest}
     >
       {children}
