@@ -86,7 +86,7 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
   }
   const box = { background: 'var(--pill-warn-bg)', color: 'var(--pill-warn-fg)' }
   return (
-    <div role="group" aria-label="Threat check" className="flex flex-col gap-2 rounded-control px-3 py-2" style={box} data-threats="">
+    <div role="group" aria-label="Threat check" className="flex flex-col gap-2 rounded-surface px-3 py-2" style={box} data-threats="">
       {risky.length > 0 && (
         <>
           <p>{plural(risky.length, 'site')} {risky.length === 1 ? 'is' : 'are'} on Infoblox's threat lists, so {risky.length === 1 ? 'it is' : 'they are'} left out unless you tick it:</p>

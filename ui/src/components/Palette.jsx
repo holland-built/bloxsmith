@@ -141,7 +141,7 @@ export default function Palette({ tabs, jobs = [], onPick }) {
               aria-selected={i === idx}
               onClick={() => pick(t)}
               onMouseEnter={() => setIdx(i)}
-              className={`w-full flex items-center justify-between gap-3 text-left px-4 py-2 text-copy ${i === idx ? 'bg-fill-quiet text-txt ring-1 ring-inset ring-accent' : 'text-muted'}`}
+              className={`w-full flex items-center justify-between gap-3 text-left px-4 py-2 text-copy ${i === idx ? 'bg-pick-bg text-txt' : 'text-muted'}`}
             >
               <span className="truncate">{t.label}</span>
               {t.note && (

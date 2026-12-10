@@ -248,13 +248,13 @@ for (const theme of ['light', 'dark']) {
     const track = wizard(page).locator('.wizard-bar button').last();
     const selected = page.locator('[data-job-rail] .menu-page[aria-current="page"]');
     const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Get an address$/ });
-    const border = theme === 'light' ? 'rgb(210, 210, 215)' : 'rgb(35, 37, 42)';
+    const trackColour = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
     const picked = theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)';
-    await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(border);
+    await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
     await expect(selected).toHaveCSS('background-color', picked);
     await expect(selected).toHaveCSS('font-weight', '600');
     await hover.hover();
-    await expect(hover).toHaveCSS('background-color', border);
+    await expect(hover).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(8, 9, 10)');
     await selected.hover();
     await expect(selected).toHaveCSS('background-color', picked);
   });

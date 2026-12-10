@@ -16,7 +16,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 
 const inCls =
   `${FIELD_CLS} w-full`
-const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-fill-quiet'
+const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-bg'
 const miniBtn = 'px-2 py-1 rounded-control border border-border text-note text-muted hover:text-txt hover:border-border-hover'
 
 // The seven sections of the drawer, in the order they are listed.
@@ -453,7 +453,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
         aria-modal="true"
         aria-labelledby="tm-title"
         tabIndex={-1}
-        className="flex flex-col w-[760px] max-w-full h-full bg-card border-l border-card-border outline-none"
+        className="flex flex-col w-[760px] max-w-full h-full bg-card border-l border-card-border shadow-[var(--shadow-overlay)] outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 flex items-center px-5 py-3 border-b border-line-2">
@@ -478,7 +478,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 onClick={() => setSection(s.id)}
                 className={
                   'shrink-0 h-8 px-3 rounded-control text-copy text-left whitespace-nowrap ' +
-                  (section === s.id ? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-quiet hover:text-txt')
+                  (section === s.id ? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-bg hover:text-txt')
                 }
               >
                 {s.label}
@@ -600,7 +600,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   {tenants.map((t) => (
                     <div key={t.id} className="flex items-center gap-1">
                       {confirmRm === t.id ? (
-                        <div className="flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-control bg-crit/10 border border-crit/40">
+                        <div className="flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-control bg-[var(--pill-crit-bg)] border border-crit">
                           <span className="flex-1 text-note text-crit">Remove {t.label}?</span>
                           <button className="px-2 py-0.5 rounded-control border border-crit text-crit text-note" aria-label={`Confirm remove ${t.label}`} onClick={() => remove(t.id)}>Remove</button>
                           <button className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt" aria-label={`Keep ${t.label}`} onClick={() => setConfirmRm(null)}>Keep account</button>
@@ -866,7 +866,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   )}
                 </div>
                 {axur.stored && confirmKey === 'axur' && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-control bg-crit/10 border border-crit/40">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-control bg-[var(--pill-crit-bg)] border border-crit">
                     <span className="flex-1 text-note text-crit">Remove the saved Axur key?</span>
                     <button disabled={axur.busy} className="px-2 py-0.5 rounded-control border border-crit text-crit text-note disabled:opacity-50" aria-label="Confirm remove Axur key" onClick={() => { setConfirmKey(null); clearAxur() }}>Remove</button>
                     <button className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt" aria-label="Keep Axur key" onClick={() => setConfirmKey(null)}>Keep key</button>
@@ -921,7 +921,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   )}
                 </div>
                 {kentik.stored && confirmKey === 'kentik' && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-control bg-crit/10 border border-crit/40">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-control bg-[var(--pill-crit-bg)] border border-crit">
                     <span className="flex-1 text-note text-crit">Remove the saved Kentik login?</span>
                     <button disabled={kentik.busy} className="px-2 py-0.5 rounded-control border border-crit text-crit text-note disabled:opacity-50" aria-label="Confirm remove Kentik login" onClick={() => { setConfirmKey(null); putKentik('', '', 'Kentik login removed from the vault.') }}>Remove</button>
                     <button className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt" aria-label="Keep Kentik login" onClick={() => setConfirmKey(null)}>Keep login</button>

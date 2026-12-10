@@ -31,7 +31,7 @@
 .frame-icon:active, .frame-menu-btn:active, .frame-dock-item:active { scale: .96; }
 .frame-menu-btn[aria-expanded='true'] { background: var(--frame-tint); color: var(--color-txt); }
 .frame-dot {
-  position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%;
+  position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: var(--radius-mark);
   background: var(--color-accent); border: 2px solid var(--color-bg); box-sizing: content-box;
 }
 :is(.frame-icon, .frame-menu-btn, .frame-link, .frame-dock-item, .frame-logo, .frame-tools button, .frame-tools select):focus-visible {
@@ -245,5 +245,5 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .menu-group-caret { display: inline-flex; rotate: -90deg; }
 .menu-group-heading[aria-expanded='true'] .menu-group-caret { rotate: 0deg; }
 .menu-group-heading:focus-visible, .menu-page:focus-visible { outline: 2px solid var(--color-txt); outline-offset: -2px; }
-@media (hover: hover) { .menu-group-heading:hover, .menu-page:not([aria-current='page']):hover { background: var(--color-border); } }
+@media (hover: hover) { .menu-group-heading:hover, .menu-page:not([aria-current='page']):hover { background: var(--color-bg); } }
 @media (pointer: coarse) { .menu-group-heading, .menu-page { min-height: 44px; } }
