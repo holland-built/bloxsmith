@@ -9,12 +9,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bloxsmith</title>
     <script>
-      try{var m=localStorage.getItem('theme');var d=m==='light'?false:m==='system'?(!window.matchMedia||matchMedia('(prefers-color-scheme:dark)').matches):true;document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','dark')}
+      var m;try{m=localStorage.getItem('theme')}catch(e){}var d=m==='dark'||(m!=='light'&&!!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches));document.documentElement.setAttribute('data-theme',d?'dark':'light');
     </script>
-    <script type="module" crossorigin src="/assets/index-BszWks-x.js"></script>
+    <script type="module" crossorigin src="/assets/index-D_ZnzD-V.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-XKyaHtl9.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-react-C1iE8mnY.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-CyCw-PuK.css">
+    <link rel="modulepreload" crossorigin href="/assets/api-CaYmRRBA.js">
+    <link rel="modulepreload" crossorigin href="/assets/authFetch-BoHdwc70.js">
+    <link rel="modulepreload" crossorigin href="/assets/focusTrap-0JObwa9t.js">
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-7y9sWmk5.js">
+    <link rel="modulepreload" crossorigin href="/assets/ui-Dh5HD2_I.js">
+    <link rel="modulepreload" crossorigin href="/assets/machineText-1K0frZ0q.js">
+    <link rel="modulepreload" crossorigin href="/assets/TABS-D2FUNUMA.js">
+    <link rel="modulepreload" crossorigin href="/assets/panelHelp-BBd23mfh.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-B6JD7_Pa.css">
   </head>
   <body>
     <div id="root"></div>
