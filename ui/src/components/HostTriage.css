@@ -6,10 +6,10 @@
 .host-triage .ht-filters button.ht-button[aria-pressed] { border-radius: var(--radius-control); }
 .ht-button[aria-pressed="true"] { background: var(--color-pick-bg); border-color: var(--color-field-border); font-weight: 600; }
 .ht-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.ht-tip-button { border: 1px solid var(--color-field-border); border-radius: 50%; width: 24px; height: 24px; min-height: 24px; padding: 0; color: var(--color-muted); font-weight: 400; cursor: pointer; }
+.ht-tip-button { border: 1px solid var(--color-field-border); border-radius: var(--radius-control); width: 24px; height: 24px; min-height: 24px; padding: 0; color: var(--color-muted); font-weight: 400; cursor: pointer; }
 .ht-tip-button .ov-tip { font-size: var(--text-copy); text-align: left; background: var(--color-card); box-shadow: var(--shadow-overlay); border: 1px solid var(--color-card-border); }
 .ht-note, .ht-empty, .ht-truncated { display: flex; align-items: flex-start; gap: 8px; }
-.ht-note { border: 1px solid var(--color-warn); border-radius: var(--radius-control); padding: 8px 12px; margin: 8px 0; }
+.ht-note { border: 1px solid var(--color-warn); border-radius: var(--radius-surface); padding: 8px 12px; margin: 8px 0; }
 .ht-note svg, .ht-empty svg, .ht-truncated svg { flex: none; margin-top: 2px; }
 .ht-truncated { margin: 8px 0; color: var(--color-muted); }
 .ht-down { color: var(--color-crit); font-weight: 700; }
