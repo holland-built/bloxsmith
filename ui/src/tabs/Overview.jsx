@@ -656,7 +656,7 @@ function LicenseInventory({ licenses, panelId }) {
       {licenses.loading ? (
         <Skeleton h={220} />
       ) : unavailable ? (
-        <FeedUnavailable label="License information is unavailable" />
+        <FeedUnavailable label="Couldn't load License information" />
       ) : rows.length === 0 ? (
         <Empty>No licenses found</Empty>
       ) : (
@@ -737,7 +737,7 @@ function DnsHero({ dns, health, panelId }) {
       {dns.loading ? (
         <Skeleton h={250} />
       ) : (dns.error && !dns.data) || status === 'error' ? (
-        <FeedUnavailable label="DNS query rate information is unavailable" />
+        <FeedUnavailable label="Couldn't load DNS query rate information" />
       ) : chartData.length === 0 ? (
         <Empty>No DNS query rate readings for this period</Empty>
       ) : (

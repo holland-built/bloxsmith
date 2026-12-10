@@ -161,8 +161,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Visibility | CMDB gaps | Infoblox's asset records and discovery connections | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | Subnet use | the subnet list | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Visibility | Missing DNS records | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
-| Demo server | Settings | the app's own vault | No | it is a form, not a chart |
-| Demo server | Build | Proxmox and the Infoblox API | No | it is a live log, not a chart |
 | Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
 | Demo server | Runs | the app's own run records | No | it is a list, not a chart |
 | Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |

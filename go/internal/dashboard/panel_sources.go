@@ -208,8 +208,6 @@ var panelSources = []PanelSource{
 	{ID: "vis-dns-missing", Page: "Visibility", Name: "Missing DNS records", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
 
 	// ---- Demo server ----
-	{ID: "demo-settings", Page: "Demo server", Name: "Settings", Kind: "local", Source: "the app's own vault", Builder: "no", Why: whyForm},
-	restPanel("demo-build", "Demo server", "Build", "Proxmox and the Infoblox API", whyLog),
 	{ID: "demo-code", Page: "Demo server", Name: "The Infoblox code", Kind: "local", Source: "the app's own files", Builder: "no", Why: "it is code, not a chart"},
 	{ID: "demo-runs", Page: "Demo server", Name: "Runs", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 

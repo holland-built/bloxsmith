@@ -55,9 +55,8 @@ export default function DemoServer() {
   const status = useApi('/api/demo/status')
   const refGate = useRefGate()
   const st = status.data
-  // Settings fold away once they are saved and complete; "Change settings"
-  // opens them again.
-  const [editing, setEditing] = useState(false)
+  const [built, setBuilt] = useState(false)
+  const [buildStarted, setBuildStarted] = useState(false)
 
   const [busy, setBusy] = useState(false)
   const [plan, setPlan] = useState(null) // dry-run frame: checks, ready, code
@@ -79,7 +78,7 @@ export default function DemoServer() {
   }
 
   async function preview() {
-    setBusy(true); setPlan(null); setBuildErr(null)
+    setBusy(true); setPlan(null); setBuildErr(null); setBuilt(false)
     const end = await stream('/api/provision/demo/stream?dry=1', () => {})
     if (end.error) setBuildErr(end.error)
     else setPlan(end)
@@ -87,9 +86,12 @@ export default function DemoServer() {
   }
 
   async function build() {
+    if (!plan?.ready || busy) return
+    setBuildStarted(true)
     setBusy(true); setSteps({}); setNotes([]); setBuildErr(null)
     const end = await stream('/api/provision/demo/stream?dry=0', (j) => onEvent(j.event))
     if (end.error) setBuildErr(end.error)
+    else setBuilt(true)
     setPlan(null)
     status.refetch()
     setBusy(false)
@@ -112,7 +114,27 @@ export default function DemoServer() {
   const code = plan?.code || {}
   const stepList = st?.steps || []
   const runs = st?.runs || []
-  const problems = st?.problems || []
+  const reset = () => { setPlan(null); setBuildErr(null); setBuilt(false); setBuildStarted(false) }
+  const buildProgress = <div className="flex flex-col gap-3">
+    {built ? <p role="status">The demo server is built. See Runs below for its address.</p> : <p>Build it creates the demo server and its network items. Nothing is built until you press it.</p>}
+    <ol className="flex flex-col gap-2 list-decimal pl-5">{stepList.map((s) => <li key={s.ID} className="text-copy">
+      <div className="flex items-baseline gap-2 flex-wrap"><span>{s.Says}</span><Mark state={steps[s.ID]} /></div>
+    </li>)}</ol>
+    {notes.length > 0 && <div ref={logRef} className="text-note max-h-64 overflow-auto rounded-control p-2 bg-field" aria-live="polite">
+      {notes.map((n, i) => <div key={i} className={n.text ? '' : 'text-muted'}>{n.text ? `${n.step}: ${n.text}` : n.line}</div>)}
+    </div>}
+  </div>
+  const check = (why) => <div className="flex flex-col gap-3">
+    <p>Preview checks the connection, image and demo network. It builds nothing.</p>
+    <button className={btnCls} disabled={busy || !!why} aria-describedby={why ? 'demo-preview-needs' : undefined}
+      style={busy || why ? greyed : plan?.ready ? { color: 'var(--color-txt)' } : primary} onClick={preview}>{busy ? 'Checking…' : 'Preview'}</button>
+    {why && <p id="demo-preview-needs">To preview, {why}.</p>}
+    {plan && <ul className="flex flex-col gap-1.5">{plan.checks?.map((c) => <li key={c.says} className="text-copy">
+      <span style={{ color: c.ok ? COLORS.ok : COLORS.crit }}>{c.ok ? 'Ready' : 'Not ready'}</span>{' '}{c.says}
+      {!c.ok && c.fix && <div className="text-note text-muted pl-4">{c.fix}</div>}
+    </li>)}</ul>}
+    {buildErr && <p role="alert" className="text-crit">{buildErr}</p>}
+  </div>
 
   return (
     <PageRail>
@@ -120,72 +142,25 @@ export default function DemoServer() {
         <PageTitle className="mb-1">Demo server</PageTitle>
         <AboutPage page="Demo server" />
 
+        <div className="mb-6">
+          {status.loading && !st ? <Empty>Loading…</Empty> : !st ? (
+            <FeedUnavailable label="Couldn't load Settings" reason={status.error?.message} />
+          ) : <>
+            <FetchError error={status.error} stale={!!st} what="the demo server status" />
+            <DemoSettingsForm st={st} wizard onSaved={status.refetch} onChange={reset} ready={!!plan?.ready}
+              checkBody={check} buildBody={buildProgress} flow={{
+                status: busy ? 'busy' : built ? 'applied' : plan ? 'previewed' : 'idle',
+                buildStarted, busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
+                error: buildErr, reset, onPreview: () => { if (!plan) preview() }, onApply: build,
+                applyDisabled: !plan?.ready,
+                renderPreview: (apply) => {
+                  if (plan?.ready) return <div>{apply('Build it')}</div>
+                  return buildStarted && plan ? check('') : null
+                },
+              }} />
+          </>}
+        </div>
         <CardGrid layoutKey="demo">
-          <Card panelId="demo-settings" span={3} title="Settings" note="saved securely on this computer; the sign-up code is never shown again">
-            {status.loading && !st ? <Empty>Loading…</Empty> : (status.error && !st) ? (
-              // The saved settings could not be read. A blank form here would
-              // look like nothing was saved, and saving it would overwrite them.
-              <FeedUnavailable label="Settings unavailable" reason={status.error.message || undefined} />
-            ) : (!editing && st?.settings?.hasJoinToken && problems.length === 0) ? (
-              <div data-settings-folded="" className="flex flex-col gap-2 text-note">
-                <FetchError error={status.error} stale={!!st} what="the demo server status" />
-                <p className="text-txt">Saved and ready. Builds go to {st.settings.pveName || st.settings.pve || 'the Proxmox host'} on {st.settings.subnet || 'the demo network'}, with the saved sign-up code.</p>
-                <button type="button" className="self-start text-note font-medium underline underline-offset-2" style={{ color: COLORS.link }}
-                  onClick={() => setEditing(true)}>Change settings</button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <FetchError error={status.error} stale={!!st} what="the demo server status" />
-                <DemoSettingsForm st={st} onSaved={status.refetch} onChange={() => setPlan(null)} />
-              </div>
-            )}
-          </Card>
-
-          <Card panelId="demo-build" via={status.via} span={3} title="Build" note="preview first; nothing is created until you press Build">
-            <div className="flex flex-col gap-3">
-              <div className="flex gap-2 flex-wrap">
-                <button className={btnCls} disabled={busy || !st || problems.length > 0} onClick={preview}
-                  // Greyed, not faded, like Preview on the other forms.
-                  style={busy || !st || problems.length > 0 ? greyed : primary}>
-                  {busy && !plan ? 'Checking…' : 'Preview'}
-                </button>
-                {plan?.ready && (
-                  <button className={btnCls} style={primary} disabled={busy || refGate.blocked} onClick={build}>{busy ? 'Building…' : 'Build it'}</button>
-                )}
-              </div>
-              {plan?.ready && refGate.box}
-              {plan?.ready && refGate.blocked && <div className="text-note text-muted">Add a change reference to build.</div>}
-              {!st && !status.loading && <div className="text-note text-muted">Preview waits until the settings load.</div>}
-              {problems.length > 0 && <div className="text-note text-muted">Fill in the settings first.</div>}
-              {plan && (
-                <ul className="flex flex-col gap-1.5">
-                  {plan.checks.map((c) => (
-                    <li key={c.says} className="text-copy">
-                      <span style={{ color: c.ok ? COLORS.ok : COLORS.crit }}>{c.ok ? 'Ready' : 'Not ready'}</span>
-                      {' '}{c.says}
-                      {!c.ok && c.fix && <div className="text-note text-muted pl-4">{c.fix}</div>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <ol className="flex flex-col gap-2 list-decimal pl-5">
-                {stepList.map((s) => (
-                  <li key={s.ID} className="text-copy">
-                    <div className="flex items-baseline gap-2 flex-wrap"><span>{s.Says}</span><Mark state={steps[s.ID]} /></div>
-                  </li>
-                ))}
-              </ol>
-              {buildErr && <div className="text-copy" role="alert" style={{ color: COLORS.crit }}>{buildErr}</div>}
-              {notes.length > 0 && (
-                <div ref={logRef} className="font-mono text-note max-h-64 overflow-auto rounded-control p-2" style={{ background: 'var(--color-surface-2, rgba(127,127,127,.08))' }} aria-live="polite">
-                  {notes.map((n, i) => (
-                    <div key={i} className={n.text ? '' : 'text-muted'}>{n.text ? `${n.step}: ${n.text}` : n.line}</div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </Card>
-
           <Card panelId="demo-code" span={6} title="The Infoblox code" note="the steps it runs">
             {!plan ? <Empty>Press Preview to see the code each step runs.</Empty> : (
               <div className="flex flex-col gap-2">
@@ -208,7 +183,7 @@ export default function DemoServer() {
 
           <Card panelId="demo-runs" span={6} title="Runs" note="each run is marked with its ID in Infoblox and on the server it built">
             {runs.length === 0 ? (status.error
-              ? <FeedUnavailable label="Runs unavailable" reason={status.error.message || undefined} />
+              ? <FeedUnavailable label="Couldn't load Runs" reason={status.error.message || undefined} />
               : <Empty>No demo runs yet.</Empty>) : (
               /* `relative` keeps the table's screen-reader-only "Actions" label
                  inside this scroll box. Without it that label is placed

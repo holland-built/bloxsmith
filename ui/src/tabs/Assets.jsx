@@ -270,7 +270,7 @@ function FilterBar({ filters, type, onType, panelId }) {
       {filters.loading && !d ? (
         <Skeleton h={72} />
       ) : unavailable ? (
-        <FeedUnavailable reason={d?.reason || filters.error?.message} label="Asset Inventory unavailable" onRetry={() => filters.refetch()} />
+        <FeedUnavailable reason={d?.reason || filters.error?.message} label="Couldn't load Asset Inventory" onRetry={() => filters.refetch()} />
       ) : (
         <div className="as-look">
           {/* total === null is a real state: the type query worked and the
@@ -477,7 +477,7 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
       ) : unavailable ? (
         // The whole reason this branch is separate from the one below: a feed
         // that could not be read must never render as a tenant with no assets.
-        <FeedUnavailable reason={d?.reason || list.error?.message} label="Asset list unavailable" onRetry={() => list.refetch()} />
+        <FeedUnavailable reason={d?.reason || list.error?.message} label="Couldn't load Asset list" onRetry={() => list.refetch()} />
       ) : rows.length === 0 && page > 0 ? (
         // The pager stays, so Previous is still there to press.
         <>
@@ -630,7 +630,7 @@ function AssetDetail({ cqid, row, onClose, panelId }) {
       {detail.loading && !d ? (
         <Skeleton h={110} />
       ) : unavailable ? (
-        <FeedUnavailable reason={d?.reason || detail.error?.message} label="Asset detail unavailable" onRetry={() => detail.refetch()} />
+        <FeedUnavailable reason={d?.reason || detail.error?.message} label="Couldn't load Asset detail" onRetry={() => detail.refetch()} />
       ) : d?.availability === 'empty' ? (
         // Distinct from the failure above on purpose: the lookup ran and the
         // asset was not there. An asset can be decommissioned between the page

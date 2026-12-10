@@ -6,7 +6,7 @@ import { installBaselineWorld } from './page-fixtures';
 // how the app says a feed is down: a named, red, announced block with a way to
 // try again. Seven places were still saying it as a quiet grey line in the
 // empty-state style ("no data", "failed to load actions", "search failed",
-// "feed unavailable" in lower case), which is the look of a panel with nothing
+// "Couldn't load feed" in lower case), which is the look of a panel with nothing
 // in it. Each of these tests fails on the commit before 2026-10-03's fix.
 
 const dead = (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"upstream down"}' });
@@ -24,7 +24,7 @@ test('DNS: a dead query-volume feed says so, and does not say "no data"', async 
   await page.goto('/#dns');
   const block = unavailable(page, 'dns-query-volume-7d');
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(block).toContainText('Query Volume unavailable');
+  await expect(block).toContainText("Couldn't load Query Volume");
   await expect(page.locator('[data-panel-id="dns-query-volume-7d"]').getByText(/^(No .* (found|yet|in this period)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
 });
 
@@ -33,7 +33,7 @@ test('Incidents: a dead incidents feed says so in the triage panel', async ({ pa
   await page.goto('/#incidents');
   const block = unavailable(page, 'incidents-triage');
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(block).toContainText('Incidents information is unavailable');
+  await expect(block).toContainText("Couldn't load Incidents information");
   await expect(page.getByText('failed to load incidents')).toHaveCount(0);
 });
 
@@ -42,7 +42,7 @@ test('Incidents: a dead actions feed says so in both panels that read it', async
   await page.goto('/#incidents');
   // Each panel names itself (GUI audit C10: Action volume used to borrow
   // Suggested actions' name).
-  for (const [id, label] of [['incidents-soc-queue', 'Suggested actions are unavailable'], ['incidents-action-volume', 'Action volume is unavailable']]) {
+  for (const [id, label] of [['incidents-soc-queue', "Couldn't load Suggested actions"], ['incidents-action-volume', "Couldn't load Action volume"]]) {
     const block = unavailable(page, id);
     await expect(block, `${id} did not draw the feed-unavailable block`).toBeVisible({ timeout: 20_000 });
     await expect(block).toContainText(label);
@@ -55,7 +55,7 @@ test('Audit: a portal search that fails outright says the feed is unavailable', 
   await page.goto('/#audit');
   const block = unavailable(page, 'audit-csp-portal');
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(block).toContainText('Portal audit information is unavailable');
+  await expect(block).toContainText("Couldn't load Portal audit information");
   await expect(page.getByText('search failed', { exact: true })).toHaveCount(0);
 });
 
@@ -65,7 +65,7 @@ test('Infra: a dead on-prem host feed draws the block, not a grey line', async (
   const block = unavailable(page, 'infra-onprem-hosts');
   await expect(block).toBeVisible({ timeout: 20_000 });
   // The panel's own name, not a generic word (GUI audit round 2, B3).
-  await expect(block).toContainText('Host Apps unavailable');
+  await expect(block).toContainText("Couldn't load Host Apps");
 });
 
 test('Audit: Try again re-runs the portal search, which is not one of the page-wide feeds', async ({ page }) => {

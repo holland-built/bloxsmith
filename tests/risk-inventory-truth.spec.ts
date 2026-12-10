@@ -24,17 +24,17 @@ test.describe('Security', () => {
     await fail(page, '**/api/csp/exposed-ips*');
     await page.goto('/#security');
     const card = panel(page, 'security-exposed-surface');
-    await expect(card.getByText('Exposed surface information is unavailable')).toBeVisible();
+    await expect(card.getByText("Couldn't load Exposed surface information")).toBeVisible();
     await expect(card.getByText('upstream timeout')).toBeVisible();
   });
 
-  test('C1: exposed surface says unavailable, never "none found", when both requests fail', async ({ page }) => {
+  test('C1: exposed surface says it could not load, never "none found", when both requests fail', async ({ page }) => {
     await installBaselineWorld(page);
     await fail(page, '**/api/csp/exposed-hostnames*');
     await fail(page, '**/api/csp/exposed-ips*');
     await page.goto('/#security');
     const card = panel(page, 'security-exposed-surface');
-    await expect(card.getByText(/unavailable/i).first()).toBeVisible();
+    await expect(card.getByText("Couldn't load Exposed surface information")).toBeVisible();
     await expect(card.getByText('No hostnames found')).toHaveCount(0);
     await expect(card.getByText('No IP addresses found')).toHaveCount(0);
     await expect(card.getByText(/\b0 hostnames\b|\b0 IPs\b|of 0\b/)).toHaveCount(0);
@@ -84,7 +84,7 @@ test.describe('Incidents', () => {
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-triage');
-    await expect(card.getByText('Incidents information is unavailable')).toBeVisible();
+    await expect(card.getByText("Couldn't load Incidents information")).toBeVisible();
     await expect(card.locator('[data-triage-count]')).toHaveCount(0);
   });
 
@@ -93,7 +93,7 @@ test.describe('Incidents', () => {
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-severity');
-    await expect(card.getByText('Severity counts unavailable')).toBeVisible();
+    await expect(card.getByText("Couldn't load Severity counts")).toBeVisible();
     await expect(card.locator('.ov-kpi')).toHaveCount(0);
   });
 
@@ -102,8 +102,8 @@ test.describe('Incidents', () => {
     await fail(page, '**/api/actions*');
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-action-volume');
-    await expect(card.getByText('Action volume is unavailable')).toBeVisible();
-    await expect(card.getByText(/suggested actions are unavailable/i)).toHaveCount(0);
+    await expect(card.getByText("Couldn't load Action volume")).toBeVisible();
+    await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 
   test('C5: the triage header fits on a phone without squashing its buttons', async ({ page }) => {
@@ -153,7 +153,7 @@ test.describe('Audit', () => {
     await fail(page, '**/api/audit/log*');
     await page.goto('/#audit');
     const card = panel(page, 'audit-activity-summary');
-    await expect(card.getByText('Audit log unavailable')).toBeVisible();
+    await expect(card.getByText("Couldn't load Audit log")).toBeVisible();
     await expect(card.getByText(/recorded events?/)).toHaveCount(0);
   });
 });

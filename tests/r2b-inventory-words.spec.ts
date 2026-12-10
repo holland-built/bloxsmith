@@ -22,12 +22,12 @@ const strip = (page: Page) => page.getByRole('list', { name: 'Headline numbers' 
 test('R2-B1 R2-B5 B4: DNS with every read down blames no one panel and shows bare dashes', async ({ page }) => {
   await fail(page, ...ALL_READS);
   await page.goto('/#dns');
-  await expect(page.locator('[data-updated]')).toContainText('Information is unavailable');
+  await expect(page.locator('[data-updated]')).toContainText("Information is unavailable");
   await expect(page.locator('[data-updated]')).not.toContainText('Zone information');
   await expect(strip(page)).not.toContainText('Unavailable');
   // Zone problems: the message sits under the title, not at the panel's foot.
   const zp = panel(page, 'dns-zone-kpis');
-  const msg = zp.getByText('Zone problems unavailable');
+  const msg = zp.getByText("Couldn't load Zone problems");
   await expect(msg).toBeVisible();
   const [cardTop, msgTop] = await Promise.all([zp.evaluate((e) => e.getBoundingClientRect().top), msg.evaluate((e) => e.getBoundingClientRect().top)]);
   expect(msgTop - cardTop).toBeLessThan(120);
@@ -53,13 +53,13 @@ test('B10 B15: DNS names its answers and panels in plain words and has an intro'
   for (const word of ['(NXDOMAIN)', '(SERVFAIL)', '(REFUSED)', '\nDNSSEC\n', '\nRPZ\n', '\nDTC\n']) expect(text, word).not.toContain(word);
 });
 
-test('B10 B15: Network says IP spaces, not IPAM, and a failed count is not "count unavailable"', async ({ page }) => {
+test('B10 B15: Network says IP spaces, not IPAM, and a failed count is not "Couldn\'t load count"', async ({ page }) => {
   await page.goto('/#network');
   await expect(panel(page, 'network-ipam-spaces')).toBeVisible();
   expect(await page.locator('main').innerText()).not.toMatch(/\bIPAM\b/);
   await fail(page, '**/api/data', '**/api/csp/ipam-util*');
   await page.reload();
-  await expect(page.getByText('IP spaces unavailable')).toBeVisible();
+  await expect(page.getByText("Couldn't load IP spaces")).toBeVisible();
   expect(await page.locator('main').innerText()).not.toContain('count unavailable');
 });
 
@@ -98,7 +98,7 @@ test('R2-B2 R2-B8: Assets names its types plainly when they fail', async ({ page
   await expect(strip(page)).not.toContainText('Asset types');
   await fail(page, '**/api/csp/asset-filters*');
   await page.reload();
-  await expect(page.getByText('Asset Inventory unavailable')).toBeVisible();
+  await expect(page.getByText("Couldn't load Asset Inventory")).toBeVisible();
   expect(await page.locator('main').innerText()).not.toContain('Asset filter information');
 });
 

@@ -63,9 +63,10 @@ test('C7 C12: Incidents failure starts in plain words and the pill matches other
   await fail(page, '**/api/incidents');
   await page.goto('/#incidents');
   await expect(page.getByText('Information is unavailable').first()).toBeVisible();
+  await expect(page.getByText("Couldn't load Incidents information", { exact: true })).toBeVisible();
   const text = await page.locator('main').innerText();
   expect(text).not.toContain('could not load incidents');
-  expect(text).not.toContain("Couldn't load");
+  expect(text).not.toMatch(/no incidents|0 incidents/i);
 });
 
 test('R2-C4 C11: Audit Portal rows say Worked or Failed, newest first, in plain words', async ({ page }) => {
@@ -117,8 +118,8 @@ test('R2-C4 C13: Changes says its window, results and groups in plain words', as
 test('R2-C6 C12: Changes failure names the list and matches the other pages', async ({ page }) => {
   await fail(page, '**/api/csp-audit**');
   await page.goto('/#changes');
-  await expect(page.getByText('The list of changes is unavailable').first()).toBeVisible();
-  await expect(page.locator('[data-updated]')).toContainText('Information is unavailable');
+  await expect(page.getByText("Couldn't load The list of changes").first()).toBeVisible();
+  await expect(page.locator('[data-updated]')).toContainText("Information is unavailable");
   const text = await page.locator('main').innerText();
   expect(text).not.toContain('Portal audit information');
   expect(text).not.toMatch(/(^|\n)the list of changes/);
@@ -130,8 +131,8 @@ test('R2-C9: a failed Security panel shows no dash where its count would be', as
   await page.goto('/#security');
   const lookalikes = panel(page, 'security-lookalike-domains');
   const axur = panel(page, 'security-axur-incidents');
-  await expect(lookalikes.getByText('Lookalike domain information is unavailable')).toBeVisible();
-  await expect(axur.getByText('Axur information is unavailable')).toBeVisible();
+  await expect(lookalikes.getByText("Couldn't load Lookalike domain information")).toBeVisible();
+  await expect(axur.getByText("Couldn't load Axur information")).toBeVisible();
   await expect(lookalikes.getByText(/detected/)).toHaveCount(0);
   await expect(axur.getByText('—', { exact: true })).toHaveCount(0);
 });

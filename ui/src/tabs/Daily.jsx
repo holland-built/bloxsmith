@@ -167,7 +167,7 @@ function IssueKpis({ subnets, hosts, zones, totals, meta = {}, loading, panelId 
       {loading ? (
         <Skeleton h={110} />
       ) : allDead ? (
-        <FeedUnavailable label="Inventory information is unavailable" />
+        <FeedUnavailable label="Couldn't load Inventory information" />
       ) : (
         <div className="dy-tiles-box">
         <div className="dy-tiles">
@@ -270,7 +270,7 @@ function SecurityToday({ sec, panelId }) {
       {sec.loading ? (
         <Skeleton h={160} />
       ) : secDead ? (
-        <FeedUnavailable reason={sec.data?.reason} label="Threat information is unavailable" />
+        <FeedUnavailable reason={sec.data?.reason} label="Couldn't load Threat information" />
       ) : (
         <dl className="dy-sec">
           {chips.map((c) => (
@@ -346,7 +346,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
       {loading ? (
         <Skeleton h={220} />
       ) : feedDead ? (
-        <FeedUnavailable label="Subnet information is unavailable" />
+        <FeedUnavailable label="Couldn't load Subnet information" />
       ) : rows.length === 0 ? (
         <Empty>{subnets.length > 0 ? 'No networks of /28 or larger in the loaded data' : 'No subnets found'}</Empty>
       ) : (
@@ -416,7 +416,7 @@ function HostsAttention({ hosts, loading, hostsStatus, stale, panelId }) {
       {loading ? (
         <Skeleton h={220} />
       ) : feedDead ? (
-        <FeedUnavailable label="Host information is unavailable" />
+        <FeedUnavailable label="Couldn't load Host information" />
       ) : rows.length === 0 ? (
         <Empty>all hosts online</Empty>
       ) : (
@@ -470,7 +470,7 @@ function DnsZoneIssues({ zones, loading, zonesStatus, stale, panelId }) {
       {loading ? (
         <Skeleton h={160} />
       ) : feedDead ? (
-        <FeedUnavailable label="DNS zone information is unavailable" />
+        <FeedUnavailable label="Couldn't load DNS zone information" />
       ) : rows.length === 0 ? (
         <Empty>no DNS zone issues</Empty>
       ) : (

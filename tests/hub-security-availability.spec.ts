@@ -51,14 +51,14 @@ test.describe('Security tab — hub/security availability branching', () => {
     await page.goto('/#security');
 
     const heroCard = page.locator('text=Threat events by hour').locator('..').locator('..');
-    await expect(heroCard.getByText(/threat information is unavailable/i)).toBeVisible();
+    await expect(heroCard.getByText(/Couldn't load threat information/i)).toBeVisible();
     await expect(heroCard.getByText('Threat event information is unavailable')).toBeVisible();
 
     const summaryCard = page.locator('text=Response summary').locator('..').locator('..');
-    await expect(summaryCard.getByText(/threat information is unavailable/i)).toBeVisible();
+    await expect(summaryCard.getByText(/Couldn't load threat information/i)).toBeVisible();
 
     const inboxCard = page.locator('text=Triage inbox').locator('..').locator('..');
-    await expect(inboxCard.getByText(/threat information is unavailable/i)).toBeVisible();
+    await expect(inboxCard.getByText(/Couldn't load threat information/i)).toBeVisible();
 
     // One dead feed must never blank the rest of the Security tab — an
     // unrelated card still renders.
@@ -70,15 +70,15 @@ test.describe('Security tab — hub/security availability branching', () => {
     await page.goto('/#security');
 
     const heroCard = page.locator('text=Threat events by hour').locator('..').locator('..');
-    await expect(heroCard.getByText(/threat information is unavailable/i)).toHaveCount(0);
+    await expect(heroCard.getByText(/Couldn't load threat information/i)).toHaveCount(0);
 
     const summaryCard = page.locator('text=Response summary').locator('..').locator('..');
-    await expect(summaryCard.getByText(/threat information is unavailable/i)).toHaveCount(0);
+    await expect(summaryCard.getByText(/Couldn't load threat information/i)).toHaveCount(0);
     // Response Summary still renders its zeroed KPI grid rather than a
     // feed-unavailable card.
     await expect(summaryCard.getByText('Critical, not yet reviewed', { exact: false })).toBeVisible();
 
     const inboxCard = page.locator('text=Triage inbox').locator('..').locator('..');
-    await expect(inboxCard.getByText(/threat information is unavailable/i)).toHaveCount(0);
+    await expect(inboxCard.getByText(/Couldn't load threat information/i)).toHaveCount(0);
   });
 });

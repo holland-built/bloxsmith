@@ -351,7 +351,7 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
       ) : hostsStatus === 'error' && loaded === 0 ? (
         // Checked BEFORE the zero test: a dead read has no total, and printing
         // the empty state for it claims an estate with no hosts in it.
-        <FeedUnavailable label="Host Status unavailable" reason={COULD_NOT_READ} />
+        <FeedUnavailable label="Couldn't load Host Status" reason={COULD_NOT_READ} />
       ) : total === 0 ? (
         <Empty>No hosts found</Empty>
       ) : (
@@ -660,7 +660,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
       {loading ? (
         <Skeleton h={220} />
       ) : feedDead ? (
-        <FeedUnavailable label="Host Inventory unavailable" reason={COULD_NOT_READ} />
+        <FeedUnavailable label="Couldn't load Host Inventory" reason={COULD_NOT_READ} />
       ) : hosts.length === 0 ? (
         <Empty>No hosts found</Empty>
       ) : filtered.length === 0 ? (
@@ -776,7 +776,7 @@ function ServiceHealth({ panelId, feed }) {
       {feed.loading ? (
         <Skeleton h={160} />
       ) : dead ? (
-        <FeedUnavailable label="Service Health unavailable" reason={failReason(feed)} />
+        <FeedUnavailable label="Couldn't load Service Health" reason={failReason(feed)} />
       ) : rows.length === 0 ? (
         <Empty>No services found</Empty>
       ) : (

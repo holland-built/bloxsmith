@@ -1199,7 +1199,13 @@ export async function openJob(page: Page, title: string) {
   // Full forms still have their own links. They can also be opened from a
   // quick wizard via the same public job address used by the main side list.
   const full = { 'Describe a job': 'describe', 'Give back an address': 'giveback', 'Change a DNS record': 'records', 'Edit anything else': 'edit' }[title];
-  if (full) await page.evaluate((job) => { window.location.hash = `automate?job=${job}`; }, full);
+  if (full) {
+    await page.evaluate((job) => { window.location.hash = `automate?job=${job}${job === 'edit' ? '&step=1' : ''}`; }, full);
+    const form = page.locator(`[data-automate-job="${full}"]:visible`);
+    // Editor's old job heading and second job list are deliberately hidden.
+    await form.getByRole('heading', { level: 2, name: full === 'edit' ? 'What kind of thing' : title, exact: true }).waitFor();
+    return form;
+  }
   const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   // The page loads after the app shell, so wait for the list to exist. On a
   // phone it opens on request.

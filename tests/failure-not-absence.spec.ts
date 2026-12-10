@@ -52,7 +52,7 @@ test.describe('Daily → Security Today panel (threat-event feed)', () => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#daily');
     const card = page.locator('text=Security today').locator('..').locator('..');
-    await expect(card.getByText(/threat information is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load threat information/i)).toBeVisible();
     await expect(card.getByText('critical', { exact: true })).toHaveCount(0);
   });
 
@@ -60,7 +60,7 @@ test.describe('Daily → Security Today panel (threat-event feed)', () => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#daily');
     const card = page.locator('text=Security today').locator('..').locator('..');
-    await expect(card.getByText(/threat information is unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load threat information/i)).toHaveCount(0);
     await expect(card.getByText('critical', { exact: true })).toBeVisible();
   });
 });
@@ -99,7 +99,7 @@ test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
     await page.route('**/api/actions*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#incidents');
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
-    await expect(card.getByText(/suggested actions are unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load suggested actions/i)).toBeVisible();
     await expect(card.getByText(/no pending actions/i)).toHaveCount(0);
   });
 
@@ -108,7 +108,7 @@ test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
     await page.goto('/#incidents');
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
     await expect(card.getByText(/no pending actions/i)).toBeVisible();
-    await expect(card.getByText(/suggested actions are unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 });
 
@@ -155,7 +155,7 @@ test.describe('Search result → threat matches (entity_search)', () => {
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#dossier?q=evil.example.com');
     const card = page.locator('[data-threat-lookup]');
-    await expect(card.getByText(/threat lookup unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load threat lookup/i)).toBeVisible();
     await expect(card.getByText(/no matches/i)).toHaveCount(0);
   });
 
@@ -165,7 +165,7 @@ test.describe('Search result → threat matches (entity_search)', () => {
     await page.goto('/#dossier?q=benign.example.com');
     const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/no matches/i)).toBeVisible();
-    await expect(card.getByText(/threat lookup unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load threat lookup/i)).toHaveCount(0);
   });
 });
 
@@ -179,22 +179,24 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a 403 entitlement failure renders entitlement wording', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, NOT_ENTITLED));
     await page.goto('/#security');
-    const card = page.locator('text=Lookalike Domains').locator('..').locator('..');
+    const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText(/^Lookalike Domains is not included in your subscription$/i)).toBeVisible();
   });
 
   test('a plain outage (not a 403) never claims "not entitled"', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, PLAIN_OUTAGE));
     await page.goto('/#security');
-    const card = page.locator('text=Lookalike Domains').locator('..').locator('..');
-    await expect(card.getByText('Lookalike Domains service unavailable', { exact: true })).toBeVisible();
+    const card = page.locator('[data-panel-id="security-lookalike-domains"]');
+    await expect(card.getByText("Couldn't load Lookalike Domains service", { exact: true })).toBeVisible();
     await expect(card.getByText(/not included in your subscription/i)).toHaveCount(0);
+    await expect(card.getByText(/^No lookalike domains found$/i)).toHaveCount(0);
+    await expect(card.getByText('0 detected', { exact: true })).toHaveCount(0);
   });
 
   test('a genuinely empty tenant renders the ordinary empty state', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, GENUINE_EMPTY));
     await page.goto('/#security');
-    const card = page.locator('text=Lookalike Domains').locator('..').locator('..');
+    const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText(/^No lookalike domains found$/i)).toBeVisible();
     await expect(card.getByText(/not included in your subscription/i)).toHaveCount(0);
   });
@@ -207,7 +209,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'error' }));
     await page.goto('/#dns');
     const card = page.locator('text=Zone signing').locator('..').locator('..');
-    await expect(card.getByText(/zone signing unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load zone signing/i)).toBeVisible();
     await expect(card.getByText(/no zone signing information/i)).toHaveCount(0);
   });
 
@@ -216,6 +218,6 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
     await page.goto('/#dns');
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/no zone signing information/i)).toBeVisible();
-    await expect(card.getByText(/zone signing unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load zone signing/i)).toHaveCount(0);
   });
 });

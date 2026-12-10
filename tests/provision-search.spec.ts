@@ -1,3 +1,4 @@
+import { newEditorItem, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openMode } from './page-fixtures';
 
@@ -112,16 +113,18 @@ test('on a wide screen the caption sits beside its field; on a phone it sits abo
 // Edit anything else on Automate (the Editor until 2026-12-01) sits in the
 // job column beside the job list, one column: captions above their fields, as
 // in the picked mockup, and the preview under the form.
-test('Editor on a wide screen: captions above fields, the preview under the form', async ({ page }) => {
+test('Editor on a wide screen keeps its fields in the picked 560px wizard', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#editor');
+  await newEditorItem(page);
   const row = page.locator('[data-editor-form] [data-field]').first();
   const cap = await row.locator(':scope > span').boundingBox();
   const ctl = await row.locator('input').boundingBox();
   expect(ctl!.y).toBeGreaterThan(cap!.y + cap!.height - 1);
-  const form = await page.locator('[data-editor-form]').boundingBox();
-  const result = await page.locator('[data-editor-result]').boundingBox();
-  expect(result!.y).toBeGreaterThan(form!.y + form!.height - 1);
+  const form = await wizard(page).boundingBox();
+  expect(form!.width).toBeCloseTo(560, 0);
+  await expect(wizard(page).locator('.wizard-count strong')).toHaveText('3 of 5');
+  await expect(page.locator('[data-editor-result]')).toHaveCount(0);
 });
 
 test('a block search belongs to its space: changing the space clears it, and no old block can be picked', async ({ page }) => {

@@ -252,7 +252,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
         loading && subnets.length === 0 ? (
           <Skeleton h={220} />
         ) : subnetsStatus === 'error' ? (
-          <FeedUnavailable label="Utilization Distribution unavailable" reason={COULD_NOT_READ} />
+          <FeedUnavailable label="Couldn't load Utilization Distribution" reason={COULD_NOT_READ} />
         ) : subnets.length > 0 ? (
           <Empty>Infoblox has not reported how full these networks are.</Empty>
         ) : (
@@ -312,7 +312,7 @@ function IpamSpaces({ panelId, ipam }) {
       {ipam.loading ? (
         <Skeleton h={220} />
       ) : (ipam.error && !ipam.data) || status === 'error' ? (
-        <FeedUnavailable label="IP spaces unavailable" reason={failReason(ipam)} />
+        <FeedUnavailable label="Couldn't load IP spaces" reason={failReason(ipam)} />
       ) : rows.length === 0 ? (
         <Empty>{ipam.data?.rows?.length > 0 ? 'No IP spaces report how full they are' : 'No IP spaces found'}</Empty>
       ) : (
@@ -400,7 +400,7 @@ function Overlaps({ panelId, overlaps, only, hp }) {
       ) : failed ? (
         // A request that failed outright has no list at all, so it gives the
         // request's own error; the "could be wrong" line is for a partial read (B6).
-        <FeedUnavailable label="Overlapping ranges unavailable" reason={overlaps.error ? overlaps.error.message : overlaps.data?.error || "Couldn't read every subnet, so the list could be wrong."} />
+        <FeedUnavailable label="Couldn't load Overlapping ranges" reason={overlaps.error ? overlaps.error.message : overlaps.data?.error || "Couldn't read every subnet, so the list could be wrong."} />
       ) : (
         <>
         {only && (
@@ -581,7 +581,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
       {dhcp.loading ? (
         <Skeleton h={200} />
       ) : (dhcp.error && !dhcp.data) || status === 'error' ? (
-        <FeedUnavailable label="DHCP Leases unavailable" reason={failReason(dhcp)} />
+        <FeedUnavailable label="Couldn't load DHCP Leases" reason={failReason(dhcp)} />
       ) : rows.length === 0 ? (
         <Empty>No DHCP leases found</Empty>
       ) : tableRows.length === 0 ? (
@@ -923,14 +923,14 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
         </div>
       )}
       {unused && !unusedApi.data ? (
-        unusedApi.error ? <FeedUnavailable label="Unused networks unavailable" reason={failReason(unusedApi)} onRetry={unusedApi.refetch} /> : <Skeleton />
+        unusedApi.error ? <FeedUnavailable label="Couldn't load Unused networks" reason={failReason(unusedApi)} onRetry={unusedApi.refetch} /> : <Skeleton />
       ) : !unused && loading && subnets.length === 0 ? (
         <Skeleton />
       ) : base.length === 0 ? (
-        listFailed && !unused ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
+        listFailed && !unused ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
           : <Empty>{unused ? 'No unused networks found' : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
       ) : tableRows.length === 0 ? (
-        landing && listFailed ? <FeedUnavailable label="Subnets unavailable" reason={COULD_NOT_READ} />
+        landing && listFailed ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
           : <Empty>{landing && !listComplete ? 'none in the subnets loaded' : 'no subnets match'}</Empty>
       ) : (
         <div className="mt-2.5">

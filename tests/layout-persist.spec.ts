@@ -13,14 +13,12 @@ import { execSync } from 'node:child_process';
 // ui/src/tabs/Overview.jsx, never recomputed from the app's own code.
 //
 // ---------------------------------------------------------------------------
-// VIEW OWNERSHIP, AND WHY THIS FILE FORCES `workers: 1`.
+// VIEW OWNERSHIP.
 //
-// A `__layout_<key>` server view has exactly one record per tenant, so a spec
-// that writes one is its exclusive owner: a second writer shows up as the
-// first reading back an order it never saved. This file and
-// tests/layout-drag.spec.ts both own `__layout_overview`, and this one
-// additionally SIGTERMs the Go binary to prove P8 — which is hostile to every
-// spec running concurrently, not just to the other owner.
+// A `__layout_<key>` server view has exactly one record per tenant. This file
+// owns a separate saved view and aliases the page's reads to it. The complete
+// server round-trip and restart checks remain real; concurrent drag tests
+// cannot replace this file's saved spans before the page reads them.
 //
 // Overview is NOT the only tab with a layoutKey any more; since 2026-08-08 all
 // 15 carry one, so the shared resource is a namespace rather than a single
@@ -29,11 +27,24 @@ import { execSync } from 'node:child_process';
 // tests/hidden-tiles.spec.ts owns `__layout_daily`. Adding a spec that writes
 // a layout means claiming a key nobody else writes and deleting it afterwards.
 //
-// The process kill is the part no key allocation can fix, and it is why
-// playwright.config.ts pins `workers: 1` rather than merely renaming a view.
+// The optional process restart still requires an exclusively owned server.
 // ---------------------------------------------------------------------------
 
-const VIEW = '__layout_overview';
+const VIEW = '__layout_overview_persist';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/views', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, views: body.views
+      .filter((view: { name: string }) => view.name !== '__layout_overview')
+      .map((view: { name: string }) => view.name === VIEW ? { ...view, name: '__layout_overview' } : view) } });
+  });
+  await page.route('**/api/views/__layout_overview', async (route) => {
+    const response = await route.fetch({ url: new URL(`/api/views/${VIEW}`, route.request().url()).href });
+    await route.fulfill({ response });
+  });
+});
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
 const DECLARED_ORDER = ['dns-hero', 'license-inventory'];
@@ -210,6 +221,7 @@ test('P8 clamp: at 390px no managed card exceeds 2 tracks and the grid does not 
 
   await gotoOverview(page, 390);
 
+  await expect.poll(async () => (await page.evaluate(readSpans)).spans).toMatchObject({ 'dns-hero': 2, 'license-inventory': 2 });
   const { tracks, spans, scrollWidth, clientWidth } = await page.evaluate(readSpans);
   expect(tracks).toBe(2); // base grid-cols-2
 

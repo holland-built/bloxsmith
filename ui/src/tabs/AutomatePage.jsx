@@ -237,13 +237,13 @@ export default function AutomatePage() {
       {quickForm}
       {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
       <div hidden={!!quickForm}>
-      <div className="grid gap-7 md:grid-cols-[minmax(230px,1fr)_minmax(0,2.2fr)]">
-        <div className="md:hidden text-copy">
+      <div className={job === 'edit' ? 'min-w-0' : 'grid gap-7 md:grid-cols-[minmax(230px,1fr)_minmax(0,2.2fr)]'}>
+        <div className={job === 'edit' ? 'hidden' : 'md:hidden text-copy'}>
           {JOB_TITLES[job]}{' '}
           <button type="button" aria-expanded={listOpen} aria-controls="automate-jobs" onClick={() => setListOpen((v) => !v)}
             className="ml-2 underline underline-offset-2" style={{ color: COLORS.link }}>Pick another job</button>
         </div>
-        <nav id="automate-jobs" aria-label="Automate jobs" className={`${listOpen ? '' : 'hidden'} md:block self-start md:border-r md:border-border md:pr-3`}>
+        <nav id="automate-jobs" aria-label="Automate jobs" className={`${job === 'edit' ? 'hidden' : `${listOpen ? '' : 'hidden'} md:block`} self-start md:border-r md:border-border md:pr-3`}>
           <ul>
             <li hidden={!switches.product}>
               <JobLink href={hrefOf(DESCRIBE[0])} current={job === DESCRIBE[0]}
@@ -275,7 +275,7 @@ export default function AutomatePage() {
             return (
               <section key={id} data-automate-job={id} hidden={!!quickForm || id !== job} aria-labelledby={`automate-job-${id}`}>
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
-                <h2 id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
+                <h2 hidden={id === 'edit'} id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
                 {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
                 {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
                 {!jobOn(switches, id)

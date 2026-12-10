@@ -187,7 +187,7 @@ function SeverityHero({ panelId, hub, events }) {
       {hub.loading ? (
         <Skeleton h={230} />
       ) : unavailable ? (
-        <FeedUnavailable reason={hub.data?.reason} label="Threat information is unavailable" />
+        <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
       ) : events.length === 0 ? (
         <Empty>No threat events found</Empty>
       ) : (
@@ -274,7 +274,7 @@ function KpiStack({ panelId, hub, events, acks }) {
   return (
     <Card panelId={panelId} span={2} title="Response summary">
       {hub.loading ? <Skeleton h={200} /> : hub.data?.availability === 'error' || (hub.error && !hub.data) ? (
-        <FeedUnavailable reason={hub.data?.reason} label="Threat information is unavailable" />
+        <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
@@ -370,7 +370,7 @@ function BlockCell({ domain, readOnly, blocked }) {
       </div>
     )
   }
-  if (state === 'tokenRequired') return <span className="text-note" style={{ color: COLORS.warn }}>token required — set in ⚙ Settings</span>
+  if (state === 'tokenRequired') return <span className="text-note" style={{ color: COLORS.warn }}>Enter the dashboard token in Settings at the top right, under Security.</span>
   if (state === 'unverified') {
     return (
       <div className="flex items-center gap-1.5">
@@ -565,7 +565,7 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
         </div>
       )}
       {hub.loading ? <Skeleton h={260} /> : unavailable ? (
-        <FeedUnavailable reason={hub.data?.reason} label="Threat information is unavailable" />
+        <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
       ) : rows.length === 0 ? (
         <Empty>No events match</Empty>
       ) : (
@@ -619,7 +619,9 @@ function LookalikeTable({ panelId, lookalikes }) {
       {lookalikes.loading ? <Skeleton h={220} /> : lookalikes.error && !lookalikes.data ? (
         // Previously byte-identical to a genuinely empty result ("no data") —
         // a dead feed read as a clean estate.
-        <FeedUnavailable reason={lookalikes.error.message || undefined} label="Lookalike domain information is unavailable" />
+        <FeedUnavailable reason={lookalikes.error.message || undefined} label="Couldn't load Lookalike domain information" />
+      ) : d.unavailable && !d.not_entitled ? (
+        <FeedUnavailable reason={d.unavailable} label="Couldn't load Lookalike Domains service" />
       ) : d.unavailable || rows.length === 0 ? (
         <Empty>{d.unavailable || 'No lookalike domains found'}</Empty>
       ) : (
@@ -705,7 +707,7 @@ function AxurPanel({ panelId, axur }) {
       ) : null}
     >
       {axur.loading ? <Skeleton h={220} /> : axur.error && !axur.data ? (
-        <FeedUnavailable reason={axur.error.message || undefined} label="Axur information is unavailable" />
+        <FeedUnavailable reason={axur.error.message || undefined} label="Couldn't load Axur information" />
       ) : d.configured === false ? (
         // Names both places a key can go, Settings first: that is a box on this
         // screen, where AXUR_API_KEY needs a file edit and a restart.
@@ -768,7 +770,7 @@ function CtemPanel({ panelId, ctem }) {
   return (
     <Card panelId={panelId} span={3} title="Exposure by severity" right={<>{ctemRecent(d)}{ctem.error && ctem.data && !ctem.loading && status !== 'error' ? <span className="text-note text-muted"> · last check failed, showing data from before</span> : null}</>}>
       {ctem.loading ? <Skeleton h={220} /> : (ctem.error && !ctem.data) || status === 'error' ? (
-        <FeedUnavailable label="Exposure counts are unavailable" />
+        <FeedUnavailable label="Couldn't load Exposure counts" />
       ) : empty ? <Empty>No exposures found</Empty> : (
         <DataTable rows={matrix} columns={columns} maxHeight={320} rowCap={150} />
       )}
@@ -824,7 +826,7 @@ function ThreatFeed({ panelId, threats }) {
   return (
     <Card panelId={panelId} span={3} title="Threat feed activity">
       {threats.loading ? <Skeleton h={220} /> : (threats.error && !threats.data) || status === 'error' ? (
-        <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Threat feed activity is unavailable" />
+        <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
           <div className="flex gap-5 mb-2">
@@ -899,7 +901,7 @@ function InsightsPanel({ panelId, insights }) {
   return (
     <Card panelId={panelId} span={3} title="Threat insights" right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}{insights.error && insights.data && !insights.loading && !unavailable ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {insights.loading ? <Skeleton h={220} /> : unavailable ? (
-        <FeedUnavailable reason={typeof d?.unavailable === 'string' ? d.unavailable : undefined} label="Threat insights unavailable" />
+        <FeedUnavailable reason={typeof d?.unavailable === 'string' ? d.unavailable : undefined} label="Couldn't load Threat insights" />
       ) : rows.length === 0 ? <Empty>No threat insights found</Empty> : (
         <DataTable rows={normRows} columns={columns} maxHeight={320} rowCap={150} />
       )}
@@ -917,7 +919,7 @@ function AssetInsights({ panelId, assetInsights }) {
   return (
     <Card panelId={panelId} span={3} title="Asset insights">
       {assetInsights.loading ? <Skeleton h={220} /> : (assetInsights.error && !assetInsights.data) || status === 'error' ? (
-        <FeedUnavailable label="Asset insights unavailable" />
+        <FeedUnavailable label="Couldn't load Asset insights" />
       ) : status === 'empty' || !hasTotal ? (
         <Empty>No asset insights found</Empty>
       ) : (
@@ -967,11 +969,11 @@ function ExposuresPanel({ panelId, exposures }) {
   return (
     <Card panelId={panelId} span={4} title="Exposures" right={<>{rightNode}{exposures.error && exposures.data && !exposures.loading && availability !== 'error' && <span className="text-note text-muted"> · last check failed; showing data from before</span>}</>}>
       {exposures.loading ? <Skeleton h={260} /> : availability === 'error' ? (
-        <FeedUnavailable reason={payload.reason} label="Exposure information is unavailable" />
+        <FeedUnavailable reason={payload.reason} label="Couldn't load Exposure information" />
       ) : exposures.error && !exposures.data ? (
         // A transport failure/500/abort used to fall into "no exposures
         // reported" — an all-clear attack surface produced by a dead fetch.
-        <FeedUnavailable reason={exposures.error.message || undefined} label="Exposure information is unavailable" />
+        <FeedUnavailable reason={exposures.error.message || undefined} label="Couldn't load Exposure information" />
       ) : rows.length === 0 ? (
         <Empty>No exposures found</Empty>
       ) : (
@@ -1015,7 +1017,7 @@ function AssetRiskPanel({ panelId, assetRisk }) {
   return (
     <Card panelId={panelId} span={4} title="Asset risk" right={count ? <span className="text-note text-muted">{count.toLocaleString()}{assetRisk.error && assetRisk.data && !assetRisk.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {assetRisk.loading ? <Skeleton h={260} /> : (assetRisk.error && !assetRisk.data) || status === 'error' ? (
-        <FeedUnavailable label="Asset risk information is unavailable" />
+        <FeedUnavailable label="Couldn't load Asset risk information" />
       ) : rows.length === 0 ? (
         <Empty>No asset risk scores found</Empty>
       ) : (
@@ -1072,7 +1074,7 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
       }
     >
       {loading ? <Skeleton h={260} /> : bothDead ? (
-        <FeedUnavailable reason={hReason || iReason} label="Exposed surface information is unavailable" />
+        <FeedUnavailable reason={hReason || iReason} label="Couldn't load Exposed surface information" />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -1080,7 +1082,7 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
               {hDead ? 'Hostnames' : `Showing ${Math.min(SAMPLE, hRows.length).toLocaleString()} of ${countLabel(hCount, hAvail)}`}
             </div>
             {hDead ? (
-              <FeedUnavailable reason={hReason} label="Hostname information is unavailable" />
+              <FeedUnavailable reason={hReason} label="Couldn't load Hostname information" />
             ) : hRows.length === 0 ? (
               <Empty>No hostnames found</Empty>
             ) : (
@@ -1092,7 +1094,7 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
               {iDead ? 'IPs' : `Showing ${Math.min(SAMPLE, iRows.length).toLocaleString()} of ${countLabel(iCount, iAvail)}`}
             </div>
             {iDead ? (
-              <FeedUnavailable reason={iReason} label="IP information is unavailable" />
+              <FeedUnavailable reason={iReason} label="Couldn't load IP information" />
             ) : iRows.length === 0 ? (
               <Empty>No IP addresses found</Empty>
             ) : (
@@ -1144,7 +1146,7 @@ function CtemAssetsPanel({ panelId, ctemAssets }) {
       right={assetCount ? <span className="text-note text-muted">{assetCount.toLocaleString()} assets{ctemAssets.error && ctemAssets.data && !ctemAssets.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}
     >
       {ctemAssets.loading ? <Skeleton h={260} /> : (ctemAssets.error && !ctemAssets.data) || status === 'error' ? (
-        <FeedUnavailable label="Asset exposure information is unavailable" />
+        <FeedUnavailable label="Couldn't load Asset exposure information" />
       ) : empty ? (
         <Empty>No assets found</Empty>
       ) : (
@@ -1207,7 +1209,7 @@ function SecurityInventory({ panelId, hub }) {
       {hub.loading ? (
         <Skeleton h={200} />
       ) : dead ? (
-        <FeedUnavailable label="Security inventory unavailable" />
+        <FeedUnavailable label="Couldn't load Security inventory" />
       ) : (
         <div className="flex flex-col gap-2 mt-1">
           {INVENTORY_SECTIONS.map((s) => {

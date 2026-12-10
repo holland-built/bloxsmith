@@ -284,7 +284,7 @@ function ActivitySummary({ raw, entries, chain, panelId }) {
       {chain.loading ? (
         <Skeleton h={200} />
       ) : (chain.error && !chain.data) || (total === 0 && readShortfall(chain.data)) ? (
-        <FeedUnavailable label="Audit log unavailable" />
+        <FeedUnavailable label="Couldn't load Audit log" />
       ) : total === 0 ? (
         <Empty>No audit entries yet</Empty>
       ) : (
@@ -658,7 +658,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       {chain.loading ? (
         <Skeleton h={250} />
       ) : (chain.error && !chain.data) || (entries.length === 0 && readShortfall(chain.data)) ? (
-        <FeedUnavailable label="Audit log unavailable" />
+        <FeedUnavailable label="Couldn't load Audit log" />
       ) : entries.length === 0 ? (
         <Empty>No audit entries yet</Empty>
       ) : sorted.length === 0 ? (
@@ -805,13 +805,13 @@ function CspAuditTable({ panelId }) {
         // not run: a request that failed outright is that case too.
         // onRetry because this search is its own fetch: the page-wide Try again
         // only re-runs useApi feeds and would leave this one where it failed.
-        <FeedUnavailable label="Portal audit information is unavailable" reason={error.message || undefined} onRetry={() => runSearch(lastQuery ?? '')} />
+        <FeedUnavailable label="Couldn't load Portal audit information" reason={error.message || undefined} onRetry={() => runSearch(lastQuery ?? '')} />
       ) : rows.length === 0 ? (
         // csp.go:849-851 returns HTTP 200 with {rows:[],count:0,status:"error"}
         // on any upstream failure — a fetch that never actually searched must
         // not be reported with the same wording as a genuine empty result.
         result?.status === 'error' ? (
-          <FeedUnavailable label="Portal audit information is unavailable" reason={result.permission_denied === true ? NO_PERMISSION : undefined} onRetry={() => runSearch(lastQuery ?? '')} />
+          <FeedUnavailable label="Couldn't load Portal audit information" reason={result.permission_denied === true ? NO_PERMISSION : undefined} onRetry={() => runSearch(lastQuery ?? '')} />
         ) : lastQuery ? (
           <Empty>no entries match</Empty>
         ) : (

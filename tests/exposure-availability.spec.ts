@@ -61,7 +61,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
     await mockSurface(page, HOSTNAMES_DEAD, IPS_OK);
     await page.goto('/#security');
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
-    await expect(card.getByText(/hostname information is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load hostname information/i)).toBeVisible();
     await expect(card.getByText('Infoblox sent too much data to read')).toBeVisible();
     await expect(card.getByText('203.0.113.5')).toBeVisible(); // healthy neighbour unaffected
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -72,7 +72,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
     await mockSurface(page, HOSTNAMES_OK, IPS_DEAD);
     await page.goto('/#security');
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
-    await expect(card.getByText(/ip information is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load ip information/i)).toBeVisible();
     await expect(card.getByText('upstream timed out')).toBeVisible();
     await expect(card.getByText('evil.example.com')).toBeVisible(); // healthy neighbour unaffected
   });
@@ -81,7 +81,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
     await mockSurface(page, HOSTNAMES_DEAD, IPS_DEAD);
     await page.goto('/#security');
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
-    await expect(card.getByText(/exposed surface information is unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load exposed surface information/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 

@@ -1,4 +1,4 @@
-import { nextStep, startJob } from './wizard-helpers';
+import { newEditorItem, checkWizard, nextStep, startJob, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -74,11 +74,12 @@ test('Editor: a subnet create preview says what it checked and what it skipped',
   await page.route('**/api/edit/subnet', (route) =>
     json(route, { ok: true, dry_run: true, would_create: { address: '10.16.9.0', cidr: 24 }, checked: CHECKED, skipped: [SKIP] }));
   await page.goto('/#editor?type=subnet');
+  await newEditorItem(page);
   await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
   await page.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/baseline-1');
   await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('200');
-  await page.getByRole('button', { name: 'Preview' }).first().click();
-  await expectChecked(page.locator('[data-editor-result]'));
+  await checkWizard(page);
+  await expectChecked(wizard(page).locator('.wizard-preview'));
 });
 
 test('Get an address: the preview says what it checked, and a fresh read gives no age', async ({ page }) => {

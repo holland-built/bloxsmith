@@ -143,7 +143,7 @@ export default function Changes() {
             {peopleState === 'loading' ? (
               <Skeleton h={96} />
             ) : peopleState === 'unavailable' ? (
-              <FeedUnavailable label="Changes by people are unavailable" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
+              <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
             ) : (
               <NotabilityBand band={band} listed={peopleRows.length} />
             )}
@@ -166,7 +166,7 @@ export default function Changes() {
             {state === 'loading' ? (
               <Skeleton h={250} />
             ) : state === 'unavailable' ? (
-              <FeedUnavailable label="The list of changes is unavailable" reason={refused ? NO_PERMISSION : undefined} />
+              <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             ) : state === 'empty' ? (
               <Empty>Nothing changed in the last 24 hours</Empty>
             ) : (

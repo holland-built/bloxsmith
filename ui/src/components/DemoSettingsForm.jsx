@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { COLORS, FIELD_CLS } from './ui.jsx'
+import { COLORS, FIELD_CLS, FieldError } from './ui.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { API_KEY_BOX } from '../lib/secretBox.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
+import Wizard from './Wizard.jsx'
+import { DEMO_STEPS, demoErrors, demoNeeds, demoPreviewNeed } from '../lib/moreWizardRules.js'
 
 // The demo server's settings: one form, used on the Demo server page and in
 // the setup checklist. `st` is /api/demo/status; onSaved refreshes it.
@@ -35,20 +37,23 @@ const SIZES = [
 const shownSize = (k, v) => (k === 'disk' ? String(v ?? '').replace(/G$/i, '') : (v ?? ''))
 const savedDisk = (v) => (/^\s*\d+\s*$/.test(String(v ?? '')) ? `${String(v).trim()}G` : v)
 
-export default function DemoSettingsForm({ st, onSaved, onChange }) {
+export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, checkBody, buildBody, ready }) {
   const [form, setForm] = useState(null)
   const [token, setToken] = useState('')
   const [saveMsg, setSaveMsg] = useState(null)
   const [saving, setSaving] = useState(false)
-  const problems = st?.problems || []
+  const [dirty, setDirty] = useState(false)
+  const [allSettings, setAllSettings] = useState(false)
+  const errors = demoErrors(form || {}, token)
 
   useEffect(() => {
-    if (st?.settings && form === null) setForm({ ...st.settings })
+    if (st?.settings && form === null) setForm({ ...st.settings, owner: st.settings.owner || 'demo' })
   }, [st, form])
 
-  function set(k, v) { setForm((f) => ({ ...f, [k]: v })); onChange?.() }
+  function set(k, v) { setForm((f) => ({ ...f, [k]: v })); setDirty(true); setSaveMsg(null); onChange?.() }
 
   async function save() {
+    if (Object.keys(errors).length || !form) return false
     setSaving(true); setSaveMsg(null)
     try {
       const r = await tokenFetch('/api/vault/demo', {
@@ -57,47 +62,66 @@ export default function DemoSettingsForm({ st, onSaved, onChange }) {
       })
       const data = await r.json().catch(() => null)
       const j = data ?? {}
-      if (!r.ok || !data || j.ok === false) setSaveMsg({ bad: true, text: j.error === 'locked' ? 'Unlock the vault first.' : writeFailureText(r.status, data, 'save the demo settings') })
+      if (!r.ok || !data || j.ok === false) {
+        setSaveMsg({ bad: true, text: j.error === 'locked' ? 'Unlock the vault first.' : writeFailureText(r.status, data, 'save the demo settings') })
+        return false
+      }
       else {
+        setForm((f) => ({ ...f, hasJoinToken: !!token || f.hasJoinToken }))
         setToken('')
+        setDirty(!!j.problems?.length)
         setSaveMsg(j.problems?.length ? { bad: true, text: `Saved. Still to fix: ${j.problems.join('; ')}` } : { text: 'Saved.' })
         onSaved?.()
+        return !j.problems?.length
       }
-    } catch { setSaveMsg({ bad: true, text: WRITE_UNKNOWN }) }
-    setSaving(false)
+    } catch { setSaveMsg({ bad: true, text: WRITE_UNKNOWN }); return false }
+    finally { setSaving(false) }
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      {FIELDS.map(([k, label, ph]) => (
-        <label key={k} className="text-note text-muted flex flex-col gap-1">
-          {label}
-          <input className={inputCls} value={form?.[k] ?? ''} placeholder={ph} onChange={(e) => set(k, e.target.value)} {...MACHINE_TEXT} />
-        </label>
-      ))}
-      <label className="text-note text-muted flex flex-col gap-1">
-        Server sign-up code from the Infoblox Portal
-        <input type="password" className={inputCls} value={token} {...API_KEY_BOX}
-          placeholder={st?.settings?.hasJoinToken ? 'Stored. Leave blank to keep it.' : 'Paste the code the Portal calls a “join token”'}
-          onChange={(e) => setToken(e.target.value)} />
-      </label>
-      <div className="grid grid-cols-3 gap-2">
-        {SIZES.map(([k, label, ph]) => (
-          <label key={k} className="text-note text-muted flex flex-col gap-1">
-            {label}
-            <input className={inputCls} value={shownSize(k, form?.[k])} placeholder={ph} onChange={(e) => set(k, e.target.value)} {...MACHINE_TEXT} />
-          </label>
-        ))}
-      </div>
-      <div className="flex items-center gap-3 flex-wrap">
-        <button className={btnCls} style={primary} disabled={saving || !form} onClick={save}>{saving ? 'Saving…' : 'Save settings'}</button>
-        {saveMsg && <span className="text-note" style={{ color: saveMsg.bad ? COLORS.crit : COLORS.ok }} role="status">{saveMsg.text}</span>}
-      </div>
-      {problems.length > 0 && !saveMsg && (
-        <ul className="text-note text-muted list-disc pl-5">
-          {problems.map((p) => <li key={p}>{p}</li>)}
-        </ul>
-      )}
+  const field = (k) => {
+    const [key, label, ph] = [...FIELDS, ...SIZES].find(([name]) => name === k) || ['joinToken', 'Server sign-up code from the Infoblox Portal', '']
+    const error = errors[key]
+    const props = {
+      id: `demo-${key}`, className: inputCls, value: key === 'joinToken' ? token : shownSize(key, form?.[key]),
+      placeholder: key === 'joinToken' ? (form?.hasJoinToken ? 'Stored. Leave blank to keep it.' : 'Paste the code the Portal calls a “join token”') : ph,
+      disabled: saving || flow?.status === 'busy',
+      'aria-invalid': !!error || undefined, 'aria-describedby': error ? `demo-error-${key}` : undefined,
+      onChange: (e) => { if (key === 'joinToken') { setToken(e.target.value); setDirty(true); setSaveMsg(null); onChange?.() } else set(key, e.target.value) },
+    }
+    return <div key={key} className="text-note text-muted flex flex-col gap-1">
+      <label htmlFor={`demo-${key}`}>{label}</label>
+      {key === 'joinToken' ? <input type="password" {...props} {...API_KEY_BOX} /> : <input {...props} {...MACHINE_TEXT} />}
+      {error && <FieldError id={`demo-error-${key}`}>{error}</FieldError>}
     </div>
-  )
+  }
+  const message = saveMsg && <p className="text-note" style={{ color: saveMsg.bad ? COLORS.crit : COLORS.ok }} role={saveMsg.bad ? 'alert' : 'status'}>{saveMsg.text}</p>
+  const all = <div className="flex flex-col gap-3">
+    {FIELDS.map(([k]) => field(k))}
+    {field('joinToken')}
+    <div className="grid grid-cols-3 gap-2">{SIZES.map(([k]) => field(k))}</div>
+    <button className={btnCls} style={primary} disabled={saving || !form || Object.keys(errors).length > 0} onClick={save}>{saving ? 'Saving…' : 'Save settings'}</button>
+    {message}
+  </div>
+  if (!wizard) return all
+  if (allSettings) return <section className="wizard" aria-label="All demo settings">
+    <button type="button" className="text-link underline mb-4" onClick={() => setAllSettings(false)}>Back to steps</button>
+    {all}
+  </section>
+  return <Wizard id="demo-server" title="Set up the demo server" route="demo" flow={flow} applyLabel="Build it" maxStep={dirty ? 3 : 5}
+    footer={<>
+      {demoPreviewNeed(errors) && <div className="flex flex-wrap items-center gap-2 mb-3">
+        <button type="button" className="wizard-primary" disabled aria-describedby="demo-early-preview-needs">Preview</button>
+        <p id="demo-early-preview-needs" className="text-note text-muted">To preview, {demoPreviewNeed(errors)}.</p>
+      </div>}
+      <button type="button" className="text-link underline" disabled={saving || flow?.status === 'busy'} onClick={() => { onChange?.(); setAllSettings(true) }}>Show all settings</button></>}
+    steps={[
+      ...DEMO_STEPS.map((step, index) => ({
+        title: step.title,
+        needs: demoNeeds(errors, index).length ? [`finish step ${index + 1}: ${step.title}`] : [],
+        body: <>{step.keys.map(field)}{index === 0 && <p>Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.</p>}{index === 2 && message}</>,
+        ...(index === 2 ? { onNext: save } : {}),
+      })),
+      { title: 'Check', needs: ready || flow?.buildStarted || flow?.status === 'applied' ? [] : ['press Preview and fix any checks marked Not ready'], body: checkBody(demoPreviewNeed(errors)) },
+      { title: 'Build', write: true, body: buildBody },
+    ]} />
 }

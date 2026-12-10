@@ -1,0 +1,37 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { FOCUS_RING } from './ui.jsx'
+import { authFetch } from '../lib/authFetch.js'
+
+const ReadOnlySwitch = lazy(() => import('./ReadOnlySwitch.jsx'))
+
+// The named account is carried through the confirmation, just as on Provision.
+export default function WizardAccess({ onChanged }) {
+  const [target, setTarget] = useState(null)
+  const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const load = async () => {
+    const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
+    if (r.ok && r.data?.known) { setTarget(r.data); setError(''); onChanged?.(!!r.data.writable) }
+    else setError('Could not check this account’s permission. Try again.')
+  }
+  useEffect(() => { load()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Read afresh each time this step opens.
+  const makeReadOnly = async () => {
+    setBusy(true)
+    const r = await authFetch('/api/vault/tenant-writable', { method: 'POST', body: JSON.stringify({ id: target.tenant, writable: false }) })
+    setBusy(false)
+    if (r.ok && r.data?.ok) { await load(); window.dispatchEvent(new Event('bx:write-target')) }
+    else setError('Could not change this permission. Try again.')
+  }
+  return <div className="wizard-access">
+    <p>{target?.writable ? 'Changes are allowed for this account.' : 'Look only. Preview works because it changes nothing.'}</p>
+    {error && <p role="alert">{error} <button type="button" onClick={load}>Retry</button></p>}
+    <button type="button" role="switch" aria-checked={!!target?.writable} disabled={!target || busy} className={`wizard-choice ${FOCUS_RING}`}
+      onClick={() => target.writable ? makeReadOnly() : setConfirming(true)}>Allow changes</button>
+    {confirming && target && <Suspense fallback={<p>Loading…</p>}><ReadOnlySwitch
+      wt={{ data: target, name: target.label || target.tenant, reload: load }} onClose={() => setConfirming(false)} /></Suspense>}
+  </div>
+}
+

@@ -205,6 +205,7 @@ test('check 4: in demo mode each job shows three examples above its form, folded
   await page.goto('/#automate');
   for (const [job, title] of JOBS_WITH) {
     await openJob(page, title);
+    if (job === 'edit') await nextStep(wizard(page), 2, 'Find it by name');
     const box = examples(page);
     await expect(box, job).toBeVisible();
     await expect(box.locator('summary')).toHaveText('Show 3 examples, in your demo data');

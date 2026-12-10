@@ -118,13 +118,12 @@ test('E8 E10: Demo server says its settings in plain words with e.g. hints', asy
   await page.goto('/#demo');
   await expect(page.getByRole('heading', { level: 1, name: 'Demo server' })).toBeVisible();
   // Open the form, which is folded when settings are saved and ready.
-  const change = page.getByRole('button', { name: 'Change settings' });
-  if (await change.isVisible()) await change.click();
+  await page.getByRole('button', { name: 'Show all settings' }).click();
   await expect(page.getByLabel('Disk (GB)')).toBeVisible();
   // The Build panel's step list is the server's own text (go/internal/demo/build.go), outside this page.
-  const text = (await page.locator('[data-panel-id="demo-settings"], [data-panel-id="demo-code"], [data-panel-id="demo-runs"]').allInnerTexts()).join('\n');
+  const text = (await page.locator('[aria-label="All demo settings"], [data-panel-id="demo-code"], [data-panel-id="demo-runs"]').allInnerTexts()).join('\n');
   for (const word of ['vault', 'OpenTofu', 'join token', 'VM', '.qcow2', 'Demo bridge']) expect(text, word).not.toContain(word);
-  const boxes = page.locator('[data-panel-id="demo-settings"] input:not([type="password"])');
+  const boxes = page.locator('[aria-label="All demo settings"] input:not([type="password"])');
   const hints = await boxes.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).placeholder));
   expect(hints.length).toBeGreaterThanOrEqual(12);
   for (const h of hints) expect(h).toMatch(/^e\.g\. /);

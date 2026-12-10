@@ -159,7 +159,7 @@ async function readyMain(page: import('@playwright/test').Page, layoutKey: strin
 // no backend at all. It is gone: every page has fixtures now, so keeping a
 // no-backend path would only leave a way for a new page to get the weak
 // treatment by default. A page with no fixtures belongs in UNPROVEN, declared
-// and visible, not silently baselined against a wall of "feed unavailable".
+// and visible, not silently baselined against a wall of failed-load labels.
 // ---------------------------------------------------------------------------
 for (const id of HAS_FIXTURES) {
   test(`page "${id}" body matches its baseline (healthy, faked backend)`, async ({ page }) => {
@@ -185,7 +185,7 @@ for (const id of HAS_FIXTURES) {
     // full of must be absent. This is the guard tier 1 could not have: it is
     // what stops a broken page being recorded as normal.
     await expect(
-      main.getByText(/feed unavailable|unavailable\b/i),
+      main.getByText(/Couldn't load|unavailable\b/i),
       'a feed is reporting unavailable despite every fixture returning ok',
     ).toHaveCount(0);
 

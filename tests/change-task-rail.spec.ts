@@ -75,7 +75,7 @@ for (const tab of ['drift', 'chart']) {
 for (const tab of ['selfservice', 'editor']) {
   test(`#${tab}: Automate's job shows no rail`, async ({ page }) => {
     await page.goto(`/#${tab}`);
-    await expect(page.locator('[data-automate-job]:not([hidden])').getByRole('heading', { level: 2, name: tab === 'selfservice' ? 'What do you want to do' : 'Edit anything else', exact: true })).toBeVisible();
+    await expect(page.locator('[data-automate-job]:not([hidden])').getByRole('heading', { level: 2, name: tab === 'selfservice' ? 'What do you want to do' : 'What kind of thing', exact: true })).toBeVisible();
     await expect(rail(page)).toHaveCount(0);
   });
 }

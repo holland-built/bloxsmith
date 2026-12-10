@@ -18,11 +18,11 @@ async function failAll(page: Page) {
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
 
 // R3-B2: one look and one wording for a failed panel. Every failed panel on
-// these pages names itself by its own title ("<title> unavailable", the
+// these pages names itself by its own title ("Couldn't load <title>", the
 // pattern FeedCard already uses), always says why, and a part-failed panel's
 // line is body size with the standard Try again.
 for (const id of ['network', 'dns', 'infra', 'assets']) {
-  test(`R3-B2: every failed panel on ${id} is "<its title> unavailable" with a reason`, async ({ page }) => {
+  test(`R3-B2: every failed panel on ${id} says "Couldn't load <its title>" with a reason`, async ({ page }) => {
     test.setTimeout(60_000);
     await failAll(page);
     await page.goto(`/#${id}`);
@@ -40,12 +40,12 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
     }));
     expect(found.length).toBeGreaterThan(0);
     for (const f of found) {
-      // Two exceptions, each named: a question can't take "unavailable"
-      // after it, and Discovery connections is drawn by a shared component
+      // Two exceptions, each named: a question needs a shorter failure label,
+      // and Discovery connections is drawn by a shared component
       // (components/AssetConnectors.jsx) this job does not own.
-      if (f.title === 'Which Subnets Run Out First?') { expect(f.label).toBe('Subnets unavailable'); expect(f.reason).toBe(true); continue; }
+      if (f.title === 'Which Subnets Run Out First?') { expect(f.label).toBe("Couldn't load Subnets"); expect(f.reason).toBe(true); continue; }
       if (f.title === 'Discovery connections') continue;
-      expect(f.label, `label under "${f.title}"`).toBe(`${f.title} unavailable`);
+      expect(f.label, `label under "${f.title}"`).toBe(`Couldn't load ${f.title}`);
       expect(f.reason, `reason under "${f.title}"`).toBe(true);
     }
   });

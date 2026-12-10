@@ -280,7 +280,7 @@ function CategoryChips({ categories: fromServer, signals = [], truncated = false
         // A failed /api/incidents leaves categories at [] — without this branch
         // a dead backend rendered "no active categories", i.e. all-clear.
         <FeedUnavailable
-          label="Categories unavailable"
+          label="Couldn't load Categories"
           reason={error.message || 'The incidents could not be loaded.'}
         />
       ) : categories.length === 0 && degraded ? (
@@ -356,7 +356,7 @@ function SeverityKpis({ signals, truncated, loading, error, panelId, severity, o
     return (
       <Card panelId={panelId} span={6} panelName="Severity Counts" note="counts not known">
         <FeedUnavailable
-          label="Severity counts unavailable"
+          label="Couldn't load Severity counts"
           reason={error.message || 'The incidents could not be loaded.'}
         />
       </Card>
@@ -525,7 +525,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       {loading ? (
         <Skeleton h={280} />
       ) : error ? (
-        <FeedUnavailable label="Incidents information is unavailable" reason={error.message || undefined} />
+        <FeedUnavailable label="Couldn't load Incidents information" reason={error.message || undefined} />
       ) : signals.length === 0 && degraded ? (
         <FeedUnavailable
           label="Check could not be completed"
@@ -666,9 +666,9 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
       {loading ? (
         <Skeleton h={280} />
       ) : unavailable ? (
-        <FeedUnavailable label="Suggested actions are unavailable" reason={reason} onRetry={onRetry} />
+        <FeedUnavailable label="Couldn't load Suggested actions" reason={reason} onRetry={onRetry} />
       ) : error ? (
-        <FeedUnavailable label="Suggested actions are unavailable" reason={error.message || undefined} onRetry={onRetry} />
+        <FeedUnavailable label="Couldn't load Suggested actions" reason={error.message || undefined} onRetry={onRetry} />
       ) : rows.length === 0 ? (
         <Empty>no pending actions</Empty>
       ) : (
@@ -732,7 +732,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
         {detail.loading ? (
           <Skeleton h={200} />
         ) : detail.error ? (
-          <FeedUnavailable label="Action detail unavailable" reason={detail.error.message || undefined} />
+          <FeedUnavailable label="Couldn't load Action detail" reason={detail.error.message || undefined} />
         ) : !action ? (
           <Empty>action not found</Empty>
         ) : (
@@ -785,9 +785,9 @@ function ActionTrendStrip({ rows, loading, error, unavailable, reason, onRetry, 
       {loading ? (
         <Skeleton h={220} />
       ) : unavailable ? (
-        <FeedUnavailable label="Action volume is unavailable" reason={reason} onRetry={onRetry} />
+        <FeedUnavailable label="Couldn't load Action volume" reason={reason} onRetry={onRetry} />
       ) : error ? (
-        <FeedUnavailable label="Action volume is unavailable" reason={error.message || undefined} onRetry={onRetry} />
+        <FeedUnavailable label="Couldn't load Action volume" reason={error.message || undefined} onRetry={onRetry} />
       ) : rows.length === 0 ? (
         <Empty>No suggested actions to show over time</Empty>
       ) : (

@@ -1,3 +1,4 @@
+import { goToWizardStep } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -130,10 +131,11 @@ test('following a subnet link opens the Editor with that subnet picked', async (
   await panel(page).getByRole('button', { name: /spaces$/ }).nth(0).click();
   await panel(page).getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this subnet/ }).click();
 
-  await expect(page.getByRole('heading', { name: 'Change this subnet' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Find it by name', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByPlaceholder('Find by name, comment or full network address')).toHaveValue('10.3.0.0');
   await expect(page.getByRole('button', { name: '10.3.0.0/16 — branch-lan' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: '10.3.0.0/16 — elsewhere' })).toHaveAttribute('aria-pressed', 'false');
+  await goToWizardStep(page, 3);
   await expect(page.getByRole('textbox', { name: 'Name (optional)' })).toHaveValue('branch-lan');
   await expect(page.getByRole('textbox', { name: 'Comment (optional)' })).toHaveValue('floor 2');
   await expect(page.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/9');

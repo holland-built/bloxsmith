@@ -1,3 +1,4 @@
+import { goToWizardStep, checkWizard, expectStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 
 // Site lists (owner, 2026-11-12): sites from the top sites, a CSV or pasted
@@ -6,6 +7,10 @@ import { test, expect } from './fixtures';
 // and a never-add list is left out (owner, 2026-11-13).
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+test.beforeEach(async ({ page }) => {
+  // Apply tests own their permission state, just as they own the write replies.
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: 'site-lists-test/-', label: 'Site lists test', writable: true, require_ref: false })));
+});
 const TARGETS = {
   ok: true,
   lists: [{ id: 5, name: 'vip', item_count: 3, policies: ['Office'] }],
@@ -47,22 +52,25 @@ test('pasted sites go into a new list, placed where asked, with the action asked
   await page.getByRole('radio', { name: 'Paste them in' }).check();
   await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('Google.com\nzoom.us, not-a-site');
   await expect(page.getByText('1 line is not a site and will be left out: not-a-site')).toBeVisible();
+  await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
+  await goToWizardStep(page, 3);
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
   const action = page.getByRole('combobox', { name: 'What the policy does with these sites' });
   await expect(action.locator('option')).toHaveText(['Block', 'Allow', 'Log only', 'Redirect', 'Block without logging', 'Redirect without logging']);
   await action.selectOption('action_allow');
   await page.getByRole('combobox', { name: /Where the rule goes/ }).selectOption({ label: 'After rule 1: Base (named feed), Block' });
 
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect(page.locator('[data-write-line="list"]')).toHaveText('Make the list top-sites with 2 sites');
   await expect(page.locator('[data-write-line="rule"]')).toHaveText('Add a rule to Office: Allow for top-sitesRule 2 of 3.');
   await expect(page.getByRole('listitem').filter({ hasText: 'top-sites, Allow (new)' })).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: true, domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 
   await page.getByRole('button', { name: 'Make these 2 changes' }).click();
+  await expectStep(wizard(page), 5, 'Done');
   await expect(page.getByText('Done. top-sites gained 2 sites, and Office now uses it (rule 2).')).toBeVisible();
-  expect(sent.at(-1)).toMatchObject({ dry: false, fingerprint: 'fp-1' });
+  expect(sent.at(-1)).toMatchObject({ dry: false, fingerprint: 'fp-1', domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 });
 
 test('the top sites compare InfoRank with this network, and the owner picks which go in', async ({ page }) => {
@@ -89,9 +97,11 @@ test('the top sites compare InfoRank with this network, and the owner picks whic
   expect(asked.some((u) => u.includes('busiest?top=3'))).toBe(true);
 
   await page.getByRole('combobox', { name: 'Which of the top 3 go in' }).selectOption('both');
+  await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
+  await goToWizardStep(page, 3);
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].domains).toEqual(['gstatic.com', 'apple.com']);
 });
@@ -122,12 +132,15 @@ test('sites on the never-add list are left out, and saving it sends the cleaned 
   await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('www.google.com zoom.us');
   await expect(page.getByText('1 site on the never-add list will be left out: www.google.com')).toBeVisible();
   await expect(page.getByText('1 site ready.')).toBeVisible();
+  await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
+  await goToWizardStep(page, 3);
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].domains).toEqual(['www.google.com', 'zoom.us']);
 
+  await goToWizardStep(page, 1);
   const box = page.getByRole('textbox', { name: /Sites never to add/ });
   await expect(box).toHaveValue('google.com');
   await box.fill('Google.com\nexample.org');
@@ -217,6 +230,7 @@ test('Save sends the account the sites were typed for, and a refusal is shown', 
     return r.fulfill(b.tenant === tenant ? json({ ok: true, sites: b.sites }) : json({ ok: false, outcome: 'not-sent', error: refusal }, 409));
   });
   await page.reload();
+  await goToWizardStep(page, 1);
   const box = page.getByRole('textbox', { name: /Sites never to add/ });
   const save = page.getByRole('button', { name: 'Save never-add list' });
   await expect(box).toHaveValue('acct-a.example.com');
@@ -249,6 +263,11 @@ test('a CSV file is read from its first column', async ({ page }) => {
 
 test('Redirect asks which block page', async ({ page }) => {
   await open(page, []);
+  await page.getByRole('radio', { name: 'Paste them in' }).check();
+  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await goToWizardStep(page, 2);
+  await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
+  await goToWizardStep(page, 3);
   await expect(page.getByRole('combobox', { name: 'Block page' })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'What the policy does with these sites' }).selectOption('action_redirect');
   await expect(page.getByRole('combobox', { name: 'Block page' }).locator('option')).toHaveText(['Infoblox block page', 'company-page']);
@@ -263,10 +282,12 @@ test('the preview warns when other policies use the list', async ({ page }) => {
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
   await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('a.com b.com');
+  await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
+  await goToWizardStep(page, 3);
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect(page.locator('[data-write-line="list"]')).toHaveText('Add 1 site to vip1 site already there is left as it is.');
   await expect(page.getByText('Office already uses vip (rule 2), so the policy does not change.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make this change' })).toBeVisible();
@@ -288,9 +309,11 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
   await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('zoom.us bad.example other.example');
+  await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
+  await goToWizardStep(page, 3);
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
 
   const threats = page.getByRole('group', { name: 'Threat check' });
   await expect(threats).toContainText("1 site is on Infoblox's threat lists, so it is left out unless you tick it:");
@@ -300,7 +323,7 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
 
   await threats.getByRole('checkbox', { name: /bad\.example/ }).check();
   await expect(page.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await checkWizard(page);
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ dry: true, risky_ok: ['bad.example'] });
   await page.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
@@ -323,6 +346,9 @@ test('a single site can be taken out of a list, after one check', async ({ page 
     return r.fulfill(json({ ok: true }));
   });
   await page.goto('/#lists');
+  await page.getByRole('radio', { name: 'Paste them in' }).check();
+  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
 
@@ -368,8 +394,10 @@ test('a daily proposal is turned on from the form, then previewed and approved',
 
   await page.getByRole('spinbutton', { name: 'How many, from the top' }).fill('2');
   await page.getByRole('button', { name: 'Get both lists' }).click();
+  await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
+  await goToWizardStep(page, 3);
   await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
   await page.getByRole('combobox', { name: 'What the policy does with these sites' }).selectOption('action_allow');
   await daily.getByRole('button', { name: 'Propose changes to vip every day' }).click();

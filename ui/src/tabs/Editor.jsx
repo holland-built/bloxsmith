@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ColumnHeading, DevicesInput, FormColumns } from '../components/kit.jsx'
+import { DevicesInput } from '../components/kit.jsx'
 import { PrefixInput } from '../components/PrefixInput.jsx'
-import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
+import { COLORS, deletedMsg, FetchError, FieldError, FIELD_CLS } from '../components/ui.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { withSize } from '../lib/sizes.js'
@@ -14,6 +14,9 @@ import { useNetworkPrefill } from '../lib/prefill.js'
 import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
+import Wizard from '../components/Wizard.jsx'
+import { editorFindNeeds } from '../lib/moreWizardRules.js'
+import { setHashParams } from '../lib/hash.js'
 
 const inputCls = `${FIELD_CLS} w-full`
 const MISSING = 'Fill in this field.'
@@ -177,8 +180,12 @@ function hostAddresses(raw, spaces) {
 // A deep link (#automate?job=edit&type=&id=&q=) passes initialQ and pickId: the box starts
 // with q typed in, and when that search answers, the item with that id is
 // picked as if clicked. No such item: the results stay up and nothing is picked.
-function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '', pickId = '' }) {
+function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '', pickId = '', resetKey }) {
   const [text, setText] = useState(initialQ)
+  const [manualId, setManualId] = useState('')
+  const [findingId, setFindingId] = useState(false)
+  const idLookup = useRef(0)
+  useEffect(() => { const lookup = idLookup; setFindingId(false); return () => { lookup.current++ } }, [type, resetKey])
   const [state, setState] = useState({ q: '', items: null, error: null })
   // The deep link's pick happens once, and only on the search it asked for.
   const autoPick = useRef(pickId)
@@ -200,7 +207,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
       get(byId)
         .then((items) => (byId && items.length === 0 ? get('') : items))
         .then((items) => { if (live) setState({ q, items, error: null }) })
-        .catch((e) => { if (live) setState({ q, items: null, error: String(e?.message || e) }) })
+        .catch((e) => { if (live) setState({ q, items: null, error: `Couldn't search: ${String(e?.message || e)}` }) })
     }, 300)
     return () => { live = false; clearTimeout(id) }
   }, [text, type, initialQ])
@@ -227,10 +234,11 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
           className={inputCls}
           value={text}
           placeholder={FIND_HINT[type]}
+          disabled={findingId || busy}
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      {state.error && <div className="text-note" style={{ color: COLORS.crit }}>Couldn't search: {state.error}</div>}
+      {state.error && <div className="text-note" style={{ color: COLORS.crit }}>{state.error}</div>}
       {fresh && state.items.length === 0 && <div className="text-note text-muted">Nothing matches “{state.q}”.</div>}
       {fresh && state.items.length > 0 && (
         <ul aria-label={`Matching ${noun} items`} className="flex flex-col gap-1 max-h-56 overflow-y-auto">
@@ -241,7 +249,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
                 aria-pressed={picked === it.id}
                 // Not while a Preview or Apply is running: its answer belongs
                 // to the item that was picked when it was sent.
-                disabled={busy}
+                disabled={busy || findingId}
                 onClick={() => onPick(it)}
                 className="w-full text-left text-copy px-2.5 py-1.5 rounded-control border border-border hover:border-border-hover"
                 style={picked === it.id ? { borderColor: COLORS.accent } : undefined}
@@ -253,9 +261,32 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
           ))}
         </ul>
       )}
+      <details>
+        <summary className="text-link underline cursor-pointer">Enter an ID</summary>
+        <label className="flex flex-col gap-1 text-note mt-2">Item ID
+          <input className={inputCls} value={manualId} disabled={findingId || busy} onChange={(e) => setManualId(e.target.value)} {...MACHINE_TEXT} />
+        </label>
+        <button type="button" className="wizard-back" disabled={busy || findingId || !manualId.trim()} onClick={async () => {
+          const id = manualId.trim()
+          const generation = ++idLookup.current
+          setFindingId(true)
+          try {
+            const r = await tokenFetch(`/api/edit/${type}/find?q=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}`)
+            const j = await r.json().catch(() => null)
+            if (generation !== idLookup.current) return
+            if (r.status !== 404 && (!r.ok || j?.error || j?.ok === false || !Array.isArray(j?.items))) {
+              throw new Error(j?.error || failureText(r.status, 'load that item'))
+            }
+            const item = r.ok && j?.items?.find((it) => it.id === id)
+            if (item) onPick(item)
+            else setState({ q: '', items: null, error: 'That item could not be found. Check its ID or search by name.' })
+          } catch (e) { if (generation === idLookup.current) setState({ q: '', items: null, error: `Couldn't load it: ${String(e?.message || e)}` }) }
+          finally { if (generation === idLookup.current) setFindingId(false) }
+        }}>{findingId ? 'Finding…' : 'Find this item'}</button>
+      </details>
       {picked && (
         <button type="button" onClick={onClear} disabled={busy} className="self-start text-note text-link underline disabled:opacity-40">
-          Make a new one instead
+          Choose a different item
         </button>
       )}
     </div>
@@ -264,10 +295,11 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
 
 // start is what Automate's address asked for (type, id, q and any field). It
 // changes in place only for a DHCP range; anything else is a fresh form.
-export default function Editor({ start: params = {} }) {
+export default function Editor({ start: params = {}, ro = false }) {
   const initialType = EDITOR_TYPES.some((t) => t.key === params.type) ? params.type : 'dns_zone'
 
   const [type, setType] = useState(initialType)
+  const [creating, setCreating] = useState(false)
   // type, id and q from another page (Network's Overlapping ranges):
   // search for q and pick id, exactly as typing q and clicking the item would.
   // Until that search answers nothing is picked, so an id that does not come
@@ -394,6 +426,7 @@ export default function Editor({ start: params = {} }) {
   // submit a body the user has not seen.
   // Edits made while Preview is loading count too.
   const editedWhileBusy = useRef(false)
+  const previewGeneration = useRef(0)
   function markStale() {
     if (status === 'previewed') setStale(true)
     if (status === 'busy') editedWhileBusy.current = true
@@ -454,7 +487,8 @@ export default function Editor({ start: params = {} }) {
   }
 
   function send(dry) {
-    if (!spec || status === 'busy') return
+    if (!spec || status === 'busy' || (editId && type === 'address_block')) return
+    if (!dry && (ro || status !== 'previewed' || stale || writeKey !== previewedKey.current)) return
     if (!isUpdate) {
       const missing = spec.fields.find((f) => f.required && !String(fields[f.key] || '').trim())
       if (missing) {
@@ -476,7 +510,9 @@ export default function Editor({ start: params = {} }) {
     setStatus('busy')
     setResult(null)
 
+    const generation = ++previewGeneration.current
     doFetch(url, method, body).then(({ ok, status: code, data }) => {
+      if (dry && generation !== previewGeneration.current) return
       const j = data || {}
       if (!ok || j.error || j.ok === false || (!dry && !data)) {
         setResult({ ok: false, msg: dry ? j.error || 'request failed' : writeFailureText(code, data, 'complete this change') })
@@ -496,10 +532,10 @@ export default function Editor({ start: params = {} }) {
         setWriteVia(j._via ?? null)
         setStatus('applied')
         setResult({ ok: true, msg: j.message || `${spec.label} ${isUpdate ? 'updated' : 'created'}.` })
-        if (!isUpdate) setFields({})
+        // Keep the answers until Done; clearing them would reopen an earlier step.
         // The item now holds what was sent, so the next Update sends only
         // what changes after this one.
-        else if (loaded) setLoaded(sent)
+        if (isUpdate && loaded) setLoaded(sent)
       }
     })
   }
@@ -517,7 +553,7 @@ export default function Editor({ start: params = {} }) {
     setDelArmed(false)
   }
   function del() {
-    if (!spec || !editId.trim() || status === 'busy') return
+    if (!spec || !editId.trim() || status === 'busy' || ro) return
     if (delArmed) { disarmDelete(); return }
     const id = editId.trim()
     // Kinds Made with Bloxsmith deletes go through it, so the one "are you
@@ -528,7 +564,7 @@ export default function Editor({ start: params = {} }) {
     checkDelete(type, id).then((c) => {
       if (run !== delCheckRef.current) return
       if (!c.ok || c.data?.blocked || c.data?.gone) {
-        setResult({ ok: false, msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
+        setResult({ ok: false, action: 'delete', msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
         return
       }
       delConfirmRef.current = c.data.confirm
@@ -537,7 +573,7 @@ export default function Editor({ start: params = {} }) {
     })
   }
   function confirmDel() {
-    if (!spec || !editId.trim() || status === 'busy') return
+    if (!spec || !editId.trim() || status === 'busy' || ro) return
     const id = editId.trim()
     const tracked = madeKind(type)
     setDelArmed(false)
@@ -552,7 +588,7 @@ export default function Editor({ start: params = {} }) {
       .then(({ ok, status: code, data }) => {
         const j = data || {}
         if (!ok || !data || j.error || j.ok === false) {
-          setResult({ ok: false, msg: writeFailureText(code, data, 'delete this item') })
+          setResult({ ok: false, action: 'delete', msg: writeFailureText(code, data, 'delete this item') })
           setStatus('idle')
           return
         }
@@ -562,7 +598,7 @@ export default function Editor({ start: params = {} }) {
         setFields({})
         setPreview(null)
         setStale(false)
-        setStatus('applied')
+        setStatus('idle')
       })
   }
 
@@ -573,15 +609,53 @@ export default function Editor({ start: params = {} }) {
     itemName: String(loaded?.fqdn || loaded?.name || (loaded?.address ? `${loaded.address}${loaded.cidr ? `/${loaded.cidr}` : ''}` : '') || (loaded?.start ? `${loaded.start} to ${loaded.end}` : '') || '').replace(/\.$/, ''),
   })
 
-  return (
-    <div>
-      <p className="text-copy text-muted mb-3">Make, change or delete one DNS or DHCP item at a time.</p>
-
+  const reset = () => { previewGeneration.current++; editedWhileBusy.current = true; setPreview(null); setStale(false); setStatus('idle'); setResult(null); disarmDelete() }
+  const restart = () => {
+    reset(); setEditId(''); setFields({}); setLoaded(null); setCreating(false); setDeep(null)
+    setHashParams('automate', { job: 'edit', step: 1 })
+  }
+  const findNeeds = editorFindNeeds({ type, editId, creating, fields })
+  const deleteOnly = !!editId && type === 'address_block'
+  const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
+  return <Wizard id="edit-item" title="Edit one item" route="automate" job="edit"
+    initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
+    flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+      onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
+      onApply: () => send(false),
+      error: result && !result.ok && result.action !== 'delete' ? result.msg : null,
+      renderPreview: (apply) => status === 'previewed' && preview
+        ? (plan.lines.length ? <WritePreview lines={plan.lines} tech={plan.tech} checkedRes={preview} about={plan.about} apply={apply} />
+          : <p role="status">Nothing would change.</p>) : null,
+    }} applyLabel={changesLabel(tickedCount(plan.lines))}
+    footer={<>
+      {result && (result.ok || result.action === 'delete') && status !== 'applied' && <p role={result.ok ? 'status' : 'alert'}>{result.msg}</p>}
+          {canDelete && (
+            <div className="flex pt-1 border-t border-border">
+              <button
+                onClick={del}
+                disabled={status === 'busy' || ro}
+                aria-expanded={delArmed}
+                className="mt-3 px-3 py-1.5 rounded-control text-copy border ml-auto disabled:opacity-50"
+                style={{ borderColor: COLORS.crit, color: COLORS.crit, background: 'transparent' }}
+              >
+                {`Delete ${spec.label}`}
+              </button>
+            </div>
+          )}
+          {canDelete && delArmed && (
+            <ConfirmStep warn takeFocus yesLabel="Permanently delete" yesDisabled={status === 'busy' || ro} onYes={confirmDel} onCancel={disarmDelete}>
+              {delSay || `This permanently deletes this ${spec.label}.`}
+            </ConfirmStep>
+          )}
+    </>}
+    steps={[
+      { title: 'What kind of thing', body: <>
       <div className="flex flex-wrap gap-1.5 mb-4">
         {EDITOR_TYPES.map((t) => (
           <button
             key={t.key}
-            onClick={() => { disarmDelete(); setType(t.key); setEditId(''); setLoaded(null); setDeep(null) }}
+            aria-pressed={type === t.key}
+            onClick={() => { disarmDelete(); setType(t.key); setEditId(''); setLoaded(null); setDeep(null); setCreating(false) }}
             // Not mid-request: the answer would land on the new type's form.
             disabled={status === 'busy'}
             className={`px-2.5 py-1.5 rounded-control border text-copy disabled:opacity-50 pick${type === t.key ? ' pick-on' : ''}`}
@@ -594,22 +668,20 @@ export default function Editor({ start: params = {} }) {
         ))}
       </div>
 
-      {/* The preview and the button that applies it sit under the inputs. */}
-      {spec ? <FormColumns cols="" form={
-        <section aria-labelledby="editor-form-h" data-editor-form="" ref={formRef}>
-        <ColumnHeading id="editor-form-h">{type === 'tags' ? 'Change the tags on address blocks' : isUpdate ? `Change this ${nounOf(spec.label)}` : `New ${nounOf(spec.label)}`}</ColumnHeading>
-        <div data-form-cols="" className="flex flex-col gap-3">
+      </> },
+      { title: 'Find it by name', needs: findNeeds, body: <>
           {EDIT_DELETE_TYPES.includes(type) && (
             <FindExisting
               key={type}
               type={type}
+              resetKey={creating}
               label={spec.label}
               picked={editId}
               busy={status === 'busy'}
               initialQ={deep?.type === type ? deep.q : ''}
               pickId={deep?.type === type ? deep.id : ''}
               onPick={(item) => {
-                disarmDelete()
+                disarmDelete(); setCreating(false)
                 setPreview(null); setStale(false); setStatus('idle'); setResult(null); setMissingKey(null)
                 // Delete-only types (address blocks) just need the ID; filling
                 // the form would only set up an accidental second Create.
@@ -627,13 +699,28 @@ export default function Editor({ start: params = {} }) {
             />
           )}
 
+        {type === 'tags' ? <>
+          {spec.fields.filter((f) => ['ip_space', 'address'].includes(f.key)).map((f) =>
+            <PickField key={f.key} f={f} value={fields[f.key] || ''} api={pickApi[f.kind]} options={pickOptions[f.kind]}
+              disabled={f.key === 'address' && tagListOff}
+              onChange={(v) => { setField(f.key, v); if (f.key === 'ip_space') setFields((prev) => ({ ...prev, site: '', address: '' })) }} />)}
+        </> : <>
+          {editId && <p>Item selected. Press Next to see its details.</p>}
+          {creating ? <p>You are making a new {nounOf(spec.label)}.</p> :
+            <button type="button" className="text-link underline self-start" onClick={() => {
+              reset(); if (editId) setFields({}); setEditId(''); setLoaded(null); setCreating(true)
+            }}>Make a new one</button>}
+        </>}
+      </> },
+      { title: 'Change it', needs: changeNeeds, body: <section data-editor-form="" ref={formRef} className="flex flex-col gap-3">
+        {deleteOnly ? <p>Address blocks can only be deleted here. Delete below asks you to confirm.</p> : <>
           {type === 'dhcp_range' && rangeNet && <p className="text-note text-muted">For network {rangeNet}.</p>}
           {rangeSpaceMissed && (
             <p role="status" className="text-note" style={{ color: COLORS.warn }}>
               The IP space of {rangeNet || 'this network'} could not be filled in. Pick it from the list.
             </p>
           )}
-          {spec.fields.map((f) => (f.kind in PICK_WORDS ? (
+          {spec.fields.filter((f) => type !== 'tags' || !['ip_space', 'address'].includes(f.key)).map((f) => (f.kind in PICK_WORDS ? (
             <PickField key={`${type}-${f.key}`} f={f} value={fields[f.key] || ''}
               onChange={(v) => {
                 setField(f.key, v)
@@ -686,66 +773,9 @@ export default function Editor({ start: params = {} }) {
             </label>
           )))}
 
-          <PreviewApply
-            part="start"
-            status={status}
-            stale={stale}
-            disabled={previewNeeds.length > 0}
-            needs={previewNeeds}
-            onPreview={() => send(true)}
-            onApply={() => send(false)}
-            applyLabel={changesLabel(tickedCount(plan.lines))}
-            error={result && !result.ok ? result.msg : null}
-            message={result && result.ok ? result.msg : null}
-            mcpWrite
-            via={writeVia}
-          />
-
-          {canDelete && (
-            <div className="flex pt-1 border-t border-border">
-              <button
-                onClick={del}
-                disabled={status === 'busy'}
-                aria-expanded={delArmed}
-                className="mt-3 px-3 py-1.5 rounded-control text-copy border ml-auto disabled:opacity-50"
-                style={{ borderColor: COLORS.crit, color: COLORS.crit, background: 'transparent' }}
-              >
-                {`Delete ${spec.label}`}
-              </button>
-            </div>
-          )}
-          {canDelete && delArmed && (
-            <ConfirmStep warn takeFocus yesLabel="Permanently delete" yesDisabled={status === 'busy'} onYes={confirmDel} onCancel={disarmDelete}>
-              {delSay || `This permanently deletes this ${spec.label}.`}
-            </ConfirmStep>
-          )}
-        </div>
-        </section>
-      } result={
-        <section aria-labelledby="editor-result-h" data-editor-result="">
-          <ColumnHeading id="editor-result-h">Preview</ColumnHeading>
-          <PreviewApply
-            part="outcome"
-            status={status}
-            stale={stale}
-            disabled={previewNeeds.length > 0}
-            needs={previewNeeds}
-            onPreview={() => send(true)}
-            onApply={() => send(false)}
-            applyLabel={changesLabel(tickedCount(plan.lines))}
-            error={result && !result.ok ? result.msg : null}
-            message={result && result.ok ? result.msg : null}
-            mcpWrite
-            via={writeVia}
-          >
-            {(apply) => (status === 'previewed' && preview
-              ? (plan.lines.length
-                ? <WritePreview lines={plan.lines} tech={plan.tech} checkedRes={preview} about={plan.about} apply={apply} />
-                : <p role="status" className="text-copy text-txt">No address block matches, so nothing would change.</p>)
-              : !result && <p className="text-copy text-muted">Press Preview to see what would be sent. Nothing changes in Infoblox until you press the button that appears after Preview.</p>)}
-          </PreviewApply>
-        </section>
-      } /> : <Empty>unknown type</Empty>}
-    </div>
-  )
+        </>}
+      </section> },
+      { title: 'Check', write: true, body: <p>Read the change below. Nothing changes in Infoblox until you apply it.</p> },
+      { title: 'Done', body: <p role="status">{result?.msg}</p> },
+    ]} />
 }

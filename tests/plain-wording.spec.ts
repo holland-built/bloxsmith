@@ -76,7 +76,7 @@ test('an empty message names what is empty, and a failed load never shows it', a
   await page.unroute('**/api/lookalikes*');
   await page.route('**/api/lookalikes*', (r) => r.fulfill({ status: 500, json: {} }));
   await page.reload();
-  await expect(card).toContainText('Lookalike domain information is unavailable');
+  await expect(card).toContainText("Couldn't load Lookalike domain information");
   await expect(card).not.toContainText('No lookalike domains found');
 });
 
@@ -313,7 +313,7 @@ test('an audit log that could not be read is not called empty', async ({ page })
   await installBaselineWorld(page);
   await page.route('**/api/audit/log*', (r) => r.fulfill({ json: { entries: [], chain_valid: true, read_error: 'is a directory' } }));
   await page.goto('/#audit');
-  await expect(page.getByText('Audit log unavailable').first()).toBeVisible();
+  await expect(page.getByText("Couldn't load Audit log").first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText('No audit entries yet');
 });
 

@@ -385,35 +385,35 @@ Tear down this site previews a permanent removal. It needs an administrator toke
 
 ## Edit one item
 
-What it is for: Create, change or delete one item.
+What it is for: Find one item by name and change it in five steps.
 When to use it: Use it when a quick job does not cover the change you need.
-What it can change: Changes your Infoblox. Delete permanently removes the item you confirm.
+What it can change: Changes your Infoblox. Preview comes before Apply. Delete has its own confirmation.
 
 ### How do I change one item?
 
 1. Pick the kind of item.
 2. Search for it by name, address or comment.
 3. Pick the result and change the needed fields.
-4. Press Preview.
-5. Read the request and press Make this change.
+4. Review the Preview in Check, then press Make this change.
+5. Read the result in Done.
 
-Leaving the search and ID empty creates a new item. Updating sends only the fields you changed. Address blocks can only be deleted here.
+Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Tags asks for one IP space and one address block. Updating sends only the fields you changed. Address blocks can only be deleted here.
 
 Delete is separate from Preview. It names the item and waits for Permanently delete. Deleting a network or zone can remove what it contains. Check those contents first.
 
 ## Block or allow sites
 
-What it is for: Put website names into a security policy.
+What it is for: Add websites to a policy in five steps.
 When to use it: Use it to block, allow or record visits to a list of sites.
-What it can change: Changes your Infoblox. The rule affects every policy that uses the list.
+What it can change: Changes your Infoblox. Preview comes before Apply. Added sites affect every policy that uses the list.
 
 ### How do I add sites to a policy?
 
 1. Choose Top sites, a CSV file or Paste them in.
 2. Choose an existing list or name a new one.
 3. Choose the policy, action and rule position.
-4. Press Preview and review the list and policy changes.
-5. Press the button under the preview.
+4. In Check, review the Preview and any threat choices, then press the button under the preview.
+5. Read the result in Done.
 
 Top sites compares Infoblox's popular-site list with sites used by your network. Sites never to add excludes names from every source. Save never-add list saves it for this account.
 
@@ -444,16 +444,19 @@ Whole-job Remove and demo servers are separate from Undo all. Full forms have th
 
 ## Demo server
 
-What it is for: Build a demo DNS server on Proxmox.
-When to use it: Use it to show a server being built and answering a DNS lookup.
-What it can change: Changes your Infoblox. It also creates or removes a server on Proxmox.
+What it is for: Set up and build a demo DNS server in five steps.
+When to use it: Use it to show a Proxmox server being built and answering a DNS lookup.
+What it can change: Changes your Infoblox. It also builds a server on Proxmox after Preview and Build it. Tear down has its own confirmation.
 
 ### How do I build a demo server?
 
-1. Fill in Settings on this page and press Save settings.
-2. Press Preview to check the connection, image and demo network.
-3. Review the checks and the Infoblox code.
-4. Press Build it.
+1. Enter your Proxmox host.
+2. Enter the demo network.
+3. Choose the image, sign-up code and size; Next saves these settings securely.
+4. Press Preview in Check and follow any fix shown beside a failed check.
+5. Press Next to reach Build, then press Build it.
+
+Show all settings opens the full form, including the start of each demo server name. The sign-up code is never saved in your browser or the page address. Proxmox uses this computer’s saved sign-in key.
 
 It builds a server on Proxmox, waits for it to join the Infoblox Portal, starts DNS and checks that a name answers. Use a demo account. The Docker version cannot run this job.
 

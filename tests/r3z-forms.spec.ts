@@ -1,3 +1,4 @@
+import { goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -32,6 +33,11 @@ test('Site lists: "Could not load security policies" sits under the Policy box',
   await page.route('**/api/lists/targets', (r) => r.fulfill({ status: 503, body: '' }));
   await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
   await page.goto('/#lists');
+  await page.getByRole('radio', { name: 'Paste them in' }).check();
+  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await goToWizardStep(page, 2);
+  await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
+  await goToWizardStep(page, 3);
   const err = page.getByText('Could not load security policies.');
   await expect(err).toBeVisible({ timeout: 30_000 });
   const policy = await page.getByRole('combobox', { name: 'Policy', exact: true }).boundingBox();
@@ -46,7 +52,7 @@ test('Site lists: disabled Save never-add list and Propose look like disabled Pr
   await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
   await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
   await page.goto('/#lists');
-  const preview = page.getByRole('button', { name: 'Preview' });
+  const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeDisabled({ timeout: 20_000 });
   const dimColor = await preview.evaluate((b) => getComputedStyle(b).color);
   for (const name of ['Save never-add list', 'Propose changes every day']) {
@@ -60,7 +66,8 @@ test('Site lists: disabled Save never-add list and Propose look like disabled Pr
 // R3-D4: Editor's Preview is grey with a hint until the required boxes are filled.
 test('Editor: Preview is off until the required boxes are filled, and says which', async ({ page }) => {
   await page.goto('/#editor');
-  const preview = page.getByRole('button', { name: 'Preview' }).first();
+  await newEditorItem(page);
+  const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview).toBeDisabled();
   await expect(page.getByText('To preview, fill in the zone name and pick a DNS view.')).toBeVisible();
@@ -71,9 +78,10 @@ test('Editor: Preview is off until the required boxes are filled, and says which
 test('Editor: when DNS views fail to load, Preview is off and says to load them', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto('/#editor');
+  await newEditorItem(page);
   await expect(page.getByText('Could not load DNS views.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('textbox', { name: 'Zone name' }).fill('lab.example.com.');
-  await expect(page.getByRole('button', { name: 'Preview' }).first()).toBeDisabled();
+  await expect(wizard(page).getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   await expect(page.getByText('To preview, load the DNS views.')).toBeVisible();
 });
 
@@ -82,9 +90,10 @@ test('Editor: when DNS views fail to load, Preview is off and says to load them'
 test('Editor: an IPv6 address block with no size names the Size box in the hint', async ({ page }) => {
   await page.goto('/#editor');
   await page.getByRole('button', { name: 'Address block', exact: true }).click();
+  await newEditorItem(page);
   await page.getByRole('textbox', { name: 'Address' }).fill('2001:db8::');
   await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
-  const preview = page.getByRole('button', { name: 'Preview' }).first();
+  const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeDisabled();
   await expect(preview).toHaveAccessibleDescription('To preview, fill in the size (the number after the slash).');
 });

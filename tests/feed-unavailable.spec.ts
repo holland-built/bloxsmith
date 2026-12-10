@@ -80,7 +80,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
     );
     await page.goto('/#network');
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
-    await expect(card.getByText(/Utilization Distribution unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
@@ -91,7 +91,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
     await page.goto('/#network');
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/^No subnets found$/i)).toBeVisible();
-    await expect(card.getByText(/Utilization Distribution unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);
   });
 
   test('subnets feed ok renders the utilization chart', async ({ page }) => {
@@ -104,7 +104,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
     await page.goto('/#network');
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/2 loaded/i)).toBeVisible();
-    await expect(card.getByText(/Utilization Distribution unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 });
@@ -149,7 +149,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     await page.route('**/api/audit/log', (route) => route.fulfill({ status: 500, body: 'upstream down' }));
     await page.goto('/#audit');
     const card = page.locator('text=Activity Summary').locator('..').locator('..');
-    await expect(card.getByText(/audit log unavailable/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load audit log/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
@@ -158,7 +158,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     await page.goto('/#audit');
     const card = page.locator('text=Activity Summary').locator('..').locator('..');
     await expect(card.getByText(/^No audit entries yet$/i)).toBeVisible();
-    await expect(card.getByText(/audit log unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load audit log/i)).toHaveCount(0);
   });
 
   test('entries render as a tally by event kind', async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     // would still print "2 recorded events" over a blank panel.
     await expect(card.getByText('Subnet created')).toBeVisible();
     await expect(card.getByText('Change blocked (read-only)')).toBeVisible();
-    await expect(card.getByText(/audit log unavailable/i)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't load audit log/i)).toHaveCount(0);
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
@@ -202,7 +202,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
   //
   // Panels are addressed by `data-panel-id` rather than by climbing from their
   // title text. `text=Audit Log` is a case-insensitive substring match, so it
-  // also matches "Audit log unavailable" — the string this very tab renders in
+  // also matches "Couldn't load Audit log" — the string this very tab renders in
   // one of the states under test.
   const AUDIT_LOG_CARD = '[data-panel-id="audit-log"]';
   const SUMMARY_CARD = '[data-panel-id="audit-activity-summary"]';

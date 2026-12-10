@@ -27,11 +27,11 @@ test('A8 R2-A5: a failed inventory read says "Information is unavailable" and "N
   await fail(page, '**/api/dns/**');
   await fail(page, '**/api/csp-audit**');
   await page.goto('/#overview');
-  await expect(page.locator('[data-updated]').first()).toContainText('Information is unavailable');
+  await expect(page.locator('[data-updated]').first()).toContainText("Information is unavailable");
   const text = await page.locator('main').innerText();
-  expect(text).not.toContain('Inventory information is unavailable');
+  expect(text).not.toContain("Couldn't load Inventory information");
   expect(text).not.toContain('not checked: information unavailable');
-  expect(text).not.toContain('Change log unavailable');
+  expect(text).not.toContain("Couldn't load Change log");
   expect(text).not.toMatch(/unavailable · hourly average/);
 });
 
