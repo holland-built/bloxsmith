@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
 
 // The flow redesign of 2026-10-29, corrected on 2026-10-30, and Overview made a
 // service board on 2026-11-09: the app opens on the board, every open issue on
@@ -164,6 +165,7 @@ test('the side menu lists jobs once and marks a bookmarked address job', async (
 });
 
 test('on a phone All pages holds the three groups without a duplicate bottom bar', async ({ page }) => {
+  await installBaselineWorld(page);
   await feeds(page, {});
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

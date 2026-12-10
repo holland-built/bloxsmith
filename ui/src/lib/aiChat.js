@@ -36,6 +36,6 @@ export function saveChat(account, items) {
 }
 
 // Leave one line of space below the card; its title can wrap at any width.
-export function fitChatHeight(viewport, top, bottom) {
-  return Math.max(200, viewport - top - bottom - 16)
+export function fitChatHeight(viewport, top, bottom, controls = 0) {
+  return Math.max(controls + 240, viewport - top - bottom - 16)
 }

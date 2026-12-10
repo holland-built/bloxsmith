@@ -1,4 +1,8 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Regression coverage for the Provision "Seed complete." bug: the seed and
 // teardown-seed-demo SSE streams used to terminate with a bare
@@ -57,7 +61,7 @@ async function stubSeedStream(page: import('@playwright/test').Page, body: strin
 // "applied" banner (the branch under test — a dry preview must never claim
 // "complete" regardless of outcome, so only apply's wording is asserted).
 async function seedApply(page: import('@playwright/test').Page) {
-  await page.goto('/#automate?job=demo&more=1');
+  await page.goto('/#demo-data');
   // Both the seed and teardown-seed cards use the default "Preview" label —
   // the seed card renders first, so .first() targets it unambiguously.
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();

@@ -6,6 +6,7 @@ import { setHashParams, useHashParams } from '../lib/hash.js'
 import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems } from '../lib/wizardState.js'
 import { JOB_GROUPS } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
+import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
 
 const ReadOnlySwitch = lazy(() => import('./ReadOnlySwitch.jsx'))
@@ -41,10 +42,13 @@ export function WizardAccess({ onChanged }) {
   </div>
 }
 
-export function JobChoices({ job, onPick, allowed = () => true }) {
+export function JobChoices({ job, account, onPick, allowed = () => true }) {
   return <><fieldset className="wizard-choices"><legend className="sr-only">What do you want to do</legend>
     {JOB_GROUPS[0][1].filter(([id]) => allowed(id)).map(([id, label]) => <label className="wizard-choice" key={id}>
-      <input type="radio" name="wizard-job" checked={job === id} onChange={() => onPick(id)} />{label}
+      <input type="radio" name="wizard-job" checked={job === id} onChange={() => {
+        if (readDraft(localStorage, `job-${id}`, account).completed) saveDraft(localStorage, `job-${id}`, account, {})
+        onPick(id)
+      }} />{label}
     </label>)}
   </fieldset>
     <nav aria-label="Other things you can do" className="flex flex-col gap-2 text-copy">
@@ -75,7 +79,7 @@ export function JobWizardStart({ job, start, allowed, account, onMore, ...props 
   if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={fresh ? {} : start} account={account}
     allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
-    { title: 'What do you want to do', body: <JobChoices job={job} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 1 })} />,
+    { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 2 })} />,
       onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: 2 }); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
@@ -111,7 +115,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   }, [hp.step, maxStep])
   useEffect(() => {
     const heading = panel.current?.querySelector('h2')
-    if (heading) { heading.tabIndex = -1; heading.focus() }
+    focusPageHeading(heading)
     if (entered.current !== step && isWrite && flowRef.current?.status !== 'applied') flowRef.current?.onPreview?.()
     entered.current = step
   }, [step, isWrite])

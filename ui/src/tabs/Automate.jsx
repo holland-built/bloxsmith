@@ -531,7 +531,8 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const mcpWrite = simple || job === 'network'
   const recipe = quickRecipe(job, { ...a, subnet: subnet?.id }, plan)
   const renderPreview = (apply) => simple ? reply && <Suspense><QuickWritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
-    onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)} /></Suspense>
+    onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)}
+    back={{ label: 'Change the form', onClick: () => setHashParams('automate', { job, step: 3 }) }} /></Suspense>
     : f.status === 'previewed' && <DeskPreview kind={job === 'network' ? 'network' : 'site'} res={desk.preview} where={`IP space ${a.spaceName || a.space}`}
       args={{ cidr: a.cidr, name: a.name.trim(), blockText: blocks.find((b) => b.id === a.block) ? blockLabel(blocks.find((b) => b.id === a.block)) : '', size: sizeWords(a.cidr), cloudName: cloud.name, server: a.server }} apply={() => apply(applyLabel)} />
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} initialStep={2} maxStep={f.status === 'applied' ? 5 : 4}
@@ -540,7 +541,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
     applyLabel={applyLabel} flow={{ ...f, mcpWrite, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,
       recipe: recipe && <Suspense><CopyRecipe job={job} input={recipe} /></Suspense> }}
     steps={[
-      { title: 'What do you want to do', body: <JobChoices job={job} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 1 })} /> },
+      { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 2 })} /> },
       { title: 'Where', needs: whereNeeds, body: where },
       { title: 'Details', needs: detailsNeeds, body: details },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },

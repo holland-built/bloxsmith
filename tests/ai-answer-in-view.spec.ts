@@ -46,7 +46,7 @@ test('a long answer opens at its question, with the bold answer in view', async 
   expect(await log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeGreaterThan(0);
 });
 
-test('the chat fills the window below the title, with the composer still on screen', async ({ page }) => {
+test('the chat fills the available window and keeps room for answers below its examples', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#ai');
   await page.route('**/api/query', (route) => route.fulfill(json({ answer, suggestions: [] })));
@@ -55,8 +55,12 @@ test('the chat fills the window below the title, with the composer still on scre
   const log = (await page.getByRole('log').boundingBox())!;
   const composer = (await page.getByPlaceholder('Ask a question or describe a job').boundingBox())!;
   const card = (await page.locator('[data-panel-id="ai-ask"]').boundingBox())!;
-  // The card ends near the bottom of the window, not 60% of the way down it.
-  expect(card.y + card.height).toBeLessThanOrEqual(900);
+  // The introduction and examples may need more than one window. They must
+  // never consume the answer's space, even when the whole page has to scroll.
+  expect(log.height).toBeGreaterThanOrEqual(240);
+  const examples = (await page.getByRole('group', { name: 'Ask about your network' }).boundingBox())!;
+  expect(log.y).toBeGreaterThanOrEqual(examples.y + examples.height);
+  expect(log.y + log.height).toBeLessThanOrEqual(card.y + card.height);
   expect(card.y + card.height).toBeGreaterThan(900 - 40);
   expect(composer.y + composer.height).toBeLessThan(900);
 });

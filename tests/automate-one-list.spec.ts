@@ -98,12 +98,12 @@ test('five plain choices share one steps bar and a pick moves to Where', async (
   for (const name of ['Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready']) {
     await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
   }
-  // Changing jobs replaces the chooser; assert the new radio, not the detached input.
+  // A choice opens its Where step; the chooser is no longer on screen.
   await box.getByRole('radio', { name: 'Add a DNS name' }).click();
-  await expect(page).toHaveURL(/#automate\?job=dns&step=1$/);
-  await expect(wizard(page).getByRole('radio', { name: 'Add a DNS name', exact: true })).toBeChecked();
-  await expect(wizard(page).getByRole('radio', { name: 'Get an IP address', exact: true })).not.toBeChecked();
-  await nextStep(wizard(page), 2, 'Where');
+  await expect(page).toHaveURL(/#automate\?job=dns&step=2$/);
+  await expectStep(wizard(page), 2, 'Where');
+  await expect(wizard(page).getByRole('combobox', { name: 'Zone', exact: true })).toBeVisible();
+  await expect(wizard(page).getByRole('combobox', { name: 'IP space', exact: true })).toHaveCount(0);
   await expect(wizard(page).getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
 });
 

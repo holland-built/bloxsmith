@@ -449,7 +449,14 @@ function ChatCard({ panelId }) {
     const fit = () => {
       const box = el.getBoundingClientRect()
       const below = card.getBoundingClientRect().bottom - box.bottom
-      el.style.height = `${fitChatHeight(window.innerHeight, box.top + window.scrollY, below)}px`
+      // The examples stay above the answer. On a short window the page must
+      // grow, rather than squeezing the conversation to zero height.
+      const controls = Array.from(el.children).filter((child) => child.getAttribute('role') !== 'log')
+        .reduce((height, child) => {
+          const css = getComputedStyle(child)
+          return height + child.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom)
+        }, 0)
+      el.style.height = `${fitChatHeight(window.innerHeight, box.top + window.scrollY, below, controls)}px`
     }
     fit()
     const observer = new ResizeObserver(fit)
@@ -718,7 +725,7 @@ function ChatCard({ panelId }) {
   return (
     <Card panelId={panelId} title="Ask AI" span={6}>
       {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
-      <div ref={chatBox} style={items.length ? undefined : { height: 'auto' }} className={`mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
+      <div ref={chatBox} style={items.length ? undefined : { height: 'auto' }} className={`ai-chat mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
         <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know or do?</p>
         {composer}
         {/* Always here, so a screen reader hears it change. */}
@@ -768,7 +775,7 @@ function ChatCard({ panelId }) {
                 New chat
               </button>
             </div>
-            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 min-h-0 overflow-y-auto">
+            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 min-h-[240px] overflow-y-auto overscroll-contain">
               <div className="flex flex-col gap-5 py-2">
                 {items.map((it, i) => <Message key={i} item={it} onRetry={busy ? null : submit} onAsk={busy ? null : submit} />)}
               </div>

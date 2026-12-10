@@ -8,6 +8,7 @@ import * as quickJobs from './quickJobs.js'
 import { JOB_GROUPS } from './automateJobs.js'
 import { navPages } from './navPages.js'
 import { pageOn } from './groups.js'
+import { focusPageHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
 import { allocateLines, recordLines } from './writeLines.js'
 
@@ -19,7 +20,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, JOB_GROUPS,
+    ...wizardState, ...quickJobs, JOB_GROUPS, focusPageHeading,
     React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
@@ -316,4 +317,50 @@ test('a quick address link resolves its network space before offering a default'
   page.render()
   const network = nodes(page.current.props.steps[1].body, n => n.props.label === 'Network' && n.props.options)[0]
   assert.equal(network.props.value, 'network-1', 'resolving the space must retain the linked network')
+})
+
+
+test('picking a different job opens Where immediately', () => {
+  let hp = { step: '1' }
+  const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
+    useHashParams: () => hp, setHashParams: (_route, params) => { hp = params },
+  }, { job: 'ip', account: 'a' })
+  page.current.props.steps[0].body.props.onPick('dns')
+  assert.equal(hp.job, 'dns')
+  assert.equal(hp.step, 2)
+})
+
+test('Change the form returns from Check to editable Details', () => {
+  let hp
+  const page = mount('../tabs/Automate.jsx', 'QuickJob', {
+    setHashParams: (_route, params) => { hp = params },
+    useWriteFlow: () => ({ status: 'previewed', previewReply: { record: { name: 'printer' } }, reset() {}, markStale() {} }),
+    useApi: () => ({ data: {}, loading: false }),
+    quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+    FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
+    JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
+  }, { job: 'dns', account: 'a' })
+  const preview = page.current.props.flow.renderPreview(() => null)
+  preview.props.children[0].props.back.onClick()
+  assert.equal(hp.job, 'dns')
+  assert.equal(hp.step, 3)
+})
+
+
+test('choosing a completed job starts fresh at Where, while an unfinished draft is kept', () => {
+  for (const completed of [true, false]) {
+    let saved = JSON.stringify({ completed, name: 'last-job' })
+    let hp = { step: '1' }
+    const storage = { getItem: () => saved, setItem: (_key, value) => { saved = value } }
+    const choices = mount('../components/Wizard.jsx', 'JobChoices', { localStorage: storage }, {
+      job: 'ip', account: 'a', onPick: (id) => { hp = { job: id, step: 2 } },
+    })
+    const dns = nodes(choices.current, (n) => n.type === 'input')[1]
+    dns.props.onChange()
+    const next = mount('../components/Wizard.jsx', 'JobWizardStart', {
+      localStorage: storage, useHashParams: () => hp,
+    }, { job: 'dns', account: 'a' })
+    assert.equal(next.current.type, 'suspense', 'the chosen job must open Where')
+    assert.equal(JSON.parse(saved).name, completed ? undefined : 'last-job')
+  }
 })

@@ -1,6 +1,9 @@
 import { test, expect } from './fixtures';
-import { openTask } from './page-fixtures';
+import { openTask, installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Sibling of tests/selfservice-picker-failure.spec.ts, which proved the same
 // distinction for SelfService's pickers.
@@ -146,7 +149,7 @@ test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
     await stub(page, SPACES, 502);
     await stub(page, TEMPLATES, [TEMPLATE]);
 
-    await page.goto('/#automate?job=demo&more=1');
+    await page.goto('/#demo-data');
 
     const seed = card(page, 'Multi-region demo data');
     await expect(seed.getByText(FETCH_ERROR)).toBeVisible();
@@ -157,7 +160,7 @@ test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
     await stub(page, SPACES, { spaces: [] });
     await stub(page, TEMPLATES, [TEMPLATE]);
 
-    await page.goto('/#automate?job=demo&more=1');
+    await page.goto('/#demo-data');
 
     const seed = card(page, 'Multi-region demo data');
     await expect(seed.getByText('No IP spaces yet.', { exact: true })).toBeVisible();

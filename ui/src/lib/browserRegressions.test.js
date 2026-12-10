@@ -65,3 +65,24 @@ test('chat height follows the actual title position and leaves room below the ca
   assert.equal(chat.fitChatHeight(900, 212, 18), 654)
   assert.equal(chat.fitChatHeight(844, 400, 24), 404)
 })
+
+
+test('chat keeps 240px for answers when the examples consume the remaining window', async () => {
+  const { fitChatHeight } = await import('./aiChat.js')
+  assert.equal(fitChatHeight(720, 300, 18, 400), 640)
+  assert.equal(fitChatHeight(900, 300, 18, 400), 640)
+  assert.equal(fitChatHeight(1200, 300, 18, 400), 866)
+})
+
+test('a late wizard mount cannot take focus out of Help', async () => {
+  const { focusPageHeading } = await import('./focusTrap.js')
+  let focused = 'Help'
+  let modal = true
+  const heading = { ownerDocument: { querySelector: () => modal ? {} : null }, focus: () => { focused = 'Where' } }
+  focusPageHeading(heading)
+  assert.equal(focused, 'Help')
+  modal = false
+  focusPageHeading(heading)
+  assert.equal(focused, 'Where')
+  assert.equal(heading.tabIndex, -1)
+})

@@ -50,7 +50,7 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 // to be opened.
 import './lib/density.js'
 import { JOB_TITLES } from './lib/automateJobs.js'
-import HeaderHelp from './components/HeaderHelp.jsx'
+const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
 import OneBox from './components/OneBox.jsx'
@@ -726,7 +726,7 @@ export default function App() {
             the same reason: inert content is not exposed at all, so a dialog
             rendered inside it would be unreachable by the pointer, the Tab key
             and a screen reader alike. */}
-        {showHeaderHelp && <HeaderHelp onClose={() => setShowHeaderHelp(false)} />}
+        {showHeaderHelp && <Suspense fallback={<p role="status">Loading Help…</p>}><HeaderHelp onClose={() => setShowHeaderHelp(false)} /></Suspense>}
         {showSetup && (
           <Suspense fallback={null}>
             <SetupChecklist onClose={() => setShowSetup(false)} onOpenBrand={() => setShowBrand(true)} brandOpen={showBrand} />

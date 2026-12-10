@@ -1,4 +1,12 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => {
+  await installBaselineWorld(page);
+  // Reading names must not inherit another test's hidden or rearranged panels.
+  await page.route('**/api/views', (r) => r.fulfill({ json: { views: [] } }));
+});
 
 // "Arrange this page" never lists a panel by its internal code name.
 //
@@ -65,10 +73,7 @@ const arrangeRows = (page: import('@playwright/test').Page) =>
     }),
   );
 
-// Counted across the whole file so a change that stopped the popup opening —
-// a renamed testid, a tab that no longer mounts — cannot leave every test below
-// passing on zero rows.
-const seen: Record<string, number> = {};
+// The aggregate check reads every page itself, so a worker restart cannot erase its evidence.
 
 for (const id of TABS) {
   test(`every "Arrange this page" row on #${id} reads as words, not a panelId`, async ({ page }) => {
@@ -85,8 +90,8 @@ for (const id of TABS) {
     // excuse for the whole file to pass on nothing.
     const button = page.locator('[data-layout-arrange]').first();
     if ((await button.count()) === 0) {
-      seen[id] = 0;
-      test.skip(true, `#${id} shows no "Arrange panels" button — too few panels to rearrange`);
+      await expect(page.locator('[data-panel-id]')).toHaveCount(1);
+      await expect(page.locator('[data-panel-id] h2').first()).not.toHaveText(LOOKS_LIKE_AN_ID);
       return;
     }
 
@@ -95,7 +100,6 @@ for (const id of TABS) {
 
     const rows: Row[] = await arrangeRows(page);
     expect(rows.length, `the popup on #${id} listed no panels at all`).toBeGreaterThan(0);
-    seen[id] = rows.length;
 
     const bad = rows
       .filter((r) => r.name === '' || r.name === r.id || LOOKS_LIKE_AN_ID.test(r.name))
@@ -118,8 +122,24 @@ for (const id of TABS) {
   });
 }
 
-test('the popup was actually opened and read on most tabs', () => {
-  // The guard against a green run that proved nothing. Every skip above is
+test('the popup was actually opened and read on most tabs', async ({ page }) => {
+  const seen: Record<string, number> = {};
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  for (const id of TABS) {
+    await page.goto(`/#${id}`);
+    await expect(page.locator('[data-panel-id]').first()).toBeVisible();
+    const button = page.locator('[data-layout-arrange]').first();
+    if (await button.count()) {
+      await button.click();
+      await expect(page.locator('[data-arrange-dialog]')).toBeVisible();
+      seen[id] = (await arrangeRows(page)).length;
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(page.locator('[data-panel-id]')).toHaveCount(1);
+      seen[id] = 0;
+    }
+  }
+  // The guard against a green run that proved nothing. Every one-panel page is
   // recorded as 0, so this fails if the button silently stopped rendering
   // app-wide rather than on the one-panel tabs it is expected to be absent on.
   const opened = Object.entries(seen).filter(([, n]) => n > 0);

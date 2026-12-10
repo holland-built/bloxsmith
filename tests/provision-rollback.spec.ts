@@ -1,4 +1,8 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Coverage for the rollback report on a FAILED provision.
 //
@@ -63,7 +67,7 @@ async function stubSeedStream(page: import('@playwright/test').Page, applyBody: 
 }
 
 async function seedApply(page: import('@playwright/test').Page) {
-  await page.goto('/#automate?job=demo&more=1');
+  await page.goto('/#demo-data');
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   await page.getByRole('button', { name: 'Make demo data', exact: true }).click();
   await expect(page.getByText('upstream 500 creating dhcp range').first()).toBeVisible();
@@ -194,7 +198,7 @@ test('a demo teardown with an unconfirmed delete does not say complete', async (
       : sseFrame({ template: 'blocks/regional_address_blocks.yaml', phase: 'unconfirmed', step: 'result unknown' })
         + sseFrame({ done: true, succeeded: 2, failed: 0, skipped: 0, unconfirmed: 1, total: 3, unconfirmed_note: note }),
   }));
-  await page.goto('/#automate?job=demo&more=1');
+  await page.goto('/#demo-data');
   await page.getByPlaceholder('DELETE').fill('DELETE');
   await page.getByRole('button', { name: 'Preview', exact: true }).last().click();
   await expect(page.getByText(/Review the plan, then Tear down demo/)).toBeVisible();
@@ -215,7 +219,7 @@ test('a real run whose connection drops says the outcome is unknown', async ({ p
   await page.route('**/api/provision/seed-demo/stream*', (route) => (route.request().url().includes('dry=1')
     ? route.fulfill({ status: 200, contentType: 'text/event-stream', body: PREVIEW_OK })
     : route.abort()));
-  await page.goto('/#automate?job=demo&more=1');
+  await page.goto('/#demo-data');
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   await page.getByRole('button', { name: 'Make demo data', exact: true }).click();
   await expect(page.getByText('Bloxsmith did not get an answer, so this may or may not have happened. Refresh and check before trying again.').first()).toBeVisible();

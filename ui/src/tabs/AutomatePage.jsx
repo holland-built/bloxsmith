@@ -16,6 +16,7 @@ import { quickJobAccount, quickPageTitle } from '../lib/quickJobs.js'
 import { saveDraft, scopeWizardAccount } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
+import { focusPageHeading } from '../lib/focusTrap.js'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
 
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
@@ -191,7 +192,7 @@ export default function AutomatePage() {
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)
 
-  const focusJob = (id) => document.getElementById(`automate-job-${id}`)?.focus()
+  const focusJob = (id) => focusPageHeading(document.getElementById(`automate-job-${id}`))
   // The heading of a newly picked job takes focus, so it is read out.
   const shown = useRef(job)
   useEffect(() => {

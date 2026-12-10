@@ -413,8 +413,8 @@ test('Back twice after choosing a different job reopens the saved Details step',
   const box = await details(page, 'ip');
   await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
   await expectStep(wizard(page), 1, 'What do you want to do');
-  await wizard(page).getByRole('radio', { name: 'Add a DNS name', exact: true }).check();
-  await expect(page).toHaveURL(/job=dns&step=1$/);
+  await wizard(page).getByRole('radio', { name: 'Add a DNS name', exact: true }).click();
+  await expect(page).toHaveURL(/job=dns&step=2$/);
   await page.goBack();
   await expect(page).toHaveURL(/job=ip&step=1$/);
   await page.goBack();

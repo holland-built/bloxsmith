@@ -1,4 +1,8 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Every page stays reachable. Since 2026-11-09 the page menu down the left
 // side holds one list in three collapsible groups, and the header's "All pages" menu is for phones only. The
