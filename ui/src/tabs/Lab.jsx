@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
@@ -192,7 +193,8 @@ export default function Lab() {
 
   return (
       <div className="w-full px-6 py-5">
-        <PageTitle className="mb-3">Build a network in your Grid and AWS</PageTitle>
+        <PageTitle className="mb-3">Build a lab</PageTitle>
+        <AboutPage page="Build a lab" />
         {state?.why && <Problem text={state.why} />}
         <Problem text={state?.error || state?.spacesError} />
 

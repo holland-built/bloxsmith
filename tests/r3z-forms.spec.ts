@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openTask } from './page-fixtures';
 
 // Round 3 audit, change forms and Site lists (findings R3-D1 to R3-D4, R3-E1).
 
@@ -19,7 +19,7 @@ test('Automate: Get an IP address asks for a subnet, not a network', async ({ pa
   // Get an address's own form since 2026-12-01, which reads the plain space list.
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] })));
   await page.goto('/#automate');
-  const job = page.locator('[data-automate-job]:not([hidden])');
+  const job = await openTask(page, 'address');
   await expect(job.getByRole('heading', { name: 'Get an IP address' })).toBeVisible({ timeout: 20_000 });
   await expect(job.getByRole('combobox', { name: 'Network' })).toHaveCount(0);
   await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();

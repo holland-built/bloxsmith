@@ -1,3 +1,4 @@
+import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
 
 // Made with Bloxsmith (owner, 2026-11-13): what Bloxsmith made and deleted,
@@ -49,7 +50,7 @@ test('lists every change newest first, and a made item deletes after one check',
     '7/bloxsmith-test/action_log': { label: 'bloxsmith-test, log, in policy main', made: true, made_on: '2026-11-13T11:00:00Z' },
   });
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Undo and history' })).toBeVisible();
 
   // One line per thing. Still there is shown first; the delete record for
   // web.example.com matches nothing listed, so it is a Deleted line of its own.
@@ -124,6 +125,7 @@ test('each page lists only what it made', async ({ page }) => {
 
   // Automate's one item has no account recorded, so it is not listed here.
   await page.goto('/#automate');
+  await recentItems(page);
   await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
   await expect(made).toHaveCount(0);
@@ -197,7 +199,7 @@ for (const { hash, source } of PAGES) {
     expect(live[0].id).toBe('dns/record/two');
 
     await page.getByRole('link', { name: 'See everything made' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Undo and history' })).toBeVisible();
     // Every record is still a line: the 6 jobs hold 10 things in all.
     await show(page, 'All');
     await openAll(page);
@@ -235,6 +237,7 @@ test('Made with Bloxsmith removes a whole Automate job and an older demo server,
       : [{ id: 'dns/record/one', label: 'one', exists: true }] }));
   });
   await page.goto('/#automate');
+  await recentItems(page);
   await page.getByRole('link', { name: 'See everything made' }).click();
 
   const older = page.locator('[data-older-demos]');
@@ -267,6 +270,7 @@ test('a ready demo server counts as one of the newest three, with its removal pr
     return r.fulfill(json({ dry_run: true, would_remove: [{ id: 'c-1', label: 'demo server 10.99.0.5', exists: true, parts: ['VM 211 (nios-demo) with its disk and seed', 'Reserved address 10.99.0.5'] }] }));
   });
   await page.goto('/#automate');
+  await recentItems(page);
   const items = page.locator('[data-made-recent] > li');
   await expect(items).toHaveCount(3);
   const demo = items.first();

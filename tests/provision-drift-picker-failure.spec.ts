@@ -1,6 +1,10 @@
 import { test, expect } from './fixtures';
-import { openTask } from './page-fixtures';
+import { openTask, installBaselineWorld } from './page-fixtures';
+import { startJob } from './wizard-helpers';
 import type { Page, Route } from '@playwright/test';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Sibling of tests/selfservice-picker-failure.spec.ts, which proved the same
 // distinction for SelfService's pickers.
@@ -51,61 +55,63 @@ function card(page: Page, title: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Provision — Subnet mode (spaces + blocks)
+// Quick jobs — network Where step (spaces + blocks). The space picker now
+// reads /api/desk/spaces; the old #provision address opens More options.
 // ---------------------------------------------------------------------------
 
-test.describe('Provision / Subnet — failed read vs genuine empty', () => {
-  test('a failed /api/ipam/spaces read shows a fetch-error, not "no IP spaces"', async ({ page }) => {
-    await stub(page, SPACES, 502);
+test.describe('Quick jobs / Network — failed read vs genuine empty', () => {
+  const spaces = '**/api/desk/spaces*';
+  const noSpaces = 'You have no IP spaces yet. Create one in Infoblox first, then come back.';
+  const noBlocks = 'You have no address blocks here yet. Create one in Infoblox first, then come back.';
+
+  test('a failed /api/desk/spaces read shows a fetch-error, not "no IP spaces"', async ({ page }) => {
+    await stub(page, spaces, 502);
     await stub(page, BLOCKS, { blocks: [] });
     await stub(page, TEMPLATES, []);
 
-    await page.goto('/#provision');
-
-    const request = card(page, 'Request');
+    const request = await startJob(page, 'network');
     await expect(request.getByText(FETCH_ERROR)).toBeVisible();
     await expect(request.getByText('Could not load IP spaces. upstream failed.')).toBeVisible();
-    await expect(request.getByText('No IP spaces yet.', { exact: true })).toHaveCount(0);
+    await expect(request.getByText(noSpaces, { exact: true })).toHaveCount(0);
+    await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   });
 
-  test('a genuinely empty /api/ipam/spaces read still shows "no IP spaces"', async ({ page }) => {
-    await stub(page, SPACES, { spaces: [] });
+  test('a genuinely empty /api/desk/spaces read still shows "no IP spaces"', async ({ page }) => {
+    await stub(page, spaces, { spaces: [] });
     await stub(page, BLOCKS, { blocks: [] });
     await stub(page, TEMPLATES, []);
 
-    await page.goto('/#provision');
-
-    const request = card(page, 'Request');
-    await expect(request.getByText('No IP spaces yet.', { exact: true })).toBeVisible();
+    const request = await startJob(page, 'network');
+    await expect(request.getByText(noSpaces, { exact: true })).toBeVisible();
     await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);
+    await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   });
 
   test('a failed /api/ipam/blocks read shows a fetch-error, not "no address blocks"', async ({ page }) => {
-    await stub(page, SPACES, { spaces: [SPACE] });
+    await stub(page, spaces, { spaces: [SPACE] });
     await stub(page, BLOCKS, 502);
     await stub(page, TEMPLATES, []);
 
-    await page.goto('/#provision');
-
-    const request = card(page, 'Request');
-    await request.locator('select').first().selectOption(SPACE.id);
+    const request = await startJob(page, 'network');
+    await request.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE.id);
 
     await expect(request.getByText(FETCH_ERROR)).toBeVisible();
-    await expect(request.getByText('No address blocks yet.', { exact: true })).toHaveCount(0);
+    await expect(request.getByText('Could not load address blocks. upstream failed.')).toBeVisible();
+    await expect(request.getByText(noBlocks, { exact: true })).toHaveCount(0);
+    await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   });
 
   test('a genuinely empty /api/ipam/blocks read still shows "no address blocks"', async ({ page }) => {
-    await stub(page, SPACES, { spaces: [SPACE] });
+    await stub(page, spaces, { spaces: [SPACE] });
     await stub(page, BLOCKS, { blocks: [] });
     await stub(page, TEMPLATES, []);
 
-    await page.goto('/#provision');
+    const request = await startJob(page, 'network');
+    await request.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE.id);
 
-    const request = card(page, 'Request');
-    await request.locator('select').first().selectOption(SPACE.id);
-
-    await expect(request.getByText('No address blocks yet.', { exact: true })).toBeVisible();
+    await expect(request.getByText(noBlocks, { exact: true })).toBeVisible();
     await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);
+    await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   });
 });
 
@@ -146,7 +152,7 @@ test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
     await stub(page, SPACES, 502);
     await stub(page, TEMPLATES, [TEMPLATE]);
 
-    await page.goto('/#automate?job=demo&more=1');
+    await page.goto('/#demo-data');
 
     const seed = card(page, 'Multi-region demo data');
     await expect(seed.getByText(FETCH_ERROR)).toBeVisible();
@@ -157,7 +163,7 @@ test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
     await stub(page, SPACES, { spaces: [] });
     await stub(page, TEMPLATES, [TEMPLATE]);
 
-    await page.goto('/#automate?job=demo&more=1');
+    await page.goto('/#demo-data');
 
     const seed = card(page, 'Multi-region demo data');
     await expect(seed.getByText('No IP spaces yet.', { exact: true })).toBeVisible();

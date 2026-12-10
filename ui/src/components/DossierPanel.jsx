@@ -56,7 +56,7 @@ function Pill({ children, tone = 'muted' }) {
 function Section({ title, children }) {
   return (
     <div className="mb-3">
-      <h4 className="text-note font-semibold text-muted uppercase tracking-wide mb-1.5">{title}</h4>
+      <h4 className="text-note font-semibold text-muted mb-1.5">{title}</h4>
       {children}
     </div>
   )
@@ -467,7 +467,7 @@ export default function DossierPanel({ data }) {
               const ok = tone ? tone === 'ok' : /^clear$/i.test(verdict)
               return (
                 <div key={key} className="px-2 py-1.5 rounded-control border border-border bg-field">
-                  <div className="text-note text-muted font-mono uppercase">{key}</div>
+                  <div className="text-note text-muted">{key}</div>
                   <div
                     className={`text-note font-mono ${muted ? 'text-muted' : ''}`}
                     style={muted ? undefined : { color: ok ? COLORS.ok : COLORS.warn }}

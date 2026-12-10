@@ -73,11 +73,11 @@ var panelSources = []PanelSource{
 	restPanel("license-inventory", "Overview", "License Inventory", "the licence list", whyList),
 
 	// ---- Daily ----
-	restPanel("daily-open-issues", "Daily", "Open Issues", "the subnet, host and zone lists", "the issues are worked out in the app"),
-	restPanel("daily-security-today", "Daily", "Security Today", srcEvents, whySample),
-	restPanel("daily-top-capacity-risks", "Daily", "Top Capacity Risks", srcSubnets, whyFullness),
-	restPanel("daily-hosts-attention", "Daily", "Hosts Needing Attention", srcHosts, whyList),
-	restPanel("daily-dns-zone-issues", "Daily", "DNS Zone Issues", srcZones, "the zone problems are worked out in the app"),
+	restPanel("daily-open-issues", "Daily report", "Open Issues", "the subnet, host and zone lists", "the issues are worked out in the app"),
+	restPanel("daily-security-today", "Daily report", "Security Today", srcEvents, whySample),
+	restPanel("daily-top-capacity-risks", "Daily report", "Top Capacity Risks", srcSubnets, whyFullness),
+	restPanel("daily-hosts-attention", "Daily report", "Hosts Needing Attention", srcHosts, whyList),
+	restPanel("daily-dns-zone-issues", "Daily report", "DNS Zone Issues", srcZones, "the zone problems are worked out in the app"),
 
 	// ---- Network ----
 	restPanel("network-utilization-distribution", "Network", "Utilization Distribution", srcSubnets, whyFullness),
@@ -133,13 +133,13 @@ var panelSources = []PanelSource{
 	restPanel("infra-dfp-services", "Infra", "DFP Services", "the DNS forwarding proxy list", whyList),
 
 	// ---- Assets ----
-	{ID: "assets-coverage", Page: "Assets", Name: "Coverage gaps", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
+	{ID: "assets-coverage", Page: "Devices", Name: "Coverage gaps", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
 		Why: "the gaps are worked out in the app from which sources reported each device"},
-	restPanel("assets-connectors", "Assets", "Discovery connections", "the discovery connection list", whyList),
-	{ID: "assets-filter-bar", Page: "Assets", Name: "Asset Inventory", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
+	restPanel("assets-connectors", "Devices", "Discovery connections", "the discovery connection list", whyList),
+	{ID: "assets-filter-bar", Page: "Devices", Name: "Asset Inventory", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
 		Why: "it is the search and filter controls, with a total and a count for each type"},
-	{ID: "assets-list", Page: "Assets", Name: "Assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyTable},
-	{ID: "assets-detail", Page: "Assets", Name: "Asset detail", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
+	{ID: "assets-list", Page: "Devices", Name: "Assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyTable},
+	{ID: "assets-detail", Page: "Devices", Name: "Asset detail", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
 		Why: "it shows one asset's details, not a chart"},
 
 	// ---- Incidents ----
@@ -150,51 +150,51 @@ var panelSources = []PanelSource{
 	restPanel("incidents-action-volume", "Incidents", "Action volume", "Infoblox IQ actions", "the actions are counted by day in the app, not read from activity records"),
 
 	// ---- Audit ----
-	{ID: "audit-activity-summary", Page: "Audit", Name: "Activity Summary", Kind: "local", Source: "this app's own audit log",
+	{ID: "audit-activity-summary", Page: "Activity log", Name: "Activity Summary", Kind: "local", Source: "this app's own audit log",
 		Builder: "no", Why: "it is this app's own record, not Infoblox's"},
-	{ID: "audit-log", Page: "Audit", Name: "Audit Log", Kind: "local", Source: "this app's own audit log", Builder: "no", Why: whyList},
-	restPanel("audit-csp-portal", "Audit", "Infoblox Portal Audit", srcAudit, whyList),
+	{ID: "audit-log", Page: "Activity log", Name: "Audit Log", Kind: "local", Source: "this app's own audit log", Builder: "no", Why: whyList},
+	restPanel("audit-csp-portal", "Activity log", "Infoblox Portal Audit", srcAudit, whyList),
 
 	// ---- Changes ----
 	restPanel("changes-notability", "Changes", "Worth a look", srcAudit, "how notable each change is, is worked out in the app"),
 	restPanel("changes-changed-objects", "Changes", "Changed objects", srcAudit, whyList),
 
 	// ---- Automate, under More options (Provision until 2026-12-01) ----
-	restPanel("provision-subnet-request", "Automate", "Make a new network: Request", srcAPI, whyForm),
-	restPanel("provision-subnet-log", "Automate", "Make a new network: Live log", srcAPI, whyLog),
-	restPanel("provision-subnet-result", "Automate", "Make a new network: Result", srcAPI, whyResult),
-	restPanel("provision-site-request", "Automate", "Set up a branch office: Request", srcAPI, whyForm),
-	restPanel("provision-site-log", "Automate", "Set up a branch office: Live log", srcAPI, whyLog),
-	restPanel("provision-site-dhcp-skips", "Automate", "Set up a branch office: DHCP ranges not created", srcAPI, whyResult),
-	restPanel("provision-site-result", "Automate", "Set up a branch office: Result", srcAPI, whyResult),
-	restPanel("provision-site-teardown", "Automate", "Set up a branch office: Tear down this site", srcAPI, whyForm),
-	restPanel("provision-site-teardown-log", "Automate", "Set up a branch office: Teardown log", srcAPI, whyLog),
-	restPanel("provision-site-teardown-result", "Automate", "Set up a branch office: Teardown result", srcAPI, whyResult),
-	restPanel("provision-seed-request", "Automate", "Get a demo ready: Request", srcAPI, whyForm),
-	restPanel("provision-seed-progress", "Automate", "Get a demo ready: Progress", srcAPI, whyLog),
-	restPanel("provision-seed-log", "Automate", "Get a demo ready: Log", srcAPI, whyLog),
-	restPanel("provision-seed-summary", "Automate", "Get a demo ready: Summary", srcAPI, whyResult),
-	restPanel("provision-seed-teardown", "Automate", "Get a demo ready: Tear down demo", srcAPI, whyForm),
-	restPanel("provision-seed-teardown-progress", "Automate", "Get a demo ready: Teardown progress", srcAPI, whyLog),
-	restPanel("provision-seed-teardown-log", "Automate", "Get a demo ready: Teardown log", srcAPI, whyLog),
-	restPanel("provision-seed-teardown-summary", "Automate", "Get a demo ready: Teardown summary", srcAPI, whyResult),
+	restPanel("provision-subnet-request", "Quick jobs", "Make a new network: Request", srcAPI, whyForm),
+	restPanel("provision-subnet-log", "Quick jobs", "Make a new network: Live log", srcAPI, whyLog),
+	restPanel("provision-subnet-result", "Quick jobs", "Make a new network: Result", srcAPI, whyResult),
+	restPanel("provision-site-request", "Quick jobs", "Set up a branch office: Request", srcAPI, whyForm),
+	restPanel("provision-site-log", "Quick jobs", "Set up a branch office: Live log", srcAPI, whyLog),
+	restPanel("provision-site-dhcp-skips", "Quick jobs", "Set up a branch office: DHCP ranges not created", srcAPI, whyResult),
+	restPanel("provision-site-result", "Quick jobs", "Set up a branch office: Result", srcAPI, whyResult),
+	restPanel("provision-site-teardown", "Quick jobs", "Set up a branch office: Tear down this site", srcAPI, whyForm),
+	restPanel("provision-site-teardown-log", "Quick jobs", "Set up a branch office: Teardown log", srcAPI, whyLog),
+	restPanel("provision-site-teardown-result", "Quick jobs", "Set up a branch office: Teardown result", srcAPI, whyResult),
+	restPanel("provision-seed-request", "Quick jobs", "Get a demo ready: Request", srcAPI, whyForm),
+	restPanel("provision-seed-progress", "Quick jobs", "Get a demo ready: Progress", srcAPI, whyLog),
+	restPanel("provision-seed-log", "Quick jobs", "Get a demo ready: Log", srcAPI, whyLog),
+	restPanel("provision-seed-summary", "Quick jobs", "Get a demo ready: Summary", srcAPI, whyResult),
+	restPanel("provision-seed-teardown", "Quick jobs", "Get a demo ready: Tear down demo", srcAPI, whyForm),
+	restPanel("provision-seed-teardown-progress", "Quick jobs", "Get a demo ready: Teardown progress", srcAPI, whyLog),
+	restPanel("provision-seed-teardown-log", "Quick jobs", "Get a demo ready: Teardown log", srcAPI, whyLog),
+	restPanel("provision-seed-teardown-summary", "Quick jobs", "Get a demo ready: Teardown summary", srcAPI, whyResult),
 
 	// ---- Automate ----
-	{ID: "automate-recent", Page: "Automate", Name: "Made with Bloxsmith on this page", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
+	{ID: "automate-recent", Page: "Quick jobs", Name: "Made with Bloxsmith on this page", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
 	// ---- Made with Bloxsmith ----
-	{ID: "made-all", Page: "Made with Bloxsmith", Name: "What Bloxsmith made and deleted", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
-	restPanel("made-find", "Made with Bloxsmith", "Delete something else", srcAPI, whyForm),
+	{ID: "made-all", Page: "Undo and history", Name: "What Bloxsmith made and deleted", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
+	restPanel("made-find", "Undo and history", "Delete something else", srcAPI, whyForm),
 
 	// ---- Best practices ----
 	restPanel("bp-checks", "Best practices", "Checks", "the Infoblox API", "it checks design rules against what is there, worked out in the app"),
 
 	// ---- Value ----
-	{ID: "value-security", Page: "Value", Name: "Security results — 30 days", Kind: "cube",
+	{ID: "value-security", Page: "Results", Name: "Security results — 30 days", Kind: "cube",
 		Source: "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records", Builder: "no", Why: whyTotals},
-	{ID: "value-platform", Page: "Value", Name: "Platform performance — 30 days", Kind: "cube",
+	{ID: "value-platform", Page: "Results", Name: "Platform performance — 30 days", Kind: "cube",
 		Source: "Infoblox host metrics and endpoint records", Builder: "no", Why: whyTotals},
-	{ID: "value-work", Page: "Value", Name: "Bloxsmith activity — 30 days", Kind: "local",
+	{ID: "value-work", Page: "Results", Name: "Bloxsmith activity — 30 days", Kind: "local",
 		Source: "Bloxsmith's own record of what it made", Builder: "no", Why: "it counts the app's own records, not a chart"},
 
 	// ---- Visibility ----

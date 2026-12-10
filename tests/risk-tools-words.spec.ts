@@ -65,7 +65,7 @@ test('C21: Audit "Last entry" shows the whole event on a phone', async ({ page }
 
 test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain words', async ({ page }) => {
   await page.goto('/#changes');
-  await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'What changed' })).toBeVisible();
   const feed = page.getByRole('table', { name: /Changed objects/ });
   await expect(feed).toBeVisible();
   const text = await feed.innerText();
@@ -100,9 +100,10 @@ test('C15: on a phone every Changes tile puts "Needs action" in the same place',
 
 test('E8: Made, AI and Site lists say who and what in plain words', async ({ page }) => {
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Made with Bloxsmith' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Undo and history' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
-  await expect(page.getByText('Bloxsmith marks the items it makes', { exact: false })).toBeVisible();
+  await expect(page.getByText('See what Bloxsmith made and remove items you no longer need.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Delete and Remove permanently delete the items you confirm.', { exact: false })).toBeVisible();
 
   await page.goto('/#ai');
   await expect(page.getByText(/Groq/).first()).toBeVisible();

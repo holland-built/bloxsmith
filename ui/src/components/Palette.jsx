@@ -145,7 +145,7 @@ export default function Palette({ tabs, jobs = [], onPick }) {
             >
               <span className="truncate">{t.label}</span>
               {t.note && (
-                <span className="shrink-0 font-mono text-note uppercase tracking-[0.09em] text-dim">{t.note}</span>
+                <span className="shrink-0 text-note text-dim">{t.note}</span>
               )}
             </button>
           ))}

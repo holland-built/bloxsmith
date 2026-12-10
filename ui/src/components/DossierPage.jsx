@@ -5,7 +5,8 @@ import ItemLink from './ItemLink.jsx'
 import ItemPage from './ItemPage.jsx'
 import { itemActions } from '../lib/itemActions.js'
 import { itemHref, parseItem } from '../lib/itemHref.js'
-import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
+import { Empty, FeedUnavailable, Skeleton, useChartTheme, PreviewApply, FOCUS_RING } from './ui.jsx'
+import { blockAction } from '../lib/wizardState.js'
 import { abortAfter, failureText, useApi } from '../lib/api.js'
 import { dossierSummary } from '../lib/dossierSummary.js'
 import { useHashParams } from '../lib/hash.js'
@@ -518,6 +519,10 @@ function BlockDomainButton({ domain, disabled }) {
   const [state, setState] = useState('idle') // idle | busy | blocked | tokenRequired | error
   const [msg, setMsg] = useState('')
   const [unconfirmed, setUnconfirmed] = useState(false)
+  const [preview, setPreview] = useState(null)
+  const currentDomain = useRef(domain)
+  currentDomain.current = domain
+  useEffect(() => { setPreview(null); setState('idle') }, [domain])
   const lastActionRef = useRef('block')
   const aliveRef = useRef(true)
   useEffect(() => {
@@ -537,14 +542,18 @@ function BlockDomainButton({ domain, disabled }) {
     )
   }
 
-  async function run(action) {
+  async function run() {
+    const confirmed = blockAction(domain, preview)
+    if (!confirmed || readOnly || disabled) return
+    const { action } = confirmed
+    setPreview(null)
     lastActionRef.current = action
     setState('busy')
     const res = await authFetch(`/api/${action}-domain`, {
       method: 'POST',
       body: JSON.stringify({ domain }),
     })
-    if (!aliveRef.current) return
+    if (!aliveRef.current || currentDomain.current !== confirmed.domain) return
     if (res.ok) {
       setState(action === 'block' ? 'blocked' : 'idle')
     } else if (res.tokenRequired) {
@@ -560,24 +569,32 @@ function BlockDomainButton({ domain, disabled }) {
   const off = { disabled: readOnly, title: readOnly ? 'Off: this account is read-only' : undefined }
   const readOnlyNote = readOnly ? <span className="text-note text-muted">off: this account is read-only</span> : null
 
+  if (preview?.domain === domain) return <div className="mt-3 rounded-control border border-border p-3" role="group" aria-label="Check domain change">
+    <PreviewApply status="previewed" part="outcome" applyDisabled={readOnly} applyLabel="Apply" onApply={run}>
+      <p className="text-copy">{preview.action === 'block' ? 'Block' : 'Unblock'} <strong>{domain}</strong>.</p>
+      <p className="text-note text-muted">{preview.action === 'block' ? 'Add this domain to the blocked domains list for this account. DNS requests covered by that list will be blocked.' : 'Remove this domain from the blocked domains list for this account.'} Nothing changes until you press Apply.</p>
+    </PreviewApply>
+    <button type="button" className={`mt-2 text-copy underline ${FOCUS_RING}`} onClick={() => setPreview(null)}>Cancel</button>
+    {readOnlyNote}
+  </div>
   if (state === 'busy') return <span className="text-note text-muted">…</span>
   if (state === 'blocked') {
     return (
       <div className="flex items-center gap-1.5 mt-2">
         <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <button {...off} onClick={() => run('unblock')} className="px-2 py-1 rounded-control text-note border border-border text-muted">Unblock</button>
+        <button {...off} onClick={() => setPreview({ domain, action: 'unblock' })} className="px-2 py-1 rounded-control text-note border border-border text-muted">Unblock</button>
         {readOnlyNote}
       </div>
     )
   }
-  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>token required — set in ⋯ Settings</div>
+  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>A dashboard token is required. Open Settings, then Security, and enter the dashboard token.</div>
   if (state === 'error') {
     // Only a click runs it again, never a timer: an unconfirmed change may
     // already have applied, so its button says it sends the change again.
     return (
       <div className="mt-2 flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.crit }}>{msg}</span>
-        <button {...off} onClick={() => run(lastActionRef.current)} className="px-2 py-1 rounded-control text-note border border-border text-muted">
+        <button {...off} onClick={() => setPreview({ domain, action: lastActionRef.current })} className="px-2 py-1 rounded-control text-note border border-border text-muted">
           {unconfirmed ? `Send the ${lastActionRef.current} again` : 'Retry'}
         </button>
         {readOnlyNote}
@@ -586,7 +603,7 @@ function BlockDomainButton({ domain, disabled }) {
   }
   return (
     <div className="flex items-center gap-1.5 mt-2">
-      <button {...off} onClick={() => run('block')} className="px-2 py-1 rounded-control text-note border border-border text-muted hover:text-field-txt disabled:opacity-50">Block domain</button>
+      <button {...off} onClick={() => setPreview({ domain, action: 'block' })} className="px-2 py-1 rounded-control text-note border border-border text-muted hover:text-field-txt disabled:opacity-50">Block domain</button>
       {readOnlyNote}
     </div>
   )
@@ -659,7 +676,7 @@ function ThreatLookup({ q, run, threat, onResult, onAgain }) {
       )}
     </div>
     <div data-dossier-panel className="ledger-cell px-[var(--sp-ledger-inset)] py-3 border-b border-line bg-card">
-      <h2 className="text-note uppercase tracking-[0.1em] text-dim font-semibold mb-2">
+      <h2 className="text-note text-dim font-semibold mb-2">
         Threat intel — full detail
       </h2>
       {dossier.state === 'loading'
@@ -756,7 +773,7 @@ const CELL =
 function FieldCell({ k, v, title }) {
   return (
     <div className={CELL + ' gap-2 overflow-hidden'}>
-      <span className="text-note uppercase tracking-[0.1em] text-dim font-medium whitespace-nowrap">{k}</span>
+      <span className="text-note text-dim font-medium whitespace-nowrap">{k}</span>
       <span className="font-mono text-copy text-field-txt truncate" title={title || undefined}>
         {v ?? <span className="text-dim">{DASH}</span>}
       </span>
@@ -783,7 +800,7 @@ function LeftLanes({ state, label }) {
       <div className={CELL + ' text-note font-semibold tracking-[0.05em] text-txt whitespace-nowrap overflow-hidden text-ellipsis'}>
         {label}
       </div>
-      <div className={CELL + ' font-mono text-note font-bold tracking-[0.1em] uppercase whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
+      <div className={CELL + ' text-note font-bold whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
         {JACK[state]?.label ?? 'Unavailable'}
       </div>
     </>
@@ -816,13 +833,13 @@ function Why({ src, q, state, reason }) {
       <div className="border-r border-line" />
       <div className="px-3 pt-2 pb-3" style={{ background: 'var(--pill-warn-bg)' }}>
         <div className="flex flex-col min-[561px]:flex-row gap-2 items-baseline text-note leading-[1.5] mb-1 text-dim">
-          <span className="text-note uppercase tracking-[0.1em] font-bold w-auto min-[561px]:w-[118px] shrink-0">Not this</span>
+          <span className="text-note font-bold w-auto min-[561px]:w-[118px] shrink-0">Not this</span>
           <span>
             Nothing found — we asked a source and it told us {subject} has none.
           </span>
         </div>
         <div className="flex flex-col min-[561px]:flex-row gap-2 items-baseline text-note leading-[1.5] text-field-txt">
-          <span className="text-note uppercase tracking-[0.1em] font-bold w-auto min-[561px]:w-[118px] shrink-0 text-[var(--pill-warn-fg)]">This</span>
+          <span className="text-note font-bold w-auto min-[561px]:w-[118px] shrink-0 text-[var(--pill-warn-fg)]">This</span>
           <span>
             {state === 'unsupported'
               ? 'We could not ask. The question never reached a source, so for '
@@ -958,7 +975,7 @@ function Ribbon({ results }) {
           className="flex items-center gap-2 px-3 h-[24px] min-[561px]:h-auto w-1/2 min-[561px]:w-auto border-r border-line text-note"
         >
           <Jack state={ribbonState(results, s.key)} />
-          <span className="uppercase tracking-[0.09em] text-muted">{s.short}</span>
+          <span className="text-muted">{s.short}</span>
           <span className={'font-mono tracking-[0.08em] font-bold text-note ' + (STATE_TONE[ribbonState(results, s.key)] ?? '')}>
             {JACK[ribbonState(results, s.key)]?.label ?? ''}
           </span>
@@ -1196,11 +1213,11 @@ function SearchPage({ params }) {
       <div className={'hidden @ledger:grid ' + LANE_COLS + ' bg-field border-b border-border'}>
         <div />
         {['Source', 'State', 'Identity'].map((h) => (
-          <div key={h} className="ledger-cell h-6 flex items-center px-[var(--sp-ledger-inset)] border-r border-line text-note uppercase tracking-[0.1em] text-dim font-semibold">
+          <div key={h} className="ledger-cell h-6 flex items-center px-[var(--sp-ledger-inset)] border-r border-line text-note text-dim font-semibold">
             {h}
           </div>
         ))}
-        <div className="ledger-cell col-span-3 h-6 flex items-center px-[var(--sp-ledger-inset)] text-note uppercase tracking-[0.1em] text-dim font-semibold">
+        <div className="ledger-cell col-span-3 h-6 flex items-center px-[var(--sp-ledger-inset)] text-note text-dim font-semibold">
           Fields returned by this source
         </div>
       </div>

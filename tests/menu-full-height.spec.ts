@@ -23,6 +23,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { level: 1, name: /^Security/ })).toBeVisible();
     const rail = page.locator('nav[data-job-rail]');
     await expect(rail).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Dashboard pages' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(rail.getByRole('link', { name: 'Security', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-about-page="Security"]')).toContainText('Changes your Infoblox');
     // Let the page finish growing before measuring how tall it is.
     await page.waitForLoadState('networkidle');
 
@@ -38,7 +41,7 @@ for (const theme of ['light', 'dark'] as const) {
       page.evaluate(() => {
         const nav = document.querySelector('nav[data-job-rail]') as HTMLElement;
         const nr = nav.getBoundingClientRect();
-        const x = nr.left + 20;
+        const x = nr.left + 2;
         const y = nr.top + 40;
         const el = document
           .elementsFromPoint(x, y)
@@ -63,7 +66,7 @@ for (const theme of ['light', 'dark'] as const) {
     const before = await painter();
     expect(before.bg, 'the menu column is painted in the card colour').toBe(before.card);
     expect(before.borderRight, 'the menu column keeps its right-hand border line').toBeGreaterThanOrEqual(1);
-    expect(before.width, 'the side bar keeps its narrow width').toBe(84);
+    expect(before.width, 'the side menu keeps the picked 256px width').toBe(256);
     // The bug: this box was one screen tall, so it stopped ~950px down a 2100px page.
     expect(before.bottom, `menu column stops at ${before.bottom}px on a ${docH}px page`).toBeGreaterThanOrEqual(docH - 1);
 

@@ -1,7 +1,6 @@
 import { useTheme } from '../lib/theme.jsx'
 
-// Vercel-style segmented theme switcher: sun / moon / monitor in one pill.
-// Distinct shape from the square kebab button so the two never read as twins.
+// The same three choices in the header and Settings: Light, Dark, Auto.
 //
 // It lives in its own file because it now has two homes: the header bar at
 // desk widths, and the Settings sheet below `lg`, where the header folds it
@@ -23,28 +22,25 @@ const MonitorIcon = () => (
   </svg>
 )
 
-// One button for the header bar: shows the icon of the theme you are in and
-// flips to the other one. "System" is a third choice that needs a home of its
-// own, so it stays in Settings, Appearance, on the three-way switch below.
-// Named "Switch to … mode" on purpose: the Settings switch owns the names
-// "Light theme" and "Dark theme", and the specs find those by name.
+// Cycle the saved choice, so Auto stays a choice even when it resolves to dark.
+// The icon shows the saved choice; the label names the next choice.
 //
 // Hidden under 380px: with a long tenant name and an update ready the bar is
 // already 14px too wide at 360 and 320, and Settings still has the switch.
 export function ThemeToggle({ className = '' }) {
-  const { effective, setMode } = useTheme()
-  const toLight = effective === 'dark'
-  const label = toLight ? 'Switch to light mode' : 'Switch to dark mode'
+  const { mode, setMode } = useTheme()
+  const next = mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light'
+  const label = next === 'system' ? 'Switch to Auto mode' : `Switch to ${next} mode`
   return (
     <button
       type="button"
       data-theme-toggle
-      onClick={() => setMode(toLight ? 'light' : 'dark')}
+      onClick={() => setMode(next)}
       title={label}
       aria-label={label}
       className={`hidden min-[380px]:inline-grid w-8 h-8 place-items-center rounded-control border border-border bg-field text-muted hover:text-txt hover:border-border-hover ${className}`}
     >
-      {toLight ? <SunIcon /> : <MoonIcon />}
+      {mode === 'light' ? <SunIcon /> : mode === 'dark' ? <MoonIcon /> : <MonitorIcon />}
     </button>
   )
 }
@@ -53,11 +49,11 @@ export default function ThemeSwitch({ className = 'flex' }) {
   const { mode, setMode } = useTheme()
   const opts = [
     { id: 'light', Icon: SunIcon, label: 'Light' },
-    { id: 'system', Icon: MonitorIcon, label: 'System' },
     { id: 'dark', Icon: MoonIcon, label: 'Dark' },
+    { id: 'system', Icon: MonitorIcon, label: 'Auto' },
   ]
   return (
-    <div className={`${className} items-center rounded-full border border-border bg-field p-0.5`}>
+    <div className={`${className} items-center rounded-control border border-border bg-card p-0.5`}>
       {opts.map(({ id, Icon, label }) => (
         <button
           key={id}
@@ -65,8 +61,8 @@ export default function ThemeSwitch({ className = 'flex' }) {
           title={label}
           aria-label={`${label} theme`}
           aria-pressed={mode === id}
-          className={`w-6 h-6 rounded-full flex items-center justify-center ${
-            mode === id ? 'bg-line text-txt' : 'text-dim hover:text-muted'
+          className={`w-6 h-6 rounded-control flex items-center justify-center ${
+            mode === id ? 'bg-accent-muted text-txt' : 'text-dim hover:text-muted'
           }`}
         >
           <Icon />

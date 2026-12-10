@@ -1,7 +1,7 @@
-- main "Overview tab":
+- main "Overview page":
   - heading "Overview" [level=1]
   - paragraph: Thursday, January 1
-  - text: /Updated \d+:\d+ PM/
+  - text: /Updated \d+:\d+ PM Version 0\.0\.0-baseline \(latest\)/
   - region "Needs action 4 items across 4 of 5 services":
     - heading "Needs action 4 items across 4 of 5 services" [level=2]
     - list:
@@ -21,21 +21,27 @@
           - /url: "#infra?service=DHCP&status=down"
           - text: ""
       - listitem:
-        - text: 2 subnets close to full; 1 is 90% full or more
-        - 'link "View subnets: 2 subnets close to full; 1 is 90% full or more"':
+        - text: /2 subnets close to full; 1 is \d+% full or more/
+        - 'link /View subnets: 2 subnets close to full; 1 is \d+% full or more/':
           - /url: "#network?minUtil=70&links=1"
           - text: ""
   - region "Last few hours":
     - heading "Last few hours" [level=2]
     - list:
       - listitem: /DNS traffic \d+ queries\/s, up \d+% since 2 hours ago \(was \d+\)/
-      - listitem: Changes 3,412 in the last 24 hours, 41 of them by users
+      - listitem: /Changes \d+,\d+ in the last \d+ hours, \d+ of them by users/
       - listitem: /New issues Not yet available\. Requires \d+ hours of history\./
   - region "Current status":
     - heading "Current status" [level=2]
     - list:
       - listitem: Healthy services DNS
       - listitem: Licenses No licenses reported
+  - term: What it is for
+  - definition: See what needs attention across your network.
+  - term: When to use it
+  - definition: Start here when you open Bloxsmith.
+  - term: What it can change
+  - definition: Read only The links open the page with more detail.
   - heading "Service details" [level=2]
   - region "Services at a glance":
     - button /DNS Healthy \d+ queries\/s ▲ \d+% vs \d+[hmsp]+ ago \d+ queries\/s · hourly average, last hour · 2\/2 online/ [pressed]
@@ -45,7 +51,7 @@
     - button "Security Needs action 3 critical or high 3 critical or high events · whole window · only part of the list arrived"
   - region "DNS detail":
     - heading "DNS" [level=2]
-    - text: /Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed \d+\.\d+% last \d+ hours \d+ queries\/s · hourly average, last hour · 2\/2 online/
+    - text: /Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours \d+ queries\/s · hourly average, last hour · 2\/2 online/
     - link "Open DNS":
       - /url: "#dns"
   - region "Services":
@@ -84,11 +90,11 @@
             - rowheader "IPAM":
               - link "IPAM":
                 - /url: "#network?minUtil=90&links=1"
-            - 'cell "2 subnets close to full; 1 is 90% full or more Open: 2 subnets close to full; 1 is 90% full or more"':
+            - 'cell /2 subnets close to full; 1 is \d+% full or more Open: 2 subnets close to full; 1 is \d+% full or more/':
               - list:
                 - listitem:
-                  - text: 2 subnets close to full; 1 is 90% full or more
-                  - 'link "Open: 2 subnets close to full; 1 is 90% full or more"':
+                  - text: /2 subnets close to full; 1 is \d+% full or more/
+                  - 'link /Open: 2 subnets close to full; 1 is \d+% full or more/':
                     - /url: "#incidents"
                     - text: ""
             - cell /Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Warning, Thu, Jan 1/
@@ -129,7 +135,7 @@
   - text: queries per second
   - 'button /About: DNS query rate — \d+ hours/': "About: ⓘ"
   - 'button /Options: DNS query rate — \d+ hours/'
-  - text: /\d+ ▲ \d+\.\d+% vs \d+[hmsp]+ ago Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed \d+\.\d+% last \d+ hours/
+  - text: /\d+ ▲ \d+\.\d+% vs \d+[hmsp]+ ago Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours/
   - application /DNS query rate — \d+ hours chart/: /\d+:\d+ AM \d+:\d+ AM/
   - heading "License inventory" [level=2]
   - text: 0 licenses

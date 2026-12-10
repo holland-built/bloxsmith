@@ -26,7 +26,7 @@
   },
   {
     "id": "daily-open-issues",
-    "page": "Daily",
+    "page": "Daily report",
     "name": "Open Issues",
     "kind": "rest",
     "source": "the subnet, host and zone lists",
@@ -35,7 +35,7 @@
   },
   {
     "id": "daily-security-today",
-    "page": "Daily",
+    "page": "Daily report",
     "name": "Security Today",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -44,7 +44,7 @@
   },
   {
     "id": "daily-top-capacity-risks",
-    "page": "Daily",
+    "page": "Daily report",
     "name": "Top Capacity Risks",
     "kind": "rest",
     "source": "the subnet list",
@@ -53,7 +53,7 @@
   },
   {
     "id": "daily-hosts-attention",
-    "page": "Daily",
+    "page": "Daily report",
     "name": "Hosts Needing Attention",
     "kind": "rest",
     "source": "the host list",
@@ -62,7 +62,7 @@
   },
   {
     "id": "daily-dns-zone-issues",
-    "page": "Daily",
+    "page": "Daily report",
     "name": "DNS Zone Issues",
     "kind": "rest",
     "source": "the DNS zone list",
@@ -424,7 +424,7 @@
   },
   {
     "id": "assets-coverage",
-    "page": "Assets",
+    "page": "Devices",
     "name": "Coverage gaps",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -433,7 +433,7 @@
   },
   {
     "id": "assets-connectors",
-    "page": "Assets",
+    "page": "Devices",
     "name": "Discovery connections",
     "kind": "rest",
     "source": "the discovery connection list",
@@ -442,7 +442,7 @@
   },
   {
     "id": "assets-filter-bar",
-    "page": "Assets",
+    "page": "Devices",
     "name": "Asset Inventory",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -451,7 +451,7 @@
   },
   {
     "id": "assets-list",
-    "page": "Assets",
+    "page": "Devices",
     "name": "Assets",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -460,7 +460,7 @@
   },
   {
     "id": "assets-detail",
-    "page": "Assets",
+    "page": "Devices",
     "name": "Asset detail",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -514,7 +514,7 @@
   },
   {
     "id": "audit-activity-summary",
-    "page": "Audit",
+    "page": "Activity log",
     "name": "Activity Summary",
     "kind": "local",
     "source": "this app's own audit log",
@@ -523,7 +523,7 @@
   },
   {
     "id": "audit-log",
-    "page": "Audit",
+    "page": "Activity log",
     "name": "Audit Log",
     "kind": "local",
     "source": "this app's own audit log",
@@ -532,7 +532,7 @@
   },
   {
     "id": "audit-csp-portal",
-    "page": "Audit",
+    "page": "Activity log",
     "name": "Infoblox Portal Audit",
     "kind": "rest",
     "source": "the Infoblox audit log",
@@ -559,7 +559,7 @@
   },
   {
     "id": "provision-subnet-request",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Make a new network: Request",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -568,7 +568,7 @@
   },
   {
     "id": "provision-subnet-log",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Make a new network: Live log",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -577,7 +577,7 @@
   },
   {
     "id": "provision-subnet-result",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Make a new network: Result",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -586,7 +586,7 @@
   },
   {
     "id": "provision-site-request",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: Request",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -595,7 +595,7 @@
   },
   {
     "id": "provision-site-log",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: Live log",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -604,7 +604,7 @@
   },
   {
     "id": "provision-site-dhcp-skips",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: DHCP ranges not created",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -613,7 +613,7 @@
   },
   {
     "id": "provision-site-result",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: Result",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -622,7 +622,7 @@
   },
   {
     "id": "provision-site-teardown",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: Tear down this site",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -631,7 +631,7 @@
   },
   {
     "id": "provision-site-teardown-log",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: Teardown log",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -640,7 +640,7 @@
   },
   {
     "id": "provision-site-teardown-result",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Set up a branch office: Teardown result",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -649,7 +649,7 @@
   },
   {
     "id": "provision-seed-request",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Request",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -658,7 +658,7 @@
   },
   {
     "id": "provision-seed-progress",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Progress",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -667,7 +667,7 @@
   },
   {
     "id": "provision-seed-log",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Log",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -676,7 +676,7 @@
   },
   {
     "id": "provision-seed-summary",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Summary",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -685,7 +685,7 @@
   },
   {
     "id": "provision-seed-teardown",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Tear down demo",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -694,7 +694,7 @@
   },
   {
     "id": "provision-seed-teardown-progress",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Teardown progress",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -703,7 +703,7 @@
   },
   {
     "id": "provision-seed-teardown-log",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Teardown log",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -712,7 +712,7 @@
   },
   {
     "id": "provision-seed-teardown-summary",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Get a demo ready: Teardown summary",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -721,7 +721,7 @@
   },
   {
     "id": "automate-recent",
-    "page": "Automate",
+    "page": "Quick jobs",
     "name": "Made with Bloxsmith on this page",
     "kind": "local",
     "source": "the app's own run records",
@@ -730,7 +730,7 @@
   },
   {
     "id": "made-all",
-    "page": "Made with Bloxsmith",
+    "page": "Undo and history",
     "name": "What Bloxsmith made and deleted",
     "kind": "local",
     "source": "the app's own run records",
@@ -739,7 +739,7 @@
   },
   {
     "id": "made-find",
-    "page": "Made with Bloxsmith",
+    "page": "Undo and history",
     "name": "Delete something else",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -757,7 +757,7 @@
   },
   {
     "id": "value-security",
-    "page": "Value",
+    "page": "Results",
     "name": "Security results — 30 days",
     "kind": "cube",
     "source": "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records",
@@ -766,7 +766,7 @@
   },
   {
     "id": "value-platform",
-    "page": "Value",
+    "page": "Results",
     "name": "Platform performance — 30 days",
     "kind": "cube",
     "source": "Infoblox host metrics and endpoint records",
@@ -775,7 +775,7 @@
   },
   {
     "id": "value-work",
-    "page": "Value",
+    "page": "Results",
     "name": "Bloxsmith activity — 30 days",
     "kind": "local",
     "source": "Bloxsmith's own record of what it made",

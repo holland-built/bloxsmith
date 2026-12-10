@@ -1,9 +1,11 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
+import { expectStep, nextStep, wizard } from './wizard-helpers';
 
 // Demo mode for sales engineers (mockup demo.html, picks B 1, C 1, D 1).
-// "What is this Bloxsmith for?" is asked in Finish setting up and in Settings.
+// "What is this Bloxsmith for?" is now in Settings; Finish setting up
+// also offers permission, AI, demo server, branding and site templates.
 // Demos and practice adds a demo space named after the person and three
 // examples on Automate's jobs, which fill the form inside that demo data.
 // My real network, the default, shows none of it.
@@ -113,33 +115,34 @@ async function openPurposeSettings(page: Page) {
   return settings(page).locator('section[aria-label="What it\'s for"]');
 }
 
-test('check 1: the checklist and Settings ask the same question, and either one changes the one saved answer', async ({ page }) => {
+test('check 1: Settings keeps the saved purpose, and the optional checklist no longer repeats it', async ({ page }) => {
   await world(page);
   await openChecklist(page);
-  const q = checklist(page).locator('[data-setup-item="purpose"]');
+  await expect(checklist(page).locator('[data-setup-item="purpose"]')).toHaveCount(0);
+  await checklist(page).getByRole('button', { name: 'Finish' }).click();
+  const q = await openPurposeSettings(page);
   await expect(q.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
   await expect(q.getByText('Adds a demo space named after you, and examples on every Automate job. Examples only change that demo space.')).toBeVisible();
   await expect(q.getByText('No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.')).toBeVisible();
-  await expect(q.getByText('You can change this later in Settings.')).toBeVisible();
   await pickPurpose(q, 'Demos and practice');
   expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('demo');
-  await checklist(page).getByRole('button', { name: 'Finish' }).click();
-
+  await settings(page).getByRole('button', { name: 'Close' }).click();
   const pane = await openPurposeSettings(page);
   await expect(pane.getByRole('radio', { name: /Demos and practice/ })).toBeChecked();
   await pickPurpose(pane, 'My real network');
   expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('network');
   await settings(page).getByRole('button', { name: 'Close' }).click();
-  await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
-  await expect(checklist(page).getByRole('radio', { name: /My real network/ })).toBeChecked();
+  await page.reload();
+  await expect((await openPurposeSettings(page)).getByRole('radio', { name: /My real network/ })).toBeChecked();
 });
 
 test('check 2: an install that never answered is on My real network, and shows and makes no demo anything', async ({ page }) => {
   const calls = await world(page);
-  await openChecklist(page);
-  await expect(checklist(page).getByRole('radio', { name: /My real network/ })).toBeChecked();
-  await expect(checklist(page).locator('[data-demo-data]')).toHaveCount(0);
-  await checklist(page).getByRole('button', { name: 'Finish' }).click();
+  await page.goto('/#overview');
+  const purpose = await openPurposeSettings(page);
+  await expect(purpose.getByRole('radio', { name: /My real network/ })).toBeChecked();
+  await expect(purpose.locator('[data-demo-data]')).toHaveCount(0);
+  await settings(page).getByRole('button', { name: 'Close' }).click();
   await page.goto('/#automate');
   for (const title of ['Get an IP address', 'Add a DNS name', 'Make a new network', 'Edit anything else']) {
     await openJob(page, title);
@@ -166,8 +169,8 @@ test('check 3: Demos and practice offers Set up demo data, previewed first, and 
     if (r.request().method() === 'GET') await gate;
     return r.fallback();
   });
-  await openChecklist(page);
-  const q = checklist(page).locator('[data-setup-item="purpose"]');
+  await page.goto('/#overview');
+  const q = await openPurposeSettings(page);
   await pickPurpose(q, 'Demos and practice');
   const row = q.locator('[data-demo-data]');
   await expect(row).toHaveAttribute('data-demo-state', 'checking');
@@ -230,15 +233,19 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
-  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
+  await nextStep(job, 3, 'Details');
+  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
+  await expect(job.getByRole('checkbox', { name: 'Also give it a DNS name' })).toBeChecked();
+  await expect(job.getByRole('combobox', { name: 'Zone', exact: true })).toHaveValue(DEMO.zone.id);
   expect(calls.writes).toEqual([]);
-  await job.getByRole('button', { name: 'Preview' }).first().click();
+  await nextStep(job, 4, 'Check what will be made');
   await expect.poll(() => calls.writes.length).toBe(1);
 
   // The device example still asks for a valid MAC, as the form always does.
   await examples(page).getByRole('button', { name: /voip-desk-7/ }).click();
+  await nextStep(job, 3, 'Details');
   await expect(job.getByLabel('Device MAC address')).toHaveValue('02:42:0a:00:00:07');
   await job.getByLabel('Device MAC address').fill('nope');
   await expect(job.getByText('Six pairs of letters or digits')).toBeVisible();
@@ -266,14 +273,16 @@ test('check 6: an example after typing replaces what it fills, and the earlier p
   await openJob(page, 'Get an IP address');
   const job = shownJob(page);
   await choose(page, job.getByRole('combobox', { name: 'IP space' }), REAL_SPACE.name);
+  await nextStep(job, 3, 'Details');
   await job.getByLabel('Name (optional)').fill('typed-by-hand');
-  await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).first()).toBeVisible();
+  await nextStep(job, 4, 'Check what will be made');
+  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toBeVisible();
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
-  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
+  await nextStep(job, 3, 'Details');
+  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
+  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
 });
 
 test('check 8: missing or half-made demo data says so and offers Set up demo data instead of examples', async ({ page }) => {
@@ -314,9 +323,10 @@ test('read-only without demo data uses real records and a click only fills the f
   expect(subnetSpaces).not.toContain('');
   await box.getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
-  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(REAL_SPACE.name);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.0.42.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.0.42.0');
+  await nextStep(job, 3, 'Details');
+  await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Zone', exact: true }))).toContain('corp.example');
   expect(calls.posts).toEqual([]);
   expect(calls.writes).toEqual([]);
@@ -346,7 +356,7 @@ for (const unavailable of ['spaces', 'subnets', 'zones']) {
       await page.goto('/#automate');
       await openJob(page, 'Get an IP address');
       await listRead;
-      await expect(shownJob(page).getByLabel('Name (optional)')).toBeVisible();
+      await expectStep(wizard(page), 2, 'Where');
       await expect(examples(page)).toHaveCount(0);
     });
   }
@@ -397,11 +407,14 @@ test('review 2: an account switch without a reload clears a filled example and i
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
-  await job.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(job.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).first()).toBeVisible();
+  await nextStep(job, 3, 'Details');
+  await nextStep(job, 4, 'Check what will be made');
+  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toBeVisible();
   await switchAccount(page, status);
-  await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
-  await expect(shownJob(page).getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
+  await expectStep(wizard(page), 2, 'Where');
+  await expect(shownJob(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+  const fresh = await page.evaluate(() => localStorage.getItem(`bloxsmith:wizard:t2:job-ip`));
+  expect(fresh || '').not.toContain('printer-02');
 });
 
 test('review 2b: an account switch while a preview is still on its way leaves nothing to run', async ({ page }) => {
@@ -412,13 +425,14 @@ test('review 2b: an account switch while a preview is still on its way leaves no
   await openJob(page, 'Get an IP address');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
-  await shownJob(page).getByRole('button', { name: 'Preview' }).first().click();
+  await nextStep(shownJob(page), 3, 'Details');
+  await nextStep(shownJob(page), 4, 'Check what will be made');
   await expect.poll(() => calls.writes.length).toBe(1);
   await switchAccount(page, status);
-  await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
+  await expectStep(wizard(page), 2, 'Where');
   release();
   await page.waitForTimeout(500);
-  await expect(shownJob(page).getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
+  await expect(shownJob(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
   expect(calls.writes.length).toBe(1);
 });
 
@@ -442,16 +456,20 @@ test('check 9: switching purpose takes the examples away and back, and never rem
 });
 
 test('check 9b: switching account reloads, so a filled example and its preview are gone and the demo data is read again', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
-  await page.route('**/api/vault/active', (r) => json(r, { ok: true }));
+  const { calls, status } = await accountWorld(page);
+  await page.route('**/api/vault/active', (r) => { status.active = 't2'; return json(r, { ok: true }); });
   await page.goto('/#automate');
   await openJob(page, 'Get an IP address');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
+  await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
   const before = calls.get;
-  await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }).then(() => window.location.reload()));
+  await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }));
+  await page.reload();
   await openJob(page, 'Get an IP address');
+  await shownJob(page).getByRole('combobox', { name: 'IP space' }).selectOption(REAL_SPACE.id);
+  await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
   await expect.poll(() => calls.get).toBeGreaterThan(before);
 });
@@ -534,13 +552,14 @@ test('check 10d: the folded examples and their rows work from the keyboard', asy
   await page.keyboard.press('Tab');
   await expect(examples(page).getByRole('button', { name: /printer-02/ })).toBeFocused();
   await page.keyboard.press('Space');
+  await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
   // The two choices are one radio group: arrow keys move between them.
-  await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
-  const demo = checklist(page).getByRole('radio', { name: 'Demos and practice' });
+  const purpose = await openPurposeSettings(page);
+  const demo = purpose.getByRole('radio', { name: 'Demos and practice' });
   await demo.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(checklist(page).getByRole('radio', { name: 'My real network' })).toBeChecked();
+  await expect(settings(page).getByRole('radio', { name: 'My real network' })).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('network');
 });
 
@@ -552,13 +571,14 @@ test.describe('on a touch screen', () => {
     await openJob(page, 'Get an IP address');
     await examples(page).locator('summary').tap();
     await examples(page).getByRole('button', { name: /printer-02/ }).tap();
+    await nextStep(shownJob(page), 3, 'Details');
     await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
     // No sideways scroll at phone width with the examples open.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
-    await checklist(page).locator('label').filter({ hasText: 'My real network' }).tap();
-    await expect(checklist(page).getByRole('radio', { name: 'My real network' })).toBeChecked();
-    await checklist(page).getByRole('button', { name: 'Finish' }).tap();
+    const purpose = await openPurposeSettings(page);
+    await purpose.locator('label').filter({ hasText: 'My real network' }).tap();
+    await expect(settings(page).getByRole('radio', { name: 'My real network' })).toBeChecked();
+    await settings(page).getByRole('button', { name: 'Close' }).tap();
     await expect(examples(page)).toHaveCount(0);
   });
 });

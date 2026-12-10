@@ -923,11 +923,11 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                 aria-haspopup="dialog"
                 className="block mb-3 text-left text-note font-medium text-link hover:underline underline-offset-2"
               >
-                What these controls do →
+                What these controls do
               </button>
               <div className="mb-3 flex items-center gap-2">
                 <ThemeSwitch />
-                <span className="text-note text-dim">Light · System · Dark</span>
+                <span className="text-note text-dim">Light · Auto · Dark</span>
               </div>
               <div className="mb-4 flex items-center gap-2">
                 <DensitySwitch />

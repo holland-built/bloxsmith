@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { parseInline, sectionFor, parseBlocks, slugify } from '../lib/markdown.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 
@@ -23,9 +23,18 @@ import { dialogKeyDown } from '../lib/focusTrap.js'
 // to drift from the one on GitHub — which was the failure mode of every other
 // option. It is behind a dynamic import so its ~14 KB is paid only by readers
 // who open this panel, the same rule the charts now follow.
-const DOCS_REPO_URL = 'https://github.com/holland-built/bloxsmith/blob/master/docs/TABS.md'
+const REPO_DOCS = 'https://github.com/holland-built/bloxsmith/blob/master/docs/'
+const DOCUMENTS = {
+  tabs: { file: 'TABS.md', load: () => import('../../../docs/TABS.md?raw') },
+  'getting-started': { file: 'GETTING_STARTED.md', load: () => import('../../../docs/GETTING_STARTED.md?raw') },
+  glossary: { file: 'GLOSSARY.md', load: () => import('../../../docs/GLOSSARY.md?raw') },
+  troubleshooting: { file: 'TROUBLESHOOTING.md', load: () => import('../../../docs/TROUBLESHOOTING.md?raw') },
+  'demo-server': { file: 'DEMO_SERVER.md', load: () => import('../../../docs/DEMO_SERVER.md?raw') },
+}
+const NavigateHelp = createContext(null)
 
 function Inline({ text }) {
+  const navigate = useContext(NavigateHelp)
   return (
     <>
       {parseInline(text).map((tok, i) => {
@@ -35,8 +44,14 @@ function Inline({ text }) {
         if (tok.type === 'link') {
           // Links inside the doc point at GitHub, other docs, or Infoblox. They
           // leave the app, so they say so and open in their own tab.
+          const [file, hash] = tok.href.split('#')
+          const docId = Object.keys(DOCUMENTS).find((id) => DOCUMENTS[id].file === file.replace(/^\.\//, ''))
+          if (navigate && (tok.href.startsWith('#') || docId)) return (
+            <button key={i} type="button" className="text-link underline underline-offset-2 text-left" onClick={() => navigate(docId, hash || '')}>{tok.text}</button>
+          )
+          const href = /^(https?:|mailto:)/.test(tok.href) ? tok.href : new URL(tok.href, REPO_DOCS).href
           return (
-            <a key={i} href={tok.href} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
+            <a key={i} href={href} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
               {tok.text}
             </a>
           )
@@ -112,8 +127,11 @@ function Blocks({ blocks }) {
   })
 }
 
-export default function DocsPanel({ anchor, onClose }) {
+export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
   const panelRef = useRef(null)
+  const [destination, setDestination] = useState({ document, anchor })
+  const source = DOCUMENTS[destination.document] || DOCUMENTS.tabs
+  const docsRepoUrl = REPO_DOCS + source.file
   const [doc, setDoc] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -121,11 +139,15 @@ export default function DocsPanel({ anchor, onClose }) {
 
   useEffect(() => {
     let alive = true
-    import('../../../docs/TABS.md?raw')
+    setDoc(null)
+    setFailed(false)
+    source.load()
       .then((m) => { if (alive) setDoc(m.default) })
       .catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
-  }, [])
+  }, [source])
+
+  useEffect(() => { setDestination({ document, anchor }) }, [document, anchor])
 
   const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
 
@@ -134,13 +156,14 @@ export default function DocsPanel({ anchor, onClose }) {
   // is not something the reader did or can fix, and the thing they wanted is
   // still in there.
   // anchor is the page's label; slugified here so the markdown code stays out of the entry chunk.
-  const section = doc ? sectionFor(doc, slugify(anchor)) : null
+  const section = doc && destination.anchor ? sectionFor(doc, slugify(destination.anchor)) : null
   const blocks = doc ? (section ?? parseBlocks(doc)) : []
-  const showingWholeDoc = !!doc && section === null
+  const showingWholeDoc = !!doc && destination.document === 'tabs' && !!destination.anchor && section === null
   // The title comes from the document's own heading, not from a prop the caller
   // has to keep in step with it. A tab renamed in docs/TABS.md renames itself
   // here; there is no second copy of the name to go stale.
-  const title = section?.[0]?.type === 'heading' ? section[0].text : null
+  const heading = section?.[0] || blocks[0]
+  const title = heading?.type === 'heading' ? heading.text : null
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/40 flex justify-end" onClick={onClose} onKeyDown={onKeyDown}>
@@ -150,7 +173,7 @@ export default function DocsPanel({ anchor, onClose }) {
         aria-modal="true"
         aria-labelledby="docs-title"
         tabIndex={-1}
-        className="w-[420px] max-w-full h-full overflow-y-auto bg-card border-l border-card-border p-5 outline-none"
+        className="w-[420px] max-w-full h-full overflow-y-auto overscroll-contain bg-card border-l border-card-border p-5 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center mb-3">
@@ -163,7 +186,7 @@ export default function DocsPanel({ anchor, onClose }) {
           // Says what is still available rather than only what broke.
           <p className="text-note leading-relaxed text-muted">
             The documentation could not be loaded.{' '}
-            <a href={DOCS_REPO_URL} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
+            <a href={docsRepoUrl} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
               Read it on GitHub
             </a>
             .
@@ -174,15 +197,21 @@ export default function DocsPanel({ anchor, onClose }) {
           <>
             {showingWholeDoc && (
               <p className="text-note leading-relaxed text-dim mb-3">
-                This tab has no section of its own yet, so the whole document is below.
+                This page has no section of its own yet, so the whole document is below.
               </p>
             )}
             {/* The section heading is the panel's title above, so it is not
                 repeated in the body. */}
-            <Blocks blocks={section ? blocks.slice(1) : blocks} />
+            <NavigateHelp.Provider value={(docId, nextAnchor) => {
+              setDestination((d) => ({ document: docId || d.document, anchor: nextAnchor }))
+              panelRef.current?.scrollTo({ top: 0 })
+              panelRef.current?.focus()
+            }}>
+              <Blocks blocks={heading?.type === 'heading' ? blocks.slice(1) : blocks} />
+            </NavigateHelp.Provider>
             <p className="mt-4 pt-3 border-t border-card-border text-note">
-              <a href={DOCS_REPO_URL} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
-                All tabs, on GitHub →
+              <a href={docsRepoUrl} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
+                Read on GitHub
               </a>
             </p>
           </>

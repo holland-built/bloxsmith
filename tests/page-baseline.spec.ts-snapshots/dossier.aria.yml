@@ -1,9 +1,10 @@
-- main "Search result tab":
+- main "Search result page":
   - heading "Search result — everything about baseline.example" [level=1]
   - status: "Assets: loaded. DNS records: loaded. IP address management: not applicable. Threat intel: loaded. Recent changes: not applicable. Traffic (Kentik): not applicable. All sources have answered."
   - text: Search Search everything
   - textbox "Search everything": baseline.example
   - text: Recognised as Hostname
+  - button "Copy"
   - paragraph: "baseline.example is in use: a DNS record, an asset mention it. No threat intel flags it."
   - heading "Where this came from" [level=2]
   - img "Loaded"
@@ -17,7 +18,7 @@
   - img "Not applicable"
   - text: Changes N/A
   - img "Not applicable"
-  - text: Traffic N/A Each source is asked on its own — a slow one holds nothing else up. Source State Identity Fields returned by this source
+  - text: Traffic N/A Each source is asked on its own — a slow one holds nothing else up.
   - img "Loaded"
   - text: /Assets Loaded baseline-asset-a Type Server Provider baseline-provider Last seen Jan 1, \d+, 7:\d+ AM/
   - img "Loaded"
@@ -30,6 +31,10 @@
   - text: Recent changes N/A The audit log is searched by who made a change and what kind of object it was — never by the name or address of the thing that changed — so there was nothing to ask it. The Audit tab searches it by user and by object kind.
   - img "Not applicable"
   - text: Traffic (Kentik) N/A Kentik is searched by IP address, and this query is not one — so there was nothing to ask it.
+  - heading "Threat record matches" [level=2]
+  - button "Look up again"
+  - text: No matches
+  - button "Block domain"
   - heading "Threat intel — full detail" [level=2]
   - heading "External intel (Dossier)" [level=3]
   - text: CLEAN threat 0 host

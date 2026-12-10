@@ -9,7 +9,7 @@
 .pn-compare summary::-webkit-details-marker { display: none }
 .pn-compare summary b::before { content: "▸ " / ""; color: var(--color-muted) }
 .pn-compare details[open] summary b::before { content: "▾ " / "" }
-.pn-compare summary:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px }
+.pn-compare summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px }
 .pn-body { padding: 4px 14px 14px 30px }
 .pn-body table { margin: 8px 0 }
 .pn-page .pn-body th:first-child { width: 40% }

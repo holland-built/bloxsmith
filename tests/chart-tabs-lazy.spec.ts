@@ -56,8 +56,8 @@ const CHART_TABS: [string, string][] = [
   ['network', 'Network'],
   ['dns', 'DNS'],
   ['incidents', 'Incidents'],
-  ['audit', 'Audit'],
-  ['infra', 'Infra'],
+  ['audit', 'Activity log'],
+  ['infra', 'Servers'],
 ];
 
 for (const [tab, heading] of CHART_TABS) {

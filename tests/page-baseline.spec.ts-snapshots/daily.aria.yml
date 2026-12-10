@@ -1,13 +1,19 @@
-- main "Daily report tab":
+- main "Daily report page":
   - heading "Daily report" [level=1]
-  - text: /Updated \d+:\d+ [AP]M/
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: See the issues to review today.
+  - term: When to use it
+  - definition: Use it for your morning check.
+  - term: What it can change
+  - definition: Read only It shows the latest network and security readings.
   - button "Arrange panels"
   - heading "Open issues" [level=2]
   - 'button "About: Open issues"': "About: ⓘ"
   - 'button "Options: Open issues"'
   - link "Subnets":
     - /url: "#network?minUtil=90&links=1"
-  - text: /Needs action 1 \d+% full or more of \d+/
+  - text: /Needs action 1 \d+% full or more of 3/
   - link "Hosts":
     - /url: "#infra?status=offline"
   - text: Needs action 1 not online of 3
@@ -42,27 +48,36 @@
         - columnheader "Used"
         - columnheader "Free"
     - rowgroup:
-      - row /View details for \d+\.\d+\.0\.0/:
-        - cell /View details for \d+\.\d+\.0\.0/:
+      - row /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0 other-site \d+% \d+ \/ \d+ 5/:
+        - cell /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0/:
           - button /View details for \d+\.\d+\.0\.0/
-          - link /\d+\.\d+\.0\.0/
-        - cell "other-site"
+          - link /\d+\.\d+\.0\.0/:
+            - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+        - cell "other-site":
+          - link "other-site":
+            - /url: "#dossier?kind=site&q=other-site"
         - cell /\d+%/
         - cell /\d+ \/ \d+/
         - cell "5"
-      - row /View details for \d+\.\d+\.0\.0/:
-        - cell /View details for \d+\.\d+\.0\.0/:
+      - row /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0 baseline-site \d+% \d+ \/ \d+ \d+/:
+        - cell /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0/:
           - button /View details for \d+\.\d+\.0\.0/
-          - link /\d+\.\d+\.0\.0/
-        - cell "baseline-site"
+          - link /\d+\.\d+\.0\.0/:
+            - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
+        - cell "baseline-site":
+          - link "baseline-site":
+            - /url: "#dossier?kind=site&q=baseline-site"
         - cell /\d+%/
         - cell /\d+ \/ \d+/
         - cell /\d+/
-      - row /View details for \d+\.\d+\.0\.0/:
-        - cell /View details for \d+\.\d+\.0\.0/:
+      - row /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0 baseline-site \d+% \d+ \/ \d+ \d+/:
+        - cell /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0/:
           - button /View details for \d+\.\d+\.0\.0/
-          - link /\d+\.\d+\.0\.0/
-        - cell "baseline-site"
+          - link /\d+\.\d+\.0\.0/:
+            - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
+        - cell "baseline-site":
+          - link "baseline-site":
+            - /url: "#dossier?kind=site&q=baseline-site"
         - cell /\d+%/
         - cell /\d+ \/ \d+/
         - cell /\d+/
@@ -78,15 +93,17 @@
         - columnheader "Hostname"
         - columnheader "Status"
     - rowgroup:
-      - row /View details for baseline-host-c/:
-        - cell /View details for baseline-host-c/:
+      - row "View details for baseline-host-c baseline-host-c Not online":
+        - cell "View details for baseline-host-c baseline-host-c":
           - button "View details for baseline-host-c"
-          - link "baseline-host-c"
+          - link "baseline-host-c":
+            - /url: "#dossier?kind=address&q=10.30.0.2"
         - cell "Not online"
-      - row /View details for baseline-host-b/:
-        - cell /View details for baseline-host-b/:
+      - row "View details for baseline-host-b baseline-host-b Review":
+        - cell "View details for baseline-host-b baseline-host-b":
           - button "View details for baseline-host-b"
-          - link "baseline-host-b"
+          - link "baseline-host-b":
+            - /url: "#dossier?kind=address&q=10.20.0.2"
         - cell "Review"
   - heading "DNS zone issues" [level=2]
   - link "Open DNS":
@@ -100,9 +117,11 @@
         - columnheader "Zone"
         - columnheader "Issues"
     - rowgroup:
-      - row /View details for other\.example\./:
-        - cell /View details for other\.example\./:
+      - row "View details for other.example. 1 other.example. cache time too short":
+        - cell "View details for other.example. 1":
           - button "View details for other.example."
-          - text: "1"
-        - cell "other.example."
+          - text: ""
+        - cell "other.example.":
+          - link "other.example.":
+            - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
         - cell "cache time too short"

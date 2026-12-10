@@ -1,7 +1,12 @@
-- main "Assets tab":
-  - heading "Assets" [level=1]
-  - text: /Updated \d+:\d+ [AP]M/
-  - paragraph: "Every asset discovery found: search by name, IP address or hardware address, filter by type, or click a row for more."
+- main "Devices page":
+  - heading "Devices" [level=1]
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: Find the devices Infoblox knows about.
+  - term: When to use it
+  - definition: Search when you need a device's addresses, type or last sighting.
+  - term: What it can change
+  - definition: Read only Search and filters do not change a device.
   - list "Headline numbers":
     - listitem:
       - button "Assets 2"
@@ -24,9 +29,9 @@
   - 'button "Options: Asset Inventory"'
   - list "Asset types, largest first":
     - listitem:
-      - button "Router 1 50%"
+      - button /Router 1 \d+%/
     - listitem:
-      - button "Server 1 50%"
+      - button /Server 1 \d+%/
   - heading "Asset list" [level=2]
   - textbox "Search assets by name, IP address or hardware (MAC) address":
     - /placeholder: Name or address

@@ -42,3 +42,10 @@ export function dialogKeyDown(e, panel, onClose) {
   }
   trapTab(e, panel)
 }
+
+// A page that finishes loading underneath Help must leave focus in the dialog.
+export function focusPageHeading(heading) {
+  if (!heading || heading.ownerDocument.querySelector('[aria-modal="true"]')) return
+  heading.tabIndex = -1
+  heading.focus()
+}

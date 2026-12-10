@@ -300,8 +300,8 @@ export function DataTable({
   // `spacing` is CSS letter-spacing in px, and it has to be passed rather than
   // baked into `font`: the getComputedStyle().font SHORTHAND carries family,
   // size, weight, style and line-height and NOT letter-spacing or
-  // text-transform. Both are on the header probe (tracking-wide, uppercase),
-  // so measuring with the shorthand alone under-counts every header — measured
+  // text-transform. Read both from the header probe so it matches the heading.
+  // Measuring with the shorthand alone once under-counted every header — measured
   // at 10.4px on "Status", which is what clipped it to "STAT…".
   //
   // ctx.letterSpacing is the exact thing (it is the same engine that paints),
@@ -823,7 +823,7 @@ export function DataTable({
             // py-[var(--sp-cell-y)] is density-driven; px-2.5 is NOT, and must
             // never become so — CELL_PAD above hard-codes it for the canvas
             // measurer, so a density that moved it would desync the two.
-            const base = `${headBg} text-note font-medium text-dim uppercase tracking-wide py-[var(--sp-cell-y)] px-2.5 border-b border-line-2 overflow-hidden text-ellipsis ${alignRight ? 'text-right' : 'text-left'}${lowPri}`
+            const base = `${headBg} text-note font-medium text-dim tracking-wide py-[var(--sp-cell-y)] px-2.5 border-b border-line-2 overflow-hidden text-ellipsis ${alignRight ? 'text-right' : 'text-left'}${lowPri}`
             const ariaSort = !c.sortable ? undefined
               : activeSort?.key !== c.key ? 'none'
               : activeSort.dir === 'asc' ? 'ascending' : 'descending'
@@ -833,7 +833,7 @@ export function DataTable({
                   <button
                     type="button"
                     onClick={() => handleSort(c.key)}
-                    className={`inline-flex items-center gap-1 uppercase tracking-wide select-none cursor-pointer hover:text-muted ${alignRight ? 'flex-row-reverse' : ''}`}
+                    className={`inline-flex items-center gap-1 tracking-wide select-none cursor-pointer hover:text-muted ${alignRight ? 'flex-row-reverse' : ''}`}
                   >
                     {c.label}
                     <span aria-hidden="true">{ariaSort === 'ascending' ? '▲' : ariaSort === 'descending' ? '▼' : ''}</span>
@@ -971,7 +971,7 @@ export function DataTable({
         href={viewAllHref}
         className="block text-center text-link text-note font-medium py-2 px-2.5 hover:bg-line/50 rounded-control transition-colors"
       >
-        View all {rows.length} →
+        View all {rows.length}
       </a>
     )
   } else if (limit == null && rows.length > rowCap) {
@@ -998,7 +998,7 @@ export function DataTable({
       <span ref={monoProbeRef} className="text-copy font-mono" style={{ position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', pointerEvents: 'none' }} />
       <span
         ref={headProbeRef}
-        className="text-note font-medium uppercase tracking-wide"
+        className="text-note font-medium tracking-wide"
         style={{ position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', pointerEvents: 'none' }}
       />
       {/* The pill probe. Badge cells paint their text at text-note inside a

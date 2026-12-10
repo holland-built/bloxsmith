@@ -38,7 +38,7 @@ async function open(page: import('@playwright/test').Page, sent: Record<string, 
       : r.fulfill(json({ ...PLAN, dry_run: undefined, ok: true, outcome: 'verified', steps: { list: { added: 2 }, policy: { position: 2 } } }));
   });
   await page.goto('/#lists');
-  await expect(page.getByRole('heading', { level: 1, name: 'Site lists' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Block or allow sites' })).toBeVisible();
 }
 
 test('pasted sites go into a new list, placed where asked, with the action asked', async ({ page }) => {

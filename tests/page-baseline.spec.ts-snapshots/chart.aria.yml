@@ -1,7 +1,12 @@
-- main "Build a chart tab":
-  - heading "Build a chart" [level=1]
+- main "Charts page":
+  - heading "Charts" [level=1]
   - switch "Show technical names"
-  - paragraph: Pick what to count and how to slice it. Every number comes straight from Infoblox.
+  - term: What it is for
+  - definition: Make a chart from your Infoblox data.
+  - term: When to use it
+  - definition: Use it when you want to compare counts or see a trend.
+  - term: What it can change
+  - definition: Read only Saving a chart changes your Bloxsmith page, not Infoblox.
   - region "Choose":
     - heading "Choose" [level=2]
     - text: Start from a question

@@ -1,7 +1,12 @@
-- main "Infra tab":
-  - heading "Infra" [level=1]
-  - text: /Updated \d+:\d+ [AP]M/
-  - paragraph: "Host and service health: hosts, jobs and DNS forwarding proxies."
+- main "Servers page":
+  - heading "Servers" [level=1]
+  - text: /Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: Check the servers and services running Infoblox.
+  - term: When to use it
+  - definition: Use it when a server is offline or a service needs attention.
+  - term: What it can change
+  - definition: Read only It shows health, recent jobs and loaded settings.
   - list "Headline numbers":
     - listitem:
       - button "Hosts 3"

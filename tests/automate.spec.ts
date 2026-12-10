@@ -1,5 +1,7 @@
+import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
+import { expectStep, nextStep, startJob } from './wizard-helpers';
 
 // The Automate page: pick a job, Preview, Build, and the item appears under Made
 // with Bloxsmith on this page. Get an IP address and Add a DNS name are Get an
@@ -27,11 +29,7 @@ const RUN = {
 
 // The made list under the form is fetched once it scrolls into view.
 async function madeList(page: import('@playwright/test').Page) {
-  // Scroll the list itself into view: a form that grows after a scroll to the
-  // bottom would push it out of view again, and then it never loads.
-  const list = page.locator('[data-panel-id="automate-recent"]');
-  await list.scrollIntoViewIfNeeded();
-  return list;
+  return recentItems(page);
 }
 
 const BLOCKS = { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] };
@@ -49,11 +47,11 @@ test.beforeEach(async ({ page }) => {
 
 // Make a new network up to its Preview button: a space, a block and a size.
 async function fillNetwork(page: import('@playwright/test').Page) {
-  await page.goto('/#automate?job=network');
-  const job = shownJob(page);
+  const job = await startJob(page, 'network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await nextStep(job, 3, 'Details');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   return job;
 }
@@ -79,14 +77,14 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
 
   const job = await fillNetwork(page);
   await expect((await madeList(page)).getByText('Nothing made on this page is still in this account.')).toBeVisible();
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   const preview = job.locator('[data-write-preview]');
   await expect(preview).toContainText('Preview. Nothing has been changed yet.');
   await expect(preview).toContainText('Make network 10.9.4.0/26');
   await expect(preview).toContainText('64 addresses, in 10.9.0.0/16 (65,536 addresses), lab-block.');
   expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
 
-  await job.getByRole('button', { name: 'Make this change' }).click();
+  await job.getByRole('button', { name: 'Build it', exact: true }).click();
   await expect(job.getByText('Done. 10.9.4.0/26 is made. Remove it any time from Made with Bloxsmith.')).toBeVisible();
   expect(posted[1]).toMatchObject({ job: 'network', dry: false });
 
@@ -115,13 +113,15 @@ test('changing an answer after Preview takes the Build button away', async ({ pa
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.route('**/api/desk/run', (route) => json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } }));
   const job = await fillNetwork(page);
-  await job.getByRole('button', { name: 'Preview' }).click();
-  await expect(job.getByRole('button', { name: 'Make this change' })).toBeVisible();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(job.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
+  await job.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectStep(job, 3, 'Details');
   await job.getByPlaceholder('e.g. demo-lab').fill('changed');
-  await expect(job.getByRole('button', { name: 'Make this change' })).toHaveCount(0);
+  await expect(job.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
 });
 
-test('a slow Preview that answers after an answer changed is ignored', async ({ page }) => {
+test('a slow Preview from a job left behind never appears in the new job', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   let release: () => void = () => {};
   const held = new Promise<void>((r) => { release = r; });
@@ -130,12 +130,15 @@ test('a slow Preview that answers after an answer changed is ignored', async ({ 
     return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
   });
   const job = await fillNetwork(page);
-  await job.getByRole('button', { name: 'Preview' }).click();
-  await job.getByPlaceholder('e.g. demo-lab').fill('changed while waiting');
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(job.getByRole('button', { name: 'Back', exact: true })).toBeDisabled();
+  await page.evaluate(() => { window.location.hash = 'automate?job=dns'; });
+  const other = shownJob(page);
+  await expect(other).toHaveAttribute('data-automate-job', 'dns');
   release();
-  await expect(job.getByRole('button', { name: 'Preview' })).toBeEnabled();
-  await expect(job.locator('[data-write-preview]')).toHaveCount(0);
-  await expect(job.getByRole('button', { name: 'Make this change' })).toHaveCount(0);
+  await expectStep(other, 1, 'What do you want to do');
+  await expect(other.locator('[data-write-preview]')).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
 });
 
 test('a run that could not be fully removed says so and offers Remove again', async ({ page }) => {
@@ -168,14 +171,23 @@ test('a failed Remove says which items are unknown, refused or never sent', asyn
   }
 });
 
-test('the rail and the Change menu both lead to Automate', async ({ page }) => {
+test('the Automate group opens Quick jobs from the side menu and phone menu', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.locator('[data-job-rail]').getByRole('link', { name: 'Automate' }).click();
+  const rail = page.locator('[data-job-rail]');
+  await rail.getByRole('button', { name: 'Automate pages' }).click();
+  await rail.getByRole('link', { name: 'Quick jobs', exact: true }).click();
   await expect(page).toHaveURL(/#automate$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  await expect(page.getByRole('heading', { name: 'Automate', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quick jobs', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-about-page="Quick jobs"]')).toContainText('Changes your Infoblox');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#overview');
+  await page.getByRole('button', { name: 'All pages', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Quick jobs', exact: true }).click();
+  await expect(page).toHaveURL(/#automate$/);
+  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
 });
 
 test('your IP space is first and picked for you, with the reason shown', async ({ page }) => {
@@ -184,8 +196,7 @@ test('your IP space is first and picked for you, with the reason shown', async (
     { id: 'ipam/ip_space/mine', name: 'team-lab', yours: true, reason: 'Named for you' },
     { id: 'ipam/ip_space/big', name: 'Big Lab', yours: false, reason: '5,000 of 6,000 addresses free' },
   ] }));
-  await page.goto('/#automate?job=network');
-  const job = shownJob(page);
+  const job = await startJob(page, 'network');
   // A short list keeps the reason in brackets; a long one shows it on the right.
   const space = job.getByRole('combobox', { name: 'IP space' });
   await expect(space).toHaveValue('ipam/ip_space/mine');
@@ -211,13 +222,16 @@ test('make a new network: pick a block and say how many devices need an address'
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await nextStep(job, 3, 'Details');
+  await job.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(job.getByRole('option', { name: '10.9.0.0/16 (65,536 addresses), lab-block' })).toBeAttached();
+  await nextStep(job, 3, 'Details');
   const devices = job.getByRole('spinbutton', { name: 'How many devices need an address?' });
   // 300 devices is more than the biggest network this form makes (/24), so it
   // says so and there is nothing to preview.
   await devices.fill('300');
   await expect(job.locator('[data-size-words]')).toHaveText('That is more than this form can make. The biggest network here holds 254 devices (/24).');
-  await expect(job.getByRole('button', { name: 'Preview' })).toBeDisabled();
+  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   // 180 devices needs a /24.
   await devices.fill('180');
   await expect(job.locator('[data-size-words]')).toHaveText('256 addresses, 254 usable by devices');
@@ -226,7 +240,7 @@ test('make a new network: pick a block and say how many devices need an address'
   await expect(job.locator('[data-size-words]')).toHaveText('8 addresses, 6 usable by devices');
   await devices.fill('50');
   await expect(job.locator('[data-size-words]')).toHaveText('64 addresses, 62 usable by devices');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(job.locator('[data-write-preview]')).toContainText('Make network 10.9.4.0/2664 addresses, in 10.9.0.0/16 (65,536 addresses), lab-block.');
   expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
 });
@@ -250,6 +264,7 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
   await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await nextStep(job, 3, 'Details');
   const devices = job.getByRole('spinbutton', { name: 'How many devices need an address?' });
   const forWhat = job.getByRole('group', { name: 'This network is for' });
   await expect(forWhat.getByRole('radio', { name: 'None' })).toBeChecked();
@@ -257,11 +272,12 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   // None: 1 device still gets a /29 and nothing is held.
   await devices.fill('1');
   await expect(job.locator('[data-size-words]')).toHaveText('8 addresses, 6 usable by devices');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(job.locator('[data-write-preview]')).toContainText('Make network 10.9.4.32/298 addresses');
   await expect(job.locator('[data-held]')).toHaveCount(0);
   expect(posted[0].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 29, name: '' });
 
+  await job.getByRole('button', { name: 'Back', exact: true }).click();
   // AWS: the /29 becomes a /28, the smallest AWS allows, and 1 device cannot get a /29.
   // The size line counts the 3 addresses AWS keeps.
   await forWhat.getByRole('radio', { name: 'AWS' }).check();
@@ -273,7 +289,7 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   await expect(job.locator('[data-size-words]')).toHaveText('16 addresses, 11 usable by devices after 3 held back');
   // An empty box is no size, cloud or not.
   await devices.fill('');
-  await expect(job.getByRole('button', { name: 'Preview' })).toBeDisabled();
+  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   // A count typed before picking the cloud is kept, and the size grows to fit it.
   await forWhat.getByRole('radio', { name: 'None' }).check();
   await devices.fill('12');
@@ -283,12 +299,12 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   await expect(job.locator('[data-size-words]')).toHaveText('32 addresses, 27 usable by devices after 3 held back');
   await devices.fill('1');
   await expect(job.getByText('AWS does not allow a network smaller than /28')).toBeVisible();
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   const line = job.locator('[data-write-line="held"]');
   await expect(line).toContainText('Hold back 3 addresses for AWS');
   await expect(line).toContainText('10.9.4.33 (router), 10.9.4.34 (DNS), 10.9.4.35 (future use)');
   await expect(job.locator('[data-held]')).toHaveText('AWS keeps these in every network. That leaves 11 for devices.');
-  await expect(job.getByRole('button', { name: 'Make these 2 changes' })).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
   expect(posted[1].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 28, name: '', cloud: 'aws' });
 });
 
@@ -356,12 +372,13 @@ test('set up a branch office: preview lists what the template will make', async 
   await openJob(page, 'Set up a branch office');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
+  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await nextStep(job, 3, 'Details');
   await expect(job.getByRole('combobox', { name: 'Site template' }).locator('option')).toHaveCount(2); // placeholder + the one site template
   await job.getByRole('combobox', { name: 'Site template' }).selectOption('amer/lab/site-amer-lab.yaml');
   await job.getByRole('textbox', { name: 'Site name' }).fill('Acme Boston');
   await expect(job.getByRole('textbox', { name: 'Site name' })).toHaveValue('acme-boston');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   const preview = job.locator('[data-write-preview]');
   await expect(preview.locator('[data-write-line] label > span > span:first-child')).toHaveText([
     'Make network 10.9.0.0/25 named acme-bench',
@@ -370,7 +387,7 @@ test('set up a branch office: preview lists what the template will make', async 
     'Make DNS zone acme.lab.example.com',
     'Add host acme-jump01.acme.lab.example.com',
   ]);
-  await expect(preview.getByRole('button', { name: 'Make these 5 changes' })).toBeVisible();
+  await expect(preview.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
   await expect(preview).not.toContainText('{');
   expect(posted[0]).toEqual({ job: 'branch', dry: true, input: { template: 'amer/lab/site-amer-lab.yaml', site: 'acme-boston', space: 'ipam/ip_space/a', space_name: 'Amsterdam Lab' } });
 });
@@ -388,9 +405,10 @@ test('get a demo ready: preview lists sample names and says when the server cann
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await nextStep(job, 3, 'Details');
   await job.getByRole('textbox', { name: 'Customer or call name' }).fill('acme-bank');
   await job.getByRole('radio', { name: 'Europe' }).check();
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   const preview = job.locator('[data-write-preview]');
   await expect(preview).toContainText('Add DNS name www.acme.lab.example.com pointing to 10.9.0.10');
   await expect(preview.locator('[data-write-line="sample-ptr"] [data-line-off]')).toContainText('cannot make reverse records for its sample names yet');
@@ -439,12 +457,12 @@ test('after Preview, Get an IP address offers the same change as an Ansible play
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.route('**/api/ipam/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] }));
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
-  await page.goto('/#automate');
-  const job = shownJob(page);
+  const job = await startJob(page, 'ip');
   await expect(job.locator('[data-ansible]')).toHaveCount(0);
   await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Subnet' }).selectOption('ipam/subnet/s2');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await nextStep(job, 3, 'Details');
+  await job.getByRole('button', { name: 'Next', exact: true }).click();
   await job.getByText('Run this from Ansible instead').click();
   await job.getByRole('button', { name: 'Copy as Ansible playbook' }).click();
   await expect(job.locator('[data-ansible]').getByRole('status')).toContainText('Copied');
@@ -468,6 +486,9 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   await expect(plan).toContainText('Not planned: the Thursday date');
   await plan.getByRole('button', { name: 'Open this job' }).click();
   const job = page.locator('[data-automate-job]:not([hidden])');
+  await expectStep(job, 2, 'Where');
+  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await nextStep(job, 3, 'Details');
   await expect(job.getByRole('textbox', { name: 'Customer or call name' })).toHaveValue('acme-bank');
   await expect(job.getByRole('radio', { name: 'Europe' })).toBeChecked();
   await expect(job.getByRole('checkbox', { name: /Include a demo DNS server/ })).not.toBeChecked();
@@ -559,4 +580,23 @@ test('a job still going or needing attention stays on Automate, above the newest
   const top = await made.locator('[data-recent-changes]').boundingBox();
   const rest = await made.locator('[data-made-recent]').boundingBox();
   expect(top!.y).toBeLessThan(rest!.y);
+});
+
+test('Demo data reuses the seed form and Get a demo ready selects the existing demo job', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview');
+  const rail = page.locator('[data-job-rail]');
+  await rail.getByRole('button', { name: 'Demo pages' }).click();
+  await rail.getByRole('link', { name: 'Demo data', exact: true }).click();
+  await expect(page).toHaveURL(/#demo-data$/);
+  await expect(page.getByRole('heading', { name: 'Demo data', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
+  await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
+  await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
+  await expect(page.locator('[data-about-page="Demo data"]')).toContainText('Changes your Infoblox');
+  await rail.getByRole('link', { name: 'Get a demo ready', exact: true }).click();
+  await expect(page).toHaveURL(/#automate\?job=demo$/);
+  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'demo');
+  await expect(page.getByRole('heading', { name: 'Get a demo ready', level: 1 })).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'Get a demo ready', exact: true })).toHaveAttribute('aria-current', 'page');
 });

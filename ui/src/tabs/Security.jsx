@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
@@ -94,6 +95,7 @@ export default function Security() {
           <PageTitle>Security</PageTitle>
           <UpdatedPill api={hub} tip="When the security summary last arrived. It is read again when the page opens." />
         </div>
+        <AboutPage page="Security" />
         <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />
       </div>
       {/* Every direct child of a grid with a layoutKey carries its own panelId:
@@ -707,7 +709,7 @@ function AxurPanel({ panelId, axur }) {
       ) : d.configured === false ? (
         // Names both places a key can go, Settings first: that is a box on this
         // screen, where AXUR_API_KEY needs a file edit and a restart.
-        <Empty>Axur not configured — add a key under ⋯ Settings, or set AXUR_API_KEY</Empty>
+        <Empty>Axur needs a key. Add it in Settings &gt; Integrations &gt; Axur (brand protection).</Empty>
       ) : d.unavailable ? (
         <Empty>{d.unavailable}</Empty>
       ) : rows.length === 0 ? (

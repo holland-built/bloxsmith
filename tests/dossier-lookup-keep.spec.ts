@@ -129,6 +129,7 @@ test('Block domain and Unblock are off while a kept answer is shown, and back on
   await lookUp(page, Q);
   // Blocked on the fresh answer, so the next state to guard is Unblock.
   await page.getByRole('button', { name: 'Block domain' }).click();
+  await page.getByRole('group', { name: 'Check domain change' }).getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible();
 
   await lookUp(page, Q);

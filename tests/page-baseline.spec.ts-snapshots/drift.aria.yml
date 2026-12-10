@@ -1,6 +1,11 @@
-- main "Compare to template tab":
+- main "Compare to template page":
   - heading "Compare to template" [level=1]
-  - paragraph: Shows what is missing from Infoblox, what is extra, and what differs from the template. It changes nothing.
+  - term: What it is for
+  - definition: Compare a saved template with what exists in Infoblox.
+  - term: When to use it
+  - definition: Use it when a site should match a known setup.
+  - term: What it can change
+  - definition: Read only It lists differences and does not fix them.
   - region "Compare":
     - heading "Compare" [level=2]
     - group "Template":

@@ -12,7 +12,7 @@ const TABS = readFileSync(new URL('../../../docs/TABS.md', import.meta.url), 'ut
 // add it here — a missing section is silently rendered as the whole document,
 // which is a fine fallback for a reader and a terrible one for a test.
 // Provision, Get an address and the Editor are under Automate since 2026-12-01.
-const ANCHORS = ['overview', 'automate', 'ask-ai', 'compare-to-template', 'assets']
+const ANCHORS = ['overview', 'quick-jobs', 'ask-ai', 'compare-to-template', 'devices']
 
 test('slugify matches the anchors the docs links are already written against', () => {
   assert.equal(slugify('Overview'), 'overview')
@@ -33,15 +33,15 @@ test('every tab that links to the docs has a section to land on', () => {
 })
 
 test('a section stops at the next tab, and keeps its own subsections', () => {
-  const automate = sectionFor(TABS, 'automate')
-  assert.equal(automate[0].text, 'Automate')
-  // Automate owns a ### section per job, and #### under More options.
+  const automate = sectionFor(TABS, 'quick-jobs')
+  assert.equal(automate[0].text, 'Quick jobs')
+  // Each page keeps its numbered instructions under its own heading.
   assert.ok(
     automate.some((b) => b.type === 'heading' && b.level === 3),
-    'the level-3 subsections under Automate were cut off with it',
+    'the level-3 subsections under Quick jobs were cut off with it',
   )
   assert.ok(
-    !automate.some((b) => b.type === 'heading' && b.level === 2 && b.slug !== 'automate'),
+    !automate.some((b) => b.type === 'heading' && b.level === 2 && b.slug !== 'quick-jobs'),
     'the section ran on into the next tab',
   )
 })
@@ -56,8 +56,11 @@ test('the whole document parses into blocks with nothing left as a stray', () =>
   const blocks = parseBlocks(TABS)
   assert.ok(blocks.length > 50, `expected a document's worth of blocks, got ${blocks.length}`)
   const kinds = new Set(blocks.map((b) => b.type))
-  // Counted from the real file — if any of these stops appearing, either the
-  // doc changed shape or the parser stopped recognising it.
+  // The page guide uses instructions and a summary table. The glossary uses
+  // bullets, and the reference keeps the technical notes and separators.
+  for (const file of ['GLOSSARY.md', 'REFERENCE.md', 'DEMO_SERVER.md']) {
+    for (const b of parseBlocks(readFileSync(new URL(`../../../docs/${file}`, import.meta.url), 'utf8'))) kinds.add(b.type)
+  }
   for (const kind of ['heading', 'para', 'ul', 'ol', 'table', 'hr', 'quote']) {
     assert.ok(kinds.has(kind), `no ${kind} block was produced from docs/TABS.md`)
   }
@@ -119,8 +122,11 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
 })
 
-test('the everyday jobs in the docs carry the menu names', () => {
-  const line = TABS.split('\n').find((l) => l.startsWith('The app opens on **Overview**'))
-  assert.match(line, /\*\*Daily report\*\* and \*\*Build a chart\*\*, are on top/)
-  assert.doesNotMatch(line, /\*\*Charts\*\*/)
+test('the docs explain the three groups and use the page names shown in the menu', () => {
+  const line = TABS.split('\n').find((l) => l.startsWith('The menu has three groups.'))
+  assert.match(line, /Dashboard holds/)
+  assert.match(line, /Automate holds/)
+  assert.match(line, /Demo holds Demo server, Demo data and Get a demo ready/)
+  assert.ok(sectionFor(TABS, 'daily-report'))
+  assert.ok(sectionFor(TABS, 'charts'))
 })

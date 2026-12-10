@@ -845,8 +845,10 @@ const PER_PAGE: Record<string, Handler[]> = {
   // Automate opens on Get an IP address (2026-12-01): Get an address,
   // Provision and the Editor are jobs on it now, and their addresses open it.
   automate: [
-    { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
-    { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES, required: true },
+    // The wizard reads the IP spaces only when the Where step opens, so the first
+    // screen (What do you want to do) does not ask for them.
+    { method: 'GET', path: '/api/ipam/spaces', body: SPACES },
+    { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES },
     // Its recorded jobs, for the made list under the form.
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
     // The other jobs' lists, read only once that job is opened.
@@ -1149,9 +1151,10 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
   };
 }
 
-// Get an address's four jobs are jobs on Automate (2026-12-01). This picks
-// the job in Automate's list and returns its section, which holds both the form
-// and what it produced. Jobs opened before stay mounted but hidden.
+// Focused SelfService tests exercise the retained full forms (also used by
+// Ask AI). The default five-step jobs are covered by wizard.spec.ts and
+// automate-one-list.spec.ts. Keep this helper on the full-form address so a
+// field/preview regression is still tested in its original shared component.
 const TASK_JOB = {
   address: ['ip', 'Get an IP address'],
   record: ['dns', 'Add a DNS name'],
@@ -1160,12 +1163,43 @@ const TASK_JOB = {
 } as const;
 export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
   const [job, title] = TASK_JOB[task];
+  if (job === 'ip' || job === 'dns') {
+    await page.evaluate((id) => {
+      const given = new URLSearchParams(window.location.hash.split('?')[1]);
+      const legacy = window.location.hash.startsWith('#selfservice') && (given.get('task') === 'record' ? id === 'dns' : id === 'ip');
+      const params = given.get('job') === id || legacy ? given : new URLSearchParams();
+      params.delete('task'); params.delete('step'); params.set('job', id); params.set('more', '1');
+      window.location.hash = `automate?${params}`;
+    }, job);
+    const section = page.locator(`[data-automate-job="${job}"]:visible`);
+    await section.getByRole('heading', { level: 2, name: title, exact: true }).waitFor();
+    return section;
+  }
   await openJob(page, title);
   return page.locator(`[data-automate-job="${job}"]`);
 }
 
-/** Picks a job in Automate's list by its name and returns the job's section. */
+const QUICK_JOB: Record<string, string> = {
+  'Get an IP address': 'ip', 'Add a DNS name': 'dns', 'Make a new network': 'network',
+  'Set up a branch office': 'branch', 'Get a demo ready': 'demo',
+};
+
+/** Picks a quick job and opens Where, or opens one of the existing full forms. */
 export async function openJob(page: Page, title: string) {
+  const quick = QUICK_JOB[title];
+  if (quick) {
+    await page.evaluate((job) => { window.location.hash = `automate?job=${job}&step=1`; }, quick);
+    const box = page.locator(`[data-wizard="job-${quick}"]:visible`);
+    await box.getByRole('heading', { name: 'What do you want to do', exact: true }).waitFor();
+    await box.getByRole('radio', { name: title, exact: true }).check();
+    await box.getByRole('button', { name: 'Next', exact: true }).click();
+    await box.getByRole('heading', { name: 'Where', exact: true }).waitFor();
+    return page.locator(`[data-automate-job="${quick}"]:visible`);
+  }
+  // Full forms still have their own links. They can also be opened from a
+  // quick wizard via the same public job address used by the main side list.
+  const full = { 'Describe a job': 'describe', 'Give back an address': 'giveback', 'Change a DNS record': 'records', 'Edit anything else': 'edit' }[title];
+  if (full) await page.evaluate((job) => { window.location.hash = `automate?job=${job}`; }, full);
   const nav = page.getByRole('navigation', { name: 'Automate jobs' });
   // The page loads after the app shell, so wait for the list to exist. On a
   // phone it opens on request.

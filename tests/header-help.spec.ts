@@ -10,7 +10,7 @@ import { test, expect } from './fixtures';
 // took over — two doors that were each other's inverse. The bar no longer
 // carries the ⓘ at all: theme and spacing moved into Settings, which left
 // nothing in the bar that needed a manual beside it. The settings sheet's
-// "What these controls do →" row is the only way in, shown at 1920 and at 390,
+// "What these controls do" row is the only way in, shown at 1920 and at 390,
 // and the tests below say so in both directions: present in the sheet, absent
 // from the bar.
 //
@@ -23,7 +23,7 @@ import { test, expect } from './fixtures';
 // in is exactly the regression that is easy to ship.
 
 const OPEN = { name: 'What these controls do', exact: true };
-const SHEET_LINK = { name: 'What these controls do →', exact: true };
+const SHEET_LINK = { name: 'What these controls do', exact: true };
 const SETTINGS = { name: 'Settings', exact: true };
 
 // The terms the dialog lists, in the order a reader meets the controls: the bar
@@ -33,9 +33,9 @@ const TERMS = [
   'All pages',
   'Search or ask',
   'Update v…',
-  'The tenant name',
+  'The account name',
   'Refresh',
-  'The sliders button',
+  'Settings',
   'Sun · Monitor · Moon',
   'The two row icons',
 ];
@@ -43,7 +43,7 @@ const TERMS = [
 // Verbatim out of CONTROL_HELP — the three paragraphs that used to sit in the
 // settings sheet.
 const EXPLANATIONS = [
-  'System follows your computer',
+  'Auto follows your computer',
   'Compact fits more rows on screen',
   'Appears at the top of the screen only when a newer version exists',
 ];
@@ -150,7 +150,7 @@ test('on a 390px phone the dialog is reachable, through Settings, and says the s
   const dialog = await openDialog(page, 390, 844);
 
   await expect(dialog).toContainText('Compact fits more rows on screen');
-  await expect(dialog).toContainText('System follows your computer');
+  await expect(dialog).toContainText('Auto follows your computer');
   await expect(dialog).toContainText('Appears at the top of the screen only when a newer version exists');
 
   await page.keyboard.press('Escape');
@@ -162,7 +162,7 @@ test('the settings sheet holds controls, not explanations', async ({ page }) => 
   const sheet = await openSheet(page);
 
   // The switches and their short labels stay — those are the controls.
-  await expect(sheet).toContainText('Light · System · Dark');
+  await expect(sheet).toContainText('Light · Auto · Dark');
   await expect(sheet).toContainText('Comfortable · Compact');
   // The three paragraphs do not. This is the complaint, asserted.
   for (const sentence of EXPLANATIONS) {

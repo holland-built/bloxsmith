@@ -512,10 +512,10 @@ test('DataTable probes render the same font as the cells they measure', async ({
 
     return {
       probeCount: probes.length,
-      // sans probe: no font-mono, not the uppercase header probe
-      sansProbe: font(probes.find((p) => !p.className.includes('mono') && !p.className.includes('uppercase')) ?? null),
+      // sans probe: no font-mono, not the smaller header probe
+      sansProbe: font(probes.find((p) => !p.className.includes('mono') && !p.className.includes('text-note')) ?? null),
       monoProbe: font(probes.find((p) => p.className.includes('mono')) ?? null),
-      headProbe: font(probes.find((p) => p.className.includes('uppercase')) ?? null),
+      headProbe: font(probes.find((p) => p.className.includes('tracking-wide')) ?? null),
       tableFont: font(table),
       thFont: font(th),
       tdPad: padding(td),

@@ -184,10 +184,9 @@ test.describe('palette: indicator search', () => {
   test('an empty query still lists every tab and offers no indicator row', async ({ page }) => {
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    // Protected names and Demo sandbox add two tabs to the 20 since Visibility joined Status on 2026-12-02; 19 before (Get an address, Provision and the Editor became jobs on
-    // Automate on 2026-12-01). The palette still receives TABS, never PAGES,
-    // so the hidden dossier page must not be in this list.
-    await expect(dialog.getByRole('option')).toHaveCount(23);
+    // The 28 named pages include full-form shortcuts and hidden tools.
+    // Search result itself stays outside the page list.
+    await expect(dialog.getByRole('option')).toHaveCount(28);
     await expect(dialog.getByRole('option', { name: 'Protected names', exact: true })).toBeVisible();
     await expect(dialog.getByText(/Search everything for/)).toHaveCount(0);
     await expect(dialog.getByRole('option', { name: /^Dossier$/ })).toHaveCount(0);

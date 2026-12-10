@@ -96,9 +96,9 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
   release!();
 
   // Refused, and the refusal NAMES the reason. Incidents.jsx special-cases 403
-  // to say "operator required" rather than "failed (403)" — a distinction that
-  // exists so an operator knows to ask for access instead of retrying.
-  await expect(page.getByText('operator required')).toBeVisible();
+  // to name the missing permission and where to check it, so a person
+  // can get access instead of retrying the same refused change.
+  await expect(page.getByText('You need permission to make changes. Check Settings > Write access.', { exact: true })).toBeVisible();
   await expect(page.getByText(/failed \(403\)/)).toHaveCount(0);
   // And the row did NOT flip to resolved: the handler is deliberately not
   // optimistic, so a refused write must leave the queue exactly as it was.

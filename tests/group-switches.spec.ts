@@ -9,7 +9,7 @@ async function world(page: Page, groups: Record<string, boolean>) {
   await installBaselineWorld(page);
   await page.addInitScript(() => {
     localStorage.setItem('bloxsmith.nav.full', '1');
-    localStorage.setItem('bloxsmith.nav.open', '["status","inventory","risk","change","ask"]');
+    localStorage.setItem('bloxsmith.nav.open', '["dashboard","automate","demo"]');
   });
   await page.route('**/api/vault/status*', (route) =>
     json(route, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups }));
@@ -42,6 +42,36 @@ test('with Product off a plain address lands on a page that is on', async ({ pag
   await expect(link(page, 'network')).toHaveCount(0);
 });
 
+for (const width of [390, 1440]) for (const product of [true, false]) {
+  test(`${width}px: headings stay with their pages when ${product ? 'Health check' : 'Product'} is off`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await world(page, { product, health: !product, demo: false });
+    await page.goto(product ? '/#value' : '/#daily');
+    if (width === 390) await page.locator('header button[data-menu]').click();
+    const dashboard = page.locator(width === 390
+      ? 'header [role="menu"] [role="group"][aria-label="Dashboard"]'
+      : 'nav[aria-label="Pages"] [role="group"][aria-label="Dashboard"]');
+    await expect(dashboard.locator('.menu-subheading')).toHaveText(product ? ['Today', 'What we have', 'Are we safe', 'Reports'] : ['Today', 'Reports']);
+    const grouped = await dashboard.evaluate(el => {
+      let heading = '';
+      const result: Record<string, string> = {};
+      el.querySelectorAll('.menu-subheading, a').forEach(node => {
+        if (node.matches('.menu-subheading')) heading = node.textContent || '';
+        else result[node.getAttribute('href') || ''] = heading;
+      });
+      return result;
+    });
+    if (product) {
+      for (const id of ['value', 'chart', 'ai']) expect(grouped[`#${id}`]).toBe('Reports');
+      expect(grouped['#best-practices']).toBeUndefined();
+    } else {
+      expect(grouped['#daily']).toBe('Today');
+      for (const id of ['best-practices', 'drift']) expect(grouped[`#${id}`]).toBe('Reports');
+      expect(grouped['#overview']).toBeUndefined();
+    }
+  });
+}
+
 test('Get a demo ready is not offered while Demo is off', async ({ page }) => {
   await world(page, { product: true, health: true, demo: false });
   await page.goto('/#automate?job=demo');
@@ -69,6 +99,10 @@ test('the switches in Settings change the open page at once', async ({ page }) =
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Health check');
   await expect(link(page, 'drift')).toHaveCount(0);
   await box('Demo').click();
+  await expect(page.getByRole('button', { name: 'Demo pages', includeHidden: true })).toBeAttached();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  const demoGroup = page.getByRole('button', { name: 'Demo pages' });
+  if (await demoGroup.getAttribute('aria-expanded') === 'false') await demoGroup.click();
   await expect(link(page, 'demo').first()).toBeAttached();
 });
 

@@ -136,7 +136,7 @@ test.describe('Incidents → Triage panel (signals_degraded)', () => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
     const card = page.locator('text=Triage').locator('..').locator('..');
-    await expect(card.getByText(/no issues detected — all metrics within normal thresholds/i)).toBeVisible();
+    await expect(card.getByText(/Nothing needs attention right now\./)).toBeVisible();
     await expect(card.getByText(/check could not be completed/i)).toHaveCount(0);
   });
 });

@@ -5,9 +5,9 @@
   --frame-top: 56px;
   --frame-rail: 84px;
   --frame-rail-open: 232px;
-  --frame-tint: color-mix(in srgb, var(--color-accent) 16%, transparent);
-  --frame-ring: color-mix(in srgb, var(--color-accent) 38%, transparent);
-  --frame-hover: color-mix(in srgb, var(--color-txt) 7%, transparent);
+  --frame-tint: var(--color-accent-muted);
+  --frame-ring: transparent;
+  --frame-hover: var(--color-accent-muted);
   --frame-pop: 0 12px 32px -8px rgb(0 0 0 / .35), 0 0 0 1px color-mix(in srgb, var(--color-txt) 10%, transparent);
 }
 
@@ -25,7 +25,7 @@
 .frame-icon, .frame-menu-btn {
   position: relative; width: 36px; height: 36px; flex: none;
   display: inline-grid; place-items: center;
-  border: 1px solid transparent; border-radius: 999px;
+  border: 1px solid transparent; border-radius: var(--radius-control);
   color: var(--color-muted); background: transparent; cursor: pointer;
 }
 .frame-icon:active, .frame-menu-btn:active, .frame-dock-item:active { scale: .96; }
@@ -45,17 +45,17 @@
    layout below lays this out differently (display: contents). */
 .frame-where { flex: 1; min-width: 10rem; display: flex; align-items: center; gap: 8px; }
 .frame-phone-logo { display: none; }
-.frame-logo { flex: none; display: inline-grid; place-items: center; cursor: pointer; border-radius: 6px; }
+.frame-logo { flex: none; display: inline-grid; place-items: center; cursor: pointer; border-radius: var(--radius-control); }
 .frame-search { flex: 0 1 380px; min-width: 0; }
 .frame-tools { flex: none; display: flex; align-items: center; gap: 4px; }
 .frame-tools [data-theme-toggle] {
-  width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: 999px;
+  width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: var(--radius-control);
 }
 .frame-phone-search { display: none; }
 
 /* The connection: the whole name, never cut. */
 .frame-conn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 0; background: none; border: 0; text-align: start; }
-button.frame-conn { cursor: pointer; border-radius: 6px; }
+button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-conn-body { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; min-width: 0; line-height: 1.3; }
 .frame-conn-body > span { font-size: var(--text-hint); overflow-wrap: anywhere; }
 .frame-conn-body > span:first-child { color: var(--color-txt); font-weight: 500; }
@@ -72,9 +72,9 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 .frame-refresh select {
   height: 36px; width: auto; padding: 0 4px 0 8px;
   border-color: var(--color-field-border); background-color: var(--color-field); color: var(--color-field-txt);
-  border-radius: 999px; font-size: var(--text-hint); cursor: pointer;
+  border-radius: var(--radius-control); font-size: var(--text-hint); cursor: pointer;
 }
-.frame-refresh button { width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: 999px; position: relative; }
+.frame-refresh button { width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: var(--radius-control); position: relative; }
 .frame-refresh-off { font-size: var(--text-hint); color: var(--color-warn); white-space: nowrap; margin-inline-end: 4px; }
 .frame-refresh[data-off] button { color: var(--color-warn); }
 
@@ -100,7 +100,7 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 .frame-nav-gap { height: 10px; flex: none; }
 .frame-link {
   position: relative; width: 100%; min-height: 34px; display: flex; align-items: center; gap: 10px; padding: 6px 11px;
-  border: 0; border-radius: 8px; background: transparent; white-space: nowrap;
+  border: 0; border-radius: var(--radius-control); background: transparent; white-space: nowrap;
   font-size: var(--text-label); text-align: start; text-decoration: none; cursor: pointer;
 }
 .frame-link > svg { flex: none; }
@@ -123,13 +123,12 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 .frame-group[aria-expanded='true'] { background: var(--frame-hover); color: var(--color-txt); }
 .frame-rail[data-full] .frame-group[aria-expanded='true'] { background: transparent; }
 
-/* Where you are: the soft pick tint with a faint ring (the mix, 2026-11-24),
-   and bold text, so colour is not the only sign. */
+/* Where you are: quiet grey and bold text, as in the picked mockup. */
 .frame-link:is([aria-current='page'], [aria-current='true']) {
-  background: var(--color-pick-bg); box-shadow: inset 0 0 0 1px var(--color-pick-ring);
+  background: var(--color-accent-muted);
   color: var(--color-txt); font-weight: 600;
 }
-.frame-link:is([aria-current='page'], [aria-current='true']) > svg { color: var(--color-link); }
+.frame-link:is([aria-current='page'], [aria-current='true']) > svg { color: var(--color-txt); }
 .frame-group[data-holds-page] { color: var(--color-txt); }
 .frame-fold { display: inline-grid; flex: none; transition: rotate 150ms ease-out; }
 .frame-fold[data-open] { rotate: 180deg; }
@@ -141,7 +140,7 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
   position: fixed; inset-inline-start: calc(var(--frame-rail) + 6px); top: 8px; z-index: 30;
   width: max-content; min-width: 170px; max-width: 240px; max-height: calc(100dvh - 16px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: 8px; box-shadow: var(--frame-pop);
+  background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); box-shadow: var(--frame-pop); overscroll-behavior: contain;
 }
 /* The group's name as a small muted heading, as in the owner's pick (2026-12-02). */
 .frame-panel-title { padding: 2px 8px 6px; font-size: var(--text-hint); color: var(--color-muted); }
@@ -155,13 +154,13 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 }
 
 /* The first Tab stop: off screen until it has focus. */
-.frame-skip { position: fixed; top: 8px; left: 8px; z-index: 60; padding: 6px 12px; border-radius: 6px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-copy); font-weight: 600; }
+.frame-skip { position: fixed; top: 8px; left: 8px; z-index: 60; padding: 6px 12px; border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-copy); font-weight: 600; }
 .frame-skip:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .frame-skip:focus-visible { outline: 2px solid var(--color-txt); outline-offset: 2px; }
 
 /* ---------- panel cards ---------- */
 [data-panel-menu-toggle], [data-panel-help-toggle] {
-  border-color: transparent; background: transparent; color: var(--color-muted); border-radius: 6px;
+  border-color: transparent; background: transparent; color: var(--color-muted); border-radius: var(--radius-control);
 }
 @media (hover: hover) {
   [data-panel-menu-toggle]:hover, [data-panel-help-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
@@ -178,6 +177,14 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
 
 /* ---------- phone bottom bar ---------- */
 .frame-dock { display: none; }
+
+/* With the full side list, the header has only 512px at tablet width.
+   Keep every control reachable by letting its rows wrap. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .frame-top { flex-wrap: wrap; }
+  .frame-search { order: 3; flex: 1 0 100%; }
+  .frame-tools { flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
+}
 
 /* ---------- phone ---------- */
 @media (max-width: 767px) {
@@ -207,7 +214,7 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
   }
   .frame-dock-item {
     position: relative; flex: 1 1 0; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 4px 2px; border-radius: 8px; color: var(--color-muted);
+    padding: 4px 2px; border-radius: var(--radius-control); color: var(--color-muted);
     font-size: var(--text-hint); line-height: 1.15; text-align: center; text-decoration: none;
   }
   .frame-dock-item:not([aria-current='page']) > span {
@@ -219,7 +226,7 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
     flex: 2.6 1 0; min-width: 0; overflow-wrap: anywhere; background: var(--frame-tint); box-shadow: inset 0 0 0 1px var(--frame-ring);
     color: var(--color-txt); font-weight: 600;
   }
-  .frame-dock-item[aria-current='page'] > svg { flex: none; color: var(--color-link); }
+  .frame-dock-item[aria-current='page'] > svg { flex: none; color: var(--color-txt); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -227,3 +234,16 @@ button.frame-conn { cursor: pointer; border-radius: 6px; }
   .frame-rail-toggle svg, .frame-fold { transition: none; }
   .frame-icon:active, .frame-menu-btn:active, .frame-dock-item:active { scale: none; }
 }
+
+/* menu groups */
+.menu-group-note, .menu-subheading { --text-label: 13px; }
+.menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
+.menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
+.menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
+.menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: 10px; color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
+.menu-page[aria-current='page'] { background: var(--color-accent-muted); font-weight: 600; }
+.menu-group-caret { display: inline-flex; rotate: -90deg; }
+.menu-group-heading[aria-expanded='true'] .menu-group-caret { rotate: 0deg; }
+.menu-group-heading:focus-visible, .menu-page:focus-visible { outline: 2px solid var(--color-txt); outline-offset: -2px; }
+@media (hover: hover) { .menu-group-heading:hover, .menu-page:not([aria-current='page']):hover { background: var(--color-border); } }
+@media (pointer: coarse) { .menu-group-heading, .menu-page { min-height: 44px; } }

@@ -34,6 +34,8 @@ const rows = (page: Page, label: string) => page.getByRole('listbox', { name: la
 const count = (page: Page) => page.locator('[data-filter-count]');
 // Picks a row of the open box by typing its whole name and clicking it.
 async function pick(page: Page, label: string, name: string) {
+  // The empty list starts as a dropdown; wait for the loaded search control.
+  await expect(box(page, label)).toHaveAttribute('aria-autocomplete', 'list');
   await box(page, label).fill(name);
   await rows(page, label).filter({ hasText: name }).first().click();
   await expect(box(page, label)).toHaveValue(name);
@@ -71,6 +73,7 @@ test('a chosen space stays chosen when the search no longer matches it', async (
 
 test('a search with no match says so', async ({ page }) => {
   await page.goto('/#provision');
+  await expect(box(page, 'IP space')).toHaveAttribute('aria-autocomplete', 'list');
   await box(page, 'IP space').fill('tokyo');
   await expect(count(page)).toHaveText('No IP space matches “tokyo”.');
   await expect(rows(page, 'IP space')).toHaveCount(0);

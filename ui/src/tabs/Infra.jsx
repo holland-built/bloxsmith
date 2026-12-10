@@ -1,3 +1,4 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { bucketWord, COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
@@ -5,7 +6,7 @@ import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
 import { sliceState } from '../lib/data.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, useChartTheme, useGridLayout, TabIntro } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, useChartTheme, useGridLayout } from '../components/ui.jsx'
 import { DataTable, FeedCard, statusBadgeColor } from '../components/DataTable.jsx'
 import { useThemeColors } from '../lib/theme.jsx'
 import { useHashParams } from '../lib/hash.js'
@@ -144,7 +145,7 @@ export default function Infra() {
       <div className="ov-look mb-1">
         <div className="ov-head">
           <span className="flex items-center gap-2">
-            <PageTitle>Infra</PageTitle>
+            <PageTitle>Servers</PageTitle>
             {/* Only when maintenance is ON. With it off this used to be a green
                 "Operational" pill, and all it knew was that maintenance was off:
                 it said so beside four offline hosts out of ten. Whether the estate
@@ -161,7 +162,7 @@ export default function Infra() {
           <UpdatedPill api={data} tip="When the host inventory last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
-      <TabIntro>Host and service health: hosts, jobs and DNS forwarding proxies.</TabIntro>
+      <AboutPage page="Servers" />
       <HeadlineStrip label="Headline numbers" items={[...headlines(hosts, totalHosts, hostsStatus), discoveryTile(discovery)]} />
       {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
@@ -326,7 +327,7 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
     // Healthy is paler so the red and amber slices are what the eye lands on,
     // but at 70%, not 35%: 35% measured 2.1:1 on the panel, under the 3:1 a
     // chart mark needs (GUI audit B13).
-    Active: `color-mix(in srgb, ${COLORS.ok} 70%, transparent)`,
+    Active: `color-mix(in srgb, ${COLORS.ok} 74%, transparent)`,
     Review: COLORS.warn,
     Offline: COLORS.crit,
     Unknown: COLORS.other,

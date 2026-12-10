@@ -1,4 +1,4 @@
-- main "Demo server tab":
+- main "Demo server page":
   - navigation "On this page":
     - paragraph: On this page
     - list:
@@ -11,7 +11,12 @@
       - listitem:
         - button "Runs"
   - heading "Demo server" [level=1]
-  - paragraph: Builds a NIOS-X server on Proxmox, gives it DNS, and proves it answers.
+  - term: What it is for
+  - definition: Build a demo DNS server on Proxmox.
+  - term: When to use it
+  - definition: Use it to show a server being built and answering a DNS lookup.
+  - term: What it can change
+  - definition: Changes your Infoblox It also creates or removes a server on Proxmox.
   - button "Arrange panels"
   - heading "Settings" [level=2]
   - text: saved securely on this computer; the sign-up code is never shown again

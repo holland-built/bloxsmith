@@ -1158,10 +1158,10 @@ export function CardGrid({ className = '', layoutKey, children }) {
             // step: that button is a SOLID accent fill with white text.
             //
             // GUI audit round 2 (R2-A3): it is now the plain secondary button
-            // (field fill, button border), because a soft blue wash is what
+            // (card fill, button border), because a soft blue wash is what
             // DESIGN.md keeps for something picked, and frame.css had been
             // cancelling the wash back to bare text anyway.
-            className="cursor-pointer rounded-control border border-border bg-field px-2.5 py-1 text-note font-semibold text-field-txt hover:border-border-hover"
+            className="cursor-pointer rounded-control border border-border bg-card px-2.5 py-1 text-note font-semibold text-field-txt hover:border-border-hover"
           >
             Arrange panels
           </button>
@@ -1433,7 +1433,7 @@ function ArrangeDialog({ items, hiddenTiles, nameOf, onMove, onDrop, onTakeOff, 
   }
 
   const rowBtn =
-    'cursor-pointer rounded-control border border-border px-1.5 py-0.5 text-note leading-none text-muted hover:text-field-txt hover:border-border-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted disabled:hover:border-border'
+    'cursor-pointer rounded-control border border-border bg-card px-1.5 py-0.5 text-note leading-none text-muted hover:text-field-txt hover:border-border-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted disabled:hover:border-border'
 
   return (
     <div
@@ -2498,8 +2498,8 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         aria-controls={menuId}
         title="Move or hide this panel"
         onClick={() => setMenuOpen((o) => !o)}
-        className={`shrink-0 cursor-pointer rounded-control border px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
-          menuShown ? 'border-border-hover text-field-txt' : 'border-border text-dim hover:text-field-txt hover:border-border-hover'
+        className={`shrink-0 cursor-pointer rounded-control border border-transparent px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
+          menuShown ? 'bg-line text-field-txt' : 'bg-transparent text-dim hover:text-field-txt hover:bg-line'
         }`}
       >
         {title && <span id={menuWordId} className="sr-only">Options:</span>}
@@ -2663,15 +2663,15 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       // back after a close — blur clears it, the next focus sets it again.
       onFocus={() => setHelpFocus(true)}
       onBlur={() => setHelpFocus(false)}
-      className={`shrink-0 cursor-pointer rounded-control border px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
-        // Hover does not fight the pinned state: pinned always wins the accent,
-        // a preview gets the plain hover treatment, and the closed state keeps
+      className={`shrink-0 cursor-pointer rounded-control border border-transparent px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
+        // Hover does not fight the pinned state: pinned keeps the quiet fill,
+        // a preview gets the same treatment, and the closed state keeps
         // the CSS :hover fallback for anything the JS previews miss.
         helpPinned
-          ? 'border-accent text-link'
+          ? 'bg-line text-field-txt'
           : helpOpen
-            ? 'border-border-hover text-field-txt'
-            : 'border-border text-dim hover:text-field-txt hover:border-border-hover'
+            ? 'bg-line text-field-txt'
+            : 'bg-transparent text-dim hover:text-field-txt hover:bg-line'
       }`}
     >
       {title && <span id={aboutWordId} className="sr-only">About:</span>}
@@ -2955,7 +2955,7 @@ function HiddenPanelsRow({ groupKey, label, n }) {
         // exist this button is gone, so any id here would be a dangling
         // reference. The focus move above is what stands in for it.
         aria-expanded={false}
-        className="rounded-control border border-border px-2 py-0.5 text-note text-muted cursor-pointer hover:text-field-txt"
+        className="rounded-control border border-border bg-card px-2 py-0.5 text-note text-muted cursor-pointer hover:text-field-txt"
       >
         show anyway
       </button>
@@ -3306,7 +3306,7 @@ function plainReason(error) {
 const sentence = (text) => `${text}${/[.!?]$/.test(text) ? '' : '.'}`
 
 // The Try again button, the size of the buttons in a panel's header.
-const RETRY_BTN = 'px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy'
+const RETRY_BTN = 'px-2.5 py-1.5 rounded-control border border-border bg-card text-field-txt text-copy'
 
 // ONE FAILURE, ONE LOOK, ONE LINE (GUI audit round 2, R2-A4, R2-C3, R2-E2).
 // FetchError (a list that failed above what it still shows) and FeedUnavailable

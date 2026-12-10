@@ -66,7 +66,7 @@ const staysOut = async (box: import('@playwright/test').Locator) => {
 test('creating the vault: both passphrase boxes tell a password manager they are a new password', async ({ page }) => {
   await vaultStatus(page, { exists: false, unlocked: false });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Create your vault' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Choose a passphrase' })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('#vs-pass')).toHaveAttribute('autocomplete', 'new-password');
   await expect(page.locator('#vs-confirm')).toHaveAttribute('autocomplete', 'new-password');
 });
@@ -81,7 +81,7 @@ test('unlocking the vault: the passphrase box tells a password manager it is the
 test('adding the first connection: the key box asks a password manager to stay out', async ({ page }) => {
   await vaultStatus(page, {});
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Add your first connection' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Paste your Infoblox key' })).toBeVisible({ timeout: 20_000 });
   await staysOut(page.locator('#vat-key'));
 });
 

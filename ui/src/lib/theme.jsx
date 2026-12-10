@@ -4,9 +4,10 @@ const ThemeContext = createContext(null)
 
 function readStoredMode() {
   try {
-    return localStorage.getItem('theme') || 'dark'
+    const stored = localStorage.getItem('theme')
+    return stored === 'light' || stored === 'dark' ? stored : 'system'
   } catch {
-    return 'dark'
+    return 'system'
   }
 }
 

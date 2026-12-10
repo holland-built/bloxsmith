@@ -1,5 +1,9 @@
 import { test, expect } from './fixtures';
-import { openTask } from './page-fixtures';
+import { openTask, installBaselineWorld } from './page-fixtures';
+import { expectStep, nextStep, startJob } from './wizard-helpers';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Three helpers taken from a colleague's Infoblox CSP tool (2026-11-09):
 // the DNS form refuses a record that already exists, both forms can make the
@@ -33,22 +37,23 @@ test('the DNS form offers the reverse record in the preview, and sends it only w
     sent.push(b);
     return r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' }, reverse_zone: 'found' }));
   });
-  await page.goto('/#selfservice');
-  const panel = await openTask(page, 'record');
+  const panel = await startJob(page, 'dns');
   // The reverse record is offered in the preview now, not on the form.
   await expect(panel.getByRole('checkbox', { name: 'Also create the reverse (PTR) record' })).toHaveCount(0);
 
   await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await nextStep(panel, 3, 'Details');
   await panel.getByPlaceholder('host or @').fill('host1');
-  await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
-  await panel.getByRole('button', { name: 'Preview' }).click();
+  await panel.getByRole('textbox', { name: 'Value', exact: true }).fill('10.0.0.5');
+  await nextStep(panel, 4, 'Check what will be made');
   const preview = panel.locator('[data-write-preview]');
   await expect(preview).toContainText('Add DNS name host1.example.com pointing to 10.0.0.5');
   await expect(preview.locator('[data-checked-against]')).toHaveText(/No identical record exists in example\.com\./);
   expect(sent.at(-1)).toMatchObject({ dry: true, type: 'A' });
   expect(sent.at(-1)!.create_ptr).toBeUndefined();
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\) for 10\.0\.0\.5/ }).check();
-  await preview.getByRole('button', { name: 'Make these 2 changes' }).click();
+  await preview.getByRole('button', { name: 'Create', exact: true }).click();
+  await expectStep(panel, 5, 'Built');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent.at(-1)).toMatchObject({ dry: false, type: 'A', create_ptr: true });
 });
@@ -70,7 +75,7 @@ test('a DNS form edit after Preview takes the preview away', async ({ page }) =>
 });
 
 test('Get an address can give the address its DNS name in the same step', async ({ page }) => {
-  await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
+  await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [] })));
   await page.route('**/api/ipam/subnets*', (r) =>
     r.fulfill(json({ subnets: [{ id: 'ipam/subnet/1', address: '10.0.42.0', cidr: 24, name: 'site-42', utilization: { free: 200 } }] })),
@@ -81,11 +86,10 @@ test('Get an address can give the address its DNS name in the same step', async 
     sent.push(r.request().postDataJSON());
     return r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.0.42.1' }], record: { dry_run: true } }));
   });
-  await page.goto('/#selfservice');
-  const panel = await openTask(page, 'address');
+  const panel = await startJob(page, 'ip');
   await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
-  // Under More options since 2026-12-01.
-  await panel.getByText('More options').click();
+  await panel.getByRole('combobox', { name: 'Network', exact: true }).selectOption('ipam/subnet/1');
+  await nextStep(panel, 3, 'Details');
   const dnsBox = panel.getByRole('checkbox', { name: 'Also give it a DNS name' });
 
   // One address gets one name: with a count of 2 the option is off.
@@ -96,16 +100,16 @@ test('Get an address can give the address its DNS name in the same step', async 
   await dnsBox.check();
   await panel.getByPlaceholder('host-01').fill('printer-3');
   // Preview waits for a zone, so a half-filled DNS name is never sent.
-  await expect(panel.getByRole('button', { name: 'Preview' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
-  await expect(panel.getByText('It will be printer-3.example.com.')).toBeVisible();
-  await panel.getByRole('button', { name: 'Preview' }).click();
+  await nextStep(panel, 4, 'Check what will be made');
   const preview = panel.locator('[data-write-preview]');
   await expect(preview).toContainText('Take 10.0.42.1 and name it printer-3');
   await expect(preview).toContainText('Add DNS name printer-3.example.com pointing to 10.0.42.1');
   expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A' } });
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ }).check();
-  await preview.getByRole('button', { name: 'Make these 3 changes' }).click();
+  await preview.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(panel, 5, 'Built');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A', create_ptr: true } });
 });
@@ -155,8 +159,8 @@ test('Manage Records switches between forward and reverse zones', async ({ page 
 test('the page is named for the menu button, and its lists are pickers', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(MIXED)));
   await page.goto('/#selfservice');
-  // Get an address is Get an IP address on Automate since 2026-12-01.
-  await expect(page.getByRole('heading', { level: 1, name: 'Automate' })).toBeVisible();
+  // The page title follows the selected job.
+  await expect(page.getByRole('heading', { level: 1, name: 'Get an address' })).toBeVisible();
   const get = await openTask(page, 'address');
   await expect(get.getByRole('heading', { level: 2, name: 'Get an IP address' })).toBeVisible();
   // The baseline lists are short, so each is a plain dropdown with no search box.

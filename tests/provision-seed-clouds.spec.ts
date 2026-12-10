@@ -1,4 +1,8 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+// These checks need every page available and a writable, synthetic account.
+test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // The demo seed's cloud tick boxes: AWS, Azure and Google Cloud are offered
 // beside the three regions, start unticked so a default run seeds what it
@@ -18,7 +22,7 @@ test.describe('Provision → Seed demo cloud choices', () => {
       });
     });
 
-    await page.goto('/#automate?job=demo&more=1');
+    await page.goto('/#demo-data');
 
     const aws = page.getByRole('checkbox', { name: /^AWS\b/ });
     const azure = page.getByRole('checkbox', { name: /^Azure\b/ });

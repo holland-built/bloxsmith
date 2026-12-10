@@ -1,8 +1,9 @@
+import AboutPage from '../components/AboutPage.jsx'
 import { questionFromHash } from '../lib/oneBox.js'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
-import { readAccount, readChat, saveChat } from '../lib/aiChat.js'
-import { useChartTheme, Card, CardGrid, TabIntro } from '../components/ui.jsx'
+import { readAccount, readChat, saveChat, fitChatHeight } from '../lib/aiChat.js'
+import { useChartTheme, Card, CardGrid } from '../components/ui.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
 import { parseInline } from '../lib/markdown.js'
 import { answerBlocks, tableExport } from '../lib/aiAnswer.js'
@@ -439,6 +440,32 @@ function ChatCard({ panelId }) {
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
   }, [input])
+  const hasChat = items.length > 0
+  const chatBox = useRef(null)
+  useLayoutEffect(() => {
+    const el = chatBox.current
+    if (!el || !hasChat) return
+    const card = el.closest('[data-panel-id]')
+    const fit = () => {
+      const box = el.getBoundingClientRect()
+      const below = card.getBoundingClientRect().bottom - box.bottom
+      // The examples stay above the answer. On a short window the page must
+      // grow, rather than squeezing the conversation to zero height.
+      const controls = Array.from(el.children).filter((child) => child.getAttribute('role') !== 'log')
+        .reduce((height, child) => {
+          const css = getComputedStyle(child)
+          return height + child.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom)
+        }, 0)
+      el.style.height = `${fitChatHeight(window.innerHeight, box.top + window.scrollY, below, controls)}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(card)
+    const header = document.querySelector('.frame-top')
+    if (header) observer.observe(header)
+    window.addEventListener('resize', fit)
+    return () => { observer.disconnect(); window.removeEventListener('resize', fit) }
+  }, [hasChat])
   const logRef = useRef(null)
   // Put the latest question at the top of the box, so its answer reads from
   // the start. Scrolling to the very end hid the bold answer above the fold.
@@ -698,7 +725,7 @@ function ChatCard({ panelId }) {
   return (
     <Card panelId={panelId} title="Ask AI" span={6}>
       {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
-      <div className={`mx-auto w-full max-w-[760px] flex flex-col ${items.length ? 'h-[calc(100dvh-212px)] min-h-[420px]' : 'pt-6 pb-3'}`}>
+      <div ref={chatBox} style={items.length ? undefined : { height: 'auto' }} className={`ai-chat mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
         <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know or do?</p>
         {composer}
         {/* Always here, so a screen reader hears it change. */}
@@ -748,7 +775,7 @@ function ChatCard({ panelId }) {
                 New chat
               </button>
             </div>
-            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 min-h-0 overflow-y-auto">
+            <div role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} ref={logRef} className="flex-1 min-h-[240px] overflow-y-auto overscroll-contain">
               <div className="flex flex-col gap-5 py-2">
                 {items.map((it, i) => <Message key={i} item={it} onRetry={busy ? null : submit} onAsk={busy ? null : submit} />)}
               </div>
@@ -864,7 +891,7 @@ export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
       <PageTitle className="mb-1">Ask AI</PageTitle>
-      <TabIntro>Ask about your network in plain words. To look up a domain, IP or host, use Search at the top.</TabIntro>
+      <AboutPage page="Ask AI" />
       <CardGrid>
         <ChatCard panelId="ai-ask" />
       </CardGrid>

@@ -1,17 +1,19 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { openJob, shownJob } from './page-fixtures';
+import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
+import { expectStep, nextStep, wizard } from './wizard-helpers';
 
-// Automate is one page and one list of jobs (owner's pick A 1, 2026-12-01).
-// Get an address, Provision and the Editor became jobs on it, and every old
-// address still opens the matching job with the same things filled in.
+// The five quick jobs share one wizard. Old addresses still open their
+// matching job; the existing full forms keep their explicit links.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const SPACE = 'ipam/ip_space/1';
 const SUBNET = 'ipam/subnet/1';
 
 async function fakeLists(page: Page) {
+  await installBaselineWorld(page);
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: SPACE, name: 'acme-systems' }] })));
+  await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces: [{ id: SPACE, name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [] })));
   await page.route('**/api/ipam/subnets*', (r) =>
     r.fulfill(json({ subnets: [{ id: SUBNET, address: '10.0.42.0', cidr: 24, name: 'site-42', utilization: { free: 200 } }] })),
@@ -35,8 +37,13 @@ for (const [from, job, title] of OLD) {
     await page.goto(from);
     await expect(page).toHaveURL(new RegExp(`#automate\\?job=${job}(&|$)`));
     await expect(shownJob(page)).toHaveAttribute('data-automate-job', job);
-    await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+    if (job === 'ip' || job === 'dns') {
+      await expectStep(shownJob(page), 1, 'What do you want to do');
+      await expect(shownJob(page).getByRole('radio', { name: title, exact: true })).toBeChecked();
+    } else {
+      await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+    }
   });
 }
 
@@ -68,46 +75,50 @@ test('an old link followed while the app is open opens its job too', async ({ pa
   await expect(page).toHaveURL(/#overview$/);
 });
 
-test('the page menu no longer lists Get an address, Provision or Editor', async ({ page }) => {
+test('the page menu names each full form once and links to it', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  for (const name of ['Get an address', 'Provision', 'Editor']) {
+  for (const [name, href] of [['Get an address', '#automate?job=ip'], ['Build a network or site', '#automate?job=network&more=1'], ['Edit one item', '#automate?job=edit']]) {
+    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
+    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+  }
+  for (const name of ['Provision', 'Editor']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 });
 
-test('the job list is a list of links, and picking one moves focus to its heading', async ({ page }) => {
+test('five plain choices share one steps bar and a pick moves to Where', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
-  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
-  await expect(nav.getByRole('link')).toHaveText([
-    'Describe a job', 'Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready',
-    'Give back an address', 'Change a DNS record', 'Edit anything else', 'Made with Bloxsmith',
-  ]);
-  await expect(nav.getByRole('link', { name: 'Made with Bloxsmith' })).toHaveAttribute('href', '#made');
-  await nav.getByRole('link', { name: 'Add a DNS name' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Add a DNS name' })).toBeFocused();
-  await expect(nav.getByRole('link', { name: 'Add a DNS name' })).toHaveAttribute('aria-current', 'page');
-  await expect(nav.locator('[aria-current]')).toHaveCount(1);
+  const box = wizard(page);
+  await expectStep(box, 1, 'What do you want to do');
+  await expect(box.getByRole('radio')).toHaveCount(5);
+  for (const name of ['Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready']) {
+    await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
+  }
+  // A choice opens its Where step; the chooser is no longer on screen.
+  await box.getByRole('radio', { name: 'Add a DNS name' }).click();
+  await expect(page).toHaveURL(/#automate\?job=dns&step=2$/);
+  await expectStep(wizard(page), 2, 'Where');
+  await expect(wizard(page).getByRole('combobox', { name: 'Zone', exact: true })).toBeVisible();
+  await expect(wizard(page).getByRole('combobox', { name: 'IP space', exact: true })).toHaveCount(0);
+  await expect(wizard(page).getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
 });
 
-test('on a phone the list folds to the job and Pick another job', async ({ page }) => {
+test('on a phone the choices and steps stay in one column without sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeLists(page);
   await page.goto('/#automate?job=dns');
-  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
-  await expect(nav).toBeHidden();
-  const pick = page.getByRole('button', { name: 'Pick another job' });
-  await expect(pick).toHaveAttribute('aria-expanded', 'false');
-  await pick.click();
-  await expect(nav).toBeVisible();
-  await nav.getByRole('link', { name: 'Give back an address' }).click();
-  await expect(nav).toBeHidden();
-  await expect(page.getByRole('heading', { level: 2, name: 'Give back an address' })).toBeFocused();
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  expect(wide).toBe(false);
+  const box = wizard(page);
+  await expectStep(box, 1, 'What do you want to do');
+  await expect(page.getByRole('navigation', { name: 'Automate jobs' })).toHaveCount(0);
+  await nextStep(box, 2, 'Where');
+  await box.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectStep(box, 1, 'What do you want to do');
+  await expect(box.getByRole('radio', { name: 'Add a DNS name' })).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
 // ---- the same preview, from the list and from an old link ----
@@ -125,20 +136,21 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
     await page.goto('/#automate');
     job = await openJob(page, 'Get an IP address');
     await job.getByRole('combobox', { name: 'IP space' }).selectOption(SPACE);
-    await job.getByRole('combobox', { name: 'Subnet' }).selectOption(SUBNET);
-    await job.getByText('More options').click();
+    await job.getByRole('combobox', { name: 'Network' }).selectOption(SUBNET);
+    await nextStep(job, 3, 'Details');
     await job.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   } else {
     await page.goto('about:blank');
     await page.goto(`/#selfservice?space=${encodeURIComponent(SPACE)}&subnet=${encodeURIComponent(SUBNET)}&network=10.0.42.0%2F24&reserve=1`);
     job = shownJob(page);
-    // The link opens More options and ticks the lock by itself.
+    await nextStep(job, 2, 'Where');
+    await expect(job.getByRole('combobox', { name: 'Network' })).toHaveValue(SUBNET);
+    await nextStep(job, 3, 'Details');
     await expect(job.getByRole('checkbox', { name: 'Lock to one device (MAC address)' })).toBeChecked();
-    await expect(job.getByRole('combobox', { name: 'Subnet' })).toHaveValue(SUBNET);
   }
   await job.getByPlaceholder('host-01').fill('printer-3');
   await job.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:01');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await nextStep(job, 4, 'Check what will be made');
   await expect(job.getByText(/DHCP gives it only to aa:bb:cc:dd:ee:01/)).toBeVisible();
   return sent;
 }
@@ -169,13 +181,14 @@ async function previewRecord(page: Page, from: 'list' | 'link') {
     await page.goto('about:blank');
     await page.goto('/#selfservice?task=record');
     job = shownJob(page);
+    await nextStep(job, 2, 'Where');
   }
   await job.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/1');
+  await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host or @').fill('printer-3');
   await job.getByPlaceholder('e.g. 192.0.2.10').fill('10.0.42.7');
-  await job.getByText('More options').click();
-  await job.getByLabel('TTL (optional)').fill('600');
-  await job.getByRole('button', { name: 'Preview' }).click();
+  await job.getByLabel('Lifetime in seconds (optional)').fill('600');
+  await nextStep(job, 4, 'Check what will be made');
   await expect.poll(() => sent.length).toBe(1);
   return sent;
 }
@@ -203,37 +216,14 @@ test('printer-02 in the header box is looked up, never asked', async ({ page }) 
   expect(asked).toBe(0);
 });
 
-test('Automate has no Find box, and no bar above the list: Describe a job is its first row', async ({ page }) => {
+test('Describe a job keeps its direct link outside the five quick choices', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
+  await expect(wizard(page).getByRole('radio')).toHaveCount(5);
   await expect(page.getByRole('textbox', { name: /^Find/ })).toHaveCount(0);
-  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
-  const row = nav.getByRole('link').first();
-  await expect(row).toHaveText('Describe a job');
-  await expect(row).toHaveAttribute('href', '#automate?job=describe');
-  // The describe box is not above the list any more; it is a job like the others.
-  await expect(page.getByRole('heading', { level: 2, name: 'Get an IP address' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
-  // Styled like any other row.
-  const look = (l: import('@playwright/test').Locator) => l.evaluate((el) => {
-    const c = getComputedStyle(el);
-    return [c.fontSize, c.paddingLeft, c.paddingTop, c.color, c.fontWeight];
-  });
-  expect(await look(row)).toEqual(await look(nav.getByRole('link', { name: 'Add a DNS name' })));
-  await row.click();
+  await page.goto('/#automate?job=describe');
   const pane = page.locator('[data-automate-job="describe"]');
-  await expect(page.getByRole('heading', { level: 2, name: 'Describe a job' })).toBeFocused();
   await expect(pane.getByRole('textbox', { name: 'Describe the job' })).toBeVisible();
   await expect(pane.getByRole('button', { name: 'Plan it' })).toBeVisible();
-  await expect(row).toHaveAttribute('aria-current', 'page');
-});
-
-test('on a phone Describe a job is one more choice under Pick another job', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await fakeLists(page);
-  await page.goto('/#automate?job=dns');
-  await page.getByRole('button', { name: 'Pick another job' }).click();
-  await page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: 'Describe a job' }).click();
-  await expect(page.locator('[data-automate-job="describe"]').getByRole('button', { name: 'Plan it' })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });

@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-for (const [hash, heading] of [['#editor', 'Automate'], ['#ai', 'Ask AI'], ['#drift', 'Compare to template'], ['#overview', 'Overview']] as const) {
+for (const [hash, heading] of [['#editor', 'Edit one item'], ['#ai', 'Ask AI'], ['#drift', 'Compare to template'], ['#overview', 'Overview']] as const) {
   test(`${heading}: one sentence under the title, and Help opens this page's help`, async ({ page }) => {
     await page.goto('/' + hash);
     await expect(page.getByRole('button', { name: 'Docs' })).toHaveCount(0);
@@ -23,7 +23,7 @@ for (const [hash, heading] of [['#editor', 'Automate'], ['#ai', 'Ask AI'], ['#dr
   });
 }
 
-for (const [width, height, bar] of [[1440, 900, '.frame-rail'], [390, 844, '.frame-dock']] as const) {
+for (const [width, height, bar] of [[1440, 900, '.frame-rail'], [390, 844, '.frame-menu-btn']] as const) {
   test(`Help opens above the page navigation at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');

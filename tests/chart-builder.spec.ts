@@ -178,8 +178,9 @@ test('every row Infoblox sent back can be saved as a CSV file', async ({ page })
     page.getByRole('button', { name: 'Download the 1 row as CSV' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('dns-device-7d.csv');
-  const fs = await import('node:fs/promises');
-  const text = await fs.readFile(await download.path(), 'utf8');
+  const chunks: Buffer[] = [];
+  for await (const chunk of (await download.createReadStream())!) chunks.push(Buffer.from(chunk));
+  const text = Buffer.concat(chunks).toString('utf8');
   expect(text).toBe('Device,Device address,DNS queries\r\nws-014.lab,10.20.0.24,48211\r\n');
 });
 

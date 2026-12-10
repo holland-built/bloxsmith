@@ -17,7 +17,7 @@
 /* Zone Counts: issue kinds as ranked rows with a thin bar along the bottom */
 .dns-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column }
 .dns-kind { all: unset; box-sizing: border-box; position: relative; display: flex; justify-content: space-between; gap: 10px; width: 100%;
-  padding: 8px 8px 10px; border-radius: 8px; cursor: pointer; font-size: var(--text-label) }
+  padding: 8px 8px 10px; border-radius: var(--radius-control); cursor: pointer; font-size: var(--text-label) }
 .dns-kind:hover { background: color-mix(in srgb, var(--ov-soft) 70%, transparent) }
 .dns-kind:focus-visible { outline: 2px solid var(--ov-accent); outline-offset: 0 }
 .dns-kind-name { min-width: 0 }

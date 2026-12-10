@@ -46,178 +46,54 @@
   unicode-range: U+0100-0130, U+0132-0148, U+014A-0151, U+0154-01C3, U+01C5-0254, U+0256-027B, U+027E-0284, U+0286-0290, U+0292-02A4, U+02A6-02BA, U+02BD-02C5, U+02C7-02D9, U+02DB, U+02DD-0303, U+0306-0307, U+0309-030A, U+030C, U+030F, U+0313, U+0315, U+031B, U+0323, U+0326-0328, U+032C, U+0337-0338, U+0342-0343, U+0346-036F, U+0374-0376, U+037A-037F, U+0384-038A, U+038C, U+038E-0393, U+0395-03A1, U+03A3-03D7, U+03DC-03DD, U+03F0-03F6, U+03F9-03FA, U+03FC-0479, U+0480-049D, U+04A0-04FF, U+052F, U+0E3F, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-1DF5, U+1DFC-1E9B, U+1E9D-1F15, U+1F18-1F1D, U+1F20-1F45, U+1F48-1F4D, U+1F50-1F57, U+1F59, U+1F5B, U+1F5D, U+1F5F-1F7D, U+1F80-1FB4, U+1FB6-1FC4, U+1FC6-1FD3, U+1FD6-1FDB, U+1FDD-1FEF, U+1FF2-1FF4, U+1FF6-1FFE, U+2070-2071, U+2074-208E, U+2090-209C, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20C0, U+20DB-20DE, U+20E8, U+20F0, U+2100-2101, U+2103, U+2105-2106, U+2109, U+2113, U+2116-2117, U+211E-2121, U+2126, U+212A-212B, U+212E, U+2132, U+213B, U+214D, U+2150-217F, U+2183-2186, U+2189, U+2202, U+2205-2206, U+220F, U+2211, U+221A, U+221E, U+222B, U+2236, U+2295-2298, U+2303-2305, U+2325-2327, U+232B, U+2380, U+2387, U+238B, U+23CE-23CF, U+2423, U+2460-2468, U+24B6-24CF, U+24EA, U+2600, U+2605-2606, U+263C, U+2661, U+2665, U+266A-266B, U+26A0, U+2717, U+2756, U+2764, U+2780-2788, U+27EF, U+27F5-27FA, U+2913, U+2A38, U+2B06, U+2B12-2B13, U+2B1C, U+2B24, U+2C7C, U+2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF, U+A92E, U+E000, U+E002-E05E, U+E06A-E0BD, U+E0C8-E0CC, U+E0DC-E0E6, U+E0F3-E0F5, U+E106, U+E109-E10A, U+E10C-E10F, U+E111-E113, U+E117-E118, U+E121-E122, U+E124, U+E12A-E15E, U+E163, U+E1C3, U+E1D2-E1DF, U+E1E1-E2DC, U+EE01-EE07, U+EE09-EE0A, U+EE0C-EE12, U+EE14, U+EE17, U+EE1D-EE45, U+EE47-EE84, U+EE87-EED6, U+EED8-EEE1, U+F6C3, U+1F12F-1F149, U+1F16A-1F16B, U+1F850, U+1F852;
 }
 
-/* PANEL-WALL THEME (2026-10-03). The owner compared three looks of the Status
-   page built on live data, asked what Grafana would do, and chose that: panels
-   edge to edge on a charcoal canvas, green chart lines, blue buttons and links.
-   The surface, text, button and chart values below are Grafana's own, read
-   from its source (packages/grafana-data/src/themes) rather than from memory.
-   It replaces the near-colourless "Obsidian" palette of 2026-09-25 and the
-   blue-grey light theme that went with it.
-
-   THREE ROLES THAT USED TO SHARE ONE TOKEN. In Obsidian the accent was a
-   near-white that served as the button fill, the chart line and the mark for
-   "healthy" all at once. They are separate now, because they are no longer the
-   same colour:
-
-     --color-accent   what you click or focus: buttons, links, the focus ring
-     --color-series   a measured series: a chart line, a bar that is not a state
-     --color-ok       a state: healthy, valid, allowed
-
-   Series and ok are the same green in dark theme, as they are in Grafana, where
-   a bar under its threshold and a plain line are both green. They stay two
-   tokens because a chart is not a claim that something is healthy.
-
-   The older notes below explain why each token exists and were measured on
-   earlier palettes; their reasoning still holds, their numbers are history.
-   The values now in force (WCAG, 4.5:1 for text):
-
-     dark   dim #9799a6      5.43 on line-2 #22252b (worst surface)
-            muted #a4a6b3    6.35 on line-2
-            crit #f55f6e     4.93 on line-2, 5.55 on card #181b1f
-            ok #73bf69       6.86 on line-2
-            white on accent #3d71d9   4.60
-     light  dim #5f6469      4.97 on line-2 #e9eaec (worst surface)
-            link #1b5bd1     5.04 on line-2
-            white on accent #3871dc   4.60
-
-   tests/contrast.spec.ts measures these live in both themes. */
+/* House colours: OpenAI neutrals, with Astryx status colours and corners.
+   Existing names remain aliases so every screen reads the same source tokens.
+   Links use a stronger light blue than info to clear 4.5:1 on cards and picks. */
 @theme {
-  /* The dossier ledger needs this much room for its seven lanes. */
   --container-ledger: 1118px;
-  /* 2026-11-24: the owner's pick 1, "the mix": the dashboard's card surfaces
-     (Overview's #0b0b0d page and #141417 card, hairlines that are white at
-     8%, 16% and 26% over a card, written out opaque so the contrast test can
-     read them) with this product's spacing, words, green series and state
-     colours kept. */
-  --color-bg: #0b0b0d;
-  --color-card: #141417;
-  --color-card-border: #272729;
-  --color-line: #1c1c20;
-  --color-line-2: #1c1c20;
-  --color-field: #141417;
-  --color-border: #3a3a3c;
-  --color-border-hover: #515153;
-  /* The outline of a text box or a dropdown, and nothing else. A field has only
-     its outline to say where it is, so it is held to 3:1 (WCAG 1.4.11) against
-     the fill inside it and the surface around it: 3.51 on field/bg #111217,
-     3.24 on card #181b1f. --color-border above stays the quiet hairline for
-     buttons, which carry a label. Chosen by the owner on 2026-10-04 from three
-     live variants (leave it, stronger on fields, stronger on every control). */
-  --color-field-border: #676b76;
-  --color-txt: #f3f3f5;
-  --color-field-txt: #f3f3f5;
-  --color-muted: #a4a6b3;
-  /* --color-dim and --color-tick were both #777777. Measured from live computed
-     styles against the surfaces they actually sit on, that was below WCAG AA's
-     4.5:1 for normal text everywhere except the page background: 4.31:1 on a
-     card, 4.11:1 on a field, 4.04:1 for the 9px caret on --color-line, and
-     3.81:1 for a band caption on --color-line-2 — the worst case, and the one
-     that sets this value. #858585 clears all five (4.62:1 on line-2 through
-     5.52:1 on the page background). The light block below has the same fix and
-     the same reasoning. Both are locked down by tests/contrast.spec.ts.
+  --color-background-body: #000000;
+  --color-background-card: #181818;
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #B9B9B9;
+  --color-border: #303030;
+  --color-accent: #F3F3F3;
+  --color-accent-muted: #262626;
+  --color-pick-bg: var(--color-accent-muted);
 
-     Cost, recorded rather than hidden: --color-muted is #8a8a8a, so raising dim
-     to #858585 narrows the dim/muted step from ΔL* 7.4 to ΔL* 1.8, i.e. the two
-     quiet greys are now nearly the same colour in dark theme. Light theme was
-     already at ΔL* 2.0 before this change, so the two themes now agree. The
-     hierarchy the token exists for — quiet text against --color-txt #ededed —
-     is untouched: 5.23:1 versus 16.49:1 on a card. Restoring a visible dim/muted
-     step would mean moving --color-muted to about #9a9a9a, which is a second
-     app-wide colour change that nothing here has failed a check on. */
-  --color-dim: #9799a6;
-  --color-grid: #2e3036;
-  --color-tick: #9799a6;
-  --color-accent: #3d71d9;
-  /* --color-link is the accent AS TEXT, and it exists because the accent fails
-     AA as text while passing everywhere else it is used.
-
-     Measured 2026-08-27 on the running app. #0070f3 as 11px text scores 4.47:1
-     on --color-bg, 4.38 on --color-card and 3.97 on --color-field. AA needs 4.5
-     for text this size. Lighthouse caught only the first of those, because the
-     page it audited happened to put one link on the page background; the card
-     and field cases are worse and it never saw them.
-
-     Deliberately NOT a change to --color-accent. That token is also the fill
-     behind white button text, the chart series colour and the focus ring, and
-     each of those is measured and passing at its own job: a filled accent button
-     scores 4.55 with white on it, and moving the fill to fix the text would
-     break the button to fix the link. One meaning, one token.
-
-     #1a80ff scores 4.80 on the worst dark surface. The light block below carries
-     its own value, because the same colour cannot clear 4.5 against both a near
-     black and a near white. */
-  --color-link: #7b96ff;
-  /* The colour of a measured series. See the note at the top of this block. */
-  --color-series: #73bf69;
-  /* One job only: the Host Status "Other" slice, a state the app does not sort
-     (e.g. pending). It must not be told apart from Unknown's grey by shade. */
+  --color-bg: var(--color-background-body);
+  --color-card: var(--color-background-card);
+  --color-card-border: var(--color-border);
+  --color-line: var(--color-background-card);
+  --color-line-2: var(--color-background-card);
+  --color-field: var(--color-background-body);
+  --color-border-hover: var(--color-text-secondary);
+  /* Fields need a stronger edge than the decorative card border. */
+  --color-field-border: #7A7A7A;
+  --color-txt: var(--color-text-primary);
+  --color-field-txt: var(--color-text-primary);
+  --color-muted: var(--color-text-secondary);
+  --color-dim: var(--color-text-secondary);
+  --color-grid: var(--color-border);
+  --color-tick: var(--color-text-secondary);
+  --color-info: #6D9CFE;
+  --color-link: var(--color-info);
+  /* A measured series and a healthy state remain separate roles. */
+  --color-series: #64AF4C;
   --color-purple: #b877d9;
-  --color-ok: #73bf69;
-  --color-warn: #f2cc0c;
-  --color-crit: #f55f6e;
-  --color-other: #9799a6;
-  --color-sev-high: #f55f6e;
-  /* ---------- radius: three roles, and the pill ----------
-     Seven families were in use and the one declared token was used 7 times
-     against rounded-lg's 81: rounded-card 12px, rounded-xl 12px, rounded-lg
-     8px, rounded-md 6px, rounded 4px, rounded-sm 2px, rounded-full. Nothing
-     chose between 6px and 8px on purpose; both mean "a control".
-
-     So the names say what a thing IS rather than how round it is, and a caller
-     picks a role instead of a number:
-
-       surface  cards, dialogs, drawers, the command palette
-       control  anything you click or type into
-       mark     smaller than a control: inline code, legend swatches, chips
-
-     rounded-full stays, and is the one exception: a pill is a shape, not a
-     radius on the scale.
-
-     NO --radius-card ALIAS. Keeping one would leave `rounded-card` a working
-     utility that ui/src/lib/radiusRoles.test.js rejects: a spelling the build
-     accepts and the gate refuses, which is exactly how a migrated name creeps
-     back in. The old name is gone from both.
-
-     THE FOUR DEAD RULES ARE GONE. They used to ship — .rounded-lg, -md, -sm
-     and -xl, emitted because Tailwind scans comments and those names appear in
-     radiusRoles.test.js — and this comment used to say removing them would mean
-     deleting the documentation. It did not: the `@source not` line at the top
-     of this file excludes that one test, which has no markup in it and so can
-     never contribute a real class. Three more went with them (-t-control,
-     -[7px], -(--foo), the denylist examples). The reasoning is at that line.
-
-     What moved, measured rather than eyeballed: rounded-md 6px -> 8px on 12
-     elements, rounded-sm 2px -> 4px on 9 legend swatches (all 8x8px), and
-     rounded-xl 12px -> 12px on the palette overlay, which is a no-op. Nothing
-     else changes value. */
-  /* 2026-11-24, the mix: rounder, the dashboard's 16px card and 10px control. */
-  --radius-surface: 16px;
+  --color-ok: #64AF4C;
+  --color-warn: #FFCE2F;
+  --color-crit: #FF705D;
+  --color-other: #B9B9B9;
+  --color-sev-high: #FF705D;
+  /* Astryx: small marks, controls, and cards/menus. Dashboard pills stay pills. */
+  --radius-surface: 12px;
   --radius-control: 10px;
   --radius-mark: 6px;
 
-  /* ---------- foregrounds for the filled buttons ----------
-     Four `color: '#fff'` literals sat on accent, crit and ok fills. Replacing
-     them with a token meant deciding WHICH token, and measuring the six
-     fill/theme pairs said white is wrong on three of them (WCAG AA 1.4.3, 4.5:1
-     for normal text):
-
-       fill                 white   #050505
-       dark  accent #0070f3  4.55     4.48   -> white
-       dark  crit  #ee4444   3.79     5.38   -> near-black  (white FAILED)
-       dark  ok    #4ade80   1.74    11.70   -> near-black  (white FAILED badly)
-       light accent #0070f3  4.55     4.48   -> white
-       light crit  #dc2626   4.83     4.22   -> white
-       light ok    #16a34a   3.30     6.18   -> near-black  (white FAILED)
-
-     So this is three contrast failures, not four missing tokens. #050505 is the
-     dark theme's own page background, reused rather than a fourth near-black
-     invented for the job. Locked down by tests/contrast.spec.ts. */
-  /* 2026-10-03: the accent is a blue again, so its label is white (4.60).
-     Crit and ok keep a near-black label, now the page colour of this palette:
-     6.01 on crit and 8.36 on ok. */
-  --color-on-accent: #ffffff;
-  --color-on-crit: #111217;
-  --color-on-ok: #111217;
+  --color-on-accent: #0D0D0D;
+  --color-on-crit: #0D0D0D;
+  --color-on-ok: #0D0D0D;
+  --color-on-warn: #0D0D0D;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
   /* ---------- type: three sizes, and weight carries the rest ----------
@@ -267,92 +143,44 @@
 }
 
 :root {
-  --pill-crit-bg: #3b1a22;
-  --pill-crit-fg: #ff8fa0;
-  --pill-warn-bg: #362e10;
-  --pill-warn-fg: #f5d565;
-  /* The ok pill is green in both themes. It was grey here and blue in light,
-     so the same word changed colour with the theme. */
+  --pill-crit-bg: var(--color-background-body);
+  --pill-crit-fg: var(--color-crit);
+  --pill-warn-bg: var(--color-background-body);
+  --pill-warn-fg: var(--color-warn);
   --pill-ok-bg: #1e3324;
-  --pill-ok-fg: #96d98d;
-  --pill-neutral-bg: #1c1c20;
-  --pill-neutral-fg: #b4b6c2;
-  /* The mix (2026-11-24): a card lifts on one faint shadow, and whatever is
-     picked (a button, a ticked row, the current menu item) takes a soft blue
-     tint with a faint ring instead of a solid fill or an outline. */
-  --shadow-surface: 0 1px 2px rgb(0 0 0 / .35);
-  --color-pick-bg: color-mix(in srgb, #7b96ff 12%, transparent);
-  --color-pick-ring: color-mix(in srgb, #7b96ff 35%, transparent);
+  --pill-ok-fg: var(--color-ok);
+  --pill-neutral-bg: #262626;
+  --pill-neutral-fg: #B9B9B9;
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / .5), 0 4px 12px rgb(0 0 0 / .4);
+  --color-pick-ring: transparent;
 }
 
 :root[data-theme="light"] {
-  --color-bg: #f4f5f5;
-  --color-card: #ffffff;
-  --color-card-border: #e6e7e9;
-  --color-line: #f1f2f3;
-  --color-line-2: #e9eaec;
-  --color-field: #ffffff;
-  --color-border: #c9ccd0;
-  --color-border-hover: #9fa3a8;
-  /* 3.55 on field/card #ffffff, 3.25 on bg #f4f5f5. See the dark value. */
-  --color-field-border: #86888b;
-  --color-txt: #17171a;
-  --color-field-txt: #17171a;
-  --color-muted: #555a5f;
-  /* #6b6b6b measured 4.23:1 against --color-line-2 (#e5e5e5), the band-caption
-     background on #changes — the one light surface it failed on. #656565 is the
-     smallest step that clears 4.5:1 there (4.63:1) with margin, and it stays
-     well clear elsewhere (5.02:1 on --color-line, 5.83:1 on a card).
-     Consequence, stated plainly: light --color-muted is #666666, so dim is now
-     one 8-bit step DARKER than muted rather than one step lighter. Nothing in
-     light theme can be both quieter than #666666 and pass 4.5:1 on #e5e5e5, so
-     the alternative was leaving small text below AA. The inversion is ΔL* 0.4 —
-     below the perceptual threshold, unlike the failure it replaces.
-
-     --color-tick was #999999: 2.85:1 on a card at 11px, the worst reading in the
-     whole palette and worse than the finding this change came from. Chart axis
-     labels are ordinary 11px text, not decoration, so they get the same value as
-     dim — which is what the dark block has always done. */
-  --color-dim: #5f6469;
-  --color-grid: #e9eaec;
-  --color-tick: #5f6469;
-  --color-accent: #3871dc;
-  /* White on this blue is 4.60. */
-  --color-on-accent: #ffffff;
-  /* The light theme's accent-as-text is DARKER than the dark theme's: 5.04 on
-     the worst light surface (--color-line-2 at #e9eaec), where the dark
-     theme's #6e9fff would score 2.2. See the note in the dark block. */
-  --color-link: #1b5bd1;
-  /* Grafana's own light green, #56a64b, is 3.02 on white: enough for a line,
-     too close to the limit for the 24px figures that are drawn in this colour.
-     This is its next step down, 4.5 on white. */
-  --color-series: #37872d;
-  --color-purple: #a352cc;
-  --color-ok: #166534;
-  --color-warn: #b45309;
-  --color-crit: #c81e1e;
-  --color-other: #888888;
-  --color-sev-high: #c62633;
-
-  /* Light ok and crit are used as TEXT as well as fills, on the page background
-     (#f4f5f5) and on --color-line-2. The earlier #16a34a / #dc2626 scored 3.04
-     and 4.45 on the page background of the time, so axe failed 200 elements.
-     #166534 scores 6.53 on today's and #c81e1e 5.25; both clear 4.5 on every light surface, and
-     white clears 5.7 or better on either as a fill. */
-  --color-on-ok: #ffffff;
-  --color-on-crit: #ffffff;
-
-  --pill-crit-bg: #fde8e8;
-  --pill-crit-fg: #b91c1c;
-  --pill-warn-bg: #fef3d6;
-  --pill-warn-fg: #92600a;
-  --pill-ok-bg: #e3f1e5;
-  --pill-ok-fg: #14602f;
-  --pill-neutral-bg: #ecedef;
-  --pill-neutral-fg: #4a4f55;
-  --shadow-surface: 0 1px 2px rgb(0 0 0 / .04), 0 1px 1px rgb(0 0 0 / .02);
-  --color-pick-bg: color-mix(in srgb, #3e63dd 7%, transparent);
-  --color-pick-ring: color-mix(in srgb, #3e63dd 25%, transparent);
+  --color-other: #5D5D5D;
+  --color-sev-high: #C9303A;
+  --pill-neutral-bg: #EBEBEB;
+  --pill-neutral-fg: #5D5D5D;
+  --color-background-body: #FFFFFF;
+  --color-background-card: #F9F9F9;
+  --color-text-primary: #0D0D0D;
+  --color-text-secondary: #5D5D5D;
+  --color-border: #EDEDED;
+  --color-accent: #181818;
+  --color-accent-muted: #EBEBEB;
+  --color-field-border: #8F8F8F;
+  --color-info: #0071DD;
+  --color-link: #0068CC;
+  --color-series: #198100;
+  --color-purple: #9e50c6;
+  --color-ok: #198100;
+  --color-warn: #8A5A00;
+  --color-crit: #C7303A;
+  --color-on-accent: #FFFFFF;
+  --color-on-ok: #FFFFFF;
+  --color-on-crit: #FFFFFF;
+  --color-on-warn: #FFFFFF;
+  --pill-ok-bg: #f1f8ee;
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .06);
 }
 
 /* ---------- density tokens ----------
@@ -411,7 +239,7 @@ html[data-density="compact"] {
 /* ---------- record layout: the Risk tabs ----------
    Security, Incidents and Audit are where the operator acts (ack, block,
    load older), so each leads with its working table and runs dense and
-   square: compact's row height on the standard card pad, no corner radius. The lead table sits on
+   compact: compact's row height on the standard card pad, with house corners. The lead table sits on
    the page under one rule instead of in a filled box. Border WIDTHS are left
    alone so no panel's measured width moves; only colours change. */
 [data-layout="record"] {
@@ -856,7 +684,7 @@ a.text-link,
    !important only where a call site sets the colour inline.
 
    A button group that picks one thing is a row of pills, and the picked one is
-   a soft blue tint with a faint ring. Overview's tiles (.ov-kpi) keep their
+   a quiet grey fill. Overview's tiles (.ov-kpi) keep their
    own pick. Text stays --color-txt, so 4.5:1 holds on the tint. */
 /* 22px, not 999px: a one-line button (up to 44px tall) is still a full pill,
    and anything taller (a two-line choice, a row that wraps) gets rounded
@@ -872,7 +700,7 @@ main :has(> button[aria-pressed]:not(.ov-kpi, .as-row)):not(ul, li, nav, [role="
 main ul:has(> li > button[aria-pressed]) button { border-radius: var(--radius-control) }
 /* A side list of choices (Automate's jobs) is a list, not pills: its rows are
    split by straight lines. */
-main nav > button[aria-pressed]:not(.ov-kpi, .as-row) { border-radius: 0 }
+main nav > button[aria-pressed]:not(.ov-kpi, .as-row) { border-radius: var(--radius-control) }
 main button[aria-pressed="true"]:not(.ov-kpi),
 main .pick-on {
   background: var(--color-pick-bg) !important;
@@ -954,3 +782,6 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
 
 /* The one page-title style: PageTitle (kit.jsx) and the first-run choice. */
 .page-title { font-size: var(--text-title) !important; font-weight: 600 !important; line-height: 1.2 !important; letter-spacing: -.01em !important }
+
+/* Keep the composer and examples readable when the conversation fills the card. */
+.ai-chat > :not([role="log"]) { flex-shrink: 0; }

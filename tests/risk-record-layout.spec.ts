@@ -41,7 +41,7 @@ for (const c of CASES) {
       return { bg: s.backgroundColor, radius: s.borderTopLeftRadius, side: s.borderLeftColor };
     });
     expect(style.bg).not.toBe('rgba(0, 0, 0, 0)');
-    expect(style.radius).toBe('16px');
+    expect(style.radius).toBe('12px');
     expect(style.side).not.toBe('rgba(0, 0, 0, 0)');
   });
 }

@@ -1,0 +1,500 @@
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
+import type { Page } from '@playwright/test';
+
+const ACCOUNT = 'wizard-account/-';
+const SPACE = 'ipam/ip_space/wizard';
+const BLOCK = 'ipam/address_block/wizard';
+const SUBNET = 'ipam/subnet/wizard';
+const ZONE = 'dns/auth_zone/wizard';
+const TEMPLATE = 'amer/lab/wizard.yaml';
+const jobs = [
+  ['ip', 'Get an IP address', 'Get the address'],
+  ['dns', 'Add a DNS name', 'Create'],
+  ['network', 'Make a new network', 'Build it'],
+  ['branch', 'Set up a branch office', 'Build it'],
+  ['demo', 'Get a demo ready', 'Build it'],
+] as const;
+
+test.beforeEach(async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: ACCOUNT, tenants: [] } }));
+  await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: ACCOUNT, runs: [] } }));
+  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ json: { spaces: [{ id: SPACE, name: 'Wizard space', yours: false }] } }));
+  await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: BLOCK, address: '10.30.0.0', cidr: 16 }] } }));
+  await page.route('**/api/ipam/subnets*', (r) => r.fulfill({ json: { subnets: [{ id: SUBNET, address: '10.30.1.0', cidr: 24 }] } }));
+  await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [{ id: ZONE, fqdn: 'wizard.example.' }] } }));
+  await page.route('**/api/templates', (r) => r.fulfill({ json: [{ name: TEMPLATE, site: 'Wizard branch', type: 'site', valid: true }] }));
+});
+
+async function details(page: Page, id = 'network') {
+  const box = await startJob(page, id);
+  if (id === 'dns') await box.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(ZONE);
+  else await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+  if (id === 'ip') await box.getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
+  if (id === 'network') await box.getByRole('combobox', { name: 'Address block', exact: true }).selectOption(BLOCK);
+  await nextStep(box, 3, 'Details');
+  if (id === 'dns') {
+    await box.getByRole('textbox', { name: 'Name', exact: true }).fill('printer');
+    await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.7');
+  } else if (id === 'branch') {
+    await box.getByRole('combobox', { name: 'Site template' }).selectOption(TEMPLATE);
+    await box.getByRole('textbox', { name: 'Site name' }).fill('test-branch');
+  } else if (id === 'demo') {
+    await box.getByRole('textbox', { name: 'Customer or call name' }).fill('test-call');
+    await box.getByRole('checkbox', { name: /Include a demo DNS server/ }).uncheck();
+  } else await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('test-printer');
+  return box;
+}
+
+function result(body: { dry: boolean }) {
+  return body.dry ? {
+    ok: true, dry_run: true, addresses: [{ address: '10.30.1.7' }],
+    record: { name_in_zone: 'printer', type: 'A', rdata: { address: '10.30.1.7' } },
+    would_create: { address: '10.30.1.16', cidr: 28 },
+    subnets: [{ address: '10.30.1.0/24', name: 'test-branch', id: '(dry-run)' }],
+  } : { ok: true, addresses: [{ address: '10.30.1.7' }], run: { objects: [{ kind: 'subnet', label: '10.30.1.16/28' }] } };
+}
+
+for (const [id, label, apply] of jobs) {
+  test(`${label}: five steps, automatic Preview, then ${apply} and Built`, async ({ page }) => {
+    const posts: { dry: boolean }[] = [];
+    const endpoint = id === 'ip' ? '/api/selfservice/allocate' : id === 'dns' ? '/api/dns/records' : '/api/desk/run';
+    await page.route(`**${endpoint}`, (r) => {
+      const body = r.request().postDataJSON();
+      posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, id);
+    await expect(box.getByRole('combobox', { name: 'IP space', exact: true })).toHaveCount(0);
+    expect(posts).toEqual([]);
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ dry: true });
+    await expect(box.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
+    await box.getByRole('button', { name: apply, exact: true }).click();
+    await expectStep(box, 5, 'Built');
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toMatchObject({ dry: false });
+    await expect(box.getByRole('link', { name: 'Remove what was made' })).toHaveAttribute('href', '#made');
+    await expect(box.getByRole('button', { name: 'Start another', exact: true })).toBeVisible();
+  });
+}
+
+test('Built keeps partial-failure warnings and the reply’s write route', async ({ page }) => {
+  await page.route('**/api/mcp/write-status', (r) => r.fulfill({ json: { mcp: true } }));
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON();
+    return r.fulfill({ json: body.dry ? result(body) : {
+      ok: true, addresses: [{ address: '10.30.1.9' }], warning: 'The name could not be set', _via: { mcp: 1, api: 0 },
+    } });
+  });
+  const box = await details(page, 'ip');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
+  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  await expect(box.getByRole('status')).toHaveText('Done. 10.30.1.9 is yours. Note: The name could not be set.');
+  await expect(box.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
+});
+
+test('DNS Built says when the requested reverse record was made', async ({ page }) => {
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/dns/records', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: { ok: true, record: { type: 'A' }, ...(body.dry ? { reverse_zone: 'found' } : {}) } });
+  });
+  const box = await details(page, 'dns');
+  await nextStep(box, 4, 'Check what will be made');
+  await box.locator('[data-write-line="ptr"]').getByRole('checkbox').check();
+  await box.getByRole('button', { name: 'Create', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  await expect(box.getByRole('status')).toContainText('printer.wizard.example now points to 10.30.1.7, and its reverse record is made.');
+  expect(posts.at(-1)).toMatchObject({ dry: false, create_ptr: true });
+});
+
+for (const id of ['ip', 'dns', 'network']) {
+  test(`${id}: the check step offers both copy recipes`, async ({ page }) => {
+    const endpoint = id === 'ip' ? '/api/selfservice/allocate' : id === 'dns' ? '/api/dns/records' : '/api/desk/run';
+    await page.route(`**${endpoint}`, (r) => r.fulfill({ json: result(r.request().postDataJSON()) }));
+    const box = await details(page, id);
+    await expect(box.locator('[data-terraform], [data-ansible]')).toHaveCount(0);
+    await nextStep(box, 4, 'Check what will be made');
+    for (const tool of ['Terraform', 'Ansible']) await expect(box.getByText(`Run this from ${tool} instead`, { exact: true })).toBeVisible();
+  });
+}
+
+test('address-block filtering and automatic choice use the network shown in the preview', async ({ page }) => {
+  const requests: Record<string, unknown>[] = [];
+  const networkReads: string[] = [];
+  await page.route('**/api/ipam/subnets*', (r) => {
+    networkReads.push(new URL(r.request().url()).searchParams.get('block') || '');
+    return r.fulfill({ json: { subnets: [
+      { id: 'small', address: '10.30.1.0', cidr: 29, utilization: { free: 1 } },
+      { id: SUBNET, address: '10.30.2.0', cidr: 24, utilization: { free: 200 } },
+    ] } });
+  });
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON(); requests.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await startJob(page, 'ip');
+  await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+  await box.getByRole('combobox', { name: 'Address block', exact: true }).selectOption(BLOCK);
+  await expect.poll(() => networkReads).toContain(BLOCK);
+  await expect(box.getByRole('combobox', { name: 'Network', exact: true })).toHaveValue('');
+  await expect(box).toContainText('Any network with room (now 10.30.2.0/24)');
+  await nextStep(box, 3, 'Details');
+  await box.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
+  await nextStep(box, 4, 'Check what will be made');
+  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  expect(requests).toEqual([
+    { dry: true, subnet_id: SUBNET, count: 2, name: '' },
+    { dry: false, subnet_id: SUBNET, count: 2, name: '' },
+  ]);
+});
+
+test('the Details step links a bad MAC to its explanation and shows the cloud size limit', async ({ page }) => {
+  const address = await details(page, 'ip');
+  await address.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
+  const mac = address.getByRole('textbox', { name: 'Device MAC address' });
+  await mac.fill('aa:bb');
+  await expect(mac).toHaveAttribute('aria-invalid', 'true');
+  await expect(mac).toHaveAccessibleDescription('Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.');
+  await expect(address.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  const network = await details(page, 'network');
+  await network.getByRole('radio', { name: 'AWS', exact: true }).check();
+  await expect(network).toContainText('AWS does not allow a network smaller than /28');
+});
+
+for (const restart of ['browser Back', 'Start another']) {
+  test(`${restart} after Built clears the finished job without another preview or write`, async ({ page }) => {
+    const posts: { dry: boolean }[] = [];
+    await page.route('**/api/selfservice/allocate', (r) => {
+      const body = r.request().postDataJSON(); posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, 'ip');
+    await nextStep(box, 4, 'Check what will be made');
+    await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+    await expectStep(box, 5, 'Built');
+    if (restart === 'browser Back') await page.goBack();
+    else await box.getByRole('button', { name: 'Start another', exact: true }).click();
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await expect(wizard(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+    await expect(wizard(page).locator('[data-write-preview]')).toHaveCount(0);
+    expect(posts.map((p) => p.dry)).toEqual([true, false]);
+    await page.goBack();
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    expect(posts).toHaveLength(2);
+    await nextStep(wizard(page), 2, 'Where');
+    await wizard(page).getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+    await wizard(page).getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
+    await nextStep(wizard(page), 3, 'Details');
+    await expect(wizard(page).getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('');
+  });
+}
+
+test('reloading Built starts at the first step and never previews the finished job', async ({ page }) => {
+  const posts: { dry: boolean }[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await details(page, 'ip');
+  await nextStep(box, 4, 'Check what will be made');
+  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await expectStep(box, 5, 'Built');
+  await page.reload();
+  await expectStep(wizard(page), 1, 'What do you want to do');
+  expect(posts.map((p) => p.dry)).toEqual([true, false]);
+});
+
+for (const id of ['network', 'branch', 'demo']) {
+  test(`${id}: More options reaches the longer form from the first step`, async ({ page }) => {
+    await page.goto(`/#automate?job=${id}`);
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await wizard(page).getByRole('link', { name: 'More options', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#automate\\?job=${id}&more=1$`));
+    await expect(page.locator(`[data-automate-job="${id}"] [data-provision-page]`)).toBeVisible();
+  });
+}
+
+test('More options carries the network answers to the longer form', async ({ page }) => {
+  const box = await details(page, 'network');
+  await box.getByRole('link', { name: 'More options', exact: true }).click();
+  const form = page.locator('[data-provision-page]');
+  await expect(form.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue(SPACE);
+  await expect(form.getByRole('combobox', { name: 'Address block', exact: true })).toHaveValue(BLOCK);
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('test-printer');
+});
+
+test('Other things you can do opens Describe, Give back and Change a DNS record', async ({ page }) => {
+  for (const [id, label] of [['describe', 'Describe a job'], ['giveback', 'Give back an address'], ['records', 'Change a DNS record']]) {
+    await page.goto('/#automate?job=ip');
+    await wizard(page).getByRole('navigation', { name: 'Other things you can do' }).getByRole('link', { name: label }).click();
+    await expect(page.locator(`[data-automate-job="${id}"]`)).toBeVisible();
+  }
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: step track, selected menu row and hovered row stay visible`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+    await page.goto('/#automate');
+    const track = wizard(page).locator('.wizard-bar button').last();
+    const selected = page.locator('[data-job-rail] .menu-page[aria-current="page"]');
+    const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Get an address$/ });
+    const border = theme === 'light' ? 'rgb(237, 237, 237)' : 'rgb(48, 48, 48)';
+    const picked = theme === 'light' ? 'rgb(235, 235, 235)' : 'rgb(38, 38, 38)';
+    await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(border);
+    await expect(selected).toHaveCSS('background-color', picked);
+    await expect(selected).toHaveCSS('font-weight', '600');
+    await hover.hover();
+    await expect(hover).toHaveCSS('background-color', border);
+    await selected.hover();
+    await expect(selected).toHaveCSS('background-color', picked);
+  });
+}
+
+test('step counts, keyboard focus, and the missing-answer reason follow the current step', async ({ page }) => {
+  await page.goto('/#automate?job=ip');
+  const box = wizard(page);
+  await expectStep(box, 1, 'What do you want to do');
+  await expect(box.getByRole('radio')).toHaveCount(5);
+  await expect(box.getByRole('radio', { name: 'Get an IP address' })).toBeChecked();
+  const bar = box.getByRole('list', { name: 'Steps', exact: true });
+  for (const button of await bar.getByRole('button').all()) await expect(button).toBeDisabled();
+  await box.getByRole('button', { name: 'Next', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expectStep(box, 2, 'Where');
+  await expect(box.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
+  const next = box.getByRole('button', { name: 'Next', exact: true });
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveAccessibleDescription('To preview, pick an IP space and pick a network.');
+  await expect(bar.getByRole('button').nth(0)).toBeEnabled();
+  await expect(bar.getByRole('button').nth(2)).toBeDisabled();
+  await bar.getByRole('button').nth(0).focus();
+  await page.keyboard.press('Enter');
+  await expectStep(box, 1, 'What do you want to do');
+  await expect(box.getByRole('heading', { name: 'What do you want to do' })).toBeFocused();
+});
+
+test('Back clears Preview and changing an answer requires a fresh Preview', async ({ page }) => {
+  const posts: { dry: boolean; input: { name: string } }[] = [];
+  await page.route('**/api/desk/run', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await details(page);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
+  await box.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectStep(box, 3, 'Details');
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('changed-printer');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
+  expect(posts.map((p) => p.input.name)).toEqual(['test-printer', 'changed-printer']);
+  expect(posts.every((p) => p.dry)).toBe(true);
+  const draft = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(draft).not.toContain('would_create');
+  expect(draft).not.toContain('10.30.1.16');
+});
+
+test('a read-only Preview offers Allow changes in place and confirms the named account', async ({ page }) => {
+  let writable = false;
+  const permissions: unknown[] = [];
+  const writes: unknown[] = [];
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, tenant: ACCOUNT, label: 'Wizard account', writable } }));
+  await page.route('**/api/vault/tenant-writable', (r) => {
+    permissions.push(r.request().postDataJSON()); writable = true;
+    return r.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/desk/run', (r) => {
+    const body = r.request().postDataJSON();
+    if (!body.dry) writes.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await details(page);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeDisabled();
+  const allow = box.getByRole('switch', { name: 'Allow changes' });
+  await expect(allow).toHaveAttribute('aria-checked', 'false');
+  await allow.click();
+  await expect(box).toContainText('Only do this on a tenant you own. You can switch it back in Settings.');
+  await expect(box).toContainText('Wizard account');
+  expect(permissions).toEqual([]);
+  expect(writes).toEqual([]);
+  await box.getByRole('button', { name: 'Yes, allow changes' }).click();
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
+  expect(permissions).toEqual([{ id: ACCOUNT, writable: true }]);
+  expect(writes).toEqual([]);
+});
+
+test('safe answers survive reload, resume at the address step, and stay with their account', async ({ page }) => {
+  const box = await details(page);
+  await expect(page).toHaveURL(/#automate\?job=network&step=3$/);
+  await expect.poll(() => page.evaluate((account) => localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(account)}:job-network`), ACCOUNT)).toContain('test-printer');
+  await page.reload();
+  await expectStep(box, 3, 'Details');
+  await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'other-account', tenants: [] } }));
+  await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: 'other-account', runs: [] } }));
+  await page.reload();
+  await expectStep(box, 2, 'Where');
+  await expect(box.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('');
+});
+
+test('an empty IP space list gives a next step and keeps Next disabled', async ({ page }) => {
+  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ json: { spaces: [] } }));
+  const box = await startJob(page, 'network');
+  await expect(box.getByText('You have no IP spaces yet. Create one in Infoblox first, then come back.')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+});
+
+test('an empty DNS zone list gives a next step and keeps Next disabled', async ({ page }) => {
+  await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [] } }));
+  const box = await startJob(page, 'dns');
+  await expect(box.getByText('You have no DNS zones yet. Create one in Infoblox first, then come back.')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+});
+
+test('a failed Preview uses plain words and offers a fresh Preview without writing', async ({ page }) => {
+  let posts = 0;
+  await page.route('**/api/desk/run', (r) => {
+    posts++;
+    expect(r.request().postDataJSON().dry).toBe(true);
+    return r.fulfill({ status: 502, json: { ok: false, error: 'HTTP 502' } });
+  });
+  const box = await details(page);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.getByRole('alert')).toHaveText('Bloxsmith could not reach the service. Check your connection. Try again.');
+  await expect(box).not.toContainText('HTTP 502');
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await box.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect.poll(() => posts).toBe(2);
+});
+
+for (const option of ['Lock to one device (MAC address)', 'Also give it a DNS name']) {
+  test(`two addresses ignore the hidden ${option} fields, including after reload`, async ({ page }) => {
+    const posts: Record<string, unknown>[] = [];
+    await page.route('**/api/selfservice/allocate', (r) => {
+      const body = r.request().postDataJSON(); posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, 'ip');
+    await box.getByRole('checkbox', { name: option, exact: true }).check();
+    await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    await box.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
+    await expect(box.getByRole('checkbox', { name: option, exact: true })).toBeDisabled();
+    await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+    await expect.poll(() => page.evaluate((account) => JSON.parse(localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(account)}:job-ip`) || '{}').count, ACCOUNT)).toBe('2');
+    await page.reload();
+    await expectStep(box, 3, 'Details');
+    await expect(box.getByRole('textbox', { name: 'Device MAC address' })).toHaveCount(0);
+    await expect(box.getByRole('combobox', { name: 'Zone', exact: true })).toHaveCount(0);
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    expect(posts).toEqual([{ dry: true, subnet_id: SUBNET, count: 2, name: 'test-printer' }]);
+  });
+}
+
+test('Back twice after choosing a different job reopens the saved Details step', async ({ page }) => {
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    const body = r.request().postDataJSON(); posts.push(body);
+    return r.fulfill({ json: result(body) });
+  });
+  const box = await details(page, 'ip');
+  await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
+  await expectStep(wizard(page), 1, 'What do you want to do');
+  await wizard(page).getByRole('radio', { name: 'Add a DNS name', exact: true }).click();
+  await expect(page).toHaveURL(/job=dns&step=2$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/job=ip&step=1$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/job=ip&step=3$/);
+  await expectStep(box, 3, 'Details');
+  await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  expect(posts).toHaveLength(1);
+});
+
+for (const id of ['ip', 'dns']) for (const earlier of [2, 3]) {
+  test(`${id}: clicking step ${earlier} from Built starts fresh and the next check previews once`, async ({ page }) => {
+    const posts: { dry: boolean }[] = [];
+    const endpoint = id === 'ip' ? '/api/selfservice/allocate' : '/api/dns/records';
+    await page.route(`**${endpoint}`, (r) => {
+      const body = r.request().postDataJSON(); posts.push(body);
+      return r.fulfill({ json: result(body) });
+    });
+    const box = await details(page, id);
+    await nextStep(box, 4, 'Check what will be made');
+    await box.getByRole('button', { name: id === 'ip' ? 'Get the address' : 'Create', exact: true }).click();
+    await expectStep(box, 5, 'Built');
+    await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(earlier - 1).click();
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await nextStep(wizard(page), 2, 'Where');
+    if (id === 'ip') {
+      await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
+      await box.getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
+    } else await box.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(ZONE);
+    await nextStep(box, 3, 'Details');
+    if (id === 'dns') await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.8');
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    await expectStep(box, 4, 'Check what will be made');
+    expect(posts.map(p => p.dry)).toEqual([true, false, true]);
+  });
+}
+
+test('a later runs reply for a different account name does not replace the open wizard', async ({ page }) => {
+  let release = () => {};
+  let arrived = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/desk/runs*', async (r) => {
+    await held;
+    await r.fulfill({ json: { tenant: 'a-different-runs-name', runs: [] } });
+    arrived = true;
+  });
+  try {
+    const box = await details(page);
+    const name = await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).elementHandle();
+    release();
+    await expect.poll(() => arrived).toBe(true);
+    await expectStep(box, 3, 'Details');
+    await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
+    expect(await name!.evaluate(el => el.isConnected)).toBe(true);
+  } finally { release(); }
+});
+
+for (const id of jobs.map(([id]) => id)) {
+  test(`${id} fits 390px through Where, Details and Preview`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/desk/run', (r) => r.fulfill({ json: result({ dry: true }) }));
+    await page.route('**/api/selfservice/allocate', (r) => r.fulfill({ json: result({ dry: true }) }));
+    await page.route('**/api/dns/records', (r) => r.fulfill({ json: result({ dry: true }) }));
+    const box = await details(page, id);
+    const fits = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      const bounds = (await box.locator('.wizard').boundingBox())!;
+      expect(bounds.width).toBeLessThanOrEqual(390);
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    };
+    await fits();
+    await box.getByRole('button', { name: 'Back', exact: true }).click();
+    await expectStep(box, 2, 'Where');
+    await fits();
+    await nextStep(box, 3, 'Details');
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    await fits();
+  });
+}

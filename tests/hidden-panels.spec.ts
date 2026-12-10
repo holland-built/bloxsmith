@@ -122,7 +122,7 @@ test.describe('a service the tenant does not own', () => {
     await page.goto('/#network');
 
     await expect(hiddenRow(page)).toContainText('no DHCP service detected');
-    await expect(page.getByText('DHCP Leases')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'DHCP Leases', exact: true })).toHaveCount(0);
     await expect(page.getByText('Utilization Distribution')).toBeVisible();
     await expect(page.getByText('IP spaces — most used')).toBeVisible();
   });
@@ -154,7 +154,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await expect(hiddenRow(page)).toHaveCount(0);
 
     await page.goto('/#network');
-    await expect(page.getByText('DHCP Leases')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'DHCP Leases', exact: true })).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
   });
 

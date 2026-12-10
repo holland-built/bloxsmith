@@ -1,17 +1,23 @@
-- main "Changes tab":
-  - heading "Changes" [level=1]
-  - text: /Last \d+ hours only Updated .+/
+- main "What changed page":
+  - heading "What changed" [level=1]
+  - text: /Last 6 hours only Updated \d+:\d+ PM/
+  - term: What it is for
+  - definition: /See changes made in the Infoblox Portal in the last \d+ hours\./
+  - term: When to use it
+  - definition: Use it when you need to trace a recent change.
+  - term: What it can change
+  - definition: Read only It reads the Infoblox activity log.
   - button "Arrange panels"
   - heading "Worth a look" [level=2]
   - 'button "About: Worth a look"': "About: ⓘ"
   - 'button "Options: Worth a look"'
   - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
-  - status: /Based on the newest \d+ changes by people; older ones weren't checked/
+  - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
   - heading "Changed objects" [level=2]
   - 'button "About: Changed objects"': "About: ⓘ"
   - 'button "Options: Changed objects"'
-  - status: /Based on the newest \d+ changes; older ones weren't checked/
-  - text: /\d+ changes · \d+ objects · \d+:\d+:\d+–\d+:\d+:\d+ \d+ of these \d+ are automated Deleted or failed Out of hours Everything else/
+  - status: /Based on the newest \d+ changes; older ones weren't checked \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
+  - text: /5 changes · 4 objects · \d+:\d+:\d+–\d+:\d+:\d+ 5 of these 5 are automated Deleted or failed Out of hours Everything else/
   - table "Changed objects, grouped by resource":
     - row "Severity Local time Action Result Who Type Flags":
       - columnheader "Severity"
@@ -27,7 +33,7 @@
         - rowheader "IP address":
           - heading "IP address" [level=3]
         - cell "2 changes · 1 worked · 1 failed"
-      - 'row /Deleted or failed \d+-\d+-\d+:\d+:\d+ Changed Failed actor-gamma automated account Failed/':
+      - row /Deleted or failed \d+-\d+-\d+:\d+:\d+ Changed Failed actor-gamma automated account Failed/:
         - cell "Deleted or failed"
         - cell /\d+-\d+-\d+:\d+:\d+/
         - cell "Changed"
