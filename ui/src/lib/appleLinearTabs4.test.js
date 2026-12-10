@@ -94,3 +94,17 @@ test('Unread Visibility rows retain a one-pixel edge in both themes', () => {
     assert.ok(contrast(colour(theme, '--color-warn-on-pick'), colour(theme, '--color-fill-quiet')) >= 3)
   }
 })
+
+test('Health and Value print on white with field edges and readable text', () => {
+  for (const file of ['tabs/HealthReport.css', 'tabs/value/Value.css']) {
+    const print = read(file).split('@media print {')[1]
+    assert.match(print, /--color-card: #FFFFFF;/)
+    for (const match of print.matchAll(/--color-(?:card-border|border|line-2|grid): (#[\da-f]{6});/gi)) {
+      assert.equal(match[1], '#86868B')
+    }
+    for (const [, token, hex] of print.matchAll(/--color-(txt|muted|crit|warn|ok|link|chart-tick): (#[\da-f]{6});/gi)) {
+      const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+      assert.ok(contrast(rgb, [255, 255, 255]) >= 4.5, `${file}: ${token}`)
+    }
+  }
+})

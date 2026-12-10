@@ -42,7 +42,7 @@
   html:has(.health-report) { color-scheme: light !important }
   body:has(.health-report) *:not(:has(.health-report)):not(.health-report):not(.health-report *) { display: none !important }
   html:has(.health-report), body:has(.health-report), body:has(.health-report) *:has(.health-report) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #FFFFFF !important; transform: none !important; animation: none !important }
-  .health-report { page: health-report; padding: 0; background: #FFFFFF; color: #1D1D1F; --color-card: #F5F5F7; --color-txt: #1D1D1F; --color-muted: #66666B; --color-card-border: #D2D2D7; --color-border: #D2D2D7; --color-crit: #C9303A; --color-warn: #8A6A00; --color-ok: #198100; --color-link: #0066CC; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  .health-report { page: health-report; padding: 0; background: #FFFFFF; color: #1D1D1F; --color-card: #FFFFFF; --color-txt: #1D1D1F; --color-muted: #66666B; --color-card-border: #86868B; --color-border: #86868B; --color-crit: #C9303A; --color-warn: #8A6A00; --color-ok: #198100; --color-link: #0066CC; print-color-adjust: exact; -webkit-print-color-adjust: exact }
   .hr-actions, .hr-passed { display: none !important }.hr-passed-print { display: block }
   .hr-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)) }.hr-tiles > :last-child { grid-column: auto }
   .hr-grid-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) }.hr-table { overflow: visible }.hr-table table { min-width: 0; table-layout: fixed }.hr-table th, .hr-table td { padding: 6px }

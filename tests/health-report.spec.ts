@@ -130,6 +130,9 @@ for (const theme of ['light', 'dark']) {
     expect(await report(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(report(page).locator('.hr-passed-print')).toBeVisible();
     await expect(report(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(report(page).locator('.hr-card').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
+    await expect(report(page).locator('.hr-table th').first()).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     fs.mkdirSync('mockups', { recursive: true }); await page.screenshot({ path: `mockups/health-report-print-${theme}.png`, fullPage: true });
   });
