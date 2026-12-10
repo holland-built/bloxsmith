@@ -1,54 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { setGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
-
-// Which tenant a change would land in, and whether it may be changed.
-//
-// NOT useApi, deliberately. This is a permission verdict that sits beside a
-// tenant name, and useApi's guard is per url, not per request: a poll and a
-// refetch for the same url can both be in flight and the older answer can land
-// last, putting a revoked "Changes allowed" back on screen. So each read is
-// numbered here and only the newest answer is kept. Two more rules follow from
-// what the words are for:
-//
-//   - a read that FAILS discards the old verdict (the chip says "Can't tell"),
-//     rather than leaving the last good one looking current; and
-//   - when Settings or Provision has just granted or revoked, `bx:write-target`
-//     hides the verdict until the re-read lands, so the old one is not shown
-//     for even the moment the new one is in flight.
-function useWriteTarget() {
-  const [state, setState] = useState({ checking: true, data: null, error: false })
-  const asked = useRef(0)
-  const read = useCallback((hide) => {
-    const mine = ++asked.current
-    if (hide) setState({ checking: true, data: null, error: false })
-    fetch('/api/vault/write-target', { cache: 'no-store' })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        return r.json()
-      })
-      .then((data) => { if (mine === asked.current) setState({ checking: false, data, error: false }) })
-      .catch(() => { if (mine === asked.current) setState({ checking: false, data: null, error: true }) })
-  }, [])
-  useEffect(() => {
-    read(false)
-    // Skipped while the browser tab is hidden, like every useApi poll; the
-    // visibility change below reads it again on the way back.
-    const id = setInterval(() => { if (!document.hidden) read(false) }, 30000)
-    const back = () => { if (!document.hidden) read(false) }
-    document.addEventListener('visibilitychange', back)
-    const on = () => read(true)
-    window.addEventListener('bx:write-target', on)
-    return () => {
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', back)
-      window.removeEventListener('bx:write-target', on)
-    }
-  }, [read])
-  return state
-}
 
 // Long enough that repeated presses cannot keep emptying the server's cache
 // while the slowest reads (3.5-7.5s cold) are still coming back.
@@ -114,7 +68,7 @@ const subscribeHash = (cb) => {
   return () => window.removeEventListener('hashchange', cb)
 }
 
-export default function ConnStatus() {
+export default function ConnStatus({ write }) {
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
   const chipRef = useRef(null)
@@ -152,10 +106,6 @@ export default function ConnStatus() {
   // it always did, which also keeps the server's full aggregate warm for the
   // pages above.
   const { data: rows, error: dataError, loading: dataLoading } = useApi('/api/data', { poll: 60000, adoptIfFresherThan: 45000, live: true })
-
-  // The write state sits beside the tenant name because it is the one fact an
-  // operator needs before pressing Provision.
-  const write = useWriteTarget()
 
   useEffect(() => {
     const onLocked = () => setLocked(true)

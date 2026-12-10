@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { authFetch } from './authFetch.js'
 import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
 
@@ -51,24 +51,48 @@ export function useChangeRef() {
   return { on, ref, change: setRef, valid: validRef(ref) }
 }
 
-// A report is opt-in even on a read-only account. Clear the old answer while
-// re-reading so a setting change cannot keep the previous account's report on.
-export function useHealthReportSetting() {
-  const [state, setState] = useState({ loading: true, enabled: false, name: '' })
-  useEffect(() => {
-    let live = true
-    let seq = 0
-    const load = async () => {
-      const mine = ++seq
-      setState({ loading: true, enabled: false, name: '' })
-      const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
-      if (!live || mine !== seq) return
-      const d = r.data
-      setState({ loading: false, enabled: !!(r.ok && d?.known && d.health_report), name: d?.label || d?.tenant || 'This account', tenant: d?.tenant || '', error: !r.ok || !d?.known ? (d?.reason || d?.error || 'Could not read the report setting.') : '' })
-    }
-    load()
-    window.addEventListener('bx:write-target', load)
-    return () => { live = false; window.removeEventListener('bx:write-target', load) }
+// Which tenant a change would land in, and whether it may be changed.
+//
+// NOT useApi, deliberately. This is a permission verdict that sits beside a
+// tenant name, and useApi's guard is per url, not per request: a poll and a
+// refetch for the same url can both be in flight and the older answer can land
+// last, putting a revoked "Changes allowed" back on screen. So each read is
+// numbered here and only the newest answer is kept. Two more rules follow from
+// what the words are for:
+//
+//   - a read that FAILS discards the old verdict (the chip says "Can't tell"),
+//     rather than leaving the last good one looking current; and
+//   - when Settings or Provision has just granted or revoked, `bx:write-target`
+//     hides the verdict until the re-read lands, so the old one is not shown
+//     for even the moment the new one is in flight.
+export function useWriteTarget() {
+  const [state, setState] = useState({ checking: true, data: null, error: false })
+  const asked = useRef(0)
+  const read = useCallback((hide) => {
+    const mine = ++asked.current
+    if (hide) setState({ checking: true, data: null, error: false })
+    fetch('/api/vault/write-target', { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
+      .then((data) => { if (mine === asked.current) setState({ checking: false, data, error: false }) })
+      .catch(() => { if (mine === asked.current) setState({ checking: false, data: null, error: true }) })
   }, [])
+  useEffect(() => {
+    read(false)
+    // Skipped while the browser tab is hidden, like every useApi poll; the
+    // visibility change below reads it again on the way back.
+    const id = setInterval(() => { if (!document.hidden) read(false) }, 30000)
+    const back = () => { if (!document.hidden) read(false) }
+    document.addEventListener('visibilitychange', back)
+    const on = () => read(true)
+    window.addEventListener('bx:write-target', on)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('bx:write-target', on)
+    }
+  }, [read])
   return state
 }

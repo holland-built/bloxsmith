@@ -1,9 +1,8 @@
-import pages from '../../../docs/TABS.md?raw'
-import { pageAbout } from '../lib/pageAbout.js'
+import pages from '../../../docs/TABS.md?intros'
 import { PageTitle } from './kit.jsx'
 
 export default function AboutPage({ page, title = false }) {
-  const lines = pageAbout(pages, page)
+  const lines = pages[page]
   if (!lines) return null
   const changes = lines[2].text.startsWith('Changes your Infoblox.')
   const marker = changes ? 'Changes your Infoblox' : 'Read only'

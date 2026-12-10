@@ -153,10 +153,15 @@ test('capture the approved mockup beside the built page', async ({ page }) => {
   await page.evaluate(() => document.documentElement.dataset.theme = 'light');
   const width = Math.round((await report(page).boundingBox())!.width);
   await report(page).screenshot({ path: 'mockups/health-report-built.png' });
-  await page.setContent(fs.readFileSync('mockups/health-report-spec.html', 'utf8'));
-  await page.locator('.top').evaluate(el => (el as HTMLElement).style.position = 'static');
-  await page.locator('#frame').evaluate((el, width) => { (el as HTMLElement).style.width = `${width}px`; (el as HTMLElement).style.flex = 'none'; }, width);
-  await page.locator('#frame').screenshot({ path: 'mockups/health-report-approved.png' });
+  // The standalone mockup has inline styles and scripts. Give it its own blank
+  // document instead of inheriting the app server's Content Security Policy.
+  const reference = await page.context().newPage();
+  await reference.setViewportSize({ width: 1440, height: 1000 });
+  await reference.setContent(fs.readFileSync('mockups/health-report-spec.html', 'utf8'));
+  await reference.locator('.top').evaluate(el => (el as HTMLElement).style.position = 'static');
+  await reference.locator('#frame').evaluate((el, width) => { (el as HTMLElement).style.width = `${width}px`; (el as HTMLElement).style.flex = 'none'; }, width);
+  await reference.locator('#frame').screenshot({ path: 'mockups/health-report-approved.png' });
+  await reference.close();
 });
 
 test('an enabled report becomes available after unlocking the vault', async ({ page }) => {

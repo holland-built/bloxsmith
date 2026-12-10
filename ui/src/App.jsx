@@ -60,7 +60,7 @@ import { navPages } from './lib/navPages.js'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg, BrandEdit } from './components/BrandLogo.jsx'
-import { useHealthReportSetting } from './lib/writeTarget.js'
+import { useWriteTarget } from './lib/writeTarget.js'
 import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js'
 
 const Provision = lazy(() => import('./tabs/Provision.jsx'))
@@ -348,7 +348,17 @@ export default function App() {
   const navTab = tab === 'automate'
     ? ({ ip: 'selfservice', network: 'provision', branch: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
     : tab
-  const healthReport = useHealthReportSetting()
+  // The header and report use the same ordered answer for this account.
+  const write = useWriteTarget()
+  const target = write.data
+  const healthReport = {
+    loading: write.checking,
+    enabled: !!(target?.known && target.health_report),
+    name: target?.label || target?.tenant || 'This account',
+    tenant: target?.tenant || '',
+    error: !write.checking && (write.error || !target?.known)
+      ? (target?.reason || target?.error || 'Could not read the report setting.') : '',
+  }
   const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
@@ -644,7 +654,7 @@ export default function App() {
                       )}
                     </div>
                   </nav>
-                  <ConnStatus />
+                  <ConnStatus write={write} />
                 </div>
                 <div className="frame-search hidden md:block"><OneBox /></div>
                 <div className="frame-tools">
