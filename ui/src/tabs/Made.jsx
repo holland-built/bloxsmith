@@ -96,7 +96,7 @@ export default function Made() {
         <PageTitle className="mb-1">Undo and history</PageTitle>
         <AboutPage page="Undo and history" />
       </div>
-      <ReadOnlyNote ro={ro} what="Delete still shows what it would remove and whether Bloxsmith made it. The final Delete is off." />
+      <ReadOnlyNote ro={ro} what="Delete and Restore still show their previews. Their final buttons are off." />
       <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from Automate and Site lists">
         <MadeList ro={ro.readOnly} empty="Nothing made with Bloxsmith yet." />
       </Card>

@@ -19,7 +19,7 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 // A kind with no plain word of its own (address_block) is its name with the
 // underscores taken out, never the raw name.
 export const kindWord = (k) => cap(k === 'demo_server' ? 'demo server' : KIND_WORDS[k] || String(k).replace(/_/g, ' '))
-const GONE = new Set(['removed', 'gone'])
+const GONE = new Set(['removed', 'gone', 'restored'])
 const keyOf = (o, run) => `${run.tenant || ""}\u0000${o.kind}\u0000${o.id}`
 const stamp = (iso) => Date.parse(iso) || 0
 
@@ -73,14 +73,21 @@ export function buildItems(runs, demo = {}) {
   for (const it of listed) if (it.match) byMatch.get(it.match).push(it)
   const extra = []
   for (const run of deletes) {
+    // Desk Remove reuses its build run; it does not record the removal time.
+    const deletedOn = run.status === 'removed' ? undefined : run.created
     for (const o of run.objects || []) {
       const hits = GONE.has(o.state) ? byMatch.get(keyOf(o, run)) : null
       if (hits) {
-        for (const it of hits) { it.status = 'gone'; it.deletedOn ??= run.created }
+        for (const it of hits) {
+          it.status = 'gone'
+          it.deletedOn ??= deletedOn
+          it.deletion ??= { run: run.id, object: o }
+        }
         continue
       }
       extra.push({
         key: `${run.id}:${keyOf(o, run)}`, run, o, deleteRecord: true,
+        deletion: { run: run.id, object: o }, deletedOn,
         name: o.label || o.id, kind: o.kind, kindWord: kindWord(o.kind),
         status: GONE.has(o.state) ? 'gone' : 'there', note: stateNote(o),
         created: run.created, t: stamp(run.created), source: 'delete', idx: idx++,

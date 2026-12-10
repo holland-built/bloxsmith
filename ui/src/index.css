@@ -57,6 +57,9 @@
   --color-text-secondary: #B9B9B9;
   --color-border: #303030;
   --color-accent: #F3F3F3;
+  /* Blue action in the approved restore preview; existing screens keep their theme. */
+  --color-action-solid: #0071E3;
+  --color-on-action: #FFFFFF;
   --color-accent-muted: #262626;
   --color-pick-bg: var(--color-accent-muted);
 
