@@ -11,7 +11,7 @@ const RUNS = {
   tenant: HERE,
   runs: [
     { id: 'r-3', title: 'Deleted web.example.com', created: '2026-11-13T12:00:00Z', source: 'delete', tenant: HERE, status: 'built', note: 'Not made by Bloxsmith',
-      objects: [{ id: 'dns/record/x', kind: 'dns_record', label: 'web.example.com', state: 'removed' }] },
+      objects: [{ id: 'dns/record/x', kind: 'dns_record', label: 'web.example.com', state: 'removed', has_copy: true }] },
     { id: 'r-2', title: 'Site list bloxsmith-test', created: '2026-11-13T11:00:00Z', source: 'lists', tenant: HERE, status: 'built',
       objects: [
         { id: '42', kind: 'custom_list', label: 'bloxsmith-test', state: 'created' },

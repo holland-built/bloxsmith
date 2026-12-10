@@ -11,7 +11,7 @@
 // Delete is offered only on items recorded on the tenant in use now: a list id
 // from another tenant could name a different list here, and a run with no
 // tenant recorded (before 2026-11-13) could be from any of them.
-import { Fragment, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError, FIELD_CLS } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
@@ -20,8 +20,11 @@ import { DemoServerLine, JobLine, OlderDemos } from './RunRow.jsx'
 import { canDelete, when } from '../lib/madeDelete.js'
 import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import { deletedWhen, RESTORE_KINDS } from '../lib/madeRestore.js'
 
-const PAGE_WORDS = { address: 'Automate', dns: 'Automate', lists: 'Site lists', editor: 'Automate', delete: 'Delete' }
+const RestoreCheck = lazy(() => import('./RestoreCheck.jsx'))
+
+const PAGE_WORDS = { address: 'Automate', dns: 'Automate', lists: 'Site lists', editor: 'Automate', delete: 'Delete', restore: 'Restore' }
 const CHIPS = [['there', 'Still there'], ['gone', 'Deleted'], ['all', 'All']]
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -55,6 +58,33 @@ export default function MadeList({ ro, empty }) {
   // Rows whose delete-what-is-inside box is open: the box (and its result) stays
   // even after the list says the item is Deleted, until it is closed.
   const [held, setHeld] = useState({})
+  const [restore, setRestore] = useState(null)
+  const restoreButton = useRef(null)
+  const listRef = useRef(null)
+  const [reveal, setReveal] = useState(null)
+
+  function closeRestore() {
+    setRestore(null)
+    if (restoreButton.current?.isConnected) restoreButton.current.focus()
+    else listRef.current?.focus()
+  }
+  function showRestored(id) {
+    api.refetch()
+    setStatus('there'); setQ(''); setKind(''); setSort('new'); setToggled({})
+    setRestore(null)
+    setReveal(id)
+    listRef.current?.focus()
+  }
+  useEffect(() => {
+    if (!reveal) return
+    const target = [...(listRef.current?.querySelectorAll('[data-made-id]') || [])].find((el) => el.dataset.madeId === reveal)
+    if (target) {
+      target.closest('details').open = true
+      target.focus()
+      target.scrollIntoView({ block: 'nearest' })
+      setReveal(null)
+    }
+  }, [reveal, api.data])
 
   const items = buildItems(runs, demo)
   const c = counts(items)
@@ -75,8 +105,26 @@ export default function MadeList({ ro, empty }) {
     const canDel = it.o && it.o.state === 'created' && canDelete(it.o.kind) && here(r) && it.status === 'there'
     // A kind with no delete on this page: say so, since there is no button to explain it.
     const noDelete = it.o && it.status === 'there' && it.o.state === 'created' && it.o.kind !== 'demo_server' && !canDelete(it.o.kind) && here(r)
+    const deleted = it.deletion?.object
+    const hasCopy = deleted?.has_copy === true || (deleted?.before && Object.keys(deleted.before).length > 0)
+    const canRestore = here(r) && deleted?.state === 'removed' && hasCopy && RESTORE_KINDS.has(it.kind)
+    if (it.status === 'gone' && it.deletion && !it.jobOnly && !held[it.key]) return (
+      <li key={it.key} data-made-item={it.key} data-status="gone" className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 px-3 border-t border-border text-copy">
+        <div className="flex-[1_1_200px] min-w-0 [overflow-wrap:anywhere]">
+          <span className="font-medium text-txt">{it.name}</span>
+          <span className="block text-muted">{it.kindWord} · {hasCopy ? (it.deletedOn ? `Deleted ${deletedWhen(it.deletedOn)}` : 'Deleted · time not recorded') : 'Deleted before Bloxsmith kept a copy'}</span>
+          <span className="block text-muted">{meta({ ...it, created: it.deleteRecord ? undefined : it.created, deletedOn: hasCopy ? undefined : it.deletedOn })}</span>
+          {it.first && r.source && r.error && <span className="block" style={{ color: COLORS.warn }}>{r.error}</span>}
+          {(it.deleteRecord || (it.first && r.source)) && r.note && <span className="block text-muted">{r.note}</span>}
+          {deleted?.state === 'restored' && <span className="block text-muted">{deleted.new_id ? 'Already brought back with a new ID.' : deleted.error || 'Restore started. Check Infoblox before trying again.'}</span>}
+        </div>
+        {canRestore ? <button type="button" className="text-copy underline underline-offset-2 py-1 min-h-8" style={{ color: COLORS.link }} aria-label={`Restore ${it.name}`}
+          onClick={(e) => { restoreButton.current = e.currentTarget; setRestore(it) }}>Restore</button>
+          : <span className="text-muted">{deleted?.state === 'restored' ? 'Restore unavailable' : 'Cannot be restored'}</span>}
+      </li>
+    )
     return (
-      <li key={it.key} data-made-item={it.key} data-status={it.status}
+      <li key={it.key} data-made-item={it.key} data-made-id={it.o?.id} data-status={it.status} tabIndex={-1}
         className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 pl-8 pr-3 border-t border-border text-copy">
         <div className="flex-[3_1_16rem] min-w-0 break-words">
           <span className="text-txt">{it.name}</span>
@@ -149,7 +197,7 @@ export default function MadeList({ ro, empty }) {
                 <button type="button" className="underline underline-offset-2" style={{ color: COLORS.link }} onClick={clear}>Show everything</button>
               </p>
             )}
-            <div data-made-list="">
+            <div ref={listRef} tabIndex={-1} data-made-list="">
               {groups.map((g, i) => {
                 const open = toggled[g.label] ?? i === 0
                 return (
@@ -177,6 +225,7 @@ export default function MadeList({ ro, empty }) {
           </>
         )}
       <OlderDemos api={api} ro={ro} />
+      {restore && here(restore.run) && <Suspense fallback={null}><RestoreCheck key={`${tenant}:${restore.key}`} item={restore} ro={ro} onClose={closeRestore} onShow={showRestored} /></Suspense>}
       <FetchError error={api.error} stale={runs.length > 0} what="what was made here" />
     </>
   )

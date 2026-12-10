@@ -434,9 +434,9 @@ Daily proposals checks for changes once a day while Bloxsmith runs. It proposes 
 
 ## Undo and history
 
-What it is for: See what Bloxsmith made and remove items you no longer need.
+What it is for: See what Bloxsmith made and remove items you no longer need. Restore deleted items that have a saved copy.
 When to use it: Use it to clean up a job or check what it changed.
-What it can change: Changes your Infoblox. Delete and Remove permanently delete the items you confirm.
+What it can change: Changes your Infoblox. Delete and Remove permanently delete the items you confirm. Restore creates a replacement with a new ID.
 
 ### How do I remove something Bloxsmith made?
 
@@ -452,6 +452,17 @@ A network or zone that now holds items the job did not make stays. An address bl
 Delete something else searches for an item that is not in the history. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
 Whole-job Remove and demo servers are separate from Undo all. Full forms have their own Tear down controls. Old jobs with no recorded account may not be removable here; the row says why.
+
+### Restore a deleted item
+
+1. Choose Deleted and press Restore beside the item.
+2. Read What comes back and Where. The preview checks the saved location and whether the name or address is free.
+3. Enter a Change reference if this account requires one, then press Restore it.
+4. Read the result. Show it in the list opens the replacement under Still there.
+
+It gets a new ID. Anything that pointed at the old one will not point at this one. Restore uses the saved copy and the fields shown in the preview; it does not recreate missing parents or restore old links to the item. An old row marked Deleted before Bloxsmith kept a copy cannot be restored. Unsupported kinds, deletes from another account and items already restored have no Restore link.
+
+A read-only account can preview, but Restore it stays off. If the preview is refused, its reason appears with no Restore it button. If Infoblox refuses the change, the result says Nothing was restored and gives the reason. If the answer is uncertain or the item was created but its history could not be saved, check the stated result in Infoblox before trying again. Escape closes the card.
 
 ## Demo server
 

@@ -84,7 +84,8 @@ var tenantWritePaths = map[string]bool{
 	"/api/desk/remove": true,
 
 	// Made with Bloxsmith: deletes one object after its preview.
-	"/api/made/delete": true,
+	"/api/made/delete":  true,
+	"/api/made/restore": true,
 
 	// Build a lab: writes to the Grid through the portal, and to AWS.
 	"/api/lab/build":    true,
@@ -277,9 +278,10 @@ var dryPreviewPosts = map[string]bool{
 	"/api/protected-names/apply": true,
 	"/api/protected-names/undo":  true,
 
-	"/api/desk/run":    true,
-	"/api/desk/remove": true,
-	"/api/made/delete": true,
+	"/api/desk/run":     true,
+	"/api/desk/remove":  true,
+	"/api/made/delete":  true,
+	"/api/made/restore": true,
 
 	// Lists what teardown would remove (lab.Engine.Plan only reads).
 	"/api/lab/teardown": true,

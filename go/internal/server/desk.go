@@ -464,6 +464,9 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 			// check, which is not the same thing.
 			row := map[string]any{"id": o.ID, "kind": o.Kind, "label": o.Label,
 				"exists": st == 200, "gone": st == 404, "status": st}
+			if st != 200 && st != 404 {
+				row["blocked"] = "The object could not be read from Infoblox. Nothing will be deleted."
+			}
 			if st == 200 {
 				if why := runBlocker(cli, o, ours); why != "" {
 					row["blocked"] = why
@@ -548,6 +551,29 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 				failed++
 				continue
 			}
+			body, st, readErr := cli.Rest.GetEx(p, nil)
+			if st == 404 {
+				o.State, o.Error = runs.Gone, ""
+				continue
+			}
+			before, _ := body.(map[string]any)
+			if v, ok := before["result"].(map[string]any); ok {
+				before = v
+			}
+			if readErr != nil || st != 200 || before == nil {
+				o.State, o.Error, o.Outcome = runs.Error, "The object could not be read to save a copy. Nothing was deleted.", outcomeNotSent
+				if earlier == outcomeUnknown {
+					o.Error, o.Outcome = rest.OutcomeUnknown, outcomeUnknown
+				}
+				failed++
+				continue
+			}
+			o.Before = restoreSnapshot(o.Kind, before)
+			if err := l.Change(id, func(x *runs.Run) error { x.Objects = objs; return nil }); err != nil {
+				o.State, o.Error, o.Outcome = runs.Error, "The saved copy could not be recorded. Nothing was deleted.", outcomeNotSent
+				failed++
+				continue
+			}
 			res, status := cli.Delete(p)
 			switch {
 			case resultOK(res) && res["already_gone"] == true:
@@ -562,6 +588,9 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 				case earlier == outcomeUnknown:
 					// This retry was refused, but the first delete may have landed.
 					o.Error, o.Outcome = rest.OutcomeUnknown, outcomeUnknown
+				}
+				if status >= 400 && status < 500 && status != http.StatusRequestTimeout && o.Outcome != outcomeUnknown {
+					o.Before = nil
 				}
 				failed++
 			}

@@ -35,6 +35,7 @@ import (
 func (d *Deps) registerMadeRoutes(mux router) {
 	mux.HandleFunc("GET /api/made/find", d.madeFind)
 	mux.HandleFunc("POST /api/made/delete", d.body(d.madeDelete))
+	mux.HandleFunc("POST /api/made/restore", d.body(d.madeRestore))
 }
 
 // madeKinds are the kinds this page deletes, with their Infoblox path for the
@@ -242,6 +243,7 @@ func actionWord(a string) string {
 
 // madeState is what a delete preview found.
 type madeState struct {
+	before  json.RawMessage
 	gone    bool
 	label   string
 	look    string // what the object looks like now; binds the confirm code
@@ -323,7 +325,8 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 		return madeState{}, 502, fmt.Errorf("could not read it from Infoblox (%d)", st)
 	}
 	look := lookOf(kind, obj)
-	m := madeState{label: look, look: look, ver: anyStr(obj["updated_at"])}
+	before := restoreSnapshot(kind, obj)
+	m := madeState{label: look, look: look, ver: anyStr(obj["updated_at"]), before: before}
 	if m.label == "" {
 		m.label = id
 	}
@@ -488,17 +491,52 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 
+	who := "Not made by Bloxsmith"
+	if made {
+		who = "Made by Bloxsmith"
+	}
+	deleteRun := runs.Run{ID: runs.NewID(time.Now()), Source: "delete", Job: "delete", Tenant: tenant,
+		Title: "Deleted " + st.label, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Removing, Note: who,
+		Objects: []runs.Object{{ID: id, Kind: kind, Label: st.label, State: runs.Removing, Before: st.before}}}
+	l := d.ledger()
+	if len(st.before) > 0 {
+		if l == nil {
+			refuse(500, "The saved copy could not be recorded. Nothing was deleted.", out)
+			return
+		}
+		if err := l.Add(deleteRun); err != nil {
+			refuse(500, "The saved copy could not be recorded. Nothing was deleted.", out)
+			return
+		}
+	}
 	res, status := d.deleteOne(r, kind, id, st.look)
+	if len(st.before) > 0 {
+		if err := l.Change(deleteRun.ID, func(x *runs.Run) error {
+			x.Status, x.Objects[0].State = runs.Failed, runs.Error
+			if resultOK(res) {
+				x.Status, x.Objects[0].State = runs.Built, runs.Deleted
+				if res["already_gone"] == true {
+					x.Objects[0].State = runs.Gone
+				}
+			} else {
+				x.Objects[0].Error = anyStr(res["error"])
+				if status >= 400 && status < 500 && status != http.StatusRequestTimeout {
+					x.Objects[0].Before = nil
+				}
+			}
+			return nil
+		}); err != nil {
+			res["ok"], res["error"], status = false, "The delete was sent, but its result could not be saved. Check Infoblox before trying again.", 500
+		}
+	} else if resultOK(res) {
+		// Lists, rules and sites retain their existing journal behavior.
+		d.recordMade(r, "delete", "Deleted "+st.label, []runs.Object{{ID: id, Kind: kind, Label: st.label, State: runs.Deleted}}, who, true)
+	}
 	ok := resultOK(res)
 	if ok {
 		if found {
 			_ = d.ledger().MarkObject(run.ID, kind, obj.ID, runs.Deleted)
 		}
-		who := "Not made by Bloxsmith"
-		if made {
-			who = "Made by Bloxsmith"
-		}
-		d.recordMade(r, "delete", "Deleted "+st.label, []runs.Object{{ID: id, Kind: kind, Label: st.label, State: runs.Deleted}}, who, true)
 	}
 	d.auditAppend("made-delete", httpx.Actor(r), map[string]any{
 		"kind": kind, "id": id, "label": st.label, "made": made, "ok": ok, "error": res["error"]})

@@ -57,6 +57,9 @@ func (c *Client) ZoneCreate(body M) (M, int) {
 		return M{"ok": false, "error": "view is required"}, 400
 	}
 	zoneBody := M{"fqdn": fqdn, "view": view, "primary_type": "cloud"}
+	if disabled, ok := body["disabled"].(bool); ok {
+		zoneBody["disabled"] = disabled
+	}
 	if !isFalsy(body["comment"]) {
 		zoneBody["comment"] = pyStr(body["comment"])
 	}
@@ -161,6 +164,42 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 	block, space, msg, bstatus := c.blockOf(blockPath)
 	if bstatus != 0 {
 		return M{"ok": false, "error": msg}, bstatus
+	}
+
+	// Restore supplies an exact address. Never substitute the next free one.
+	if address := strOr(body, "address"); address != "" {
+		pick, err := netip.ParsePrefix(fmt.Sprintf("%s/%d", address, cidr))
+		if err != nil || pick != pick.Masked() || pick.Bits() < block.Bits() || !block.Contains(pick.Addr()) {
+			return M{"ok": false, "error": "The saved network address must be inside its address block."}, 400
+		}
+		if requested := strOr(body, "space"); requested != "" && requested != space {
+			return M{"ok": false, "error": "The address block is no longer in the saved IP space."}, 409
+		}
+		lo, hi := freecheck.Bounds(pick)
+		snap, fail, status := c.inUse(freecheck.All, false, lo, hi)
+		if fail != nil {
+			return fail, status
+		}
+		check := snap.CheckPrefix(space, pick, block)
+		if !check.Free {
+			return notFree(snap, pick.String(), check.Reason, truthyDry(body["dry"])), 409
+		}
+		create := M{"address": address, "cidr": cidr, "space": space, "name": name, "comment": comment, "tags": tags}
+		if disabled, ok := body["disabled"].(bool); ok {
+			create["disabled"] = disabled
+		}
+		if truthyDry(body["dry"]) {
+			return M{"ok": true, "dry_run": true, "would_create": create}, 200
+		}
+		stampLive(create, refOf(body))
+		resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/subnet", create, nil)
+		if writeUnreadable(resp, status) {
+			return createdUnreadable("subnet", status, ""), status
+		}
+		if status != 200 && status != 201 {
+			return M{"ok": false, "error": writeFailed("create", status), "detail": resp}, statusOr(status, 502)
+		}
+		return M{"ok": true, "subnet": resultOrSelf(resp)}, status
 	}
 
 	if truthyDry(body["dry"]) {
@@ -588,6 +627,9 @@ func (c *Client) RangeCreate(body M) (M, int) {
 	}
 	rangeBody := M{"start": start, "end": end, "space": space,
 		"comment": strOr(body, "comment"), "tags": tagsOf(body["tags"])}
+	if disabled, ok := body["disabled"].(bool); ok {
+		rangeBody["disabled"] = disabled
+	}
 	lo, e1 := netip.ParseAddr(start)
 	hi, e2 := netip.ParseAddr(end)
 	if e1 != nil || e2 != nil || lo.BitLen() != hi.BitLen() || hi.Less(lo) {

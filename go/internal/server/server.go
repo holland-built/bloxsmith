@@ -217,7 +217,7 @@ func (d *Deps) registerAll(mux router) {
 }
 
 func (d *Deps) json(w http.ResponseWriter, r *http.Request, status int, data any) {
-	httpx.WriteJSON(w, r, status, d.Cfg.Port, withVia(w, r, data))
+	httpx.WriteJSON(w, r, status, d.Cfg.Port, withVia(w, r, withoutRestoreBodies(data)))
 }
 
 // logExc is _log_exc (server.py:4878): log a handler failure with its route

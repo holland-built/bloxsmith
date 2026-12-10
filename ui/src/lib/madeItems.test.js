@@ -27,6 +27,33 @@ test('delete records fold into the item they delete; an unmatched one stays as i
   assert.equal(items.filter((i) => !i.jobOnly).length, 6)
 })
 
+test('a folded deletion keeps the saved delete record for restore, not the maker run', () => {
+  const deleted = { ...obj('dns_record', 'record/1', 'app1.example.com', 'removed'), before: { type: 'A' } }
+  const items = buildItems([
+    run('delete-1', '2026-12-09T14:02:00Z', [deleted], { source: 'delete' }),
+    run('make-1', '2026-12-08T12:00:00Z', [obj('dns_record', 'record/1', 'app1.example.com')], { source: 'dns' }),
+  ])
+  assert.equal(items.length, 1)
+  assert.deepEqual(items[0].deletion, { run: 'delete-1', object: deleted })
+})
+
+test('restored delete records stay deleted while the new ID is still there', () => {
+  const items = buildItems([
+    run('new', '2026-12-10T14:02:00Z', [obj('dns_record', 'new-id', 'app1.example.com')], { source: 'restore' }),
+    run('delete', '2026-12-09T14:02:00Z', [{ ...obj('dns_record', 'old-id', 'app1.example.com', 'restored'), new_id: 'new-id', before: { type: 'A' } }], { source: 'delete' }),
+    run('make', '2026-12-08T12:00:00Z', [obj('dns_record', 'old-id', 'app1.example.com')], { source: 'dns' }),
+  ])
+  assert.equal(items.length, 2)
+  assert.deepEqual(counts(items), { there: 1, deleted: 1, all: 2 })
+  assert.equal(items.find((x) => x.status === 'gone').deletion.object.new_id, 'new-id')
+})
+
+test('a completed desk removal does not pass its original build time off as deletion time', () => {
+  const [item] = buildItems([run('desk', '2026-12-01T12:00:00Z', [{ ...obj('subnet', 's1', 'office', 'removed'), before: { address: '10.1.2.0' } }], { source: 'delete', status: 'removed' })])
+  assert.equal(item.deletedOn, undefined)
+  assert.equal(item.deletion.run, 'desk')
+})
+
 test('counts: still there, deleted and all, from the data; an empty change is not counted', () => {
   assert.deepEqual(counts(buildItems(RUNS)), { there: 3, deleted: 3, all: 6 })
   assert.deepEqual(kindsPresent(buildItems(RUNS)), ['Custom list', 'DNS name', 'IP address', 'Network'])

@@ -15,7 +15,7 @@ const RUNS = {
   older_demos: [{ change: 'c-older', status: 'ready', ip: '10.99.0.9', created: '2026-11-01T10:00:00Z', tenant: '' }],
   runs: [
     { id: 'd1', title: 'Deleted 10.250.0.1', created: '2026-12-08T10:00:00Z', source: 'delete', tenant: HERE, status: 'built',
-      objects: [o('address', 'a/2', '10.250.0.1', 'removed'), o('dns_record', 'orphan', 'printer.example.com', 'removed')] },
+      objects: [o('address', 'a/2', '10.250.0.1', 'removed'), { ...o('dns_record', 'orphan', 'printer.example.com', 'removed'), has_copy: true }] },
     { id: 'j1', title: 'Network spg-demo-aws', created: '2026-12-07T12:00:00Z', tenant: HERE, status: 'built',
       objects: [o('subnet', 's/1', '10.251.0.0/24'), o('address', 'a/1', '10.250.1.1'), o('address', 'a/2', '10.250.0.1'), o('demo_server', 'c-1', 'demo server')] },
     { id: 'j2', title: 'DNS names for the lab', created: '2026-12-02T09:00:00Z', tenant: HERE, status: 'built',
