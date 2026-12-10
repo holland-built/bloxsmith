@@ -328,9 +328,9 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   for (const h of hosts) buckets[BUCKET_LABEL[statusBucket(h.status)]]++
   const colorMap = {
     // Healthy is paler so the red and amber slices are what the eye lands on,
-    // but at 70%, not 35%: 35% measured 2.1:1 on the panel, under the 3:1 a
-    // chart mark needs (GUI audit B13).
-    Active: `color-mix(in srgb, ${COLORS.ok} 74%, transparent)`,
+    // but at 76%: the house green at 74% measured 2.98:1 in the browser,
+    // under the 3:1 a chart mark needs (GUI audit B13).
+    Active: `color-mix(in srgb, ${COLORS.ok} 76%, transparent)`,
     Review: COLORS.warn,
     Offline: COLORS.crit,
     Unknown: COLORS.other,

@@ -745,7 +745,7 @@ function ChatCard({ panelId }) {
               <div className={EXAMPLE_GRID}>
                 {jobs.map((ex) => (
                   <button key={ex.ask} type="button" data-job-example={ex.job} onClick={() => showJob(ex)}
-                    className="text-left text-copy px-3 py-2.5 rounded-control border border-line bg-fill-quiet text-txt hover:bg-fill-quiet">
+                    className="text-left text-copy px-3 py-2.5 rounded-control border border-line bg-fill-quiet text-txt hover:bg-fill-hover">
                     {ex.ask}
                   </button>
                 ))}

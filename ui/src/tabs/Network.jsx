@@ -213,7 +213,7 @@ function subnetSize(network, total) {
 
 // Healthy in the same pale green everywhere on this page: chart, bars, table.
 // The healthy mark needs at least 3:1 against the house card in both themes.
-const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 74%, transparent)`
+const paleOk = (ok = 'var(--color-ok)') => `color-mix(in srgb, ${ok} 76%, transparent)`
 const barColor = (status) => (status.label === 'Healthy' ? paleOk() : status.color)
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {

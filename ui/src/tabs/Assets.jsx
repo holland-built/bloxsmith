@@ -533,7 +533,7 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
             onSort={handleSort}
             rowKey={(r) => r.cqid}
             onRowClick={onSelect}
-            rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-fill-quiet)' } : undefined)}
+            rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)' } : undefined)}
           />
           <Pager
             page={page}
