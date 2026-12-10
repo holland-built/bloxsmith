@@ -138,6 +138,8 @@ test('a second Update sends only what changed after the first', async ({ page })
   await page.getByRole('button', { name: 'Make this change' }).click();
   await expect(page.getByText('Host updated.')).toBeVisible();
   await page.getByRole('button', { name: 'Edit another item' }).click();
+  // Wait for the restart to land on step 1; otherwise the helper reads the old count.
+  await expect(page.locator('.wizard-count strong')).toHaveText('1 of 5');
   await goToWizardStep(page, 2);
   await page.getByPlaceholder('Find by name or comment').fill('web');
   await page.getByRole('button', { name: 'web7' }).click();
