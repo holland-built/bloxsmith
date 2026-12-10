@@ -40,3 +40,10 @@ test('What changed inherits surface corners and keeps hover status text readable
   assert.match(css, /\.chg-tile:hover \.ov-verdict\.crit[^}]+var\(--color-crit-on-pick\)/)
   assert.match(css, /outline: 1px solid var\(--color-chart-other\)/)
 })
+
+test('Undo and history uses a neutral selected chip and the restore overlay shadow', () => {
+  const list = read('components/MadeList.jsx')
+  assert.match(list, /on \? 'bg-pick-bg border-border font-medium text-txt'/)
+  assert.doesNotMatch(list, /borderColor: COLORS\.link/)
+  assert.match(read('components/RestoreCheck.jsx'), /shadow-\[var\(--shadow-overlay\)\]/)
+})

@@ -77,7 +77,7 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
   return (
     <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} data-restore-card=""
       onKeyDown={(e) => dialogKeyDown(e, panel.current, close)}
-      className={`mt-4 max-w-xl min-w-0 rounded-surface border border-card-border bg-card p-4 flex flex-col gap-3 text-copy break-words [overflow-wrap:anywhere] ${FOCUS_RING}`}>
+      className={`mt-4 max-w-xl min-w-0 rounded-surface border border-card-border bg-card shadow-[var(--shadow-overlay)] p-4 flex flex-col gap-3 text-copy break-words [overflow-wrap:anywhere] ${FOCUS_RING}`}>
       <h2 id={titleId} className={result ? 'sr-only' : 'font-semibold text-copy'}>Bring back {item.name}?</h2>
       {busy && !preview && <p role="status">Checking what can come back…</p>}
       {error && <div role="alert" className="flex items-start gap-2"><StatusIcon tone="crit" /><p><b>Cannot bring this back:</b> {error}</p></div>}
