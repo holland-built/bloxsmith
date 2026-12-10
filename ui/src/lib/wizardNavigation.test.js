@@ -11,6 +11,9 @@ import { pageOn } from './groups.js'
 import { focusPageHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
 import { allocateLines, recordLines } from './writeLines.js'
+import { sizeWords, withSize } from './sizes.js'
+import { checkedWords } from './checkedWords.js'
+import { networkLines, siteLines } from './writeLines.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -22,7 +25,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   const context = {
     ...wizardState, ...quickJobs, JOB_GROUPS, focusPageHeading,
     React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
-    ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
+    ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} },
     useNetworkPrefill: (start = {}) => ({ space: start.space || '', subnet: start.subnet || '', pending: false }),
@@ -64,6 +67,116 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   }
   render()
   return { render, get current() { return current }, context }
+}
+
+const previewNodes = tree => nodes(tree, () => true)
+const words = (tree) => Array.isArray(tree) ? tree.map(words).join(' ') : tree && typeof tree === 'object'
+  ? words(tree.props?.children) : typeof tree === 'string' ? tree : ''
+const QUICK_APIS = {
+  '/api/desk/spaces': { spaces: [{ id: 's', name: 'Example space' }] },
+  '/api/ipam/blocks?space=s': { blocks: [{ id: 'b', address: '10.0.0.0', cidr: 16 }] },
+  '/api/ipam/subnets?space=s&block=b': { subnets: [{ id: 'n', address: '10.0.0.0', cidr: 24 }] },
+  '/api/dns/zones': { zones: [{ id: 'z', fqdn: 'example.com.' }] },
+}
+function quickPage(job, reply = {}, apis = {}) {
+  return mount('../tabs/Automate.jsx', 'QuickJob', {
+    useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }),
+    useApi: (path) => apis[path] || { data: QUICK_APIS[path] || {}, loading: false },
+    authFetch: async () => ({ ok: true, data: reply }),
+    quickDetailsNeeds, allocateLines, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '',
+    DevicesInput: 'devices', FieldError: 'error', FetchError: 'fetch-error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
+    JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
+  }, { job, account: 'a', start: { space: 's', block: 'b', subnet: 'n', zone: 'z', name: 'host', value: '10.0.0.5' } })
+}
+function writePreview(props) {
+  const tree = mount('../components/WritePreview.jsx', 'WritePreview', { CheckedAgainst: 'checked' }, { ...props, apply: 'apply' }).current
+  // Render the production checked component too, including its public data attributes.
+  for (const node of previewNodes(tree).filter(n => n.type === 'checked')) {
+    node.props.children = mount('../components/CheckedAgainst.jsx', 'CheckedAgainst', { checkedWords, COLORS: { ok: 'green' } }, node.props).current
+  }
+  return tree
+}
+
+for (const failed of [true, false]) {
+  test(`the quick IP space picker distinguishes ${failed ? 'a failed read' : 'an empty list'}`, () => {
+    const page = mount('../tabs/Automate.jsx', 'SpacePicker', {
+      FilterSelect: 'select', useApi: path => {
+        assert.equal(path, '/api/desk/spaces')
+        return { loading: false, data: { spaces: [] }, error: failed ? 'upstream failed' : null }
+      },
+    }, { value: '', onChange() {} })
+    const errors = previewNodes(page.current).filter(n => n.type === 'fetch-error' && n.props.error)
+    assert.equal(errors.length, failed ? 1 : 0)
+    if (failed) {
+      assert.equal(errors[0].props.what, 'IP spaces')
+      assert.doesNotMatch(words(page.current), /You have no IP spaces/)
+    } else {
+      assert.match(words(page.current), /You have no IP spaces yet\. Create one in Infoblox first, then come back\./)
+    }
+  })
+}
+
+for (const unavailable of [false, true]) {
+  test(`DNS wizard check explains ${unavailable ? 'an unavailable duplicate check' : 'what the duplicate check proved'}`, () => {
+    const reply = { dry_run: true, ...(unavailable ? { duplicate_check: 'unavailable' } : {}) }
+    const page = quickPage('dns', reply)
+    const preview = page.current.props.flow.renderPreview(() => 'apply').props.children[0]
+    const tree = writePreview(preview.props)
+    const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
+    if (unavailable) {
+      assert.equal(checks.length, 0, 'a failed duplicate read must never get a green check')
+      assert.match(words(tree), /It could not check whether this record already exists\./)
+    } else {
+      assert.equal(checks.length, 1)
+      assert.match(words(checks), /No identical record exists in example\.com\./)
+    }
+  })
+}
+
+for (const job of ['ip', 'network', 'branch', 'demo']) {
+  test(`${job} wizard check retains the free check, skipped choices and shared-space warning`, async () => {
+    const reply = { checked: { networks: 1, age_seconds: 30 }, addresses: [{ address: '10.0.0.5' }],
+      would_create: { address: '10.0.1.0' }, skipped: [{ candidate: '10.0.0.1', reason: 'already used' }],
+      warnings: [{ candidate: '10.0.0.5', object: 'host', space: 'Other space' }] }
+    const page = quickPage(job, reply)
+    if (job !== 'ip') {
+      const desk = page.current.props.flow
+      await desk.runPreview({})
+      page.render()
+    }
+    const preview = page.current.props.flow.renderPreview(() => 'apply')
+    const props = job === 'ip' ? preview.props.children[0].props
+      : mount('../components/DeskPreview.jsx', 'DeskPreview', { WritePreview: 'preview', networkLines, siteLines, usableCount: () => 254 }, preview.props).current.props
+    const tree = writePreview(props)
+    const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
+    assert.equal(checks.length, 1)
+    assert.match(words(checks), /Checked 30 seconds ago\./)
+    assert.match(words(checks), /Skipped 10\.0\.0\.1 because already used\./)
+    assert.match(words(tree), /Also used in another IP space/)
+    if (job === 'ip') assert.match(words(checks), /Nothing in 10\.0\.0\.0\/24 uses 10\.0\.0\.5/)
+    if (job === 'network') assert.match(words(checks), /uses 10\.0\.1\.0\/28/)
+  })
+}
+
+for (const [job, path, noun] of [
+  ['network', '/api/ipam/blocks?space=s', 'address blocks'],
+  ['ip', '/api/ipam/subnets?space=s&block=b', 'networks'],
+  ['dns', '/api/dns/zones', 'DNS zones'],
+]) {
+  for (const failed of [true, false]) {
+    test(`${job} Where distinguishes ${failed ? 'a failed read' : 'an empty list'}`, () => {
+      const page = quickPage(job, {}, { [path]: { loading: false, data: {}, error: failed ? 'upstream failed' : null } })
+      const where = page.current.props.steps[1].body
+      const empty = new RegExp(`You have no ${noun}`)
+      if (failed) {
+        assert.doesNotMatch(words(where), empty)
+        assert.ok(previewNodes(where).some(n => n.props?.role === 'alert' || n.type === 'fetch-error' && n.props.error), 'the failed read must be visible')
+      } else {
+        assert.match(words(where), empty)
+        assert.ok(!previewNodes(where).some(n => n.props?.role === 'alert' || n.type === 'fetch-error' && n.props.error))
+      }
+    })
+  }
 }
 
 test('B: a kept chooser follows Back to Details without a remount', () => {

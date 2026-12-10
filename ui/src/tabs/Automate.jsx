@@ -484,12 +484,14 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const where = <>{job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={job === 'ip' && (start.subnet || start.network) ? linked.space : start.space || undefined} />}
     {job === 'ip' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Any address block' : 'Pick an IP space first')}
       {picker('subnet', 'Network', subnets.map((s) => ({ value: s.id, label: withSize(`${s.address}/${s.cidr}`) + (s.name ? `, ${s.name}` : '') })), !a.subnet && subnet ? `Any network with room (now ${subnet.address}/${subnet.cidr})` : a.space ? 'Pick a network' : 'Pick an IP space first')}
-      {!subnetsApi.loading && a.space && !subnets.length && <p>You have no networks in this IP space yet. Create one in Infoblox first, then come back.</p>}</>}
+      {!subnetsApi.loading && !subnetsApi.error && a.space && !subnets.length && <p>You have no networks in this IP space yet. Create one in Infoblox first, then come back.</p>}</>}
     {job === 'network' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Pick the block to take it from' : 'Pick an IP space first')}
-      {!blocksApi.loading && a.space && !blocks.length && <p>You have no address blocks here yet. Create one in Infoblox first, then come back.</p>}</>}
+      {!blocksApi.loading && !blocksApi.error && a.space && !blocks.length && <p>You have no address blocks here yet. Create one in Infoblox first, then come back.</p>}</>}
     {job === 'dns' && <>{picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
-      {!zonesApi.loading && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
-    {[blocksApi, subnetsApi, zonesApi].filter((api) => api.error).map((api, i) => <p key={i} role="alert">{plainJobError(api.error)}</p>)}
+      {!zonesApi.loading && !zonesApi.error && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
+    <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
+    <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
+    <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
   </>
   const details = <>
     {job === 'ip' && <>{field('count', 'How many addresses', { type: 'number', min: 1 })}{field('name', 'Name (optional)', { placeholder: 'host-01' })}
@@ -530,9 +532,13 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const applyLabel = job === 'ip' ? 'Get the address' : job === 'dns' ? 'Create' : 'Build it'
   const mcpWrite = simple || job === 'network'
   const recipe = quickRecipe(job, { ...a, subnet: subnet?.id }, plan)
+  const unchecked = job === 'dns' && reply?.duplicate_check === 'unavailable'
   const renderPreview = (apply) => simple ? reply && <Suspense><QuickWritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
+    checked={job === 'dns' && !unchecked ? `No identical record exists in ${fqdn}.` : null}
     onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)}
-    back={{ label: 'Change the form', onClick: () => setHashParams('automate', { job, step: 3 }) }} /></Suspense>
+    back={{ label: 'Change the form', onClick: () => setHashParams('automate', { job, step: 3 }) }}>
+      {unchecked && <p className="mb-3 text-note text-warn">It could not check whether this record already exists.</p>}
+    </QuickWritePreview></Suspense>
     : f.status === 'previewed' && <DeskPreview kind={job === 'network' ? 'network' : 'site'} res={desk.preview} where={`IP space ${a.spaceName || a.space}`}
       args={{ cidr: a.cidr, name: a.name.trim(), blockText: blocks.find((b) => b.id === a.block) ? blockLabel(blocks.find((b) => b.id === a.block)) : '', size: sizeWords(a.cidr), cloudName: cloud.name, server: a.server }} apply={() => apply(applyLabel)} />
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} initialStep={2} maxStep={f.status === 'applied' ? 5 : 4}

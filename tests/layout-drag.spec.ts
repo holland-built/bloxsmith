@@ -592,6 +592,10 @@ test('a drag then a narrow window leaves no card wider than the tracks that exis
 // it separately instead of pretending it took effect.
 test('at a narrow breakpoint the announced width is what renders, not the stored maximum', async ({ page }) => {
   test.setTimeout(120_000);
+  // This check never saves a layout. pw4's trace read the persistence spec's
+  // six-column fixture while both files ran at once, so start from an empty
+  // saved-layout list regardless of what another worker is writing.
+  await page.route('**/api/views', r => r.fulfill({ json: { views: [] } }));
   await gotoOverview(page, 390, 2400);
   const { trackCount } = await geometry(page);
   expect(trackCount).toBe(2);

@@ -45,6 +45,8 @@
   background: var(--color-card); color: var(--color-txt); border-radius: var(--radius-surface); padding: 8px 11px; font-size: var(--text-hint); line-height: 1.4; font-weight: 400; letter-spacing: 0;
   box-shadow: 0 12px 32px -8px rgb(0 0 0 / .4); text-align: left; white-space: normal; display: none }
 .dy-tip::after { content: ''; position: absolute; inset-inline: 0; top: 100%; height: 8px }
+.dy-tip[data-below] { top: calc(100% + 8px); bottom: auto }
+.dy-tip[data-below]::after { top: auto; bottom: 100% }
 /* A tip by a card's right edge opens leftward, so it never widens the page. */
 .dy-tip-end .dy-tip { left: auto; right: 0 }
 .dy-tipwrap:hover > .dy-tip, .dy-tipwrap:focus-visible > .dy-tip, .dy-tipwrap[data-open] > .dy-tip { display: block }

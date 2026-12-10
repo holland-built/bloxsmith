@@ -14,6 +14,11 @@ function keepOnScreen(wrap) {
   tip.style.visibility = 'hidden'
   tip.style.display = 'block'
   tip.style.setProperty('--tip-shift', '0px')
+  // A tip above the first row can cover Arrange panels. Open below the trigger
+  // when there is no room above inside its panel, keeping the text selectable.
+  tip.removeAttribute('data-below')
+  const top = Math.max(8, wrap.closest('[data-panel-id]')?.getBoundingClientRect().top ?? 8)
+  if (tip.getBoundingClientRect().top < top) tip.setAttribute('data-below', '')
   const { left, right } = tip.getBoundingClientRect()
   const edge = document.documentElement.clientWidth - 8
   const shift = left < 8 ? 8 - left : right > edge ? Math.max(edge - right, 8 - left) : 0
