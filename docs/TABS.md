@@ -423,7 +423,7 @@ Daily proposals checks for changes once a day while Bloxsmith runs. It proposes 
 
 ## Undo and history
 
-What it is for: See what Bloxsmith made, remove items you no longer need, and restore saved deleted items.
+What it is for: See what Bloxsmith made and remove items you no longer need. Restore deleted items that have a saved copy.
 When to use it: Use it to clean up a job or check what it changed.
 What it can change: Changes your Infoblox. Delete and Remove permanently delete the items you confirm. Restore creates a replacement with a new ID.
 
@@ -442,7 +442,7 @@ Delete something else searches for an item that is not in the history. Policies 
 
 Whole-job Remove and demo servers are separate from Undo all. Full forms have their own Tear down controls. Old jobs with no recorded account may not be removable here; the row says why.
 
-### How do I restore a deleted item?
+### Restore a deleted item
 
 1. Choose Deleted and press Restore beside the item.
 2. Read What comes back and Where. The preview checks the saved location and whether the name or address is free.

@@ -1,4 +1,4 @@
-import pages from '../../../docs/TABS.md?raw'
+import pages from '../../../docs/TABS.md?about'
 import { pageAbout } from '../lib/pageAbout.js'
 import { PageTitle } from './kit.jsx'
 

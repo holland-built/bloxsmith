@@ -11,7 +11,7 @@
 // Delete is offered only on items recorded on the tenant in use now: a list id
 // from another tenant could name a different list here, and a run with no
 // tenant recorded (before 2026-11-13) could be from any of them.
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError, FIELD_CLS } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
@@ -20,8 +20,9 @@ import { DemoServerLine, JobLine, OlderDemos } from './RunRow.jsx'
 import { canDelete, when } from '../lib/madeDelete.js'
 import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import RestoreCheck from './RestoreCheck.jsx'
 import { deletedWhen, RESTORE_KINDS } from '../lib/madeRestore.js'
+
+const RestoreCheck = lazy(() => import('./RestoreCheck.jsx'))
 
 const PAGE_WORDS = { address: 'Automate', dns: 'Automate', lists: 'Site lists', editor: 'Automate', delete: 'Delete', restore: 'Restore' }
 const CHIPS = [['there', 'Still there'], ['gone', 'Deleted'], ['all', 'All']]
@@ -112,7 +113,9 @@ export default function MadeList({ ro, empty }) {
         <div className="flex-[1_1_200px] min-w-0 [overflow-wrap:anywhere]">
           <span className="font-medium text-txt">{it.name}</span>
           <span className="block text-muted">{it.kindWord} · {hasCopy ? (it.deletedOn ? `Deleted ${deletedWhen(it.deletedOn)}` : 'Deleted · time not recorded') : 'Deleted before Bloxsmith kept a copy'}</span>
-          {!here(r) && <span className="block text-muted">{elsewhere(r)}</span>}
+          <span className="block text-muted">{meta({ ...it, created: it.deleteRecord ? undefined : it.created, deletedOn: hasCopy ? undefined : it.deletedOn })}</span>
+          {it.first && r.source && r.error && <span className="block" style={{ color: COLORS.warn }}>{r.error}</span>}
+          {(it.deleteRecord || (it.first && r.source)) && r.note && <span className="block text-muted">{r.note}</span>}
           {deleted?.state === 'restored' && <span className="block text-muted">{deleted.new_id ? 'Already brought back with a new ID.' : deleted.error || 'Restore started. Check Infoblox before trying again.'}</span>}
         </div>
         {canRestore ? <button type="button" className="text-copy underline underline-offset-2 py-1 min-h-8" style={{ color: COLORS.link }} aria-label={`Restore ${it.name}`}
@@ -222,7 +225,7 @@ export default function MadeList({ ro, empty }) {
           </>
         )}
       <OlderDemos api={api} ro={ro} />
-      {restore && here(restore.run) && <RestoreCheck key={`${tenant}:${restore.key}`} item={restore} ro={ro} onClose={closeRestore} onShow={showRestored} />}
+      {restore && here(restore.run) && <Suspense fallback={null}><RestoreCheck key={`${tenant}:${restore.key}`} item={restore} ro={ro} onClose={closeRestore} onShow={showRestored} /></Suspense>}
       <FetchError error={api.error} stale={runs.length > 0} what="what was made here" />
     </>
   )

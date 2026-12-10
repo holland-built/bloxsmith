@@ -1,10 +1,20 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { pageIntros } from './src/lib/pageAbout.js'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // Dev: proxy API to the running Go server (:8090 launchd dev copy)
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name: 'page-introductions',
+    load(id) {
+      if (!id.endsWith('/docs/TABS.md?about')) return null
+      const file = id.slice(0, -'?about'.length)
+      this.addWatchFile(file)
+      return `export default ${JSON.stringify(pageIntros(readFileSync(file, 'utf8')))}`
+    },
+  }],
   server: {
     port: 8095,
     proxy: {

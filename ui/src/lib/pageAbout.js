@@ -8,3 +8,10 @@ export function pageAbout(markdown, page) {
   return labels.map((label, i) => ({ label, text: lines[i].slice(label.length + 2) }))
 }
 
+
+// Keep only the shared introductions in the first page download. Full Help
+// stays in the lazy DocsPanel bundle, with TABS.md as the single source.
+export function pageIntros(markdown) {
+  return '\n' + markdown.split('\n').filter((line) =>
+    /^(## |What it is for: |When to use it: |What it can change: )/.test(line)).join('\n')
+}
