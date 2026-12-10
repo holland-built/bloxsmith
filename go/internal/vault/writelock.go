@@ -199,6 +199,13 @@ func (v *Vault) forgetTenantWrites(tid string) {
 		}
 	}
 	v.requireRef = keptRef
+	keptHealth := make([]string, 0, len(v.healthReport))
+	for _, a := range v.healthReport {
+		if !strings.HasPrefix(a, prefix) {
+			keptHealth = append(keptHealth, a)
+		}
+	}
+	v.healthReport = keptHealth
 }
 
 // RequireRef reports whether this identity requires a change reference on every

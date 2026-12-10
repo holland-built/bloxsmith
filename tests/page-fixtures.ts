@@ -873,7 +873,31 @@ export const VISIBILITY = {
   portal: 'https://csp.infoblox.com',
 };
 
+export const HEALTH_REPORT = {
+  title: 'Health Check report', read_at: '2026-12-10T11:42:00Z', checks_status: 'ok',
+  summary: { high: 1, medium: 1, low: 0, passed: 1, unknown: 1, grids: 1, members: 2, sentence: 'One high problem needs attention; one more needs review.' },
+  checks: [
+    { id: 'medium', severity: 'medium', status: 'problem', title: 'Zones need another name server', why: 'A single server can stop answering.', items: Array.from({ length: 63 }, (_, i) => ({ name: `zone-${i + 1}.example`, detail: 'One name server' })) },
+    { id: 'high', severity: 'high', status: 'problem', title: 'The Grid has no standby for the Grid Master', why: 'If the Grid Master stops, changes must wait.', items: [{ name: 'corp-grid', detail: 'No candidate found' }] },
+    { id: 'passed', severity: 'low', status: 'passed', title: 'Members have names and addresses', items: [] },
+    { id: 'unknown', severity: 'low', status: 'unknown', title: 'Backup status', reason: 'The Portal did not report backups.', items: [] },
+  ],
+  grids: { status: 'ok', label: 'Read', data: [{ key: 'corp-grid|10.0.0.1', name: 'corp-grid', gridmaster_ip: '10.0.0.1', members: 2 }] },
+  members: { status: 'ok', label: 'Read', data: [
+    { id: 'gm', name: 'gm01.corp.example', role: 'Grid Master', status: 'online', version: '9.0.4', ip_address: '10.0.0.1', location: 'Chicago', grid: 'corp-grid', gridmaster_ip: '10.0.0.1' },
+    { id: 'dns', name: 'dns01.corp.example', role: 'DNS and DHCP', status: 'offline', version: '9.0.1', ip_address: '10.0.0.2', location: { name: 'Dallas' }, grid: 'corp-grid', gridmaster_ip: '10.0.0.1' },
+  ] },
+  services: { status: 'ok', label: 'Read', data: [{ name: 'DNS', statusLabel: 'Healthy', meta: '2/2 online' }] },
+  service_inventory: { status: 'ok', label: 'Read', data: { service_types: ['dns', 'dhcp'] } },
+  portal_licences: { status: 'ok', label: 'Read', data: { licenses: [{ name: 'DDI licence', sku: 'DDI-100', state: 'active', packages: 'DNS, DHCP', quantity: 100, expiry: '2027-12-10' }] } },
+  overlaps: { status: 'ok', label: 'Read', data: { groups: [{ range: '10.0.0.0/8', spaces: 2, members: [{ name: 'Production', prefixes: ['10.0.0.0/8'] }, { name: 'Lab', prefixes: ['10.1.0.0/16'] }] }] } },
+  ip_space_utilization: { status: 'ok', label: 'Read', data: { rows: [{ label: 'Production', used: 0, total: 100, pct: 0 }] } },
+  fullest_subnets: { status: 'ok', label: 'Read', data: [{ name: 'Office', addr: '10.1.0.0', cidr: 24, used: null, total: null, util: null }] },
+  appendix: ['DDNS settings: completeness is not established.'],
+};
+
 const PER_PAGE: Record<string, Handler[]> = {
+  'health-report': [{ method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true }],
   changes: [{ method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true }],
   drift: [
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
@@ -1045,6 +1069,7 @@ const PER_PAGE: Record<string, Handler[]> = {
 // panel grid to arrange. The same holds for the four two-column form pages
 // since 2026-11-11.
 const SHELL_EXEMPT: Record<string, string[]> = {
+  'health-report': ['GET /api/views'],
   dossier: ['GET /api/views'],
   // Automate's panel grid is only its made list, fetched once it scrolls into view.
   automate: ['GET /api/views'],
@@ -1132,8 +1157,9 @@ export async function installBaselineWorld(page: Page): Promise<FixtureSession> 
 // `via`, when given, is added as `_via` to every object reply, as the server adds
 // it to replies that called Infoblox (tests/via-line.spec.ts).
 export async function installFixtures(page: Page, pageId: string, { via }: { via?: unknown } = {}): Promise<FixtureSession> {
+  const shell = pageId === 'health-report' ? SHELL.map(h => h.path === '/api/vault/write-target' ? { ...h, body: { ...(h.body as object), health_report: true } } : h) : SHELL;
   const handlers =
-    pageId === ALL_PAGES ? [...SHELL, ...mergedHandlers()] : [...SHELL, ...(PER_PAGE[pageId] ?? [])];
+    pageId === ALL_PAGES ? [...shell, ...mergedHandlers()] : [...shell, ...(PER_PAGE[pageId] ?? [])];
   const unmatched: string[] = [];
   const hit = new Set<string>();
 

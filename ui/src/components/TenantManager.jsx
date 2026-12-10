@@ -10,7 +10,7 @@ import PurposeChoice from './PurposeChoice.jsx'
 import GroupSwitches from './GroupSwitches.jsx'
 import Switch from './Switch.jsx'
 import { dialogKeyDown } from '../lib/focusTrap.js'
-import { tokenFetch, vpost } from '../lib/authFetch.js'
+import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 
@@ -73,8 +73,23 @@ function McpTest() {
   )
 }
 
-export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
-  const [section, setSection] = useState('connections')
+export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initialSection = 'connections' }) {
+  const [section, setSection] = useState(initialSection)
+  const [role, setRole] = useState(null)
+  const isAdmin = role === 'admin'
+  useEffect(() => {
+    let live = true
+    let seq = 0
+    const loadRole = async () => {
+      const mine = ++seq
+      setRole(null)
+      const r = await authFetch('/api/whoami', { cache: 'no-store' })
+      if (live && mine === seq) setRole(r.ok ? r.data?.role : null)
+    }
+    loadRole()
+    window.addEventListener('bx:token-changed', loadRole)
+    return () => { live = false; window.removeEventListener('bx:token-changed', loadRole) }
+  }, [])
   const [status, setStatus] = useState(null)
   const [statusError, setStatusError] = useState(false)
   const [accounts, setAccounts] = useState([])
@@ -95,6 +110,9 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
   const [confirmGrant, setConfirmGrant] = useState(false)
   const [grantBusy, setGrantBusy] = useState(false)
   const [grantErr, setGrantErr] = useState('')
+  const [reportBusy, setReportBusy] = useState(false)
+  const reportSaving = useRef(false)
+  const [reportErr, setReportErr] = useState('')
 
   const [add, setAdd] = useState({ open: false, label: '', key: '', groq: '', err: '', busy: false, test: '' })
   const [edit, setEdit] = useState(null) // { id, label, key, err, busy, test }
@@ -162,7 +180,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
 
   // Closing unmounts the sheet and with it every busy guard, so a reopened sheet
   // could remove a key that is still being saved. It stays open during a save.
-  const saving = add.busy || !!edit?.busy || axur.busy || kentik.busy
+  const saving = reportBusy || add.busy || !!edit?.busy || axur.busy || kentik.busy
   const closeIfIdle = () => { if (!saving) onClose() }
   // The pressed button is disabled during a save, which drops keyboard focus out
   // of the sheet. Bring it back, or Escape stops working once the save ends.
@@ -402,6 +420,20 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
       load()
       window.dispatchEvent(new Event('bx:write-target'))
     } else setGrantErr(data.error || 'Could not change the change-reference setting.')
+  }
+
+  const setHealthReport = async (on) => {
+    if (!isAdmin || reportSaving.current) return
+    reportSaving.current = true
+    setReportBusy(true)
+    setReportErr('')
+    const { ok, data } = await vpost('/api/vault/tenant-health-report', { health_report: on })
+    reportSaving.current = false
+    setReportBusy(false)
+    if (ok && data.ok) {
+      setWriteTarget(t => ({ ...t, health_report: on }))
+      window.dispatchEvent(new Event('bx:write-target'))
+    } else setReportErr(data.error || 'Could not change the report setting.')
   }
 
   const lockNow = async () => {
@@ -712,6 +744,18 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup }) {
                       : 'Provisioning, teardown and record edits are refused. Nothing here can change this tenant.'}
                   </div>
                   {grantErr && <div role="alert" className="mt-2 text-note text-crit">{grantErr}</div>}
+                  <fieldset disabled={reportBusy || !isAdmin} className="mt-3 pt-3 border-t border-card-border text-copy">
+                    <Switch checked={!!writeTarget.health_report} onChange={setHealthReport}
+                      label={<span className="font-medium">Show the Health Check report</span>} />
+                    <p className="text-copy text-muted mt-1">
+                      {writeTarget.health_report
+                        ? 'On: the Health Check report page shows in the menu. It reads your Infoblox Portal and changes nothing.'
+                        : 'Off: the page is hidden from the menu. Nothing is read until you turn it on.'}
+                    </p>
+                    {!isAdmin && <p className="text-copy text-muted mt-1">Only an admin can change this</p>}
+                    {reportBusy && <p role="status">Saving…</p>}
+                    {reportErr && <p role="alert" className="text-crit">{reportErr}</p>}
+                  </fieldset>
                   {writeTarget.writable ? (
                     <>
                     <button
