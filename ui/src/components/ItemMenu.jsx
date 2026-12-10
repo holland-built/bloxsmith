@@ -76,7 +76,7 @@ export default function ItemMenu({ item, at, anchor, onClose }) {
     else dialogKeyDown(e, ref.current, () => close())
   }
 
-  const row = 'flex items-center w-full h-8 px-2.5 rounded-control text-copy text-left no-underline text-field-txt hover:bg-fill-quiet hover:text-txt focus:bg-fill-quiet focus:text-txt'
+  const row = 'flex items-center w-full h-8 px-2.5 rounded-control text-copy text-left no-underline text-field-txt hover:bg-fill-row-hover hover:text-txt focus:bg-fill-quiet focus:text-txt'
 
   return createPortal(
     <div

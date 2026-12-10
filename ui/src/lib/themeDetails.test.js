@@ -9,6 +9,31 @@ import { CONTROL_HELP } from './controlHelp.js'
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8')
 const ui = read('components/ui.jsx')
+const css = read('index.css')
+const dark = css.match(/@theme\s*\{([^}]+)\}/)?.[1] ?? ''
+const light = css.match(/:root\[data-theme="light"\]\s*\{([^}]+)\}/)?.[1] ?? ''
+
+test('light row hovers use the picked solid fill', () => {
+  assert.match(light, /--color-fill-row-hover:\s*#E8E8ED;/i)
+})
+
+test('dark row hovers retain the quiet fill colour', () => {
+  const quiet = dark.match(/--color-fill-quiet:\s*(#[\da-f]{6});/i)?.[1]
+  const hover = dark.match(/--color-fill-row-hover:\s*(#[\da-f]{6});/i)?.[1]
+  assert.ok(quiet, 'missing dark quiet fill in @theme')
+  assert.equal(hover, quiet)
+})
+
+test('quiet and other hover fill roles keep their existing colours', () => {
+  for (const [block, quiet, hover] of [[dark, '#1C1D21', '#23252A'], [light, '#F2F2F7', '#D2D2D7']]) {
+    assert.ok(block.includes(`--color-fill-quiet: ${quiet};`))
+    assert.ok(block.includes(`--color-fill-hover: ${hover};`))
+  }
+})
+
+test('KPI hover uses the solid row fill only on hover-capable pointers', () => {
+  assert.match(css, /@media\s*\(hover:\s*hover\)\s*\{\s*\.kpi-tile:hover\s*\{\s*background:\s*var\(--color-fill-row-hover\);?\s*\}\s*\}/)
+})
 
 function classesAfter(marker) {
   const start = ui.indexOf(marker)
@@ -39,7 +64,7 @@ for (const marker of ['data-panel-menu-toggle=""', 'data-panel-help-toggle=""'])
   test(`${marker} is a ghost control with a visible hover state`, () => {
     const classes = classesAfter(marker)
     assert.match(classes, /\bborder-transparent\b/)
-    assert.match(classes, /\bhover:bg-fill-quiet\b/)
+    assert.match(classes, /\bhover:bg-fill-row-hover\b/)
     assert.doesNotMatch(classes, /\bborder-(?:border|accent)(?:-hover)?\b/)
   })
 }
@@ -67,6 +92,11 @@ test('theme help explains Auto with the same name as the control', () => {
 })
 
 const files = fs.readdirSync(SRC, { recursive: true }).filter((file) => /\.(?:css|jsx|js)$/.test(file) && !file.endsWith('.test.js'))
+test('row hovers never borrow the quiet fill or add opacity modifiers', () => {
+  const hits = files.filter((file) => /hover:bg-fill-(?:quiet\b|row-hover\/)/.test(read(file)))
+  assert.deepEqual(hits, [])
+})
+
 test('retired blue fills do not remain in UI source', () => {
   const hits = files.filter((file) => /#(?:3871dc|3d71d9|7b96ff|3e63dd)\b/i.test(read(file)))
   assert.deepEqual(hits, [])

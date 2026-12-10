@@ -2375,7 +2375,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       onKeyDown={onHandleKey}
       onBlur={onHandleBlur}
       className={`${PANEL_MENU_ROW} cursor-grab touch-none select-none ${
-        moveActive ? 'bg-fill-quiet text-link' : 'text-field-txt hover:bg-fill-quiet'
+        moveActive ? 'bg-fill-quiet text-link' : 'text-field-txt hover:bg-fill-row-hover'
       }`}
     >
       <span aria-hidden="true" className="w-4 text-center text-dim">⠿</span>
@@ -2431,7 +2431,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       {...(title ? { 'aria-labelledby': `${hideWordId} ${titleId}` } : { 'aria-label': `Take off the page ${panelName || panelId}` })}
       title="Hide this panel. The Arrange panels button puts it back."
       onClick={onHide}
-      className={`${PANEL_MENU_ROW} cursor-pointer text-field-txt hover:bg-fill-quiet`}
+      className={`${PANEL_MENU_ROW} cursor-pointer text-field-txt hover:bg-fill-row-hover`}
     >
       <span aria-hidden="true" className="w-4 text-center text-dim">✕</span>
       <span id={title ? hideWordId : undefined}>Take off the page</span>
@@ -2517,7 +2517,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
         title="Move or hide this panel"
         onClick={() => setMenuOpen((o) => !o)}
         className={`shrink-0 cursor-pointer rounded-control border border-transparent px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
-          menuShown ? 'bg-fill-quiet text-field-txt' : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-quiet'
+          menuShown ? 'bg-fill-quiet text-field-txt' : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-row-hover'
         }`}
       >
         {title && <span id={menuWordId} className="sr-only">Options:</span>}
@@ -2689,7 +2689,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
           ? 'bg-fill-quiet text-field-txt'
           : helpOpen
             ? 'bg-fill-quiet text-field-txt'
-            : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-quiet'
+            : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-row-hover'
       }`}
     >
       {title && <span id={aboutWordId} className="sr-only">About:</span>}
@@ -3023,7 +3023,7 @@ export function PageHelp({ anchor }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Help for this page"
-        className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-control text-copy text-txt hover:bg-fill-quiet"
+        className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-control text-copy text-txt hover:bg-fill-row-hover"
       >
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" />

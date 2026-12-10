@@ -72,6 +72,7 @@
   --color-line-2: var(--color-border);
   /* Text-bearing fills are separate from decorative border greys. */
   --color-fill-quiet: #1C1D21;
+  --color-fill-row-hover: #1C1D21;
   --color-fill-hover: #23252A;
   --color-other-text: #8A8F98;
   --color-field: var(--color-background-body);
@@ -218,6 +219,7 @@
   --color-warn-on-pick: #806200;
   /* Measured quiet fill: all house status text clears 4.5:1 here. */
   --color-fill-quiet: #F2F2F7;
+  --color-fill-row-hover: #E8E8ED;
   --color-fill-hover: #D2D2D7;
   --color-purple-text: #097480;
   --color-other: #86868B;
@@ -847,7 +849,9 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
   display: flex; flex-direction: column; gap: 6px; text-align: left;
   padding: 18px 20px; border-radius: 0; color: var(--color-muted);
 }
-.kpi-tile:hover { background: color-mix(in srgb, var(--color-fill-quiet) 70%, transparent) }
+@media (hover: hover) {
+  .kpi-tile:hover { background: var(--color-fill-row-hover) }
+}
 .kpi-label { font-size: var(--text-label) }
 .kpi-num { font-size: var(--text-num); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: var(--color-txt) }
 .kpi-num small { font-size: var(--text-label); letter-spacing: 0; color: var(--color-muted); font-weight: 400 }
