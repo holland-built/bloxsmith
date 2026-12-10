@@ -1,13 +1,26 @@
 - main "Block or allow sites page":
   - heading "Block or allow sites" [level=1]
   - term: What it is for
-  - definition: Put website names into a security policy.
+  - definition: Add websites to a policy in five steps.
   - term: When to use it
   - definition: Use it to block, allow or record visits to a list of sites.
   - term: What it can change
-  - definition: Changes your Infoblox The rule affects every policy that uses the list.
-  - region "Make the list":
-    - heading "Make the list" [level=2]
+  - definition: Changes your Infoblox Preview comes before Apply. Added sites affect every policy that uses the list.
+  - region "Add websites to a policy":
+    - strong: 1 of 5
+    - text: Where the sites come from
+    - list "Steps":
+      - listitem:
+        - button "1. Where the sites come from, current step" [disabled]
+      - listitem:
+        - button "2. Which list" [disabled]
+      - listitem:
+        - button "3. Which policy" [disabled]
+      - listitem:
+        - button "4. Check" [disabled]
+      - listitem:
+        - button "5. Done" [disabled]
+    - heading "Where the sites come from" [level=2]
     - group "Where the sites come from":
       - text: ""
       - 'radio "Top sites: the most popular, and your network''s busiest" [checked]'
@@ -22,36 +35,8 @@
     - textbox "Sites never to add, one per line (kept for this account)":
       - /placeholder: e.g. example.com
     - button "Save never-add list" [disabled]
-    - group "The list they go into":
-      - text: ""
-      - radio "Make a new list" [checked]
-      - text: Make a new list
-      - radio "Add to a list I have"
-      - text: Add to a list I have New list name
-      - textbox "New list name":
-        - /placeholder: e.g. top-sites
-    - group "Policy":
-      - text: ""
-      - status
-      - combobox "Policy":
-        - option "Select policy…" [selected]
-        - option "Baseline office"
-    - text: What the policy does with these sites
-    - combobox "What the policy does with these sites":
-      - option "Block" [selected]
-      - option "Allow"
-      - option "Log only"
-      - option "Redirect"
-      - option "Block without logging"
-      - option "Redirect without logging"
-    - text: People cannot reach these sites. Each attempt is logged. Where the rule goes (rules are checked from the top)
-    - combobox "Where the rule goes (rules are checked from the top)" [disabled]:
-      - option "First, before every other rule" [selected]
-    - button "Preview" [disabled]
-    - text: To preview, press Get both lists, name the new list and pick a policy.
-  - region "Preview":
-    - heading "Preview" [level=2]
-    - paragraph: Pick the sites, the list and the policy, then press Preview. Nothing changes in Infoblox until you press the button that appears after Preview.
+    - paragraph: To preview, press Get both lists.
+    - button "Next" [disabled]
   - region "Daily proposals":
     - heading "Daily proposals" [level=2]
     - paragraph: Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.

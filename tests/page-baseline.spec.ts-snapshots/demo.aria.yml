@@ -3,35 +3,51 @@
     - paragraph: On this page
     - list:
       - listitem:
-        - button "Settings"
-      - listitem:
-        - button "Build"
-      - listitem:
         - button "The Infoblox code"
       - listitem:
         - button "Runs"
   - heading "Demo server" [level=1]
   - term: What it is for
-  - definition: Build a demo DNS server on Proxmox.
+  - definition: Set up and build a demo DNS server in five steps.
   - term: When to use it
-  - definition: Use it to show a server being built and answering a DNS lookup.
+  - definition: Use it to show a Proxmox server being built and answering a DNS lookup.
   - term: What it can change
-  - definition: Changes your Infoblox It also creates or removes a server on Proxmox.
+  - definition: Changes your Infoblox It also builds a server on Proxmox after Preview and Build it. Tear down has its own confirmation.
+  - region "Set up the demo server":
+    - strong: 1 of 5
+    - text: Your Proxmox host
+    - list "Steps":
+      - listitem:
+        - button "1. Your Proxmox host, current step" [disabled]
+      - listitem:
+        - button "2. The demo network" [disabled]
+      - listitem:
+        - button "3. Image, sign-up code and size" [disabled]
+      - listitem:
+        - button "4. Check" [disabled]
+      - listitem:
+        - button "5. Build" [disabled]
+    - heading "Your Proxmox host" [level=2]
+    - text: Proxmox login (user@address)
+    - textbox "Proxmox login (user@address)":
+      - /placeholder: e.g. jsmith@10.0.0.2
+      - text: /root@\d+\.\d+\.9\.2/
+    - text: Proxmox computer name (answered in the demo zone)
+    - textbox "Proxmox computer name (answered in the demo zone)":
+      - /placeholder: e.g. pve1
+      - text: baseline-pve
+    - text: Proxmox computer address
+    - textbox "Proxmox computer address":
+      - /placeholder: e.g. 10.0.0.2
+      - text: /\d+\.\d+\.9\.2/
+    - text: Proxmox storage for the disk
+    - textbox "Proxmox storage for the disk":
+      - /placeholder: e.g. local-zfs
+      - text: baseline-pool
+    - paragraph: Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.
+    - button "Next"
+    - button "Show all settings"
   - button "Arrange panels"
-  - heading "Settings" [level=2]
-  - text: saved securely on this computer; the sign-up code is never shown again
-  - 'button "About: Settings"': "About: ⓘ"
-  - 'button "Options: Settings"'
-  - paragraph: /Saved and ready\. Builds go to baseline-pve on \d+\.\d+\.9\.0\/\d+, with the saved sign-up code\./
-  - button "Change settings"
-  - heading "Build" [level=2]
-  - text: preview first; nothing is created until you press Build
-  - 'button "About: Build"': "About: ⓘ"
-  - 'button "Options: Build"'
-  - button "Preview"
-  - list:
-    - listitem: Take the next free IP in the demo network Waiting
-    - listitem: Build the demo server on Proxmox Waiting
   - heading "The Infoblox code" [level=2]
   - text: the steps it runs
   - 'button "About: The Infoblox code"': "About: ⓘ"
