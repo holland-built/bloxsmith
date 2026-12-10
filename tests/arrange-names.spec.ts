@@ -147,6 +147,9 @@ test('the popup was actually opened and read on most tabs', async ({ page }) => 
   for (const id of TABS) {
     await page.goto(`/#${id}`);
     await expect(page.locator('[data-panel-id]').first()).toBeVisible();
+    // The pointer stays where the last tab's Arrange button was, which can sit on a card
+    // here and open its tooltip over the button; park it out of the way first.
+    await page.mouse.move(0, 0);
     const button = page.locator('[data-layout-arrange]').first();
     if (await button.count()) {
       await button.click();
