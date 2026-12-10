@@ -32,3 +32,11 @@ test('Audit tiles keep hairline edges and a readable neutral status surface', ()
   }
   assert.match(read('tabs/Audit.jsx'), /hover:bg-pick-bg/)
 })
+
+test('What changed inherits surface corners and keeps hover status text readable', () => {
+  const css = read('tabs/Changes.css')
+  assert.doesNotMatch(css, /--radius-surface:\s*\d|border-radius:\s*\d|box-shadow:\s*inset/)
+  assert.match(css, /\.chg-tile:hover\s*\{ background: var\(--color-pick-bg\)/)
+  assert.match(css, /\.chg-tile:hover \.ov-verdict\.crit[^}]+var\(--color-crit-on-pick\)/)
+  assert.match(css, /outline: 1px solid var\(--color-chart-other\)/)
+})
