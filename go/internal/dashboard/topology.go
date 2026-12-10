@@ -120,6 +120,7 @@ func (s *Service) Topology(ctx context.Context) TopologyModel {
 			refs[key] = id
 		}
 	}
+	omittedRefs := map[string]bool{}
 	seen := map[string]bool{}
 	counts := map[string]int{}
 	for i, row := range hosts {
@@ -139,6 +140,12 @@ func (s *Service) Topology(ctx context.Context) TopologyModel {
 		counts[site]++
 		if counts[site] > topologySiteHostLimit {
 			m.OmittedBySite[site]++
+			if hostID := getStr(h["id"]); hostID != "" {
+				omittedRefs["id:"+hostID] = true
+			}
+			if oph := getStr(h["ophid"]); oph != "" {
+				omittedRefs["oph:"+oph] = true
+			}
 			continue
 		}
 		tags := asMap(h["tags"])
@@ -163,21 +170,36 @@ func (s *Service) Topology(ctx context.Context) TopologyModel {
 		}
 		return ""
 	}
+	servicesWithCappedHosts := 0
 	for i, row := range services {
 		svc := asMap(row)
 		a := TopologyAssociation{ID: fmt.Sprintf("service-%d", i), Name: orStr(svc["name"], svc["service_type"], svc["id"]), Status: getStr(svc["composite_status"]), HostIDs: []string{}}
 		if a.Name == "" {
 			a.Name = "Unnamed service"
 		}
+		capped, unresolved := false, false
 		for _, host := range asSlice(svc["hosts"]) {
-			if id := resolve(asMap(host)); id != "" && !topologyContains(a.HostIDs, id) {
-				a.HostIDs = append(a.HostIDs, id)
+			h := asMap(host)
+			if id := resolve(h); id != "" {
+				if !topologyContains(a.HostIDs, id) {
+					a.HostIDs = append(a.HostIDs, id)
+				}
+			} else if omittedRefs["id:"+getStr(h["id"])] || omittedRefs["oph:"+getStr(h["ophid"])] {
+				capped = true
+			} else {
+				unresolved = true
 			}
 		}
-		if len(a.HostIDs) < len(asSlice(svc["hosts"])) {
-			m.Notes = append(m.Notes, "Service "+a.Name+": some host references could not be resolved or were left out")
+		if capped {
+			servicesWithCappedHosts++
+		}
+		if unresolved {
+			m.Notes = append(m.Notes, "Service "+a.Name+": some host references could not be resolved")
 		}
 		m.Services = append(m.Services, a)
+	}
+	if servicesWithCappedHosts > 0 {
+		m.Notes = append(m.Notes, fmt.Sprintf("%d services point at hosts left out by the per-site cap", servicesWithCappedHosts))
 	}
 	dhcpRefs := map[string]string{}
 	for _, row := range dhcp {

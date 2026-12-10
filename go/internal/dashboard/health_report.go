@@ -12,18 +12,19 @@ import (
 
 // ReportSection keeps a failed read distinct from an empty, successful table.
 type ReportSection struct {
-	Status string `json:"status"`
-	Label  string `json:"label"`
-	Reason string `json:"reason,omitempty"`
-	Data   any    `json:"data"`
+	Status                string `json:"status"`
+	Label                 string `json:"label"`
+	Reason                string `json:"reason,omitempty"`
+	Data                  any    `json:"data"`
+	MembersNotInNamedGrid *int   `json:"members_not_in_named_grid,omitempty"`
 }
 
 type HealthReportSummary struct {
-	High             int    `json:"high"`
-	Medium           int    `json:"medium"`
-	Low              int    `json:"low"`
-	Passed           int    `json:"passed"`
-	Unknown          int    `json:"unknown"`
+	High             *int   `json:"high"`
+	Medium           *int   `json:"medium"`
+	Low              *int   `json:"low"`
+	Passed           *int   `json:"passed"`
+	Unknown          *int   `json:"unknown"`
 	Grids            *int   `json:"grids"`
 	Members          *int   `json:"members"`
 	MembersNotOnline *int   `json:"members_not_online"`
@@ -56,20 +57,21 @@ func hostGridKey(h map[string]any) string {
 
 func reportSummary(checks []bpCheck, grids, members, notOnline *int) HealthReportSummary {
 	out := HealthReportSummary{Grids: grids, Members: members, MembersNotOnline: notOnline}
+	high, medium, low, passed, unknown := 0, 0, 0, 0, 0
 	for _, c := range checks {
 		switch c.Status {
 		case "passed":
-			out.Passed++
+			passed++
 		case "unknown":
-			out.Unknown++
+			unknown++
 		case "problem":
 			switch c.Severity {
 			case "high":
-				out.High++
+				high++
 			case "medium":
-				out.Medium++
+				medium++
 			case "low":
-				out.Low++
+				low++
 			}
 		}
 	}
@@ -79,7 +81,12 @@ func reportSummary(checks []bpCheck, grids, members, notOnline *int) HealthRepor
 		}
 		return strconv.Itoa(*n)
 	}
-	out.Sentence = fmt.Sprintf("%d high, %d medium, %d low; %d passed, %d could not tell. Grids: %s; members: %s; members not online: %s.", out.High, out.Medium, out.Low, out.Passed, out.Unknown, count(grids), count(members), count(notOnline))
+	out.Sentence = "Checks could not be read."
+	if len(checks) > 0 {
+		out.High, out.Medium, out.Low, out.Passed, out.Unknown = &high, &medium, &low, &passed, &unknown
+		out.Sentence = fmt.Sprintf("%d high, %d medium, %d low; %d passed, %d could not tell.", high, medium, low, passed, unknown)
+	}
+	out.Sentence += fmt.Sprintf(" Grids: %s; members: %s; members not online: %s.", count(grids), count(members), count(notOnline))
 	return out
 }
 
@@ -130,7 +137,11 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 	var subnetTotal int
 	var subnetTotalOK, subnetsOK bool
 	fanOut(6,
-		func() { out.Checks = s.BestPractices(ctx)["checks"].([]bpCheck); out.ChecksStatus = "ok" },
+		func() {
+			if checks, ok := s.BestPractices(ctx)["checks"].([]bpCheck); ok && len(checks) > 0 {
+				out.Checks, out.ChecksStatus = checks, "ok"
+			}
+		},
 		func() { var err error; hosts, total, totalOK, err = s.fetchHosts(""); hostsOK = err == nil },
 		func() { hub = s.FetchHubHealth() },
 		func() { inventory = s.FetchServiceInventory() },
@@ -158,7 +169,7 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 	}
 	members := make([]map[string]any, 0, len(hosts))
 	grids := map[string]map[string]any{}
-	notOnline, unknownStatus := 0, 0
+	notOnline, unknownStatus, unnamedGrid := 0, 0, 0
 	gridStatusUnknown := map[string]bool{}
 	for _, raw := range hosts {
 		h := asMap(raw)
@@ -178,6 +189,7 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 			"ha_pair": getStr(tags["host/ha_pair"]), "version": getStr(h["host_version"]), "ip_address": getStr(h["ip_address"]), "nat_ip": getStr(h["nat_ip"]), "location": h["location"]}
 		members = append(members, member)
 		if member["grid"] == "" {
+			unnamedGrid++
 			continue
 		}
 		key := hostGridKey(h)
@@ -203,10 +215,12 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 		gridRows = append(gridRows, gr)
 	}
 	sort.Slice(gridRows, func(i, j int) bool { return getStr(gridRows[i]["key"]) < getStr(gridRows[j]["key"]) })
-	out.Grids = reportSection(hostStatus, hostReason, gridRows)
-	out.Members = reportSection(hostStatus, hostReason, members)
+	out.Grids = reportSection(hostStatus, hostReason, nil)
+	out.Members = reportSection(hostStatus, hostReason, nil)
 	var ng, nm, nn *int
 	if hostStatus == "ok" {
+		out.Grids.Data, out.Members.Data = gridRows, members
+		out.Grids.MembersNotInNamedGrid = &unnamedGrid
 		a, b, c := len(grids), len(members), notOnline
 		ng, nm = &a, &b
 		if unknownStatus == 0 {
@@ -269,7 +283,6 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 		out.Appendix = append(out.Appendix, "Overlapping address space: IP space names were not read; identifiers are shown.")
 	}
 	out.Appendix = append(out.Appendix,
-		"DDNS settings: each source requests at most 1000 rows and the check lists at most 200 fields; completeness is not established.",
 		"Bloxsmith does not read grid settings, capacity and database percent, backup schedule, grid licences, or feature use. These are not assessed.")
 	return out
 }
@@ -385,7 +398,10 @@ func (r HealthReportModel) Markdown() string {
 		if part.section.Reason != "" {
 			fmt.Fprintf(&b, "%s\n\n", mdCell(part.section.Reason))
 		}
-		if part.section.Status != "error" {
+		if part.section.MembersNotInNamedGrid != nil {
+			fmt.Fprintf(&b, "Members not in a named grid: %d.\n\n", *part.section.MembersNotInNamedGrid)
+		}
+		if part.section.Status != "error" && part.section.Status != "unknown" {
 			markdownTable(&b, part.section.Data)
 		}
 	}

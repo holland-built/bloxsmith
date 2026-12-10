@@ -264,3 +264,46 @@ func TestTopologyOmittedCountsVisibleOnEveryPage(t *testing.T) {
 		}
 	}
 }
+
+func TestTopologyCombinesServicesPointingAtCappedHosts(t *testing.T) {
+	var hosts []map[string]any
+	for i := 0; i < topologySiteHostLimit+2; i++ {
+		hosts = append(hosts, topologyHost(fmt.Sprint(i), fmt.Sprintf("Host %d", i), "Office", "", "", "", ""))
+	}
+	services := []map[string]any{
+		{"name": "DNS", "hosts": []any{map[string]any{"id": "50"}, map[string]any{"id": "51"}}},
+		{"name": "DHCP", "hosts": []any{map[string]any{"ophid": "oph-51"}}},
+		{"name": "Visible", "hosts": []any{map[string]any{"id": "0"}, map[string]any{"id": "0"}}},
+		{"name": "Missing", "hosts": []any{map[string]any{"id": "not-in-inventory"}}},
+	}
+	m := topologyFixture(t, hosts, len(hosts), services, nil, nil, "").Topology(context.Background())
+	want := "2 services point at hosts left out by the per-site cap"
+	count := 0
+	for _, note := range m.Notes {
+		if note == want {
+			count++
+		}
+		if strings.HasPrefix(note, "Service DNS:") || strings.HasPrefix(note, "Service DHCP:") || strings.HasPrefix(note, "Service Visible:") {
+			t.Errorf("unexpected per-service cap/duplicate note: %s", note)
+		}
+	}
+	if count != 1 {
+		t.Errorf("combined cap note appears %d times: %v", count, m.Notes)
+	}
+	if !strings.Contains(strings.Join(m.Notes, "\n"), "could not be resolved") {
+		t.Error("unresolved host warning lost")
+	}
+	if len(m.Services[0].HostIDs) != 0 || len(m.Services[1].HostIDs) != 0 || len(m.Services[2].HostIDs) != 1 || len(m.Services[3].HostIDs) != 0 {
+		t.Errorf("service links = %+v", m.Services)
+	}
+	doc, _ := readTopologyXML(t, m)
+	for _, page := range doc.Diagrams {
+		count := 0
+		for _, cell := range page.Cells {
+			count += strings.Count(cell.Value, want)
+		}
+		if count != 1 {
+			t.Errorf("%s has %d combined cap notes", page.Name, count)
+		}
+	}
+}
