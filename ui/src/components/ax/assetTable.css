@@ -1,0 +1,25 @@
+.ax-asset-checkbox .ax-control-boundary,
+.ax-asset-checkbox .ax-control-stand-in { display: contents; }
+.ax-asset-checkbox { display: inline-flex; position: relative; vertical-align: middle; }
+.ax-asset-checkbox-plain { display: inline-flex; position: relative; width: 20px; height: 20px; }
+.ax-asset-checkbox-plain input { position: absolute; inset: 0; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.ax-asset-checkbox-mark { box-sizing: border-box; width: 20px; height: 20px; border: 1px solid var(--color-border-control); border-radius: var(--radius-inner); background: var(--color-background-surface); color: var(--color-on-accent); }
+.ax-asset-checkbox-plain input:is(:checked, :indeterminate) + span { background: var(--color-accent); border-color: var(--color-accent); }
+.ax-asset-checkbox-plain input:checked + span::after { content: ''; display: block; width: 6px; height: 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translate(6px, 2px) rotate(45deg); }
+.ax-asset-checkbox-plain input:indeterminate + span::after { content: ''; display: block; width: 10px; height: 2px; background: currentColor; transform: translate(4px, 8px); }
+.ax-asset-checkbox-plain input[aria-disabled="true"] { cursor: default; }
+.ax-asset-checkbox-plain input[aria-disabled="true"] + span { opacity: .5; border-color: var(--color-border); }
+.ax-asset-checkbox-plain input:focus-visible + span { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+.ax-asset-select-all { display: flex; align-items: center; gap: 8px; padding: 8px 10px; color: var(--color-text-primary); font-size: var(--text-copy); }
+.ax-asset-table .dt-stack td:has(.ax-asset-checkbox) { flex: 0 1 auto; order: 1; align-items: center; overflow: visible; }
+@media (pointer: coarse) {
+  .ax-asset-table .dt-stack .ax-asset-checkbox,
+  .ax-asset-select-all .ax-asset-checkbox { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .ax-asset-table .dt-stack .ax-asset-checkbox input,
+  .ax-asset-select-all .ax-asset-checkbox input { width: 44px; height: 44px; min-width: 44px; max-width: none !important; }
+  .ax-asset-checkbox-plain input { inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
+}
+@media (forced-colors: active) {
+  .ax-asset-checkbox-mark { border-color: ButtonText; }
+  .ax-asset-checkbox-plain input:is(:checked, :indeterminate) + span { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
