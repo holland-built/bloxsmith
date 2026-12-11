@@ -89,7 +89,7 @@ var tenantWritePaths = map[string]bool{
 	"/api/made/delete":  true,
 	"/api/made/restore": true,
 
-	// Build a lab: writes to the Grid through the portal, and to AWS.
+	// Build a lab: writes to the Grid through the portal, and to the chosen cloud.
 	"/api/lab/build":    true,
 	"/api/lab/resume":   true,
 	"/api/lab/teardown": true,

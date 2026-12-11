@@ -17,7 +17,7 @@ import (
 )
 
 // Build a lab (internal/lab): one customer's network and DNS in a NIOS Grid and
-// in AWS. Preview and the reads change nothing; build, resume and teardown are
+// in one cloud. Preview and the reads change nothing; build, resume and teardown are
 // on the write lock's list, and ask it again before every step.
 func (d *Deps) registerLabRoutes(mux router) {
 	mux.HandleFunc("GET /api/lab/state", d.labState)
@@ -151,7 +151,7 @@ func (d *Deps) labPreflight(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
 	q := r.URL.Query()
-	d.json(w, r, 200, map[string]any{"ok": true, "checks": e.Preflight(ctx, q.Get("space"), q.Get("profile"), q.Get("region"))})
+	d.json(w, r, 200, map[string]any{"ok": true, "checks": e.PreflightInput(ctx, lab.Input{Settings: lab.Settings{Space: q.Get("space"), Profile: q.Get("profile"), Region: q.Get("region"), Cloud: q.Get("cloud"), Subscription: q.Get("subscription"), Project: q.Get("project")}})})
 }
 
 func (d *Deps) labPreview(w http.ResponseWriter, r *http.Request, body map[string]any) {

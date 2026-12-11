@@ -7,6 +7,7 @@ import { installBaselineWorld } from './page-fixtures';
 // picture of each step.
 
 const SHOTS = process.env.LAB_SHOTS || '';
+const AZURE_ACCOUNT = '11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/user/demo@example.test';
 
 const BUILD = {
   id: 'acme-co-lab-1a2b3c', status: 'built', cidr: '10.20.0.0/24', left: [],
@@ -22,7 +23,7 @@ const LINKS = {
   subnets: 'https://us-east-1.console.aws.amazon.com/vpcconsole/home', route53: 'https://us-east-1.console.aws.amazon.com/route53/v2/hostedzones',
 };
 
-async function world(page, sent: { url: string; body: any }[]) {
+async function world(page, sent: { url: string; body: any }[], cloud = 'aws') {
   await installBaselineWorld(page);
   await page.route('**/api/lab/**', async (route) => {
     const url = new URL(route.request().url());
@@ -32,10 +33,10 @@ async function world(page, sent: { url: string; body: any }[]) {
     const json = {
       state: { ok: true, why: '', settings: {}, builds: [], spaces: [{ id: 'ipam/ip_space/s1', name: 'default-example', grid: 'example' }] },
       grid: { ok: true, grid: { name: 'example', nios: 'gm.example.test', networkViews: ['default'], networkView: 'default', dnsViews: [{ name: 'default', networkView: 'default' }], blocks: [{ name: '10.20.0.0/16', networkView: 'default' }] } },
-      preflight: { ok: true, checks: [{ ok: false, says: 'AWS is signed in', fix: 'Run: aws login --profile lab --region us-east-1' }] },
-      preview: { ok: true, preview: 'p1', plan: { ...PLAN, links: LINKS } },
-      build: { ok: true, build: BUILD },
-      check: { ok: true, links: LINKS, seen: { nios: { ok: true, says: 'NIOS has it' }, portal: { ok: false, says: 'Portal: waiting (about 12 minutes)' }, aws: { ok: true, says: 'AWS has it' } } },
+      preflight: { ok: true, checks: [{ ok: false, says: cloud === 'aws' ? 'AWS is signed in' : 'Azure is signed in', fix: cloud === 'aws' ? 'Run: aws login --profile lab --region us-east-1' : 'Run: az login' }, ...(cloud === 'aws' ? [] : [{ ok: true, says: 'Azure labs have not yet been run against a live account.' }])] },
+      preview: { ok: true, preview: 'p1', plan: { ...PLAN, ...(cloud === 'aws' ? {} : { cloud, cloudAccount: AZURE_ACCOUNT, input: body }), links: LINKS } },
+      build: { ok: true, build: cloud === 'aws' ? BUILD : { ...BUILD, cloud } },
+      check: { ok: true, links: LINKS, seen: { nios: { ok: true, says: 'NIOS has it' }, portal: { ok: false, says: 'Portal: waiting (about 12 minutes)' }, [cloud === 'aws' ? 'aws' : 'cloud']: { ok: true, says: cloud === 'aws' ? 'AWS has it' : 'Azure has it' } } },
       teardown: body?.dry
         ? { ok: true, plan: { removes: ['AWS VPC acme-co-lab (vpc-1)', 'Grid network 10.20.0.0/24'], left: [], keeps: 'The parent block 10.20.0.0/16 stays.' } }
         : { ok: true, build: { ...BUILD, status: 'removed' } },
@@ -43,6 +44,53 @@ async function world(page, sent: { url: string; body: any }[]) {
     await route.fulfill({ json });
   });
 }
+
+test('Azure uses its own scope, preview and readback', async ({ page }) => {
+  const sent: { url: string; body: any }[] = [];
+  await world(page, sent, 'azure');
+  await page.goto('/#lab');
+  await page.getByLabel('Customer name').fill('Acme & Co');
+  await page.getByLabel('Grid space').selectOption('ipam/ip_space/s1');
+  await page.getByLabel('Parent block').fill('10.20.0.0/16');
+  await page.getByLabel('AWS profile').fill('old-aws-profile');
+  await page.getByRole('radio', { name: 'Azure', exact: true }).check();
+  await expect(page.getByLabel('AWS profile')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await page.getByLabel('Azure subscription').fill('subscription-1');
+  const preflight = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === '/api/lab/preflight' && url.searchParams.get('cloud') === 'azure' && url.searchParams.get('subscription') === 'subscription-1' && url.searchParams.get('region') === 'eastus';
+  });
+  await page.getByLabel('Azure region').fill('eastus');
+  const checked = new URL((await preflight).url());
+  expect(checked.searchParams.get('profile')).toBe('');
+  await expect(page.getByText('Azure labs have not yet been run against a live account.')).toBeVisible();
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    for (const [size, width] of [['desktop', 1440], ['phone', 390]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByRole('radio', { name: 'Google Cloud', exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/azure-${theme}-${size}.png`, fullPage: true });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('option', { name: '/24 (251 usable in Azure)', exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  expect(sent[0].body).toMatchObject({ cloud: 'azure', subscription: 'subscription-1', region: 'eastus', profile: '', project: '' });
+  await expect(page.getByText('No overlap in the Grid or Azure')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Azure subnets' })).toBeVisible();
+  await expect(page.getByText(AZURE_ACCOUNT, { exact: true })).toBeVisible();
+  await expect(page.getByText('AWS account:')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/azure-dark-phone-preview.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await expect(page.getByText('Azure has it')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Azure' })).toBeVisible();
+});
 
 for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
   test(`the four steps, ${size}`, async ({ page }) => {
