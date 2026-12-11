@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { FIXED_NOW, IP_HISTORY, LICENCE_USE, installFixtures } from './page-fixtures';
 import fs from 'node:fs';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 const licence = (page: Page) => page.locator('[data-panel-id="licence-use"]');
 const who = (page: Page) => page.getByRole('region', { name: 'Who has had 10.1.2.3', exact: true });
@@ -65,6 +66,20 @@ for (const kind of ['past', 'who'] as const) {
     await panel.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(panel).toContainText('still seen');
     expect(calls).toBe(2);
+  });
+
+  test(`${kind}: a long history stops at a set height and scrolls inside`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await setup(page, 'assets');
+    const rows = Array.from({ length: 120 }, (_, i) => ({ ...IP_HISTORY.rows[i % 2], cqid: `cq/test-${i}`, name: `test-device-${i}`, from_time: new Date(Date.UTC(2025, 0, 1) + i * 86_400_000).toISOString() }));
+    await page.route('**/api/csp/ip-history?*', r => r.fulfill({ json: { ...IP_HISTORY, rows } }));
+    const panel = await openHistory(page, kind);
+    const table = panel.getByRole('table');
+    await expect(table.locator('tbody tr')).toHaveCount(120);
+    await expectBoundedScroll(table, table.locator('tbody tr').last(), 420);
+    // A narrow panel draws each row as a card with its own labels and hides
+    // the header row; a wide one keeps the header in view while it scrolls.
+    if (kind === 'past') await expect(table.locator('thead th').first()).toBeInViewport();
   });
 
   test(`${kind}: partial history keeps records with the cutoff warning`, async ({ page }) => {

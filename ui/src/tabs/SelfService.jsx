@@ -1,3 +1,5 @@
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 // This tab's feature set — next-available-subnet allocation from a tagged address
 // block, subnet plus forward/reverse DNS zones in one action, record editing, and
@@ -10,6 +12,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 // a user. NOTICE.md ships inside the release archive and the container image, and
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
+import ScrollBox from '../components/ScrollBox.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
@@ -29,6 +32,7 @@ import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import Select from '../components/ax/Select.jsx'
 
 const inputCls = FIELD_CLS
 const RTYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'PTR', 'NS', 'CAA']
@@ -325,7 +329,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
       <summary className="cursor-pointer text-copy text-link">More options</summary>
       <div className="flex flex-col gap-3 mt-3 text-copy">
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={deviceOn} disabled={!single} onChange={(e) => { setDeviceOn(e.target.checked); flow.markStale() }} />
+          <input type="checkbox" className="ax-choice" checked={deviceOn} disabled={!single} onChange={(e) => { setDeviceOn(e.target.checked); flow.markStale() }} />
           Lock to one device (MAC address)
           {!single && <span className="text-note text-muted">(one address at a time)</span>}
         </label>
@@ -349,7 +353,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
           </div>
         )}
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={dnsOn} disabled={!single} onChange={(e) => { setDnsOn(e.target.checked); flow.markStale() }} />
+          <input type="checkbox" className="ax-choice" checked={dnsOn} disabled={!single} onChange={(e) => { setDnsOn(e.target.checked); flow.markStale() }} />
           Also give it a DNS name
           {!single && <span className="text-note text-muted">(one address at a time)</span>}
         </label>
@@ -489,7 +493,7 @@ export function DnsPanel({ start = {}, ro = false }) {
           />
         </Field>
         <Field label="Type">
-          <select className={inputCls} value={type} onChange={(e) => {
+          <Select className={inputCls} value={type} onChange={(e) => {
             // PTR lives in reverse zones and everything else in forward ones, so
             // crossing that line drops a zone the new list no longer holds.
             if ((e.target.value === 'PTR') !== (type === 'PTR')) setZoneId('')
@@ -499,7 +503,7 @@ export function DnsPanel({ start = {}, ro = false }) {
             <optgroup label="More types">
               {RTYPES.filter((t) => !COMMON_RTYPES.includes(t)).map((t) => <option key={t} value={t}>{t}</option>)}
             </optgroup>
-          </select>
+          </Select>
         </Field>
         <Field label="Name">
           <TextInput {...MACHINE_TEXT} className={inputCls} value={name} onChange={(e) => { setName(e.target.value); flow.markStale() }} placeholder="host or @" />
@@ -602,9 +606,7 @@ function ShowMore({ list }) {
   return (
     <div className="mt-2 flex items-center gap-2">
       {list.canMore && (
-        <button type="button" className="text-note px-2 py-1 rounded-control border border-border hover:border-border-hover disabled:opacity-40" onClick={list.more} disabled={list.extra.busy}>
-          {list.extra.busy ? 'Loading…' : 'Show 200 more'}
-        </button>
+        <Button onClick={list.more} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : 'Show 200 more'} />
       )}
       {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
     </div>
@@ -855,7 +857,7 @@ export function ManageRecordsPanel({ start = {} }) {
           <legend className="sr-only">Which zones to list</legend>
           {[[false, 'Forward zones'], [true, 'Reverse zones']].map(([rev, text]) => (
             <label key={text} className="flex items-center gap-2">
-              <input type="radio" name="ss-records-zone-kind" checked={reverse === rev} onChange={() => { setReverse(rev); setZoneId(''); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }} />
+              <input type="radio" className="ax-choice" name="ss-records-zone-kind" checked={reverse === rev} onChange={() => { setReverse(rev); setZoneId(''); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }} />
               {text}
             </label>
           ))}
@@ -896,6 +898,7 @@ export function ManageRecordsPanel({ start = {} }) {
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
+            <ScrollBox label="Scrollable records">
             <div className="flex flex-col gap-1.5">
               {records.map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
@@ -911,21 +914,8 @@ export function ManageRecordsPanel({ start = {} }) {
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
                         <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            className="px-2 py-1 rounded-control text-note border border-border"
-                            onClick={() => (isEditing ? setEditingId(null) : startEdit(row))}
-                          >
-                            {isEditing ? 'Cancel' : 'Edit'}
-                          </button>
-                          <button
-                            type="button"
-                            className="px-2 py-1 rounded-control text-note border border-border"
-                            aria-expanded={isArmed}
-                            onClick={() => handleDeleteClick(row)}
-                          >
-                            Delete
-                          </button>
+                          <Button onClick={() => (isEditing ? setEditingId(null) : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
+                          <Button aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
                         <span className="text-note text-dim">read-only type</span>
@@ -982,6 +972,7 @@ export function ManageRecordsPanel({ start = {} }) {
                 )
               })}
             </div>
+            </ScrollBox>
           )}
           <ShowMore list={list} />
         </>
@@ -1123,6 +1114,7 @@ export function ManageAddressesPanel({ start = {} }) {
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this subnet'}</Empty>}
           {addresses.length > 0 && (
+            <ScrollBox label="Scrollable addresses">
             <div className="flex flex-col gap-1.5">
               {addresses.map((row) => {
                 const isArmed = armedId === row.id
@@ -1133,14 +1125,7 @@ export function ManageAddressesPanel({ start = {} }) {
                       <span className="text-note text-muted w-[80px] shrink-0 truncate" title={row.state}>{row.state}</span>
                       <span className="text-note flex-1 basis-full sm:basis-0 min-w-0 truncate" title={row.name}>{row.name}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
-                      <button
-                        type="button"
-                        className="px-2 py-1 rounded-control text-note border border-border"
-                        aria-expanded={isArmed}
-                        onClick={() => handleRelease(row)}
-                      >
-                        Release
-                      </button>
+                      <Button aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
@@ -1153,6 +1138,7 @@ export function ManageAddressesPanel({ start = {} }) {
                 )
               })}
             </div>
+            </ScrollBox>
           )}
           <ShowMore list={list} />
         </>

@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useState, useId } from 'react'
@@ -19,6 +20,7 @@ import {
   chartData, rawByName, chartKind, displayKind, showOptions, sideways,
 } from '../lib/chartBuilder.js'
 import { portalLink } from '../lib/portalLink.js'
+import Select from '../components/ax/Select.jsx'
 
 // Build a chart: plain menus in, one Cube.js query out, a chart of what the
 // tenant sent back. No model is involved, so every number came from Infoblox.
@@ -41,7 +43,7 @@ function QuestionMenu({ opts, onPicks }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor="chart-question" className="text-note text-muted">Start from a question</label>
-      <select
+      <Select
         id="chart-question"
         value=""
         onChange={(e) => {
@@ -54,7 +56,7 @@ function QuestionMenu({ opts, onPicks }) {
         {opts.questions.map((q) => (
           <option key={q.name} value={q.name}>{q.name}</option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }
@@ -74,7 +76,7 @@ function OnlyShow({ opts, picks, onFilter, cube }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor="chart-only-field" className="text-note text-muted">Only show</label>
-      <select
+      <Select
         id="chart-only-field"
         value={picks.only ?? ''}
         onChange={(e) => onFilter(e.target.value ? { only: e.target.value, is: 'is', value: '' } : { only: undefined })}
@@ -84,10 +86,10 @@ function OnlyShow({ opts, picks, onFilter, cube }) {
         {fields.map((f) => (
           <option key={f} value={f}>{choiceName(opts, 'split', f, cube)}</option>
         ))}
-      </select>
+      </Select>
       {picks.only && (
         <div className="flex flex-col gap-2 mt-1">
-          <select
+          <Select
             id="chart-only-is"
             aria-label="Is or is not"
             value={picks.is}
@@ -96,8 +98,8 @@ function OnlyShow({ opts, picks, onFilter, cube }) {
           >
             <option value="is">{bucket ? 'includes' : 'is'}</option>
             <option value="not">{bucket ? 'does not include' : 'is not'}</option>
-          </select>
-          <select
+          </Select>
+          <Select
             id="chart-only-value"
             aria-label="Value"
             value={picks.value ?? ''}
@@ -112,7 +114,7 @@ function OnlyShow({ opts, picks, onFilter, cube }) {
             {(picks.value && !list.includes(picks.value) ? [picks.value, ...list] : list).map((v) => (
               <option key={v} value={v}>{valueLabel(opts, picks.only, v, cube)}</option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
     </div>
@@ -131,7 +133,7 @@ function Pickers({ opts, picks, onPick, onPicks, onFilter, onMore, cube }) {
         return (
           <div key={level} className="flex flex-col gap-1">
             <label htmlFor={id} className="text-note text-muted">{label}</label>
-            <select
+            <Select
               id={id}
               value={String(picks[level])}
               onChange={(e) => onPick(level, level === 'top' ? Number(e.target.value) : e.target.value)}
@@ -140,7 +142,7 @@ function Pickers({ opts, picks, onPick, onPicks, onFilter, onMore, cube }) {
               {choices[level].map((v) => (
                 <option key={v} value={String(v)}>{choiceName(opts, level, v, cube)}</option>
               ))}
-            </select>
+            </Select>
           </div>
         )
       })}
@@ -303,13 +305,7 @@ function AddToPage({ picks, defaultTitle }) {
   if (!open) {
     return (
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium"
-        >
-          Add to a page
-        </button>
+        <Button variant="primary" onClick={() => setOpen(true)} label="Add to a page" />
         {state.added && (
           <span role="status" className="text-note text-muted">
             Added to {page(state.added).name}. <a href={`#${state.added}`} className="text-link underline">Open {page(state.added).name}</a>
@@ -345,17 +341,11 @@ function AddToPage({ picks, defaultTitle }) {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="chart-save-tab" className="text-note text-muted">Page</label>
-        <select id="chart-save-tab" value={tab} onChange={(e) => setTab(e.target.value)} className={FIELD_CLS}>
+        <Select id="chart-save-tab" value={tab} onChange={(e) => setTab(e.target.value)} className={FIELD_CLS}>
           {SAVED_CHART_PAGES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </Select>
       </div>
-      <button
-        type="submit"
-        disabled={state.busy || !title.trim()}
-        className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60"
-      >
-        {state.busy ? 'Adding…' : 'Add'}
-      </button>
+      <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} className="ax-button-field" label={state.busy ? 'Adding…' : 'Add'} />
       <button type="button" onClick={() => setOpen(false)} className="py-1.5 text-copy text-link underline">
         Cancel
       </button>
@@ -408,13 +398,7 @@ function ReplaceForm({ panelId, picks }) {
           <label htmlFor="chart-replace-title" className="text-note text-muted">Name on the page</label>
           <TextInput id="chart-replace-title" value={title} maxLength={TITLE_MAX} required onChange={(e) => setTitle(e.target.value)} className={FIELD_CLS} />
         </div>
-        <button
-          type="submit"
-          disabled={state.busy || !title.trim()}
-          className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60"
-        >
-          {state.busy ? 'Replacing…' : 'Replace'}
-        </button>
+        <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} className="ax-button-field" label={state.busy ? 'Replacing…' : 'Replace'} />
         <button type="button" onClick={() => { window.location.hash = tab }} className="py-1.5 text-copy text-link underline">
           Cancel
         </button>
@@ -457,14 +441,7 @@ function SaveChanges({ id, picks, defaultTitle }) {
   }
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        onClick={save}
-        disabled={state.busy}
-        className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60"
-      >
-        {state.busy ? 'Saving…' : `Save changes to ${chart.title}`}
-      </button>
+      <Button variant="primary" onClick={save} disabled={state.busy} label={state.busy ? 'Saving…' : `Save changes to ${chart.title}`} />
       {state.done && <Done text="Saved." tab={chart.tab} />}
       {state.error && <span role="alert" className="text-note text-crit">{state.error}</span>}
     </div>

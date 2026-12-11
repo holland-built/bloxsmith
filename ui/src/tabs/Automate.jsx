@@ -25,6 +25,7 @@ import { networkWithRoom, quickJobMessage, quickRecipe } from '../lib/quickJobs.
 import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
+import Select from '../components/ax/Select.jsx'
 const QuickWritePreview = lazy(() => import('../components/WritePreview.jsx'))
 
 const REGIONS = [
@@ -501,9 +502,9 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
         {macBad ? <FieldError id="job-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError> : <p>Preview checks this device has no reservation yet.</p>}</>}
       <label><input type="checkbox" checked={a.dnsOn} disabled={Number(a.count) !== 1} onChange={(e) => change({ dnsOn: e.target.checked })} /> Also give it a DNS name</label>
       {a.dnsOn && Number(a.count) === 1 && picker('dnsZone', 'Zone', zoneOptions, 'Pick a DNS zone')}</>}
-    {job === 'dns' && <><label className="flex flex-col gap-1">Type<select className={FIELD_CLS} value={a.type} onChange={(e) => {
+    {job === 'dns' && <><label className="flex flex-col gap-1">Type<Select className={FIELD_CLS} value={a.type} onChange={(e) => {
       const type = e.target.value; change({ type, ...((type === 'PTR') !== (a.type === 'PTR') ? { zone: '' } : {}) })
-    }}>{['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'NS', 'CAA'].map((v) => <option key={v}>{v}</option>)}</select></label>
+    }}>{['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'NS', 'CAA'].map((v) => <option key={v}>{v}</option>)}</Select></label>
       {a.type === 'PTR' && picker('zone', 'Zone (reverse zones)', zoneOptions, 'Pick a reverse DNS zone')}
       {field('name', 'Name', { placeholder: 'host or @' })}{field('value', 'Value', { placeholder: 'e.g. 192.0.2.10' })}{field('ttl', 'Lifetime in seconds (optional)', { type: 'number', min: 0 })}</>}
     {job === 'network' && <><fieldset><legend>This network is for</legend><div className="flex flex-wrap gap-3">{CLOUDS.map((c) => <label key={c.value}><input type="radio" name="network-cloud" checked={a.cloud === c.value}

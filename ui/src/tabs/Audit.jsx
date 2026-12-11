@@ -1,4 +1,5 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
@@ -17,6 +18,7 @@ import './Audit.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import Select from '../components/ax/Select.jsx'
 
 // A refusal and an error are the two event kinds an operator scans for, so they
 // are the two that get a colour. Everything else is one neutral tone rather than
@@ -412,7 +414,7 @@ function TrustStrip({ chain, entries }) {
 
   return (
     <div className="ov-look au-look">
-      <section className="ov-card au-strip" aria-label="Can you trust this log">
+      <section className="ov-card au-strip" aria-label="Can you trust this log" data-tip-placement="below" data-tip-align="start">
         <div className={`au-tile au-verdict ${v.state}`} data-verdict={v.state}>
           <div className="au-in">
             <span className="ov-kpi-top"><span>Audit log</span></span>
@@ -503,14 +505,8 @@ function LoadOlder({ more }) {
   if (!more.canLoadOlder) return null
   return (
     <div className="flex items-center gap-2 mb-2">
-      <button
-        type="button"
-        onClick={more.loadOlder}
-        disabled={more.loadingOlder}
-        className={`${FIELD_CLS} disabled:opacity-60`}
-      >
-        {more.loadingOlder ? 'Loading older…' : 'Load older'}
-      </button>
+      <Button onClick={more.loadOlder} disabled={more.loadingOlder}
+        label={more.loadingOlder ? 'Loading older…' : 'Load older'} />
       {more.olderError ? (
         <span className="text-note" style={{ color: COLORS.warn }}>
           could not load older entries — {more.olderError}
@@ -618,7 +614,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
             onChange={(e) => setFilter(e.target.value)}
             className={`${FIELD_CLS} w-[150px] max-w-full`}
           />
-          <select
+          <Select
             aria-label="Filter by event"
             value={event}
             onChange={(e) => setEvent(e.target.value)}
@@ -628,7 +624,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
             {kinds.map((k) => (
               <option key={k} value={k}>{eventWord(k)}</option>
             ))}
-          </select>
+          </Select>
           {/* The filtered count, and the set it was filtered FROM when they
               differ. A bare "37" beside a filter box reads as the size of the
               log rather than as the size of what the filter left.
@@ -776,9 +772,7 @@ function CspAuditTable({ panelId }) {
             onKeyDown={(e) => e.key === 'Enter' && runSearch(q)}
             className={`${FIELD_CLS} w-[220px] max-w-full`}
           />
-          <button onClick={() => runSearch(q)} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-            {loading ? 'Searching…' : 'Search'}
-          </button>
+          <Button onClick={() => runSearch(q)} className="ax-button-field" label={loading ? 'Searching…' : 'Search'} />
           {/* `500` here is the `_limit` CSPAudit sends upstream, not a fact
               about the tenant (go/internal/dashboard/csp.go). The server has
               always returned `truncated` alongside the rows and this chip threw

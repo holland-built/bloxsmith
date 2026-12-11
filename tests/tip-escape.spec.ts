@@ -1,3 +1,4 @@
+import { tooltipFor } from './tooltip-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Locator, Page } from '@playwright/test';
@@ -17,7 +18,7 @@ async function forEachTip(page: Page, theme: string, check: (trigger: Locator, t
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const trigger = page.locator(item.selector).first();
       await expect(trigger).toBeVisible();
-      await check(trigger, trigger.locator(':scope > [role="tooltip"]'));
+      await check(trigger, await tooltipFor(page, trigger));
     });
   }
 }

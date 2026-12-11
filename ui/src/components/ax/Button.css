@@ -42,3 +42,10 @@
     min-height: 44px;
   }
 }
+
+/* A button in the same row as a text box or dropdown takes the field's height
+   (34px: 20px line, 6px padding top and bottom, 1px border), so the tops and
+   bottoms line up. min-height wins over the Astryx size height. */
+.ax-button-field {
+  min-height: 34px;
+}

@@ -81,11 +81,11 @@ export default function Briefing({ board, services, dns, licenses, audit, update
   return (
     <>
       {board.feedDown && <InventoryDown />}
-      <div className="ov-look br">
+      <div className="ov-look br" data-tip-align="start" data-tip-narrow="">
         <header className="br-rail">
           <PageTitle>Overview</PageTitle>
           <p className="br-date">{clock.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-          <div className="br-updated">{updated}</div>
+          <div className="br-updated" data-tip-align="end">{updated}</div>
         </header>
         <div className="br-read">
           <section aria-labelledby="br-look">

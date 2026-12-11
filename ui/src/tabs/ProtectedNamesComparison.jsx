@@ -3,6 +3,7 @@ import { authFetch } from '../lib/authFetch.js'
 import { nameView, summarize, visibleNames, fixText, inSystem } from '../lib/protectedNamesComparison.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import './ProtectedNamesComparison.css'
+import Select from '../components/ax/Select.jsx'
 
 const URL_DNS = '/api/protected-names/comparison'
 const CAP = 50
@@ -82,10 +83,10 @@ export default function ProtectedNamesComparison() {
   return <section className="pn-compare" aria-label="Production DNS comparison" aria-busy={checking}>
     <div className="pn-compare-tools">
       <input {...MACHINE_TEXT} type="search" aria-label="Search names" placeholder="Search, e.g. wpad" value={query} onChange={event => setQuery(event.target.value)} />
-      <select aria-label="DNS system" value={system} onChange={event => setSystem(event.target.value)}>
+      <Select aria-label="DNS system" value={system} onChange={event => setSystem(event.target.value)}>
         <option value="all">All DNS systems</option><option value="uddi">Universal DDI</option>
         {(report?.grids || []).map(grid => <option key={grid} value={`nios:${grid}`}>NIOS Grid: {grid}</option>)}
-      </select>
+      </Select>
       <label className="pn-only"><input type="checkbox" checked={onlyFound} onChange={event => setOnlyFound(event.target.checked)} /> Only names found</label>
       <button type="button" className="pn-primary" onClick={() => check(true)}>Check again</button>
     </div>

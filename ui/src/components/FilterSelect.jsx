@@ -2,6 +2,7 @@ import TextInput from './ax/TextInput.jsx'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import Select from './ax/Select.jsx'
 
 // Shared by every form that picks from lists long enough to need a search
 // (hundreds of spaces, hundreds of subnets).
@@ -167,7 +168,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
             aria-controls={rows.length > 0 ? `${id}-list` : undefined}
             aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
             placeholder={placeholder}
-            className={`${inputCls} text-ellipsis`}
+            className={`${inputCls} ax-field text-ellipsis`}
             value={q ?? chosen?.label ?? ''}
             onChange={(e) => {
               setOpen(true)
@@ -191,7 +192,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
               data-notes={options.some((o) => o.note) || undefined}
               // Keeps the cursor in the box while a row is pressed or the list scrolled.
               onMouseDown={(e) => e.preventDefault()}
-              className="fixed inset-auto m-0 p-0 flex flex-col overflow-hidden rounded-surface shadow-[var(--shadow-overlay)] border border-border bg-fill-quiet text-copy text-field-txt"
+              className="fixed inset-auto m-0 p-1.5 flex flex-col overflow-hidden rounded-surface shadow-[var(--shadow-overlay)] border border-border bg-card text-copy text-field-txt"
             >
               {rows.length > 0 && (
                 <ul ref={listRef} id={`${id}-list`} role="listbox" aria-label={label} className="min-h-0 overflow-y-auto overscroll-contain">
@@ -202,9 +203,11 @@ export default function FilterSelect({ label, value, onChange, options, placehol
                       key={`${i}:${o.value}`}
                       id={`${id}-${i}`}
                       role="option"
+                      data-value={o.value}
+                      data-label={o.label}
                       aria-selected={o.value === value}
                       onClick={() => pick(o.value)}
-                      className={`flex items-center justify-between gap-3 px-2.5 py-2 pointer-coarse:min-h-11 cursor-pointer ${i ? 'border-t border-card-border' : ''} ${o.value === value ? PICKED_CLS : 'hover:bg-pick-bg'} ${i === at ? 'outline-2 -outline-offset-2 outline-accent' : ''}`}
+                      className={`flex items-center justify-between gap-3 px-2.5 py-2 rounded-control pointer-coarse:min-h-11 cursor-pointer ${o.value === value ? PICKED_CLS : 'hover:bg-pick-bg'} ${i === at ? 'outline-2 -outline-offset-2 outline-[var(--focus-outline-color)]' : ''}`}
                     >
                       <span className="min-w-0 wrap-anywhere">{o.label}</span>
                       {o.note && <span className="text-right text-muted">{o.note}</span>}
@@ -212,18 +215,18 @@ export default function FilterSelect({ label, value, onChange, options, placehol
                   ))}
                 </ul>
               )}
-              <div aria-hidden="true" data-filter-count="" className={`shrink-0 px-2.5 py-2 text-note text-muted wrap-anywhere ${rows.length ? 'border-t border-card-border' : ''}`}>{says}</div>
+              <div aria-hidden="true" data-filter-count="" className={`shrink-0 px-2.5 py-2 text-note text-muted wrap-anywhere ${rows.length ? 'mt-1.5 border-t border-card-border' : ''}`}>{says}</div>
             </div>
           )}
         </>
       ) : (
-        <select aria-label={label} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+        <Select aria-label={label} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
           {/* An empty list may have failed to load or may really be empty, and
               this box cannot tell which, so it claims neither. A disabled one
               keeps the page's own reason ("Pick a space first"). */}
           <option value="">{options.length === 0 && !disabled ? 'Nothing to pick yet' : placeholder}</option>
           {options.map((o, i) => <option key={`${i}:${o.value}`} value={o.value}>{o.note ? `${o.label} (${o.note})` : o.label}</option>)}
-        </select>
+        </Select>
       )}
     </div>
   )

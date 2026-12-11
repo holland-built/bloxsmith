@@ -1,3 +1,5 @@
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
@@ -17,6 +19,7 @@ import { authFetch, withChangeRef, withToken } from '../lib/authFetch.js'
 import { templateScanErrors } from '../lib/templateScanErrors.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
+import Select from '../components/ax/Select.jsx'
 // Lazy: #provision has almost no room left under tests/bundle-budget.spec.ts,
 // and this line is only needed once a preview has finished.
 const LazyChecked = lazy(() => import('../components/CheckedAgainst.jsx'))
@@ -85,10 +88,7 @@ function WriteAccessBanner({ isAdmin }) {
       {!isAdmin ? (
         <p className="text-note text-muted mt-1">An admin can switch it to read-write in Settings.</p>
       ) : !confirming ? (
-        <button type="button" onClick={() => setConfirming(true)}
-          className="mt-2 px-2.5 py-1.5 rounded-control border border-border text-copy hover:border-border-hover">
-          Switch to read-write
-        </button>
+        <Button className="mt-2" onClick={() => setConfirming(true)} label="Switch to read-write" />
       ) : (
         <Suspense><LazyReadOnly wt={wt} onClose={() => setConfirming(false)} /></Suspense>
       )}
@@ -578,14 +578,14 @@ function SiteMode({ isAdmin, seed }) {
             <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           </Field>
           <Field label="Template">
-            <select className={inputCls} value={siteTemplate} onChange={(e) => onInput(setSiteTemplate)(e.target.value)}>
+            <Select className={inputCls} value={siteTemplate} onChange={(e) => onInput(setSiteTemplate)(e.target.value)}>
               <option value="">{templatesApi.loading ? 'Loading templates…' : 'Pick a template'}</option>
               {templates.filter(isSiteTemplate).map((t) => (
                 <option key={t.name} value={t.name} disabled={t.valid === false}>
                   {templateTitle(t)}{t.valid === false ? ' (invalid)' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
             {siteTemplate && <span data-template-file="" className="text-note text-muted">File: {siteTemplate}</span>}
           </Field>
           {templates.some((t) => !isSiteTemplate(t)) && (
@@ -960,7 +960,7 @@ function Field({ label, group = false, children }) {
 function CheckRow({ checked, onChange, label }) {
   return (
     <label className="flex items-center gap-2 text-copy">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="ax-choice" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
   )

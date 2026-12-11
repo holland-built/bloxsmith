@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 // Undo all on Made with Bloxsmith (owner, 2026-12-09): one summary from each
 // item's own check, one confirmation, then one delete at a time, newest first.
@@ -69,6 +70,19 @@ test('Undo all: one summary, one confirmation, newest first, focus on Cancel, re
   await box.getByRole('button', { name: 'Delete 2 items' }).dblclick();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   expect(live).toEqual(['dns/record/n1', '7/lab-list/action_log']);
+});
+
+test('Undo all: a long list stops at a set height and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const objects = Array.from({ length: 60 }, (_, i) => ({ ...o('address', `ipam/address/t${i}`, `10.252.0.${i + 1}`), made: true }));
+  await stub(page, { runs: () => ({ tenant: HERE, runs: [mk('r-many', '2026-12-07T12:00:00Z', objects)] }) });
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'Undo all (60)' }).click();
+  const box = page.getByRole('group', { name: 'Undo all' });
+  await expect(box).toContainText('checked 60 items');
+  const table = box.locator('table').first();
+  await expect(table.locator('tbody tr')).toHaveCount(60);
+  await expectBoundedScroll(table, table.locator('tbody tr').last(), 420);
 });
 
 test('Undo all: a failed item is shown and retried alone, the rest are not held up', async ({ page }) => {

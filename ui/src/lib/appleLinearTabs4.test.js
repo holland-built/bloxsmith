@@ -86,8 +86,9 @@ test('Drift already uses themed status pills and control corners', () => {
     assert.ok(source.includes(`var(--pill-${role}-bg)`))
     assert.ok(source.includes(`var(--pill-${role}-fg)`))
   }
-  assert.match(source, /rounded-control/)
-  assert.match(source, /background: COLORS\.accent, color: COLORS\.onAccent/)
+  // Compare is the shared primary button now (ax/Button), whose corners and
+  // accent fill come from the house theme, greyed when off (ax/Button.css).
+  assert.match(source, /<Button variant="primary"[^>]*label=\{checking \? 'Comparing…' : 'Compare'\}/)
 })
 
 test('Unread Visibility rows retain a one-pixel edge in both themes', () => {

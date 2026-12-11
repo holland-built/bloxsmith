@@ -1,4 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -28,6 +30,7 @@ import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
+import Select from '../components/ax/Select.jsx'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
 // `?? []` builds a NEW array on every render, so any useMemo depending on that
@@ -561,7 +564,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
             onChange={(e) => setQ(e.target.value)}
             className={`${FIELD_CLS} w-[220px] max-w-full`}
           />
-          <select
+          <Select
             aria-label="Filter by state"
             value={state}
             onChange={(e) => setState(e.target.value)}
@@ -571,7 +574,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
             {states.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </div>
       }
     >
@@ -614,9 +617,7 @@ function DhcpRequests({ panelId, requests }) {
             <p role="status" data-panel-failed="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy pt-1">
               {/* FetchError's look, at body size (GUI audit R3-B2). */}
               <span className="font-semibold text-crit">{allFailed ? "Couldn't read these numbers from Infoblox." : "Couldn't read some of these numbers from Infoblox."}</span>
-              <button type="button" onClick={requests.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-                Try again
-              </button>
+              <Button onClick={requests.refetch} label="Try again" />
             </p>
           )}
           {!allFailed && DHCP_REQUEST_WINDOWS.map((w) => (
@@ -877,6 +878,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             title="Networks where nothing but the first and last address is taken">
             <input
               type="checkbox"
+              className="ax-choice"
               checked={unused}
               onChange={(e) => setHashParams('network', { ...hp, unused: e.target.checked ? '1' : undefined })}
             />
@@ -885,6 +887,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
           {!unused && <label className="flex items-center gap-1.5 text-note text-muted whitespace-nowrap">
             <input
               type="checkbox"
+              className="ax-choice"
               checked={links}
               onChange={(e) => setHashParams('network', { ...hp, links: e.target.checked ? '1' : undefined })}
             />
@@ -898,7 +901,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             disabled={unused}
             className={`${FIELD_CLS} w-[170px] max-w-full disabled:opacity-40`}
           />
-          <select
+          <Select
             aria-label="Filter by site"
             value={site}
             onChange={(e) => setSite(e.target.value)}
@@ -909,7 +912,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             {sites.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </div>
       }
     >

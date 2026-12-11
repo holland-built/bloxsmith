@@ -1,11 +1,14 @@
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
-import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
+import { COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 import { authFetch, vpost } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import Select from '../components/ax/Select.jsx'
 
 // Build a lab: one customer's network, reservations and DNS names in a NIOS
 // Grid and one cloud, one step at a time (go/internal/lab does the work). Nothing
@@ -19,8 +22,6 @@ const CLOUDS = {
   gcp: { label: 'Google Cloud', scope: 'project', account: 'Google Cloud project', dns: 'Cloud DNS', usable: [252, 124, 60], reserved: 'Google Cloud reserves .1 and the last two addresses, plus the network address.' },
 }
 const BTN = `px-4 py-2 rounded-control text-copy font-semibold disabled:cursor-not-allowed ${FOCUS_RING}`
-const primary = { background: COLORS.accent, color: COLORS.onAccent }
-const danger = { background: COLORS.crit, color: COLORS.onCrit }
 
 // The same label the server makes (lab.Slug).
 const labName = (c) => `${(c.toLowerCase().replace(/&/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '') || 'customer')}-lab`
@@ -238,27 +239,27 @@ export default function Lab() {
               <TextInput id="lab-customer" className={FIELD_CLS} value={form.customer} maxLength={80} autoComplete="off" onChange={(e) => set({ customer: e.target.value })} />
             </Field>
             <Field label="Grid space">
-              <select className={FIELD_CLS} value={form.space} onChange={(e) => set({ space: e.target.value, networkView: '', dnsView: '', parent: '', nios: '' })}>
+              <Select className={FIELD_CLS} value={form.space} onChange={(e) => set({ space: e.target.value, networkView: '', dnsView: '', parent: '', nios: '' })}>
                 <option value="">{!state ? 'Loading…' : 'Choose a Grid space'}</option>
                 {(state?.spaces || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              </Select>
             </Field>
             {form.space && !grid && !gridError && <p className="text-note text-muted mb-3">Reading the Grid…</p>}
             <Problem text={gridError} />
             {grid && grid.networkViews.length > 1 && (
               <Field label="Network view">
-                <select className={FIELD_CLS} value={form.networkView} onChange={(e) => set({ networkView: e.target.value, dnsView: '', parent: '' })}>
+                <Select className={FIELD_CLS} value={form.networkView} onChange={(e) => set({ networkView: e.target.value, dnsView: '', parent: '' })}>
                   <option value="">Choose a network view</option>
                   {grid.networkViews.map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </Select>
               </Field>
             )}
             {views.length > 1 && (
               <Field label="DNS view">
-                <select className={FIELD_CLS} value={form.dnsView} onChange={(e) => set({ dnsView: e.target.value })}>
+                <Select className={FIELD_CLS} value={form.dnsView} onChange={(e) => set({ dnsView: e.target.value })}>
                   <option value="">Choose a DNS view</option>
                   {views.map((v) => <option key={v.name}>{v.name}</option>)}
-                </select>
+                </Select>
               </Field>
             )}
             <Field label="Parent block">
@@ -270,7 +271,7 @@ export default function Lab() {
               <div className="flex flex-wrap gap-2">
                 {Object.entries(CLOUDS).map(([id, option]) => (
                   <label key={id} className={`flex items-center gap-1.5 px-2.5 py-1.5 border rounded-control ${cloud === id ? 'border-accent bg-pick-bg' : 'border-card-border bg-field'}`}>
-                    <input type="radio" name="lab-cloud" value={id} checked={cloud === id} className={FOCUS_RING} onChange={() => set({ cloud: id, region: '' })} />
+                    <input type="radio" name="lab-cloud" value={id} checked={cloud === id} className="ax-choice" onChange={() => set({ cloud: id, region: '' })} />
                     {option.label}
                   </label>
                 ))}
@@ -288,7 +289,7 @@ export default function Lab() {
                 ))}
               </ul>
             )}
-            <button type="button" className={BTN} style={ready1 ? primary : GREYED} disabled={!ready1} onClick={() => setStep(1)}>Next</button>
+            <Button variant="primary" disabled={!ready1} onClick={() => setStep(1)} label="Next" />
             {standing.length > 0 && (
               <div className="mt-5 border-t border-card-border pt-3">
                 <h3 className="text-copy font-semibold mb-1">Labs you have built</h3>
@@ -312,16 +313,16 @@ export default function Lab() {
             <li>The customer name is in every DNS name. <code className="font-mono">.test</code> never clashes with a real domain.</li>
           </>}>
             <Field label="Size">
-              <select className={FIELD_CLS} value={form.size} onChange={(e) => set({ size: Number(e.target.value) })}>
+              <Select className={FIELD_CLS} value={form.size} onChange={(e) => set({ size: Number(e.target.value) })}>
                 {chosen.usable.map((count, i) => <option key={i} value={24 + i}>/{24 + i} ({count} usable in {chosen.label})</option>)}
-              </select>
+              </Select>
             </Field>
             <fieldset className="mb-3 text-copy">
               <legend className="mb-1">Reservations</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {OFFERED.map(([n, label]) => (
                   <label key={n} className="flex items-center gap-1.5">
-                    <input type="checkbox" checked={form.reserve.includes(n)}
+                    <input type="checkbox" className="ax-choice" checked={form.reserve.includes(n)}
                       onChange={(e) => set({ reserve: e.target.checked ? [...form.reserve, n] : form.reserve.filter((x) => x !== n) })} />
                     {label}
                   </label>
@@ -335,7 +336,7 @@ export default function Lab() {
             <Problem text={error} />
             <div className="flex gap-3 items-center">
               <Back onClick={() => setStep(0)} />
-              <button type="button" className={BTN} style={busy ? GREYED : primary} disabled={!!busy} onClick={preview}>{busy === 'preview' ? 'Checking…' : 'Preview'}</button>
+              <Button variant="primary" disabled={!!busy} onClick={preview} label={busy === 'preview' ? 'Checking…' : 'Preview'} />
             </div>
           </Step>
         )}
@@ -372,7 +373,7 @@ export default function Lab() {
             {refGate.box}
             <div className="flex gap-3 items-center">
               <Back onClick={() => setStep(1)} />
-              <button type="button" className={BTN} style={busy || refGate.blocked ? GREYED : primary} disabled={!!busy || refGate.blocked} onClick={startBuild}>Build</button>
+              <Button variant="primary" disabled={!!busy || refGate.blocked} onClick={startBuild} label="Build" />
               {refGate.blocked && <span className="text-note text-muted">Add a change reference to build.</span>}
             </div>
           </Step>
@@ -409,8 +410,8 @@ export default function Lab() {
                 </>)}
                 <p className="text-muted mb-3">{removal.keeps}</p>
                 {refGate.box}
-                <div className="flex gap-3">
-                  <button type="button" className={BTN} style={danger} disabled={refGate.blocked} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })}>Delete these</button>
+                <div className="flex items-center gap-3">
+                  <Button variant="destructive" disabled={refGate.blocked} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })} label="Delete these" />
                   <Back onClick={() => setRemoval(null)} />
                 </div>
               </div>
@@ -421,9 +422,9 @@ export default function Lab() {
               <div className="flex gap-3 flex-wrap">
                 {(build.status === 'failed' || build.status === 'building') && !build.running && refGate.box}
                 {(build.status === 'failed' || build.status === 'building') && !build.running && (
-                  <button type="button" className={BTN} style={primary} disabled={!!busy || refGate.blocked} onClick={() => write('resume', '/api/lab/resume', { id: build.id })}>Try again</button>
+                  <Button variant="primary" disabled={!!busy || refGate.blocked} onClick={() => write('resume', '/api/lab/resume', { id: build.id })} label="Try again" />
                 )}
-                <button type="button" className={BTN} style={busy ? GREYED : danger} disabled={!!busy} onClick={listRemoval}>{busy === 'list' ? 'Listing…' : 'Tear down'}</button>
+                <Button variant="destructive" disabled={!!busy} onClick={listRemoval} label={busy === 'list' ? 'Listing…' : 'Tear down'} />
               </div>
             )}
           </Step>

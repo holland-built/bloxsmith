@@ -1,3 +1,4 @@
+import Button from './ax/Button.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dossierHasVerdict, dossierVerdict } from '../lib/dossierVerdict.js'
 import DossierPanel from './DossierPanel.jsx'
@@ -536,7 +537,7 @@ function BlockDomainButton({ domain, disabled }) {
   if (disabled) {
     return (
       <div className="flex items-center gap-1.5 mt-2">
-        <button disabled className="px-2 py-1 rounded-control text-note border border-border text-muted opacity-50">Block domain</button>
+        <Button disabled label="Block domain" />
         <span className="text-note text-muted">off while an earlier result is shown</span>
       </div>
     )
@@ -582,7 +583,7 @@ function BlockDomainButton({ domain, disabled }) {
     return (
       <div className="flex items-center gap-1.5 mt-2">
         <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <button {...off} onClick={() => setPreview({ domain, action: 'unblock' })} className="px-2 py-1 rounded-control text-note border border-border text-muted">Unblock</button>
+        <Button {...off} onClick={() => setPreview({ domain, action: 'unblock' })} label="Unblock" />
         {readOnlyNote}
       </div>
     )
@@ -594,16 +595,15 @@ function BlockDomainButton({ domain, disabled }) {
     return (
       <div className="mt-2 flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.crit }}>{msg}</span>
-        <button {...off} onClick={() => setPreview({ domain, action: lastActionRef.current })} className="px-2 py-1 rounded-control text-note border border-border text-muted">
-          {unconfirmed ? `Send the ${lastActionRef.current} again` : 'Retry'}
-        </button>
+        <Button {...off} onClick={() => setPreview({ domain, action: lastActionRef.current })}
+          label={unconfirmed ? `Send the ${lastActionRef.current} again` : 'Retry'} />
         {readOnlyNote}
       </div>
     )
   }
   return (
     <div className="flex items-center gap-1.5 mt-2">
-      <button {...off} onClick={() => setPreview({ domain, action: 'block' })} className="px-2 py-1 rounded-control text-note border border-border text-muted hover:text-field-txt disabled:opacity-50">Block domain</button>
+      <Button {...off} onClick={() => setPreview({ domain, action: 'block' })} label="Block domain" />
       {readOnlyNote}
     </div>
   )

@@ -1,6 +1,7 @@
 import { useApi, SLOW_COLD_TIMEOUT_MS } from '../lib/api.js'
 import { ipHistoryRows } from '../lib/ipHistory.js'
 import { FeedUnavailable, Skeleton, FOCUS_RING } from './ui.jsx'
+import ScrollBox from './ScrollBox.jsx'
 import './RecordPanels.css'
 
 const NOTE = 'This is what Infoblox has on record. It lists addresses it has seen, so an old holder may be missing.'
@@ -23,6 +24,7 @@ export default function IPHistory({ cqid, ip, onSelect }) {
       ) : (
         <>
           {data.truncated && <p role="status" className="text-warn mb-2">Some history may be missing. Showing the newest 200 records.</p>}
+          <ScrollBox label={`Scrollable ${title.toLowerCase()}`}>
           <table className="history-table" aria-label={title}>
             <thead><tr>{labels.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{rows.map((row, i) => {
@@ -36,6 +38,7 @@ export default function IPHistory({ cqid, ip, onSelect }) {
               return <tr key={`${row.cqid}-${row.ip}-${row.from_time}-${i}`}>{cells.map((cell, index) => <td key={labels[index]} data-label={labels[index]}><span>{cell}</span></td>)}</tr>
             })}</tbody>
           </table>
+          </ScrollBox>
         </>
       )}
       <p className="text-muted mt-3">{NOTE}</p>

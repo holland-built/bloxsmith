@@ -43,13 +43,3 @@
 /* One tip system, the same as Overview's: hover, focus, or tap. */
 .dy-tipwrap { position: relative; cursor: help }
 .dy-tipwrap:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-mark) }
-.dy-tip { position: absolute; z-index: 30; left: 0; bottom: calc(100% + 8px); transform: translateX(var(--tip-shift, 0px)); width: max-content; max-width: min(280px, calc(100vw - 16px));
-  background: var(--color-chart-tooltip); color: var(--color-txt); border-radius: var(--radius-surface); padding: 8px 11px; font-size: var(--text-hint); line-height: 1.4; font-weight: 400; letter-spacing: 0;
-  box-shadow: var(--shadow-overlay); outline: 1px solid var(--color-chart-tooltip-border); outline-offset: -1px; text-align: left; white-space: normal; display: none }
-.dy-tip::after { content: ''; position: absolute; inset-inline: 0; top: 100%; height: 8px }
-.dy-tip[data-below] { top: calc(100% + 8px); bottom: auto }
-.dy-tip[data-below]::after { top: auto; bottom: 100% }
-/* A tip by a card's right edge opens leftward, so it never widens the page. */
-.dy-tip-end .dy-tip { left: auto; right: 0 }
-.dy-tipwrap:hover > .dy-tip, .dy-tipwrap:focus-visible > .dy-tip, .dy-tipwrap[data-open] > .dy-tip { display: block }
-.dy-tipwrap[data-closed] > .dy-tip { display: none }

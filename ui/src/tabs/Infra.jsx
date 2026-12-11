@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -23,6 +24,7 @@ import HostTriage from '../components/HostTriage.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
+import Select from '../components/ax/Select.jsx'
 
 // ---------- helpers ----------
 
@@ -435,9 +437,7 @@ function HostLoad({ hostMetrics, dnsHealth }) {
         ? (
           <p role="status" data-panel-failed="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy">
             <span className="font-semibold text-crit">CPU and memory couldn&apos;t be read from Infoblox.</span>
-            <button type="button" onClick={hostMetrics.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-              Try again
-            </button>
+            <Button onClick={hostMetrics.refetch} label="Try again" />
           </p>
         )
         : <div className="text-note text-muted mb-1">CPU and memory, latest reading</div>}
@@ -460,9 +460,7 @@ function HostLoad({ hostMetrics, dnsHealth }) {
       {lost.length > 0 && (
         <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy mt-2" data-host-dns-failed="">
           <span className="font-semibold text-crit">DNS {lost.map(([, , words]) => words).join(' and ')} couldn&apos;t be read from Infoblox.</span>
-          <button type="button" onClick={dnsHealth.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-            Try again
-          </button>
+          <Button onClick={dnsHealth.refetch} label="Try again" />
         </p>
       )}
     </div>
@@ -636,7 +634,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
             onChange={(e) => setFilter(e.target.value)}
             className={`${FIELD_CLS} w-[170px] max-w-full`}
           />
-          <select
+          <Select
             aria-label="Filter by type"
             value={type}
             onChange={(e) => setType(e.target.value)}
@@ -646,7 +644,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
             {types.map((t) => (
               <option key={t} value={t}>{hostType(t)}</option>
             ))}
-          </select>
+          </Select>
         </div>
   )
   const body = (

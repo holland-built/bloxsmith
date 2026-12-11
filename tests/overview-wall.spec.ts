@@ -58,7 +58,8 @@ test('each service row shows its state from the health feed, and a partial servi
   await page.goto('/#overview');
   await expect(measure(page, 'DHCP').locator('.ov-verdict')).toHaveText('Review', { timeout: 20_000 });
   await expect(measure(page, 'DHCP')).toContainText('1 stopped · 1/2 up');
-  await expect(page.locator('[data-coverage]')).toContainText('services: partial list (500-row limit)');
+  // The coverage line is the Updated pill's tip, which describes the pill.
+  await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/services: partial list \(500-row limit\)/);
   // An incident about subnets is on the IPAM row, beside the IPAM tile.
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });

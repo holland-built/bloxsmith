@@ -205,11 +205,12 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     const cell = band(page, 'newActors');
     await expect(cell).toHaveAttribute('data-state', 'populated');
-    await expect(cell).toContainText('actor-new');
+    // The names and the rule are in the tile's tip, which describes the tile.
+    await expect(cell).toHaveAccessibleDescription(/actor-new/);
     // actor-both acted in both halves and actor-old only in the earlier one.
-    await expect(cell).not.toContainText('actor-both');
-    await expect(cell).not.toContainText('actor-old');
-    await expect(cell).toContainText(/half/i);
+    await expect(cell).not.toHaveAccessibleDescription(/actor-both/);
+    await expect(cell).not.toHaveAccessibleDescription(/actor-old/);
+    await expect(cell).toHaveAccessibleDescription(/half/i);
   });
 
   test('the 500-row cap makes the new-actor answer "not enough history", not a zero', async ({ page }) => {
@@ -218,7 +219,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     const cell = band(page, 'newActors');
     await expect(cell).toHaveAttribute('data-state', 'unknown');
-    await expect(cell).toContainText(/not enough history in this window/i);
+    await expect(cell).toHaveAccessibleDescription(/not enough history in this window/i);
     // A 0 in the number lane would be read as "no new actors", which is the
     // misreading this whole guard exists to prevent.
     await expect(cell).toContainText('—');
@@ -236,7 +237,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     const cell = band(page, 'newActors');
     await expect(cell).toHaveAttribute('data-state', 'unknown');
-    await expect(cell).toContainText(/not enough history in this window/i);
+    await expect(cell).toHaveAccessibleDescription(/not enough history in this window/i);
   });
 
   test('a failed upstream read renders unavailable wording, never an empty window', async ({ page }) => {

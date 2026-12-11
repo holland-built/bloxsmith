@@ -1,3 +1,5 @@
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
@@ -374,7 +376,7 @@ function BlockCell({ domain, readOnly, policyBlocked, blocked }) {
     return withRef(
       <div className="flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <button disabled={blocked} onClick={() => run('unblock')} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">Unblock</button>
+        <Button disabled={blocked} onClick={() => run('unblock')} label="Unblock" />
       </div>, 'unblock'
     )
   }
@@ -385,7 +387,7 @@ function BlockCell({ domain, readOnly, policyBlocked, blocked }) {
         <span className="text-note" style={{ color: COLORS.warn }} title={msg}>
           unconfirmed — {msg}
         </span>
-        <button disabled={blocked} onClick={() => run(lastActionRef.current)} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">{`Send the ${lastActionRef.current} again`}</button>
+        <Button disabled={blocked} onClick={() => run(lastActionRef.current)} label={`Send the ${lastActionRef.current} again`} />
       </div>, lastActionRef.current
     )
   }
@@ -393,7 +395,7 @@ function BlockCell({ domain, readOnly, policyBlocked, blocked }) {
     return withRef(
       <div className="flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.crit }} title={msg}>{msg}</span>
-        <button disabled={blocked} onClick={() => run(lastActionRef.current)} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">Retry</button>
+        <Button disabled={blocked} onClick={() => run(lastActionRef.current)} label="Retry" />
       </div>, lastActionRef.current
     )
   }
@@ -484,6 +486,7 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
         // it the honest answer and keeps the two in step.
         <input
           type="checkbox"
+          className="ax-choice"
           aria-label={`Mark ${r.qname || ackKey(r)} as seen`}
           checked={!!acks[ackKey(r)]}
           onChange={() => toggleAck(r)}

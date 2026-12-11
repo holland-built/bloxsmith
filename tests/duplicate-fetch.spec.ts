@@ -67,7 +67,8 @@ test('one page load makes one /api/data request, not two', async ({ page }) => {
   // the whole assertion.
   //
   // The Overview side: a panel that can only render from the payload.
-  await expect(page.locator('[data-coverage]')).toContainText(/hosts: \d+ of \d+ loaded/);
+  // The coverage line is the Updated pill's tip, which describes the pill.
+  await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/hosts: \d+ of \d+ loaded/);
 
   // The ConnStatus side, read off the one thing on it that is data-dependent.
   // Its title is built from `lastFetchRef`, which is only ever set when

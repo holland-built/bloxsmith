@@ -2,19 +2,23 @@ import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const tenants = [{ id: 'source', label: 'Source', current: true, writable: true, needs_ref: false }, { id: 'target', label: 'Destination', current: false, writable: true, needs_ref: false }];
 const plan = { ok: true, plan_id: 'plan-1', expires: '2099-01-01T00:00:00Z', rows: [{ type: 'A', copy: 10, already: 2, not_copied: 0 }, { type: 'CNAME', copy: 3, already: 0, not_copied: 0 }], clashes: [], not_copied: [], dest: { label: 'Destination', view: 'internal', zone_exists: true } };
 
-async function setup(page: Page, opts: { move?: boolean, verified?: boolean, clash?: boolean, reason?: string, ref?: boolean } = {}) {
+async function setup(page: Page, opts: { move?: boolean, verified?: boolean, clash?: boolean, reason?: string, ref?: boolean, many?: boolean } = {}) {
   await installBaselineWorld(page);
   await page.route('**/api/vault/write-target*', r => json(r, { known: true, tenant: 'source', writable: true, require_ref: false }));
   await page.route('**/api/dns/zone-copy/targets*', r => json(r, { tenants, views: [{ id: 'dns/view/internal', name: 'internal' }] }));
-  await page.route('**/api/dns/zone-copy/check', r => json(r, { ...plan, clashes: opts.clash ? [{ name: 'www', type: 'A', here: '192.0.2.1', there: opts.reason ? '192.0.2.1' : '192.0.2.2', why: opts.reason }] : [] }));
+  const many = (make: (i: number) => unknown) => Array.from({ length: 80 }, (_, i) => make(i));
+  await page.route('**/api/dns/zone-copy/check', r => json(r, opts.many
+    ? { ...plan, clashes: many(i => ({ name: `test-${i}`, type: 'A', here: '192.0.2.1', there: '192.0.2.2' })), not_copied: many(i => ({ name: `skip-${i}`, type: 'NAPTR', why: 'Test reason' })) }
+    : { ...plan, clashes: opts.clash ? [{ name: 'www', type: 'A', here: '192.0.2.1', there: opts.reason ? '192.0.2.1' : '192.0.2.2', why: opts.reason }] : [] }));
   await page.route('**/api/dns/zone-copy/stream*', r => {
     if (opts.ref && !new URL(r.request().url()).searchParams.get('change_ref')) return json(r, { error: 'Destination needs a change reference. Nothing was changed.' }, 428);
-    return r.fulfill({ contentType: 'text/event-stream', body: `event: progress\ndata: ${JSON.stringify({ done: 13, total: 13, label: 'Reading back the copy', state: 'verify' })}\n\nevent: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 13, already: 2, failed: [], verified: opts.verified !== false, differences: opts.verified === false ? ['www A differs'] : [], undo_hint: 'Undo this run in Activity log.' })}\n\n` });
+    return r.fulfill({ contentType: 'text/event-stream', body: `event: progress\ndata: ${JSON.stringify({ done: 13, total: 13, label: 'Reading back the copy', state: 'verify' })}\n\nevent: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 13, already: 2, failed: opts.many ? many(i => `failed-${i} A`) : [], verified: opts.verified !== false, differences: opts.many ? many(i => `diff-${i} A differs`) : opts.verified === false ? ['www A differs'] : [], undo_hint: 'Undo this run in Activity log.' })}\n\n` });
   });
   await page.goto('/#dns');
   await page.getByRole('button', { name: 'Copy or move', exact: true }).click();
@@ -74,6 +78,35 @@ test('a clash shows both values and blocks source removal', async ({ page }) => 
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
   await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
   await expect(wizard.getByRole('button', { name: /5\. Remove/ })).toHaveCount(0);
+});
+
+test('long clash, not-copied, failed and difference lists stop at a set height and scroll inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const wizard = await setup(page, { many: true, verified: false });
+  const clashes = wizard.getByRole('table', { name: 'Records with different data' });
+  await expectBoundedScroll(clashes, clashes.getByRole('row').last(), 420);
+  await expect(clashes.getByRole('columnheader').first()).toBeInViewport();
+  await wizard.getByText('Not copied (80)').click();
+  const notCopied = wizard.getByText('skip-0 NAPTR: Test reason').locator('xpath=..');
+  await expectBoundedScroll(notCopied, notCopied.locator('li').last(), 320);
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  const failed = wizard.getByText('failed-0 A', { exact: true }).locator('xpath=..');
+  await expectBoundedScroll(failed, failed.locator('li').last(), 320);
+  const differences = wizard.getByText('diff-0 A differs', { exact: true }).locator('xpath=..');
+  await expectBoundedScroll(differences, differences.locator('li').last(), 320);
+});
+
+test('a long removal plan stops at a set height and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const wizard = await setup(page, { move: true });
+  await page.route('**/api/dns/zone-copy/remove', r => json(r, { ok: true, dry_run: true, plan: Array.from({ length: 80 }, (_, i) => ({ kind: 'dns_record', id: `rec-${i}`, label: `remove-${i}.baseline.example.` })) }));
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Check removal', exact: true }).click();
+  const list = wizard.getByText('remove-0.baseline.example.', { exact: true }).locator('xpath=..');
+  await expectBoundedScroll(list, list.locator('li').last(), 320);
 });
 
 for (const field of ['comment', 'tags']) test(`a ${field} clash explains why removal is blocked`, async ({ page }) => {

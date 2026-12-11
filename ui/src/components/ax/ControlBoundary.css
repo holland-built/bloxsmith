@@ -1,0 +1,2 @@
+/* The boundary's hosts take no box, so the control inside lays out as if they were not there. */
+.ax-control-boundary, .ax-control-stand-in { display: contents; }

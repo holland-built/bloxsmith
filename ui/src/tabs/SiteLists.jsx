@@ -1,4 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 // Site lists: put a list of websites into a security policy (owner,
 // 2026-11-12). The sites come from the top sites, a CSV file or pasted text.
@@ -27,6 +29,8 @@ import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import Wizard from '../components/Wizard.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { siteListNeeds } from '../lib/moreWizardRules.js'
+import Select from '../components/ax/Select.jsx'
+import ScrollBox from '../components/ScrollBox.jsx'
 
 // The six actions a policy takes for a list, in the order people reach for
 // them, each with what it means for someone visiting one of the sites.
@@ -39,10 +43,6 @@ const ACTIONS = [
   { id: 'action_redirect_nolog', label: 'Redirect without logging', says: 'People are sent to a block page, and nothing is logged.' },
 ]
 const actionLabel = (id) => ACTIONS.find((a) => a.id === id)?.label || id
-// A plain button: the quiet hairline buttons keep (DESIGN.md, Fields). When it
-// cannot be pressed its words go dim, as a greyed Preview's do.
-const QUIET_BTN = 'px-3 py-1.5 rounded-control border text-copy disabled:cursor-not-allowed'
-const quietStyle = (off) => ({ borderColor: 'var(--color-border)', color: off ? 'var(--color-muted)' : 'var(--color-txt)', background: 'var(--color-field)' })
 
 function Field({ label, group = false, children }) {
   const id = useId()
@@ -63,7 +63,7 @@ function Field({ label, group = false, children }) {
 function Choice({ name, value, checked, onChange, children }) {
   return (
     <label className="flex items-center gap-2 text-copy">
-      <input type="radio" name={name} value={value} checked={checked} onChange={() => onChange(value)} />
+      <input type="radio" className="ax-choice" name={name} value={value} checked={checked} onChange={() => onChange(value)} />
       {children}
     </label>
   )
@@ -91,21 +91,23 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
       {risky.length > 0 && (
         <>
           <p>{plural(risky.length, 'site')} {risky.length === 1 ? 'is' : 'are'} on Infoblox's threat lists, so {risky.length === 1 ? 'it is' : 'they are'} left out unless you tick it:</p>
+          <ScrollBox label="Scrollable risky sites" className="max-h-[320px]">
           <ul className="flex flex-col gap-1">
             {risky.map((r) => (
               <li key={r.domain}>
                 <label className="flex items-start gap-2">
-                  <input type="checkbox" checked={riskyOk.includes(r.domain)} onChange={(e) => onRisky(r.domain, e.target.checked)} />
+                  <input type="checkbox" className="ax-choice" checked={riskyOk.includes(r.domain)} onChange={(e) => onRisky(r.domain, e.target.checked)} />
                   <span><span className="font-medium">{r.domain}</span>: {String(r.class || 'threat').replace(/_/g, ' ')}, threat level {r.level}. Add anyway</span>
                 </label>
               </li>
             ))}
           </ul>
+          </ScrollBox>
         </>
       )}
       {unchecked > 0 && (
         <label className="flex items-start gap-2">
-          <input type="checkbox" checked={uncheckedOk} onChange={(e) => onUnchecked(e.target.checked)} />
+          <input type="checkbox" className="ax-choice" checked={uncheckedOk} onChange={(e) => onUnchecked(e.target.checked)} />
           <span>{plural(unchecked, 'site')} could not be checked ({reason}), so {unchecked === 1 ? 'it is' : 'they are'} left out. Add them without the check</span>
         </label>
       )}
@@ -162,6 +164,7 @@ function PlanView({ plan, threatProps, apply }) {
         )}
         <div>
           <h3 className="text-copy font-semibold mb-1">{policy.name}: rules, checked from the top</h3>
+          <ScrollBox label="Scrollable rules" className="max-h-[320px]">
           <ol className="flex flex-col gap-0.5 list-decimal pl-6">
             {after.map((r, i) => (
               <li key={i} style={i === newAt ? { color: 'var(--color-txt)', fontWeight: 600 } : { color: 'var(--color-muted)' }}>
@@ -169,6 +172,7 @@ function PlanView({ plan, threatProps, apply }) {
               </li>
             ))}
           </ol>
+          </ScrollBox>
         </div>
         {sample?.length > 0 && (
           <details>
@@ -212,7 +216,8 @@ function ListSites({ listId, ro }) {
           <TextInput {...MACHINE_TEXT} type="search" className={`${FIELD_CLS} max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
         </Field>
       )}
-      <ul className="mt-2">
+      <ScrollBox label="Scrollable sites in this list" className="mt-2 max-h-[420px]">
+      <ul>
         {match.slice(0, SHOW_SITES).map((d) => (
           <li key={d} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2 border-t border-border text-note">
             <span className="flex-1 min-w-[12rem] break-words">{d}</span>
@@ -220,6 +225,7 @@ function ListSites({ listId, ro }) {
           </li>
         ))}
       </ul>
+      </ScrollBox>
       {match.length > SHOW_SITES && <p className="text-note text-muted mt-1">Showing {SHOW_SITES} of {match.length.toLocaleString()}. Type above to find others.</p>}
       {api.data && needle && match.length === 0 && <p className="text-note text-muted mt-1">No site in this list matches.</p>}
       <FetchError error={api.error} stale={items.length > 0} what="the sites in this list" />
@@ -307,12 +313,10 @@ function DailyProposals({ setup, why }) {
         Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.
       </p>
       <div className="flex flex-wrap items-center gap-3 mb-2">
-        <button type="button" disabled={!setup || busy}
+        <Button disabled={!setup || busy}
           onClick={() => setWatch(setup, `Each day, Bloxsmith will propose changes to ${setup.list_name}.`)}
           aria-describedby={setup ? undefined : 'sl-daily-why'}
-          className={QUIET_BTN} style={quietStyle(!setup || busy)}>
-          {setup ? `Propose changes to ${setup.list_name} every day` : 'Propose changes every day'}
-        </button>
+          label={setup ? `Propose changes to ${setup.list_name} every day` : 'Propose changes every day'} />
         {!setup && <span id="sl-daily-why" className="text-note text-muted">To turn this on, {why}.</span>}
         {msg && <span role={msg.err ? 'alert' : 'status'} className="text-note" style={{ color: msg.err ? COLORS.crit : undefined }}>{msg.text}</span>}
       </div>
@@ -392,11 +396,11 @@ function TopCompare({ tops, cmp, use, onUse }) {
         </div>
       )}
       <Field label={`Which of the top ${n.toLocaleString()} go in`}>
-        <select className={FIELD_CLS} value={use} onChange={(e) => onUse(e.target.value)}>
+        <Select className={FIELD_CLS} value={use} onChange={(e) => onUse(e.target.value)}>
           {USE.filter((u) => (u.id === 'inforank' ? !inforank.error : u.id === 'network' ? !network.error : cmp)).map((u) => (
             <option key={u.id} value={u.id}>{u.label}</option>
           ))}
-        </select>
+        </Select>
       </Field>
     </div>
   )
@@ -583,10 +587,7 @@ export default function SiteLists() {
                       <TextInput {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX_SITES} value={top}
                         onChange={(e) => { loadSeq.current++; setTop(e.target.value); setTops(null); setLoading(false); flow.markStale() }} />
                     </Field>
-                    <button type="button" onClick={loadTop} disabled={loading}
-                      className={QUIET_BTN} style={quietStyle(loading)}>
-                      {loading ? 'Getting…' : 'Get both lists'}
-                    </button>
+                    <Button onClick={loadTop} disabled={loading} className="ax-button-field" label={loading ? 'Getting…' : 'Get both lists'} />
                   </div>
                   {tops && <TopCompare tops={tops} cmp={cmp} use={use} onUse={(v) => { setUse(v); flow.markStale() }} />}
                 </>
@@ -625,10 +626,8 @@ export default function SiteLists() {
                 placeholder={neverReady ? 'e.g. example.com' : neverApi.loading ? 'Loading…' : ''} />
             </Field>
             <div className="flex items-center gap-3">
-              <button type="button" onClick={saveNever} disabled={!neverReady || neverBusy || neverEdit === null}
-                className={QUIET_BTN} style={quietStyle(!neverReady || neverBusy || neverEdit === null)}>
-                {neverBusy ? 'Saving…' : 'Save never-add list'}
-              </button>
+              <Button onClick={saveNever} disabled={!neverReady || neverBusy || neverEdit === null}
+                label={neverBusy ? 'Saving…' : 'Save never-add list'} />
               {neverMsg && <span role={neverMsg.err ? 'alert' : 'status'} className="text-note" style={{ color: neverMsg.err ? COLORS.crit : undefined }}>{neverMsg.text}</span>}
             </div>
             {split.left.length > 0 && (
@@ -671,27 +670,27 @@ export default function SiteLists() {
 
           <div className="flex flex-col gap-1">
             <Field label="What the policy does with these sites">
-              <select className={FIELD_CLS} value={action} aria-describedby="sl-action-says" onChange={(e) => edit(setAction)(e.target.value)}>
+              <Select className={FIELD_CLS} value={action} aria-describedby="sl-action-says" onChange={(e) => edit(setAction)(e.target.value)}>
                 {ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-              </select>
+              </Select>
             </Field>
             <span id="sl-action-says" className="text-note text-muted">{ACTIONS.find((a) => a.id === action)?.says}</span>
           </div>
 
           {isRedirect && (
             <Field label="Block page">
-              <select className={FIELD_CLS} value={redirect} onChange={(e) => edit(setRedirect)(e.target.value)}>
+              <Select className={FIELD_CLS} value={redirect} onChange={(e) => edit(setRedirect)(e.target.value)}>
                 <option value="">Infoblox block page</option>
                 {redirects.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
+              </Select>
             </Field>
           )}
 
           <Field label="Where the rule goes (rules are checked from the top)">
-            <select className={FIELD_CLS} value={position} disabled={!policy} onChange={(e) => edit(setPosition)(e.target.value)}>
+            <Select className={FIELD_CLS} value={position} disabled={!policy} onChange={(e) => edit(setPosition)(e.target.value)}>
               <option value="0">First, before every other rule</option>
               {rules.map((r, i) => <option key={i} value={String(i + 1)}>After rule {i + 1}: {ruleWords(r)}</option>)}
-            </select>
+            </Select>
           </Field>
 
           </> },

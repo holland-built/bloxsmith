@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Made with Bloxsmith (owner, 2026-11-13): everything Bloxsmith made and
@@ -14,6 +15,7 @@ import MadeList from '../components/MadeList.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import { FIND_KINDS, KIND_WORDS, when } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
+import Select from '../components/ax/Select.jsx'
 
 const HINTS = {
   dns_record: 'e.g. printer',
@@ -54,20 +56,17 @@ function FindOther({ ro }) {
       <form role="search" aria-label="Find something to delete" onSubmit={find} className="flex flex-wrap items-end gap-2 pb-3">
         <label className="flex flex-col gap-1 text-note text-muted">
           What
-          <select className={FIELD_CLS} value={kind} onChange={(e) => { setKind(e.target.value); setFound(null) }}>
+          <Select className={FIELD_CLS} value={kind} onChange={(e) => { setKind(e.target.value); setFound(null) }}>
             {FIND_KINDS.map((k) => <option key={k} value={k}>{KIND_WORDS[k][0].toUpperCase() + KIND_WORDS[k].slice(1)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-note text-muted flex-1 min-w-[12rem]">
           Name or address
           <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={q} placeholder={HINTS[kind]}
             onChange={(e) => setQ(e.target.value)} />
         </label>
-        {/* Greyed while the box is empty, not the bright accent that looked pressable. */}
-        <button type="submit" disabled={!q.trim() || busy} className="text-copy font-medium px-4 py-1.5 rounded-control disabled:cursor-not-allowed"
-          style={!q.trim() || busy
-            ? { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
-            : { background: COLORS.accent, color: COLORS.onAccent }}>{busy ? 'Finding…' : 'Find item'}</button>
+        {/* Greyed while the box is empty (ax/Button.css), not the bright accent that looked pressable. */}
+        <Button type="submit" variant="primary" disabled={!q.trim() || busy} className="ax-button-field" label={busy ? 'Finding…' : 'Find item'} />
       </form>
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
       {found && (found.length === 0
