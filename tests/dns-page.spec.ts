@@ -142,6 +142,6 @@ for (const theme of ['light', 'dark']) {
     await setup(page, qps(3, () => 10));
     await page.goto('/#dns');
     const row = zoneCard(page).locator('tbody tr').filter({ hasText: 'yyy.example.' });
-    await expect(row.locator('td').last().locator('span').first()).toHaveCSS('color', theme === 'light' ? 'rgb(128, 98, 0)' : 'rgb(255, 206, 47)');
+    await expect(row.locator('td:nth-last-child(2)').locator('span').first()).toHaveCSS('color', theme === 'light' ? 'rgb(128, 98, 0)' : 'rgb(255, 206, 47)');
   });
 }

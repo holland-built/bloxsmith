@@ -30,7 +30,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Two named vendor chunks, on top of the per-tab chunks that
+        // Named vendor chunks, on top of the per-tab chunks that
         // `lazy(() => import(...))` in src/App.jsx already produces.
         //
         // THIS IS `codeSplitting`, NOT `manualChunks`, AND THAT IS NOT A STYLE
@@ -69,6 +69,12 @@ export default defineConfig({
               // every route, which is correct — every route needs it.
               name: 'vendor-react',
               test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+            {
+              // Theme and per-component imports, after React so the framework
+              // keeps its own cache entry.
+              name: 'vendor-astryx',
+              test: /[\\/]node_modules[\\/](@astryxdesign|@stylexjs)[\\/]/,
             },
             {
               // recharts and everything it drags in. 7 of the 15 tabs import

@@ -94,6 +94,7 @@ type Deps struct {
 
 	// Build a lab (lab.go). The last three are set only by tests.
 	labPreviews sync.Map // preview id → labPreviewed
+	zoneCopies  sync.Map // check id → *zoneCopyPlan
 	labRun      demo.Runner
 	labBin      func(string) string
 	labWAPI     string
@@ -207,6 +208,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerSyncRoutes(mux)
 	d.registerDemoRoutes(mux)
 	d.registerLabRoutes(mux)
+	d.registerZoneCopyRoutes(mux)
 	d.registerDemoDataRoutes(mux)
 	d.registerGroupRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and

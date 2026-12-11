@@ -50,8 +50,10 @@ type router interface {
 // in exactly one of this set or localWritePaths, so adding a route without
 // classifying it fails the build rather than silently escaping the lock.
 var tenantWritePaths = map[string]bool{
-	"/api/csp/assets/apply": true,
-	"/api/csp/assets/undo":  true,
+	"/api/csp/assets/apply":     true,
+	"/api/csp/assets/undo":      true,
+	"/api/dns/zone-copy/stream": true,
+	"/api/dns/zone-copy/remove": true,
 	// Provisioning and teardown. These are SSE streams driven by EventSource, so
 	// they arrive as GETs — the reason IsMutating exists as a concept separate
 	// from the HTTP verb, and the reason this map is keyed by path. They are the
@@ -154,6 +156,7 @@ var tenantWritePrefixes = []string{
 //	                     file. It never calls Infoblox; approving is gated.
 var nonTenantWritePaths = map[string]bool{
 	"/api/csp/assets/preview":      true, // Resolves and saves a preview; no tenant write.
+	"/api/dns/zone-copy/check":     true, // Reads only; saves a short-lived plan in memory.
 	"/api/protected-names/preview": true, // Reads only.
 	"/api/lab/preview":             true, // Reads only; remembers the form on this machine.
 	"/api/protected-names/demo":    true, // In-memory sample objects only.
@@ -219,7 +222,7 @@ func isTenantWrite(path string) bool {
 // that makes those guards start demanding it be classified, instead of one
 // commit later.
 func tenantWriteOnGet(path string) bool {
-	return strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
+	return path == zoneCopyStreamPath || strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
 }
 
 // dryPreviewStreams are the streams whose dry run is known to change nothing:
@@ -271,6 +274,7 @@ func isDryPreview(r *http.Request, path string) bool {
 // dryPreviewStreams, a route is added here by name once someone has checked
 // its dry path.
 var dryPreviewPosts = map[string]bool{
+	"/api/dns/zone-copy/remove": true,
 	"/api/demo-data":            true,
 	"/api/demo-data/remove":     true,
 	"/api/selfservice/allocate": true,
@@ -439,7 +443,7 @@ func (d *Deps) withWriteLock(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		id, unknown := d.requestIdentity(r)
+		id, unknown := d.writeTarget(r, path)
 		if unknown == "" && d.Vault != nil && d.Vault.WriteAllowed(id) {
 			// The short-lived tile reads (dashboard.CachedRead) would show the
 			// pre-write state for up to their TTL. Drop them once the write has

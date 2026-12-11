@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"bloxsmith/internal/audit"
 )
@@ -78,8 +79,10 @@ import (
 // assembled at run time from the resource in the path, and a declaration that
 // pretended otherwise would be naming an event that never exists.
 var tenantWriteAuditEvents = map[string][]string{
-	"POST /api/csp/assets/apply": {"asset-manage", "asset-unmanage"},
-	"POST /api/csp/assets/undo":  {"asset-undo"},
+	"POST /api/csp/assets/apply":     {"asset-manage", "asset-unmanage"},
+	"POST /api/csp/assets/undo":      {"asset-undo"},
+	"GET /api/dns/zone-copy/stream":  {"zone-copy"},
+	"POST /api/dns/zone-copy/remove": {"zone-copy-remove"},
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------
 	"GET /api/provision/stream":           {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 	"GET /api/provision/site/stream":      {"provision-site", "provision-site-error"},
@@ -161,7 +164,7 @@ func twaStateChanging(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodHead {
 		return true
 	}
-	return strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
+	return path == "/api/dns/zone-copy/stream" || strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
 }
 
 // twaTenantWriteRoutes returns every REGISTERED route pattern that both changes
@@ -713,7 +716,20 @@ func TestTenantWriteRoutesAreRecordedOnDisk(t *testing.T) {
 
 		before := *hits
 		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, lockReq(method, liveRun(method, path)))
+		req := lockReq(method, liveRun(method, path))
+		if path == zoneCopyStreamPath {
+			// This stream takes its write target from a saved check. Supply one
+			// so the refusal exercises the write lock, not a missing-plan guard.
+			id, unknown := d.requestIdentity(req)
+			if unknown != "" {
+				t.Fatalf("zone copy audit fixture has no tenant identity: %s", unknown)
+			}
+			d.zoneCopies.Store("audit-zone-copy", &zoneCopyPlan{
+				at: time.Now(), sourceID: id, sourceTag: d.restFor(req).TenantTag(), destID: id,
+			})
+			req.URL.RawQuery = "plan=audit-zone-copy"
+		}
+		h.ServeHTTP(rr, req)
 
 		if rr.Code != http.StatusForbidden {
 			t.Fatalf("%s answered %d instead of refusing — this test cannot say anything about the audit "+

@@ -98,8 +98,12 @@ test('network map downloads the drawio export', async ({ page }) => {
 });
 for (const theme of ['light', 'dark']) {
   for (const width of [1440, 390]) test(`${theme} ${width}px has no sideways page scroll and readable text`, async ({ page }) => {
+    // Set the app's mode so the root and Astryx wrapper agree.
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.setViewportSize({ width, height: 1000 }); await world(page); await page.goto('/#health-report');
-    await expect(print(page)).toBeEnabled(); await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+    await expect(print(page)).toBeEnabled();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('#root > [data-astryx-theme]')).toHaveAttribute('data-theme', theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const contrast = await report(page).evaluate(el => {
       const lum = (rgb: string) => (rgb.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map(x => x / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((sum, x, i) => sum + x * [.2126, .7152, .0722][i], 0);
@@ -115,8 +119,11 @@ for (const theme of ['light', 'dark']) {
     fs.mkdirSync('mockups', { recursive: true }); await page.screenshot({ path: `mockups/health-report-${width}-${theme}.png`, fullPage: true });
   });
   test(`${theme} print shows only the report on white and expands passed checks`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await world(page); await page.goto('/#health-report'); await expect(print(page)).toBeEnabled();
-    await page.evaluate(t => document.documentElement.dataset.theme = t, theme); await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('#root > [data-astryx-theme]')).toHaveAttribute('data-theme', theme);
+    await page.emulateMedia({ media: 'print' });
     await expect(report(page)).toBeVisible(); await expect(print(page)).not.toBeVisible();
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).not.toBeVisible();
     await expect(page.locator('.frame-top')).not.toBeVisible();
