@@ -1,3 +1,4 @@
+import { chartAppearance } from './chartBuilder.js'
 import { tokenFetch } from './authFetch.js'
 import { loadLayout, saveLayout } from './layout.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
@@ -33,8 +34,9 @@ export function newChartId() {
 export const chartViewName = (id) => `${PREFIX}${id}`
 
 /** The POST body for one saved chart. */
-export function buildChartBlob({ id, title, tab, picks, replaces }) {
-  const chart = { v: 1, title: title.trim(), tab, picks }
+export function buildChartBlob({ id, title, tab, picks, replaces, show = picks.show, colour = picks.colour }) {
+  const { show: _show, colour: _colour, ...dataPicks } = picks
+  const chart = { v: 1, title: title.trim(), tab, picks: dataPicks, ...chartAppearance({ show, colour }) }
   if (replaces) chart.replaces = replaces
   return { name: chartViewName(id), chart }
 }
@@ -47,6 +49,7 @@ export function parseSavedChart(record) {
     return null
   }
   const out = { id: record.name.slice(PREFIX.length), title: c.title, tab: c.tab, picks: c.picks, savedAt: record.saved_at }
+  Object.assign(out, chartAppearance(c))
   if (typeof c.replaces === 'string') out.replaces = c.replaces
   return out
 }

@@ -292,6 +292,8 @@ What it can change: Read only. Saving a chart changes your Bloxsmith page, not I
 3. Choose whether to show changes over time.
 4. Read the sentence above the chart to check what it counts.
 
+Show as changes the chart to bars, sideways bars, a line, an area, a doughnut or a table; choices that do not fit explain why when you hover or focus them. Colour picks the main colour, and both choices stay with the chart when you save it.
+
 Start from a question fills the choices for a ready-made chart. Only show narrows the result to one value. How this chart was made lists the choices. Download as CSV saves the returned rows.
 
 Add to a page saves the chart on Overview, DNS, Security, Network or Servers. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
@@ -564,20 +566,20 @@ Preview and Apply demonstrate a policy change inside the sandbox. They do not ch
 
 ## Build a lab
 
-What it is for: Build one lab in a NIOS Grid and AWS.
+What it is for: Build one lab in a NIOS Grid and one cloud: AWS, Azure or Google Cloud.
 When to use it: Use it to show the same network and names in both places.
-What it can change: Changes your Infoblox. It also creates or removes items in AWS.
+What it can change: Changes your Infoblox. It also creates or removes items in the selected cloud.
 
 ### How do I build the lab?
 
-1. Enter who the lab is for and where it should live.
-2. Check what it will make in the Grid and AWS.
+1. Enter who the lab is for, its Grid space and parent block, and choose one cloud.
+2. Enter the AWS profile, Azure subscription or Google Cloud project, plus that cloud's region.
 3. Press Preview.
 4. Read the plan before pressing Build.
 
-The computer running Bloxsmith needs OpenTofu and a signed-in AWS command line tool. Bloxsmith does not save AWS keys. The Infoblox Portal may take about 12 minutes to catch up with the Grid.
+The computer running Bloxsmith needs OpenTofu and the selected cloud's signed-in command line tool: `aws`, `az` or `gcloud`. Bloxsmith does not save cloud keys. It remembers the cloud and its profile, subscription or project after a successful preview. The size choices show usable addresses for that cloud: AWS and Azure reserve five addresses per network; Google Cloud reserves four. The Infoblox Portal may take about 12 minutes to catch up with the Grid.
 
-Tear down lists its items first. It keeps a network, zone or AWS network that now holds something else. It refuses a different Infoblox or AWS account. Checking that DNS names answer is not done by this page.
+Tear down lists its items first. It keeps a network, zone or cloud network that now holds something else. It refuses a different Infoblox account or cloud account, subscription or project. Checking that DNS names answer is not done by this page.
 
 ## Health Check report
 

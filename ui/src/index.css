@@ -836,7 +836,7 @@ a.text-link,
    and anything taller (a two-line choice, a row that wraps) gets rounded
    corners instead of being drawn as an oval. Automate's IP space suggestions
    are two lines tall, so they keep the 10px control corners. */
-main button[aria-pressed]:not(.ov-kpi, .as-row, [data-space-suggestions] > button),
+main button[aria-pressed]:not(.ov-kpi, .as-row, [data-space-suggestions] > button, [data-chart-appearance] button),
 main .pick {
   border-radius: 22px;
 }
@@ -847,12 +847,21 @@ main ul:has(> li > button[aria-pressed]) button { border-radius: var(--radius-co
 /* A side list of choices (Automate's jobs) is a list, not pills: its rows are
    split by straight lines. */
 main nav > button[aria-pressed]:not(.ov-kpi, .as-row) { border-radius: var(--radius-control) }
-main button[aria-pressed="true"]:not(.ov-kpi),
+main button[aria-pressed="true"]:not(.ov-kpi, [data-chart-appearance] button),
 main .pick-on {
   background: var(--color-pick-bg) !important;
   box-shadow: inset 0 0 0 1px var(--color-pick-ring);
   border-color: transparent !important;
   color: var(--color-txt) !important;
+}
+/* Chart colours keep their fill; selection and keyboard focus have distinct rings. */
+[data-chart-appearance] .chart-colour[aria-pressed="true"] {
+  outline: 2px solid var(--color-txt);
+  outline-offset: 2px;
+}
+[data-chart-appearance] button:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 4px;
 }
 /* A ticked row: the same tint, with the ring down its left edge. */
 main tr:has(input[type="checkbox"]:checked) > td { background: var(--color-pick-bg) }

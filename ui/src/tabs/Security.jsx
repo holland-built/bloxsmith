@@ -4,6 +4,7 @@ import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { useRefGate } from '../lib/refGate.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import { authFetch } from '../lib/authFetch.js'
@@ -310,7 +311,7 @@ function policyActionWord(v) {
   return ACTION_WORD[String(v).toLowerCase()] ?? sentenceCase(v)
 }
 
-function BlockCell({ domain, readOnly, blocked }) {
+function BlockCell({ domain, readOnly, policyBlocked, blocked }) {
   const { COLORS } = useChartTheme()
   // idle | busy | verified | rejected | unverified | tokenRequired.
   // "verified" is the ONLY state that may show a green tick — it means a
@@ -326,7 +327,7 @@ function BlockCell({ domain, readOnly, blocked }) {
   }, [])
 
   async function run(action) {
-    if (!domain) return
+    if (!domain || blocked) return
     lastActionRef.current = action
     setState('busy')
     const res = await authFetch(`/api/${action}-domain`, {
@@ -358,42 +359,49 @@ function BlockCell({ domain, readOnly, blocked }) {
     setMsg(writeFailureText(res.status, res.data, 'apply this change'))
   }
 
+  function withRef(buttons, verb) {
+    return blocked ? <div className="flex flex-col gap-1 min-w-0">
+      {buttons}
+      <span className="text-note text-muted">Add a change reference to {verb}.</span>
+    </div> : buttons
+  }
+
   if (!domain) return <span className="text-dim text-note">—</span>
   // Already blocked by policy: there is nothing to press (GUI audit R2-C1).
-  if (blocked && state === 'idle') return <span className="text-note text-muted">Blocked</span>
+  if (policyBlocked && state === 'idle') return <span className="text-note text-muted">Blocked</span>
   if (state === 'busy') return <span className="text-note text-muted">…</span>
   if (state === 'verified') {
-    return (
+    return withRef(
       <div className="flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <button onClick={() => run('unblock')} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">Unblock</button>
-      </div>
+        <button disabled={blocked} onClick={() => run('unblock')} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">Unblock</button>
+      </div>, 'unblock'
     )
   }
   if (state === 'tokenRequired') return <span className="text-note" style={{ color: COLORS.warn }}>Enter the dashboard token in Settings at the top right, under Security.</span>
   if (state === 'unverified') {
-    return (
+    return withRef(
       <div className="flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.warn }} title={msg}>
           unconfirmed — {msg}
         </span>
-        <button onClick={() => run(lastActionRef.current)} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">{`Send the ${lastActionRef.current} again`}</button>
-      </div>
+        <button disabled={blocked} onClick={() => run(lastActionRef.current)} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">{`Send the ${lastActionRef.current} again`}</button>
+      </div>, lastActionRef.current
     )
   }
   if (state === 'rejected') {
-    return (
+    return withRef(
       <div className="flex items-center gap-1.5">
         <span className="text-note" style={{ color: COLORS.crit }} title={msg}>{msg}</span>
-        <button onClick={() => run(lastActionRef.current)} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">Retry</button>
-      </div>
+        <button disabled={blocked} onClick={() => run(lastActionRef.current)} className="px-1.5 py-0.5 rounded-control text-note border border-border text-muted">Retry</button>
+      </div>, lastActionRef.current
     )
   }
-  return (
+  return withRef(
     // Quiet on purpose: a plain text action at the end of the row, not a
     // boxed button. Shown at rest, with or without a mouse (GUI audit R2-C1).
-    <button onClick={() => run('block')} disabled={readOnly} title={readOnly ? 'Off: this tenant is read-only' : undefined}
-      className="sec-block">Block</button>
+    <button onClick={() => run('block')} disabled={readOnly || blocked} title={readOnly ? 'Off: this tenant is read-only' : undefined}
+      className="sec-block">Block</button>, 'block'
   )
 }
 
@@ -408,6 +416,7 @@ function shownOfCount(listed, count) {
 
 function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
   const ro = useReadOnly()
+  const gate = useRefGate()
   const { COLORS } = useChartTheme()
   const SEV_COLOR = sevColorMap(COLORS)
   const [sevFilter, setSevFilter] = useState('all')
@@ -524,7 +533,7 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
       keep: true,
       // Block is offered where the policy only logged or allowed the lookup,
       // never on a row the policy already blocked (GUI audit R2-C1).
-      render: (_v, r) => <BlockCell domain={r.qname} readOnly={ro.readOnly} blocked={isBlockedAction(r.policy_action)} />,
+      render: (_v, r) => <BlockCell domain={r.qname} readOnly={ro.readOnly} policyBlocked={isBlockedAction(r.policy_action)} blocked={gate.blocked} />,
     },
   ]
 
@@ -570,6 +579,7 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
         <Empty>No events match</Empty>
       ) : (
         <>
+          {gate.box}
           <DataTable
             rows={rows}
             columns={columns}
