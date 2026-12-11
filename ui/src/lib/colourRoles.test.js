@@ -197,7 +197,7 @@ test('the house corners and selected side row match the mockup', () => {
   assert.equal(tokens['--radius-control'], '10px')
   assert.equal(tokens['--radius-surface'], '12px')
   const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
-  assert.match(frame, /\.frame-link:is\([^}]+background: var\(--color-accent-muted\);[^}]+font-weight: 600/)
+  assert.match(frame, /\.menu-page\[aria-current='page'\]\s*\{[^}]*background: var\(--color-accent-muted\);[^}]*font-weight: 600/)
   assert.doesNotMatch(frame, /border-radius: (?:6|8|999)px/)
 })
 

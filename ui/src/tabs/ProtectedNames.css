@@ -14,7 +14,7 @@
 @media (pointer: coarse) { .pn-page :is(button, select) { min-height: 44px } }
 .pn-page button:disabled, .pn-page select:disabled { opacity: .5; cursor: not-allowed }
 .pn-page :is(button, select, input):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px }
-.pn-page input[type="checkbox"] { accent-color: var(--color-accent); width: 16px; height: 16px; flex: 0 0 16px; margin: 2px 0 }
+.pn-page input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 16px; margin: 2px 0 }
 .pn-platform { color: var(--color-txt); padding: 6px 10px; border: 2px solid var(--color-link); border-radius: var(--radius-mark) }
 .pn-box { background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-surface); padding: var(--sp-card-pad); margin-top: 14px; min-width: 0 }
 .pn-demo h2 { margin-bottom: 0 }
