@@ -1,6 +1,7 @@
 import { goToWizardStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 // The Demo server page builds real things on a Proxmox host and in Infoblox,
 // so every write is behind a preview. These tests fake the server and check
@@ -129,4 +130,15 @@ test('Tear down is off, with the reason, on another or an unknown account', asyn
     await expect(tear(id)).toBeDisabled();
     await expect(tear(id)).toHaveAccessibleDescription('Cannot tell which account this is.');
   }
+});
+
+test('a long Runs table stops at a set height and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const runs = Array.from({ length: 40 }, (_, i) => ({ ...STATUS.runs[0], change: `c-test-${String(i).padStart(2, '0')}`, ip: `10.99.0.${i + 2}` }));
+  await page.route('**/api/demo/status', (r) => r.fulfill({ json: { ...STATUS, runs } }));
+  await page.goto('/#demo');
+  const table = page.locator('[data-panel-id="demo-runs"]').getByRole('table');
+  await expect(table.locator('tbody tr')).toHaveCount(40);
+  await expectBoundedScroll(table, table.locator('tbody tr').last(), 420);
+  await expect(table.getByRole('columnheader', { name: 'Run' })).toBeInViewport();
 });

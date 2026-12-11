@@ -1,6 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask } from './page-fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 import type { Page, Route } from '@playwright/test';
 
 // Covers ManageRecordsPanel + ManageAddressesPanel in ui/src/tabs/SelfService.jsx.
@@ -283,5 +284,28 @@ test.describe('ManageAddressesPanel', () => {
 
     await expect.poll(() => deletes.length).toBe(1);
     expect(deletes[0]).toEqual({ kind: 'address', id: addr.id, dry: false, confirm: 'code-1' });
+  });
+});
+
+test.describe('long lists', () => {
+  test('records and addresses stop at a set height and scroll inside', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await stubZones(page);
+    await stubIpamPickers(page);
+    const records = Array.from({ length: 60 }, (_, i) => ({ id: `rec-${i}`, type: 'A', name_in_zone: `host-${i}`, ttl: 300, dns_rdata: `192.0.2.${i}`, comment: '' }));
+    const addresses = Array.from({ length: 60 }, (_, i) => ({ id: `ipam/address/${i}`, address: `10.0.0.${i + 1}`, state: 'used', name: `host-${i}`, comment: '' }));
+    await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records } }));
+    await page.route('**/api/ipam/addresses*', (route) => route.fulfill({ json: { addresses } }));
+    await page.goto('/#selfservice');
+
+    await selectZone(page);
+    const recordList = page.locator('section[data-result-of="records"] .flex.flex-col.gap-1\\.5');
+    await expect(recordList.locator(':scope > div')).toHaveCount(60);
+    await expectBoundedScroll(recordList, recordList.locator(':scope > div').last(), 420);
+
+    await selectSpaceAndSubnet(page);
+    const addressList = page.locator('section[data-result-of="addresses"] .flex.flex-col.gap-1\\.5');
+    await expect(addressList.locator(':scope > div')).toHaveCount(60);
+    await expectBoundedScroll(addressList, addressList.locator(':scope > div').last(), 420);
   });
 });

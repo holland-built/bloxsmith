@@ -1,6 +1,7 @@
 import { pickOption } from './pick-option';
 import { goToWizardStep, checkWizard, expectStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 // Site lists (owner, 2026-11-12): sites from the top sites, a CSV or pasted
 // text go into a custom list, and the list into a policy with any action, at
@@ -330,6 +331,36 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
   await page.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[2]).toMatchObject({ dry: false, risky_ok: ['bad.example'], fingerprint: 'fp-2' });
+});
+
+test('long site, threat and rule lists stop at a set height and scroll inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const many = (n: number, make: (i: number) => any) => Array.from({ length: n }, (_, i) => make(i));
+  await page.route('**/api/lists/targets', (r) => r.fulfill(json(TARGETS)));
+  await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
+  await page.route('**/api/lists/items*', (r) => r.fulfill(json({ ok: true, id: 5, name: 'vip', items: many(150, (i) => `site-${i}.example`), policies: ['Office'] })));
+  await page.route('**/api/lists/apply', (r) => r.fulfill(json({ ...PLAN,
+    list: { name: 'vip', new: false, will_add: 1, already_there: 0, also_used_by: [] },
+    policy: { ...PLAN.policy, adds_rule: false, existing_rule: 2, after: many(40, (i) => ({ type: 'named_feed', data: `Feed-${i}`, action: 'action_block' })) },
+    threats: { checked: 40, risky: many(40, (i) => ({ domain: `bad-${i}.example`, class: 'MalwareC2', level: 100 })), unchecked: 0 } })));
+  await page.goto('/#lists');
+  await page.getByRole('radio', { name: 'Paste them in' }).check();
+  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('a.com');
+  await goToWizardStep(page, 2);
+  await page.getByRole('radio', { name: 'Add to a list I have' }).check();
+  await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
+
+  const sites = page.locator('[data-list-sites] ul');
+  await expect(sites.locator(':scope > li')).toHaveCount(100);
+  await expectBoundedScroll(sites, sites.locator(':scope > li').last(), 420);
+
+  await goToWizardStep(page, 3);
+  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
+  await checkWizard(page);
+  const risky = page.getByRole('group', { name: 'Threat check' }).locator('ul');
+  await expectBoundedScroll(risky, risky.locator('li').last(), 320);
+  const rules = page.locator('ol').filter({ hasText: 'Feed-39' });
+  await expectBoundedScroll(rules, rules.locator('li').last(), 320);
 });
 
 test('a single site can be taken out of a list, after one check', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 // The Best practices page lists design problems first, then the checks it
 // couldn't tell, then the ones that passed. A check that couldn't see all its
@@ -42,6 +43,16 @@ test('problems come first and open to show what is affected; the rest say passed
   await rows.nth(0).locator('summary').click();
   await expect(affected.getByRole('listitem')).toHaveText(['nios-x-dal-3offline', 'nios-x-lon-2error']);
   await expect(rows.nth(0).getByRole('link', { name: 'View servers' })).toHaveAttribute('href', '#infra');
+});
+
+test('a long list of affected items stops at a set height and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const items = Array.from({ length: 50 }, (_, i) => ({ name: `test-host-${i}`, detail: 'offline' }));
+  await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks: [{ ...checks[2], title: '50 on-prem hosts are offline or in error', items }] })));
+  await page.goto('/#best-practices');
+  await page.getByRole('list', { name: 'Best practice checks' }).locator(':scope > li summary').first().click();
+  const affected = page.getByRole('list', { name: '50 on-prem hosts are offline or in error' });
+  await expectBoundedScroll(affected, affected.getByRole('listitem').last(), 320);
 });
 
 test('the headline numbers come first: to fix, couldn\'t tell and passed, each out of the checks run', async ({ page }) => {
