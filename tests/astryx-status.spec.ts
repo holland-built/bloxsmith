@@ -22,7 +22,7 @@ async function fixture(page: Page, outcome = 'loaded') {
   await page.route('**/__status-fixture/**', async route => {
     const fileName = new URL(route.request().url()).pathname.split('/__status-fixture/')[1];
     if (fileName === 'index.html') return route.fulfill({ contentType: 'text/html', body: html });
-    if (/\/(EmptyState|Skeleton|StatusBannerControl)-[^/]+\.js$/.test('/' + fileName)) {
+    if (/\/(EmptyState|Skeleton)-[^/]+\.js$/.test('/' + fileName)) {
       await gate;
       if (outcome === 'failed') return route.abort('failed');
     }
@@ -44,16 +44,13 @@ for (const outcome of ['loaded', 'failed']) {
     const before = await sizes();
     await expect(page.locator('[data-case="empty"] .ax-control-stand-in')).toHaveCount(1);
     await expect(page.locator('[data-case="default"] .ax-control-stand-in')).toHaveCount(1);
-    await expect(feed.locator('.ax-control-stand-in')).toHaveCount(1);
     await retry.focus();
     release();
     if (outcome === 'failed') {
-      await expect(feed.locator('[data-ax-failed]')).toHaveCount(1);
       await expect(page.locator('[data-case="empty"] [data-ax-failed]')).toHaveCount(1);
       await expect(page.locator('[data-case="default"] [data-ax-failed]')).toHaveCount(1);
     }
     else {
-      await expect(feed.locator('.astryx-banner-frame')).toHaveCount(1);
       await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
       await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
     }
@@ -62,7 +59,8 @@ for (const outcome of ['loaded', 'failed']) {
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Retry count')).toHaveText('1');
     await expect(feed.getByRole('status').filter({ hasText: /Asset list/ })).toContainText('upstream timeout');
-    await expect(page.getByRole('alert')).toHaveText('Could not load IP spaces. upstream timeout. The list below may be out of date.');
+    // Astryx mounts an empty assertive live region; read the one with words.
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveText('Could not load IP spaces. upstream timeout. The list below may be out of date.');
     await expect(page.locator('[data-case="denied"]').getByRole('button')).toHaveCount(0);
   });
 }
@@ -87,7 +85,6 @@ test('a completed download does not steal focus from the next control', async ({
   await next.focus();
   release();
   await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
-  await expect(page.locator('.astryx-banner-frame')).toHaveCount(3);
   await expect(next).toBeFocused();
 });
 
@@ -117,7 +114,6 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
     if (process.env.STATUS_SHOT_PHASE !== 'before') {
       await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
       await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
-      await expect(page.locator('.astryx-banner-frame')).toHaveCount(3);
       const loading = page.locator('[data-case="default"] span').filter({ hasText: /^Loading…$/ });
       expect(await loading.evaluate(el => getComputedStyle(el).fontSize)).toBe(width === 390 ? '14px' : '11px');
     }

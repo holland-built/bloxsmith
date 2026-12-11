@@ -1,4 +1,4 @@
-/* Status parts were not shown in the picked preview. Keep their existing
+/* Empty and Skeleton were not shown in the picked preview. Keep their existing
    geometry and house colours while Astryx supplies the underlying parts. */
 .ax-control-boundary, .ax-control-stand-in { display: contents; }
 .ax-empty.astryx-empty-state {
@@ -22,12 +22,3 @@
 @media (prefers-reduced-motion: reduce) {
   .ax-skeleton.astryx-skeleton { animation: none; }
 }
-.ax-status-banner.astryx-banner-frame,
-.ax-status-banner .astryx-banner,
-.ax-status-banner .astryx-banner-message,
-.ax-status-banner .astryx-banner-title {
-  display: contents;
-  color: inherit;
-  font: inherit;
-}
-.ax-status-banner .astryx-banner-icon { display: none; }
