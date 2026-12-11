@@ -95,7 +95,7 @@ test('Overview withdraws latest after the next update check fails', async ({ pag
   const sheet = await openSettings(page);
   await expect(page.locator('[data-app-version]')).toHaveText('Version 3.55.0 (latest)');
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText('could not be reached');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('could not be reached');
   await expect(page.locator('[data-app-version]')).toHaveText('Version 3.55.0 (latest unchecked)');
 });
 
@@ -109,7 +109,7 @@ test('the button is a real button, reachable by keyboard, and answers', async ({
   // click — so this fails if the control is pointer-only.
   await btn.press('Enter');
 
-  await expect(sheet.getByRole('status')).toContainText("You're on the latest version.");
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText("You're on the latest version.");
 });
 
 test('the click asks GitHub again instead of reading the remembered answer', async ({ page }) => {
@@ -117,7 +117,7 @@ test('the click asks GitHub again instead of reading the remembered answer', asy
   const sheet = await openSettings(page);
 
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText("You're on the latest version.");
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText("You're on the latest version.");
 
   // This is the whole bug in one assertion. Without force=1 the server answers
   // from a cache up to thirty minutes old and the click changes nothing.
@@ -137,7 +137,7 @@ test('a newer version is named, and the sheet installs it itself', async ({ page
   const sheet = await openSettings(page);
 
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText('3.56.0');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('3.56.0');
   await expect(sheet.getByRole('button', { name: 'Install v3.56.0 and restart' })).toBeVisible();
 });
 
@@ -149,7 +149,7 @@ test('the header button shows the new version without a page reload', async ({ p
   await expect(page.getByRole('button', pill)).toHaveCount(0);
 
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText('3.56.0');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('3.56.0');
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
 
   await expect(page.getByRole('button', pill)).toBeVisible();
@@ -206,7 +206,7 @@ test('a development build is not offered an install', async ({ page }) => {
   const sheet = await openSettings(page);
 
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText('3.56.0');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('3.56.0');
   await expect(sheet.getByRole('button', { name: /^Install/ })).toHaveCount(0);
 });
 
@@ -218,13 +218,13 @@ test('a failed install does not hide the result of the next check', async ({ pag
   const sheet = await openSettings(page);
   await sheet.getByRole('button', CHECK).click();
   await sheet.getByRole('button', { name: 'Install v3.56.0 and restart' }).click();
-  await expect(sheet.getByRole('status')).toContainText('disk full');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('disk full');
 
   // The button rests for five seconds after a press (FORCED_MIN_MS).
   await expect(sheet.getByRole('button', CHECK)).toBeEnabled({ timeout: 8000 });
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText('3.56.0 is ready');
-  await expect(sheet.getByRole('status')).not.toContainText('disk full');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('3.56.0 is ready');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).not.toContainText('disk full');
 });
 
 const WAIT_TEXT =
@@ -246,16 +246,16 @@ test('Update now waits while work is running and offers to try again', async ({ 
   await sheet.getByRole('button', CHECK).click();
   await sheet.getByRole('button', { name: 'Install v3.56.0 and restart' }).click();
 
-  await expect(sheet.getByRole('status')).toHaveText(WAIT_TEXT);
-  await expect(sheet.getByRole('status')).toHaveClass(/text-warn/);
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toHaveText(WAIT_TEXT);
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toHaveClass(/text-warn/);
   const again = sheet.getByRole('button', { name: 'Try the update again', exact: true });
   await again.click();
   await expect.poll(() => presses).toBe(2);
-  await expect(sheet.getByRole('status')).toHaveText(WAIT_TEXT);
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toHaveText(WAIT_TEXT);
 
   await page.keyboard.press('Escape');
-  await expect(page.locator('header').getByRole('button', { name: 'Update waiting. Try again' })).toHaveAttribute(
-    'title',
+  // The reason is the button's Astryx tooltip, read as its accessible description.
+  await expect(page.locator('header').getByRole('button', { name: 'Update waiting. Try again' })).toHaveAccessibleDescription(
     WAIT_TEXT,
   );
 });
@@ -270,7 +270,7 @@ test('work that starts during the download also makes the update wait', async ({
   await sheet.getByRole('button', CHECK).click();
   await sheet.getByRole('button', { name: 'Install v3.56.0 and restart' }).click();
 
-  await expect(sheet.getByRole('status')).toHaveText(WAIT_TEXT);
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toHaveText(WAIT_TEXT);
   await expect(sheet.getByRole('button', { name: 'Try the update again', exact: true })).toBeVisible();
 });
 
@@ -281,7 +281,7 @@ test('a check that could not reach the update service says so, and claims nothin
   const sheet = await openSettings(page);
 
   await sheet.getByRole('button', CHECK).click();
-  const said = sheet.getByRole('status');
+  const said = sheet.getByRole('status').filter({ hasText: /\S/ });
   await expect(said).toContainText('could not be reached');
   // A failed check rendering as "up to date" is the lie this guards.
   await expect(said).not.toContainText('latest version');
@@ -295,7 +295,7 @@ test('an answer served from memory is labelled, not passed off as fresh', async 
   const sheet = await openSettings(page);
 
   await sheet.getByRole('button', CHECK).click();
-  await expect(sheet.getByRole('status')).toContainText('Just checked a moment ago');
+  await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('Just checked a moment ago');
 });
 
 test('the button is refused while a check is in flight, so a double click cannot lie', async ({ page }) => {
