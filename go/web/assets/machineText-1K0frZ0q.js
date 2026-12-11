@@ -1,1 +1,0 @@
-var e={autoComplete:`off`,autoCapitalize:`none`,spellCheck:!1};export{e as t};

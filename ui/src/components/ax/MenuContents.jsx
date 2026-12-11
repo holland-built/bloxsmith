@@ -1,0 +1,15 @@
+import { Fragment } from 'react'
+
+// One set of labels, links and groups for the plain and Astryx menus.
+export default function MenuContents({ groups, Item }) {
+  const rows = items => items.map(({ key, heading, current, ...item }) => <Fragment key={key}>
+    {heading && <p aria-hidden="true" className="menu-subheading">{heading}</p>}
+    <Item {...item} data-value={key} aria-current={current ? 'page' : undefined}
+      className="ax-menu-row" endContent={current ? <span aria-hidden="true">✓</span> : undefined} />
+  </Fragment>)
+  return groups.map(group => group.label ? <div key={group.key} role="group" aria-label={group.label}>
+    <div aria-hidden="true" className="px-2.5 pt-2 pb-1 text-note text-dim">{group.label}</div>
+    {group.note && <p aria-hidden="true" className="menu-group-note">{group.note}</p>}
+    {rows(group.items)}
+  </div> : <Fragment key={group.key}>{rows(group.items)}</Fragment>)
+}

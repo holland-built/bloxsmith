@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import Menu from './components/ax/Menu.jsx'
 // Every tab is fetched on demand. Before this, all 15 were static imports and
 // the app shipped as one ~903 KB file, so opening #provision — a tab with no
 // charts on it at all — still downloaded recharts and the other 14 tabs.
@@ -286,61 +287,16 @@ class TabErrorBoundary extends Component {
   }
 }
 
-// The dropdown shell. A floating surface — same panel whether it hangs off one
-// group button or off the collapsed Menu button, so the two forms cannot drift
-// apart.
-const MenuPanel = ({ ref, label, onKeyDown, children }) => (
-  <div ref={ref} className="absolute left-0 top-full mt-2 min-w-[214px] max-h-[calc(100dvh-132px)] overflow-y-auto z-50 bg-card border border-border rounded-surface shadow-[var(--shadow-overlay)] p-1.5">
-    <div role="menu" aria-label={label} onKeyDown={onKeyDown}>
-      {children}
-    </div>
-    <div className="frame-menu-foot">
-      <span>Automatic refresh</span>
-      <RefreshControl />
-    </div>
-  </div>
+// The footer remains outside role=menu: refresh is a separate control.
+const MenuPanel = ({ ref, groups, tab, onPick, anchor, onKeyDown }) => (
+  <Menu ref={ref} label="All pages" anchor={anchor} onClose={onPick} onKeyDown={onKeyDown}
+    className="absolute left-0 top-full mt-2 z-50"
+    groups={groups.map(group => ({ ...group, key: group.id,
+      items: navPages(group, TABS).map(t => ({ key: t.id, label: t.label, heading: t.heading,
+        href: t.href || `#${t.id}`, current: t.id === tab, onClick: onPick })),
+    }))}
+    footer={<div className="frame-menu-foot"><span>Automatic refresh</span><RefreshControl /></div>} />
 )
-
-// One group's worth of menu: its heading, then a row per tab. The row for the
-// tab you are already on says so — a menu that reveals nothing about where you
-// are is the orientation cost of dropping the flat strip.
-//
-// role="group" is not decoration. A `menu` may own menuitems, groups and
-// separators — nothing else — and the collapsed form below `xl` puts all five
-// sections in ONE menu. Without the group wrapper its 15 items arrive as one
-// undifferentiated list (the heading rows are styled divs, invisible to the
-// accessibility tree), so the Status/Estate/Risk split a sighted user can see
-// simply does not exist for a screen reader. The heading row is aria-hidden
-// because the group's own name now carries it.
-const GroupSection = ({ group, tab, onPick }) => {
-  const tabs = navPages(group, TABS)
-  return (
-    <div role="group" aria-label={group.label}>
-      <div aria-hidden="true" className="px-2.5 pt-2 pb-1 text-note text-dim">
-        {group.label}
-      </div>
-      {group.note && <p aria-hidden="true" className="menu-group-note">{group.note}</p>}
-      {tabs.map((t) => (
-        <div key={t.id}>
-        {t.heading && <p aria-hidden="true" className="menu-subheading">{t.heading}</p>}
-        <a
-          href={t.href || `#${t.id}`}
-          role="menuitem"
-          aria-current={t.id === tab ? 'page' : undefined}
-          onClick={onPick}
-          className={
-            'flex items-center justify-between gap-2 h-8 px-2.5 rounded-control text-copy no-underline ' +
-            (t.id === tab ? 'bg-pick-bg text-txt font-semibold' : 'text-field-txt hover:bg-pick-bg hover:text-txt')
-          }
-        >
-          <span>{t.label}</span>
-          {t.id === tab && <span aria-hidden="true">✓</span>}
-        </a>
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export default function App() {
   const [tab, setTab] = useState(hashTab)
@@ -646,11 +602,8 @@ export default function App() {
                         <span className="sr-only">All pages</span>
                       </button>
                       {openGroup === 'menu' && (
-                        <MenuPanel ref={menuRef} label="All pages" onKeyDown={onMenuKey}>
-                          {shownGroups.map((g) => (
-                            <GroupSection key={g.id} group={g} tab={navTab} onPick={() => setOpenGroup(null)} />
-                          ))}
-                        </MenuPanel>
+                        <MenuPanel ref={menuRef} groups={shownGroups} tab={navTab} anchor={btnRefs.current.menu}
+                          onPick={() => setOpenGroup(null)} onKeyDown={onMenuKey} />
                       )}
                     </div>
                   </nav>
