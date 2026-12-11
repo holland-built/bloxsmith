@@ -1,3 +1,5 @@
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
@@ -86,10 +88,7 @@ function WriteAccessBanner({ isAdmin }) {
       {!isAdmin ? (
         <p className="text-note text-muted mt-1">An admin can switch it to read-write in Settings.</p>
       ) : !confirming ? (
-        <button type="button" onClick={() => setConfirming(true)}
-          className="mt-2 px-2.5 py-1.5 rounded-control border border-border text-copy hover:border-border-hover">
-          Switch to read-write
-        </button>
+        <Button className="mt-2" onClick={() => setConfirming(true)} label="Switch to read-write" />
       ) : (
         <Suspense><LazyReadOnly wt={wt} onClose={() => setConfirming(false)} /></Suspense>
       )}
@@ -961,7 +960,7 @@ function Field({ label, group = false, children }) {
 function CheckRow({ checked, onChange, label }) {
   return (
     <label className="flex items-center gap-2 text-copy">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="ax-choice" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
   )
