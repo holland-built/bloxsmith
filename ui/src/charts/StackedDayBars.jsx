@@ -15,7 +15,7 @@ import { BAR_HOVER } from './hoverCursor.js'
 // would mean four more props that only this caller ever sets, and a component
 // whose body is mostly branches — the version of "reuse" that costs more than
 // the duplication it removes.
-export default function StackedDayBars({ label, data, blockedColor, allowedColor, tickFormat, height = 150 }) {
+export default function StackedDayBars({ label, data, blockedColor, allowedColor, tickFormat, height = 150, horizontal = false }) {
   const { markRadius } = useThemeColors()
   if (!data?.some(d => Number.isFinite(d.blocked) || Number.isFinite(d.allowed))) return <NoChartData height={height} />
   // Two runs over the same days, one sentence each, in the tooltip's order.
@@ -25,8 +25,9 @@ export default function StackedDayBars({ label, data, blockedColor, allowedColor
     <>
     <ChartLegend items={[{ name: 'Blocked', color: blockedColor }, { name: 'Allowed', color: allowedColor }]} />
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} {...chartA11y(label, summary)}>
+      <BarChart layout={horizontal ? 'vertical' : 'horizontal'} data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} {...chartA11y(label, summary)}>
         <CartesianGrid stroke="var(--color-chart-grid)" strokeDasharray="3 3" vertical={false} />
+        {horizontal ? <><XAxis type="number" hide /><YAxis type="category" dataKey="day" width={90} tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }} axisLine={false} tickLine={false} /></> : <>
         <XAxis
           dataKey="day"
           tickFormatter={tickFormat}
@@ -36,6 +37,7 @@ export default function StackedDayBars({ label, data, blockedColor, allowedColor
           minTickGap={30}
         />
         <YAxis hide />
+        </>}
         {/* Both outcomes for the day in one hover: "Jul 31 / Blocked
             438,914 / Allowed 21,420". The colours come from the bars, so
             the tooltip and the totals above it read the same. */}
@@ -47,7 +49,11 @@ export default function StackedDayBars({ label, data, blockedColor, allowedColor
             volume and the split is visible inside it. Allowed sits on
             top and carries the rounded cap. */}
         <Bar dataKey="blocked" stackId="day" stroke="var(--color-card)" strokeWidth={1} fill={blockedColor} isAnimationActive={false} />
-        <Bar dataKey="allowed" stackId="day" stroke="var(--color-card)" strokeWidth={1} radius={[markRadius, markRadius, 0, 0]} fill={allowedColor} isAnimationActive={false} />
+        {horizontal ? (
+          <Bar dataKey="allowed" stackId="day" stroke="var(--color-card)" strokeWidth={1} radius={[0, markRadius, markRadius, 0]} fill={allowedColor} isAnimationActive={false} />
+        ) : (
+          <Bar dataKey="allowed" stackId="day" stroke="var(--color-card)" strokeWidth={1} radius={[markRadius, markRadius, 0, 0]} fill={allowedColor} isAnimationActive={false} />
+        )}
       </BarChart>
     </ResponsiveContainer>
     </>

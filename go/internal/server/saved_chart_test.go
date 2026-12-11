@@ -105,3 +105,29 @@ func TestSavedChart_OrdinaryViewsAreUntouched(t *testing.T) {
 		t.Fatalf("layout order read back as %v", got["order"])
 	}
 }
+
+func TestSavedChart_AppearanceRoundTrip(t *testing.T) {
+	d := chartDeps(t)
+	c := goodChart()
+	c["show"] = "sideways"
+	c["colour"] = float64(2)
+	if code, body := saveView(t, d, chartBody("__chart_abcdefgh", c)); code != 200 {
+		t.Fatalf("save: %d %v", code, body)
+	}
+	got := d.Store.ViewRead("__chart_abcdefgh")["chart"].(map[string]any)
+	if got["show"] != "sideways" || got["colour"] != float64(2) {
+		t.Fatalf("appearance lost: %v", got)
+	}
+}
+func TestSavedChart_BadAppearance(t *testing.T) {
+	for _, item := range []struct {
+		key   string
+		value any
+	}{{"show", "pie"}, {"colour", float64(9)}, {"colour", float64(0)}} {
+		c := goodChart()
+		c[item.key] = item.value
+		if code, _ := saveView(t, chartDeps(t), chartBody("__chart_abcdefgh", c)); code != 400 {
+			t.Errorf("%s=%v: got %d", item.key, item.value, code)
+		}
+	}
+}

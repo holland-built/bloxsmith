@@ -620,6 +620,7 @@ export default function Editor({ start: params = {}, ro = false }) {
   return <Wizard id="edit-item" title="Edit one item" route="automate" job="edit"
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
     flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+      hideChangeRef: delArmed,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),
       error: result && !result.ok && result.action !== 'delete' ? result.msg : null,
