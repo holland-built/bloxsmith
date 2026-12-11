@@ -12,8 +12,16 @@ const AstryxButton = lazy(() => import('@astryxdesign/core/Button').then(({ Butt
 // `focusMoves`, so the new button takes the focus instead of the page losing it.
 function PlainButton({ label, onClick, disabled, variant = 'secondary', className, isLoading, focusMoves, ...rest }) {
   const self = useRef(null)
-  useLayoutEffect(() => () => {
-    if (focusMoves && self.current && document.activeElement === self.current) focusMoves.current = true
+  useLayoutEffect(() => {
+    // Mounted in place of a focused button (the Astryx file failed): take it.
+    const el = self.current
+    if (focusMoves?.current && el) {
+      focusMoves.current = false
+      el.focus()
+    }
+    return () => {
+      if (focusMoves && el && document.activeElement === el) focusMoves.current = true
+    }
   }, [focusMoves])
   const aria = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('aria-')))
   return (
@@ -42,7 +50,7 @@ export default function Button({ size = 'sm', disabled = false, title, tooltip =
     }
   }, [])
   const plain = <PlainButton {...props} disabled={disabled} className={className} focusMoves={focusMoves} />
-  return <LoadGuard fallback={<PlainButton {...props} disabled={disabled} className={className} />}>
+  return <LoadGuard fallback={plain}>
     <Suspense fallback={plain}>
       <AstryxButton {...props} ref={takeFocus} size={size} disabled={disabled} isDisabled={disabled}
         tooltip={tooltip} className={`ax-button ${className}`} />

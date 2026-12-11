@@ -134,6 +134,27 @@ test('a focused Try again keeps the focus when the Astryx button replaces the st
   expect(focused).toEqual({ tag: 'BUTTON', text: 'Try again', plain: false });
 });
 
+// The same, when the Astryx file then fails: the stand-in that stays keeps it.
+test('a focused Try again keeps the focus when the Astryx button file fails', async ({ page }) => {
+  test.setTimeout(60_000);
+  await everyFeedFails(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Button-*.js', async (r) => { await held; await r.abort(); });
+  await page.goto('/#network');
+  const plain = page.locator('[data-feed-unavailable] .ax-button-plain').first();
+  await expect(plain).toBeVisible({ timeout: 30_000 });
+  await plain.focus();
+  release();
+  await expect.poll(() => page.evaluate(() => {
+    const el = document.activeElement;
+    return el?.tagName === 'BUTTON' && el.textContent?.trim() === 'Try again';
+  }), { timeout: 15_000 }).toBe(true);
+  await page.waitForTimeout(1_000);
+  expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe('Try again');
+  await expect(page.getByText('This page could not load')).toHaveCount(0);
+});
+
 for (const width of [390, 1440]) {
   test(`at ${width}px every failed panel's message stays inside its panel`, async ({ page }) => {
     test.setTimeout(90_000);
