@@ -27,10 +27,14 @@ export default function ScrollBox({ label, className = 'max-h-[420px]', children
         box.tabIndex = 0
         box.setAttribute('role', 'group')
         box.setAttribute('aria-label', label)
+        // Hold the wheel only while there is something to scroll; a short list
+        // lets the page keep scrolling under the pointer.
+        box.style.overscrollBehavior = 'contain'
       } else {
         box.removeAttribute('tabindex')
         box.removeAttribute('role')
         box.removeAttribute('aria-label')
+        box.style.overscrollBehavior = ''
       }
     })
     ro.observe(box)
@@ -45,7 +49,7 @@ export default function ScrollBox({ label, className = 'max-h-[420px]', children
   })
 
   return (
-    <div ref={ref} data-scroll-box="" className={`overflow-auto overscroll-contain outline-none print:max-h-none print:overflow-visible ${FOCUS_RING} ${className}`} {...rest}>
+    <div ref={ref} data-scroll-box="" className={`overflow-auto outline-none print:max-h-none print:overflow-visible ${FOCUS_RING} ${className}`} {...rest}>
       {children}
     </div>
   )

@@ -189,7 +189,7 @@ const RULES = [
   {
     name: 'a box you type in',
     claim: /type in the box|search by\b|narrow (?:to|by)\b/i,
-    evidence: /<input\b|<select\b/,
+    evidence: /<(?:input|select|TextInput|Select|AxSelect)\b/,
     needs: '<input> or <select> to type in or pick from',
   },
   {
