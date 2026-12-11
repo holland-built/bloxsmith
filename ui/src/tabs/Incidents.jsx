@@ -1,4 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -454,7 +456,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       render: (_v, s) => (
         <input
           type="checkbox"
-          className="inc-seen"
+          className="inc-seen ax-choice"
           checked={!!acks[ackKey(s)]}
           onChange={() => onToggleAck(s)}
           aria-label={`Mark ${subjectName(s) === '—' ? ackKey(s) : subjectName(s)} as seen`}
@@ -504,20 +506,16 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
             className={`${FIELD_CLS} w-[150px]`}
           />
           {filteredBy && (
-            <button onClick={() => { onCategory(''); onSeverity('') }} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-              Clear filter
-            </button>
+            <Button onClick={() => { onCategory(''); onSeverity('') }} label="Clear filter" />
           )}
           {confirmClear ? (
             <span role="group" aria-label="Clear seen marks?" className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-fill-quiet border border-crit">
               <span className="text-note text-crit">Clear all seen marks?</span>
-              <button aria-label="Confirm clear seen marks" onClick={() => { setConfirmClear(false); onClearAcks() }} className="px-2 py-0.5 rounded-control border border-crit text-crit text-note">Clear</button>
-              <button aria-label="Keep seen marks" onClick={() => setConfirmClear(false)} className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt">Keep seen marks</button>
+              <Button aria-label="Confirm clear seen marks" variant="destructive" onClick={() => { setConfirmClear(false); onClearAcks() }} label="Clear" />
+              <Button aria-label="Keep seen marks" onClick={() => setConfirmClear(false)} label="Keep seen marks" />
             </span>
           ) : (
-            <button onClick={() => setConfirmClear(true)} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy whitespace-nowrap">
-              Clear seen marks
-            </button>
+            <Button onClick={() => setConfirmClear(true)} className="whitespace-nowrap" label="Clear seen marks" />
           )}
           {/* No count for a read that failed or has not arrived: it would be a 0
               beside the error, not a number of signals. */}
@@ -707,9 +705,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
     <Drawer appearance="action" panelRef={panelRef} onClose={onClose} aria-label="Action detail" aria-labelledby="action-detail-title">
         <div className="flex items-center justify-between mb-3">
           <h2 id="action-detail-title" className="text-copy font-semibold">Action detail</h2>
-          <button type="button" onClick={onClose} className="px-2 py-1 rounded-control border border-border bg-field text-field-txt text-note" aria-label="Close">
-            Close
-          </button>
+          <Button onClick={onClose} label="Close" />
         </div>
         {detail.loading ? (
           <Skeleton h={200} />
