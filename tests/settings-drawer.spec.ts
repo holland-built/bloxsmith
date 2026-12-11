@@ -293,6 +293,7 @@ test('on a 320px phone every section tab is on screen', async ({ page }) => {
 // closed the drawer, and a dropped connection left the button on "Locking…".
 for (const [what, failLock] of [
   ['the server refuses', (route: Route) => json(route, { error: 'boom' }, 500)],
+  ['the Dashboard token is refused', (route: Route) => json(route, { error: 'forbidden' }, 403)],
   ['the connection drops', (route: Route) => route.abort('failed')],
 ] as const) {
   test(`when ${what}, Lock vault now keeps the drawer open, says it failed, and can be pressed again`, async ({ page }) => {

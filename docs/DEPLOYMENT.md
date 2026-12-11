@@ -744,8 +744,6 @@ into an admin bypass or into a forged name in a tamper-evident log.
   can use your Infoblox key indirectly. The binary/compose publish on **`127.0.0.1`
   by default**; `BIND=0.0.0.0` exposes on the LAN, and only then behind your own
   auth/TLS (the `secure` Caddy profile, or a VPN).
-- The compose file mounts the Docker socket into the app for self-update; remove
-  that line if you don't want the dashboard to have Docker control.
 - **Running a reverse proxy? Set `TRUSTED_PROXIES`.** Without it the unlock rate limit
   sees one client — the proxy — so anyone's wrong guesses lock out everybody. See
   [Behind a reverse proxy](#behind-a-reverse-proxy).

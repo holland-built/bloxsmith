@@ -115,7 +115,7 @@ if [ "$DRY" = no ]; then
   LATEST_KEY="$(gh api "repos/$REPO_SLUG/contents/go/release-key-new.pub?ref=$LATEST" -q .content 2>/dev/null \
     | base64 -d 2>/dev/null | grep -Ev '^[[:space:]]*(#|$)' | head -1 | tr -d '[:space:]' || true)"
   [ -n "$NEW_PUB" ] && [ "$LATEST_KEY" = "$NEW_PUB" ] \
-    || die "the latest release $LATEST does not carry the new key yet; installed copies would refuse this release. Ship one release through release.yml first."
+    || die "the latest release $LATEST does not carry the new key yet; installed copies would refuse this release. Check that the newest release on GitHub was built from a commit that has go/release-key-new.pub filled in."
 
   # Publishing creates the tag, and release.yml runs on every v* tag. Both
   # pipelines would then write assets to the same release, and CI's rebuilt

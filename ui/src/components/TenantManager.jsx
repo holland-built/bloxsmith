@@ -447,6 +447,9 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
     if (r && r.ok) {
       window.dispatchEvent(new Event('bx:vault-locked'))
       onClose()
+    } else if (r && (r.status === 401 || r.status === 403)) {
+      // The usual refusal: the Dashboard token above is empty or wrong.
+      setLockErr('Bloxsmith refused to lock the vault, so it is still unlocked. Check the Dashboard token above and try again.')
     } else if (r) {
       setLockErr(failureText(r.status, 'lock the vault, so it is still unlocked'))
     } else {
