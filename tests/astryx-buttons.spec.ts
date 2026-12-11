@@ -34,7 +34,8 @@ test('shared Preview keeps native disabled, blocks clicks while busy, and yields
   await busy.press('Space');
   expect(calls).toBe(1);
   answer();
-  const apply = form.locator('[data-write-preview] .ax-button');
+  // The preview row also holds "Change the form", an ax/Button since #620; Apply is the primary one.
+  const apply = form.locator('[data-write-preview] .ax-button[data-variant="primary"]');
   await expect(apply).toBeEnabled();
   await expect(preview).toHaveAttribute('data-variant', 'secondary');
   await expect(form.locator('.ax-button[data-variant="primary"]')).toHaveCount(1);
