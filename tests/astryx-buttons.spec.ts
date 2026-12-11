@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 import { nextStep, startJob } from './wizard-helpers';
@@ -22,7 +23,7 @@ test('shared Preview keeps native disabled, blocks clicks while busy, and yields
   await expect(preview).toHaveAccessibleDescription('To preview, pick an IP space.');
   await preview.dispatchEvent('click');
   expect(calls).toBe(0);
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await expect(preview).toBeEnabled();
   await preview.click();
   await expect.poll(() => calls).toBe(1);
@@ -56,8 +57,8 @@ for (const theme of ['light', 'dark']) {
         await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets: [{ id: 'ipam/subnet/1', address: '10.250.1.0', cidr: 24, utilization: { free: 200 } }] })));
         await page.route('**/api/selfservice/allocate', (r) => r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.250.1.1' }], checked: { spaces: 1, networks: 0, ranges: 0, reservations: 0, hosts: 0, age_seconds: 0 }, skipped: [], warnings: [] })));
         const form = await startJob(page, 'ip');
-        await form.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
-        await form.getByRole('combobox', { name: 'Network', exact: true }).selectOption('ipam/subnet/1');
+        await pickOption(form.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
+        await pickOption(form.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
         await nextStep(form, 3, 'Details');
         await form.getByPlaceholder('host-01').fill('demo-host');
         await nextStep(form, 4, 'Check what will be made');

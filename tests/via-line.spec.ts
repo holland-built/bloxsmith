@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { nextStep, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { dataPayload, FIXED_NOW, HAS_FIXTURES, installBaselineWorld, installFixtures } from './page-fixtures';
@@ -73,8 +74,8 @@ async function networkJob(page, status, replyVia) {
     return json(route, { ok: true, run: { id: 'r1', job: 'network', title: 'Network 10.9.4.0/26', status: 'built', objects: [] }, _via: replyVia });
   });
   const job = await startJob(page, 'network');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
   await nextStep(job, 3, 'Details');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   await nextStep(job, 4, 'Check what will be made');

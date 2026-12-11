@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
@@ -49,8 +50,8 @@ test.beforeEach(async ({ page }) => {
 async function fillNetwork(page: import('@playwright/test').Page) {
   const job = await startJob(page, 'network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
   await nextStep(job, 3, 'Details');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   return job;
@@ -202,7 +203,7 @@ test('your IP space is first and picked for you, with the reason shown', async (
   await expect(space).toHaveValue('ipam/ip_space/mine');
   await expect(space.locator('option')).toHaveText([
     'Pick an IP space', 'team-lab (Named for you)', 'Big Lab (5,000 of 6,000 addresses free)']);
-  await space.selectOption('ipam/ip_space/big');
+  await pickOption(space, 'ipam/ip_space/big');
   await expect(space).toHaveValue('ipam/ip_space/big');
   // The buttons above the list are gone.
   await expect(job.getByText('Suggested:')).toHaveCount(0);
@@ -220,8 +221,8 @@ test('make a new network: pick a block and say how many devices need an address'
   await page.goto('/#automate');
   const job = await openJob(page, 'Make a new network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
   await nextStep(job, 3, 'Details');
   await job.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(job.getByRole('option', { name: '10.9.0.0/16 (65,536 addresses), lab-block' })).toBeAttached();
@@ -262,8 +263,8 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
   await page.goto('/#automate');
   const job = await openJob(page, 'Make a new network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
   await nextStep(job, 3, 'Details');
   const devices = job.getByRole('spinbutton', { name: 'How many devices need an address?' });
   const forWhat = job.getByRole('group', { name: 'This network is for' });
@@ -372,10 +373,10 @@ test('set up a branch office: preview lists what the template will make', async 
   await openJob(page, 'Set up a branch office');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await nextStep(job, 3, 'Details');
   await expect(job.getByRole('combobox', { name: 'Site template' }).locator('option')).toHaveCount(2); // placeholder + the one site template
-  await job.getByRole('combobox', { name: 'Site template' }).selectOption('amer/lab/site-amer-lab.yaml');
+  await pickOption(job.getByRole('combobox', { name: 'Site template' }), 'amer/lab/site-amer-lab.yaml');
   await job.getByRole('textbox', { name: 'Site name' }).fill('Acme Boston');
   await expect(job.getByRole('textbox', { name: 'Site name' })).toHaveValue('acme-boston');
   await job.getByRole('button', { name: 'Next', exact: true }).click();
@@ -404,7 +405,7 @@ test('get a demo ready: preview lists sample names and says when the server cann
   await openJob(page, 'Get a demo ready');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await nextStep(job, 3, 'Details');
   await job.getByRole('textbox', { name: 'Customer or call name' }).fill('acme-bank');
   await job.getByRole('radio', { name: 'Europe' }).check();
@@ -459,8 +460,8 @@ test('after Preview, Get an IP address offers the same change as an Ansible play
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
   const job = await startJob(page, 'ip');
   await expect(job.locator('[data-ansible]')).toHaveCount(0);
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
   await nextStep(job, 3, 'Details');
   await job.getByRole('button', { name: 'Next', exact: true }).click();
   await job.getByText('Run this from Ansible instead').click();
@@ -487,7 +488,7 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   await plan.getByRole('button', { name: 'Open this job' }).click();
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expectStep(job, 2, 'Where');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await nextStep(job, 3, 'Details');
   await expect(job.getByRole('textbox', { name: 'Customer or call name' })).toHaveValue('acme-bank');
   await expect(job.getByRole('radio', { name: 'Europe' })).toBeChecked();

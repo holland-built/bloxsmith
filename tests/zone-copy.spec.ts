@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
@@ -18,11 +19,11 @@ async function setup(page: Page, opts: { move?: boolean, verified?: boolean, cla
   await page.goto('/#dns');
   await page.getByRole('button', { name: 'Copy or move', exact: true }).click();
   const wizard = page.getByRole('region', { name: 'Copy or move a DNS zone' });
-  await wizard.getByLabel('Zone', { exact: true }).selectOption('dns/auth_zone/baseline-1');
+  await pickOption(wizard.getByLabel('Zone', { exact: true }), 'dns/auth_zone/baseline-1');
   if (opts.move) await wizard.getByRole('radio', { name: 'Move', exact: true }).check();
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
-  if (opts.move) await wizard.getByLabel('Tenant', { exact: true }).selectOption('target');
-  await wizard.getByLabel('DNS view', { exact: true }).selectOption('dns/view/internal');
+  if (opts.move) await pickOption(wizard.getByLabel('Tenant', { exact: true }), 'target');
+  await pickOption(wizard.getByLabel('DNS view', { exact: true }), 'dns/view/internal');
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
   return wizard;

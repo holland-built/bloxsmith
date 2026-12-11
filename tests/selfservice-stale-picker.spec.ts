@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -32,10 +33,10 @@ test('while the new space\'s blocks load, the Block picker offers none of the ol
   // The dropdown itself: the IP Space field also has a search box now.
   const space = panel.getByRole('combobox', { name: 'IP space' });
   const block = panel.getByLabel('Block');
-  await space.selectOption({ label: 'Amsterdam Lab' });
+  await pickOption(space, { label: 'Amsterdam Lab' });
   await expect(block.locator('option', { hasText: '10.1.0.0/16' })).toHaveCount(1);
 
-  await space.selectOption({ label: 'Berlin Office' });
+  await pickOption(space, { label: 'Berlin Office' });
   await page.waitForTimeout(800); // B is still loading
   // One reading, not a retrying expect: a retry would simply wait for B's
   // answer to replace the list and pass on the old code too.

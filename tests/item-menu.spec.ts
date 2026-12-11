@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { goToWizardStep, newEditorItem, checkWizard, wizard, expectStep, nextStep } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -314,7 +315,7 @@ test('Automate: a space picked by hand after the prefill stays when the prefill 
   await nextStep(wizard(page), 2, 'Where');
   const space = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space' });
   await expect(space).toHaveValue('ipam/ip_space/a');
-  await space.selectOption('ipam/ip_space/baseline-1');
+  await pickOption(space, 'ipam/ip_space/baseline-1');
   await setHash(page, '#automate?job=network');
   await nextStep(wizard(page), 2, 'Where');
   await expect(space).toHaveValue('ipam/ip_space/baseline-1');
@@ -392,7 +393,7 @@ test('Get an address: a Block picked by hand stays when a plain visit takes the 
   await panel.getByText('More options').click();
   const block = panel.getByRole('combobox', { name: 'Address block' });
   await expect(space).toHaveValue('ipam/ip_space/a');
-  await block.selectOption('ipam/address_block/a1');
+  await pickOption(block, 'ipam/address_block/a1');
   await setHash(page, '#selfservice?more=1');
   // The link filled the space only; the Block was picked by hand, on that space.
   await expect(block).toHaveValue('ipam/address_block/a1');
@@ -423,7 +424,7 @@ test('Editor: an IP space picked by hand stays when the subnet in the hash chang
   await newEditorItem(page);
   const box = page.getByRole('combobox', { name: 'IP space' });
   await expect(box).toHaveValue('ipam/ip_space/a');
-  await box.selectOption('ipam/ip_space/baseline-1');
+  await pickOption(box, 'ipam/ip_space/baseline-1');
   await setHash(page, '#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fb');
   await page.waitForTimeout(500);
   await expect(box).toHaveValue('ipam/ip_space/baseline-1');

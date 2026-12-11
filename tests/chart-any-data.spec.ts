@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installFixtures } from './page-fixtures';
 
@@ -66,7 +67,7 @@ test('any data set: search, pick, chart, and back to the common charts', async (
   await page.getByLabel('Search Infoblox data').fill('dns');
   await expect(page.getByText('1 of 3 match')).toBeVisible();
   await expect(page.getByLabel('Data', { exact: true }).locator('option')).toHaveText(['Choose…', 'DNS Activity']);
-  await page.getByLabel('Data', { exact: true }).selectOption({ label: 'DNS Activity' });
+  await pickOption(page.getByLabel('Data', { exact: true }), { label: 'DNS Activity' });
   await expect(page.getByText('Every DNS query your servers answered.')).toBeVisible();
 
   await expect(page.getByLabel('What to count').locator('option')).toHaveText(['Total Query Count', 'Unique Clients']);
@@ -75,8 +76,8 @@ test('any data set: search, pick, chart, and back to the common charts', async (
   await expect(heading(page)).toHaveText('DNS Activity: Total Query Count, last 7 days');
   await expect(page.locator('[data-chart-result]')).toContainText('50,123');
 
-  await page.getByLabel('Split by').selectOption({ label: 'Device Name' });
-  await page.getByLabel('How many').selectOption({ label: 'Top 5' });
+  await pickOption(page.getByLabel('Split by'), { label: 'Device Name' });
+  await pickOption(page.getByLabel('How many'), { label: 'Top 5' });
   await expect(heading(page)).toHaveText('DNS Activity: Total Query Count by Device Name, top 5, last 7 days');
   const last = new URLSearchParams(asked[asked.length - 1]);
   expect(Object.fromEntries(last)).toEqual({
@@ -84,7 +85,7 @@ test('any data set: search, pick, chart, and back to the common charts', async (
     top: '5', time: 'DnsActivityV1.timestamp', window: '7d',
   });
 
-  await page.getByLabel('When').selectOption({ label: 'Any time' });
+  await pickOption(page.getByLabel('When'), { label: 'Any time' });
   await expect(heading(page)).toHaveText('DNS Activity: Total Query Count by Device Name, top 5');
   await expect.poll(() => new URLSearchParams(asked[asked.length - 1]).has('window')).toBe(false);
 
@@ -124,12 +125,12 @@ test('a count Infoblox sent no value for is shown as missing, never as 0', async
   });
   await page.goto('/#chart');
   await page.getByRole('button', { name: 'Chart other Infoblox data' }).click();
-  await page.getByLabel('Data', { exact: true }).selectOption({ label: 'DNS Activity' });
+  await pickOption(page.getByLabel('Data', { exact: true }), { label: 'DNS Activity' });
   const result = page.locator('[data-chart-result]');
   await expect(result).toContainText('Infoblox sent no value for these choices.');
   await expect(result.getByRole('img', { name: /Your chart/ })).toHaveCount(0);
 
-  await page.getByLabel('Split by').selectOption({ label: 'Device Name' });
+  await pickOption(page.getByLabel('Split by'), { label: 'Device Name' });
   await expect(result).toContainText('No value from Infoblox for ws-020.lab, so it is left out.');
   await expect(result).toContainText('48,211');
 });

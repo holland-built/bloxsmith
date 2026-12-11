@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect, type Page } from './fixtures';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
@@ -69,7 +70,7 @@ test('Add to a page keeps show and colour when opened and reloaded', async ({ pa
   await result(page).getByRole('button', { name: 'Orange', exact: true }).click();
   await page.getByRole('button', { name: 'Add to a page' }).click();
   await page.getByLabel('Name on the page').fill('Appearance check');
-  await page.getByLabel('Page', { exact: true }).selectOption('infra');
+  await pickOption(page.getByLabel('Page', { exact: true }), 'infra');
   const savedResponse = page.waitForResponse(r => r.url().endsWith('/api/views') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   const response = await savedResponse;

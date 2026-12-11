@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { goToWizardStep, checkWizard, expectStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 
@@ -55,11 +56,11 @@ test('pasted sites go into a new list, placed where asked, with the action asked
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
-  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
   const action = page.getByRole('combobox', { name: 'What the policy does with these sites' });
   await expect(action.locator('option')).toHaveText(['Block', 'Allow', 'Log only', 'Redirect', 'Block without logging', 'Redirect without logging']);
-  await action.selectOption('action_allow');
-  await page.getByRole('combobox', { name: /Where the rule goes/ }).selectOption({ label: 'After rule 1: Base (named feed), Block' });
+  await pickOption(action, 'action_allow');
+  await pickOption(page.getByRole('combobox', { name: /Where the rule goes/ }), { label: 'After rule 1: Base (named feed), Block' });
 
   await checkWizard(page);
   await expect(page.locator('[data-write-line="list"]')).toHaveText('Make the list top-sites with 2 sites');
@@ -96,11 +97,11 @@ test('the top sites compare InfoRank with this network, and the owner picks whic
   expect(asked.some((u) => u.includes('inforank?top=3'))).toBe(true);
   expect(asked.some((u) => u.includes('busiest?top=3'))).toBe(true);
 
-  await page.getByRole('combobox', { name: 'Which of the top 3 go in' }).selectOption('both');
+  await pickOption(page.getByRole('combobox', { name: 'Which of the top 3 go in' }), 'both');
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
-  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
   await checkWizard(page);
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].domains).toEqual(['gstatic.com', 'apple.com']);
@@ -135,7 +136,7 @@ test('sites on the never-add list are left out, and saving it sends the cleaned 
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
-  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
   await checkWizard(page);
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].domains).toEqual(['www.google.com', 'zoom.us']);
@@ -269,7 +270,7 @@ test('Redirect asks which block page', async ({ page }) => {
   await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
   await goToWizardStep(page, 3);
   await expect(page.getByRole('combobox', { name: 'Block page' })).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'What the policy does with these sites' }).selectOption('action_redirect');
+  await pickOption(page.getByRole('combobox', { name: 'What the policy does with these sites' }), 'action_redirect');
   await expect(page.getByRole('combobox', { name: 'Block page' }).locator('option')).toHaveText(['Infoblox block page', 'company-page']);
 });
 
@@ -284,9 +285,9 @@ test('the preview warns when other policies use the list', async ({ page }) => {
   await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('a.com b.com');
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
-  await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
+  await pickOption(page.getByRole('combobox', { name: 'List', exact: true }), '5');
   await goToWizardStep(page, 3);
-  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
   await checkWizard(page);
   await expect(page.locator('[data-write-line="list"]')).toHaveText('Add 1 site to vip1 site already there is left as it is.');
   await expect(page.getByText('Office already uses vip (rule 2), so the policy does not change.')).toBeVisible();
@@ -312,7 +313,7 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
-  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
   await checkWizard(page);
 
   const threats = page.getByRole('group', { name: 'Threat check' });
@@ -350,7 +351,7 @@ test('a single site can be taken out of a list, after one check', async ({ page 
   await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
-  await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
+  await pickOption(page.getByRole('combobox', { name: 'List', exact: true }), '5');
 
   const sites = page.locator('[data-list-sites]');
   await expect(sites.getByRole('heading', { name: 'Sites in vip' })).toBeVisible();
@@ -396,10 +397,10 @@ test('a daily proposal is turned on from the form, then previewed and approved',
   await page.getByRole('button', { name: 'Get both lists' }).click();
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
-  await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
+  await pickOption(page.getByRole('combobox', { name: 'List', exact: true }), '5');
   await goToWizardStep(page, 3);
-  await page.getByRole('combobox', { name: 'Policy', exact: true }).selectOption('7');
-  await page.getByRole('combobox', { name: 'What the policy does with these sites' }).selectOption('action_allow');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
+  await pickOption(page.getByRole('combobox', { name: 'What the policy does with these sites' }), 'action_allow');
   await daily.getByRole('button', { name: 'Propose changes to vip every day' }).click();
   await expect.poll(() => watched.length).toBe(1);
   expect(watched[0]).toEqual({ list_id: 5, list_name: 'vip', use: 'inforank', top: 2, policy_id: 7, action: 'action_allow' });

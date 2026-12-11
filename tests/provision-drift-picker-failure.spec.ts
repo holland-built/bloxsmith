@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask, installBaselineWorld } from './page-fixtures';
 import { startJob } from './wizard-helpers';
@@ -93,7 +94,7 @@ test.describe('Quick jobs / Network — failed read vs genuine empty', () => {
     await stub(page, TEMPLATES, []);
 
     const request = await startJob(page, 'network');
-    await request.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE.id);
+    await pickOption(request.getByRole('combobox', { name: 'IP space', exact: true }), SPACE.id);
 
     await expect(request.getByText(FETCH_ERROR)).toBeVisible();
     await expect(request.getByText('Could not load address blocks. upstream failed.')).toBeVisible();
@@ -107,7 +108,7 @@ test.describe('Quick jobs / Network — failed read vs genuine empty', () => {
     await stub(page, TEMPLATES, []);
 
     const request = await startJob(page, 'network');
-    await request.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE.id);
+    await pickOption(request.getByRole('combobox', { name: 'IP space', exact: true }), SPACE.id);
 
     await expect(request.getByText(noBlocks, { exact: true })).toBeVisible();
     await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);
@@ -274,7 +275,7 @@ test.describe('SelfService delete — already_gone must not read as "deleted"', 
 
     await page.goto('/#selfservice');
     const manage = await openTask(page, 'records');
-    await manage.locator('select').selectOption(ZONE.id);
+    await pickOption(manage.locator('select'), ZONE.id);
     await manage.getByRole('button', { name: 'Delete' }).click();
     await manage.getByRole('button', { name: 'Confirm delete' }).click();
     return manage;

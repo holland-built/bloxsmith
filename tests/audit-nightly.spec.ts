@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -83,7 +84,7 @@ test('older checks join the same line, and a filter by their version finds them'
   await filter.fill('');
   await expect(line(page, 4)).toBeVisible();
   // Choosing the kind shows each entry too.
-  await card(page).getByLabel('Filter by event').selectOption('auto-update-result');
+  await pickOption(card(page).getByLabel('Filter by event'), 'auto-update-result');
   await expect(rows(page)).toHaveCount(5);
 });
 

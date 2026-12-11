@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, startJob } from './wizard-helpers';
@@ -33,14 +34,14 @@ async function openAddress(page: import('@playwright/test').Page, reverse = 'fou
       : r.fulfill(json({ ok: true, addresses: [{ address: '10.250.1.1' }], fixed_address: { ok: true, address: '10.250.1.1', mac: MAC }, record: { ok: true } }));
   });
   const panel = await startJob(page, 'ip');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
-  await panel.getByRole('combobox', { name: 'Network', exact: true }).selectOption('ipam/subnet/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
   await nextStep(panel, 3, 'Details');
   await panel.getByPlaceholder('host-01').fill('voip-desk-7');
   await panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   await panel.getByRole('textbox', { name: 'Device MAC address' }).fill(MAC);
   await panel.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await nextStep(panel, 4, 'Check what will be made');
   await expect(panel.locator('[data-write-preview]')).toBeVisible();
   return { panel, sent, preview: panel.locator('[data-write-preview]') };
@@ -121,7 +122,7 @@ test('Add a DNS name: the reverse record line adds create_ptr only when ticked',
     return r.fulfill(json(b.dry ? { ok: true, dry_run: true, record: { name_in_zone: 'www', type: 'A' }, reverse_zone: 'found' } : { ok: true, record: { id: 'r1' } }));
   });
   const panel = await startJob(page, 'dns');
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await nextStep(panel, 3, 'Details');
   await panel.getByPlaceholder('host or @').fill('www');
   await panel.getByRole('textbox', { name: 'Value', exact: true }).fill('10.250.1.10');

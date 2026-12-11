@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { goToWizardStep, newEditorItem, checkWizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -24,7 +25,7 @@ test('180 devices asks for a /24 and the block list shows sizes', async ({ page 
   });
 
   await page.goto('/#provision');
-  await page.getByRole('combobox', { name: 'IP space', exact: true }).selectOption('ipam/ip_space/a');
+  await pickOption(page.getByRole('combobox', { name: 'IP space', exact: true }), 'ipam/ip_space/a');
   await expect(page.getByRole('combobox', { name: 'Address block', exact: true }).locator('option', { hasText: '10.9.0.0/16 (65,536 addresses)' })).toBeAttached();
 
   const devices = page.getByRole('spinbutton', { name: 'How many devices need an address?' });
@@ -50,8 +51,8 @@ test('the Editor asks for devices and still sends the prefix', async ({ page }) 
   });
   await page.goto('/#editor?type=subnet');
   await newEditorItem(page);
-  await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
-  await page.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
   const devices = page.getByRole('spinbutton', { name: 'How many devices need an address?' });
   await devices.fill('50');
   await expect(page.getByText('64 addresses, 62 usable by devices')).toBeVisible();
@@ -96,7 +97,7 @@ test('Editor: an IPv6 address block takes a prefix, not a device count', async (
   await expect(page.getByRole('spinbutton', { name: /How many devices/ })).toHaveCount(0);
   await page.getByRole('spinbutton', { name: 'Size: the number after the slash' }).fill('56');
   await expect(page.getByText('/56 is 4,722,366,482,869,645,213,696 addresses')).toBeVisible();
-  await page.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
   await checkWizard(page);
   await expect.poll(() => posted.length).toBeGreaterThan(0);
   expect(posted[0]).toMatchObject({ address: '2001:db8::', cidr: 56, space: 'ipam/ip_space/baseline-1' });
@@ -110,8 +111,8 @@ test('Editor: Tags finds an existing block by its exact address and size, not a 
   await goToWizardStep(page, 2);
   await expect(page.getByRole('spinbutton', { name: /How many devices/ })).toHaveCount(0);
   // The block is picked from the chosen IP space's list (audit R2-D3), so its size is the block's own.
-  await page.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
-  await page.getByRole('combobox', { name: 'Address block' }).selectOption({ label: '10.10.0.0/16 (65,536 addresses) — baseline-block' });
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
+  await pickOption(page.getByRole('combobox', { name: 'Address block' }), { label: '10.10.0.0/16 (65,536 addresses) — baseline-block' });
   await checkWizard(page);
   await expect.poll(() => posted.length).toBeGreaterThan(0);
   expect(posted[0]).toMatchObject({ address: '10.10.0.0', cidr: 16 });

@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 import { checkWizard } from './wizard-helpers';
@@ -131,7 +132,7 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   await page.route('**/api/made/delete', (r) => json(r, { ok: true, made: true, label: NAME, confirm: 'checked-code' }));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'records');
-  await panel.locator('select').first().selectOption('zone1');
+  await pickOption(panel.locator('select').first(), 'zone1');
   const box = page.getByLabel('Change reference', { exact: true });
   await panel.getByRole('button', { name: 'Edit', exact: true }).first().click();
   await panel.getByLabel('Comment', { exact: true }).fill('changed');
@@ -241,8 +242,8 @@ for (const required of [true, false]) {
       ? json(r, { ok: true, made: true, label: NAME, confirm: 'checked-code' }) : write(r));
     await page.goto('/#selfservice');
     const panel = await openTask(page, release ? 'addresses' : 'records');
-    await panel.locator('select').first().selectOption(release ? 'space1' : 'zone1');
-    if (release) await panel.locator('select').nth(1).selectOption('subnet1');
+    await pickOption(panel.locator('select').first(), release ? 'space1' : 'zone1');
+    if (release) await pickOption(panel.locator('select').nth(1), 'subnet1');
     await panel.getByRole('button', { name: release ? 'Release' : 'Delete', exact: true }).click();
     await gate(panel, release ? 'Confirm release' : 'Confirm delete', required, release ? 'release' : 'delete');
     await expect.poll(() => writes.length).toBe(1);

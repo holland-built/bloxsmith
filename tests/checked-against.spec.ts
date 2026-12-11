@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { newEditorItem, checkWizard, nextStep, startJob, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -35,7 +36,7 @@ test('Provision subnet preview says what it checked and what it skipped', async 
   await page.route('**/api/provision/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
     body: sse({ step: 'Resolving block…' }, { done: true, subnet: { id: null, address: '10.16.9.0', cidr: 24 }, checked: CHECKED, skipped: [SKIP] }) }));
   await page.goto('/#automate?job=network&more=1');
-  await page.getByRole('main').getByRole('combobox').first().selectOption({ label: 'Baseline Space' });
+  await pickOption(page.getByRole('main').getByRole('combobox').first(), { label: 'Baseline Space' });
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   await expectChecked(page.locator('[data-panel-id="provision-subnet-request"]'));
 });
@@ -63,8 +64,8 @@ test('Automate: Get an IP address preview says what it checked and what it skipp
   await page.route('**/api/selfservice/allocate', (route) =>
     json(route, { ok: true, dry_run: true, addresses: [{ address: '10.16.8.201' }], checked: CHECKED, skipped: [SKIP] }));
   const job = await startJob(page, 'ip');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
   await nextStep(job, 3, 'Details');
   await nextStep(job, 4, 'Check what will be made');
   await expectChecked(job.locator('[data-write-preview]'));
@@ -75,8 +76,8 @@ test('Editor: a subnet create preview says what it checked and what it skipped',
     json(route, { ok: true, dry_run: true, would_create: { address: '10.16.9.0', cidr: 24 }, checked: CHECKED, skipped: [SKIP] }));
   await page.goto('/#editor?type=subnet');
   await newEditorItem(page);
-  await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
-  await page.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
   await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('200');
   await checkWizard(page);
   await expectChecked(wizard(page).locator('.wizard-preview'));
@@ -93,7 +94,7 @@ test('Get an address: the preview says what it checked, and a fresh read gives n
     skipped: [{ candidate: '10.0.42.5', reason: 'a reservation in acme-systems already uses 10.0.42.5' }] }));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await panel.getByRole('button', { name: 'Preview' }).click();
   const box = panel.locator('[data-checked-against]');
   await expect(box).toContainText('Nothing in 10.0.42.0/24 uses 10.0.42.7: no DHCP range, reservation or host overlaps it.');
@@ -113,7 +114,7 @@ test('Provision subnet preview warns when another IP space also uses the network
       checked: { ...CHECKED, shared: 1 }, skipped: [],
       warnings: [{ candidate: '10.4.0.0/24', space: 'default-TK-lab', object: '10.0.0.0/8', kind: 'address block', contains: true }] }) }));
   await page.goto('/#automate?job=network&more=1');
-  await page.getByRole('main').getByRole('combobox').first().selectOption({ label: 'Baseline Space' });
+  await pickOption(page.getByRole('main').getByRole('combobox').first(), { label: 'Baseline Space' });
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   const panel = page.locator('[data-panel-id="provision-subnet-request"]');
   const warn = panel.locator('[data-shared-warning]');
@@ -138,7 +139,7 @@ test('Get an address preview warns when another IP space also uses the address',
     ] }));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await panel.getByRole('button', { name: 'Preview' }).click();
   await expect(panel.locator('[data-shared-warning]')).toHaveText('Also used in another IP space. 10.0.42.7 sits inside ' +
     `10.0.42.1 to 10.0.42.99 and 10.0.42.7 in IP spaces lab and dev. ${LAB_TAIL} pick a different address.`);

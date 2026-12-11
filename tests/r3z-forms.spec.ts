@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -24,7 +25,7 @@ test('Automate: Get an IP address asks for a subnet, not a network', async ({ pa
   await expect(job.getByRole('heading', { name: 'Get an IP address' })).toBeVisible({ timeout: 20_000 });
   await expect(job.getByRole('combobox', { name: 'Network' })).toHaveCount(0);
   await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Subnet' })).toBeEnabled();
 });
 
@@ -92,7 +93,7 @@ test('Editor: an IPv6 address block with no size names the Size box in the hint'
   await page.getByRole('button', { name: 'Address block', exact: true }).click();
   await newEditorItem(page);
   await page.getByRole('textbox', { name: 'Address' }).fill('2001:db8::');
-  await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
   const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeDisabled();
   await expect(preview).toHaveAccessibleDescription('To preview, fill in the size (the number after the slash).');
