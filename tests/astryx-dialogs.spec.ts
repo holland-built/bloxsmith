@@ -153,6 +153,10 @@ test('Palette navigation leaves focus on the destination page', async ({ page })
   await expect(palette).toHaveCount(0);
   await expect(page.locator('h1')).toHaveText('DNS');
   await expect(page.getByRole('main', { name: 'DNS page' })).toBeFocused();
+  // The Enter that picked must not also press the opener (Settings) once focus returns to it.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('main', { name: 'DNS page' })).toBeFocused();
 });
 
 test('Settings cannot close during a save, then backdrop dismissal works', async ({ page }) => {

@@ -101,7 +101,13 @@ export default function Palette({ tabs, jobs = [], onPick }) {
             if (e.key === 'Tab') e.preventDefault()
             else if (e.key === 'ArrowDown') setIdx((i) => Math.min(i + 1, hits.length - 1))
             else if (e.key === 'ArrowUp') setIdx((i) => Math.max(i - 1, 0))
-            else if (e.key === 'Enter' && hits[idx]) pick(hits[idx])
+            else if (e.key === 'Enter' && hits[idx]) {
+              // Closing hands focus back to the opener during this keydown, so
+              // without this the same Enter would also press that button
+              // (Settings, say) and open it over the page just picked.
+              e.preventDefault()
+              pick(hits[idx])
+            }
           }}
           placeholder="Search… (tabs, IP, hostname)"
           role="combobox"

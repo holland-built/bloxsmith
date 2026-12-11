@@ -36,7 +36,8 @@
   overscroll-behavior: contain;
 }
 .ax-dialog.ax-dialog > div { overflow: visible; background: inherit; }
-.ax-dialog--settings.ax-dialog, .ax-dialog--docs.ax-dialog {
+.ax-dialog--settings.ax-dialog, .ax-dialog--docs.ax-dialog,
+.ax-dialog--host-config.ax-dialog, .ax-dialog--action.ax-dialog {
   margin: 0 0 0 auto;
   height: 100%;
   max-height: 100%;
@@ -45,6 +46,9 @@
   border-radius: 0;
 }
 .ax-dialog--settings.ax-dialog { width: 760px; box-shadow: var(--shadow-overlay); }
+.ax-dialog--host-config.ax-dialog { width: 760px; }
+.ax-dialog--action.ax-dialog { box-shadow: var(--shadow-overlay); }
+.ax-dialog--action .ax-dialog-body { padding: 16px; overflow-y: auto; display: block; }
 .ax-dialog--help.ax-dialog { max-width: calc(100% - 32px); }
 .ax-dialog--docs .ax-dialog-body, .ax-dialog--help .ax-dialog-body { padding: 20px; overflow-y: auto; display: block; }
 .ax-dialog--palette.ax-dialog { top: 18vh; bottom: auto; margin: 0 auto; max-height: none; box-shadow: var(--shadow-overlay); border-color: var(--color-border); }
