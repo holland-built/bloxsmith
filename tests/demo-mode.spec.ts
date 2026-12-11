@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
@@ -88,11 +89,6 @@ async function world(page: Page, w: World = {}) {
 // A picker is a native select when its list is short, and a search box when it is long.
 const picked = (box: import('@playwright/test').Locator) =>
   box.evaluate((el: any) => (el.tagName === 'SELECT' ? el.selectedOptions[0]?.text ?? '' : el.value));
-async function choose(page: Page, box: import('@playwright/test').Locator, label: string) {
-  if (await box.evaluate((el) => el.tagName === 'SELECT')) return box.selectOption({ label });
-  await box.click();
-  await page.getByRole('option', { name: label }).click();
-}
 
 // The choices are large cards; a person clicks the card, which picks its radio.
 const pickPurpose = (scope: import('@playwright/test').Locator, name: string) =>
@@ -273,7 +269,7 @@ test('check 6: an example after typing replaces what it fills, and the earlier p
   await page.goto('/#automate');
   await openJob(page, 'Get an IP address');
   const job = shownJob(page);
-  await choose(page, job.getByRole('combobox', { name: 'IP space' }), REAL_SPACE.name);
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), { label: REAL_SPACE.name });
   await nextStep(job, 3, 'Details');
   await job.getByLabel('Name (optional)').fill('typed-by-hand');
   await nextStep(job, 4, 'Check what will be made');
@@ -469,7 +465,7 @@ test('check 9b: switching account reloads, so a filled example and its preview a
   await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }));
   await page.reload();
   await openJob(page, 'Get an IP address');
-  await shownJob(page).getByRole('combobox', { name: 'IP space' }).selectOption(REAL_SPACE.id);
+  await pickOption(shownJob(page).getByRole('combobox', { name: 'IP space' }), REAL_SPACE.id);
   await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
   await expect.poll(() => calls.get).toBeGreaterThan(before);

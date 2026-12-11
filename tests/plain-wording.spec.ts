@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { nextStep, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld, openTask } from './page-fixtures';
@@ -128,7 +129,7 @@ async function openRecords(page: Page) {
   await page.route('**/api/dns/records*', (r) => r.fulfill({ json: { records: [RECORD], total: 2 } }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   await expect(card.getByText('www').first()).toBeVisible();
   return card;
 }
@@ -207,7 +208,7 @@ async function allocate(page: Page, reply: Reply) {
     ? r.fulfill({ json: { ok: true, dry_run: true, addresses: [{ address: '10.0.42.7' }] } }) : reply(r)));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await panel.getByRole('button', { name: 'Preview' }).click();
   await expect(panel.getByText('10.0.42.7').first()).toBeVisible();
   await panel.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).last().click();
@@ -236,8 +237,8 @@ test('an empty 403 on a create says nothing was changed', async ({ page }) => {
 async function fillNetwork(page: Page) {
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] } }));
   const job = await startJob(page, 'network');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/b1');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
   await nextStep(job, 3, 'Details');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   return job;
@@ -291,10 +292,10 @@ for (const [what, panelTask, url] of [['record', 'records', 'dns'], ['address', 
     });
     await page.goto('/#selfservice');
     const card = await openTask(page, panelTask);
-    if (url === 'dns') await card.locator('select').selectOption(ZONE.id);
+    if (url === 'dns') await pickOption(card.locator('select'), ZONE.id);
     else {
-      await card.locator('select').first().selectOption('space1');
-      await card.locator('select').nth(1).selectOption('subnet1');
+      await pickOption(card.locator('select').first(), 'space1');
+      await pickOption(card.locator('select').nth(1), 'subnet1');
     }
     await card.getByRole('button', { name: /^(Delete|Release)/ }).first().click();
     await card.getByRole('button', { name: /^Confirm/ }).click();
@@ -314,7 +315,7 @@ test('an empty 403 on a record update says nothing was changed', async ({ page }
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: RECORD.dns_rdata });
   await row.getByRole('button', { name: 'Edit' }).click();
   await row.locator('input').first().fill('10.0.0.2');
@@ -386,7 +387,7 @@ test('a generic 403 on a record delete reads as no permission', async ({ page })
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   await card.getByRole('button', { name: /^Delete/ }).first().click();
   await card.getByRole('button', { name: /^Confirm/ }).click();
   await expect(card).toContainText("You don't have permission to see this. Check the key in Settings. The record was not deleted.");

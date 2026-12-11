@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import { goToWizardStep, newEditorItem, checkWizard, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
@@ -61,7 +62,7 @@ test('R2-D3: Editor Tags picks the site template and site from lists', async ({ 
   await page.goto('/#editor?type=tags');
   await goToWizardStep(page, 2);
   const form = wizard(page);
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
   await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.20.0.0/16 (65,536 addresses)' })).toBeAttached();
   // Retagging a whole site must not require choosing one address block first.
   await expect(form.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
@@ -70,8 +71,8 @@ test('R2-D3: Editor Tags picks the site template and site from lists', async ({ 
   await expect(form.getByRole('combobox', { name: 'Site', exact: true }).locator('option', { hasText: 'dallas-01' })).toBeAttached();
   await expect(form.getByText(/number after the slash/)).toHaveCount(0);
   await expect(form.getByRole('combobox', { name: 'Address block' })).toHaveCount(0);
-  await form.getByRole('combobox', { name: 'Site template' }).selectOption({ label: 'amer-site-1' });
-  await form.getByRole('combobox', { name: 'Site', exact: true }).selectOption({ label: 'dallas-01' });
+  await pickOption(form.getByRole('combobox', { name: 'Site template' }), { label: 'amer-site-1' });
+  await pickOption(form.getByRole('combobox', { name: 'Site', exact: true }), { label: 'dallas-01' });
   await checkWizard(page);
   await expect.poll(() => sent).toEqual({ ip_space: 'Baseline Space', template: 'amer-site-1', site: 'dallas-01', dry: true });
 });
@@ -128,7 +129,7 @@ test('R2-D11: one subnet reads "1 subnet"', async ({ page }) => {
   await page.route('**/api/templates*', (r) => r.fulfill(json([{ name: 'dal', type: 'site' }])));
   await page.route('**/api/drift/check', (r) => r.fulfill(json({ found: true, drifted: false, drifts: [], subnet_count: 1, site: 'dal' })));
   await page.goto('/#drift');
-  await page.getByRole('combobox', { name: 'Template' }).selectOption('dal');
+  await pickOption(page.getByRole('combobox', { name: 'Template' }), 'dal');
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(page.getByText('1 subnet', { exact: true })).toBeVisible();
 });
@@ -203,16 +204,16 @@ test('R2-D3: Editor Tags lists only the picked IP space\'s blocks', async ({ pag
   await expect(blocks).toBeDisabled();
   await expect(sites).toHaveCount(0);
 
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Space B' });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space B' });
   await expect(blocks).toBeEnabled();
   await expect(blocks.locator('option')).toHaveCount(2); // placeholder + B
   await expect(sites.locator('option', { hasText: 'site-a' })).toHaveCount(0);
-  await blocks.selectOption({ index: 1 });
+  await pickOption(blocks, { index: 1 });
 
   // A new space clears the block picked in the old one.
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Space A' });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space A' });
   await expect(blocks).toHaveValue('');
-  await blocks.selectOption({ index: 1 });
+  await pickOption(blocks, { index: 1 });
   await goToWizardStep(page, 3);
   await expect(sites.locator('option', { hasText: 'site-b' })).toHaveCount(0);
   await checkWizard(page);

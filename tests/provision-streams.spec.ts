@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -78,7 +79,7 @@ async function openMode(page: import('@playwright/test').Page, label: string) {
   // input at all, which is why their specs never had to do this.
   if (label === 'Subnet') {
     const space = page.getByRole('main').getByRole('combobox').first();
-    await space.selectOption({ label: 'Baseline Space' });
+    await pickOption(space, { label: 'Baseline Space' });
     return;
   }
   // Full site is gated on a TEMPLATE, not a space (`disabled={!siteTemplate}`,
@@ -94,7 +95,7 @@ async function openMode(page: import('@playwright/test').Page, label: string) {
   // the stream stubs were never hit and the failure looked like it was upstream
   // of the endpoints these tests exist to check.
   const templatePicker = page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first();
-  await templatePicker.selectOption('baseline-site');
+  await pickOption(templatePicker, 'baseline-site');
 }
 
 // The subnet stream's dry run ends with the network it would make

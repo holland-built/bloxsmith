@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 type Page = import('@playwright/test').Page;
 const panel = (page: Page) => page.locator('[data-panel-id="network-cloud-plan"]');
-const pick = (page: Page, id: string) => panel(page).getByLabel('Planned IP space').selectOption(id);
+const pick = (page: Page, id: string) => pickOption(panel(page).getByLabel('Planned IP space'), id);
 const row = (id: string, state: string, prefix: string, extra = {}) =>
   ({ id, state, prefix, plan_name: '', cloud: '', account: '', network: '', cloud_name: '', owner: '', detail: '', matches: 0, ...extra });
 const built = { cloud: 'AWS', plan_name: 'web tier', matches: 2 };

@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask, installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, startJob } from './wizard-helpers';
@@ -20,7 +21,7 @@ test('the DNS form says a record already exists, and offers no Create', async ({
   );
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'record');
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await panel.getByPlaceholder('host or @').fill('host1');
   await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
   await panel.getByRole('button', { name: 'Preview' }).click();
@@ -41,7 +42,7 @@ test('the DNS form offers the reverse record in the preview, and sends it only w
   // The reverse record is offered in the preview now, not on the form.
   await expect(panel.getByRole('checkbox', { name: 'Also create the reverse (PTR) record' })).toHaveCount(0);
 
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await nextStep(panel, 3, 'Details');
   await panel.getByPlaceholder('host or @').fill('host1');
   await panel.getByRole('textbox', { name: 'Value', exact: true }).fill('10.0.0.5');
@@ -63,7 +64,7 @@ test('a DNS form edit after Preview takes the preview away', async ({ page }) =>
   await page.route('**/api/dns/records', (r) => r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } })));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'record');
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await panel.getByPlaceholder('host or @').fill('host1');
   await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
   await panel.getByRole('button', { name: 'Preview' }).click();
@@ -87,8 +88,8 @@ test('Get an address can give the address its DNS name in the same step', async 
     return r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.0.42.1' }], record: { dry_run: true } }));
   });
   const panel = await startJob(page, 'ip');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
-  await panel.getByRole('combobox', { name: 'Network', exact: true }).selectOption('ipam/subnet/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
   await nextStep(panel, 3, 'Details');
   const dnsBox = panel.getByRole('checkbox', { name: 'Also give it a DNS name' });
 
@@ -101,7 +102,7 @@ test('Get an address can give the address its DNS name in the same step', async 
   await panel.getByPlaceholder('host-01').fill('printer-3');
   // Preview waits for a zone, so a half-filled DNS name is never sent.
   await expect(panel.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await nextStep(panel, 4, 'Check what will be made');
   const preview = panel.locator('[data-write-preview]');
   await expect(preview).toContainText('Take 10.0.42.1 and name it printer-3');
@@ -133,14 +134,14 @@ test('the DNS form lists forward zones, and only reverse zones for PTR', async (
   const panel = await openTask(page, 'record');
   const zone = panel.getByRole('combobox', { name: 'Zone' });
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/f1', 'dns/auth_zone/f2']);
-  await zone.selectOption('dns/auth_zone/f1');
-  await panel.getByRole('combobox', { name: 'Type' }).selectOption('PTR');
+  await pickOption(zone, 'dns/auth_zone/f1');
+  await pickOption(panel.getByRole('combobox', { name: 'Type' }), 'PTR');
   // The forward zone no longer fits, so it is dropped rather than kept out of sight.
   await expect(zone).toHaveValue('');
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/r1', 'dns/auth_zone/r2']);
   // Two zones is too short a list to search, so it is a plain dropdown.
   expect(await zone.evaluate((el) => el.tagName)).toBe('SELECT');
-  await zone.selectOption({ label: '8.b.d.0.1.0.0.2.ip6.arpa.' });
+  await pickOption(zone, { label: '8.b.d.0.1.0.0.2.ip6.arpa.' });
   await expect(zone).toHaveValue('dns/auth_zone/r2');
 });
 

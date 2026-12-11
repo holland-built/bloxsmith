@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
@@ -36,7 +37,7 @@ async function openRecords(page: Page, records: unknown = { records: [RECORD] },
   await page.route('**/api/dns/records*', (r) => json(r, records, status));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   return card;
 }
 
@@ -46,8 +47,8 @@ async function openAddresses(page: Page) {
   await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [ADDRESS] }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'addresses');
-  await card.locator('select').first().selectOption(SPACE.id);
-  await card.locator('select').nth(1).selectOption(SUBNET.id);
+  await pickOption(card.locator('select').first(), SPACE.id);
+  await pickOption(card.locator('select').nth(1), SUBNET.id);
   return card;
 }
 
@@ -230,7 +231,7 @@ async function openSiteTeardown(page: Page) {
   });
   await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
   await page.goto('/#automate?job=branch&more=1');
-  await page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first().selectOption('baseline-site');
+  await pickOption(page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first(), 'baseline-site');
   return { card: page.locator('[data-panel-id="provision-site-teardown"]'), seen };
 }
 
@@ -265,7 +266,7 @@ test('a teardown delete with an unconfirmed answer is not called deleted or kept
   await page.route('**/api/teardown/site/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body }));
   await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
   await page.goto('/#automate?job=branch&more=1');
-  await page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first().selectOption('baseline-site');
+  await pickOption(page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first(), 'baseline-site');
   const card = page.locator('[data-panel-id="provision-site-teardown"]');
   await card.getByRole('button', { name: 'Preview', exact: true }).click();
   const result = page.locator('[data-panel-id="provision-site-teardown-result"]');
@@ -299,7 +300,7 @@ test('8. a failed load offers Try again, and it loads again', async ({ page }) =
   await page.route('**/api/dns/records*', (r) => { reads += 1; return json(r, { error: 'down' }, 400); });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   const retry = card.getByRole('alert').getByRole('button', { name: 'Try again' });
   await expect(retry).toBeVisible({ timeout: 20_000 });
   const before = reads;
@@ -389,7 +390,7 @@ test('14. form results are announced', async ({ page }) => {
   const sheet = await openSettings(page);
   await sheet.getByRole('button', { name: 'Test active connection' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible();
-  await sheet.getByLabel('Active Infoblox account').selectOption('a2');
+  await pickOption(sheet.getByLabel('Active Infoblox account'), 'a2');
   await expect(sheet.getByRole('alert').filter({ hasText: 'refused' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByLabel('Axur API key').fill('token');
@@ -440,7 +441,7 @@ async function openTwoRecords(page: Page) {
   await page.route('**/api/dns/records*', (r) => json(r, { records: [REC_A, REC_B] }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   return card;
 }
 
@@ -450,8 +451,8 @@ async function openTwoAddresses(page: Page) {
   await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [ADDR_A, ADDR_B] }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'addresses');
-  await card.locator('select').first().selectOption(SPACE.id);
-  await card.locator('select').nth(1).selectOption(SUBNET.id);
+  await pickOption(card.locator('select').first(), SPACE.id);
+  await pickOption(card.locator('select').nth(1), SUBNET.id);
   return card;
 }
 
@@ -486,7 +487,7 @@ test('R1. changing the zone stops a record check that is still running', async (
   const card = await openTwoRecords(page);
   await rowOf(card, REC_A.dns_rdata).getByRole('button', { name: 'Delete', exact: true }).click();
   await page.waitForTimeout(150);
-  await card.locator('select').selectOption('zone2');
+  await pickOption(card.locator('select'), 'zone2');
   await expect(rowOf(card, REC_A.dns_rdata)).toBeVisible();
   gate.release();
   await page.waitForTimeout(300);
@@ -512,7 +513,7 @@ test('R1. changing the subnet stops an address check that is still running', asy
   const card = await openTwoAddresses(page);
   await rowOf(card, ADDR_A.address).getByRole('button', { name: 'Release', exact: true }).click();
   await page.waitForTimeout(150);
-  await card.locator('select').nth(1).selectOption('subnet2');
+  await pickOption(card.locator('select').nth(1), 'subnet2');
   await expect(rowOf(card, ADDR_A.address)).toBeVisible();
   gate.release();
   await page.waitForTimeout(300);
@@ -529,11 +530,11 @@ test('R2. a teardown preview whose inputs changed while it ran lands stale', asy
   });
   await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
   await page.goto('/#automate?job=branch&more=1');
-  await page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first().selectOption('baseline-site');
+  await pickOption(page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first(), 'baseline-site');
   const card = page.locator('[data-panel-id="provision-site-teardown"]');
   await card.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect.poll(() => seen.length).toBe(1);
-  await page.locator('[data-panel-id="provision-site-request"] select').first().selectOption('Baseline Space');
+  await pickOption(page.locator('[data-panel-id="provision-site-request"] select').first(), 'Baseline Space');
   gate.release();
   await expect(card.getByText('inputs changed — preview again')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Tear down this site', exact: true })).toHaveCount(0);
@@ -549,7 +550,7 @@ for (const status of [401, 403]) {
     await page.route('**/api/dns/records*', (r) => { reads += 1; return json(r, { error: 'Infoblox request failed', status, upstream: 'denied' }, 502); });
     await page.goto('/#selfservice');
     const card = await openTask(page, 'records');
-    await card.locator('select').selectOption(ZONE.id);
+    await pickOption(card.locator('select'), ZONE.id);
     await expect(card.getByText(NO_PERM)).toBeVisible();
     await expect(card.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     await page.waitForTimeout(2500);
@@ -562,7 +563,7 @@ test('R3. another upstream failure on a list read is still an outage', async ({ 
   await page.route('**/api/dns/records*', (r) => json(r, { error: 'Infoblox request failed', status: 500 }, 502));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   await expect(card.getByText('Could not load DNS records. Infoblox request failed.')).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText(NO_PERM)).toHaveCount(0);
 });

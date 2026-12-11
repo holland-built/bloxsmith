@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect, type APIRequestContext, type Page } from './fixtures';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
@@ -84,7 +85,7 @@ test('replace hides the original, survives a reload, and restore brings it back'
   await expect(page.getByText('Replace Query Volume — 7d on DNS')).toBeVisible();
   // The other-data view has no way to save, so it is not offered here.
   await expect(page.getByRole('button', { name: 'Chart other Infoblox data' })).toHaveCount(0);
-  await page.getByLabel('When').selectOption({ label: 'Last 30 days' });
+  await pickOption(page.getByLabel('When'), { label: 'Last 30 days' });
   await page.getByLabel('Name on the page').fill('Queries, last 30 days');
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Replaced on DNS.' })).toBeVisible();
@@ -129,7 +130,7 @@ test('a saved chart opens in the builder and Save changes it in place', async ({
   await expect(heading(page)).toHaveText('Top 10 domains by DNS queries, last 7 days');
   await expect(page.getByRole('button', { name: 'Save changes to Top domains' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Chart other Infoblox data' })).toHaveCount(0);
-  await page.getByLabel('How many').selectOption({ label: 'Top 5' });
+  await pickOption(page.getByLabel('How many'), { label: 'Top 5' });
   await page.getByRole('button', { name: 'Save changes to Top domains' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
 

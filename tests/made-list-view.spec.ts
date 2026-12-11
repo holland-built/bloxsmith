@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 
 // Made with Bloxsmith list (owner, 2026-12-09): "all over the place, no sorting,
@@ -189,10 +190,10 @@ test('the kind filter lists only kinds in the data, and the search matches names
   await show(page, 'All');
   const kind = page.getByRole('combobox', { name: 'Kind' });
   expect(await kind.locator('option').allTextContents()).toEqual(['All kinds', 'Custom list', 'Demo server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
-  await kind.selectOption('IP address');
+  await pickOption(kind, 'IP address');
   await openAll(page);
   await expect(rows(page)).toHaveCount(2);
-  await kind.selectOption('');
+  await pickOption(kind, '');
   await page.getByRole('searchbox', { name: 'Search' }).fill('DB01');
   await openAll(page);
   await expect(rows(page)).toHaveCount(1);
@@ -213,14 +214,14 @@ test('sorting: oldest first reverses the days, name is one group, kind groups by
   const newest = await labels();
   expect(newest).toHaveLength(4);
   const sort = page.getByRole('combobox', { name: 'Sort' });
-  await sort.selectOption('old');
+  await pickOption(sort, 'old');
   expect(await labels()).toEqual([...newest].reverse());
-  await sort.selectOption('name');
+  await pickOption(sort, 'name');
   expect(await labels()).toEqual(['A to Z']);
   await openAll(page);
   const first = await rows(page).first().innerText();
   expect(first.startsWith('10.250.0.1')).toBe(true);
-  await sort.selectOption('kind');
+  await pickOption(sort, 'kind');
   expect(await labels()).toEqual(['Custom list', 'Demo server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
 });
 

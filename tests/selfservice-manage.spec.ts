@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
@@ -47,13 +48,13 @@ async function stubMadeDelete(page: Page, made = false) {
 
 async function selectZone(page: Page) {
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
 }
 
 async function selectSpaceAndSubnet(page: Page) {
   const card = await openTask(page, 'addresses');
-  await card.locator('select').first().selectOption(SPACE.id);
-  await card.locator('select').nth(1).selectOption(SUBNET.id);
+  await pickOption(card.locator('select').first(), SPACE.id);
+  await pickOption(card.locator('select').nth(1), SUBNET.id);
 }
 
 test.describe('ManageRecordsPanel', () => {

@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -53,7 +54,7 @@ test('one closed line per name, opened by keyboard, with search and no re-read',
   await expect(lines).toHaveCount(1);
   await expect(lines.first()).toContainText('Not found');
   await screen.getByLabel('Search names').fill('');
-  await screen.getByLabel('DNS system').selectOption('uddi');
+  await pickOption(screen.getByLabel('DNS system'), 'uddi');
   await expect(lines).toHaveCount(1);
   await screen.getByLabel('Only names found').uncheck();
   await expect(lines).toHaveCount(5);
@@ -112,7 +113,7 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
     await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
     await expect(picked.locator('td').first()).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
   }
-  await page.getByRole('combobox', { name: 'Policy' }).selectOption('7');
+  await pickOption(page.getByRole('combobox', { name: 'Policy' }), '7');
   await page.getByRole('button', { name: 'Preview demo policy' }).click();
   await expect(page.getByRole('region', { name: 'Preview changes' })).toContainText('Review the sample rule order.');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();

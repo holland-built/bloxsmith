@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 
 // Compare to template: an answer belongs to the template and IP space it was
@@ -11,7 +12,7 @@ async function open(page: import('@playwright/test').Page, reply: (b: Record<str
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill({ json: { spaces: [{ id: 's1', name: 'Default' }] } }));
   await page.route('**/api/drift/check', async (r) => r.fulfill(await reply(r.request().postDataJSON())));
   await page.goto('/#drift');
-  await page.getByRole('combobox', { name: 'Template', exact: true }).selectOption('site-a');
+  await pickOption(page.getByRole('combobox', { name: 'Template', exact: true }), 'site-a');
 }
 const compare = (page: import('@playwright/test').Page) => page.locator('[data-drift-form] button', { hasText: /^Compar/ });
 const result = (page: import('@playwright/test').Page) => page.locator('[data-drift-result]');
@@ -20,11 +21,11 @@ test('changing the template or the IP space clears the result', async ({ page })
   await open(page, async (b) => ({ json: answer(b.template) }));
   await compare(page).click();
   await expect(result(page)).toContainText('missing subnet for site-a');
-  await page.getByRole('combobox', { name: 'IP space (optional)' }).selectOption('Default');
+  await pickOption(page.getByRole('combobox', { name: 'IP space (optional)' }), 'Default');
   await expect(result(page)).toContainText('Pick a template and press Compare.');
   await compare(page).click();
   await expect(result(page)).toContainText('missing subnet for site-a');
-  await page.getByRole('combobox', { name: 'Template', exact: true }).selectOption('site-b');
+  await pickOption(page.getByRole('combobox', { name: 'Template', exact: true }), 'site-b');
   await expect(result(page)).toContainText('Pick a template and press Compare.');
 });
 
@@ -37,7 +38,7 @@ for (const s of SWITCHES) test(`changing the ${s.what} clears an error`, async (
   await open(page, async () => ({ status: 500, json: { error: 'the template could not be read' } }));
   await compare(page).click();
   await expect(result(page).getByRole('alert')).toHaveText('the template could not be read');
-  await page.getByRole('combobox', { name: s.box, exact: true }).selectOption(s.to);
+  await pickOption(page.getByRole('combobox', { name: s.box, exact: true }), s.to);
   await expect(result(page).getByRole('alert')).toHaveCount(0);
 });
 
@@ -54,7 +55,7 @@ for (const s of SWITCHES) for (const late of ['an answer', 'an error'] as const)
     });
     await compare(page).click();
     await expect(compare(page)).toHaveText('Comparing…');
-    await page.getByRole('combobox', { name: s.box, exact: true }).selectOption(s.to);
+    await pickOption(page.getByRole('combobox', { name: s.box, exact: true }), s.to);
     await expect(compare(page)).toHaveText('Compare');
     await compare(page).click();
     await expect(result(page)).toContainText('missing subnet for the new choice');

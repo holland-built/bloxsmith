@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -25,7 +26,7 @@ test('Editor: Preview is grey until the required boxes are filled, and the hint 
   await page.getByRole('textbox', { name: 'Zone name' }).fill('lab.example.com.');
   await expect(preview).toHaveAccessibleDescription('To preview, pick a DNS view.');
   const view = page.getByRole('combobox', { name: 'DNS view' });
-  await view.selectOption({ index: 1 });
+  await pickOption(view, { index: 1 });
   await expect(preview).toBeEnabled();
 });
 
@@ -33,8 +34,8 @@ test('Editor: an empty device count keeps Preview grey and is named in the hint'
   await page.goto('/#editor');
   await page.getByRole('button', { name: 'Subnet', exact: true }).click();
   await newEditorItem(page);
-  await page.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/baseline-1');
-  await page.getByRole('combobox', { name: 'Address block' }).selectOption('ipam/address_block/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
   const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeDisabled();
   await expect(preview).toHaveAccessibleDescription('To preview, enter how many devices need an address.');
