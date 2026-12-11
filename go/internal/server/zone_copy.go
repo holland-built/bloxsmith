@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -90,6 +91,10 @@ func zoneCopyFail(d *Deps, w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (d *Deps) zoneCopyTargets(w http.ResponseWriter, r *http.Request) {
+	if !d.roleGate(r, "operator") {
+		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator required"})
+		return
+	}
 	cli, _, _, err := d.destFor(r, r.URL.Query().Get("tenant"))
 	if err != nil {
 		zoneCopyFail(d, w, r, err)
@@ -227,8 +232,22 @@ func zoneCopyAllowed(rec zoneRec) (bool, string) {
 		return false, "This record type is not supported for copying (including DNSSEC records)."
 	}
 }
+
+// Keep user tags, but never inherit the source's Bloxsmith ownership or change tracking.
+// The copy gets its own made_by and, when required, change_ref tags.
+func zoneCopyTags(tags map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range tags {
+		if k == edit.MadeTagKey || k == edit.ChangeRefKey || strings.HasPrefix(k, "bloxsmith_") || k == "managed_by" && v == "bloxsmith" {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
 func zoneCopySame(a, b zoneRec) bool {
-	return zoneCopyName(a.Name) == zoneCopyName(b.Name) && a.Type == b.Type && edit.SameRecordData(a.RData, b.RData) && fmt.Sprint(a.TTL) == fmt.Sprint(b.TTL) && a.Disabled == b.Disabled
+	return zoneCopyName(a.Name) == zoneCopyName(b.Name) && a.Type == b.Type && edit.SameRecordData(a.RData, b.RData) && fmt.Sprint(a.TTL) == fmt.Sprint(b.TTL) && a.Disabled == b.Disabled && a.Comment == b.Comment && reflect.DeepEqual(zoneCopyTags(a.Tags), zoneCopyTags(b.Tags))
 }
 
 func zoneCopyCompare(source, dest []zoneRec) zoneCopyCheck {
@@ -269,7 +288,21 @@ func zoneCopyCompare(source, dest []zoneRec) zoneCopyCheck {
 		}
 		if len(sameName) > 0 {
 			row.NotCopied++
-			out.Clashes = append(out.Clashes, map[string]any{"name": zoneCopyName(rec.Name), "type": rec.Type, "here": rec.RData, "there": sameName, "why": "Already there with different data or TTL. It will be left alone."})
+			why := "Already there with different data, TTL or disabled state. It will be left alone."
+			for _, there := range sameName {
+				fields := []string{}
+				if rec.Comment != there.Comment {
+					fields = append(fields, "comment")
+				}
+				if !reflect.DeepEqual(zoneCopyTags(rec.Tags), zoneCopyTags(there.Tags)) {
+					fields = append(fields, "tags")
+				}
+				if len(fields) > 0 {
+					why = "Already there with different " + strings.Join(fields, " and ") + ". It will be left alone."
+					break
+				}
+			}
+			out.Clashes = append(out.Clashes, map[string]any{"name": zoneCopyName(rec.Name), "type": rec.Type, "here": rec.RData, "there": sameName, "why": why})
 			continue
 		}
 		row.Copy++
@@ -443,6 +476,10 @@ func (d *Deps) zoneCopyMay(r *http.Request, id string) error {
 }
 
 func (d *Deps) zoneCopyRun(w http.ResponseWriter, r *http.Request) {
+	if !d.roleGate(r, "operator") {
+		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator required"})
+		return
+	}
 	p, err := d.zoneCopyLoad(r, r.URL.Query().Get("plan"))
 	if err != nil {
 		zoneCopyFail(d, w, r, err)
@@ -532,7 +569,7 @@ func (d *Deps) zoneCopyExecute(r *http.Request, p *zoneCopyPlan, dest *rest.Clie
 	check := zoneCopyCompare(a.recs, b.recs)
 	already = check.already
 	if len(check.Clashes) > 0 {
-		differences = append(differences, "Records already there with different data were left alone. The original cannot be removed.")
+		differences = append(differences, "Records already there with different data, TTL, disabled state, comment or tags were left alone. The original cannot be removed.")
 	}
 	if check.unsupported {
 		differences = append(differences, "Some user records could not be copied. The original cannot be removed.")
@@ -564,13 +601,19 @@ func (d *Deps) zoneCopyExecute(r *http.Request, p *zoneCopyPlan, dest *rest.Clie
 			failed = append(failed, err.Error())
 			return "", false
 		}
+		comment := body["comment"]
 		provision.StampRef(body, ctxRef(r))
-		tags := map[string]any{edit.MadeTagKey: edit.MadeTagValue}
+		if path == "/api/ddi/v1/dns/record" {
+			// Preserve the record's comment verbatim; the new reference stays in tags.
+			body["comment"] = comment
+		}
+		tags := map[string]any{}
 		if existing, ok := body["tags"].(map[string]any); ok {
 			for k, v := range existing {
 				tags[k] = v
 			}
 		}
+		tags[edit.MadeTagKey] = edit.MadeTagValue
 		body["tags"] = tags
 		result, status, err := dest.Write("POST", path, body, nil)
 		if err != nil || rest.NoClearAnswer(status) {
@@ -608,15 +651,12 @@ func (d *Deps) zoneCopyExecute(r *http.Request, p *zoneCopyPlan, dest *rest.Clie
 		p.destZone = destZone
 	}
 	for i, rec := range check.pending {
-		body := map[string]any{"zone": destZone, "name_in_zone": rec.Name, "type": rec.Type, "rdata": rec.RData, "disabled": rec.Disabled}
+		body := map[string]any{"zone": destZone, "name_in_zone": rec.Name, "type": rec.Type, "rdata": rec.RData, "disabled": rec.Disabled, "tags": zoneCopyTags(rec.Tags), "comment": rec.Comment}
 		if rec.Name == "@" {
 			body["name_in_zone"] = ""
 		}
 		if rec.TTL != nil {
 			body["ttl"] = rec.TTL
-		}
-		if rec.Comment != "" {
-			body["comment"] = rec.Comment
 		}
 		id, proceed := create("/api/ddi/v1/dns/record", body)
 		if id != "" && !save("dns_record", id, zoneCopyName(rec.Name)+" "+rec.Type) {

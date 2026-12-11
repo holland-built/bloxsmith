@@ -38,6 +38,8 @@ type zoneCopyFixture struct {
 	writes, deletes                     []string
 	badRoutes                           []string
 	sourceReads, destReads, recordPosts int
+	viewReads                           int
+	recordFields                        []string
 	unclearPost                         int
 	rejectPost, rejectStatus            int
 	failVerify                          bool
@@ -214,8 +216,10 @@ func (f *zoneCopyFixture) serve(side string, w http.ResponseWriter, r *http.Requ
 	case "dns/view/dest":
 		reply(map[string]any{"result": map[string]any{"id": "dns/view/dest", "name": "Destination"}})
 	case "dns/view":
+		f.viewReads++
 		reply(map[string]any{"results": []map[string]any{{"id": "dns/view/dest", "name": "Destination"}}})
 	case "dns/record":
+		f.recordFields = append(f.recordFields, r.URL.Query().Get("_fields"))
 		rows := f.source
 		if side == "source" && !(f.sameTenant && strings.Contains(filter, "dns/auth_zone/dest")) {
 			f.sourceReads++
@@ -239,7 +243,18 @@ func (f *zoneCopyFixture) serve(side string, w http.ResponseWriter, r *http.Requ
 		if end > len(rows) {
 			end = len(rows)
 		}
-		reply(map[string]any{"results": rows[off:end]})
+		// Honor field selection so tests cannot pass with data the reader never requested.
+		selected := make([]map[string]any, 0, end-off)
+		for _, row := range rows[off:end] {
+			fields := map[string]any{}
+			for _, field := range strings.Split(r.URL.Query().Get("_fields"), ",") {
+				if value, ok := row[field]; ok {
+					fields[field] = value
+				}
+			}
+			selected = append(selected, fields)
+		}
+		reply(map[string]any{"results": selected})
 		if side == "dest" || f.sameTenant && strings.Contains(filter, "dns/auth_zone/dest") {
 			after = f.afterDestRead
 			f.afterDestRead = nil

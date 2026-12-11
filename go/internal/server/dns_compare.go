@@ -86,6 +86,7 @@ type zoneRec struct {
 	ID       string         `json:"id,omitempty"`
 	RData    map[string]any `json:"rdata,omitempty"`
 	Comment  string         `json:"comment,omitempty"`
+	Tags     map[string]any `json:"tags,omitempty"`
 	Disabled bool           `json:"disabled,omitempty"`
 	Name     string         `json:"name"`
 	Type     string         `json:"type"`
@@ -116,7 +117,7 @@ func readZoneRecords(cli *rest.Client, zoneID string) zoneRead {
 	for page := 0; page < comparePageCap; page++ {
 		rows, err := cli.GetStrict("/api/ddi/v1/dns/record", map[string]string{
 			"_filter":   `zone=="` + zoneID + `"`,
-			"_fields":   "id,name_in_zone,type,dns_rdata,ttl,rdata,comment,disabled",
+			"_fields":   "id,name_in_zone,type,dns_rdata,ttl,rdata,comment,tags,disabled",
 			"_order_by": "id",
 			"_limit":    strconv.Itoa(comparePageSize),
 			"_offset":   strconv.Itoa(page * comparePageSize),
@@ -140,7 +141,7 @@ func readZoneRecords(cli *rest.Client, zoneID string) zoneRead {
 				seen[id] = true
 			}
 			out.recs = append(out.recs, zoneRec{
-				ID: str(m, "id"), RData: getMap(m["rdata"]), Comment: str(m, "comment"), Disabled: m["disabled"] == true,
+				ID: str(m, "id"), RData: getMap(m["rdata"]), Comment: str(m, "comment"), Tags: getMap(m["tags"]), Disabled: m["disabled"] == true,
 				Name: str(m, "name_in_zone"),
 				Type: strings.ToUpper(str(m, "type")),
 				Data: strings.TrimSpace(str(m, "dns_rdata")),

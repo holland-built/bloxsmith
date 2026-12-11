@@ -23,7 +23,7 @@ function CheckTable({ plan }) {
     {!!plan.clashes?.length && <div>
       <h3 className="font-medium mb-2" style={{ color: COLORS.crit }}>Different data at the destination</h3>
       <table className="w-full table-fixed text-copy" aria-label="Records with different data"><thead><tr>{['Name / type', 'Here', 'There'].map(h => <th key={h} className={TH}>{h}</th>)}</tr></thead>
-        <tbody>{plan.clashes.map((r, i) => <tr key={i}><td className={TD}>{r.name} {r.type}</td><td className={TD}>{shown(r.here)}</td><td className={TD}>{shown(r.there)}</td></tr>)}</tbody>
+        <tbody>{plan.clashes.map((r, i) => <tr key={i}><td className={TD}>{r.name} {r.type}{r.why && <p>{r.why}</p>}</td><td className={TD}>{shown(r.here)}</td><td className={TD}>{shown(r.there)}</td></tr>)}</tbody>
       </table>
     </div>}
     {!!plan.not_copied?.length && <details><summary className={`cursor-pointer ${FOCUS_RING}`}>Not copied ({plan.not_copied.length})</summary>

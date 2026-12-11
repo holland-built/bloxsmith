@@ -6,11 +6,11 @@ const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, cont
 const tenants = [{ id: 'source', label: 'Source', current: true, writable: true, needs_ref: false }, { id: 'target', label: 'Destination', current: false, writable: true, needs_ref: false }];
 const plan = { ok: true, plan_id: 'plan-1', expires: '2099-01-01T00:00:00Z', rows: [{ type: 'A', copy: 10, already: 2, not_copied: 0 }, { type: 'CNAME', copy: 3, already: 0, not_copied: 0 }], clashes: [], not_copied: [], dest: { label: 'Destination', view: 'internal', zone_exists: true } };
 
-async function setup(page: Page, opts: { move?: boolean, verified?: boolean, clash?: boolean, ref?: boolean } = {}) {
+async function setup(page: Page, opts: { move?: boolean, verified?: boolean, clash?: boolean, reason?: string, ref?: boolean } = {}) {
   await installBaselineWorld(page);
   await page.route('**/api/vault/write-target*', r => json(r, { known: true, tenant: 'source', writable: true, require_ref: false }));
   await page.route('**/api/dns/zone-copy/targets*', r => json(r, { tenants, views: [{ id: 'dns/view/internal', name: 'internal' }] }));
-  await page.route('**/api/dns/zone-copy/check', r => json(r, { ...plan, clashes: opts.clash ? [{ name: 'www', type: 'A', here: '192.0.2.1', there: '192.0.2.2' }] : [] }));
+  await page.route('**/api/dns/zone-copy/check', r => json(r, { ...plan, clashes: opts.clash ? [{ name: 'www', type: 'A', here: '192.0.2.1', there: opts.reason ? '192.0.2.1' : '192.0.2.2', why: opts.reason }] : [] }));
   await page.route('**/api/dns/zone-copy/stream*', r => {
     if (opts.ref && !new URL(r.request().url()).searchParams.get('change_ref')) return json(r, { error: 'Destination needs a change reference. Nothing was changed.' }, 428);
     return r.fulfill({ contentType: 'text/event-stream', body: `event: progress\ndata: ${JSON.stringify({ done: 13, total: 13, label: 'Reading back the copy', state: 'verify' })}\n\nevent: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 13, already: 2, failed: [], verified: opts.verified !== false, differences: opts.verified === false ? ['www A differs'] : [], undo_hint: 'Undo this run in Activity log.' })}\n\n` });
@@ -72,6 +72,16 @@ test('a clash shows both values and blocks source removal', async ({ page }) => 
   await expect(wizard.getByText(/Cannot remove the original/)).toBeVisible();
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
   await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  await expect(wizard.getByRole('button', { name: /5\. Remove/ })).toHaveCount(0);
+});
+
+for (const field of ['comment', 'tags']) test(`a ${field} clash explains why removal is blocked`, async ({ page }) => {
+  const reason = `Already there with different ${field}. It will be left alone.`;
+  const wizard = await setup(page, { move: true, clash: true, verified: false, reason });
+  await expect(wizard.getByText(reason, { exact: true })).toBeVisible();
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  await expect(wizard.getByText('Copy could not be verified.', { exact: true })).toBeVisible();
   await expect(wizard.getByRole('button', { name: /5\. Remove/ })).toHaveCount(0);
 });
 
