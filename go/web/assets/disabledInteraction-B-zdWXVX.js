@@ -1,0 +1,1 @@
+function e(e,t){return t?Object.fromEntries(Object.entries(e).filter(([e])=>!/^on[A-Z]/.test(e)||/^on(Focus|Blur)/.test(e))):e}export{e as t};
