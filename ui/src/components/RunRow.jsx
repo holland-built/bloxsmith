@@ -2,6 +2,7 @@
 // Bloxsmith, and the demo servers made on the Demo server page.
 import { useId, useState } from 'react'
 import { COLORS } from './ui.jsx'
+import Button from './ax/Button.jsx'
 import WritePreview from './WritePreview.jsx'
 import { useRefGate } from '../lib/refGate.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
@@ -132,7 +133,7 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
       <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
         <p className="text-note">Nothing from this change is left to remove.</p>
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="text-note px-3 py-1 rounded-control bg-fill-quiet text-txt">Cancel</button>
+          <Button onClick={onCancel} label="Cancel" />
         </div>
       </div>
     )
@@ -154,11 +155,8 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
         apply={n > 0 && (
           <>
           {refGate.box}
-          <button type="button" disabled={busy || off || refGate.blocked} onClick={() => onYes(plan.filter((o) => o.exists && !o.blocked).map((o) => o.id))}
-            className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40"
-            style={{ background: COLORS.crit, color: COLORS.onCrit }}>
-            {busy ? 'Removing…' : changesLabel(n)}
-          </button>
+          <Button variant="destructive" disabled={busy || off || refGate.blocked} onClick={() => onYes(plan.filter((o) => o.exists && !o.blocked).map((o) => o.id))}
+            label={busy ? 'Removing…' : changesLabel(n)} />
           </>
         )} />
     </div>
@@ -204,10 +202,8 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
           </p>
         </div>
         {canRemove && !plan && (
-          <button type="button" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
-            className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover disabled:opacity-50 disabled:cursor-not-allowed">
-            {busy ? 'Checking…' : 'Remove'}
-          </button>
+          <Button disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
+            label={busy ? 'Checking…' : 'Remove'} />
         )}
       </div>
       {off && <p id={offId} className="text-note text-muted">{off}</p>}
@@ -254,10 +250,8 @@ export function JobLine({ run, onChanged, ro, tenant, demo = {}, page }) {
           </p>
         </div>
         {canRemove && !plan && (
-          <button type="button" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
-            className="text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover disabled:opacity-50 disabled:cursor-not-allowed">
-            {busy ? 'Checking…' : 'Remove'}
-          </button>
+          <Button disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
+            label={busy ? 'Checking…' : 'Remove'} />
         )}
       </div>
       {off && <p id={offId} className="text-note text-muted">{off}</p>}

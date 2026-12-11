@@ -15,11 +15,11 @@ import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import Select from './ax/Select.jsx'
+import Button from './ax/Button.jsx'
 
 const inCls =
   `${FIELD_CLS} w-full`
 const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-bg'
-const miniBtn = 'px-2 py-1 rounded-control border border-border text-note text-muted hover:text-txt hover:border-border-hover'
 
 // The seven sections of the drawer, in the order they are listed.
 const SECTIONS = [
@@ -57,14 +57,7 @@ function McpTest() {
       <p className="text-note text-dim mb-2">
         Bloxsmith reads through the Infoblox MCP first and uses the Infoblox API only when it has to. The line under each panel says which.
       </p>
-      <button
-        type="button"
-        onClick={run}
-        disabled={state.busy}
-        className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50"
-      >
-        {state.busy ? 'Testing…' : 'Test MCP'}
-      </button>
+      <Button onClick={run} disabled={state.busy} label={state.busy ? 'Testing…' : 'Test MCP'} />
       {state.message && (
         <p role="status" className="text-note mt-1.5" style={{ color: state.ok ? 'var(--color-ok)' : 'var(--color-muted)' }}>
           {state.message}
@@ -534,11 +527,10 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               )}
               {add.err && <div role="alert" className="mt-2 text-note text-crit">{add.err}</div>}
               <div className="flex gap-2 mt-3">
-                <button className="flex-1 px-2.5 py-1.5 rounded-control bg-accent border border-accent text-on-accent text-copy disabled:opacity-50" onClick={submitAdd} disabled={add.busy || !add.key} aria-describedby={add.key ? undefined : 'tm-add-why'}>
-                  {add.busy ? 'Adding…' : 'Add'}
-                </button>
-                <button className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt" onClick={testAddKey} disabled={!add.key}>Test</button>
-                <button className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50" disabled={add.busy} onClick={() => setAdd({ open: false, label: '', key: '', groq: '', err: '', busy: false, test: '' })}>Cancel</button>
+                <Button variant="primary" className="flex-1" onClick={submitAdd} disabled={add.busy || !add.key} aria-describedby={add.key ? undefined : 'tm-add-why'}
+                  label={add.busy ? 'Adding…' : 'Add'} />
+                <Button onClick={testAddKey} disabled={!add.key} label="Test" />
+                <Button disabled={add.busy} onClick={() => setAdd({ open: false, label: '', key: '', groq: '', err: '', busy: false, test: '' })} label="Cancel" />
               </div>
               {!add.key && <p id="tm-add-why" className="mt-2 text-note text-muted">Paste an API key to add the connection.</p>}
             </div>
@@ -572,11 +564,10 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               )}
               {edit.err && <div role="alert" className="mt-2 text-note text-crit">{edit.err}</div>}
               <div className="flex gap-2 mt-3">
-                <button className="flex-1 px-2.5 py-1.5 rounded-control bg-accent border border-accent text-on-accent text-copy disabled:opacity-50" onClick={submitEdit} disabled={edit.busy || !edit.key}>
-                  {edit.busy ? 'Replacing…' : 'Replace key'}
-                </button>
-                <button className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt" onClick={testEditKey} disabled={!edit.key}>Test</button>
-                <button className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50" disabled={edit.busy} onClick={() => setEdit(null)}>Cancel</button>
+                <Button variant="primary" className="flex-1" onClick={submitEdit} disabled={edit.busy || !edit.key}
+                  label={edit.busy ? 'Replacing…' : 'Replace key'} />
+                <Button onClick={testEditKey} disabled={!edit.key} label="Test" />
+                <Button disabled={edit.busy} onClick={() => setEdit(null)} label="Cancel" />
               </div>
             </div>
               ) : (
@@ -593,8 +584,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                       {confirmRm === t.id ? (
                         <div className="flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-control bg-[var(--pill-crit-bg)] border border-crit">
                           <span className="flex-1 text-note text-crit">Remove {t.label}?</span>
-                          <button className="px-2 py-0.5 rounded-control border border-crit text-crit text-note" aria-label={`Confirm remove ${t.label}`} onClick={() => remove(t.id)}>Remove</button>
-                          <button className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt" aria-label={`Keep ${t.label}`} onClick={() => setConfirmRm(null)}>Keep account</button>
+                          <Button variant="destructive" aria-label={`Confirm remove ${t.label}`} onClick={() => remove(t.id)} label="Remove" />
+                          <Button aria-label={`Keep ${t.label}`} onClick={() => setConfirmRm(null)} label="Keep account" />
                         </div>
                       ) : (
                         <>
@@ -602,8 +593,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                             <span>{t.id === activeId ? '●' : '○'}</span>
                             <span className="min-w-0 break-words">{t.label}</span>
                           </button>
-                          <button className={miniBtn} aria-label={`Change key for ${t.label}`} onClick={() => openEdit(t)}>Change key</button>
-                          <button className={miniBtn + ' hover:text-crit hover:border-crit'} aria-label={`Remove ${t.label}`} onClick={() => setConfirmRm(t.id)}>Remove</button>
+                          <Button aria-label={`Change key for ${t.label}`} onClick={() => openEdit(t)} label="Change key" />
+                          <Button aria-label={`Remove ${t.label}`} onClick={() => setConfirmRm(t.id)} label="Remove" />
                         </>
                       )}
                     </div>
@@ -614,19 +605,12 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 {tenantErr && <div role="alert" className="mb-3 text-note text-crit">{tenantErr}</div>}
                 {activeId && (
                   <div className="mb-3">
-                    <button
-                      className="w-full px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover disabled:opacity-60"
-                      disabled={connTest.busy}
-                      onClick={testConnection}
-                    >
-                      {connTest.busy ? 'Testing connection…' : 'Test active connection'}
-                    </button>
+                    <Button className="w-full" disabled={connTest.busy} onClick={testConnection}
+                      label={connTest.busy ? 'Testing connection…' : 'Test active connection'} />
                     {connTest.result && <div role="status" className="text-note text-muted px-1 pt-1.5">{connTest.result}</div>}
                   </div>
                 )}
-                <button className="w-full px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover mb-4" onClick={() => setAdd((a) => ({ ...a, open: true }))}>
-                  + Add connection
-                </button>
+                <Button className="w-full mb-4" onClick={() => setAdd((a) => ({ ...a, open: true }))} label="+ Add connection" />
 
                 {accountsError ? (
                   <div className="mb-4">
@@ -749,13 +733,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   </fieldset>
                   {writeTarget.writable ? (
                     <>
-                    <button
-                      className="w-full mt-2.5 px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover disabled:opacity-50"
-                      disabled={grantBusy}
-                      onClick={() => setWritable(false)}
-                    >
-                      {grantBusy ? 'Saving…' : 'Make read-only'}
-                    </button>
+                    <Button className="w-full mt-2.5" disabled={grantBusy} onClick={() => setWritable(false)}
+                      label={grantBusy ? 'Saving…' : 'Make read-only'} />
                     <div className="mt-3 pt-3 border-t border-card-border">
                       <Switch
                         checked={!!writeTarget.require_ref}
@@ -781,29 +760,13 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                         {writeTarget.label || writeTarget.tenant}. Only do this on a tenant you own.
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          className="flex-1 px-2.5 py-1.5 rounded-control border text-copy disabled:opacity-50"
-                          style={{ borderColor: 'var(--color-crit)', color: 'var(--color-crit)' }}
-                          disabled={grantBusy}
-                          onClick={() => setWritable(true)}
-                        >
-                          {grantBusy ? 'Saving…' : 'Yes, allow changes'}
-                        </button>
-                        <button
-                          className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt"
-                          onClick={() => { setConfirmGrant(false); setGrantErr('') }}
-                        >
-                          Cancel
-                        </button>
+                        <Button variant="destructive" className="flex-1" disabled={grantBusy} onClick={() => setWritable(true)}
+                          label={grantBusy ? 'Saving…' : 'Yes, allow changes'} />
+                        <Button onClick={() => { setConfirmGrant(false); setGrantErr('') }} label="Cancel" />
                       </div>
                     </div>
                   ) : (
-                    <button
-                      className="w-full mt-2.5 px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover"
-                      onClick={() => setConfirmGrant(true)}
-                    >
-                      Allow changes to this tenant…
-                    </button>
+                    <Button className="w-full mt-2.5" onClick={() => setConfirmGrant(true)} label="Allow changes to this tenant…" />
                   )}
                 </div>
               )}
@@ -839,28 +802,17 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 {axur.err && <div role="alert" className="mt-2 text-note text-crit">{axur.err}</div>}
                 {axur.msg && <div role="status" className="mt-2 text-note text-ok">{axur.msg}</div>}
                 <div className="flex gap-2 mt-2">
-                  <button
-                    className="flex-1 px-2.5 py-1.5 rounded-control bg-accent border border-accent text-on-accent text-copy disabled:opacity-50"
-                    onClick={saveAxur}
-                    disabled={axur.busy || !axur.key}
-                  >
-                    {axur.busy ? 'Saving…' : 'Save Axur key'}
-                  </button>
+                  <Button variant="primary" className="flex-1" onClick={saveAxur} disabled={axur.busy || !axur.key}
+                    label={axur.busy ? 'Saving…' : 'Save Axur key'} />
                   {axur.stored && confirmKey !== 'axur' && (
-                    <button
-                      className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50"
-                      onClick={() => setConfirmKey('axur')}
-                      disabled={axur.busy}
-                    >
-                      Remove Axur key
-                    </button>
+                    <Button onClick={() => setConfirmKey('axur')} disabled={axur.busy} label="Remove Axur key" />
                   )}
                 </div>
                 {axur.stored && confirmKey === 'axur' && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-control bg-[var(--pill-crit-bg)] border border-crit">
                     <span className="flex-1 text-note text-crit">Remove the saved Axur key?</span>
-                    <button disabled={axur.busy} className="px-2 py-0.5 rounded-control border border-crit text-crit text-note disabled:opacity-50" aria-label="Confirm remove Axur key" onClick={() => { setConfirmKey(null); clearAxur() }}>Remove</button>
-                    <button className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt" aria-label="Keep Axur key" onClick={() => setConfirmKey(null)}>Keep key</button>
+                    <Button variant="destructive" disabled={axur.busy} aria-label="Confirm remove Axur key" onClick={() => { setConfirmKey(null); clearAxur() }} label="Remove" />
+                    <Button aria-label="Keep Axur key" onClick={() => setConfirmKey(null)} label="Keep key" />
                   </div>
                 )}
               </div>
@@ -894,28 +846,17 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 {kentik.err && <div role="alert" className="mt-2 text-note text-crit">{kentik.err}</div>}
                 {kentik.msg && <div role="status" className="mt-2 text-note text-ok">{kentik.msg}</div>}
                 <div className="flex gap-2 mt-2">
-                  <button
-                    className="flex-1 px-2.5 py-1.5 rounded-control bg-accent border border-accent text-on-accent text-copy disabled:opacity-50"
-                    onClick={() => putKentik(kentik.email, kentik.token, 'Kentik login saved.')}
-                    disabled={kentik.busy || !kentik.email || !kentik.token}
-                  >
-                    {kentik.busy ? 'Saving…' : 'Save Kentik login'}
-                  </button>
+                  <Button variant="primary" className="flex-1" onClick={() => putKentik(kentik.email, kentik.token, 'Kentik login saved.')}
+                    disabled={kentik.busy || !kentik.email || !kentik.token} label={kentik.busy ? 'Saving…' : 'Save Kentik login'} />
                   {kentik.stored && confirmKey !== 'kentik' && (
-                    <button
-                      className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50"
-                      onClick={() => setConfirmKey('kentik')}
-                      disabled={kentik.busy}
-                    >
-                      Remove Kentik login
-                    </button>
+                    <Button onClick={() => setConfirmKey('kentik')} disabled={kentik.busy} label="Remove Kentik login" />
                   )}
                 </div>
                 {kentik.stored && confirmKey === 'kentik' && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-control bg-[var(--pill-crit-bg)] border border-crit">
                     <span className="flex-1 text-note text-crit">Remove the saved Kentik login?</span>
-                    <button disabled={kentik.busy} className="px-2 py-0.5 rounded-control border border-crit text-crit text-note disabled:opacity-50" aria-label="Confirm remove Kentik login" onClick={() => { setConfirmKey(null); putKentik('', '', 'Kentik login removed from the vault.') }}>Remove</button>
-                    <button className="px-2 py-0.5 rounded-control border border-border text-note text-field-txt" aria-label="Keep Kentik login" onClick={() => setConfirmKey(null)}>Keep login</button>
+                    <Button variant="destructive" disabled={kentik.busy} aria-label="Confirm remove Kentik login" onClick={() => { setConfirmKey(null); putKentik('', '', 'Kentik login removed from the vault.') }} label="Remove" />
+                    <Button aria-label="Keep Kentik login" onClick={() => setConfirmKey(null)} label="Keep login" />
                   </div>
                 )}
               </div>
@@ -998,9 +939,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 placeholder="X-Auth-Token for lock/admin actions"
               />
 
-              <button className="w-full px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-crit hover:text-crit disabled:opacity-50" onClick={lockNow} disabled={locking}>
-                {locking ? 'Locking…' : 'Lock vault now'}
-              </button>
+              <Button className="w-full" onClick={lockNow} disabled={locking} label={locking ? 'Locking…' : 'Lock vault now'} />
             </section>
           </div>
         </div>

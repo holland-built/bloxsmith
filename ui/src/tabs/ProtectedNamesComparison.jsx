@@ -4,6 +4,7 @@ import { nameView, summarize, visibleNames, fixText, inSystem } from '../lib/pro
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import './ProtectedNamesComparison.css'
 import Select from '../components/ax/Select.jsx'
+import '../components/ax/choices.css'
 
 const URL_DNS = '/api/protected-names/comparison'
 const CAP = 50
@@ -87,7 +88,7 @@ export default function ProtectedNamesComparison() {
         <option value="all">All DNS systems</option><option value="uddi">Universal DDI</option>
         {(report?.grids || []).map(grid => <option key={grid} value={`nios:${grid}`}>NIOS Grid: {grid}</option>)}
       </Select>
-      <label className="pn-only"><input type="checkbox" checked={onlyFound} onChange={event => setOnlyFound(event.target.checked)} /> Only names found</label>
+      <label className="pn-only"><input type="checkbox" className="ax-choice" checked={onlyFound} onChange={event => setOnlyFound(event.target.checked)} /> Only names found</label>
       <button type="button" className="pn-primary" onClick={() => check(true)}>Check again</button>
     </div>
     {error && <p role="alert" className="pn-warn">Could not check. {error}</p>}

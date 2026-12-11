@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { setPurpose, usePurpose } from '../lib/purpose.js'
 import { useGroups } from '../lib/groups.js'
+import './ax/choices.css'
 
 // "What is this Bloxsmith for?" (mockup demo.html, D 1: say what changes, two
 // large choices side by side). The same question in Finish setting up and in
@@ -30,8 +31,8 @@ export default function PurposeChoice({ idPrefix, removable = false, headingLeve
             return (
               <label key={id}
                 className={`block cursor-pointer rounded-control border bg-card p-4 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link ${on ? 'border-accent ring-1 ring-accent' : 'border-border'}`}>
-                <input type="radio" name={`${idPrefix}-purpose`} value={id} checked={on} onChange={() => setPurpose(id)}
-                  className="sr-only" aria-labelledby={`${idPrefix}-${id}-name`} aria-describedby={`${idPrefix}-${id}-says`} />
+                <input type="radio" className="ax-choice sr-only" name={`${idPrefix}-purpose`} value={id} checked={on} onChange={() => setPurpose(id)}
+aria-labelledby={`${idPrefix}-${id}-name`} aria-describedby={`${idPrefix}-${id}-says`} />
                 <strong id={`${idPrefix}-${id}-name`} className="block text-copy font-semibold text-txt mb-1">{title}</strong>
                 <span id={`${idPrefix}-${id}-says`} className="text-copy text-muted">{says}</span>
               </label>

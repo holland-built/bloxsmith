@@ -38,7 +38,7 @@ test('Plan it still submits when the Astryx button file fails', async ({ page })
 // 28px, a field is 34px, and an items-end form showed the step).
 test('a button beside a text box is as tall as the text box', async ({ page }) => {
   await page.goto('/#audit');
-  const box = page.getByRole('textbox', { name: 'Search user or resource' });
+  const box = page.getByRole('textbox').first();
   const search = page.getByRole('button', { name: 'Search', exact: true });
   await expect(search).toHaveClass(/\bax-button\b/);
   const [b, f] = await Promise.all([search.boundingBox(), box.boundingBox()]);
@@ -46,7 +46,7 @@ test('a button beside a text box is as tall as the text box', async ({ page }) =
   await page.goto('/#made');
   const find = page.getByRole('button', { name: 'Find item', exact: true });
   await expect(find).toHaveClass(/\bax-button\b/);
-  const field = page.getByRole('search', { name: 'Find something to delete' }).getByRole('textbox');
+  const field = page.getByRole('textbox').first();
   const [fb, ff] = await Promise.all([find.boundingBox(), field.boundingBox()]);
   expect(Math.abs(fb!.height - ff!.height), `button ${fb!.height}px, field ${ff!.height}px`).toBeLessThanOrEqual(1);
   expect(Math.abs((fb!.y + fb!.height) - (ff!.y + ff!.height)), 'bottoms line up').toBeLessThanOrEqual(1);

@@ -6,9 +6,7 @@
   --frame-rail: 84px;
   --frame-rail-open: 232px;
   --frame-tint: var(--color-accent-muted);
-  --frame-ring: transparent;
   --frame-hover: var(--color-accent-muted);
-  --frame-pop: var(--shadow-overlay);
 }
 
 .frame-root { min-height: 100dvh; display: flex; }
@@ -16,7 +14,7 @@
 .frame-main { flex: 1; min-width: 0; outline: none; }
 
 /* ---------- shared controls ---------- */
-.frame-icon, .frame-link, .frame-dock-item, .frame-menu-btn {
+.frame-icon, .frame-menu-btn {
   -webkit-tap-highlight-color: transparent;
   transition-property: background-color, color, scale;
   transition-duration: 150ms;
@@ -28,13 +26,13 @@
   border: 1px solid transparent; border-radius: var(--radius-control);
   color: var(--color-muted); background: transparent; cursor: pointer;
 }
-.frame-icon:active, .frame-menu-btn:active, .frame-dock-item:active { scale: .96; }
+.frame-icon:active, .frame-menu-btn:active { scale: .96; }
 .frame-menu-btn[aria-expanded='true'] { background: var(--frame-tint); color: var(--color-txt); }
 .frame-dot {
   position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: var(--radius-mark);
   background: var(--color-accent); border: 2px solid var(--color-bg); box-sizing: content-box;
 }
-:is(.frame-icon, .frame-menu-btn, .frame-link, .frame-dock-item, .frame-logo, .frame-tools button, .frame-tools select):focus-visible {
+:is(.frame-icon, .frame-menu-btn, .frame-logo, .frame-tools button, .frame-tools select):focus-visible {
   outline: 2px solid var(--color-accent); outline-offset: 1px;
 }
 
@@ -93,64 +91,11 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-rail-head { height: var(--frame-top); flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px 0 12px; white-space: nowrap; }
 .frame-rail[data-full] .frame-rail-head { justify-content: flex-start; gap: 10px; padding-inline: 17px 8px; }
 .frame-rail-name { min-width: 0; flex: 1; }
-.frame-rail-toggle svg { rotate: -90deg; transition: rotate 150ms ease-out; }
-.frame-rail-toggle[aria-expanded='true'] svg { rotate: 90deg; }
 .frame-nav { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px 6px 16px; display: flex; flex-direction: column; gap: 2px; }
 .frame-rail[data-full] .frame-nav { padding-inline: 8px; }
-.frame-nav-gap { height: 10px; flex: none; }
-.frame-link {
-  position: relative; width: 100%; min-height: 34px; display: flex; align-items: center; gap: 10px; padding: 6px 11px;
-  border: 0; border-radius: var(--radius-control); background: transparent; white-space: nowrap;
-  font-size: var(--text-label); text-align: start; text-decoration: none; cursor: pointer;
-}
-.frame-link > svg { flex: none; }
-.frame-link-text { min-width: 0; flex: 1; }
-
-/* Narrow: the icon with its word underneath. Long names wrap. */
-.frame-rail:not([data-full]) :is(.frame-nav > .frame-link, .frame-group) {
-  flex-direction: column; justify-content: center; gap: 3px; min-height: 50px; padding: 5px 3px;
-  white-space: normal; text-align: center; font-size: var(--text-note); line-height: 1.2;
-}
-.frame-rail:not([data-full]) :is(.frame-nav > .frame-link, .frame-group) > svg { width: 18px; height: 18px; }
-.frame-rail:not([data-full]) :is(.frame-nav > .frame-link, .frame-group) > .frame-link-text { flex: none; width: 100%; overflow-wrap: break-word; }
-/* Bold text is wider. Each word keeps room for its own bold copy (hidden, in
-   the same grid cell), so the current item turning bold never wraps onto a new
-   line and pushes every item below it down (GUI audit E4, 2026-11-25). */
-.frame-rail:not([data-full]) .frame-link-text[data-label] { display: grid; }
-.frame-rail:not([data-full]) .frame-link-text[data-label] > :first-child,
-.frame-rail:not([data-full]) .frame-link-text[data-label]::after { grid-area: 1 / 1; align-self: center; }
-.frame-rail:not([data-full]) .frame-link-text[data-label]::after { content: attr(data-label); font-weight: 600; visibility: hidden; }
-.frame-group[aria-expanded='true'] { background: var(--frame-hover); color: var(--color-txt); }
-.frame-rail[data-full] .frame-group[aria-expanded='true'] { background: transparent; }
-
-/* Where you are: quiet grey and bold text, as in the picked mockup. */
-.frame-link:is([aria-current='page'], [aria-current='true']) {
-  background: var(--color-accent-muted);
-  color: var(--color-txt); font-weight: 600;
-}
-.frame-link:is([aria-current='page'], [aria-current='true']) > svg { color: var(--color-txt); }
-.frame-group[data-holds-page] { color: var(--color-txt); }
-.frame-fold { display: inline-grid; flex: none; transition: rotate 150ms ease-out; }
-.frame-fold[data-open] { rotate: 180deg; }
-.frame-sub { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px 26px; }
-.frame-sublink { min-height: 30px; padding-block: 4px; }
-
-/* The small panel beside the narrow bar. Fixed, so the bar's scrolling cannot clip it. */
-.frame-panel {
-  position: fixed; inset-inline-start: calc(var(--frame-rail) + 6px); top: 8px; z-index: 30;
-  width: max-content; min-width: 170px; max-width: 240px; max-height: calc(100dvh - 16px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); box-shadow: var(--frame-pop); overscroll-behavior: contain;
-}
-/* The group's name as a small muted heading, as in the owner's pick (2026-12-02). */
-.frame-panel-title { padding: 2px 8px 6px; font-size: var(--text-hint); color: var(--color-muted); }
-.frame-panel .frame-sublink { padding-inline: 8px; color: var(--color-txt); }
-.frame-panel .frame-sublink { min-height: 34px; white-space: normal; }
 
 @media (hover: hover) {
   .frame-icon:hover, .frame-menu-btn:hover, .frame-refresh button:not(:disabled):hover, .frame-tools [data-theme-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
-  .frame-link:not([aria-current='page']):hover { background: var(--frame-hover); color: var(--color-txt); }
-  .frame-dock-item:not([aria-current='page']):hover { color: var(--color-txt); }
 }
 
 /* The first Tab stop: off screen until it has focus. */
@@ -170,13 +115,6 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
    round 2, R2-A3: cancelled here, it read as a caption). While its dialog is
    open it takes the tint of what is picked. */
 [data-layout-arrange][aria-expanded='true'] { background: var(--frame-tint); color: var(--color-txt); }
-
-@media (pointer: coarse) {
-  .frame-link, .frame-sublink { min-height: 44px; }
-}
-
-/* ---------- phone bottom bar ---------- */
-.frame-dock { display: none; }
 
 /* With the full side list, the header has only 512px at tablet width.
    Keep every control reachable by letting its rows wrap. */
@@ -207,32 +145,11 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-tools .frame-refresh select, .frame-tools .frame-refresh-off { display: none; }
   .frame-tools > button[aria-label='Help for this page'] { width: 36px; height: 36px; justify-content: center; padding: 0; color: var(--color-muted); }
   .frame-main { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
-  .frame-dock {
-    position: fixed; z-index: 40; inset-inline: 0; inset-block-end: 0;
-    display: flex; align-items: center; gap: 2px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
-    background: var(--color-card); border-top: 1px solid var(--color-card-border);
-  }
-  .frame-dock-item {
-    position: relative; flex: 1 1 0; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 4px 2px; border-radius: var(--radius-control); color: var(--color-muted);
-    font-size: var(--text-hint); line-height: 1.15; text-align: center; text-decoration: none;
-  }
-  .frame-dock-item:not([aria-current='page']) > span {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
-  /* Its share is fixed (basis 0), so a long name wraps onto a second line
-     instead of taking the other icons under 44px wide (GUI audit R2-E3). */
-  .frame-dock-item[aria-current='page'] {
-    flex: 2.6 1 0; min-width: 0; overflow-wrap: anywhere; background: var(--frame-tint); box-shadow: inset 0 0 0 1px var(--frame-ring);
-    color: var(--color-txt); font-weight: 600;
-  }
-  .frame-dock-item[aria-current='page'] > svg { flex: none; color: var(--color-txt); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .frame-icon, .frame-menu-btn, .frame-link, .frame-dock-item { transition-property: background-color, color; }
-  .frame-rail-toggle svg, .frame-fold { transition: none; }
-  .frame-icon:active, .frame-menu-btn:active, .frame-dock-item:active { scale: none; }
+  .frame-icon, .frame-menu-btn { transition-property: background-color, color; }
+  .frame-icon:active, .frame-menu-btn:active { scale: none; }
 }
 
 /* menu groups */

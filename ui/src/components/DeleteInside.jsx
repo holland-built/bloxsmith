@@ -5,6 +5,7 @@
 // still checked and confirmed by the server on its own.
 import { useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
+import Button from './ax/Button.jsx'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { planInside, replanInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -182,9 +183,9 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
           </button>
         )}
         {phase === 'confirm' && <button ref={cancelRef} type="button" onClick={() => onClose(false)} className={btn}>{stays.length > 0 || error ? 'Close' : 'Cancel'}</button>}
-        {phase === 'done' && failed.length > 0 && <button type="button" disabled={gate.blocked} onClick={retry} className={btn}>Try the rest again</button>}
-        {phase === 'done' && <button type="button" onClick={refresh} className={btn}>Refresh the list</button>}
-        {phase === 'done' && <button type="button" onClick={() => onClose(true)} className={btn}>Close</button>}
+        {phase === 'done' && failed.length > 0 && <Button disabled={gate.blocked} onClick={retry} label="Try the rest again" />}
+        {phase === 'done' && <Button onClick={refresh} label="Refresh the list" />}
+        {phase === 'done' && <Button onClick={() => onClose(true)} label="Close" />}
       </div>
     </div>
   )

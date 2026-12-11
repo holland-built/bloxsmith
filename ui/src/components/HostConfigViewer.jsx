@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Empty, FeedUnavailable, FOCUS_RING, Skeleton } from './ui.jsx'
 import { Drawer } from './ax/Dialog.jsx'
+import Button from './ax/Button.jsx'
 import { failureText } from '../lib/api.js'
 import { formatWhen } from '../lib/dates.js'
 
@@ -144,13 +145,7 @@ export default function HostConfigViewer({ host, onClose }) {
                 What this host loaded, as Infoblox last saved it. Passwords and secret keys show as (hidden).
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className={`shrink-0 px-2 py-1 rounded-control border border-border bg-field text-field-txt text-note ${FOCUS_RING}`}
-            >
-              Close
-            </button>
+            <Button className="shrink-0" onClick={onClose} label="Close" />
           </div>
           {!gridMember && (
             <div className="flex items-center gap-3 flex-wrap">
@@ -170,13 +165,7 @@ export default function HostConfigViewer({ host, onClose }) {
                 ))}
               </div>
               {files.some((f) => !f.withheld) && (
-                <button
-                  type="button"
-                  onClick={copy}
-                  className={`px-2.5 py-1 rounded-control bg-accent text-on-accent text-note font-medium ${FOCUS_RING}`}
-                >
-                  Copy
-                </button>
+                <Button variant="primary" onClick={copy} label="Copy" />
               )}
               <span role="status" className="text-note text-muted">{copied}</span>
               {facts && <span className="text-note text-dim ml-auto">{facts}</span>}

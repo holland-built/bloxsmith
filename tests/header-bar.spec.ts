@@ -404,7 +404,7 @@ test('a failed install fits a phone bar, and Settings carries the dot', async ({
   await page.route('**/api/update/apply', (route) => json(route, { error: LONG_ERROR }, 500));
   await page.goto('/#overview');
   await installFromSettings(page);
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status')).toContainText(LONG_ERROR);
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S/ })).toContainText(LONG_ERROR);
   await page.keyboard.press('Escape');
 
   await expect(page.locator('header').getByText(LONG_ERROR)).toBeHidden();
@@ -426,7 +426,7 @@ for (const [w, h] of [
     await page.route('**/api/update/apply', (route) => json(route, { error: LONG_ERROR }, 500));
     await page.goto('/#overview');
     await installFromSettings(page);
-    await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status')).toContainText(LONG_ERROR);
+    await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S/ })).toContainText(LONG_ERROR);
     await page.keyboard.press('Escape');
     await headerFits(page);
   });
@@ -438,7 +438,7 @@ test('a failed install is spelled out in the bar where there is room for it', as
   await page.route('**/api/update/apply', (route) => json(route, { error: LONG_ERROR }, 500));
   await page.goto('/#overview');
   await installFromSettings(page);
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status')).toContainText(LONG_ERROR);
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S/ })).toContainText(LONG_ERROR);
   await page.keyboard.press('Escape');
 
   await expect(page.locator('header').getByText(LONG_ERROR)).toBeVisible();
@@ -451,7 +451,7 @@ test('an install in progress fits a phone bar', async ({ page }) => {
   await page.route('**/api/update/status', (route) => json(route, { phase: 'downloading', pct: 10, running: true }));
   await page.goto('/#overview');
   await installFromSettings(page);
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status')).toContainText('Installing the update');
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S/ })).toContainText('Installing the update');
   await page.keyboard.press('Escape');
 
   await expect(page.locator('header').getByText('Updating…')).toBeHidden();

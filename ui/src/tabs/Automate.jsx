@@ -26,6 +26,7 @@ import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
 import Select from '../components/ax/Select.jsx'
+import '../components/ax/choices.css'
 const QuickWritePreview = lazy(() => import('../components/WritePreview.jsx'))
 
 const REGIONS = [
@@ -259,7 +260,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
         <div className="flex gap-4">
           {REGIONS.map((g) => (
             <label key={g.value} className="flex items-center gap-1 text-copy text-txt">
-              <input type="radio" name="demo-region" value={g.value} checked={region === g.value}
+              <input type="radio" className="ax-choice" name="demo-region" value={g.value} checked={region === g.value}
                 onChange={() => { setRegion(g.value); reset() }} />
               {g.label}
             </label>
@@ -267,7 +268,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
         </div>
       </fieldset>
       <label className="flex items-center gap-2 text-copy text-txt">
-        <input type="checkbox" checked={server} onChange={(e) => { setServer(e.target.checked); reset() }} />
+        <input type="checkbox" className="ax-choice" checked={server} onChange={(e) => { setServer(e.target.checked); reset() }} />
         Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)
       </label>
       {more?.()}
@@ -359,7 +360,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {CLOUDS.map((c) => (
             <label key={c.value} className="flex items-center gap-1 text-copy text-txt">
-              <input type="radio" name="network-cloud" value={c.value} checked={cloud === c.value} onChange={() => pickCloud(c.value)} />
+              <input type="radio" className="ax-choice" name="network-cloud" value={c.value} checked={cloud === c.value} onChange={() => pickCloud(c.value)} />
               {c.label}
             </label>
           ))}
@@ -497,17 +498,17 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   </>
   const details = <>
     {job === 'ip' && <>{field('count', 'How many addresses', { type: 'number', min: 1 })}{field('name', 'Name (optional)', { placeholder: 'host-01' })}
-      <label><input type="checkbox" checked={a.device} disabled={Number(a.count) !== 1} onChange={(e) => change({ device: e.target.checked })} /> Lock to one device (MAC address)</label>
+      <label><input type="checkbox" className="ax-choice" checked={a.device} disabled={Number(a.count) !== 1} onChange={(e) => change({ device: e.target.checked })} /> Lock to one device (MAC address)</label>
       {a.device && single && <>{field('mac', 'Device MAC address', { placeholder: 'aa:bb:cc:dd:ee:ff', 'aria-invalid': macBad, 'aria-describedby': macBad ? 'job-mac-error' : undefined })}
         {macBad ? <FieldError id="job-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError> : <p>Preview checks this device has no reservation yet.</p>}</>}
-      <label><input type="checkbox" checked={a.dnsOn} disabled={Number(a.count) !== 1} onChange={(e) => change({ dnsOn: e.target.checked })} /> Also give it a DNS name</label>
+      <label><input type="checkbox" className="ax-choice" checked={a.dnsOn} disabled={Number(a.count) !== 1} onChange={(e) => change({ dnsOn: e.target.checked })} /> Also give it a DNS name</label>
       {a.dnsOn && Number(a.count) === 1 && picker('dnsZone', 'Zone', zoneOptions, 'Pick a DNS zone')}</>}
     {job === 'dns' && <><label className="flex flex-col gap-1">Type<Select className={FIELD_CLS} value={a.type} onChange={(e) => {
       const type = e.target.value; change({ type, ...((type === 'PTR') !== (a.type === 'PTR') ? { zone: '' } : {}) })
     }}>{['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'NS', 'CAA'].map((v) => <option key={v}>{v}</option>)}</Select></label>
       {a.type === 'PTR' && picker('zone', 'Zone (reverse zones)', zoneOptions, 'Pick a reverse DNS zone')}
       {field('name', 'Name', { placeholder: 'host or @' })}{field('value', 'Value', { placeholder: 'e.g. 192.0.2.10' })}{field('ttl', 'Lifetime in seconds (optional)', { type: 'number', min: 0 })}</>}
-    {job === 'network' && <><fieldset><legend>This network is for</legend><div className="flex flex-wrap gap-3">{CLOUDS.map((c) => <label key={c.value}><input type="radio" name="network-cloud" checked={a.cloud === c.value}
+    {job === 'network' && <><fieldset><legend>This network is for</legend><div className="flex flex-wrap gap-3">{CLOUDS.map((c) => <label key={c.value}><input type="radio" className="ax-choice" name="network-cloud" checked={a.cloud === c.value}
       onChange={() => change({ cloud: c.value, cidr: c.maxPrefix && Number(a.cidr) > c.maxPrefix ? String(c.maxPrefix) : a.cidr })} /> {c.label}</label>)}</div></fieldset>
       {cloud.maxPrefix && <p>{cloud.name} does not allow a network smaller than /{cloud.maxPrefix} ({sizeWords(cloud.maxPrefix)}).</p>}
       <DevicesInput prefix={a.cidr} minPrefix={SIZE_MIN} maxPrefix={cloud.maxPrefix ?? SIZE_MAX} held={cloud.held ?? 0} onPrefix={(cidr) => change({ cidr })} />
@@ -516,8 +517,8 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
       {field('site', 'Site name', { onChange: (e) => change({ site: siteText(e.target.value) }), placeholder: 'e.g. branch-boston' })}
       {!tplApi.loading && !templates.length && <p>No site templates are ready. Add a site template in Bloxsmith’s templates folder, then come back.</p>}</>}
     {job === 'demo' && <>{field('customer', 'Customer or call name', { onChange: (e) => change({ customer: siteText(e.target.value) }), placeholder: 'e.g. acme-bank' })}
-      <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
-      <label><input type="checkbox" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)</label></>}
+      <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" className="ax-choice" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
+      <label><input type="checkbox" className="ax-choice" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)</label></>}
   </>
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return

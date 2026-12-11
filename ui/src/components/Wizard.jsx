@@ -7,6 +7,7 @@ import { JOB_GROUPS } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
+import './ax/choices.css'
 
 const WizardAccess = lazy(() => import('./WizardAccess.jsx'))
 const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ default: m.QuickJob })))
@@ -14,7 +15,7 @@ const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ defaul
 export function JobChoices({ job, account, onPick, allowed = () => true }) {
   return <><fieldset className="wizard-choices"><legend className="sr-only">What do you want to do</legend>
     {JOB_GROUPS[0][1].filter(([id]) => allowed(id)).map(([id, label]) => <label className="wizard-choice" key={id}>
-      <input type="radio" name="wizard-job" checked={job === id} onChange={() => {
+      <input type="radio" className="ax-choice" name="wizard-job" checked={job === id} onChange={() => {
         if (readDraft(localStorage, `job-${id}`, account).completed) saveDraft(localStorage, `job-${id}`, account, {})
         onPick(id)
       }} />{label}

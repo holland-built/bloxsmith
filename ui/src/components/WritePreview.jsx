@@ -16,6 +16,8 @@
 import { useRef } from 'react'
 import CheckedAgainst from './CheckedAgainst.jsx'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
+import './ax/choices.css'
+import Button from './ax/Button.jsx'
 
 
 // Back to the job's form: the first field of the form this preview belongs to.
@@ -35,7 +37,7 @@ function Line({ line, onToggle }) {
       <label className={`flex items-start gap-2.5 ${locked ? 'cursor-default' : 'cursor-pointer'}`}>
         <input
           type="checkbox"
-          className="mt-1 shrink-0"
+          className="ax-choice mt-1 shrink-0"
           checked={checked}
           disabled={locked}
           onChange={(e) => onToggle?.(line.key, e.target.checked)}
@@ -79,13 +81,7 @@ export default function WritePreview({ lines, onToggle, checkedRes, about, check
       <div className="flex flex-wrap items-center gap-3">
         {typeof apply === 'function' ? apply(changesLabel(tickedCount(lines))) : apply}
         {back !== false && (
-          <button
-            type="button"
-            onClick={() => (back ? back.onClick() : backToForm(box.current))}
-            className="px-3.5 py-1.5 rounded-control text-copy bg-fill-quiet text-txt"
-          >
-            {back ? back.label : 'Change the form'}
-          </button>
+          <Button onClick={() => (back ? back.onClick() : backToForm(box.current))} label={back ? back.label : 'Change the form'} />
         )}
       </div>
     </div>

@@ -5,6 +5,7 @@ import { API_KEY_BOX } from '../lib/secretBox.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { vpost } from '../lib/authFetch.js'
 import Select from './ax/Select.jsx'
+import Button from './ax/Button.jsx'
 
 // The AI tab's provider: one form, used in Settings > Integrations and in the
 // setup checklist. Any provider that takes OpenAI-style chat requests works;
@@ -149,12 +150,8 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
       {ai.err && <div role="alert" className="mt-2 text-note text-crit">{ai.err}</div>}
       {ai.msg && <div role="status" className="mt-2 text-note text-ok">{ai.msg}</div>}
       <div className="flex gap-2 mt-2">
-        <button className="px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt disabled:opacity-50" onClick={test} disabled={ai.busy || !(ai.key || hasKey)}>
-          {ai.busy ? 'Working…' : 'Test'}
-        </button>
-        <button className="flex-1 px-2.5 py-1.5 rounded-control bg-accent border border-accent text-on-accent text-copy disabled:opacity-50" onClick={save} disabled={ai.busy || !(ai.key || hasKey)}>
-          Save AI provider
-        </button>
+        <Button onClick={test} disabled={ai.busy || !(ai.key || hasKey)} label={ai.busy ? 'Working…' : 'Test'} />
+        <Button variant="primary" className="flex-1" onClick={save} disabled={ai.busy || !(ai.key || hasKey)} label="Save AI provider" />
       </div>
     </div>
   )

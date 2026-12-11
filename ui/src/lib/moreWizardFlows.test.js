@@ -374,7 +374,7 @@ test('a failed demo build keeps step five, marks and log, and rechecks before re
   assert.match(textOf(form.current.props.steps[4].body), /Could not make the network/)
   assert.equal(nodes(form.current.props.steps[4].body, n => n.type?.name === 'Mark')[0].props.state, 'fail')
   assert.equal(form.current.props.flow.error, 'The host stopped answering.')
-  assert.equal(nodes(wizard.current, n => n.type === 'button' && n.props.children.includes('Preview')).length, 1)
+  assert.equal(nodes(wizard.current, n => n.type === 'button' && String(n.props.label ?? n.props.children).includes('Preview')).length, 1)
   assert.equal(demo.streams.length, 2, 'showing the failure must not restart a run')
   demo.settings().flow.onApply(); assert.equal(demo.streams.length, 2, 'a failed build needs new checks')
   demo.settings().flow.onPreview(); demo.page.render()
@@ -414,7 +414,7 @@ test('failed checks during a demo build retry stay visible with another Preview'
   const preview = demo.settings().flow.renderPreview(() => 'Build it')
   assert.match(textOf(preview), /Not ready/)
   assert.match(textOf(preview), /Check the saved sign-in key/)
-  assert.equal(nodes(preview, n => n.type === 'button' && n.props.children.includes('Preview')).length, 1)
+  assert.equal(nodes(preview, n => n.type === 'button' && String(n.props.label ?? n.props.children).includes('Preview')).length, 1)
   assert.equal(demo.settings().flow.applyDisabled, true)
 })
 

@@ -8,6 +8,7 @@ import { useApi } from '../lib/api.js'
 import { withChangeRef, withToken } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
+import Button from '../components/ax/Button.jsx'
 
 // The Demo server page: build a NIOS-X VM on Proxmox with the next free IP,
 // give it DNS, prove it answers, then tear down exactly what the run made.
@@ -15,9 +16,6 @@ import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 // shows the plan first, and streams each step as it happens.
 
 const btnCls = 'px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40 disabled:cursor-not-allowed'
-const primary = { background: COLORS.accent, color: COLORS.onAccent }
-const greyed = { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)', opacity: 1 }
-const danger = { background: COLORS.crit, color: COLORS.onCrit }
 
 
 // Why Tear down is off, or ''. A run with no recorded account stays removable.
@@ -127,8 +125,8 @@ export default function DemoServer() {
   </div>
   const check = (why) => <div className="flex flex-col gap-3">
     <p>Preview checks the connection, image and demo network. It builds nothing.</p>
-    <button className={btnCls} disabled={busy || !!why} aria-describedby={why ? 'demo-preview-needs' : undefined}
-      style={busy || why ? greyed : plan?.ready ? { color: 'var(--color-txt)' } : primary} onClick={preview}>{busy ? 'Checking…' : 'Preview'}</button>
+    <Button variant={plan?.ready ? 'secondary' : 'primary'} disabled={busy || !!why} aria-describedby={why ? 'demo-preview-needs' : undefined}
+      onClick={preview} label={busy ? 'Checking…' : 'Preview'} />
     {why && <p id="demo-preview-needs">To preview, {why}.</p>}
     {plan && <ul className="flex flex-col gap-1.5">{plan.checks?.map((c) => <li key={c.says} className="text-copy">
       <span style={{ color: c.ok ? COLORS.ok : COLORS.crit }}>{c.ok ? 'Ready' : 'Not ready'}</span>{' '}{c.says}
@@ -223,8 +221,8 @@ export default function DemoServer() {
                               <ul className="text-note list-disc pl-5">{removing.removes.map((x) => <li key={x}>{x}</li>)}</ul>
                               <div className="flex gap-2">
                                 {refGate.box}
-                                <button className={btnCls} style={danger} disabled={refGate.blocked} onClick={() => removeRun(r.change)}>Remove these</button>
-                                <button className={btnCls} onClick={() => setRemoving(null)}>Keep these</button>
+                                <Button variant="destructive" disabled={refGate.blocked} onClick={() => removeRun(r.change)} label="Remove these" />
+                                <Button onClick={() => setRemoving(null)} label="Keep these" />
                               </div>
                             </div>
                           )}

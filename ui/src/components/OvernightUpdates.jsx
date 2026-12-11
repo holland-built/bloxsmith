@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import TextInput from './ax/TextInput.jsx';
+import Button from './ax/Button.jsx';
 import { loadOvernight, overnightResult, overnightSaveBody, saveOvernight } from '../lib/overnight.js';
 import { MACHINE_TEXT } from '../lib/machineText.js';
 
@@ -76,32 +77,11 @@ export default function OvernightUpdates({ fieldCls }) {
           )}
           {cfg.enabled ? (
             <div className="flex gap-2 mt-2">
-              <button
-                type="button"
-                onClick={() => save(true)}
-                disabled={busy || !time || time === cfg.time}
-                className="flex-1 px-2.5 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-50"
-              >
-                Save time
-              </button>
-              <button
-                type="button"
-                onClick={() => save(false)}
-                disabled={busy}
-                className="flex-1 px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover disabled:opacity-50"
-              >
-                Turn off
-              </button>
+              <Button variant="primary" className="flex-1" onClick={() => save(true)} disabled={busy || !time || time === cfg.time} label="Save time" />
+              <Button className="flex-1" onClick={() => save(false)} disabled={busy} label="Turn off" />
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => save(true)}
-              disabled={busy || !time}
-              className="w-full mt-2 px-2.5 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-50"
-            >
-              Turn on overnight updates
-            </button>
+            <Button variant="primary" className="w-full mt-2" onClick={() => save(true)} disabled={busy || !time} label="Turn on overnight updates" />
           )}
         </>
       )}
