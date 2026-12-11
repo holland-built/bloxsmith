@@ -114,7 +114,7 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
     if (process.env.STATUS_SHOT_PHASE !== 'before') {
       await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
       const loading = page.locator('[data-case="default"] span').filter({ hasText: /^Loading…$/ });
-      expect(await loading.evaluate(el => getComputedStyle(el).fontSize)).toBe(width === 390 ? '14px' : '11px');
+      expect(await loading.evaluate(el => getComputedStyle(el).fontSize)).toBe('11px');
     }
     const pairs = await page.evaluate(() => {
       const rgb = (s: string) => s.match(/[\d.]+/g)!.map(Number);

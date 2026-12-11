@@ -13,6 +13,6 @@ export default function Skeleton({ h = 140 }) {
     <ControlBoundary fallback={<div aria-hidden="true" className={shape} />}>
       <AstryxSkeleton height="100%" radius={2} className={`ax-skeleton ${shape}`} />
     </ControlBoundary>
-    <span className="absolute inset-0 grid place-items-center text-copy sm:text-note text-muted">Loading…</span>
+    <span className="absolute inset-0 grid place-items-center text-note text-muted">Loading…</span>
   </div>
 }
