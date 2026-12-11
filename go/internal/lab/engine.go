@@ -1042,7 +1042,11 @@ func (e *Engine) Teardown(ctx context.Context, id string) (*Build, error) {
 
 	if b.AWS.State != "" && b.AWS.State != "removed" {
 		if err := e.removeCloud(ctx, b); err != nil {
-			b.Left = append(b.Left, "Cloud: "+err.Error())
+			label := "Cloud"
+			if c, cerr := cloudOf(b.Cloud); cerr == nil {
+				label = c.Label()
+			}
+			b.Left = append(b.Left, label+": "+err.Error())
 		} else {
 			b.AWS.State = "removed"
 		}

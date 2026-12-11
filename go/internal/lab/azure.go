@@ -65,7 +65,7 @@ func (azureCloud) Account(ctx context.Context, e *Engine, h Half) (string, error
 		return "", fmt.Errorf("Azure is not signed in to subscription %s. Run: az login", h.Scope)
 	}
 	if !strings.EqualFold(a.ID, h.Scope) || a.TenantID == "" || a.User.Name == "" || a.User.Type == "" || a.State != "Enabled" {
-		return "", fmt.Errorf("Azure did not confirm an enabled subscription and signed-in identity for %s", h.Scope)
+		return "", fmt.Errorf("Azure did not confirm an enabled subscription and signed-in identity for %s. Run: az account set --subscription %s", h.Scope, h.Scope)
 	}
 	return strings.ToLower(a.ID + "/" + a.TenantID + "/" + a.User.Type + "/" + a.User.Name), nil
 }

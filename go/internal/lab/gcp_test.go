@@ -441,9 +441,15 @@ func TestGCPPreflightWithoutCustomer(t *testing.T) {
 }
 
 func TestGCPPreflightRejectsExpiredToken(t *testing.T) {
-	e, _, c := gcpSetup(t); c.failToken = true
+	e, _, c := gcpSetup(t)
+	c.failToken = true
 	for _, check := range e.PreflightInput(ctx, gcpInput()) {
-		if strings.Contains(check.Says, "signed in") { if check.OK {t.Fatal("expired credentials reported signed in")}; return }
+		if strings.Contains(check.Says, "signed in") {
+			if check.OK {
+				t.Fatal("expired credentials reported signed in")
+			}
+			return
+		}
 	}
 	t.Fatal("missing sign-in check")
 }
