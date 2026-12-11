@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import TextInput from './ax/TextInput.jsx';
 import { loadOvernight, overnightResult, overnightSaveBody, saveOvernight } from '../lib/overnight.js';
 import { MACHINE_TEXT } from '../lib/machineText.js';
 
@@ -59,7 +60,7 @@ export default function OvernightUpdates({ fieldCls }) {
           <label htmlFor="overnight-time" className="block mt-3 mb-1 text-note text-dim">
             Time ({zone})
           </label>
-          <input
+          <TextInput
             id="overnight-time"
             type="time"
             value={time}

@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
@@ -628,7 +629,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
   const controls = (
     <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <span className="text-note text-muted">{countLabel}</span>
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Search name or IP"
             placeholder="Search name, IP…"
             value={filter}

@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Site lists: put a list of websites into a security policy (owner,
 // 2026-11-12). The sites come from the top sites, a CSV file or pasted text.
@@ -208,7 +209,7 @@ function ListSites({ listId, ro }) {
       </p>
       {(items.length > SHOW_SITES || q) && (
         <Field label="Find a site in this list">
-          <input {...MACHINE_TEXT} type="search" className={`${FIELD_CLS} max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <TextInput {...MACHINE_TEXT} type="search" className={`${FIELD_CLS} max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
         </Field>
       )}
       <ul className="mt-2">
@@ -579,7 +580,7 @@ export default function SiteLists() {
                 <>
                   <div className="flex flex-wrap items-end gap-2">
                     <Field label="How many, from the top">
-                      <input {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX_SITES} value={top}
+                      <TextInput {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX_SITES} value={top}
                         onChange={(e) => { loadSeq.current++; setTop(e.target.value); setTops(null); setLoading(false); flow.markStale() }} />
                     </Field>
                     <button type="button" onClick={loadTop} disabled={loading}
@@ -597,7 +598,7 @@ export default function SiteLists() {
               )}
               {source === 'paste' && (
                 <Field label="One site per line, or separated by commas">
-                  <textarea {...MACHINE_TEXT} className={FIELD_CLS} rows={6} value={pasted}
+                  <TextInput multiline {...MACHINE_TEXT} className={FIELD_CLS} rows={6} value={pasted}
                     onChange={(e) => { setPasted(e.target.value); flow.markStale() }} placeholder={'e.g. example.com\nexample.org'} />
                 </Field>
               )}
@@ -615,7 +616,7 @@ export default function SiteLists() {
 
           <div className="flex flex-col gap-2">
             <Field label="Sites never to add, one per line (kept for this account)">
-              <textarea {...MACHINE_TEXT} className={FIELD_CLS} rows={3} value={neverEdit?.text ?? savedNever.join('\n')} disabled={!neverReady}
+              <TextInput multiline {...MACHINE_TEXT} className={FIELD_CLS} rows={3} value={neverEdit?.text ?? savedNever.join('\n')} disabled={!neverReady}
                 onChange={(e) => {
                   const text = e.target.value
                   setNeverEdit((was) => ({ text, tenant: was ? was.tenant : neverApi.data?.tenant }))
@@ -647,7 +648,7 @@ export default function SiteLists() {
             <div className="pl-6">
               {listMode === 'new' ? (
                 <Field label="New list name">
-                  <input {...MACHINE_TEXT} className={FIELD_CLS} value={listName} onChange={(e) => edit(setListName)(e.target.value)} placeholder="e.g. top-sites" />
+                  <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={listName} onChange={(e) => edit(setListName)(e.target.value)} placeholder="e.g. top-sites" />
                 </Field>
               ) : (
                 <Field label="List" group>

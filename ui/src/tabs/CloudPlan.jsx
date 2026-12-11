@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 // "Cloud: planned vs built" on the Network page: pick the IP space that holds
 // the plan, and its subnets are compared with what cloud discovery found
 // (GET /api/ipam/cloud-plan, go/internal/dashboard/cloudplan.go). Read-only.
@@ -89,7 +90,7 @@ function Report({ report }) {
               )
             })}
           </div>
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             type="search"
             aria-label="Search subnets"
             placeholder="Address, name, account or VPC"

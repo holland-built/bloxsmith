@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FeedUnavailable, FieldError, FIELD_CLS } from './ui.jsx'
 import { API_KEY_BOX } from '../lib/secretBox.js'
@@ -50,7 +51,7 @@ function Unlock({ onDone }) {
       <h1 className="text-copy font-semibold mb-2">Unlock vault</h1>
       <p className="text-note leading-relaxed text-muted mb-4">Enter your passphrase to decrypt your saved tenant keys.</p>
       <label className="block text-note text-dim mb-1" htmlFor="vu-pass">Passphrase</label>
-      <input
+      <TextInput
         id="vu-pass"
         ref={passRef}
         className={inCls}
@@ -162,15 +163,15 @@ function GetStarted({ status, onDone }) {
   const bodies = [
     <><p>Bloxsmith locks your keys on this computer with a passphrase. You type it each time you open the app. If you forget it there is no recovery.</p>
       {created ? <p>Your passphrase is saved.</p> : <><label className="flex flex-col gap-1 text-copy" htmlFor="vs-pass">Passphrase
-        <input id="vs-pass" className={inCls} type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} /></label>
+        <TextInput id="vs-pass" className={inCls} type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} /></label>
         <label className="flex flex-col gap-1 text-copy" htmlFor="vs-confirm">Type it again
-          <input id="vs-confirm" className={inCls} type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} /></label>
+          <TextInput id="vs-confirm" className={inCls} type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} /></label>
         <p>Use at least 12 characters. A short sentence is easy to remember.</p></>}</>,
     <><p>In the Infoblox Portal, open your name at the top right, then User API Keys, then Create. Paste the key here. A Token or Bearer prefix is optional. Press Next to test and save it.</p>
       {connected ? <p>Your Infoblox connection is saved.</p> : <><label className="flex flex-col gap-1 text-copy" htmlFor="vat-key">Infoblox key
-        <input id="vat-key" className={inCls} type="password" {...API_KEY_BOX} value={key} onChange={(e) => { setKey(e.target.value); setTest({ state: '', text: '' }) }} /></label>
+        <TextInput id="vat-key" className={inCls} type="password" {...API_KEY_BOX} value={key} onChange={(e) => { setKey(e.target.value); setTest({ state: '', text: '' }) }} /></label>
         <label className="flex flex-col gap-1 text-copy" htmlFor="vat-name">Name (optional)
-          <input id="vat-name" className={inCls} value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+          <TextInput id="vat-name" className={inCls} value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         {test.text && <p role="status" className={test.state === 'error' ? 'text-crit' : ''}>{test.text}</p>}</>}</>,
     <><p>Look only is the default. You can change this later in Settings.</p><WizardAccess onChanged={setWritable} /></>,
     <><p>Add an AI key to ask questions in plain words. Everything else works without it.</p><AiProviderForm llm={llm} inContainer={status.inContainer} idPrefix="setup-ai"

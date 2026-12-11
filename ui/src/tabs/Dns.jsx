@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
@@ -848,7 +849,7 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
           </button>
           {/* A list that failed or has not arrived has no count: a dash, not 0 (B2). */}
           <span className="text-note text-muted whitespace-nowrap">{countOf(listLoading || listFailed ? null : sorted.length, 'zone')}</span>
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Filter zones"
             placeholder="Filter…"
             value={filter}

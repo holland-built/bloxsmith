@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -495,7 +496,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       note={filteredBy ? `only ${filteredBy}` : undefined}
       right={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Filter incidents"
             placeholder="Filter…"
             value={filter}

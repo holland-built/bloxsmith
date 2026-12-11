@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -53,7 +54,7 @@ export function AnyPickers({ opts, any: { list, set, fields, picks, setPicks }, 
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <label htmlFor="chart-any-find" className="text-note text-muted">Search Infoblox data</label>
-        <input
+        <TextInput
           {...MACHINE_TEXT}
           id="chart-any-find"
           type="search"

@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
@@ -234,7 +235,7 @@ export default function Lab() {
             <li>{chosen.label} uses the sign-in on this computer. Bloxsmith never stores cloud keys.</li>
           </>}>
             <Field label="Customer name">
-              <input id="lab-customer" className={FIELD_CLS} value={form.customer} maxLength={80} autoComplete="off" onChange={(e) => set({ customer: e.target.value })} />
+              <TextInput id="lab-customer" className={FIELD_CLS} value={form.customer} maxLength={80} autoComplete="off" onChange={(e) => set({ customer: e.target.value })} />
             </Field>
             <Field label="Grid space">
               <select className={FIELD_CLS} value={form.space} onChange={(e) => set({ space: e.target.value, networkView: '', dnsView: '', parent: '', nios: '' })}>
@@ -261,7 +262,7 @@ export default function Lab() {
               </Field>
             )}
             <Field label="Parent block">
-              <input className={FIELD_CLS} list="lab-blocks" value={form.parent} {...MACHINE_TEXT} onChange={(e) => set({ parent: e.target.value })} />
+              <TextInput className={FIELD_CLS} list="lab-blocks" value={form.parent} {...MACHINE_TEXT} onChange={(e) => set({ parent: e.target.value })} />
               <datalist id="lab-blocks">{blocks.map((b) => <option key={b.name} value={b.name} />)}</datalist>
             </Field>
             <fieldset className="mb-3 text-copy">
@@ -276,10 +277,10 @@ export default function Lab() {
               </div>
             </fieldset>
             <div className="grid sm:grid-cols-2 gap-x-3">
-              <Field label={`${chosen.label} ${chosen.scope}`}><input className={FIELD_CLS} value={form[chosen.scope]} {...MACHINE_TEXT} onChange={(e) => set({ [chosen.scope]: e.target.value })} /></Field>
-              <Field label={`${chosen.label} region`}><input className={FIELD_CLS} value={form.region} {...MACHINE_TEXT} onChange={(e) => set({ region: e.target.value })} /></Field>
+              <Field label={`${chosen.label} ${chosen.scope}`}><TextInput className={FIELD_CLS} value={form[chosen.scope]} {...MACHINE_TEXT} onChange={(e) => set({ [chosen.scope]: e.target.value })} /></Field>
+              <Field label={`${chosen.label} region`}><TextInput className={FIELD_CLS} value={form.region} {...MACHINE_TEXT} onChange={(e) => set({ region: e.target.value })} /></Field>
             </div>
-            <Field label="NIOS address" hint="(for the links)"><input className={FIELD_CLS} value={form.nios} {...MACHINE_TEXT} onChange={(e) => set({ nios: e.target.value })} /></Field>
+            <Field label="NIOS address" hint="(for the links)"><TextInput className={FIELD_CLS} value={form.nios} {...MACHINE_TEXT} onChange={(e) => set({ nios: e.target.value })} /></Field>
             {checks.some((c) => !c.ok) && (
               <ul className="flex flex-col gap-1 text-copy mb-3" aria-label="What is missing">
                 {checks.filter((c) => !c.ok).map((c) => (
