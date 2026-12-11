@@ -4,12 +4,17 @@
 .ax-menu-anchor { display: block; width: 0; height: 0; position: absolute; top: -4px; left: 0; pointer-events: none; }
 .ax-menu-surface, .ax-menu-host [popover] {
   min-width: 214px; max-width: min(360px, calc(100vw - 16px));
-  max-height: calc(100dvh - 132px); overflow-y: auto; overscroll-behavior: contain;
   background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius-surface);
   box-shadow: var(--shadow-overlay); padding: 6px;
 }
 .ax-menu-host [popover] { --spacing-4: 8px; }
-.ax-menu-host:not([data-item-menu]) [popover] { inline-size: 214px; }
+/* Only All pages scrolls; the item menu is a few rows and never had a cap. */
+.ax-menu-host:not([data-item-menu]) :is(.ax-menu-surface, [popover]) {
+  max-height: calc(100dvh - 132px); overflow-y: auto; overscroll-behavior: contain;
+}
+/* Same sizing as the stand-in, which shrinks to fit under its button:
+   214px, wider only for a word that cannot wrap. */
+.ax-menu-host:not([data-item-menu]) [popover] { inline-size: min-content; min-inline-size: 214px; }
 .ax-menu-host .astryx-popover { background: transparent; box-shadow: none; }
 .ax-menu-host .ax-menu { display: block; padding: 0; max-height: none; overflow: visible; border-radius: 0; }
 .ax-menu-host .ax-menu-row {
@@ -24,6 +29,13 @@
 .ax-menu-host .ax-menu-row[aria-current='page']:focus { background: var(--color-pick-bg); }
 .ax-menu-host[data-item-menu] .ax-menu-row:focus { background: var(--color-fill-row-hover); }
 .ax-menu-host .ax-menu-row:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+/* Hover matches each menu's old look: All pages tints with the pick colour
+   (the current page keeps its tint), the item menu greys like a table row. */
 @media (hover: hover) {
-  .ax-menu-host .ax-menu-row:hover { background: var(--color-fill-row-hover); color: var(--color-txt); }
+  .ax-menu-host .ax-menu-row:hover { background: var(--color-pick-bg); color: var(--color-txt); }
+  .ax-menu-host[data-item-menu] .ax-menu-row:hover { background: var(--color-fill-row-hover); }
+}
+/* The app's 44px finger floor (index.css, pointer: coarse) for both states. */
+@media (pointer: coarse) {
+  .ax-menu-host .ax-menu-row { height: auto; min-height: 44px; }
 }

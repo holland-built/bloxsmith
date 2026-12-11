@@ -124,3 +124,28 @@ test('All pages trigger closes its loaded menu and Tab still reaches refresh', a
   const footer = page.locator('.frame-menu-foot');
   expect(await footer.evaluate(el => el.contains(document.activeElement))).toBe(true);
 });
+
+// On a touch screen every menu row keeps the app's 44px finger floor
+// (index.css, pointer: coarse), in the plain stand-in and once Astryx loads.
+test.describe('touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  for (const kind of ['pages', 'item']) {
+    for (const standIn of [false, true]) {
+      test(`${kind}: ${standIn ? 'stand-in' : 'Astryx'} menu rows are at least 44px tall`, async ({ page }) => {
+        if (standIn) await page.route(chunk, route => route.abort('failed'));
+        await page.goto('/#network');
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+        const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : network(page);
+        await trigger.focus();
+        await trigger.press(kind === 'pages' ? 'ArrowDown' : 'Shift+F10');
+        const menu = page.getByRole('menu');
+        if (standIn) await expect(page.locator('[data-ax-failed]')).toHaveCount(1);
+        else await expect(menu).toHaveClass(/astryx-dropdown-menu/);
+        await expect(menu.getByRole('menuitem').first()).toBeVisible();
+        // Poll: the item menu scales in, so a row reads a hair short mid-animation.
+        await expect.poll(() => menu.getByRole('menuitem').evaluateAll(rows =>
+          Math.min(...rows.map(r => r.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
+      });
+    }
+  }
+});
