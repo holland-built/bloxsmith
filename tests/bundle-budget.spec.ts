@@ -103,7 +103,11 @@ import { test, expect } from './fixtures';
 // it the Button and its tooltip code. The vite rule keeps that file out of the
 // shell, so other routes do not pay for it until a button appears. 552,000
 // keeps the same ~2.4 KB spare room as before.
-const BUDGET_BYTES = 552_000;
+// Astryx step 3 (switches) moved the theme, density and on/off switches onto
+// Astryx. The switch parts load lazily, but the shared Astryx motion and style
+// helpers they need now reach this route: measured 556,155 B (2026-12-11),
+// +6.5 KB over master's 549,648 B. 558,500 keeps ~2.3 KB spare as before.
+const BUDGET_BYTES = 558_500;
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
@@ -168,7 +172,10 @@ const ROUTE = '/#automate?job=network';
 // 488,855 B (2026-12-10), with no extra headroom. Splitting it is separate work.
 // After merging master the route measured 489,418 B: +563 B from master's #599
 // and #601 styles, none from Astryx. 492,000 keeps about 2.5 KB spare for that.
-const CSS_BUDGET_BYTES = 492_000;
+// Astryx steps 2 and 3 add the shared button and switch styles (stand-ins,
+// off-track contrast, label size): measured 492,609 B (2026-12-11). 495,000
+// keeps ~2.4 KB spare.
+const CSS_BUDGET_BYTES = 495_000;
 
 for (const [kind, extension, budget] of [
   ['JavaScript', '.js', BUDGET_BYTES],
