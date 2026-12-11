@@ -339,6 +339,7 @@ func zcCount(b map[string]any, key string) int {
 }
 
 func TestZoneCopy_CheckReadsOnlyAndUsesBothCredentials(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	b := f.check(t, false)
 	if b["ok"] != true || b["plan_id"] == nil {
@@ -356,6 +357,7 @@ func TestZoneCopy_CheckReadsOnlyAndUsesBothCredentials(t *testing.T) {
 	}
 }
 func TestZoneCopy_OnlyCloudPrimarySource(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	for _, primary := range []string{"external", ""} {
 		f.sourceZone["primary_type"] = primary
@@ -372,6 +374,7 @@ func TestZoneCopy_OnlyCloudPrimarySource(t *testing.T) {
 	}
 }
 func TestZoneCopy_RejectsMoreThan5000Records(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.source = nil
 	for i := 0; i < 5001; i++ {
@@ -389,6 +392,7 @@ func TestZoneCopy_RejectsMoreThan5000Records(t *testing.T) {
 	}
 }
 func TestZoneCopy_CreatesZoneSkipsSOAAndApexNSCopiesDelegatedNS(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.source = append(f.source, zcRecord("soa", "@", "SOA", "ns.source.example. hostmaster.source.example. 1 2 3 4 5"), zcRecord("ns", "@", "NS", "ns.source.example."), zcRecord("delegated", "child", "NS", "ns.child.example."))
 	done := f.stream(t, f.plan(t, false), "")
@@ -411,6 +415,7 @@ func TestZoneCopy_CreatesZoneSkipsSOAAndApexNSCopiesDelegatedNS(t *testing.T) {
 	}
 }
 func TestZoneCopy_ExistingDataClashesStayUnchangedAndOtherRecordsContinue(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.existingDest()
 	same := zcRecord("already", "web", "A", "192.0.2.1")
@@ -437,6 +442,7 @@ func TestZoneCopy_ExistingDataClashesStayUnchangedAndOtherRecordsContinue(t *tes
 	}
 }
 func TestZoneCopy_UnknownRecordTypePreventsVerified(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.source = append(f.source, zcRecord("unknown", "newtype", "TYPE65400", "opaque"))
 	b := f.check(t, false)
@@ -451,6 +457,7 @@ func TestZoneCopy_UnknownRecordTypePreventsVerified(t *testing.T) {
 	}
 }
 func TestZoneCopy_ReadOnlySourceWritableDestinationPasses(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	done := f.stream(t, f.plan(t, false), "")
 	if done["verified"] != true || f.recordPosts != 1 {
@@ -458,6 +465,7 @@ func TestZoneCopy_ReadOnlySourceWritableDestinationPasses(t *testing.T) {
 	}
 }
 func TestZoneCopy_DestinationWriteGateAndChangeReference(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	plan := f.plan(t, false)
 	f.d.Vault.SetWritable(vault.WriteID(f.dstTenant, vault.NoSwitch), false)
@@ -484,6 +492,7 @@ func TestZoneCopy_DestinationWriteGateAndChangeReference(t *testing.T) {
 	}
 }
 func TestZoneCopy_RemoveRequiresVerifiedCopy(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.d.Vault.SetWritable(vault.WriteID(f.srcTenant, vault.NoSwitch), true)
 	rr := f.request("POST", "/api/dns/zone-copy/remove", map[string]any{"plan_id": f.plan(t, true), "dry": false})
@@ -495,6 +504,7 @@ func TestZoneCopy_RemoveRequiresVerifiedCopy(t *testing.T) {
 	}
 }
 func TestZoneCopy_RemoveUsesSourceWriteIdentity(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	plan := f.plan(t, true)
 	if done := f.stream(t, plan, ""); done["verified"] != true {
@@ -509,6 +519,7 @@ func TestZoneCopy_RemoveUsesSourceWriteIdentity(t *testing.T) {
 	}
 }
 func TestZoneCopy_UsedPlanCannotBeReplayed(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	plan := f.plan(t, false)
 	f.stream(t, plan, "")
@@ -522,6 +533,7 @@ func TestZoneCopy_UsedPlanCannotBeReplayed(t *testing.T) {
 	}
 }
 func TestZoneCopy_UnclearWriteStopsAndLedgerContainsOnlyConfirmedObjects(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.existingDest()
 	f.source = append(f.source, zcRecord("two", "two", "A", "192.0.2.2"), zcRecord("three", "three", "A", "192.0.2.3"))
@@ -548,6 +560,7 @@ func TestZoneCopy_UnclearWriteStopsAndLedgerContainsOnlyConfirmedObjects(t *test
 	}
 }
 func TestZoneCopy_IncompleteVerificationNeverAllowsRemove(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.failVerify = true
 	plan := f.plan(t, true)
@@ -562,6 +575,7 @@ func TestZoneCopy_IncompleteVerificationNeverAllowsRemove(t *testing.T) {
 	}
 }
 func TestZoneCopy_SourceChangeDuringCopyPreventsVerified(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.afterPost = func() {
 		f.mu.Lock()
@@ -574,6 +588,7 @@ func TestZoneCopy_SourceChangeDuringCopyPreventsVerified(t *testing.T) {
 	}
 }
 func TestZoneCopy_AccountSwitchDuringStreamKeepsBothClientsPinned(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.source = append(f.source, zcRecord("two", "two", "A", "192.0.2.2"))
 	f.afterPost = func() { f.d.Auth.SetOverrideAt("Bearer other-account", "other-account", f.d.Auth.OverrideEpoch()) }
@@ -584,6 +599,7 @@ func TestZoneCopy_AccountSwitchDuringStreamKeepsBothClientsPinned(t *testing.T) 
 }
 
 func TestZoneCopy_ExpiredPlanCannotWrite(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	id := f.plan(t, false)
 	raw, ok := f.d.zoneCopies.Load(id)
@@ -604,6 +620,7 @@ func TestZoneCopy_ExpiredPlanCannotWrite(t *testing.T) {
 }
 
 func TestZoneCopy_SourceChangedAfterVerificationCannotBeRemoved(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	id := f.plan(t, true)
 	if done := f.stream(t, id, ""); done["verified"] != true {
@@ -621,6 +638,7 @@ func TestZoneCopy_SourceChangedAfterVerificationCannotBeRemoved(t *testing.T) {
 }
 
 func TestZoneCopy_LiveRemoveUsesSourceCredentialAndRequiresSourceReference(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	sourceID := vault.WriteID(f.srcTenant, vault.NoSwitch)
 	f.d.Vault.SetWritable(sourceID, true)
@@ -663,6 +681,7 @@ func TestZoneCopy_LiveRemoveUsesSourceCredentialAndRequiresSourceReference(t *te
 }
 
 func TestZoneCopy_SameTenantDifferentViewUsesSourceKeyForBothSides(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.sameTenant = true
 	f.dstTenant = f.srcTenant
@@ -691,6 +710,7 @@ func TestZoneCopy_SameTenantDifferentViewUsesSourceKeyForBothSides(t *testing.T)
 }
 
 func TestZoneCopy_RecordRefusalContinuesButServerFailureStops(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                string
 		status, posts, made int
@@ -716,6 +736,7 @@ func TestZoneCopy_RecordRefusalContinuesButServerFailureStops(t *testing.T) {
 }
 
 func TestZoneCopy_MultipleValuesAtSameNameAreCopiedAndMatchedOnce(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.source = append(f.source, zcRecord("web-second", "web", "A", "192.0.2.2"))
 	done := f.stream(t, f.plan(t, false), "")
@@ -732,6 +753,7 @@ func TestZoneCopy_MultipleValuesAtSameNameAreCopiedAndMatchedOnce(t *testing.T) 
 }
 
 func TestZoneCopy_TTLMismatchIsClashAndLeavesDestinationAlone(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.existingDest()
 	there := zcRecord("existing", "web", "A", "192.0.2.1")
@@ -750,6 +772,7 @@ func TestZoneCopy_TTLMismatchIsClashAndLeavesDestinationAlone(t *testing.T) {
 }
 
 func TestZoneCopy_PortalSwitchCannotCopyToAnotherStoredTenant(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	if !f.d.Auth.SetOverrideAt("Bearer portal-account", "portal-account", f.d.Auth.OverrideEpoch()) {
 		t.Fatal("could not establish account override")

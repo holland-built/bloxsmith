@@ -128,7 +128,7 @@ What it can change: Changes your Infoblox. Copy or move a zone and its records t
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
-### How do I copy or move a zone?
+### Copy or move a zone
 
 1. Press Copy or move beside Compare views, or open a zone's Actions menu to start with that zone.
 2. Choose Copy or Move, then the destination account, DNS view and zone name.

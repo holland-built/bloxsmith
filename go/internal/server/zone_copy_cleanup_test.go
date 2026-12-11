@@ -9,6 +9,7 @@ import (
 // A busy plan (its lock held by a long removal) must not stall the cleanup
 // that every Check runs; an idle expired plan is still dropped.
 func TestZoneCopy_CleanupSkipsBusyPlan(t *testing.T) {
+	t.Parallel()
 	var m sync.Map
 	busy := &zoneCopyPlan{at: time.Now().Add(-2 * previewLife)}
 	idle := &zoneCopyPlan{at: time.Now().Add(-2 * previewLife)}

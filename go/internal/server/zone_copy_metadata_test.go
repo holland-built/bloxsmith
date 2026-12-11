@@ -11,6 +11,7 @@ import (
 )
 
 func TestZoneCopy_ReadRequestsRecordTags(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.check(t, true)
 	for _, fields := range f.recordFields {
@@ -21,6 +22,7 @@ func TestZoneCopy_ReadRequestsRecordTags(t *testing.T) {
 }
 
 func TestZoneCopy_PreservesRecordMetadata(t *testing.T) {
+	t.Parallel()
 	for _, ref := range []string{"", "CHG-NEW"} {
 		t.Run("ref="+ref, func(t *testing.T) {
 			f := newZoneCopyFixture(t)
@@ -55,6 +57,7 @@ func TestZoneCopy_PreservesRecordMetadata(t *testing.T) {
 }
 
 func TestZoneCopy_AlreadyThereMetadataClashes(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"comment", "tags"} {
 		for _, change := range []string{"different", "missing", "extra"} {
 			t.Run(field+"/"+change, func(t *testing.T) {
@@ -93,6 +96,7 @@ func TestZoneCopy_AlreadyThereMetadataClashes(t *testing.T) {
 }
 
 func TestZoneCopy_ReadBackMetadataLossBlocksRemove(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"comment", "tags"} {
 		t.Run(field, func(t *testing.T) {
 			f := newZoneCopyFixture(t)
@@ -117,6 +121,7 @@ func TestZoneCopy_ReadBackMetadataLossBlocksRemove(t *testing.T) {
 }
 
 func TestZoneCopy_MetadataDriftAfterVerificationBlocksRemove(t *testing.T) {
+	t.Parallel()
 	for _, side := range []string{"source", "destination"} {
 		for _, field := range []string{"comment", "tags"} {
 			t.Run(side+"/"+field, func(t *testing.T) {
@@ -144,6 +149,7 @@ func TestZoneCopy_MetadataDriftAfterVerificationBlocksRemove(t *testing.T) {
 }
 
 func TestZoneCopy_BookkeepingTagsDoNotClash(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.existingDest()
 	f.source[0]["tags"] = map[string]any{"Owner": "ops", "managed_by": "bloxsmith", "bloxsmith_build": "source-build", "bloxsmith_demo_owner": "source-owner", "made_by": "bloxsmith", "change_ref": "CHG-OLD"}
@@ -157,6 +163,7 @@ func TestZoneCopy_BookkeepingTagsDoNotClash(t *testing.T) {
 }
 
 func TestZoneCopy_ViewerCannotConsumePlan(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	id := f.plan(t, false)
 	f.d.Guard.Token = "operator-secret"
@@ -187,6 +194,7 @@ func TestZoneCopy_ViewerCannotConsumePlan(t *testing.T) {
 }
 
 func TestZoneCopy_TargetsRequireOperator(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.d.Guard.Token = "operator-secret"
 	mux := http.NewServeMux()
@@ -206,6 +214,7 @@ func TestZoneCopy_TargetsRequireOperator(t *testing.T) {
 }
 
 func TestZoneCompare_MetadataDoesNotChangeComparison(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.sameTenant = true
 	f.existingDest()

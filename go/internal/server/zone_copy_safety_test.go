@@ -8,6 +8,7 @@ import (
 )
 
 func TestZoneCopy_DestinationZoneDriftBlocksVerification(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.afterPost = func() { f.mu.Lock(); defer f.mu.Unlock(); f.destZone["view"] = "dns/view/elsewhere" }
 	done := f.stream(t, f.plan(t, true), "")
@@ -16,6 +17,7 @@ func TestZoneCopy_DestinationZoneDriftBlocksVerification(t *testing.T) {
 	}
 }
 func TestZoneCopy_DestinationZoneDriftBlocksRemoval(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	plan := f.plan(t, true)
 	if done := f.stream(t, plan, ""); done["verified"] != true {
@@ -29,6 +31,7 @@ func TestZoneCopy_DestinationZoneDriftBlocksRemoval(t *testing.T) {
 	}
 }
 func TestZoneCopy_ExtraDestinationValueIsAClash(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.existingDest()
 	f.dest = []map[string]any{zcRecord("same", "web", "A", "192.0.2.1"), zcRecord("extra", "web", "A", "192.0.2.2")}
@@ -41,6 +44,7 @@ func TestZoneCopy_ExtraDestinationValueIsAClash(t *testing.T) {
 	}
 }
 func TestZoneCopy_StreamRejectsCrossSiteGET(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	id := f.plan(t, false)
 	r := httptest.NewRequest(http.MethodGet, "/api/dns/zone-copy/stream?plan="+id, nil)
@@ -52,6 +56,7 @@ func TestZoneCopy_StreamRejectsCrossSiteGET(t *testing.T) {
 	}
 }
 func TestZoneCopy_WriteTargetUnchangedForOtherPaths(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	for _, path := range []string{"/api/dns/records", "/api/provision/site/stream", "/api/dns/zone-copy/remove", "/api/dns/zone-copy/streaming"} {
 		r := httptest.NewRequest("POST", path, nil)
@@ -64,6 +69,7 @@ func TestZoneCopy_WriteTargetUnchangedForOtherPaths(t *testing.T) {
 }
 
 func TestZoneCopy_DuplicateSavedConnectionCannotMoveOntoItself(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	f.sameTenant = true
 	f.dstTenant = anyStr(f.d.Vault.AddTenant("Source again", "source-key-123456", nil)["id"])
@@ -74,6 +80,7 @@ func TestZoneCopy_DuplicateSavedConnectionCannotMoveOntoItself(t *testing.T) {
 	}
 }
 func TestZoneCopy_SourceChangeWhileCheckingDestinationBlocksRemoval(t *testing.T) {
+	t.Parallel()
 	f := newZoneCopyFixture(t)
 	plan := f.plan(t, true)
 	if done := f.stream(t, plan, ""); done["verified"] != true {
