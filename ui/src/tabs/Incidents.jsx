@@ -4,6 +4,7 @@ import ItemLink from '../components/ItemLink.jsx'
 import { useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { useRefGate } from '../lib/refGate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
@@ -579,6 +580,7 @@ function actionState(r) {
 
 function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusState, onSetStatus, openActionId, onOpenAction, panelId }) {
   const ro = useReadOnly()
+  const gate = useRefGate()
   const { COLORS } = useChartTheme()
   // Open first, then worst first, so what still needs doing leads.
   const ordered = useMemo(
@@ -636,15 +638,17 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
               <span className={`inc-state rounded-full ${s.cls}`}>{s.word}</span>
               <button
                 type="button"
-                disabled={st.pending || ro.readOnly}
+                disabled={st.pending || ro.readOnly || gate.blocked}
                 title={ro.readOnly ? 'Off: this tenant is read-only' : undefined}
-                onClick={() => onSetStatus(r.id, next)}
+                onClick={() => { if (!gate.blocked) onSetStatus(r.id, next) }}
                 data-busy={st.pending || st.error ? '' : undefined}
                 className={s.resolved ? 'inc-quiet' : 'inc-act'}
               >
                 {st.pending ? 'saving…' : s.resolved ? 'Reopen' : 'Resolve'}
               </button>
             </div>
+            {gate.box}
+            {gate.blocked && <span className="text-note text-muted">Add a change reference to {s.resolved ? 'reopen' : 'resolve'}.</span>}
             {st.error && <span className="text-note text-crit" style={{ color: COLORS.crit }}>{st.error}</span>}
           </div>
         )

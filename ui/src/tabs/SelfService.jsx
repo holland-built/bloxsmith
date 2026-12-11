@@ -1141,7 +1141,7 @@ export function ManageAddressesPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>
