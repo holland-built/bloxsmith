@@ -178,3 +178,22 @@ for (const theme of ['light', 'dark']) {
     await expect(tip.getByRole('tooltip')).toBeVisible();
   });
 }
+
+test('a long host list scrolls inside the card instead of stretching the page', async ({ page }) => {
+  await page.unroute('**/api/csp/host-triage*');
+  const base = HOST_TRIAGE.rows.find((h) => h.status !== 'online') ?? HOST_TRIAGE.rows[0];
+  const rows = Array.from({ length: 400 }, (_, i) => ({ ...base, id: `infra/host/long-${i}`, name: `long-host-${String(i).padStart(3, '0')}` }));
+  await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: rows.length, rows }));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/#infra');
+  const p = panel(page);
+  await expect(p.getByRole('row').nth(1)).toBeVisible();
+  // The card stays a fixed size; the table scrolls inside it.
+  expect((await p.boundingBox())!.height).toBeLessThan(800);
+  const header = p.getByRole('columnheader', { name: 'Host' });
+  const last = p.getByRole('row').filter({ hasText: 'long-host-399' });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeVisible();
+  // The header row stays in view while the rows scroll.
+  await expect(header).toBeInViewport();
+});
