@@ -55,7 +55,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await expect(page.getByLabel('Passphrase', { exact: true })).toBeVisible();
     await shot('vault');
     // Kept after the before pictures: the old implementation must fail here.
-    await expect(page.locator('.astryx-text-input #vu-pass')).toBeVisible();
+    await expect(page.locator('input.ax-field.ax-input#vu-pass')).toBeVisible();
     const referenceDir = process.env.FIELD_REFERENCE_PATH;
     if (phase === 'after' && referenceDir) {
       const reference = await context.newPage();
@@ -76,66 +76,57 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
   });
 }
 
-for (const fails of [false, true]) {
-  test(`field download ${fails ? 'fails' : 'finishes'} while typing keeps focus and selection`, async ({ page }) => {
-    let release!: () => void;
-    let held = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/FieldControl-*.js', async route => {
-      await held;
-      if (fails) await route.abort('failed'); else await route.continue();
-    });
-    await page.route('**/api/vault/status*', route => route.fulfill({ json: { vaultMode: true, exists: true, unlocked: false, ready: false, tenants: [] } }));
-    await page.route('**/api/vault/unlock', route => route.fulfill({ json: { ok: false, error: 'Wrong passphrase.' } }));
-    await page.goto('/');
-    const pass = page.getByLabel('Passphrase', { exact: true });
-    await expect(page.locator('.ax-control-stand-in #vu-pass')).toBeVisible();
-    await pass.fill('sample secret');
-    await pass.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 8));
-    const box = page.locator('.ax-field').filter({ has: pass }).or(pass.and(page.locator('.ax-field')));
-    const before = await box.boundingBox();
-    release();
-    await expect(page.locator(fails ? '[data-ax-failed] #vu-pass' : '.astryx-text-input #vu-pass')).toBeVisible();
-    await expect(pass).toBeFocused();
-    await expect(pass).toHaveValue('sample secret');
-    expect(await pass.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 8]);
-    const after = await box.boundingBox();
-    expect(after?.width).toBeCloseTo(before!.width, 0);
-    expect(after?.height).toBeCloseTo(before!.height, 0);
-    await expect(pass).toHaveAttribute('autocomplete', 'current-password');
-    await pass.press('Enter');
-    await expect(page.getByRole('alert')).toHaveText('Wrong passphrase.');
-    await expect(pass).toHaveAttribute('aria-invalid', 'true');
-    await expect(pass).toHaveAccessibleDescription('Wrong passphrase.');
+// Master measured 556,155 B on this route before fields moved to Astryx; a
+// lazy Astryx TextInput took it to 860,499 B. Native fields must stay near
+// master: measured 556,660 B (2026-12-11), so ~0.8 KB of room.
+const NEAR_MASTER_JS = 557_500;
 
-    // Loading must not reclaim focus after the person has tabbed elsewhere.
-    held = new Promise<void>(resolve => { release = resolve; });
-    await page.reload();
-    await expect(page.locator('.ax-control-stand-in #vu-pass')).toBeVisible();
-    const unlock = page.getByRole('button', { name: 'Unlock', exact: true });
-    await unlock.focus();
-    release();
-    await expect(page.locator(fails ? '[data-ax-failed] #vu-pass' : '.astryx-text-input #vu-pass')).toBeVisible();
-    await expect(unlock).toBeFocused();
-
-    // The same boundary must keep multiline edits and the selection too.
-    await page.unroute('**/api/vault/status*');
-    held = new Promise<void>(resolve => { release = resolve; });
-    await page.goto('/#lists');
-    await page.reload();
-    await page.getByRole('radio', { name: 'Paste them in' }).check();
-    const area = page.getByRole('textbox', { name: 'One site per line, or separated by commas' });
-    await expect(area.and(page.locator('.ax-field-plain'))).toBeVisible();
-    await area.fill('example.com\nexample.org');
-    await area.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 7));
-    const areaBox = page.locator('.ax-field').filter({ has: area }).or(area.and(page.locator('.ax-field')));
-    const areaBefore = await areaBox.boundingBox();
-    release();
-    await expect(area.and(page.locator(fails ? '[data-ax-failed] textarea' : '.astryx-text-area textarea'))).toBeVisible();
-    await expect(area).toBeFocused();
-    await expect(area).toHaveValue('example.com\nexample.org');
-    expect(await area.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 7]);
-    const areaAfter = await areaBox.boundingBox();
-    expect(areaAfter?.width).toBeCloseTo(areaBefore!.width, 0);
-    expect(areaAfter?.height).toBeCloseTo(areaBefore!.height, 0);
+test('Make a new network keeps its JavaScript near master', async ({ page }) => {
+  const bytes = new Map<string, number>();
+  const pending: Promise<unknown>[] = [];
+  page.on('response', res => {
+    const file = new URL(res.url()).pathname;
+    if (file.endsWith('.js')) pending.push(res.body().then(b => bytes.set(file, b.length)));
   });
-}
+  await page.goto('/#automate?job=network');
+  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+  await page.waitForLoadState('networkidle');
+  await Promise.all(pending);
+  const total = [...bytes.values()].reduce((a, b) => a + b, 0);
+  console.log(`astryx-fields: /#automate?job=network pulled ${total} B of JavaScript`);
+  expect([...bytes.keys()].filter(file => /FieldControl|TextInput|TextArea/.test(file))).toEqual([]);
+  expect(total, `pulled ${total} B of JavaScript`).toBeLessThanOrEqual(NEAR_MASTER_JS);
+});
+
+test('a native field keeps focus, selection, autocomplete, Enter and its error', async ({ page }) => {
+  await page.route('**/api/vault/status*', route => route.fulfill({ json: { vaultMode: true, exists: true, unlocked: false, ready: false, tenants: [] } }));
+  await page.route('**/api/vault/unlock', route => route.fulfill({ json: { ok: false, error: 'Wrong passphrase.' } }));
+  await page.goto('/');
+  const pass = page.getByLabel('Passphrase', { exact: true });
+  await expect(pass).toHaveClass(/\bax-field\b/);
+  await pass.fill('sample secret');
+  await pass.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 8));
+  await expect(pass).toBeFocused();
+  expect(await pass.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 8]);
+  await expect(pass).toHaveAttribute('autocomplete', 'current-password');
+  // Astryx sm geometry: a 2px outline 2px outside the box while focused.
+  expect(await pass.evaluate(el => { const cs = getComputedStyle(el); return [cs.outlineStyle, cs.outlineWidth, cs.outlineOffset]; })).toEqual(['solid', '2px', '2px']);
+  await pass.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Wrong passphrase.');
+  await expect(pass).toHaveAttribute('aria-invalid', 'true');
+  await expect(pass).toHaveAccessibleDescription('Wrong passphrase.');
+  await expect(pass).toHaveValue('sample secret');
+
+  // Multiline fields use the same entry point and keep edits and selection.
+  await page.unroute('**/api/vault/status*');
+  await page.goto('/#lists');
+  await page.reload();
+  await page.getByRole('radio', { name: 'Paste them in' }).check();
+  const area = page.getByRole('textbox', { name: 'One site per line, or separated by commas' });
+  await expect(area).toHaveClass(/\bax-textarea\b/);
+  await area.fill('example.com\nexample.org');
+  await area.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 7));
+  await expect(area).toBeFocused();
+  await expect(area).toHaveValue('example.com\nexample.org');
+  expect(await area.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 7]);
+});

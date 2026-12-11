@@ -101,12 +101,10 @@ const PROBE = `
   window.__fieldBorders = () => {
     const out = [];
     const skip = ['checkbox', 'radio', 'hidden', 'file', 'range', 'color'];
-    for (const input of document.querySelectorAll('input, select, textarea')) {
-      // Astryx draws the field edge on the wrapper, outside the native input.
-      const el = input.closest('.ax-field') || input;
+    for (const el of document.querySelectorAll('input, select, textarea')) {
       if (skip.includes(el.getAttribute('type') || '')) continue;
       if (el.offsetParent === null) continue;
-      if (input === document.activeElement) continue;
+      if (el === document.activeElement) continue;
       const cs = getComputedStyle(el);
       // A field with no outline of its own (the palette's search row, the
       // Dossier query bar) is bounded by its container, not by this rule.

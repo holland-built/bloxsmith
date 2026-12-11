@@ -1,6 +1,6 @@
-.ax-control-boundary, .ax-control-stand-in, .ax-field-container { display: contents; }
-/* Existing callers still share FIELD_CLS with native selects. Only wrapped
-   text fields take Astryx's small geometry; widths and layout stay the caller's. */
+/* Native text fields drawn like Astryx TextInput/TextArea at size sm.
+   Callers still pass FIELD_CLS (shared with native selects); these rules
+   set the Astryx geometry on top. Widths and layout stay the caller's. */
 .ax-field {
   box-sizing: border-box;
   min-width: 0;
@@ -8,33 +8,19 @@
   border-radius: var(--radius-element);
   background: var(--color-field);
   color: var(--color-field-txt);
-  font-size: var(--text-copy);
   line-height: var(--text-body-leading);
   padding: var(--spacing-1) var(--spacing-2);
   opacity: 1;
 }
-.ax-input { height: max(var(--size-element-sm), calc(var(--text-copy) * var(--text-body-leading) + 2px)); }
+.ax-input { height: max(var(--size-element-sm), calc(1em * var(--text-body-leading) + 2px)); }
 .ax-field.pr-36 { padding-right: 9rem; }
-.ax-textarea:not(.ax-field-plain) { padding: 0; }
-.ax-textarea > textarea { padding: var(--spacing-1) var(--spacing-2); }
-.ax-field > input, .ax-field > textarea {
-  font: inherit;
-  color: inherit;
-  min-width: 0;
-  width: 100%;
-}
-.ax-field:has(> input:disabled), .ax-field:has(> textarea:disabled), .ax-field:disabled {
+.ax-field:disabled {
   color: var(--color-dim);
   background: var(--color-card);
   cursor: not-allowed;
   opacity: 1;
 }
-.ax-field:has(> [aria-invalid="true"]), .ax-field[aria-invalid="true"] { border-color: var(--color-crit); }
-.ax-field:focus-within { border-color: var(--focus-outline-color); outline: 2px solid var(--focus-outline-color); outline-offset: 2px; box-shadow: none; }
-.ax-field > input:focus-visible, .ax-field > textarea:focus-visible { outline: none; box-shadow: none; }
-.ax-field::placeholder, .ax-field > input::placeholder, .ax-field > textarea::placeholder { color: var(--color-muted); opacity: 1; }
+.ax-field[aria-invalid="true"] { border-color: var(--color-crit); }
+.ax-field:focus-visible { border-color: var(--focus-outline-color); outline: 2px solid var(--focus-outline-color); outline-offset: 2px; box-shadow: none; }
+.ax-field::placeholder { color: var(--color-muted); opacity: 1; }
 .ax-field-error { color: var(--color-crit); font-size: var(--text-note); }
-@media (max-width: 639px) {
-  label:has(.ax-field), label:has(+ .ax-control-boundary .ax-field), [data-field]:has(.ax-field) > label,
-  :has(> label):has(+ .ax-control-boundary .ax-field) > label { font-size: var(--text-copy); }
-}

@@ -1,15 +1,6 @@
-import { lazy } from 'react'
-import ControlBoundary from './ControlBoundary.jsx'
-import './fields.css'
-
-const Text = lazy(() => import('@astryxdesign/core/Text').then(module => ({ default: module.Text })))
-
+// The line under a box that says what is wrong with it. The box points at it
+// with aria-describedby={id} and aria-invalid, so the reason is read out when
+// the cursor lands in the box. One place, so every form says it the same way.
 export default function FieldError({ id, children, alert = false }) {
-  const props = { id, role: alert ? 'alert' : undefined, className: 'ax-field-error' }
-  // Keep the existing alert timing and description ID mounted. FieldStatus
-  // announces every error itself, including errors callers intentionally leave
-  // passive until the input receives focus.
-  return <p {...props}><ControlBoundary fallback={children}>
-    <Text type="inherit" color="inherit">{children}</Text>
-  </ControlBoundary></p>
+  return <p id={id} role={alert ? 'alert' : undefined} className="text-note text-crit">{children}</p>
 }
