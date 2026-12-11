@@ -47,7 +47,6 @@ const secondary = [
   ['Arrange panels', () => classesAfter('data-layout-arrange=""')],
   ['Arrange row actions', () => ui.match(/const rowBtn =\s*'([^']+)'/)?.[1]],
   ['Show anyway', () => classesAfter('aria-label={`Show anyway:')],
-  ['Try again', () => ui.match(/const RETRY_BTN = '([^']+)'/)?.[1]],
 ]
 for (const [name, getClasses] of secondary) {
   test(`${name} has a quiet card fill and the border token`, () => {
@@ -59,6 +58,18 @@ for (const [name, getClasses] of secondary) {
     assert.doesNotMatch(classes, /\bbg-(?:field|accent)\b/)
   })
 }
+
+// The picked preview (B1) keeps Astryx's own secondary: a grey fill, no border.
+// The plain stand-in shown while Astryx loads uses the same grey.
+test('Try again uses the shared button in the picked secondary look', () => {
+  assert.match(ui, /<Button onClick=\{onRetry\} label="Try again" \/>/)
+  const button = read('components/ax/Button.css')
+  assert.doesNotMatch(button, /\.ax-button\[data-variant="secondary"\]/)
+  const plain = button.match(/\.ax-button-plain\s*\{([^}]+)\}/)?.[1]
+  assert.ok(plain, 'missing the plain stand-in styling')
+  assert.match(plain, /background-color:\s*var\(--color-accent-muted\)/)
+  assert.match(plain, /border:\s*1px solid transparent/)
+})
 
 for (const marker of ['data-panel-menu-toggle=""', 'data-panel-help-toggle=""']) {
   test(`${marker} is a ghost control with a visible hover state`, () => {

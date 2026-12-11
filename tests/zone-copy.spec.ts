@@ -101,7 +101,7 @@ test('removing the original requires a separate preview and confirmation', async
   expect(requests).toEqual([{ plan_id: 'plan-1', dry: true }]);
   await wizard.getByRole('checkbox').check();
   await wizard.getByRole('button', { name: 'Remove the original', exact: true }).click();
-  await expect(wizard.getByRole('status')).toContainText('The original zone and its records were removed.');
+  await expect(wizard.getByRole('status').filter({ hasText: /\S/ })).toContainText('The original zone and its records were removed.');
   expect(requests).toEqual([{ plan_id: 'plan-1', dry: true }, { plan_id: 'plan-1', dry: false }]);
 });
 
