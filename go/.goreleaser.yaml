@@ -231,58 +231,9 @@ sboms:
       - "-o"
       - "spdx-json=$document"
 
-# cosign keyless-sign checksums.txt (covers every archive via its sha256 entry).
-# Same CI identity/mechanism as docker_signs below. Verify with:
-#   cosign verify-blob --certificate checksums.txt.pem --signature checksums.txt.sig \
-#     --certificate-identity-regexp '^https://github\.com/holland-built/bloxsmith/\.github/workflows/release\.yml@refs/tags/' \
-#     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-#     checksums.txt
-signs:
-  - cmd: cosign
-    artifacts: checksum
-    certificate: "${artifact}.pem"
-    output: true
-    args:
-      - sign-blob
-      - "--yes"
-      - "--output-signature=${signature}"
-      - "--output-certificate=${certificate}"
-      - "${artifact}"
-  # Identical cmd/args to the checksum entry above — same keyless CI identity,
-  # same verify command, only the artifact selector differs. A separate entry
-  # rather than widening the one above to `artifacts: all`, which would also
-  # sign every archive and binary and roughly triple the Rekor round trips for
-  # coverage checksums.txt already provides.
-  #
-  # Signing the SBOM directly, even though it is listed in checksums.txt, is the
-  # point: an SBOM is the artifact that gets forwarded on its own — pasted into
-  # a ticket, uploaded to a vendor portal, mailed to a security reviewer —
-  # detached from the release page and from checksums.txt. Verified in that
-  # state it proves nothing unless it carries its own signature. Each SBOM gets
-  # <name>.sbom.json.sig and .sbom.json.pem. Verify one with:
-  #   cosign verify-blob \
-  #     --certificate bloxsmith_<ver>_linux_amd64.tar.gz.sbom.json.pem \
-  #     --signature   bloxsmith_<ver>_linux_amd64.tar.gz.sbom.json.sig \
-  #     --certificate-identity-regexp '^https://github\.com/holland-built/bloxsmith/\.github/workflows/release\.yml@refs/tags/' \
-  #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  #     bloxsmith_<ver>_linux_amd64.tar.gz.sbom.json
-  #
-  # `id:` is REQUIRED here and its absence is a hard error, not a warning:
-  # goreleaser defaults every unnamed signs entry to the id `default` and then
-  # refuses the config with "found 2 signs with the ID 'default'". The entry
-  # above keeps the implicit `default` so nothing that referred to it changes.
-  - id: sbom
-    cmd: cosign
-    artifacts: sbom
-    certificate: "${artifact}.pem"
-    output: true
-    args:
-      - sign-blob
-      - "--yes"
-      - "--output-signature=${signature}"
-      - "--output-certificate=${certificate}"
-      - "${artifact}"
-
+# The outside notary seal (cosign/Sigstore) was removed on 2026-12-11: the
+# app never checked it, and Sigstore outages blocked releases. Updates are
+# verified by the Ed25519 signature release.yml adds (go/signing.go).
 snapshot:
   # Local `--snapshot` builds have no tag on HEAD; stamp a clearly-non-release
   # version so verN() still parses an <n> and /api/update/check shows it.
@@ -370,14 +321,3 @@ dockers_v2:
       "org.opencontainers.image.version": "{{ .Version }}"
       "org.opencontainers.image.source": "https://github.com/holland-built/bloxsmith"
 
-# --- cosign keyless signing of the pushed ghcr images -------------------------
-# Runs in CI (release.yml) with id-token: write — the signature's identity is
-# the workflow's OIDC identity; no key is stored anywhere. Verify with:
-#   cosign verify ghcr.io/holland-built/bloxsmith:<tag> \
-#     --certificate-identity-regexp '^https://github\.com/holland-built/bloxsmith/\.github/workflows/release\.yml@refs/tags/' \
-#     --certificate-oidc-issuer https://token.actions.githubusercontent.com
-docker_signs:
-  - cmd: cosign
-    artifacts: all
-    output: true
-    args: ["sign", "--yes", "${artifact}@${digest}"]
