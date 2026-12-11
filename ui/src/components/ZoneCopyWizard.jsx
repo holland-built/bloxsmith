@@ -6,9 +6,12 @@ import { authFetch, tokenFetch, withChangeRef, withToken } from '../lib/authFetc
 import { useChangeRef, useWriteTarget } from '../lib/writeTarget.js'
 import { canRemoveOriginal, groupCopyRows } from '../lib/zoneCopy.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import ScrollBox from './ScrollBox.jsx'
 
 const TH = 'text-left font-medium text-muted px-2 py-1 border-b border-line break-normal'
 const TD = 'px-2 py-1 border-b border-line align-top break-words'
+// A header that stays in view while a long table scrolls inside its box.
+const STICKY_TH = `${TH} sticky top-0 z-10 bg-card`
 const shown = (value) => typeof value === 'string' ? value : JSON.stringify(value)
 
 function CheckTable({ plan }) {
@@ -22,12 +25,14 @@ function CheckTable({ plan }) {
     <p>Identical records are left as they are. Records with the same name and type but different data are not changed.</p>
     {!!plan.clashes?.length && <div>
       <h3 className="font-medium mb-2" style={{ color: COLORS.crit }}>Different data at the destination</h3>
-      <table className="w-full table-fixed text-copy" aria-label="Records with different data"><thead><tr>{['Name / type', 'Here', 'There'].map(h => <th key={h} className={TH}>{h}</th>)}</tr></thead>
-        <tbody>{plan.clashes.map((r, i) => <tr key={i}><td className={TD}>{r.name} {r.type}{r.why && <p>{r.why}</p>}</td><td className={TD}>{shown(r.here)}</td><td className={TD}>{shown(r.there)}</td></tr>)}</tbody>
-      </table>
+      <ScrollBox label="Scrollable records with different data">
+        <table className="w-full table-fixed text-copy" aria-label="Records with different data"><thead><tr>{['Name / type', 'Here', 'There'].map(h => <th key={h} className={STICKY_TH}>{h}</th>)}</tr></thead>
+          <tbody>{plan.clashes.map((r, i) => <tr key={i}><td className={TD}>{r.name} {r.type}{r.why && <p>{r.why}</p>}</td><td className={TD}>{shown(r.here)}</td><td className={TD}>{shown(r.there)}</td></tr>)}</tbody>
+        </table>
+      </ScrollBox>
     </div>}
     {!!plan.not_copied?.length && <details><summary className={`cursor-pointer ${FOCUS_RING}`}>Not copied ({plan.not_copied.length})</summary>
-      <ul className="mt-2 space-y-2 text-copy">{plan.not_copied.map((r, i) => <li key={i}>{r.name} {r.type}: {r.why}</li>)}</ul>
+      <ScrollBox label="Scrollable records not copied" className="mt-2 max-h-[320px]"><ul className="space-y-2 text-copy">{plan.not_copied.map((r, i) => <li key={i}>{r.name} {r.type}: {r.why}</li>)}</ul></ScrollBox>
     </details>}
   </>
 }
@@ -180,8 +185,8 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
       {result && <>
         <p role="status" style={{ color: result.verified ? COLORS.ok : COLORS.crit }}>{result.verified ? 'Copy verified.' : 'Copy could not be verified.'}</p>
         <p>{result.made ?? 0} copied. {result.already ?? 0} already there. {result.failed?.length || 0} failed.</p>
-        {!!result.failed?.length && <ul>{result.failed.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul>}
-        {!!result.differences?.length && <ul>{result.differences.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul>}
+        {!!result.failed?.length && <ScrollBox label="Scrollable failed records" className="max-h-[320px]"><ul>{result.failed.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul></ScrollBox>}
+        {!!result.differences?.length && <ScrollBox label="Scrollable differences" className="max-h-[320px]"><ul>{result.differences.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul></ScrollBox>}
         {result.undo_hint && <p>{result.undo_hint}</p>}
         {move && !mayRemove && <p style={{ color: COLORS.crit }}>Cannot remove the original. The copy must match with no clashes or unsupported records.</p>}
       </>}
@@ -190,7 +195,7 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
       <p>The copy was read back and matches. This removes {zone?.fqdn} and its original records from {zone?.view || 'the source view'}.</p>
       <p style={{ color: COLORS.crit }}>This cannot be undone.</p>
       {removePlan?.message && <p>{removePlan.message}</p>}
-      {removePlan?.plan && <ul>{removePlan.plan.map((r, i) => <li key={i}>{r.label || r.id}</li>)}</ul>}
+      {removePlan?.plan && <ScrollBox label="Scrollable list of what will be removed" className="max-h-[320px]"><ul>{removePlan.plan.map((r, i) => <li key={i}>{r.label || r.id}</li>)}</ul></ScrollBox>}
       {!removed && <label className="flex items-start gap-2"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I have checked the copy and want to remove the original zone and its records.</label>}
       {reference}
       {source.data?.writable === false && <p>The source tenant is read only. It must allow changes before the original can be removed.</p>}

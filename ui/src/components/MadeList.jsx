@@ -16,6 +16,7 @@ import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError, FIELD_CLS } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
 import UndoAll from './UndoAll.jsx'
+import ScrollBox from './ScrollBox.jsx'
 import { DemoServerLine, JobLine, OlderDemos } from './RunRow.jsx'
 import { canDelete, when } from '../lib/madeDelete.js'
 import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
@@ -196,6 +197,7 @@ export default function MadeList({ ro, empty }) {
                 <button type="button" className="underline underline-offset-2" style={{ color: COLORS.link }} onClick={clear}>Show everything</button>
               </p>
             )}
+            <ScrollBox label="Scrollable list of what was made">
             <div ref={listRef} tabIndex={-1} data-made-list="">
               {groups.map((g, i) => {
                 const open = toggled[g.label] ?? i === 0
@@ -218,6 +220,7 @@ export default function MadeList({ ro, empty }) {
                 )
               })}
             </div>
+            </ScrollBox>
             <p className="text-note text-muted pt-2" data-made-foot="">
               Showing {shown} of {c.all}. Deleted items stay in the list so you can see what was removed.
             </p>

@@ -1,3 +1,5 @@
+import ScrollBox from '../../components/ScrollBox.jsx'
+
 // One number on the Value page: the figure, what it is, and any note under it.
 // A number that could not be read arrives here as a word.
 export default function ValueStat({ s }) {
@@ -13,7 +15,7 @@ export default function ValueStat({ s }) {
         <dd>
           <details>
             <summary>Each server ({s.hosts.length})</summary>
-            <ul>{s.hosts.map((h) => <li key={h.name}>{h.name}: {h.text}</li>)}</ul>
+            <ScrollBox label="Scrollable list of servers" className="max-h-[320px]"><ul>{s.hosts.map((h) => <li key={h.name}>{h.name}: {h.text}</li>)}</ul></ScrollBox>
           </details>
         </dd>
       )}

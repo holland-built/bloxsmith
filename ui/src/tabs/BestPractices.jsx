@@ -7,6 +7,7 @@ import './Overview.css'
 import './BestPractices.css'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import ScrollBox from '../components/ScrollBox.jsx'
 
 // Design rules checked against the tenant, worked out on the server
 // (go/internal/dashboard/best_practices.go). Read-only. A check whose data
@@ -50,6 +51,7 @@ function Problem({ c }) {
         <div className="bp-body">
           <p className="ov-muted">{c.why}</p>
           {c.note ? <p className="ov-muted">{c.note}</p> : null}
+          <ScrollBox label={`Scrollable list: ${c.title}`} className="max-h-[320px] max-w-[640px]">
           <ul aria-label={c.title} className="bp-items">
             {shown.map((it, i) => (
               <li key={i}>
@@ -58,6 +60,7 @@ function Problem({ c }) {
               </li>
             ))}
           </ul>
+          </ScrollBox>
           {c.items.length > SHOW ? <p className="ov-muted ov-small">And {(c.items.length - SHOW).toLocaleString()} more.</p> : null}
         </div>
       </details>

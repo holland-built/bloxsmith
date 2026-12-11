@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 // Made with Bloxsmith list (owner, 2026-12-09): "all over the place, no sorting,
 // no filtering, no collapsing". One line per thing, a count line, a search, a
@@ -222,6 +223,18 @@ test('sorting: oldest first reverses the days, name is one group, kind groups by
   expect(first.startsWith('10.250.0.1')).toBe(true);
   await sort.selectOption('kind');
   expect(await labels()).toEqual(['Custom list', 'Demo server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
+});
+
+test('a long list stops at a set height and scrolls inside, A to Z included', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await stub(page);
+  const objects = Array.from({ length: 80 }, (_, i) => o('address', `a/t${i}`, `10.252.0.${i + 1}`));
+  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [{ id: 'many', title: 'Many addresses', created: '2026-12-07T12:00:00Z', tenant: HERE, status: 'built', objects }] })));
+  await page.goto('/#made');
+  await page.getByRole('combobox', { name: 'Sort' }).selectOption('name');
+  const list = page.locator('[data-made-list]');
+  await expect(rows(page)).toHaveCount(80);
+  await expectBoundedScroll(list, rows(page).last(), 420);
 });
 
 test('every old control is still reachable: item Delete, whole-job Remove, demo server, older demo Remove', async ({ page }) => {

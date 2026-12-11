@@ -1,5 +1,6 @@
 import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
+import ScrollBox from '../components/ScrollBox.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { PageRail, PageTitle } from '../components/kit.jsx'
 import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError } from '../components/ui.jsx'
@@ -187,10 +188,12 @@ export default function DemoServer() {
               : <Empty>No demo runs yet.</Empty>) : (
               /* `relative` keeps the table's screen-reader-only "Actions" label
                  inside this scroll box. Without it that label is placed
-                 against the panel and pushed a 320px page 69px sideways. */
-              <div className="relative overflow-x-auto">
+                 against the panel and pushed a 320px page 69px sideways.
+                 The box stops at a set height and scrolls inside, with the
+                 header row kept in view. */
+              <ScrollBox label="Scrollable runs" className="relative max-h-[420px]">
                 <table className="w-full text-copy">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-card">
                     <tr className="text-left text-note text-muted">
                       <th className="py-1 pr-3 font-medium">Run</th><th className="py-1 pr-3 font-medium">State</th>
                       <th className="py-1 pr-3 font-medium">Address</th><th className="py-1 pr-3 font-medium">Zone</th>
@@ -237,7 +240,7 @@ export default function DemoServer() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollBox>
             )}
           </Card>
         </CardGrid>

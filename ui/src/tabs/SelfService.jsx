@@ -9,6 +9,7 @@
 // a user. NOTICE.md ships inside the release archive and the container image, and
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
+import ScrollBox from '../components/ScrollBox.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
@@ -895,6 +896,7 @@ export function ManageRecordsPanel({ start = {} }) {
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
+            <ScrollBox label="Scrollable records">
             <div className="flex flex-col gap-1.5">
               {records.map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
@@ -981,6 +983,7 @@ export function ManageRecordsPanel({ start = {} }) {
                 )
               })}
             </div>
+            </ScrollBox>
           )}
           <ShowMore list={list} />
         </>
@@ -1122,6 +1125,7 @@ export function ManageAddressesPanel({ start = {} }) {
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this subnet'}</Empty>}
           {addresses.length > 0 && (
+            <ScrollBox label="Scrollable addresses">
             <div className="flex flex-col gap-1.5">
               {addresses.map((row) => {
                 const isArmed = armedId === row.id
@@ -1152,6 +1156,7 @@ export function ManageAddressesPanel({ start = {} }) {
                 )
               })}
             </div>
+            </ScrollBox>
           )}
           <ShowMore list={list} />
         </>

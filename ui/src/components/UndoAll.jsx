@@ -8,6 +8,7 @@ import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shownName, tally } from '../lib/undoAll.js'
 import { InsideList } from './DeleteCheck.jsx'
+import ScrollBox from './ScrollBox.jsx'
 
 const name = shownName
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -165,7 +166,9 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
     const why = r.result && (r.note || (['failed', 'unknown', 'interrupted', 'changed', 'skipped'].includes(r.result) ? 'no reason was given' : ''))
     return [`${text}${why ? `: ${why}` : ''}`, color]
   }
+  // A long undo stops at a set height and scrolls inside.
   const table = (list) => (
+    <ScrollBox label="Scrollable undo list">
     <table className="w-full text-note border-collapse">
       <thead className="sr-only"><tr><th>Item</th><th>What happens</th></tr></thead>
       <tbody>
@@ -191,6 +194,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
         })}
       </tbody>
     </table>
+    </ScrollBox>
   )
   // Rows that need no attention are folded into one line that opens.
   const fold = (list, label) => list.length > 0 && (

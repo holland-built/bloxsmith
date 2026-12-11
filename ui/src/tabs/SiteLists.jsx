@@ -26,6 +26,7 @@ import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import Wizard from '../components/Wizard.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { siteListNeeds } from '../lib/moreWizardRules.js'
+import ScrollBox from '../components/ScrollBox.jsx'
 
 // The six actions a policy takes for a list, in the order people reach for
 // them, each with what it means for someone visiting one of the sites.
@@ -90,6 +91,7 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
       {risky.length > 0 && (
         <>
           <p>{plural(risky.length, 'site')} {risky.length === 1 ? 'is' : 'are'} on Infoblox's threat lists, so {risky.length === 1 ? 'it is' : 'they are'} left out unless you tick it:</p>
+          <ScrollBox label="Scrollable risky sites" className="max-h-[320px]">
           <ul className="flex flex-col gap-1">
             {risky.map((r) => (
               <li key={r.domain}>
@@ -100,6 +102,7 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
               </li>
             ))}
           </ul>
+          </ScrollBox>
         </>
       )}
       {unchecked > 0 && (
@@ -161,6 +164,7 @@ function PlanView({ plan, threatProps, apply }) {
         )}
         <div>
           <h3 className="text-copy font-semibold mb-1">{policy.name}: rules, checked from the top</h3>
+          <ScrollBox label="Scrollable rules" className="max-h-[320px]">
           <ol className="flex flex-col gap-0.5 list-decimal pl-6">
             {after.map((r, i) => (
               <li key={i} style={i === newAt ? { color: 'var(--color-txt)', fontWeight: 600 } : { color: 'var(--color-muted)' }}>
@@ -168,6 +172,7 @@ function PlanView({ plan, threatProps, apply }) {
               </li>
             ))}
           </ol>
+          </ScrollBox>
         </div>
         {sample?.length > 0 && (
           <details>
@@ -211,7 +216,8 @@ function ListSites({ listId, ro }) {
           <input {...MACHINE_TEXT} type="search" className={`${FIELD_CLS} max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
         </Field>
       )}
-      <ul className="mt-2">
+      <ScrollBox label="Scrollable sites in this list" className="mt-2 max-h-[420px]">
+      <ul>
         {match.slice(0, SHOW_SITES).map((d) => (
           <li key={d} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2 border-t border-border text-note">
             <span className="flex-1 min-w-[12rem] break-words">{d}</span>
@@ -219,6 +225,7 @@ function ListSites({ listId, ro }) {
           </li>
         ))}
       </ul>
+      </ScrollBox>
       {match.length > SHOW_SITES && <p className="text-note text-muted mt-1">Showing {SHOW_SITES} of {match.length.toLocaleString()}. Type above to find others.</p>}
       {api.data && needle && match.length === 0 && <p className="text-note text-muted mt-1">No site in this list matches.</p>}
       <FetchError error={api.error} stale={items.length > 0} what="the sites in this list" />

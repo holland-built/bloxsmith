@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { expectBoundedScroll } from './scroll-box-helpers';
 
 // The Value page: Scoreboard on screen, the Monthly report on paper. Every
 // /api/ response is faked, so the numbers below are this file's own.
@@ -46,6 +47,15 @@ test('an unread number is a word, never a figure', async ({ page }) => {
   }
   await page.getByText('Each server (1)').click();
   await expect(page.getByText('dns-1:')).toBeVisible();
+});
+
+test('a long per-server list stops at a set height and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const hosts = Array.from({ length: 40 }, (_, i) => ({ host_name: `dns-test-${i}`, value: 99.5 }));
+  await withPlatform(page, metric({ uptime: { ...platform.metrics.uptime, hosts } }));
+  await page.locator('[data-card-grid]').getByText('Each server (40)').click();
+  const list = page.locator('[data-card-grid] [data-stat="uptime"] details ul');
+  await expectBoundedScroll(list, list.locator('li').last(), 320);
 });
 
 test('the day chart reads by keyboard and by tap', async ({ page }) => {
