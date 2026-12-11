@@ -93,6 +93,10 @@ if [ "$DRY" = no ]; then
   RELEASES="$(gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isLatest \
     -q '.[] | "\(.tagName) \(.isDraft) \(.isLatest)"')" || die "could not list releases on GitHub (gh signed in?)"
   printf '%s\n' "$RELEASES" | awk '{print $1}' | grep -qx "$VERSION" && die "a release (or draft) named $VERSION already exists"
+  # A draft still being uploaded can carry a placeholder tag, so match names too.
+  NAMES="$(gh api "repos/$REPO_SLUG/releases?per_page=100" -q '.[] | .name, .tag_name')" \
+    || die "could not list releases on GitHub (gh signed in?)"
+  printf '%s\n' "$NAMES" | grep -qx "$VERSION" && die "a release (or draft) named $VERSION already exists on GitHub"
   LATEST="$(printf '%s\n' "$RELEASES" | awk '$3 == "true" {print $1}' | head -1)"
   [ -n "$LATEST" ] || die "could not find the latest published release"
   # A lower version would be signed and published, and only the app's own
