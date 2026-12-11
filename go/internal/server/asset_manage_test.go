@@ -18,6 +18,7 @@ import (
 )
 
 func TestAssetManageRoutesRefuseLockedWrites(t *testing.T) {
+	t.Parallel()
 	h, _, hits := lockedTestServer(t)
 	for _, path := range []string{"/api/csp/assets/apply", "/api/csp/assets/undo"} {
 		r := lockReq(http.MethodPost, path)
@@ -34,6 +35,7 @@ func TestAssetManageRoutesRefuseLockedWrites(t *testing.T) {
 }
 
 func TestAssetManageReviewBrowserLeavingPreservesUndoAndAudit(t *testing.T) {
+	t.Parallel()
 	_, d, _ := lockedTestServer(t)
 	tenant, _ := d.writeIdentity()
 	d.Vault.SetWritable(tenant, true)
@@ -73,6 +75,7 @@ func TestAssetManageReviewBrowserLeavingPreservesUndoAndAudit(t *testing.T) {
 }
 
 func TestAssetManageSavedPlanGuardsAndExactUndo(t *testing.T) {
+	t.Parallel()
 	_, d, _ := lockedTestServer(t)
 	tenant, _ := d.writeIdentity()
 	d.Vault.SetWritable(tenant, true)
@@ -174,6 +177,7 @@ func TestAssetManageSavedPlanGuardsAndExactUndo(t *testing.T) {
 }
 
 func TestAssetManageViewerAndExpiredPlan(t *testing.T) {
+	t.Parallel()
 	_, d, _ := lockedTestServer(t)
 	d.Guard.Token = "secret"
 	r := httptest.NewRequest("POST", "/api/csp/assets/preview", nil)
