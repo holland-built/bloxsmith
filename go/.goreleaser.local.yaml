@@ -1,0 +1,95 @@
+# Local release profile, used by scripts/release-local.sh on the owner's Mac.
+#
+# It builds only what the self-updater (go/apply.go, go/versionfile.go) and the
+# installers (scripts/install.sh, install.ps1) download: the four archives,
+# checksums.txt, version.json and the two installers. No Docker image, no SBOMs,
+# no Homebrew tap, no cosign. The two signatures (checksums.txt.ed25519 and
+# checksums.txt.sshsig) are added by release-local.sh after this run, from the
+# key in the macOS Keychain.
+#
+# The release is created as a DRAFT and published by release-local.sh only
+# after both signatures are uploaded. A published release without its signature
+# would make every installed copy refuse the update and every install fail
+# until the signature landed. A draft is not "latest" and has no tag on GitHub
+# yet; publishing it creates the tag at target_commitish.
+#
+# The build sections below must stay identical to go/.goreleaser.yaml, because
+# go/apply.go and the installers compute archive names from name_template.
+version: 2
+
+project_name: bloxsmith
+
+before:
+  hooks:
+    # goversioninfo must already be on PATH (release-local.sh checks); this
+    # profile does not `go install ...@latest` it on every run.
+    - sh -c "GOOS=windows GOARCH=amd64 go generate ./..."
+    - sh -c "printf '{\"tag\":\"v{{ .Version }}\"}\n' > version.json"
+
+builds:
+  - id: bloxsmith
+    main: .
+    binary: bloxsmith
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos:
+      - darwin
+      - windows
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+universal_binaries:
+  - id: bloxsmith
+    replace: true
+
+archives:
+  - id: bloxsmith
+    ids:
+      - bloxsmith
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_
+      {{- if eq .Os "darwin" }}macOS_universal
+      {{- else }}{{ .Os }}_{{ .Arch }}{{ end }}
+    # LICENSE and NOTICE.md are staged into go/ by release-local.sh (see the
+    # BSD-2-Clause note in go/.goreleaser.yaml).
+    files:
+      - src: templates/**/*
+      - src: LICENSE
+      - src: NOTICE.md
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot-{{ .ShortCommit }}"
+
+changelog:
+  disable: true
+
+release:
+  github:
+    owner: holland-built
+    name: bloxsmith
+  draft: true
+  # Pin the tag to the exact commit built; without this GitHub would tag
+  # whatever the default branch points at when the draft is published.
+  target_commitish: "{{ .FullCommit }}"
+  prerelease: auto
+  name_template: "v{{ .Version }}"
+  extra_files:
+    - glob: install.sh
+    - glob: install.ps1
+    - glob: version.json

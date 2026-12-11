@@ -875,15 +875,16 @@ func runUpdateCLI(checkOnly bool) int {
 }
 
 // verifyReleaseSignature checks the Ed25519 signature over checksums.txt against
-// the public key compiled into this binary (signing.go).
+// the public keys compiled into this binary (signing.go): the current key and,
+// during a key rotation, the new one. A signature from either is accepted.
 //
 // Every failure here aborts the update. There is no "warn and continue" branch
 // on purpose: the only reason to run this check is to refuse when it fails, and
 // a check whose failure is survivable is a check an attacker simply causes to
 // fail.
 func verifyReleaseSignature(checksums, signature []byte) error {
-	pub, err := hex.DecodeString(strings.TrimSpace(activeSigningKey))
-	if err != nil || len(pub) != ed25519.PublicKeySize {
+	keys := trustedReleaseKeys()
+	if len(keys) == 0 {
 		// A malformed compiled-in key is a build defect, not an attack — but it
 		// must still stop the update rather than wave it through.
 		return fmt.Errorf("this build has no usable release signing key, so the download cannot be authenticated")
@@ -895,8 +896,10 @@ func verifyReleaseSignature(checksums, signature []byte) error {
 	if len(sig) != ed25519.SignatureSize {
 		return fmt.Errorf("release signature is %d bytes, want %d", len(sig), ed25519.SignatureSize)
 	}
-	if !ed25519.Verify(ed25519.PublicKey(pub), checksums, sig) {
-		return fmt.Errorf("RELEASE SIGNATURE DOES NOT VERIFY — checksums.txt was not signed by this project's release key; refusing to update")
+	for _, pub := range keys {
+		if ed25519.Verify(pub, checksums, sig) {
+			return nil
+		}
 	}
-	return nil
+	return fmt.Errorf("RELEASE SIGNATURE DOES NOT VERIFY — checksums.txt was not signed by this project's release key; refusing to update")
 }
