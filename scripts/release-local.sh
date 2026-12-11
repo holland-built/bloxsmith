@@ -88,7 +88,24 @@ if [ "$DRY" = no ]; then
     die "local tag $VERSION points at another commit"
   fi
   [ -z "$(git ls-remote --tags origin "refs/tags/$VERSION")" ] || die "tag $VERSION already exists on GitHub"
-  gh release view "$VERSION" --repo "$REPO_SLUG" >/dev/null 2>&1 && die "a release (or draft) named $VERSION already exists"
+  # List every release, drafts included, so a network or sign-in error stops
+  # here instead of reading as "no such release".
+  RELEASES="$(gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isLatest \
+    -q '.[] | "\(.tagName) \(.isDraft) \(.isLatest)"')" || die "could not list releases on GitHub (gh signed in?)"
+  printf '%s\n' "$RELEASES" | awk '{print $1}' | grep -qx "$VERSION" && die "a release (or draft) named $VERSION already exists"
+  LATEST="$(printf '%s\n' "$RELEASES" | awk '$3 == "true" {print $1}' | head -1)"
+  [ -n "$LATEST" ] || die "could not find the latest published release"
+  # A lower version would be signed and published, and only the app's own
+  # downgrade guard would stop it.
+  [ "$(printf '%s\n%s\n' "${LATEST#v}" "${VERSION#v}" | sort -V | tail -1)" = "${VERSION#v}" ] && [ "$LATEST" != "$VERSION" ] \
+    || die "$VERSION is not newer than the latest release $LATEST"
+  # Installed copies trust the new key only once they run a build that has it.
+  # The latest published release must already carry this key, or every copy
+  # already installed would refuse this release and every one after it.
+  LATEST_KEY="$(gh api "repos/$REPO_SLUG/contents/go/release-key-new.pub?ref=$LATEST" -q .content 2>/dev/null \
+    | base64 -d 2>/dev/null | grep -Ev '^[[:space:]]*(#|$)' | head -1 | tr -d '[:space:]' || true)"
+  [ -n "$NEW_PUB" ] && [ "$LATEST_KEY" = "$NEW_PUB" ] \
+    || die "the latest release $LATEST does not carry the new key yet; installed copies would refuse this release. Ship one release through release.yml first."
 
   # Publishing creates the tag, and release.yml runs on every v* tag. Both
   # pipelines would then write assets to the same release, and CI's rebuilt
