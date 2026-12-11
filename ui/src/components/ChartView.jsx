@@ -62,7 +62,7 @@ export default function ChartView({ label, opts, picks, rows, barHref }) {
       ) : kind === 'line' || kind === 'area' ? (
         <GradientArea label={label} data={timeData} color={COLORS.series} gradientId={gradientId} unit={unit} height={220} plainLine={picks.show === 'line'} series={timeSeries} />
       ) : baseKind === 'stacked' ? (
-        <StackedDayBars label={label} data={data} blockedColor={COLORS.series} allowedColor={COLORS.series2} height={220} horizontal={horizontal} />
+        <StackedDayBars label={label} data={data} blockedColor={COLORS.series} allowedColor={COLORS.series2} height={horizontal ? Math.max(160, data.length * 26 + 8) : 220} horizontal={horizontal} />
       ) : kind === 'donut' ? (
         <div>
           <ChartLegend items={series} patterned={patterned} />

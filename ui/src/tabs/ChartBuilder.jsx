@@ -235,8 +235,8 @@ function ChartAppearance({ opts, picks, rows, cube, onChange }) {
         ))}
       </div>
       <p id={reasonId} className="text-note text-muted" aria-live="polite">{reason}</p>
-      <div role="group" aria-label="Colour" className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-copy font-medium">Colour</span>
+      <span id={`${reasonId}-colour`} className="text-copy font-medium">Colour</span>
+      <div role="group" aria-labelledby={`${reasonId}-colour`} className="flex flex-wrap items-center gap-2">
         {names.map((name, i) => (
           <button key={i} type="button" aria-label={name} aria-pressed={(picks.colour ?? 1) === i + 1}
             onClick={() => onChange({ colour: i + 1 })}
@@ -244,6 +244,7 @@ function ChartAppearance({ opts, picks, rows, cube, onChange }) {
             style={{ background: `var(--color-series-${i + 1})` }} />
         ))}
       </div>
+      <p className="text-note text-muted">A doughnut or split chart starts its colours from the one you pick.</p>
     </div>
   )
 }
