@@ -47,7 +47,6 @@ const secondary = [
   ['Arrange panels', () => classesAfter('data-layout-arrange=""')],
   ['Arrange row actions', () => ui.match(/const rowBtn =\s*'([^']+)'/)?.[1]],
   ['Show anyway', () => classesAfter('aria-label={`Show anyway:')],
-  ['Try again', () => ui.match(/const RETRY_BTN = '([^']+)'/)?.[1]],
 ]
 for (const [name, getClasses] of secondary) {
   test(`${name} has a quiet card fill and the border token`, () => {
@@ -59,6 +58,15 @@ for (const [name, getClasses] of secondary) {
     assert.doesNotMatch(classes, /\bbg-(?:field|accent)\b/)
   })
 }
+
+test('Try again uses the shared button with a quiet card fill and the border token', () => {
+  assert.match(ui, /<Button onClick=\{onRetry\} label="Try again" \/>/)
+  const button = read('components/ax/Button.css')
+  const secondary = button.match(/\.ax-button\[data-variant="secondary"\]\s*\{([^}]+)\}/)?.[1]
+  assert.ok(secondary, 'missing secondary button styling')
+  assert.match(secondary, /background-color:\s*var\(--color-background-card\)/)
+  assert.match(secondary, /border:\s*1px solid var\(--color-border\)/)
+})
 
 for (const marker of ['data-panel-menu-toggle=""', 'data-panel-help-toggle=""']) {
   test(`${marker} is a ghost control with a visible hover state`, () => {

@@ -73,13 +73,15 @@ test('a failed list says it is trying again, then offers Try again once the retr
   const again = alert.getByRole('button', { name: 'Try again' });
   await expect(again).toBeVisible({ timeout: 30_000 });
   await expect(alert).not.toContainText('Trying again');
-  // The same size as a panel header button, and the line wraps without an indent.
+  // The picked Astryx small control is 28px tall with 8px internal padding.
+  // The line still wraps without an indent.
   const s = await again.evaluate((el) => {
     const b = getComputedStyle(el);
     const a = getComputedStyle(el.parentElement!);
-    return { font: b.fontSize, padTop: b.paddingTop, ml: b.marginLeft, display: a.display, wrap: a.flexWrap };
+    return { font: b.fontSize, padTop: b.paddingTop, height: el.getBoundingClientRect().height, ml: b.marginLeft, display: a.display, wrap: a.flexWrap };
   });
-  expect(s).toEqual({ font: '14px', padTop: '6px', ml: '0px', display: 'flex', wrap: 'wrap' });
+  await expect(again).toHaveAttribute('data-size', 'sm');
+  expect(s).toEqual({ font: '14px', padTop: '8px', height: 28, ml: '0px', display: 'flex', wrap: 'wrap' });
   // The reason is muted; only the sentence naming the failure is red.
   const reason = alert.getByText('upstream timeout.');
   expect(await reason.evaluate((el) => getComputedStyle(el).color)).toBe(await mutedColour(page));
@@ -91,8 +93,9 @@ test('the Try again button in a failed panel is the size of a header button', as
   await page.goto('/#network');
   const again = page.locator('[data-feed-unavailable]').getByRole('button', { name: 'Try again' }).first();
   await expect(again).toBeVisible({ timeout: 30_000 });
-  const s = await again.evaluate((el) => ({ font: getComputedStyle(el).fontSize, padTop: getComputedStyle(el).paddingTop }));
-  expect(s).toEqual({ font: '14px', padTop: '6px' });
+  const s = await again.evaluate((el) => ({ font: getComputedStyle(el).fontSize, padTop: getComputedStyle(el).paddingTop, height: el.getBoundingClientRect().height }));
+  await expect(again).toHaveAttribute('data-size', 'sm');
+  expect(s).toEqual({ font: '14px', padTop: '8px', height: 28 });
 });
 
 for (const width of [390, 1440]) {

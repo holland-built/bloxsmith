@@ -1,0 +1,21 @@
+.ax-button[data-variant="secondary"] {
+  background-color: var(--color-background-card);
+  border: 1px solid var(--color-border);
+}
+
+/* Greyed, not faded: the label remains readable in either house theme. */
+.ax-button:disabled {
+  background-color: var(--color-background-card);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  /* A failed feed can sit inside a table, whose legacy rule removes the
+     general touch minimum. Shared retry buttons still need the full target. */
+  .ax-button.astryx-button {
+    min-height: 44px;
+  }
+}
