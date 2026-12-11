@@ -1,0 +1,26 @@
+/* Same small, labelled pills before and after the Astryx download. */
+.ax-control-boundary, .ax-control-stand-in { display: contents; }
+.ax-badge.ax-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--text-note);
+  font-weight: 500;
+  line-height: var(--text-note--line-height);
+  white-space: normal;
+}
+.ax-badge.ax-badge > span { overflow: visible; overflow-wrap: anywhere; }
+.ax-badge.ax-badge-dossier { padding: 2px 8px; border: 1px solid transparent; font-weight: 400; }
+.ax-badge.ax-badge-muted { border-color: var(--color-border); color: var(--color-muted); }
+.ax-status-dot.ov-live { width: 7px; height: 7px; flex-shrink: 0; background: var(--ov-ok); }
+.ax-status-dot.ov-live.down { background: var(--ov-crit); }
+.ax-status-dot.ov-live.wait { background: var(--ov-muted); }
