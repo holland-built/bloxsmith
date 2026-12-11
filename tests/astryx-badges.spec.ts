@@ -132,6 +132,11 @@ for (const outcome of ['loaded', 'failed']) {
     const tip = page.getByRole('tooltip').filter({ visible: true });
     await expect(tip).toHaveCount(1);
     await expect(tip).toBeVisible();
+    // The visible tip must be the pill's own: the text the pill is described by
+    // (Astryx keeps a hidden copy, "<tip id>-description") matches the tip.
+    const tipId = await tip.getAttribute('id');
+    expect((description ?? '').split(/\s+/)).toContain(`${tipId}-description`);
+    await expect(page.locator(`[id="${tipId}-description"]`)).toHaveText((await tip.innerText()).trim());
     release();
     if (outcome === 'loaded') {
       await expect(page.locator('.astryx-badge').first()).toBeVisible();
