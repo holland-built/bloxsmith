@@ -38,8 +38,14 @@ async function openDrawerByKeyboard(page: Page) {
 // (heading -> title row -> panel), which holds on the old markup too.
 function focusInDrawer(page: Page) {
   // The drawer is the dialog element itself (an Astryx Drawer since the
-  // dialogs step); focus on the panel or anything inside it counts.
-  return page.getByRole('dialog', { name: 'Action detail' }).evaluate((panel) => panel.contains(document.activeElement));
+  // dialogs step); focus on the panel or anything inside it counts. Read in
+  // one step from the focused element: the plain stand-in dialog is replaced
+  // by the Astryx one while open, so a panel found first and checked after
+  // can be the stand-in that was just removed.
+  return page.evaluate(() => {
+    const panel = document.activeElement?.closest('[role="dialog"][aria-modal="true"]');
+    return !!panel?.querySelector('#action-detail-title');
+  });
 }
 
 test('the action drawer is a named dialog', async ({ page }) => {

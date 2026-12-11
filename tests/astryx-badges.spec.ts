@@ -128,7 +128,10 @@ for (const outcome of ['loaded', 'failed']) {
     const before = { badge: await badge.boundingBox(), dot: await pill.locator('.ov-live').boundingBox() };
     await pill.focus();
     const description = await pill.getAttribute('aria-describedby');
-    await expect(pill.getByRole('tooltip')).toBeVisible();
+    // The tip is the trigger's sibling layer (Astryx Tooltip, #620), not inside the pill.
+    const tip = page.getByRole('tooltip').filter({ visible: true });
+    await expect(tip).toHaveCount(1);
+    await expect(tip).toBeVisible();
     release();
     if (outcome === 'loaded') {
       await expect(page.locator('.astryx-badge').first()).toBeVisible();
@@ -143,7 +146,7 @@ for (const outcome of ['loaded', 'failed']) {
       expect(after[part]![axis]).toBeCloseTo(before[part]![axis], 1);
     }
     await page.keyboard.press('Escape');
-    await expect(pill.getByRole('tooltip')).toBeHidden();
+    await expect(tip).toHaveCount(0);
     await expect(pill).toBeFocused();
     await expect(badge).toHaveText('Critical');
     await dossier(page);

@@ -47,8 +47,20 @@ export function Drawer(props) { return <Dialog {...props} drawer /> }
 // focus before detaching the old shell; restore after Astryx calls showModal().
 export function DialogContent({ panel, content, focus, initialFocusRef }) {
   const mount = useCallback(node => {
-    if (node) node.append(content)
-  }, [content])
+    if (!node) return
+    node.append(content)
+    // A shell swap while open (focus.current was saved by the old shell): the
+    // old dialog is gone in this same commit, but Astryx opens the new one only
+    // in its passive effect, a frame or more later. Until then focus sat on the
+    // row behind the scrim, where Tab and Enter acted on the page. Open the new
+    // host now and put focus back, so there is no moment outside the dialog.
+    // Astryx sees its host already open and skips its own showModal.
+    const host = node.closest('dialog')
+    if (focus.current && host && !host.open) {
+      host.showModal()
+      focus.current.focus({ preventScroll: true })
+    }
+  }, [content, focus])
   useEffect(() => {
     // Drawer opens in a passive effect. Wait until that effect has run before
     // restoring the field, otherwise showModal() takes focus back from it.
@@ -69,7 +81,8 @@ export function DialogContent({ panel, content, focus, initialFocusRef }) {
 function PlainDialog({ drawer: _drawer, appearance, panel, content, focus, initialFocusRef, onClose, onKeyDown, ...aria }) {
   useLayoutEffect(() => {
     const node = panel.current
-    node.showModal()
+    // Already open when a swap opened it early (DialogContent's mount).
+    if (!node.open) node.showModal()
     return () => {
       if (content.contains(document.activeElement)) focus.current = document.activeElement
       node.close()
