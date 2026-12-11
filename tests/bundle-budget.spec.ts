@@ -90,9 +90,13 @@ import { test, expect } from './fixtures';
 // the entry grows 159,183 -> 177,870 B (+18,687: the built house theme), and the
 // route's other chunks add 130 B. vendor-react stays 218,754 B; charts stays off
 // the route. 526 KB is the smallest whole-KB ceiling that fits (607 B spare).
-// RAISED 526 -> 530 KB on 2026-12-10 after merging master (Lab clouds and the
-// change-reference box): the route measured 539,091 B. A zero-headroom ceiling
-// failed on the next ordinary merge, so this keeps about 3.5 KB spare.
+// RAISED 526 -> 530 KB on 2026-12-10 after merging master. The growth is not
+// Astryx's: this branch measured 538,017 B before the merge and 539,091 B after,
+// the +1,074 B being master's own Lab clouds (#601) and change-reference box
+// (#599) code, which master absorbed inside its 416 KB budget's spare room.
+// Astryx's own cost is unchanged (+137,102 B over master's 400,915 B route), so
+// 530 KB is still well under master's budget plus that cost (550 KB). The extra
+// 3.5 KB matches the spare room master keeps, so ordinary merges do not fail it.
 const BUDGET_BYTES = 530 * 1024; // 542,720 B
 
 //
@@ -156,8 +160,8 @@ const ROUTE = '/#automate?job=network';
 // the entry is 485,972 B; the wizard adds 2,883 B. Keep the full Astryx CSS
 // in this foundation PR and cap this cold-route download at the measured
 // 488,855 B (2026-12-10), with no extra headroom. Splitting it is separate work.
-// After merging master the same route measured 489,418 B; 492,000 keeps about
-// 2.5 KB spare so an ordinary merge does not fail it.
+// After merging master the route measured 489,418 B: +563 B from master's #599
+// and #601 styles, none from Astryx. 492,000 keeps about 2.5 KB spare for that.
 const CSS_BUDGET_BYTES = 492_000;
 
 for (const [kind, extension, budget] of [
