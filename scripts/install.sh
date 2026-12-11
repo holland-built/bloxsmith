@@ -216,8 +216,10 @@ MCowBQYDK2VwAyEAL0O2g8iJMvkw7ZxIw1NGsD8Cb6X2H+LbFs3e/GYRG4k=
 # above while releases move to scripts/release-local.sh. Empty means no new key
 # yet. go/signing_test.go fails if these drift from go/release-key-new.pub.
 # Print both forms with: cd go && go run ./tools/relsign pubforms -pub <hex>
-SIG_SSH_PUBKEY_NEW=""
-SIG_PUBKEY_PEM_NEW=""
+SIG_SSH_PUBKEY_NEW="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJRUnMhQgL+2yJb2uRUud2nD8fYSoUtVudB/c2tqAfDQ"
+SIG_PUBKEY_PEM_NEW="-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAlFScyFCAv7bIlva5FS53acPx9hKhS1W50H9za2oB8NA=
+-----END PUBLIC KEY-----"
 
 # 3.23.0 is when CI started refusing to publish a release without a signature.
 SIGNING_SINCE="3.23.0"

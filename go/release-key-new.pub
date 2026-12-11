@@ -9,3 +9,4 @@
 # then paste the hex line below, SIG_SSH_PUBKEY_NEW and SIG_PUBKEY_PEM_NEW into
 # scripts/install.sh, and $SIG_SSH_PUBKEY_NEW into scripts/install.ps1.
 # TestNewReleaseKeyPinnedEverywhere fails until all four agree.
+94549cc85080bfb6c896f6b9152e7769c3f1f612a14b55b9d07f736b6a01f0d0

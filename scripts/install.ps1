@@ -139,7 +139,7 @@ try {
     # The NEW release key (go/release-key-new.pub), trusted alongside the one
     # above while releases move to scripts/release-local.sh. Empty means none
     # yet; go/signing_test.go fails if this drifts from release-key-new.pub.
-    $SIG_SSH_PUBKEY_NEW = ''
+    $SIG_SSH_PUBKEY_NEW = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJRUnMhQgL+2yJb2uRUud2nD8fYSoUtVudB/c2tqAfDQ'
     $SIGNING_SINCE  = [version]'3.23.0'
 
     # Extracts a leading X.Y.Z from a version string, ignoring any -suffix.
