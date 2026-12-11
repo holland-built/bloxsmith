@@ -1,0 +1,44 @@
+/* Secondary keeps Astryx's own grey fill with no border: the picked preview (B1). */
+
+/* Labels stay at the panel's body size, also on phones where the house theme
+   raises the base size; a 16px Try again beside 14px text looked out of place. */
+.ax-button {
+  font-size: var(--text-copy);
+}
+
+/* The plain stand-in, shown while the Astryx file loads or if it fails:
+   the same size, corners and colours, so nothing shifts when it swaps. */
+.ax-button-plain {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-element, 10px);
+  font-weight: 500;
+  background-color: var(--color-accent-muted);
+  color: var(--color-text-primary);
+}
+.ax-button-plain[data-variant="primary"] {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent, #fff);
+}
+.ax-button-plain[data-variant="destructive"] {
+  background-color: var(--color-error);
+  color: var(--color-on-error, #fff);
+}
+
+/* Greyed, not faded: the label remains readable in either house theme. */
+.ax-button:disabled {
+  background-color: var(--color-background-card);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  /* A failed feed can sit inside a table, whose legacy rule removes the
+     general touch minimum. Shared retry buttons still need the full target. */
+  .ax-button.astryx-button {
+    min-height: 44px;
+  }
+}

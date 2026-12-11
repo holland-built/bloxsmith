@@ -97,7 +97,13 @@ import { test, expect } from './fixtures';
 // Astryx's own cost is unchanged (+137,102 B over master's 400,915 B route), so
 // 530 KB is still well under master's budget plus that cost (550 KB). The extra
 // 3.5 KB matches the spare room master keeps, so ordinary merges do not fail it.
-const BUDGET_BYTES = 530 * 1024; // 542,720 B
+// Astryx step 2 (shared buttons) moved Preview, Apply and Try again onto the
+// Astryx Button. This form route shows those buttons, so it now also pulls the
+// lazily loaded Button file: measured 549,648 B (2026-12-11), +6.9 KB, all of
+// it the Button and its tooltip code. The vite rule keeps that file out of the
+// shell, so other routes do not pay for it until a button appears. 552,000
+// keeps the same ~2.4 KB spare room as before.
+const BUDGET_BYTES = 552_000;
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by

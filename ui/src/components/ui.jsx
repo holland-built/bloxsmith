@@ -19,6 +19,7 @@ import { utilBand } from '../lib/utilBands.js'
 import { SEV_WORD } from '../lib/severity.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { loadFailureLabel, LOAD_NEXT_STEP } from '../lib/loadFailure.js'
+import Button from './ax/Button.jsx'
 
 // Every About's words (lib/panelHelp.js) and where each panel's numbers come
 // from (dashboard/panel_sources.go). Loaded the first time any About opens, not
@@ -3069,8 +3070,6 @@ export function PageHelp({ anchor }) {
 // own fetch/stream logic and renders its own preview body as children, because
 // Provision streams SSE while the others are request/response.
 
-const PA_BTN = 'px-3.5 py-1.5 rounded-control text-copy font-medium disabled:opacity-40 disabled:cursor-not-allowed'
-
 // `part` splits it across a two-column form page (FormColumns): 'start' is the
 // Preview button and the stale warning, under the inputs; 'outcome' is Apply,
 // the messages and the preview, beside them, so Apply sits under what it
@@ -3137,20 +3136,13 @@ export function PreviewApply({
   const why = disabled && !busy ? needsSentence(needs) : ''
 
   const previewBtn = (
-    <button
-      type="button"
+    <Button
       onClick={onPreview}
       disabled={busy || disabled}
       aria-describedby={why ? needsId : undefined}
-      // Greyed, not faded: white on a faded blue was hard to read in the light
-      // theme. The field fill with dim words reads in both themes.
-      className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:cursor-not-allowed"
-      style={busy || disabled
-        ? GREYED
-        : { background: COLORS.accent, color: COLORS.onAccent }}
-    >
-      {busy ? busyLabel : previewLabel}
-    </button>
+      variant={showApply ? 'secondary' : 'primary'}
+      label={busy ? busyLabel : previewLabel}
+    />
   )
   // Which way the write goes, beside the Apply button before it runs, and
   // which way it went after: the reply's own `_via` when the caller passes it.
@@ -3164,15 +3156,12 @@ export function PreviewApply({
   const bitsFor = (label) => showApply && (
     <>
       {cr.on && !hideChangeRef && <ChangeRefField value={cr.ref} onChange={cr.change} />}
-      <button
-        type="button"
+      <Button
         onClick={onApply}
         disabled={applyDisabled || refMissing}
-        className={PA_BTN}
-        style={{ background: destructive ? COLORS.crit : COLORS.accent, color: destructive ? COLORS.onCrit : COLORS.onAccent }}
-      >
-        {label}
-      </button>
+        variant={destructive ? 'destructive' : 'primary'}
+        label={label}
+      />
       {applyDisabled && applyNote ? (
         <span className="text-note text-muted">{applyNote}</span>
       ) : refMissing && (
@@ -3324,9 +3313,6 @@ function plainReason(error) {
 // A server reason often has no full stop, and the next sentence follows it.
 const sentence = (text) => `${text}${/[.!?]$/.test(text) ? '' : '.'}`
 
-// The Try again button, the size of the buttons in a panel's header.
-const RETRY_BTN = 'px-2.5 py-1.5 rounded-control border border-border bg-card text-field-txt text-copy'
-
 // ONE FAILURE, ONE LOOK, ONE LINE (GUI audit round 2, R2-A4, R2-C3, R2-E2).
 // FetchError (a list that failed above what it still shows) and FeedUnavailable
 // (a panel with nothing to show) say it the same way, all at body size: what
@@ -3337,9 +3323,7 @@ function RetryPart({ denied, showButton, retrying, onRetry }) {
   if (denied) return null
   if (showButton) {
     return (
-      <button type="button" onClick={onRetry} className={RETRY_BTN}>
-        Try again
-      </button>
+      <Button onClick={onRetry} label="Try again" />
     )
   }
   return retrying ? <span className="text-dim">Trying again…</span> : null
