@@ -17,6 +17,15 @@ export default function Dialog({ children, drawer = false, appearance, panelRef,
   const latestReturn = useRef(returnFocus)
   latestReturn.current = returnFocus
   content.className = 'ax-dialog-content'
+  // True once the whole dialog is closing, as opposed to one shell replacing
+  // the other while it stays open. Layout cleanup runs parent first, so the
+  // stand-in reads it in its own cleanup. Reset on mount for StrictMode.
+  const closing = useRef(false)
+  useLayoutEffect(() => {
+    closing.current = false
+    return () => { closing.current = true }
+  }, [])
+  const [isClosing] = useState(() => () => closing.current)
 
   useEffect(() => () => {
     const restore = latestReturn.current()
@@ -34,7 +43,7 @@ export default function Dialog({ children, drawer = false, appearance, panelRef,
   }
   const props = { ...aria, drawer, appearance, panel, content, focus, initialFocusRef, onClose, onKeyDown }
   return <>
-    <ControlBoundary fallback={<PlainDialog {...props} />}>
+    <ControlBoundary fallback={<PlainDialog {...props} isClosing={isClosing} />}>
       <DialogSurface {...props} />
     </ControlBoundary>
     {createPortal(<div className="ax-dialog-body" onKeyDown={onKeyDown}>{children}</div>, content)}
@@ -43,10 +52,22 @@ export default function Dialog({ children, drawer = false, appearance, panelRef,
 
 export function Drawer(props) { return <Dialog {...props} drawer /> }
 
+// The focus a closing shell hands over: inside the contents, or on the shell's
+// own panel (where focus lands on open when there is no initialFocusRef).
+function saveFocus(focus, content, shell) {
+  const active = document.activeElement
+  if (content.contains(active) || (shell && active === shell)) focus.current = active
+}
+
+// The saved element, unless it was the old shell's panel, which is gone now.
+const saved = focus => (focus.current?.isConnected ? focus.current : null)
+
 // Both shells use this same mount point, outside the form's React tree. Capture
 // focus before detaching the old shell; restore after Astryx calls showModal().
 export function DialogContent({ panel, content, focus, initialFocusRef }) {
+  const mountNode = useRef(null)
   const mount = useCallback(node => {
+    mountNode.current = node
     if (!node) return
     node.append(content)
     // A shell swap while open (focus.current was saved by the old shell): the
@@ -58,7 +79,8 @@ export function DialogContent({ panel, content, focus, initialFocusRef }) {
     const host = node.closest('dialog')
     if (focus.current && host && !host.open) {
       host.showModal()
-      focus.current.focus({ preventScroll: true })
+      const target = saved(focus) || host
+      target.focus({ preventScroll: true })
     }
   }, [content, focus])
   useEffect(() => {
@@ -66,28 +88,30 @@ export function DialogContent({ panel, content, focus, initialFocusRef }) {
     // restoring the field, otherwise showModal() takes focus back from it.
     queueMicrotask(() => {
       if (!panel.current?.isConnected) return
-      const target = focus.current || initialFocusRef?.current || panel.current
+      const target = saved(focus) || initialFocusRef?.current || panel.current
       target.focus({ preventScroll: true })
       focus.current = null
     })
   }, [panel, focus, initialFocusRef])
   useLayoutEffect(() => () => {
-    const active = document.activeElement
-    if (content.contains(active)) focus.current = active
+    saveFocus(focus, content, mountNode.current?.closest('dialog'))
   }, [content, focus])
   return <div className="ax-dialog-mount" ref={mount} />
 }
 
-function PlainDialog({ drawer: _drawer, appearance, panel, content, focus, initialFocusRef, onClose, onKeyDown, ...aria }) {
+function PlainDialog({ drawer: _drawer, appearance, panel, content, focus, initialFocusRef, onClose, onKeyDown, isClosing, ...aria }) {
   useLayoutEffect(() => {
     const node = panel.current
     // Already open when a swap opened it early (DialogContent's mount).
     if (!node.open) node.showModal()
     return () => {
-      if (content.contains(document.activeElement)) focus.current = document.activeElement
-      node.close()
+      saveFocus(focus, content, node)
+      // On a shell swap, leave the open stand-in for React to remove: close()
+      // would hand focus to the row behind the scrim (and scroll to it) before
+      // the new shell takes it back. Removal moves no focus.
+      if (isClosing()) node.close()
     }
-  }, [panel, content, focus])
+  }, [panel, content, focus, isClosing])
   return <dialog {...aria} ref={panel} role="dialog" aria-modal="true" tabIndex={-1}
     className={`ax-dialog ax-dialog--${appearance}`} data-ax-overlay="plain"
     onKeyDown={onKeyDown}

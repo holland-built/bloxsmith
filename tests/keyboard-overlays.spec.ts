@@ -71,6 +71,35 @@ test('opening the action drawer moves focus into it, and Tab stays there', async
   }
 });
 
+// On a slow first load the drawer opens in the plain stand-in, with focus on
+// its panel, and the Astryx shell replaces it while open. Closing the stand-in
+// handed focus back to the row behind the scrim until Astryx opened, so the
+// row must not take focus at any point during the swap.
+test('the shell swap keeps focus in the action drawer when focus is on its panel', async ({ page }) => {
+  let finish!: () => void;
+  const held = new Promise<void>((resolve) => { finish = resolve; });
+  await page.route('**/assets/DialogSurface-*.js', async (route) => { await held; await route.continue(); });
+  await page.addInitScript((name) => {
+    const w = window as unknown as { __rowFocus: number; __watch: boolean };
+    w.__rowFocus = 0;
+    document.addEventListener('focusin', (event) => {
+      const target = event.target as HTMLElement;
+      if (w.__watch && !target.closest('[role="dialog"]') && target.textContent?.includes(name)) w.__rowFocus++;
+    }, true);
+  }, ACTION);
+  await openDrawerByKeyboard(page);
+  const dialog = page.getByRole('dialog', { name: 'Action detail' });
+  await expect(dialog).toHaveAttribute('data-ax-overlay', 'plain');
+  await expect(dialog).toBeFocused();
+  await page.evaluate(() => { (window as unknown as { __watch: boolean }).__watch = true; });
+  finish();
+  await expect(dialog).toHaveAttribute('data-ax-overlay', 'ready');
+  await expect.poll(() => focusInDrawer(page)).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __rowFocus: number }).__rowFocus), 'times the row behind took focus').toBe(0);
+  await page.keyboard.press('Tab');
+  expect(await focusInDrawer(page)).toBe(true);
+});
+
 test('Escape closes the action drawer and returns focus to the row that opened it', async ({ page }) => {
   const row = await openDrawerByKeyboard(page);
   await page.keyboard.press('Escape');
