@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -436,9 +437,7 @@ function HostLoad({ hostMetrics, dnsHealth }) {
         ? (
           <p role="status" data-panel-failed="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy">
             <span className="font-semibold text-crit">CPU and memory couldn&apos;t be read from Infoblox.</span>
-            <button type="button" onClick={hostMetrics.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-              Try again
-            </button>
+            <Button onClick={hostMetrics.refetch} label="Try again" />
           </p>
         )
         : <div className="text-note text-muted mb-1">CPU and memory, latest reading</div>}
@@ -461,9 +460,7 @@ function HostLoad({ hostMetrics, dnsHealth }) {
       {lost.length > 0 && (
         <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy mt-2" data-host-dns-failed="">
           <span className="font-semibold text-crit">DNS {lost.map(([, , words]) => words).join(' and ')} couldn&apos;t be read from Infoblox.</span>
-          <button type="button" onClick={dnsHealth.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-            Try again
-          </button>
+          <Button onClick={dnsHealth.refetch} label="Try again" />
         </p>
       )}
     </div>
