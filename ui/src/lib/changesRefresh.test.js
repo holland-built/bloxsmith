@@ -13,9 +13,9 @@ test('Changes dates a failed refresh without calling it updated', () => {
   assert.equal(check('unavailable', null), "Couldn't refresh · 12:00 PM")
 })
 test('Changes marks the refresh failure dot down', () => {
-  const expression = source.match(/ov-live\$\{([^}]+)\}/)[1]
+  const expression = source.match(/<StatusDot state=\{([^}]+)\}/)[1]
   const dot = new Function('state', 'error', `return ${expression}`)
-  assert.equal(dot('ready', new Error('refresh failed')), ' down')
+  assert.equal(dot('ready', new Error('refresh failed')), 'down')
   assert.equal(dot('ready', null), '')
-  assert.equal(dot('loading', null), ' wait')
+  assert.equal(dot('loading', null), 'wait')
 })

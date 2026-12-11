@@ -1,4 +1,5 @@
 import AboutPage from '../components/AboutPage.jsx'
+import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, CardGrid, Empty, FeedUnavailable, FOCUS_RING, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { NO_PERMISSION, useApi } from '../lib/api.js'
@@ -132,7 +133,7 @@ export default function Changes() {
               </Tip>
             )}
             <span className="ov-pill" data-updated="">
-              <span aria-hidden="true" className={`ov-live${state === 'unavailable' || (error && state !== 'loading') ? ' down' : state === 'loading' ? ' wait' : ''}`} />
+              <StatusDot state={state === 'unavailable' || (error && state !== 'loading') ? 'down' : state === 'loading' ? 'wait' : ''} />
               {state === 'loading' ? 'Checking…' : state === 'unavailable' || error ? (fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable') : `Updated ${fetchedAt ? formatTime(fetchedAt) : ''}`}
             </span>
           </span>
