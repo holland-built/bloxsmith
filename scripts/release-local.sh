@@ -52,8 +52,12 @@ if [ "$DRY" = no ]; then
 fi
 
 umask 077
+# One release at a time on this Mac: two runs of the same version could both
+# pass the "already exists" checks before either creates its draft.
+LOCK="${TMPDIR:-/tmp}/bloxsmith-release.lock"
+mkdir "$LOCK" 2>/dev/null || die "another release is already running (remove $LOCK if it is left over from a crash)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bloxsmith-release.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK"; rmdir "$LOCK" 2>/dev/null' EXIT
 
 # --- tools --------------------------------------------------------------------
 step "checking tools"
