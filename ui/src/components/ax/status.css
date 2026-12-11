@@ -1,0 +1,33 @@
+/* Status parts were not shown in the picked preview. Keep their existing
+   geometry and house colours while Astryx supplies the underlying parts. */
+.ax-control-boundary, .ax-control-stand-in { display: contents; }
+.ax-empty.astryx-empty-state {
+  min-height: 100px;
+  padding: 0;
+  gap: 0;
+  text-align: start;
+}
+.ax-empty > div { max-width: none; }
+.ax-empty .astryx-empty-state-title {
+  font: inherit;
+  font-size: var(--text-copy);
+  line-height: var(--text-copy--line-height);
+  color: var(--color-muted);
+}
+.ax-skeleton.astryx-skeleton {
+  background: var(--color-fill-quiet);
+  opacity: 1;
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ax-skeleton.astryx-skeleton { animation: none; }
+}
+.ax-status-banner.astryx-banner-frame,
+.ax-status-banner .astryx-banner,
+.ax-status-banner .astryx-banner-message,
+.ax-status-banner .astryx-banner-title {
+  display: contents;
+  color: inherit;
+  font: inherit;
+}
+.ax-status-banner .astryx-banner-icon { display: none; }
