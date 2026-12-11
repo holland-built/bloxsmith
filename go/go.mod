@@ -17,9 +17,12 @@ module bloxsmith
 // found GO-2026-6809 (crypto/x509), reachable through http.Server.Serve, "Fixed in
 // crypto/x509@go1.26.10".
 //
-// Raised from 1.26.10 to 1.26.12 on 2026-11-11 for the same reason: govulncheck
+// Raised from 1.26.10 to 1.26.11 on 2026-11-11 for the same reason: govulncheck
 // found GO-2026-6859 (net/http), reachable through the server's response
-// writers, "Fixed in net/http@go1.26.12".
+// writers, "Fixed in net/http@go1.26.11".
+//
+// Raised from 1.26.11 to 1.26.12 on 2026-12-10: govulncheck flagged
+// GO-2026-7049, 7051 and 7052 in net/http, "Fixed in net/http@go1.26.12".
 go 1.26.12
 
 require (
