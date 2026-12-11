@@ -6,6 +6,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, selectedNames, undoResult } from '../lib/protectedNames.js'
 import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
 import './ProtectedNames.css'
+import Select from '../components/ax/Select.jsx'
 
 const TILES = [['in_use', 'In use by a device'], ['open', 'Open to anyone'], ['blocked', 'Lookups blocked'], ['unchecked', 'Could not check']]
 const REGISTER_WARNING = 'Blocking lookups does not stop a device registering the name again.'
@@ -240,9 +241,9 @@ function ProtectedNamesDemoContent() {
               </tr>)}</tbody></table> : <p>No names in this group.</p>}
           </section>)}</div>}
           <div className="pn-actions pn-row">
-            <label className="pn-policy">Policy<select aria-label="Policy" disabled={!report || off} value={policyId} onChange={(e) => { setPolicyId(e.target.value); clearPreview() }}>
+            <label className="pn-policy">Policy<Select aria-label="Policy" disabled={!report || off} value={policyId} onChange={(e) => { setPolicyId(e.target.value); clearPreview() }}>
               <option value="">Choose a policy</option>{report?.policies?.map((p) => <option key={p.id} value={String(p.id)}>{p.name}{p.is_default ? ' (default)' : ''}</option>)}
-            </select></label>
+            </Select></label>
             <button type="button" className="pn-primary" disabled={!canPreview} onClick={previewChanges}>Preview {names.length} changes</button>
             <button type="button" disabled={!report || off} onClick={download}>Download list</button>
           </div>

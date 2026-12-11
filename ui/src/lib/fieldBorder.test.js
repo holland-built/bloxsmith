@@ -43,7 +43,7 @@ const CONTROL_BORDER = /(?<![\w-])border-border(?![\w-])/
 // a comment line is not a tag.
 function fieldTags(src) {
   const out = []
-  const re = /<(input|select|textarea|TextInput)\b/g
+  const re = /<(input|select|textarea|TextInput|Select|AxSelect)/g
   let m
   while ((m = re.exec(src))) {
     const lineStart = src.lastIndexOf('\n', m.index) + 1

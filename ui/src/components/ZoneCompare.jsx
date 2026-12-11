@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { abortAfter, failureText } from '../lib/api.js'
 import { FIELD_CLS } from './ui.jsx'
+import Select from './ax/Select.jsx'
 
 // "Compare views" on the DNS tab: one zone name that lives in two or more DNS
 // views, read record by record from two of them, and what differs. Read-only.
@@ -72,21 +73,21 @@ export default function ZoneCompare({ zones, onClose }) {
       <div className="flex flex-wrap items-end gap-2.5">
         <label className="flex flex-col gap-1 text-note text-muted">
           Zone
-          <select className={FIELD_CLS} value={name} onChange={(e) => pickName(e.target.value)}>
+          <Select className={FIELD_CLS} value={name} onChange={(e) => pickName(e.target.value)}>
             {shared.map(([fqdn, zs]) => <option key={fqdn} value={fqdn}>{fqdn} ({zs.length} views)</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-note text-muted">
           First view
-          <select className={FIELD_CLS} value={a} onChange={(e) => setA(e.target.value)}>
+          <Select className={FIELD_CLS} value={a} onChange={(e) => setA(e.target.value)}>
             {inName.map((z) => <option key={z.id} value={z.id}>{z.view}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-note text-muted">
           Second view
-          <select className={FIELD_CLS} value={b} onChange={(e) => setB(e.target.value)}>
+          <Select className={FIELD_CLS} value={b} onChange={(e) => setB(e.target.value)}>
             {inName.map((z) => <option key={z.id} value={z.id}>{z.view}</option>)}
-          </select>
+          </Select>
         </label>
         <button type="button" disabled={state.busy || !a || !b || a === b} onClick={compare}
           className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60">

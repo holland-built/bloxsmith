@@ -23,6 +23,7 @@ import HostTriage from '../components/HostTriage.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
+import Select from '../components/ax/Select.jsx'
 
 // ---------- helpers ----------
 
@@ -636,7 +637,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
             onChange={(e) => setFilter(e.target.value)}
             className={`${FIELD_CLS} w-[170px] max-w-full`}
           />
-          <select
+          <Select
             aria-label="Filter by type"
             value={type}
             onChange={(e) => setType(e.target.value)}
@@ -646,7 +647,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
             {types.map((t) => (
               <option key={t} value={t}>{hostType(t)}</option>
             ))}
-          </select>
+          </Select>
         </div>
   )
   const body = (

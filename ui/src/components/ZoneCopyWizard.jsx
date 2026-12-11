@@ -7,6 +7,7 @@ import { authFetch, tokenFetch, withChangeRef, withToken } from '../lib/authFetc
 import { useChangeRef, useWriteTarget } from '../lib/writeTarget.js'
 import { canRemoveOriginal, groupCopyRows } from '../lib/zoneCopy.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import Select from './ax/Select.jsx'
 
 const TH = 'text-left font-medium text-muted px-2 py-1 border-b border-line break-normal'
 const TD = 'px-2 py-1 border-b border-line align-top break-words'
@@ -148,21 +149,21 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
   const reference = refNeeded && !cr.on && <ChangeRefField value={cr.ref} onChange={cr.change} />
   const steps = [
     { title: 'Zone', needs: [!zone && 'Choose a zone.'], body: <>
-      <label className="grid gap-1">Zone<select aria-label="Zone" className={FIELD_CLS} value={zoneId} onChange={e => { clearPlan(); setZoneId(e.target.value); setFqdn(zones.find(z => z.id === e.target.value)?.fqdn || '') }}>
+      <label className="grid gap-1">Zone<Select aria-label="Zone" className={FIELD_CLS} value={zoneId} onChange={e => { clearPlan(); setZoneId(e.target.value); setFqdn(zones.find(z => z.id === e.target.value)?.fqdn || '') }}>
         <option value="">Choose a zone</option>{zones.filter(z => z.id).map(z => <option key={z.id} value={z.id}>{z.fqdn} ({z.view || 'default'})</option>)}
-      </select></label>
+      </Select></label>
       <fieldset className="wizard-choices"><legend className="mb-2">What do you want to do?</legend>{[[false, 'Copy'], [true, 'Move']].map(([value, label]) => <label key={label} className="wizard-choice">
         <input type="radio" name="zone-copy-mode" checked={move === value} onChange={() => { clearPlan(); setMove(value) }} />{label}
       </label>)}</fieldset>
       <p>A move copies and verifies first. Removing the original is a separate step.</p><p>Up to 5,000 records per zone.</p>
     </> },
     { title: 'Where to', needs: [loading && 'Wait for the destinations to load.', !tenant && 'Choose a tenant.', !view && 'Choose a DNS view.', !fqdn.trim() && 'Enter the zone name there.'], onNext: check, body: <>
-      <label className="grid gap-1">Tenant<select aria-label="Tenant" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
+      <label className="grid gap-1">Tenant<Select aria-label="Tenant" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
         <option value="">Choose a tenant</option>{targets.tenants.map(t => <option key={t.id} value={t.id}>{t.current ? `This tenant (${t.label})` : t.label}{t.writable ? '' : ' (read only)'}</option>)}
-      </select></label>
-      <label className="grid gap-1">DNS view<select aria-label="DNS view" className={FIELD_CLS} value={view} disabled={loading} onChange={e => { clearPlan(); setView(e.target.value) }}>
+      </Select></label>
+      <label className="grid gap-1">DNS view<Select aria-label="DNS view" className={FIELD_CLS} value={view} disabled={loading} onChange={e => { clearPlan(); setView(e.target.value) }}>
         <option value="">{loading ? 'Loading views…' : 'Choose a DNS view'}</option>{targets.views.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-      </select></label>
+      </Select></label>
       <label className="grid gap-1">Zone name there<TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={fqdn} onChange={e => { clearPlan(); setFqdn(e.target.value) }} /></label>
       {target?.writable === false && <p>That tenant is read only. You can check the copy, but it must allow changes before copying.</p>}
       {error && <p role="alert" style={{ color: COLORS.crit }}>{error}</p>}

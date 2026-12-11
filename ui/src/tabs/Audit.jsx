@@ -17,6 +17,7 @@ import './Audit.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import Select from '../components/ax/Select.jsx'
 
 // A refusal and an error are the two event kinds an operator scans for, so they
 // are the two that get a colour. Everything else is one neutral tone rather than
@@ -618,7 +619,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
             onChange={(e) => setFilter(e.target.value)}
             className={`${FIELD_CLS} w-[150px] max-w-full`}
           />
-          <select
+          <Select
             aria-label="Filter by event"
             value={event}
             onChange={(e) => setEvent(e.target.value)}
@@ -628,7 +629,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
             {kinds.map((k) => (
               <option key={k} value={k}>{eventWord(k)}</option>
             ))}
-          </select>
+          </Select>
           {/* The filtered count, and the set it was filtered FROM when they
               differ. A bare "37" beside a filter box reads as the size of the
               log rather than as the size of what the filter left.

@@ -5,6 +5,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { BigNumber } from '../components/ChartView.jsx'
 import { shortLabel, sideways, wideLabel } from '../lib/chartBuilder.js'
 import { anyValue, findSets, firstSentence, label } from '../lib/chartAnyData.js'
+import AxSelect from '../components/ax/Select.jsx'
 
 // Build a chart, "other Infoblox data": any data set Infoblox lists, then one
 // of its counts, a field to split by and a window. The list and each data
@@ -19,9 +20,9 @@ function Select({ id, text, value, onChange, children }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-note text-muted">{text}</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`${FIELD_CLS} w-full`}>
+      <AxSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`${FIELD_CLS} w-full`}>
         {children}
-      </select>
+      </AxSelect>
     </div>
   )
 }

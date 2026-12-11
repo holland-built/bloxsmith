@@ -1,5 +1,8 @@
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
 import { pickOption } from './pick-option';
+import { installBaselineWorld } from './page-fixtures';
+import { startJob } from './wizard-helpers';
 
 for (const choice of ['berlin', 'Berlin Office', { value: 'berlin' }, { label: 'Berlin Office' }, { index: 1 }]) {
   test(`native select accepts ${JSON.stringify(choice)} and fires change`, async ({ page }) => {
@@ -80,4 +83,48 @@ test('a trigger without aria-controls fails instead of searching the whole page'
   const trigger = page.getByRole('button');
   await expect(pickOption(trigger, { label: 'Berlin Office' })).rejects.toThrow(/toHaveAttribute|aria-controls/);
   await expect(trigger).toHaveText('Office');
+});
+
+// The real FilterSelect (ui/src/components/FilterSelect.jsx), with 848 IP
+// spaces: rows carry a note beside the name, and only the first 50 are drawn
+// until something is typed.
+test.describe('FilterSelect', () => {
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  const MINE = ['lab-IP-Space', 'lab-lab-test-demo', 'default-lab'];
+  const spaces = Array.from({ length: 848 }, (_, i) => ({
+    id: `ipam/ip_space/${i}`,
+    name: MINE[i] ?? `Site ${i}`,
+    yours: i < MINE.length,
+    reason: i < MINE.length ? 'Matches your name' : `${i} of 900 addresses free`,
+  }));
+  const box = async (page: Page) => {
+    await installBaselineWorld(page);
+    await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
+    await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces })));
+    await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces })));
+    await startJob(page, 'network');
+    const field = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
+    await expect(field).toHaveValue('lab-IP-Space');
+    return field;
+  };
+
+  test('picks by value, which each row carries as data-value', async ({ page }) => {
+    const field = await box(page);
+    await pickOption(field, { value: 'ipam/ip_space/5' });
+    await expect(field).toHaveValue('Site 5');
+  });
+
+  for (const choice of [{ label: 'default-lab' }, 'default-lab']) {
+    test(`picks ${JSON.stringify(choice)} by its label although its note joins the row's name`, async ({ page }) => {
+      const field = await box(page);
+      await pickOption(field, choice);
+      await expect(field).toHaveValue('default-lab');
+    });
+  }
+
+  test('types to reach a row past the 50 it draws', async ({ page }) => {
+    const field = await box(page);
+    await pickOption(field, { label: 'Site 700' });
+    await expect(field).toHaveValue('Site 700');
+  });
 });
