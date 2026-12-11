@@ -212,7 +212,7 @@ func (e *Engine) ownZone(ctx context.Context, b *Build) (string, error) {
 
 // found is what AWS holds that is tagged for this build, whatever the state
 // file says.
-type found struct{ vpc, subnet, zone string }
+type found struct{ vpc, subnet, zone, group string }
 
 func (e *Engine) findAWS(ctx context.Context, b *Build) (found, error) {
 	var f found
@@ -303,7 +303,7 @@ func (b *Build) mayOwn(label string, inState map[string]bool) bool {
 // inState is what the build's state file tracks.
 func inState(b *Build, run func(...string) (string, error)) (map[string]bool, error) {
 	have := map[string]bool{}
-	if _, err := os.Stat(filepath.Join(b.Folder, "aws", "terraform.tfstate")); err != nil {
+	if _, err := os.Stat(cloudState(b)); err != nil {
 		return have, nil
 	}
 	out, err := run("state", "list", "-no-color")
@@ -342,7 +342,7 @@ func (e *Engine) owned(ctx context.Context, b *Build) (found, []string, error) {
 	if err != nil {
 		return f, nil, err
 	}
-	state := filepath.Join(b.Folder, "aws", "terraform.tfstate")
+	state := cloudState(b)
 	id := func(typ, attr, recorded string) string {
 		if v := demo.StateAttr(state, typ, attr); v != "" {
 			return v
@@ -475,26 +475,20 @@ func (e *Engine) tofu(ctx context.Context, b *Build) (func(args ...string) (stri
 	if bin == "" {
 		return nil, fmt.Errorf("OpenTofu is not installed (brew install opentofu)")
 	}
-	var cr struct{ AccessKeyId, SecretAccessKey, SessionToken string }
-	out, err := e.output(ctx, demo.Cmd{Name: e.Bin("aws"), Args: []string{"configure", "export-credentials", "--profile", b.AWS.Profile, "--region", b.AWS.Region, "--format", "process"}})
-	if err != nil || json.Unmarshal([]byte(out), &cr) != nil || cr.AccessKeyId == "" {
-		// Never the output: it may hold a credential.
-		return nil, fmt.Errorf("AWS is not signed in. Run: %s", SignIn(b.AWS.Profile, b.AWS.Region))
+	c, err := cloudOf(b.Cloud)
+	if err != nil {
+		return nil, err
 	}
-	dir := filepath.Join(b.Folder, "aws")
+	cloudEnv, secrets, err := c.Env(ctx, e, b)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(b.Folder, c.Key())
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	vars := map[string]string{"region": b.AWS.Region, "build": b.ID, "name": b.Input.Name(), "zone": b.Input.Zone(), "cidr": b.CIDR}
-	for _, it := range plan(b.Input, mustPrefix(b.CIDR)) {
-		switch it.Name {
-		case "app01." + b.Input.Zone():
-			vars["app_ip"] = it.Value
-		case "db01." + b.Input.Zone():
-			vars["db_ip"] = it.Value
-		}
-	}
-	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(mainTF), 0o600); err != nil {
+	vars := c.Vars(b)
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(c.Module()), 0o600); err != nil {
 		return nil, err
 	}
 	if err := writeJSON(filepath.Join(dir, "terraform.tfvars.json"), vars); err != nil {
@@ -504,8 +498,7 @@ func (e *Engine) tofu(ctx context.Context, b *Build) (func(args ...string) (stri
 	if err := os.MkdirAll(cache, 0o700); err != nil {
 		return nil, err
 	}
-	env := []string{"TF_IN_AUTOMATION=1", "TF_PLUGIN_CACHE_DIR=" + cache, "AWS_REGION=" + b.AWS.Region,
-		"AWS_ACCESS_KEY_ID=" + cr.AccessKeyId, "AWS_SECRET_ACCESS_KEY=" + cr.SecretAccessKey, "AWS_SESSION_TOKEN=" + cr.SessionToken}
+	env := append([]string{"TF_IN_AUTOMATION=1", "TF_PLUGIN_CACHE_DIR=" + cache}, cloudEnv...)
 	run := func(args ...string) (string, error) {
 		out, err := e.output(ctx, demo.Cmd{Name: bin, Args: args, Dir: dir, Env: env})
 		for _, f := range []string{"terraform.tfstate", "terraform.tfstate.backup"} {
@@ -513,7 +506,7 @@ func (e *Engine) tofu(ctx context.Context, b *Build) (func(args ...string) (stri
 		}
 		if err != nil {
 			msg := err.Error()
-			for _, sec := range []string{cr.AccessKeyId, cr.SecretAccessKey, cr.SessionToken} {
+			for _, sec := range secrets {
 				if len(sec) >= 8 {
 					msg = strings.ReplaceAll(msg, sec, "[hidden]")
 				}

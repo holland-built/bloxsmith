@@ -7,17 +7,27 @@ import { useRefGate } from '../lib/refGate.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 // Build a lab: one customer's network, reservations and DNS names in a NIOS
-// Grid and in AWS, one step at a time (go/internal/lab does the work). Nothing
+// Grid and one cloud, one step at a time (go/internal/lab does the work). Nothing
 // is created until Build, and Tear down lists its items before it deletes.
 
 const STEPS = ['1 Who and where', '2 What', '3 Preview', '4 Built']
 const OFFERED = [[1, '.1 router'], [2, '.2 DNS'], [3, '.3 future use'], [50, '.50 db01']]
+const CLOUDS = {
+  aws: { label: 'AWS', scope: 'profile', account: 'AWS account', dns: 'Route 53', usable: [251, 123, 59], reserved: 'AWS uses .1 to .3, so keep them reserved.' },
+  azure: { label: 'Azure', scope: 'subscription', account: 'Azure subscription', dns: 'Azure Private DNS', usable: [251, 123, 59], reserved: 'Azure reserves .1 to .3 plus the network and broadcast addresses.' },
+  gcp: { label: 'Google Cloud', scope: 'project', account: 'Google Cloud project', dns: 'Cloud DNS', usable: [252, 124, 60], reserved: 'Google Cloud reserves .1 and the last two addresses, plus the network address.' },
+}
 const BTN = `px-4 py-2 rounded-control text-copy font-semibold disabled:cursor-not-allowed ${FOCUS_RING}`
 const primary = { background: COLORS.accent, color: COLORS.onAccent }
 const danger = { background: COLORS.crit, color: COLORS.onCrit }
 
 // The same label the server makes (lab.Slug).
 const labName = (c) => `${(c.toLowerCase().replace(/&/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '') || 'customer')}-lab`
+
+function cloudScope(form) {
+  const cloud = form.cloud || 'aws'
+  return { cloud, profile: cloud === 'aws' ? form.profile : '', subscription: cloud === 'azure' ? form.subscription : '', project: cloud === 'gcp' ? form.project : '' }
+}
 
 // authFetch and vpost never throw; both give the reply as data.
 async function call(url, body) {
@@ -68,7 +78,7 @@ function Step({ title, help, children }) {
 export default function Lab() {
   const refGate = useRefGate()
   const [state, setState] = useState(null)
-  const [form, setForm] = useState({ customer: '', space: '', networkView: '', dnsView: '', parent: '', nios: '', profile: '', region: '', size: 24, reserve: [1, 2, 3, 50] })
+  const [form, setForm] = useState({ customer: '', space: '', networkView: '', dnsView: '', parent: '', nios: '', cloud: 'aws', profile: '', subscription: '', project: '', region: '', size: 24, reserve: [1, 2, 3, 50] })
   const [step, setStep] = useState(0)
   const [grid, setGrid] = useState(null)
   const [gridError, setGridError] = useState('')
@@ -119,12 +129,14 @@ export default function Lab() {
   useEffect(() => {
     if (step !== 0 || !state || state.why) return undefined
     let live = true
+    setChecks([])
     const t = setTimeout(() => {
-      const q = new URLSearchParams({ space: form.space, profile: form.profile, region: form.region })
+      const scope = cloudScope({ cloud: form.cloud, profile: form.profile, subscription: form.subscription, project: form.project })
+      const q = new URLSearchParams({ space: form.space, ...scope, region: form.region })
       call(`/api/lab/preflight?${q}`).then((j) => { if (live) setChecks(j.checks || []) })
     }, 600)
     return () => { live = false; clearTimeout(t) }
-  }, [step, state, form.space, form.profile, form.region])
+  }, [step, state, form.space, form.cloud, form.profile, form.subscription, form.project, form.region])
 
   const readBack = useCallback(async (id) => {
     const j = await call(`/api/lab/check?id=${encodeURIComponent(id)}`)
@@ -145,7 +157,7 @@ export default function Lab() {
 
   async function preview() {
     setBusy('preview'); setError('')
-    const j = await call('/api/lab/preview', { ...form, size: Number(form.size) })
+    const j = await call('/api/lab/preview', { ...form, ...cloudScope(form), size: Number(form.size) })
     setBusy('')
     if (!j.plan) { setError(j.error || 'The preview did not finish.'); return }
     setPlan(j); setStep(2)
@@ -181,12 +193,16 @@ export default function Lab() {
   const standing = (state?.builds || []).filter((b) => b.status !== 'removed')
   const views = (grid?.dnsViews || []).filter((v) => v.networkView === form.networkView)
   const blocks = (grid?.blocks || []).filter((v) => v.networkView === form.networkView)
-  const ready1 = form.customer.trim() && form.space && form.networkView && form.dnsView && form.parent && form.profile && form.region
+  const cloud = form.cloud || 'aws'
+  const chosen = CLOUDS[cloud]
+  const ready1 = form.customer.trim() && form.space && form.networkView && form.dnsView && form.parent && form[chosen.scope]?.trim() && form.region.trim()
   const L = (step === 3 ? seen?.links : plan?.plan.links) || {}
   const reachable = [true, !!ready1, !!plan, !!build]
   const p = plan?.plan
+  const shownCloud = step === 3 ? build?.cloud || build?.input.cloud || 'aws' : p?.cloud || p?.input.cloud || cloud
+  const shown = CLOUDS[shownCloud]
   const tick = (key, waiting) => {
-    const s = seen?.seen?.[key]
+    const s = seen?.seen?.[key] || (key === 'cloud' && shownCloud === 'aws' ? seen?.seen?.aws : null)
     if (!s) return <span className="text-muted">{seen?.error ? 'Not read' : waiting}</span>
     return <span className="font-semibold" style={{ color: s.ok ? COLORS.ok : COLORS.warn }}>{s.says}</span>
   }
@@ -212,10 +228,10 @@ export default function Lab() {
             <li>The customer name labels everything: <code className="font-mono">{name}</code>.</li>
             <li>What you make in this space also appears in NIOS.</li>
             <li>The parent block stays after tear down.</li>
-            {checks.filter((c) => c.ok && c.says.startsWith('AWS is signed in to account ')).map((c) => (
-              <li key={c.says}>AWS account: <code className="font-mono">{c.says.split(' ').pop()}</code>.</li>
+            {checks.filter((c) => c.ok && c.says.startsWith(`${chosen.label} `)).map((c) => (
+              <li key={c.says}>{c.says}</li>
             ))}
-            <li>AWS uses the sign-in on this computer. Bloxsmith never stores AWS keys.</li>
+            <li>{chosen.label} uses the sign-in on this computer. Bloxsmith never stores cloud keys.</li>
           </>}>
             <Field label="Customer name">
               <input id="lab-customer" className={FIELD_CLS} value={form.customer} maxLength={80} autoComplete="off" onChange={(e) => set({ customer: e.target.value })} />
@@ -248,12 +264,20 @@ export default function Lab() {
               <input className={FIELD_CLS} list="lab-blocks" value={form.parent} {...MACHINE_TEXT} onChange={(e) => set({ parent: e.target.value })} />
               <datalist id="lab-blocks">{blocks.map((b) => <option key={b.name} value={b.name} />)}</datalist>
             </Field>
-            <Field label="Cloud">
-              <span><input type="checkbox" checked readOnly aria-label="AWS" /> AWS <span className="text-muted">(Azure and Google later)</span></span>
-            </Field>
+            <fieldset className="mb-3 text-copy">
+              <legend className="mb-1">Cloud</legend>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(CLOUDS).map(([id, option]) => (
+                  <label key={id} className={`flex items-center gap-1.5 px-2.5 py-1.5 border rounded-control ${cloud === id ? 'border-accent bg-pick-bg' : 'border-card-border bg-field'}`}>
+                    <input type="radio" name="lab-cloud" value={id} checked={cloud === id} className={FOCUS_RING} onChange={() => set({ cloud: id, region: '' })} />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div className="grid sm:grid-cols-2 gap-x-3">
-              <Field label="AWS profile"><input className={FIELD_CLS} value={form.profile} {...MACHINE_TEXT} onChange={(e) => set({ profile: e.target.value })} /></Field>
-              <Field label="AWS region"><input className={FIELD_CLS} value={form.region} {...MACHINE_TEXT} onChange={(e) => set({ region: e.target.value })} /></Field>
+              <Field label={`${chosen.label} ${chosen.scope}`}><input className={FIELD_CLS} value={form[chosen.scope]} {...MACHINE_TEXT} onChange={(e) => set({ [chosen.scope]: e.target.value })} /></Field>
+              <Field label={`${chosen.label} region`}><input className={FIELD_CLS} value={form.region} {...MACHINE_TEXT} onChange={(e) => set({ region: e.target.value })} /></Field>
             </div>
             <Field label="NIOS address" hint="(for the links)"><input className={FIELD_CLS} value={form.nios} {...MACHINE_TEXT} onChange={(e) => set({ nios: e.target.value })} /></Field>
             {checks.some((c) => !c.ok) && (
@@ -283,14 +307,12 @@ export default function Lab() {
         {step === 1 && (
           <Step title="What should it make?" help={<>
             <li>/24 suits most demos.</li>
-            <li>AWS uses .1 to .3, so keep them reserved.</li>
+            <li>{chosen.reserved}</li>
             <li>The customer name is in every DNS name. <code className="font-mono">.test</code> never clashes with a real domain.</li>
           </>}>
             <Field label="Size">
               <select className={FIELD_CLS} value={form.size} onChange={(e) => set({ size: Number(e.target.value) })}>
-                <option value={24}>/24 (251 usable in AWS)</option>
-                <option value={25}>/25 (123 usable in AWS)</option>
-                <option value={26}>/26 (59 usable in AWS)</option>
+                {chosen.usable.map((count, i) => <option key={i} value={24 + i}>/{24 + i} ({count} usable in {chosen.label})</option>)}
               </select>
             </Field>
             <fieldset className="mb-3 text-copy">
@@ -323,7 +345,7 @@ export default function Lab() {
             <li>Open your tabs now; refresh after the build.</li>
             <li>If there is an overlap, go back and change the parent block.</li>
             <li>Portal links open in whichever account you are in: use the one you are building from.</li>
-            <li>AWS account: <code className="font-mono">{p.awsAccount}</code>.</li>
+            <li>{shown.account}: <code className="font-mono">{p.cloudAccount || (shownCloud === 'aws' ? p.awsAccount : '')}</code>.</li>
             <li>DNS names answering queries is not checked in this version.</li>
           </>}>
             <table className="w-full text-copy mb-3 text-left">
@@ -334,8 +356,8 @@ export default function Lab() {
                   [<>Network <code className="font-mono">{p.cidr}</code>, named <code className="font-mono">{p.name}</code></>, <><Out href={L.networks}>Portal: {p.spaceName} networks</Out><br /><Out href={L.nios}>NIOS</Out>: IPAM</>],
                   [`${p.input.reserve?.length || 0} reservations`, <><Out href={L.networks}>Portal: networks</Out>, then open the /{p.input.size}</>],
                   [<>Zone <span className="font-mono break-all">{p.zone}<br />app01.{p.zone}<br />db01.{p.zone}<br />app.{p.zone}</span></>, <><Out href={L.zones}>Portal: {p.input.dnsView} zones</Out><br /><Out href={L.nios}>NIOS</Out>: DNS</>],
-                  ['AWS network and subnet', <Out key="s" href={L.subnets}>AWS subnets</Out>],
-                  ['AWS DNS zone and records', <Out key="r" href={L.route53}>Route 53</Out>],
+                  [`${shown.label} network and subnet`, <Out key="s" href={L.subnets}>{shown.label} subnets</Out>],
+                  [`${shown.label} DNS zone and records`, <Out key="r" href={L.route53}>{shown.dns}</Out>],
                 ].map(([item, where], i) => (
                   <tr key={i} className="border-b border-card-border align-top max-md:block max-md:py-2">
                     <td className="py-2 pr-3 max-md:hidden">{i + 1}</td>
@@ -345,7 +367,7 @@ export default function Lab() {
                 ))}
               </tbody>
             </table>
-            <p className="text-copy font-semibold mb-3" style={{ color: COLORS.ok }}>No overlap in the Grid or AWS</p>
+            <p className="text-copy font-semibold mb-3" style={{ color: COLORS.ok }}>No overlap in the Grid or {shown.label}</p>
             {refGate.box}
             <div className="flex gap-3 items-center">
               <Back onClick={() => setStep(1)} />
@@ -369,7 +391,7 @@ export default function Lab() {
               <ul className="flex flex-col text-copy mb-4" aria-live="polite">
                 <li className="flex flex-wrap justify-between gap-2 py-2 border-b border-card-border">{tick('nios', 'Reading NIOS…')}<Out href={L.nios}>Open NIOS</Out></li>
                 <li className="flex flex-wrap justify-between gap-2 py-2 border-b border-card-border">{tick('portal', 'Portal: waiting (about 12 minutes)')}<span><Out href={L.networks}>Portal networks</Out> · <Out href={L.zones}>Portal DNS zones</Out></span></li>
-                <li className="flex flex-wrap justify-between gap-2 py-2 border-b border-card-border">{tick('aws', 'Reading AWS…')}<Out href={L.subnets}>Open AWS</Out></li>
+                <li className="flex flex-wrap justify-between gap-2 py-2 border-b border-card-border">{tick('cloud', `Reading ${shown.label}…`)}<Out href={L.subnets}>Open {shown.label}</Out></li>
               </ul>
             )}
             <Problem text={error || seen?.error || build.error} />

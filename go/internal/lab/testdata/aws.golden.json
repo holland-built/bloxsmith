@@ -1,0 +1,587 @@
+{
+  "Commands": [
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "sts",
+        "get-caller-identity",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-regions",
+        "--region-names",
+        "us-east-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-vpcs",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-hosted-zones",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "sts",
+        "get-caller-identity",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-regions",
+        "--region-names",
+        "us-east-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-vpcs",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-hosted-zones",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "configure",
+        "export-credentials",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--format",
+        "process"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "init",
+        "-input=false",
+        "-no-color"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "apply",
+        "-auto-approve",
+        "-input=false",
+        "-no-color"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "output",
+        "-json"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "sts",
+        "get-caller-identity",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-vpcs",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-subnets",
+        "--filters",
+        "Name=tag:bloxsmith_build,Values=BUILD-ID",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-hosted-zones",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-tags-for-resource",
+        "--resource-type",
+        "hostedzone",
+        "--resource-id",
+        "Z1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-hosted-zones",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "configure",
+        "export-credentials",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--format",
+        "process"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "init",
+        "-input=false",
+        "-no-color"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "state",
+        "list",
+        "-no-color"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-network-interfaces",
+        "--filters",
+        "Name=vpc-id,Values=vpc-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-subnets",
+        "--filters",
+        "Name=vpc-id,Values=vpc-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-security-groups",
+        "--filters",
+        "Name=vpc-id,Values=vpc-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-route-tables",
+        "--filters",
+        "Name=vpc-id,Values=vpc-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-internet-gateways",
+        "--filters",
+        "Name=attachment.vpc-id,Values=vpc-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-vpc-endpoints",
+        "--filters",
+        "Name=vpc-id,Values=vpc-1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-resource-record-sets",
+        "--hosted-zone-id",
+        "Z1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-vpcs",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-subnets",
+        "--filters",
+        "Name=tag:bloxsmith_build,Values=BUILD-ID",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-hosted-zones",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-tags-for-resource",
+        "--resource-type",
+        "hostedzone",
+        "--resource-id",
+        "Z1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "state",
+        "list",
+        "-no-color"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-resource-record-sets",
+        "--hosted-zone-id",
+        "Z1",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/tofu",
+      "Args": [
+        "destroy",
+        "-auto-approve",
+        "-input=false",
+        "-no-color"
+      ],
+      "EnvKeys": [
+        "TF_IN_AUTOMATION",
+        "TF_PLUGIN_CACHE_DIR",
+        "AWS_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-vpcs",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "ec2",
+        "describe-subnets",
+        "--filters",
+        "Name=tag:bloxsmith_build,Values=BUILD-ID",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    },
+    {
+      "Name": "/fake/aws",
+      "Args": [
+        "route53",
+        "list-hosted-zones",
+        "--profile",
+        "lab",
+        "--region",
+        "us-east-1",
+        "--output",
+        "json"
+      ],
+      "EnvKeys": []
+    }
+  ],
+  "Module": "terraform {\n  required_providers {\n    aws = { source = \"hashicorp/aws\", version = \"~\u003e 6.0\" }\n  }\n}\n\nvariable \"region\" { type = string }\nvariable \"build\" { type = string }\nvariable \"name\" { type = string }\nvariable \"zone\" { type = string }\nvariable \"cidr\" { type = string }\nvariable \"app_ip\" { type = string }\nvariable \"db_ip\" { type = string }\n\nprovider \"aws\" {\n  region = var.region\n  default_tags { tags = { bloxsmith_build = var.build } }\n}\n\nresource \"aws_vpc\" \"lab\" {\n  cidr_block           = var.cidr\n  enable_dns_support   = true\n  enable_dns_hostnames = true\n  tags                 = { Name = var.name }\n}\n\nresource \"aws_subnet\" \"lab\" {\n  vpc_id     = aws_vpc.lab.id\n  cidr_block = var.cidr\n  tags       = { Name = var.name }\n}\n\nresource \"aws_route53_zone\" \"lab\" {\n  name = var.zone\n  vpc { vpc_id = aws_vpc.lab.id }\n}\n\nresource \"aws_route53_record\" \"app01\" {\n  zone_id = aws_route53_zone.lab.zone_id\n  name    = \"app01.${var.zone}\"\n  type    = \"A\"\n  ttl     = 300\n  records = [var.app_ip]\n}\n\nresource \"aws_route53_record\" \"db01\" {\n  zone_id = aws_route53_zone.lab.zone_id\n  name    = \"db01.${var.zone}\"\n  type    = \"A\"\n  ttl     = 300\n  records = [var.db_ip]\n}\n\nresource \"aws_route53_record\" \"app\" {\n  zone_id = aws_route53_zone.lab.zone_id\n  name    = \"app.${var.zone}\"\n  type    = \"CNAME\"\n  ttl     = 300\n  records = [\"app01.${var.zone}\"]\n}\n\noutput \"vpc_id\" { value = aws_vpc.lab.id }\noutput \"subnet_id\" { value = aws_subnet.lab.id }\noutput \"zone_id\" { value = aws_route53_zone.lab.zone_id }\n",
+  "Vars": "{\n  \"app_ip\": \"10.20.0.10\",\n  \"build\": \"BUILD-ID\",\n  \"cidr\": \"10.20.0.0/24\",\n  \"db_ip\": \"10.20.0.50\",\n  \"name\": \"acme-co-lab\",\n  \"region\": \"us-east-1\",\n  \"zone\": \"acme-co-lab.test\"\n}"
+}
