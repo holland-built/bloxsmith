@@ -4,15 +4,15 @@ Repo: `github.com/holland-built/bloxsmith`. This is the file `/release` reads an
 runs — it resolves `$REPO_ROOT/SHIP.md` and nothing else, so a step that is not
 here does not happen.
 
-**This file is the steps. `docs/SHIP.md` is the detail** — goreleaser internals,
-cosign signing, the Homebrew tap, digest pinning and rollback. Neither is a copy of
+**This file is the steps. `docs/SHIP.md` is the detail**: what a release contains,
+what `scripts/release-local.sh` checks, signing and rollback. Neither is a copy of
 the other; they were allowed to drift once and disagreed about whether Step 1 below
 existed at all.
 
 ## Environments
 | Env  | Branch | Default | Notes |
 |------|--------|---------|-------|
-| prod | master | *       | tag vX.Y.Z → GitHub release + ghcr image; :8080 self-updates |
+| prod | master | *       | `scripts/release-local.sh vX.Y.Z` publishes the GitHub release; installed copies self-update |
 
 ## Steps
 1. Ensure UI is current: `cd ui && npm run build && cp -R dist/* ../go/web/` (commit go/web if changed). Legacy no-build JSX pipeline retired at v3.0.0 — the old app was deleted; it lives on only in git history.
@@ -21,11 +21,11 @@ existed at all.
    and folder the commit touched, so a story-shaped subject reads as gibberish
    there (measured 2026-08-11 on the repo front page). The story and reasoning
    belong in the body, where `git show` keeps them in full.
-3. Push a branch and open a pull request (`gh pr create --fill`); never push to `master` directly. When CI is green, merge it, then move to the merged code: `git fetch origin --tags && git switch --detach origin/master`. The tag in step 4 always comes after the merge.
+3. Push a branch and open a pull request (`gh pr create --fill`); never push to `master` directly. GitHub Actions is turned off, so nothing checks the pull request for you: run `cd go && go test ./...` and `bash scripts/check-ui-dist.sh`, plus the browser tests for UI changes, before merging. Then move to the merged code: `git fetch origin --tags && git switch --detach origin/master`. The release in step 4 always comes after the merge.
 4. **Run `bash scripts/needs-tag.sh` and do exactly what it prints.** It writes one word:
 
-   - **`tag`** → `git tag vX.Y.Z && git push origin vX.Y.Z`, where X.Y.Z is one above `git tag --sort=-v:refname | head -1`: minor for a feature, patch for a fix. Not optional, and never ask.
-   - **`skip`** → stop here. The merge is the whole release. Do not tag, and do not ask whether to tag.
+   - **`tag`** → `bash scripts/release-local.sh vX.Y.Z`, where X.Y.Z is one above `git tag --sort=-v:refname | head -1`: minor for a feature, patch for a fix. It builds, signs and publishes the release, and publishing creates the tag. Do not create or push the tag yourself. Not optional, and never ask.
+   - **`skip`** → stop here. The merge is the whole release. Do not release, and do not ask whether to.
 
    It always exits 0 for both answers — the word on stdout is the decision, not the exit code. A nonzero exit means the script could not decide (no tags, not a repo) and is a real failure. `bash scripts/needs-tag.sh --selftest` proves the path rules still hold.
 
@@ -50,9 +50,10 @@ Never touched by a release, and outside the repo, so git cannot see them anyway:
 - `/tmp/bloxsmith-dev` — the dev binary `scripts/dev-serve.sh` builds and owns
 
 ## Release
-Post-tag verification only — Step 4 already published.
-- The pushed tag triggers .github/workflows/release.yml → goreleaser → ghcr image + GitHub release
-- Verify: `gh run watch`, then on :8080 open Settings → Updates → **Check for updates**
+Post-release check only. Step 4 already published.
+- `scripts/release-local.sh` ends by printing the release address. If it stopped
+  earlier, it says why and nothing was made public; see `docs/SHIP.md`.
+- Verify: on an installed copy, open Settings → Updates → **Check for updates**
 
   That control is the only user-driven check in the app, and it forces a fresh lookup
   (`/api/update/check?force=1`). Without it you are reading a cached answer: the server

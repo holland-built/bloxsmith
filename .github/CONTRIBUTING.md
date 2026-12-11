@@ -18,7 +18,7 @@ For a live-reload dev loop instead, run `scripts/dev-serve.sh [port]` (rebuilds
 `ui/` on change, serves from disk via `WEB_DIR`).
 
 Set `HOST=0.0.0.0` to expose beyond localhost. See the README for the full env-var
-table and the Docker quick start, and [go/BUILD.md](../go/BUILD.md) for cross-compiles.
+table and the quick start, and [go/BUILD.md](../go/BUILD.md) for cross-compiles.
 
 ## Running the tests
 
@@ -30,9 +30,9 @@ cd ui && npm run build && cd .. && { diff -r ui/dist go/web 2>&1 | grep -v '^Onl
 cd go && go test ./...
 ```
 
-CI ([ci.yml](workflows/ci.yml)) runs the same checks plus a `goreleaser build
---snapshot` smoke on every push and PR. Add or update a Go test when you change a
-behavior or add an endpoint.
+GitHub Actions is turned off, so nothing runs these for you on a push or pull
+request: run them yourself before opening one. Add or update a Go test when you
+change a behavior or add an endpoint.
 
 ## Code style
 

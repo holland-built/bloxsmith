@@ -24,4 +24,4 @@ the repo-root `SHIP.md`:
 cd ui && npm run build && cp -R dist/* ../go/web/
 ```
 
-`ci.yml` rebuilds and fails if any file in `ui/dist` is missing from `go/web` or differs. Old hashed files may stay in `go/web`.
+`bash scripts/check-ui-dist.sh`, and the release script, rebuild and fail if any file in `ui/dist` is missing from `go/web` or differs. Old hashed files may stay in `go/web`.

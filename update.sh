@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
-# Bloxsmith updater — pull the newest image and restart. Run: ./update.sh
-set -euo pipefail
-cd "$(dirname "$0")"
-docker compose pull && docker compose up -d
+# Bloxsmith updater for the Docker install. Run: ./update.sh
+#
+# The Docker image no longer receives updates. New releases are not published
+# as an image, so `docker compose pull` would only fetch the same old version.
+# This script says so and changes nothing. Move to the installer script, which
+# keeps itself up to date.
+cat <<'MSG'
+The Bloxsmith Docker image no longer receives updates.
+Pulling it again would only get the same old version, so nothing was changed.
+
+To keep getting updates, install Bloxsmith with the installer script:
+  https://github.com/holland-built/bloxsmith#quick-start
+
+Your keys can come with you: see "Moving from Docker or Homebrew" in the README.
+MSG
+exit 1
