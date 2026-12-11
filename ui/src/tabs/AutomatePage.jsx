@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Automate: one page and one list of jobs (owner's pick, mockup A 1,
@@ -18,7 +19,7 @@ import { saveDraft, scopeWizardAccount } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
-import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
+import { COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
 const QUICK = new Set(['ip', 'dns', 'network', 'branch', 'demo'])
@@ -104,10 +105,7 @@ function PlanBox({ onOpen }) {
         <label htmlFor="automate-describe" className="text-copy w-full sm:w-auto">Describe the job</label>
         <TextInput id="automate-describe" className={`${FIELD_CLS} flex-1 min-w-0 basis-full sm:basis-48`} value={text}
           onChange={(e) => setText(e.target.value)} placeholder="e.g. a demo for acme-bank in Europe" />
-        <button type="submit" disabled={off} className="text-copy font-medium px-4 py-1.5 rounded-control min-w-[7.5rem] disabled:cursor-not-allowed"
-          style={off
-            ? GREYED
-            : { background: COLORS.accent, color: COLORS.onAccent }}>{busy ? 'Planning…' : 'Plan it'}</button>
+        <Button type="submit" variant="primary" disabled={off} className="min-w-[7.5rem]" label={busy ? 'Planning…' : 'Plan it'} />
       </form>
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
       {plan && <Suspense><PlanResults plan={plan} onOpen={onOpen} /></Suspense>}
