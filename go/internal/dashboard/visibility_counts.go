@@ -388,7 +388,9 @@ func (s *Service) VisibilityCounts(ctx context.Context) VisFile {
 		}
 		return f, nil
 	})
-	return v.(VisFile)
+	// A failed shared read hands waiters no value; never crash on it.
+	f, _ := v.(VisFile)
+	return f
 }
 
 // visibilityCountsTool gives the model a short summary, never the whole file

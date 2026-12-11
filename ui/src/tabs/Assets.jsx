@@ -90,7 +90,7 @@ export default function Assets() {
   const type = hp.type ?? ''
   // A coverage-gap tile filters the list the same way (#assets?gap=<source>).
   const gap = hp.gap ?? ''
-  const setType = (t) => setHashParams('assets', { type: t, managed: hp.managed })
+  const setType = (t) => setHashParams('assets', { type: t, gap: hp.gap, managed: hp.managed })
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState(null)
@@ -414,9 +414,14 @@ function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, ty
     setChange(null)
   }
   function switchManaged(value) {
-    setTicks(new Map())
     onManaged(value)
   }
+  // However the Managed choice changes (switch, link, address), ticks from the
+  // old list are cleared, as the help text says.
+  const lastManaged = useRef(managed)
+  useEffect(() => {
+    if (lastManaged.current !== managed) { lastManaged.current = managed; setTicks(new Map()) }
+  }, [managed])
   // A new sort order keeps the current rows up until it lands. Swapping the
   // table for a skeleton would destroy the heading that holds keyboard focus.
   // Only for a sort: rows from another search must never show under this one.

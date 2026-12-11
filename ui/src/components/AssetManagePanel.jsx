@@ -15,6 +15,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   const id = useId()
   const panel = useRef(null)
   const resultLine = useRef(null)
+  const errorLine = useRef(null)
   const pending = useRef(false)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null)
@@ -45,8 +46,11 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
     return () => controller.abort()
   }, [action, rows, tooMany])
 
+  // After Apply or Undo the pressed button is gone, so focus moves to what
+  // replaced it: the result line, or the error when there is one.
   useEffect(() => {
-    if (!error) resultLine.current?.focus({ preventScroll: true })
+    if (error) errorLine.current?.focus({ preventScroll: true })
+    else resultLine.current?.focus({ preventScroll: true })
   }, [result, error])
 
   async function send(undo = false) {
@@ -79,7 +83,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       <h3 id={id}>{result?.undo ? 'Undo asset change' : `${label} ${countAssets(n)}`}</h3>
       {tooMany && <p role="alert" className="text-warn">Select no more than 100 assets per change. {rows.length} are selected.</p>}
       {busy === 'preview' && !tooMany && <p role="status">Checking the selected assets…</p>}
-      {error && <p role="alert" className="text-crit">{error}</p>}
+      {error && <p ref={errorLine} tabIndex={-1} role="alert" className="text-crit">{error}</p>}
       {preview && !attempted && <>
         <dl className="as-manage-facts">
           <dt>Will change</dt><dd>{preview.assets?.map(row => row.name || row.cqid).join(', ') || 'None'}</dd>
