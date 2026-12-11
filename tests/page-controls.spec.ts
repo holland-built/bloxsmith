@@ -32,3 +32,22 @@ test('Plan it still submits when the Astryx button file fails', async ({ page })
   await plan.click();
   await expect.poll(() => asked).toBe(true);
 });
+
+// A button in the same row as a text box takes the text box's height, so the
+// tops and bottoms line up (Fable review, 2026-12-11: Astryx's small button is
+// 28px, a field is 34px, and an items-end form showed the step).
+test('a button beside a text box is as tall as the text box', async ({ page }) => {
+  await page.goto('/#audit');
+  const box = page.getByRole('textbox').first();
+  const search = page.getByRole('button', { name: 'Search', exact: true });
+  await expect(search).toHaveClass(/\bax-button\b/);
+  const [b, f] = await Promise.all([search.boundingBox(), box.boundingBox()]);
+  expect(Math.abs(b!.height - f!.height), `button ${b!.height}px, field ${f!.height}px`).toBeLessThanOrEqual(1);
+  await page.goto('/#made');
+  const find = page.getByRole('button', { name: 'Find item', exact: true });
+  await expect(find).toHaveClass(/\bax-button\b/);
+  const field = page.getByRole('textbox').first();
+  const [fb, ff] = await Promise.all([find.boundingBox(), field.boundingBox()]);
+  expect(Math.abs(fb!.height - ff!.height), `button ${fb!.height}px, field ${ff!.height}px`).toBeLessThanOrEqual(1);
+  expect(Math.abs((fb!.y + fb!.height) - (ff!.y + ff!.height)), 'bottoms line up').toBeLessThanOrEqual(1);
+});

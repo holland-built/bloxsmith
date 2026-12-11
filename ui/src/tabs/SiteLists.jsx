@@ -587,7 +587,7 @@ export default function SiteLists() {
                       <TextInput {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX_SITES} value={top}
                         onChange={(e) => { loadSeq.current++; setTop(e.target.value); setTops(null); setLoading(false); flow.markStale() }} />
                     </Field>
-                    <Button onClick={loadTop} disabled={loading} label={loading ? 'Getting…' : 'Get both lists'} />
+                    <Button onClick={loadTop} disabled={loading} className="ax-button-field" label={loading ? 'Getting…' : 'Get both lists'} />
                   </div>
                   {tops && <TopCompare tops={tops} cmp={cmp} use={use} onUse={(v) => { setUse(v); flow.markStale() }} />}
                 </>

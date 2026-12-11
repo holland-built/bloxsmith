@@ -105,7 +105,7 @@ function PlanBox({ onOpen }) {
         <label htmlFor="automate-describe" className="text-copy w-full sm:w-auto">Describe the job</label>
         <TextInput id="automate-describe" className={`${FIELD_CLS} flex-1 min-w-0 basis-full sm:basis-48`} value={text}
           onChange={(e) => setText(e.target.value)} placeholder="e.g. a demo for acme-bank in Europe" />
-        <Button type="submit" variant="primary" disabled={off} className="min-w-[7.5rem]" label={busy ? 'Planning…' : 'Plan it'} />
+        <Button type="submit" variant="primary" disabled={off} className="ax-button-field min-w-[7.5rem]" label={busy ? 'Planning…' : 'Plan it'} />
       </form>
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
       {plan && <Suspense><PlanResults plan={plan} onOpen={onOpen} /></Suspense>}

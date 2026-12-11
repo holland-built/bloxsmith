@@ -190,7 +190,7 @@ const RULES = [
     name: 'a box you type in',
     claim: /type in the box|search by\b|narrow (?:to|by)\b/i,
     // ax/TextInput and ax/Select render a native <input> and <select>.
-    evidence: /<(?:input|select|TextInput|Select|AxSelect)/,
+    evidence: /<(?:input|select|TextInput|Select|AxSelect)\b/,
     needs: '<input> or <select> to type in or pick from',
   },
   {

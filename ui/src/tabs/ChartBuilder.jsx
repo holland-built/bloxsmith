@@ -345,7 +345,7 @@ function AddToPage({ picks, defaultTitle }) {
           {SAVED_CHART_PAGES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       </div>
-      <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} label={state.busy ? 'Adding…' : 'Add'} />
+      <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} className="ax-button-field" label={state.busy ? 'Adding…' : 'Add'} />
       <button type="button" onClick={() => setOpen(false)} className="py-1.5 text-copy text-link underline">
         Cancel
       </button>
@@ -398,7 +398,7 @@ function ReplaceForm({ panelId, picks }) {
           <label htmlFor="chart-replace-title" className="text-note text-muted">Name on the page</label>
           <TextInput id="chart-replace-title" value={title} maxLength={TITLE_MAX} required onChange={(e) => setTitle(e.target.value)} className={FIELD_CLS} />
         </div>
-        <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} label={state.busy ? 'Replacing…' : 'Replace'} />
+        <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} className="ax-button-field" label={state.busy ? 'Replacing…' : 'Replace'} />
         <button type="button" onClick={() => { window.location.hash = tab }} className="py-1.5 text-copy text-link underline">
           Cancel
         </button>

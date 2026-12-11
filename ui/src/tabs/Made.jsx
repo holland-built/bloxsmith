@@ -66,7 +66,7 @@ function FindOther({ ro }) {
             onChange={(e) => setQ(e.target.value)} />
         </label>
         {/* Greyed while the box is empty (ax/Button.css), not the bright accent that looked pressable. */}
-        <Button type="submit" variant="primary" disabled={!q.trim() || busy} label={busy ? 'Finding…' : 'Find item'} />
+        <Button type="submit" variant="primary" disabled={!q.trim() || busy} className="ax-button-field" label={busy ? 'Finding…' : 'Find item'} />
       </form>
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
       {found && (found.length === 0

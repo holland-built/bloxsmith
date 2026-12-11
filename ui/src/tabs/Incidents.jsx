@@ -506,7 +506,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
             className={`${FIELD_CLS} w-[150px]`}
           />
           {filteredBy && (
-            <Button onClick={() => { onCategory(''); onSeverity('') }} label="Clear filter" />
+            <Button onClick={() => { onCategory(''); onSeverity('') }} className="ax-button-field" label="Clear filter" />
           )}
           {confirmClear ? (
             <span role="group" aria-label="Clear seen marks?" className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-fill-quiet border border-crit">
@@ -515,7 +515,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
               <Button aria-label="Keep seen marks" onClick={() => setConfirmClear(false)} label="Keep seen marks" />
             </span>
           ) : (
-            <Button onClick={() => setConfirmClear(true)} className="whitespace-nowrap" label="Clear seen marks" />
+            <Button onClick={() => setConfirmClear(true)} className="ax-button-field whitespace-nowrap" label="Clear seen marks" />
           )}
           {/* No count for a read that failed or has not arrived: it would be a 0
               beside the error, not a number of signals. */}

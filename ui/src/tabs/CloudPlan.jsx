@@ -143,7 +143,7 @@ export default function CloudPlan({ panelId, hp }) {
               {space && !list.some((s) => s.id === space) && <option value={space}>{space}</option>}
               {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-            {space && <Button onClick={() => setRound((n) => n + 1)} label="Refresh" />}
+            {space && <Button onClick={() => setRound((n) => n + 1)} className="ax-button-field" label="Refresh" />}
           </div>
           {space ? <Report key={space} report={report} /> : <Empty>Pick the IP space that holds your plan.</Empty>}
         </>

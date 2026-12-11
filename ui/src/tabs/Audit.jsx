@@ -772,7 +772,7 @@ function CspAuditTable({ panelId }) {
             onKeyDown={(e) => e.key === 'Enter' && runSearch(q)}
             className={`${FIELD_CLS} w-[220px] max-w-full`}
           />
-          <Button onClick={() => runSearch(q)} label={loading ? 'Searching…' : 'Search'} />
+          <Button onClick={() => runSearch(q)} className="ax-button-field" label={loading ? 'Searching…' : 'Search'} />
           {/* `500` here is the `_limit` CSPAudit sends upstream, not a fact
               about the tenant (go/internal/dashboard/csp.go). The server has
               always returned `truncated` alongside the rows and this chip threw

@@ -410,7 +410,7 @@ export default function Lab() {
                 </>)}
                 <p className="text-muted mb-3">{removal.keeps}</p>
                 {refGate.box}
-                <div className="flex gap-3">
+                <div className="flex items-center gap-3">
                   <Button variant="destructive" disabled={refGate.blocked} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })} label="Delete these" />
                   <Back onClick={() => setRemoval(null)} />
                 </div>
