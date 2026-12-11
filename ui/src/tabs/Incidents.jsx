@@ -9,6 +9,7 @@ import { useRefGate } from '../lib/refGate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import Badge from '../components/ax/Badge.jsx'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
@@ -62,9 +63,9 @@ function SeverityPill({ severity }) {
   const m = sevMeta(severity, COLORS)
   const pill = SEV_PILL[m.key] ?? 'neutral'
   return (
-    <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium" style={{ background: `var(--pill-${pill}-bg)`, color: `var(--pill-${pill}-fg)` }}>
+    <Badge style={{ background: `var(--pill-${pill}-bg)`, color: `var(--pill-${pill}-fg)` }}>
       {m.label}
-    </span>
+    </Badge>
   )
 }
 

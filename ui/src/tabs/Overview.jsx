@@ -1,4 +1,5 @@
 import AboutPage from '../components/AboutPage.jsx'
+import StatusDot from '../components/ax/StatusDot.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { inboxRows } from '../lib/inboxRows.js'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
@@ -546,7 +547,7 @@ function Updated({ board }) {
   const versionLabel = appVersionLabel(info, appStatus?.version, checkError || !navigator.onLine || checkPending)
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">
-      <span className={`ov-live ${board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'}`} aria-hidden="true" />{label}
+      <StatusDot state={board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'} />{label}
       {versionLabel && <span data-app-version="">{versionLabel}</span>}
     </Tip>
   )
