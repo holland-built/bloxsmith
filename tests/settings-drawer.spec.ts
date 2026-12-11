@@ -212,15 +212,15 @@ test('an update check in progress is still in progress, and still lands, after y
   const go = (name: string) => sheet.getByRole('button', { name, exact: true }).click();
 
   await go('Updates');
-  await expect(pane(page, 'Updates').getByRole('status')).toContainText("You're on the latest version.");
+  await expect(pane(page, 'Updates').getByRole('status').filter({ hasText: /\S/ })).toContainText("You're on the latest version.");
   await sheet.getByRole('button', { name: 'Check for updates' }).click();
-  await expect(pane(page, 'Updates').getByRole('status')).toContainText('Checking…');
+  await expect(pane(page, 'Updates').getByRole('status').filter({ hasText: /\S/ })).toContainText('Checking…');
 
   await go('Connections');
   await go('Updates');
   // Back, and the check is still the one in flight, not a fresh pane's answer.
-  await expect(pane(page, 'Updates').getByRole('status')).toContainText('Checking…');
-  await expect(pane(page, 'Updates').getByRole('status')).toContainText('Version 3.99.0 is ready to install.');
+  await expect(pane(page, 'Updates').getByRole('status').filter({ hasText: /\S/ })).toContainText('Checking…');
+  await expect(pane(page, 'Updates').getByRole('status').filter({ hasText: /\S/ })).toContainText('Version 3.99.0 is ready to install.');
 });
 
 test('Tab stays inside the drawer whichever section is showing, and Escape closes it', async ({ page }) => {

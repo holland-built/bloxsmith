@@ -132,7 +132,7 @@ test('AI provider presets and Test still send the chosen address and model', asy
   await expect(box.getByRole('button', { name: 'Save AI provider' })).toBeDisabled();
   await page.locator('#setup-ai-key').fill('k');
   await box.getByRole('button', { name: 'Test', exact: true }).click();
-  await expect(box.getByRole('status')).toContainText('It answered');
+  await expect(box.getByRole('status').filter({ hasText: /\S/ })).toContainText('It answered');
   expect(sent).toEqual({ key: 'k', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite', effort: '' });
 });
 
