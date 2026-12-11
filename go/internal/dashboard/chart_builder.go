@@ -135,7 +135,7 @@ var chartCatalog = struct {
 		{ID: "dhcp", Name: "DHCP lease changes", Cube: cubeDHCP, Measure: cubeDHCP + ".total_count",
 			Endpoint: cubeEndpoint, Splits: []string{"leaseop", "none"}},
 		{ID: "assets", Name: "Assets", Cube: cubeAssets, Measure: cubeAssets + ".assetsCount",
-			Endpoint: cubeEndpoint, Snapshot: true, Splits: assetSplits("problem", "missing")},
+			Endpoint: cubeEndpoint, Snapshot: true, Splits: assetSplits("managed", "problem", "missing")},
 		// Counted by when each asset was first seen. Only assets Infoblox still
 		// holds are counted: one removed since is gone from the cube.
 		{ID: "newassets", Name: "New assets still held", Cube: cubeAssets, Measure: cubeAssets + ".assetsCount",
@@ -159,6 +159,7 @@ var chartCatalog = struct {
 		{ID: "where", Name: "Cloud or on-premises", Plural: "places", Fields: []string{cubeAssets + ".deploymentContext"}, PortalField: "asset.LocationType", PortalOp: "IN"},
 		{ID: "vendor", Name: "Vendor", Plural: "vendors", Fields: []string{cubeAssets + ".vendor"}, PortalField: "asset.Vendor", PortalOp: "IN"},
 		{ID: "region", Name: "Region", Plural: "regions", Fields: []string{cubeAssets + ".region_label"}},
+		{ID: "managed", Name: "Managed", Plural: "management states", Fields: []string{cubeAssets + ".managed"}},
 		// Several values per asset, so one count each (see chartBucket).
 		{ID: "problem", Name: "Problem", Fields: []string{cubeAssets + ".insight_classifications_label"},
 			Buckets: []string{"Noncompliant", "Unregistered", "Zombie", "Lifecycle"}, PortalField: "asset.Classifications", PortalOp: "IN"},
@@ -242,6 +243,7 @@ var chartCatalog = struct {
 		cubeAssets + ".deploymentContext":             "Cloud or on-premises",
 		cubeAssets + ".vendor":                        "Vendor",
 		cubeAssets + ".region_label":                  "Region",
+		cubeAssets + ".managed":                       "Managed",
 		cubeAssets + ".insight_classifications_label": "Problem",
 		cubeAssets + ".insight_indicators_label":      "Missing record",
 	},
@@ -257,6 +259,7 @@ var chartCatalog = struct {
 		cubeAssets + ".os_type":           {"": "Not reported"},
 		cubeAssets + ".vendor":            {"": "Not reported"},
 		cubeAssets + ".deploymentContext": {"Onprem": "On-premises"},
+		cubeAssets + ".managed":           {"true": "Yes", "false": "No", "": "Not reported"},
 		cubeAssets + ".insight_indicators_label": {"DNS Forward Record": "DNS name (forward record)",
 			"DNS Pointer Record": "Reverse DNS (pointer record)", "IPAM": "IPAM record"},
 	},

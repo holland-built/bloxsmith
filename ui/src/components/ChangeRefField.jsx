@@ -6,7 +6,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 // The one change-reference box, drawn by PreviewApply beside Apply on every
 // page that changes the tenant. Its owner decides whether to draw it (only
 // when the tenant asks for one).
-export default function ChangeRefField({ value, onChange }) {
+export default function ChangeRefField({ value, onChange, optional = false, hint }) {
   const id = useId()
   const [touched, setTouched] = useState(false)
   const bad = touched && value.trim() !== '' && !validRef(value)
@@ -18,7 +18,7 @@ export default function ChangeRefField({ value, onChange }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={() => setTouched(true)}
-        placeholder="CHG0012345"
+        placeholder={optional ? 'CHG0012345 (optional)' : 'CHG0012345'}
         {...MACHINE_TEXT}
         maxLength={80}
         aria-invalid={bad || undefined}
@@ -32,9 +32,9 @@ export default function ChangeRefField({ value, onChange }) {
         </div>
       ) : (
         <div id={`${id}-m`} className="text-note text-dim mt-1">
-          {validRef(value)
+          {hint || (validRef(value)
             ? 'Saved on the new items as a tag and at the start of the comment.'
-            : 'Your ticket number. This tenant needs one before it will change.'}
+            : 'Your ticket number. This tenant needs one before it will change.')}
         </div>
       )}
     </div>

@@ -13,6 +13,7 @@ export default function ValueWork({ panelId, runs: api, w: counted, loading }) {
   const stats = w && [
     { key: 'jobs', label: 'Jobs completed', state: 'ok', text: w.jobs.toLocaleString() },
     { key: 'objects', label: 'Objects created in Infoblox', state: 'ok', text: w.objects.toLocaleString() },
+    ...(w.assets > 0 ? [{ key: 'assets', label: 'Asset updates confirmed', state: 'ok', text: w.assets.toLocaleString() }] : []),
     { key: 'hours', label: 'Estimated time saved', state: 'ok', text: countOf(w.hours, 'hour', 'hours'), note: `Based on ${MINUTES_PER_JOB} minutes per job if completed manually in the Infoblox Portal.` },
   ]
   return (
@@ -31,11 +32,13 @@ export default function ValueWork({ panelId, runs: api, w: counted, loading }) {
         {!loading && w ? (
           <>
             {w.jobs > 0 ? <dl className="vl-strip">{stats.map((s) => <ValueStat key={s.key} s={s} />)}</dl> : null}
-            {w.bySource.length > 0 ? (
+            {w.bySource.length > 0 || w.byAssetAction.length > 0 ? (
               <ul aria-label="Jobs by page" className="vl-list">
                 {w.bySource.map((row, i) => <li key={i}>{workLine(row)}</li>)}
+                {w.byAssetAction.map(([label, jobs, assets]) => <li key={label}>{label}: {countOf(jobs, 'job')}, {countOf(assets, 'asset')}</li>)}
               </ul>
             ) : <p className="vl-note">No Bloxsmith jobs are recorded for this account in this period.</p>}
+            {w.assetNote ? <p className="vl-note">{w.assetNote}</p> : null}
             {w.older > 0 ? (
               <p className="vl-note">Excludes {countOf(w.older, 'older job', 'older jobs')} with no account on record.</p>
             ) : null}

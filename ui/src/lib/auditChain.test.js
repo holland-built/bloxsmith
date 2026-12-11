@@ -11,6 +11,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chainRows, detailText, entryTimeMs, eventTally, joinPages, olderPages, pageOf, readShortfall, truncationNote } from './auditChain.js'
 
+test('asset action rows retain the confirmed count and change reference', () => {
+  for (const event of ['asset-manage', 'asset-unmanage', 'asset-undo']) {
+    const [row] = chainRows([{ event, detail: { count: 3, change_ref: 'CHG-42', tenant: 't1' } }])
+    assert.match(row.detail, /Count: 3/)
+    assert.match(row.detail, /Change ref: CHG-42/)
+  }
+})
+
 const REAL_ENTRY = {
   actor: 'loopback',
   event: 'write-refused-read-only',

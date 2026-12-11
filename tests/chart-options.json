@@ -1815,6 +1815,27 @@
     },
     {
       "count": "assets",
+      "split": "managed",
+      "window": "now",
+      "over": "none",
+      "top": 5
+    },
+    {
+      "count": "assets",
+      "split": "managed",
+      "window": "now",
+      "over": "none",
+      "top": 10
+    },
+    {
+      "count": "assets",
+      "split": "managed",
+      "window": "now",
+      "over": "none",
+      "top": 25
+    },
+    {
+      "count": "assets",
       "split": "problem",
       "window": "now",
       "over": "none",
@@ -3040,6 +3061,7 @@
     "AssetDetails_ch_agg.first_seen": "First seen",
     "AssetDetails_ch_agg.insight_classifications_label": "Problem",
     "AssetDetails_ch_agg.insight_indicators_label": "Missing record",
+    "AssetDetails_ch_agg.managed": "Managed",
     "AssetDetails_ch_agg.os_type": "Operating system",
     "AssetDetails_ch_agg.provider_label": "Found by",
     "AssetDetails_ch_agg.region_label": "Region",
@@ -3432,6 +3454,16 @@
       "value": ""
     },
     {
+      "buckets": null,
+      "fields": [
+        "AssetDetails_ch_agg.managed"
+      ],
+      "id": "managed",
+      "name": "Managed",
+      "plural": "management states",
+      "value": ""
+    },
+    {
       "buckets": [
         "Noncompliant",
         "Unregistered",
@@ -3490,6 +3522,11 @@
       "DNS Forward Record": "DNS name (forward record)",
       "DNS Pointer Record": "Reverse DNS (pointer record)",
       "IPAM": "IPAM record"
+    },
+    "AssetDetails_ch_agg.managed": {
+      "": "Not reported",
+      "false": "No",
+      "true": "Yes"
     },
     "AssetDetails_ch_agg.os_type": {
       "": "Not reported"

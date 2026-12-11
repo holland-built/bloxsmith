@@ -1,10 +1,11 @@
 // Run with: npm test  (node --test, no test framework dependency)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { countWork, hoursSaved, MINUTES_PER_JOB, workLine } from './valueWork.js'
+import { addAssetWork, countWork, hoursSaved, MINUTES_PER_JOB, readAssetHistory, workLine } from './valueWork.js'
 
 const RANGE = ['2026-10-21', '2026-11-19']
 const run = (extra = {}) => ({ source: 'address', status: 'built', tenant: 't1', created: '2026-11-10T12:00:00Z', objects: [{}], ...extra })
+const workWithAssets = (data, range, audit) => addAssetWork(countWork(data, range), audit, data.tenant, range)
 
 test('counts only the whole UTC days the page names', () => {
   const w = countWork({ tenant: 't1', runs: [
@@ -78,4 +79,42 @@ test('a job line names the page once and says what was made', () => {
     'Get an IP address: 1 job, 2 items created',
     'Add a DNS name: 1 job, 1 DNS name created',
   ])
+})
+
+test('asset audit actions count proven assets once per plan and action without creating objects', () => {
+  const action = (event, count, plan_id, extra = {}) => ({ event, ts: Date.parse('2026-11-10T12:00:00Z') / 1000, detail: { count, plan_id, tenant: 't1', outcome: 'verified', ...extra } })
+  const audit = { entries: [action('asset-manage', 3, 'p1'), action('asset-manage', 3, 'p1'), action('asset-unmanage', 2, 'p2'), action('asset-undo', 1, 'p1', { outcome: 'unverified' }), action('asset-manage', 0, 'p3'), action('asset-manage', 4, 'p4', { tenant: 't2' }), action('write-authorized', 8, 'p5'), action('asset-manage', -1, 'p6')] }
+  const w = workWithAssets({ tenant: 't1', runs: [run(), run({ source: 'asset-manage', objects: [{}, {}, {}] })] }, RANGE, audit)
+  assert.equal(w.jobs, 4)
+  assert.equal(w.objects, 1)
+  assert.equal(w.assets, 6)
+  assert.deepEqual(w.byAssetAction, [['Assets managed', 1, 3], ['Assets unmanaged', 1, 2], ['Asset changes undone', 1, 1]])
+})
+
+test('asset audit failures and truncated history do not appear complete', () => {
+  for (const audit of [null, { read_error: 'unreadable', entries: [] }, { skipped_lines: 1, entries: [] }, { truncated: true, entries: [] }]) {
+    const w = workWithAssets({ tenant: 't1', runs: [] }, RANGE, audit)
+    assert.ok(w.assetNote)
+  }
+})
+
+test('asset history follows older pages and refuses a changed chain', async () => {
+  const older = { entries: [{ hash: 'a' }], first_index: 0, next_before: null, truncated: true }
+  const newest = { entries: [{ hash: 'b', prev_hash: 'a' }], first_index: 1, next_before: 1, truncated: true }
+  const cursors = []
+  const all = await readAssetHistory(newest, async (before) => { cursors.push(before); return older })
+  assert.deepEqual(cursors, [1])
+  assert.equal(all.entries.length, 2)
+  assert.equal(all.truncated, false)
+  const changed = await readAssetHistory(newest, async () => ({ ...older, entries: [{ hash: 'changed' }] }))
+  assert.ok(changed.read_error)
+  assert.equal(changed.truncated, true)
+})
+
+test('asset audit ignores missing accounts, invalid entries, rejected actions and dates outside the report', () => {
+  const event = { event: 'asset-manage', ts: Date.parse('2026-11-10T12:00:00Z') / 1000, detail: { count: 2 } }
+  const w = workWithAssets({ runs: [] }, RANGE, { entries: [event] })
+  assert.equal(w.assets, 0)
+  const ignored = workWithAssets({ tenant: 't1', runs: [] }, RANGE, { entries: [null, { ...event, detail: { tenant: 't1', count: 2, outcome: 'rejected' } }, { ...event, ts: Date.parse('2026-11-20T00:00:00Z') / 1000, detail: { tenant: 't1', count: 2 } }] })
+  assert.equal(ignored.jobs, 0)
 })

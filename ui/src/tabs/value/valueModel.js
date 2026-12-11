@@ -3,7 +3,7 @@
 // the APIs said: a number that could not be read stays a word, never a 0.
 import { valueSecurity } from '../../lib/valueSecurity.js'
 import { platformRows } from '../../lib/valuePlatform.js'
-import { countWork, MINUTES_PER_JOB } from '../../lib/valueWork.js'
+import { addAssetWork, countWork, MINUTES_PER_JOB } from '../../lib/valueWork.js'
 
 export const NO_EARLIER = 'No prior 30-day period available for comparison'
 // PortunusAggThreat_ch action Block: threat feeds and policy or content rules together.
@@ -79,10 +79,10 @@ function workStat(runs, w) {
   if (!w) return { ...base, state: 'error', text: 'Not checked', note: "Bloxsmith's job history could not be read." }
   if (w.noPeriod) return { ...base, state: 'unavailable', text: 'Not available', note: 'Job figures are not available for this report.' }
   const left = w.older > 0 ? `Excludes ${w.older.toLocaleString('en-US')} older ${w.older === 1 ? 'job' : 'jobs'} with no account on record.` : null
-  if (w.jobs === 0) return { ...base, state: 'none', text: 'No jobs recorded', note: ['No Bloxsmith jobs are recorded for this account in this period.', left].filter(Boolean).join(' ') }
-  const items = `${w.objects.toLocaleString('en-US')} ${w.objects === 1 ? 'object' : 'objects'} created`
+  if (w.jobs === 0) return { ...base, state: 'none', text: 'No jobs recorded', note: ['No Bloxsmith jobs are recorded for this account in this period.', w.assetNote, left].filter(Boolean).join(' ') }
+  const items = [`${w.objects.toLocaleString('en-US')} ${w.objects === 1 ? 'object' : 'objects'} created`, ...w.byAssetAction.map(([label, , n]) => `${label.toLowerCase()}: ${n.toLocaleString('en-US')}`)].join('; ')
   const hours = `an estimated ${w.hours.toLocaleString('en-US')} ${w.hours === 1 ? 'hour' : 'hours'} saved at ${MINUTES_PER_JOB} minutes per job`
-  return { ...base, state: 'ok', text: w.jobs.toLocaleString('en-US'), note: [`${items}, ${hours}.`, left].filter(Boolean).join(' ') }
+  return { ...base, state: 'ok', text: w.jobs.toLocaleString('en-US'), note: [`${items}, ${hours}.`, w.assetNote, left].filter(Boolean).join(' ') }
 }
 
 const fmtDay = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...opts })
@@ -126,11 +126,12 @@ export function answerSentence(m) {
   return `Infoblox ${list}.`
 }
 
-export function buildModel({ security, platform, runs, daily, vault }) {
+export function buildModel({ security, platform, runs, daily, vault, audit }) {
   const sec = Object.fromEntries(valueSecurity(security).map((x) => [x.key, x]))
   const plat = Object.fromEntries(platformRows(platform).map((x) => [x.key, x]))
   const range = security?.data?.metrics?.blocked?.window_range
-  const counted = countWork(runs?.data, range)
+  const completed = countWork(runs?.data, range)
+  const counted = addAssetWork(completed, audit === undefined ? undefined : audit?.data ?? null, runs?.data?.tenant, range)
   const m = {
     blocked: stat('blocked', sec.blocked),
     zero_day: stat('zero_day', sec.zero_day),

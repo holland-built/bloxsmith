@@ -160,6 +160,22 @@ test('with no report period the panel says Not available', async ({ page }) => {
   await expect(page.locator('[data-value-work] [data-stat="objects"]')).toHaveCount(0);
 });
 
+test('asset manage, unmanage and undo count under their own work labels', async ({ page }) => {
+  await page.route('**/api/audit/log*', r => r.fulfill(json({ entries: [
+    ...['asset-manage', 'asset-unmanage', 'asset-undo'].map((event, i) => ({ event, ts: '2026-10-15T12:00:00Z', detail: { tenant: 't', plan_id: `plan-${i}`, count: i + 1, outcome: 'verified', change_ref: 'CHG42' } })),
+    { event: 'asset-manage', ts: '2026-10-15T12:00:00Z', detail: { tenant: 'other-account', plan_id: 'other', count: 99, outcome: 'verified' } },
+    { event: 'asset-manage', ts: '2026-10-15T12:00:00Z', detail: { tenant: 't', plan_id: 'rejected', count: 0, outcome: 'rejected' } },
+  ], truncated: false })));
+  await page.reload();
+  const panel = page.locator('[data-value-work]');
+  await expect(panel.locator('[data-stat="jobs"] .vl-num')).toHaveText('3');
+  await expect(panel.locator('[data-stat="objects"] .vl-num')).toHaveText('0');
+  await expect(panel.locator('[data-stat="assets"] .vl-num')).toHaveText('6');
+  await expect(panel).toContainText('Assets managed: 1 job, 1 asset');
+  await expect(panel).toContainText('Assets unmanaged: 1 job, 2 assets');
+  await expect(panel).toContainText('Asset changes undone: 1 job, 3 assets');
+});
+
 for (const theme of ['light', 'dark']) test(`house print colours stay light from ${theme}`, async ({ page }) => {
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
   await page.emulateMedia({ media: 'print' });
