@@ -1,1 +1,0 @@
-import{t as e}from"./vendor-react-C1iE8mnY.js";var t=e();function n({multiline:e=!1,className:n=``,...r}){return(0,t.jsx)(e?`textarea`:`input`,{...r,className:`ax-field ${e?`ax-textarea`:`ax-input`} ${n}`})}var r={autoComplete:`off`,autoCapitalize:`none`,spellCheck:!1};export{n,r as t};
