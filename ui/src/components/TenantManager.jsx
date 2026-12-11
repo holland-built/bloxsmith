@@ -14,6 +14,7 @@ import { Drawer } from './ax/Dialog.jsx'
 import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
+import Select from './ax/Select.jsx'
 
 const inCls =
   `${FIELD_CLS} w-full`
@@ -646,7 +647,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                         disabled "Switch active account…" placeholder, so the list
                         never showed which account you were actually on — the one
                         thing a picker has to say. */}
-                    <select
+                    <Select
                       id="tm-csp"
                       aria-label="Active Infoblox account"
                       className={inCls}
@@ -673,7 +674,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                       {accounts.map((a) => (
                         <option key={a.id} value={a.id}>{a.name}</option>
                       ))}
-                    </select>
+                    </Select>
                     {/* WHAT THIS SAYS AND WHAT IT REFUSES TO SAY. It states the
                         requirement, which is always true, and it does NOT say this
                         key fails it — that is not knowable here. /api/accounts

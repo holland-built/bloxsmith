@@ -17,6 +17,7 @@ import { authFetch, withChangeRef, withToken } from '../lib/authFetch.js'
 import { templateScanErrors } from '../lib/templateScanErrors.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
+import Select from '../components/ax/Select.jsx'
 // Lazy: #provision has almost no room left under tests/bundle-budget.spec.ts,
 // and this line is only needed once a preview has finished.
 const LazyChecked = lazy(() => import('../components/CheckedAgainst.jsx'))
@@ -578,14 +579,14 @@ function SiteMode({ isAdmin, seed }) {
             <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           </Field>
           <Field label="Template">
-            <select className={inputCls} value={siteTemplate} onChange={(e) => onInput(setSiteTemplate)(e.target.value)}>
+            <Select className={inputCls} value={siteTemplate} onChange={(e) => onInput(setSiteTemplate)(e.target.value)}>
               <option value="">{templatesApi.loading ? 'Loading templates…' : 'Pick a template'}</option>
               {templates.filter(isSiteTemplate).map((t) => (
                 <option key={t.name} value={t.name} disabled={t.valid === false}>
                   {templateTitle(t)}{t.valid === false ? ' (invalid)' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
             {siteTemplate && <span data-template-file="" className="text-note text-muted">File: {siteTemplate}</span>}
           </Field>
           {templates.some((t) => !isSiteTemplate(t)) && (

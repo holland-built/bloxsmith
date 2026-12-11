@@ -14,6 +14,7 @@ import MadeList from '../components/MadeList.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import { FIND_KINDS, KIND_WORDS, when } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
+import Select from '../components/ax/Select.jsx'
 
 const HINTS = {
   dns_record: 'e.g. printer',
@@ -54,9 +55,9 @@ function FindOther({ ro }) {
       <form role="search" aria-label="Find something to delete" onSubmit={find} className="flex flex-wrap items-end gap-2 pb-3">
         <label className="flex flex-col gap-1 text-note text-muted">
           What
-          <select className={FIELD_CLS} value={kind} onChange={(e) => { setKind(e.target.value); setFound(null) }}>
+          <Select className={FIELD_CLS} value={kind} onChange={(e) => { setKind(e.target.value); setFound(null) }}>
             {FIND_KINDS.map((k) => <option key={k} value={k}>{KIND_WORDS[k][0].toUpperCase() + KIND_WORDS[k].slice(1)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-note text-muted flex-1 min-w-[12rem]">
           Name or address

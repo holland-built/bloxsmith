@@ -28,6 +28,7 @@ import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
+import Select from '../components/ax/Select.jsx'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
 // `?? []` builds a NEW array on every render, so any useMemo depending on that
@@ -561,7 +562,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
             onChange={(e) => setQ(e.target.value)}
             className={`${FIELD_CLS} w-[220px] max-w-full`}
           />
-          <select
+          <Select
             aria-label="Filter by state"
             value={state}
             onChange={(e) => setState(e.target.value)}
@@ -571,7 +572,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
             {states.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </div>
       }
     >
@@ -898,7 +899,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             disabled={unused}
             className={`${FIELD_CLS} w-[170px] max-w-full disabled:opacity-40`}
           />
-          <select
+          <Select
             aria-label="Filter by site"
             value={site}
             onChange={(e) => setSite(e.target.value)}
@@ -909,7 +910,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             {sites.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </div>
       }
     >
