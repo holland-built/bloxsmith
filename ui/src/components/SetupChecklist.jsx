@@ -3,6 +3,7 @@ import { useApi } from '../lib/api.js'
 import DemoSettingsForm from './DemoSettingsForm.jsx'
 import { useGroups } from '../lib/groups.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
+import Button from './ax/Button.jsx'
 const WizardAccess = lazy(() => import('./WizardAccess.jsx'))
 const AiProviderForm = lazy(() => import('./AiProviderForm.jsx'))
 
@@ -102,9 +103,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
 
           <Item id="brand" title="Logo and company name" why="Shown at the top of every page and on reports."
             checking={!brand.data} done={!!brandName} doneText={brandName} open={open === 'brand'} onToggle={() => toggle('brand')}>
-            <button type="button" className="px-3 py-2 rounded-control bg-accent text-on-accent text-copy font-medium" onClick={onOpenBrand}>
-              Open logo and company name
-            </button>
+            <Button variant="primary" onClick={onOpenBrand} label="Open logo and company name" />
           </Item>
           <Item id="templates" title="Site templates" why="Choose a saved plan for a branch office."
             checking={templates.loading} done={Array.isArray(templates.data) && templates.data.some((t) => t.type === 'site' && t.valid)} doneText="Site templates are ready"
@@ -114,9 +113,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
         </ul>
 
         <div className="flex justify-end mt-4">
-          <button type="button" className="px-4 py-2 rounded-control bg-accent text-on-accent text-copy font-medium" onClick={onClose}>
-            Finish
-          </button>
+          <Button variant="primary" onClick={onClose} label="Finish" />
         </div>
       </div>
     </div>

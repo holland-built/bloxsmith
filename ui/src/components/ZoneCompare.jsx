@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { abortAfter, failureText } from '../lib/api.js'
 import { FIELD_CLS } from './ui.jsx'
 import Select from './ax/Select.jsx'
+import Button from './ax/Button.jsx'
 
 // "Compare views" on the DNS tab: one zone name that lives in two or more DNS
 // views, read record by record from two of them, and what differs. Read-only.
@@ -89,10 +90,8 @@ export default function ZoneCompare({ zones, onClose }) {
             {inName.map((z) => <option key={z.id} value={z.id}>{z.view}</option>)}
           </Select>
         </label>
-        <button type="button" disabled={state.busy || !a || !b || a === b} onClick={compare}
-          className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60">
-          {state.busy ? 'Comparing…' : 'Compare'}
-        </button>
+        <Button variant="primary" className="ax-button-field" disabled={state.busy || !a || !b || a === b} onClick={compare}
+          label={state.busy ? 'Comparing…' : 'Compare'} />
         <button type="button" onClick={onClose} className="text-copy text-muted underline px-1 py-1.5">Close</button>
       </div>
       {a && a === b && <p className="mt-2 text-note text-muted">Pick two different views.</p>}

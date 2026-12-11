@@ -4,6 +4,7 @@
 // and says what happened to each. The logic is in lib/undoAll.js.
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
+import Button from './ax/Button.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shownName, tally } from '../lib/undoAll.js'
@@ -219,9 +220,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
           <div className="flex flex-wrap items-center justify-end gap-3 ml-auto">
             {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
             {demos > 0 && <span className="text-note text-muted">{DEMO_LEFT}</span>}
-            <button type="button" onClick={start} disabled={phase === 'checking'} className={btn}>
-              {phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`}
-            </button>
+            <Button onClick={start} disabled={phase === 'checking'} label={phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`} />
           </div>
         )}
       </div>
@@ -276,16 +275,13 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
               {stoppedAt && <p className="text-note" style={{ color: COLORS.warn }}>
                 Stopped at {name(stoppedAt)}. {plural(notTried, 'item was', 'items were')} not attempted.</p>}
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={refresh === 'busy'} onClick={refreshList}
-                  className="text-note font-medium px-3 py-1 rounded-control" style={{ background: COLORS.accent, color: COLORS.onAccent }}>
-                  {refresh === 'busy' ? 'Refreshing…' : 'Refresh the list'}
-                </button>
+                <Button variant="primary" disabled={refresh === 'busy'} onClick={refreshList}
+                  label={refresh === 'busy' ? 'Refreshing…' : 'Refresh the list'} />
                 {retryRows.length > 0 && (
-                  <button type="button" onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))} className={btn}>
-                    {retryRows.length === 1 ? 'Try the failed one again' : 'Try the failed ones again'}
-                  </button>
+                  <Button onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
+                    label={retryRows.length === 1 ? 'Try the failed one again' : 'Try the failed ones again'} />
                 )}
-                <button type="button" onClick={close} className={btn}>Close</button>
+                <Button onClick={close} label="Close" />
               </div>
             </>
           )}

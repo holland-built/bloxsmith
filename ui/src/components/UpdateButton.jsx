@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { checkForUpdate, startUpdate, useUpdate } from '../lib/updateState.js';
+import Button from './ax/Button.jsx';
 
 // Ported from src/96.chrome-topbar.jsx (useSelfUpdate + UpdatePill).
 // The answer and the install flow live in lib/updateState.js, shared with
@@ -59,14 +60,12 @@ export default function UpdateButton() {
   if (info.available) {
     const latest = String(info.latest || '').replace(/^v/, '');
     return (
-      <button
-        type="button"
-        onClick={startUpdate}
-        title={phase === 'waiting' ? error : undefined}
-        className="hidden md:inline-block px-2 py-1 rounded-control bg-accent text-on-accent text-note"
-      >
-        {phase === 'waiting' ? 'Update waiting. Try again' : `Update v${latest}`}
-      </button>
+      // The wrapper carries the 768px rule, so Astryx's own display value on the
+      // button cannot override it.
+      <span className="hidden md:inline-block">
+        <Button variant="primary" onClick={startUpdate} title={phase === 'waiting' ? error : undefined}
+          label={phase === 'waiting' ? 'Update waiting. Try again' : `Update v${latest}`} />
+      </span>
     );
   }
 

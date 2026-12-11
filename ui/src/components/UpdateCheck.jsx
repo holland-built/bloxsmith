@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { checkForUpdate, startUpdate, useUpdate } from '../lib/updateState.js';
 import { FIELD_CLS } from './ui.jsx';
+import Button from './ax/Button.jsx';
 
 // Its own file because only Settings draws it, and everything UpdateButton.jsx
 // holds is in the main bundle, which has a size budget
@@ -155,27 +156,19 @@ export function UpdateCheck({ version }) {
           {checkedAgo ? ` · Last checked ${checkedAgo}` : ''}
         </div>
         {canInstall && (
-          <button
-            type="button"
+          <Button
+            variant="primary"
             onClick={startUpdate}
-            className="w-full mt-2 px-2.5 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium"
-          >
-            {phase === 'waiting'
+            className="w-full mt-2"
+            label={phase === 'waiting'
               ? 'Try the update again'
               : info.selfUpdate
                 ? `Install v${latest} and restart`
                 : `Open the v${latest} release page`}
-          </button>
+          />
         )}
         {!disabled && (
-          <button
-            type="button"
-            onClick={check}
-            disabled={state !== 'idle' || installing}
-            className="w-full mt-2 px-2.5 py-1.5 rounded-control border border-border text-copy text-field-txt hover:border-border-hover disabled:opacity-50"
-          >
-            Check for updates
-          </button>
+          <Button onClick={check} disabled={state !== 'idle' || installing} className="w-full mt-2" label="Check for updates" />
         )}
         {/* In the tree from the first render, empty rather than absent: a live
             region added at the same moment as its text is not announced. Same

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { writeFailureText } from '../lib/writeFailure.js'
+import Button from './ax/Button.jsx'
 
 export default function ReadOnlySwitch({ wt, onClose }) {
   const [busy, setBusy] = useState(false)
@@ -33,15 +34,8 @@ export default function ReadOnlySwitch({ wt, onClose }) {
         Only do this on a tenant you own. You can switch it back in Settings.
       </p>
       <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={allow}
-          className="px-2.5 py-1.5 rounded-control border text-copy disabled:opacity-50"
-          style={{ borderColor: 'var(--color-crit)', color: 'var(--color-crit)' }}>
-          {busy ? 'Saving…' : 'Yes, allow changes'}
-        </button>
-        <button type="button" disabled={busy} onClick={onClose}
-          className="px-2.5 py-1.5 rounded-control border border-border text-copy">
-          Cancel
-        </button>
+        <Button variant="destructive" disabled={busy} onClick={allow} label={busy ? 'Saving…' : 'Yes, allow changes'} />
+        <Button disabled={busy} onClick={onClose} label="Cancel" />
       </div>
       {err && <p className="text-note mt-2" style={{ color: 'var(--color-crit)' }}>{err}</p>}
     </div>

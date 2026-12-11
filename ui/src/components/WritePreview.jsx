@@ -17,6 +17,7 @@ import { useRef } from 'react'
 import CheckedAgainst from './CheckedAgainst.jsx'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import './ax/choices.css'
+import Button from './ax/Button.jsx'
 
 
 // Back to the job's form: the first field of the form this preview belongs to.
@@ -80,13 +81,7 @@ export default function WritePreview({ lines, onToggle, checkedRes, about, check
       <div className="flex flex-wrap items-center gap-3">
         {typeof apply === 'function' ? apply(changesLabel(tickedCount(lines))) : apply}
         {back !== false && (
-          <button
-            type="button"
-            onClick={() => (back ? back.onClick() : backToForm(box.current))}
-            className="px-3.5 py-1.5 rounded-control text-copy bg-fill-quiet text-txt"
-          >
-            {back ? back.label : 'Change the form'}
-          </button>
+          <Button onClick={() => (back ? back.onClick() : backToForm(box.current))} label={back ? back.label : 'Change the form'} />
         )}
       </div>
     </div>
