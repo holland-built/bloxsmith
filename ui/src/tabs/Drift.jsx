@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { useMemo, useRef, useState } from 'react'
@@ -136,19 +137,10 @@ export default function Drift() {
         </div>
         {/* The same size as Preview on the other forms, with its hint beside it. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <button
-            disabled={checking || !template}
-            onClick={check}
+          {/* Greyed, not faded, when off: ax/Button.css. */}
+          <Button variant="primary" disabled={checking || !template} onClick={check}
             aria-describedby={!template ? 'drift-needs' : undefined}
-            className="px-3.5 py-1.5 rounded-control text-copy font-medium disabled:cursor-not-allowed"
-            // Greyed, not faded: white on a faded blue was hard to read in the
-            // light theme. The field fill with dim words reads in both.
-            style={checking || !template
-              ? { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
-              : { background: COLORS.accent, color: COLORS.onAccent }}
-          >
-            {checking ? 'Comparing…' : 'Compare'}
-          </button>
+            label={checking ? 'Comparing…' : 'Compare'} />
           {!template && <span id="drift-needs" className="text-note text-muted">To compare, pick a template.</span>}
         </div>
       </div>
