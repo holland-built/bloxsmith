@@ -116,6 +116,12 @@ test('a native field keeps focus, selection, autocomplete, Enter and its error',
   await expect(pass).toHaveAttribute('aria-invalid', 'true');
   await expect(pass).toHaveAccessibleDescription('Wrong passphrase.');
   await expect(pass).toHaveValue('sample secret');
+  // A focused wrong entry keeps its red edge, as before the move.
+  await expect(pass).toBeFocused();
+  const red = await page.evaluate(() => { const p = document.createElement('p'); p.style.color = 'var(--color-crit)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; });
+  await expect(pass).toHaveCSS('border-top-color', red);
+  // Text boxes keep the shared FIELD_CLS height, so they match the selects beside them.
+  expect(await pass.evaluate(el => getComputedStyle(el).paddingTop)).toBe('6px');
 
   // Multiline fields use the same entry point and keep edits and selection.
   await page.unroute('**/api/vault/status*');

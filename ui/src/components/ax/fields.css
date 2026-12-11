@@ -1,23 +1,20 @@
-/* Native text fields drawn like Astryx TextInput/TextArea at size sm.
-   Callers still pass FIELD_CLS (shared with native selects); these rules
-   set the Astryx geometry on top. Widths and layout stay the caller's. */
+/* Native text fields with Astryx TextInput/TextArea edges and focus ring.
+   Height, padding, width and layout stay the caller's (FIELD_CLS, which native
+   selects share), so text boxes and selects in one row keep one height until
+   the selects move to Astryx too. */
 .ax-field {
   box-sizing: border-box;
-  min-width: 0;
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-element);
   background: var(--color-field);
   color: var(--color-field-txt);
-  line-height: var(--text-body-leading);
-  padding: var(--spacing-1) var(--spacing-2);
 }
-.ax-input { height: max(var(--size-element-sm), calc(1em * var(--text-body-leading) + 2px)); }
-.ax-field.pr-36 { padding-right: 9rem; }
 .ax-field:disabled {
   color: var(--color-dim);
   background: var(--color-card);
   cursor: not-allowed;
 }
-.ax-field[aria-invalid="true"] { border-color: var(--color-crit); }
 .ax-field:focus-visible { border-color: var(--focus-outline-color); outline: 2px solid var(--focus-outline-color); outline-offset: 2px; box-shadow: none; }
+/* After focus, so a focused wrong entry (e.g. the vault passphrase) stays red. */
+.ax-field[aria-invalid="true"] { border-color: var(--color-crit); }
 .ax-field::placeholder { color: var(--color-muted); opacity: 1; }
