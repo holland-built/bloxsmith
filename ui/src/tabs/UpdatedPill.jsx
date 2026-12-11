@@ -18,7 +18,7 @@ export default function UpdatedPill({ api, tip, unavailable = 'Information is un
   const label = failed ? (time ? `Couldn't refresh · ${time}` : unavailable) : time ? `Updated ${time}` : 'Checking…'
   return (
     <Tip tip={tip || null} className="ov-pill" data-updated="">
-      <StatusDot state={dot} label={label} />{label}
+      <StatusDot state={dot} />{label}
     </Tip>
   )
 }

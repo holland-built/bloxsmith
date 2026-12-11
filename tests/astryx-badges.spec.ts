@@ -34,6 +34,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
         await expect(page.getByText('Critical', { exact: true }).first()).toBeVisible();
       }
       await page.waitForLoadState('networkidle');
+      if (phase !== 'before') await expect(page.locator('.astryx-badge').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       if (phase) await page.screenshot({ path: `/private/tmp/astryx-badges-shots/${phase}-${theme}-${width}-${place}.png`, fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -102,10 +103,10 @@ test('update dot keeps checking and unavailable words beside its colour', async 
   await page.goto('/#incidents');
   const pill = page.locator('[data-updated]');
   await expect(pill).toContainText('Checking…');
-  await expect(pill.locator('.astryx-status-dot.wait')).toBeVisible();
+  await expect(pill.locator('.ax-status-dot.wait')).toBeVisible();
   release();
   await expect(pill).toContainText('Information is unavailable');
-  await expect(pill.locator('.astryx-status-dot.down')).toBeVisible();
+  await expect(pill.locator('.ax-status-dot.down')).toBeVisible();
   await expect(pill.getByRole('img')).toHaveCount(0);
 });
 
@@ -122,7 +123,7 @@ for (const outcome of ['loaded', 'failed']) {
     const pill = page.locator('[data-updated]');
     const badge = page.locator('.ax-badge').filter({ hasText: /^Critical$/ }).first();
     await expect(page.locator('.ax-badge-plain').first()).toBeVisible();
-    await expect(pill.locator('.ax-status-dot-plain')).toBeVisible();
+    await expect(pill.locator('.ax-status-dot')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const before = { badge: await badge.boundingBox(), dot: await pill.locator('.ov-live').boundingBox() };
     await pill.focus();
@@ -131,10 +132,8 @@ for (const outcome of ['loaded', 'failed']) {
     release();
     if (outcome === 'loaded') {
       await expect(page.locator('.astryx-badge').first()).toBeVisible();
-      await expect(pill.locator('.astryx-status-dot')).toBeVisible();
       await expect(page.locator('.ax-badge-plain')).toHaveCount(0);
     } else {
-      await expect(pill.locator('[data-ax-failed]')).toHaveCount(1);
       await expect(badge.locator('..')).toHaveAttribute('data-ax-failed', 'true');
     }
     await expect(pill).toBeFocused();

@@ -1,15 +1,9 @@
-import { lazy } from 'react'
-import ControlBoundary from './ControlBoundary.jsx'
 import './badges.css'
 
-const AstryxStatusDot = lazy(() => import('./StatusDotControl.jsx'))
-
-// The adjacent update words carry the status; hide the duplicate dot from AT.
-export default function StatusDot({ state = '', label }) {
-  const className = `ax-status-dot ov-live ${state}`
-  const fallback = <span className={`${className} ax-status-dot-plain`} aria-hidden="true" />
-  return <ControlBoundary fallback={fallback}>
-    <AstryxStatusDot className={className} variant={state === 'down' ? 'error' : state === 'wait' ? 'neutral' : 'success'}
-      label={label} aria-hidden="true" />
-  </ControlBoundary>
+// The live/down/wait dot beside the "Updated …" words. Drawn directly: Astryx's
+// StatusDot would be fully restyled to the app's 7px --ov-* dot anyway, and
+// loading it pulled in Astryx's tooltip code on every tab for no visible change.
+// The adjacent words carry the status, so the dot is hidden from screen readers.
+export default function StatusDot({ state = '' }) {
+  return <span className={`ax-status-dot ov-live${state ? ` ${state}` : ''}`} aria-hidden="true" />
 }
