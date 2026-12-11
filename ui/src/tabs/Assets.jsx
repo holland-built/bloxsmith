@@ -540,6 +540,7 @@ function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, ty
       </div>}
     >
       <div className={`as-asset-list${change ? ' as-manage-open' : ''}`}>
+      {managed !== 'all' && !byAddress && <p className="text-note text-muted mb-2">Showing {managed === 'true' ? 'managed' : 'unmanaged'} assets only. Headline numbers include all assets.</p>}
       <div className="mb-3">{search}</div>
       {history}
       {ticked.length > 0 && <div className="as-selection" aria-label="Selected assets">
@@ -573,6 +574,7 @@ function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, ty
             ? `every device seen on the network is in ${gap}`
             : byAddress
             ? `No device with that address was seen in the last ${d.window_days} days`
+            : managed !== 'all' ? `no ${managed === 'true' ? 'managed' : 'unmanaged'} assets match`
             : searched || type ? 'no assets match' : 'no assets discovered for this tenant'}
         </Empty>
       ) : (

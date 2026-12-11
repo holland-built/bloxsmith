@@ -150,7 +150,7 @@ Typing a complete IP address also shows Who has had this address above the resul
 
 Coverage gaps compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off.
 
-### How do I manage or unmanage assets?
+### Manage or unmanage assets
 
 1. In Asset list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
 2. Tick the assets to change. Ticks stay when you move between pages; switching Managed, Unmanaged or All clears them. The bar offers Manage and Unmanage with their own counts.

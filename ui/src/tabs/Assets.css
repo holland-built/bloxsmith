@@ -55,7 +55,10 @@ main .as-managed-switch[role="group"] button[aria-pressed] { border-radius: unse
 main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choice-solid) !important; color: var(--as-on-choice) !important; font-weight: 600 }
 .as-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-control); background: var(--color-pick-bg); margin-bottom: 8px; font-size: var(--text-copy) }
 .as-selection > span { margin-inline-end: auto }
-:root[data-theme="light"] .as-asset-list { --color-pick-bg: #E8F1FC }
+/* Bulk ticks use the checkbox; only the opened row gets the selected-row fill. */
+.as-asset-list tr:has(input[type="checkbox"]:checked) > td { background: transparent }
+.as-asset-list tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: none }
+:root[data-theme="light"] .as-selection { --color-pick-bg: #E8F1FC }
 .as-manage-button { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 7px 14px; background: var(--color-field); color: var(--color-txt); font-size: var(--text-copy) }
 .as-manage-button:disabled { opacity: .45; cursor: default }
 .as-managed-switch button:disabled { cursor: default }

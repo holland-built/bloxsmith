@@ -122,9 +122,10 @@ test('Space opens a row too', async ({ page }) => {
   await expect(page).toHaveURL(/#network\?subnet=/);
 });
 
-test('a mouse still opens a row from its first cell, and that cell stays the thing under the pointer', async ({ page }) => {
+test('a mouse still opens a row from its first content cell, and that cell stays the thing under the pointer', async ({ page }) => {
   await page.goto('/#assets');
-  const first = panel(page, 'assets-list').locator('tbody tr').first().locator('td').first();
+  // The leading checkbox selects assets for a bulk change; content still opens the row.
+  const first = panel(page, 'assets-list').locator('tbody tr').first().locator('td').filter({ hasNot: page.getByRole('checkbox') }).first();
   await expect(first).toBeVisible({ timeout: 20_000 });
   await first.scrollIntoViewIfNeeded();
 

@@ -74,6 +74,33 @@ test('A1 and B1: selection survives pages; managed switch has counts and clears 
   expect(queries.some(u => u.searchParams.get('managed') === 'false')).toBe(true);
 });
 
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: ticks leave row fills alone, including the opened row`, async ({ page }) => {
+    await setup(page);
+    await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+    const list = page.locator('[data-panel-id="assets-list"]');
+    const row = list.locator('tbody tr').filter({ hasText: 'edge-gw-01' });
+    const name = row.getByRole('cell', { name: 'edge-gw-01', exact: true });
+    const tick = row.getByRole('checkbox');
+    await page.mouse.move(0, 0);
+    const before = await row.evaluate(el => getComputedStyle(el).backgroundColor);
+    await tick.check();
+    await page.mouse.move(0, 0);
+    await expect(tick).toBeChecked();
+    await expect(row).toHaveCSS('background-color', before);
+    for (const cell of await row.getByRole('cell').all()) {
+      await expect(cell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+    await name.click();
+    await page.mouse.move(0, 0);
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    await expect(tick).toBeChecked();
+    await tick.uncheck();
+    await page.mouse.move(0, 0);
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+  });
+}
+
 test('mixed selection offers each action with its own count and Clear removes it', async ({ page }) => {
   await setup(page);
   const list = page.locator('[data-panel-id="assets-list"]');

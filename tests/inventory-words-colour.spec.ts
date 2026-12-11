@@ -175,6 +175,10 @@ test.describe('ok state', () => {
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
     await expect(list.getByText('baseline-asset-a')).toBeVisible({ timeout: 20_000 });
+    await expect(list.getByRole('button', { name: 'Managed —', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list).toContainText('Showing managed assets only. Headline numbers include all assets.');
+    // The headline covers all assets, so compare the same scope before checking a read mismatch.
+    await list.getByRole('button', { name: 'All —', exact: true }).click();
     await expect(list).toContainText('Infoblox listed 1 asset but counted 2');
   });
 
@@ -184,6 +188,10 @@ test.describe('ok state', () => {
     } }));
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
+    await expect(list).toContainText('Showing managed assets only. Headline numbers include all assets.');
+    await expect(list.getByText('no managed assets match', { exact: true })).toBeVisible();
+    await expect(list.getByText(/no assets discovered/i)).toHaveCount(0);
+    await list.getByRole('button', { name: 'All —', exact: true }).click();
     await expect(list.getByText(/Infoblox's list came back empty but its count says 2 assets/)).toBeVisible({ timeout: 20_000 });
     await expect(list.getByText(/no assets discovered/i)).toHaveCount(0);
   });
