@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { tooltipFor } from './tooltip-helpers';
 import { installBaselineWorld } from './page-fixtures';
 
 // These checks need every page available and a writable, synthetic account.
@@ -127,7 +128,7 @@ test('a first-row tooltip leaves Arrange panels reachable', async ({ page }) => 
   await page.goto('/#changes');
   const cell = page.locator('[data-changes-cell="deletions"]');
   await cell.hover();
-  const tip = cell.getByRole('tooltip');
+  const tip = await tooltipFor(page, cell);
   await expect(tip).toBeVisible();
   const button = page.locator('[data-layout-arrange]').first();
   const tipBox = (await tip.boundingBox())!;

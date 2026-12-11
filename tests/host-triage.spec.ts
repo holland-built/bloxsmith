@@ -1,3 +1,4 @@
+import { tooltipFor } from './tooltip-helpers';
 import { test, expect } from './fixtures';
 import { HOST_TRIAGE, installFixtures } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
@@ -86,7 +87,7 @@ test('pending waits for setup in the first rank, without an offline claim', asyn
 test('ranking tip opens by hover, keyboard and tap, then Escape dismisses it', async ({ page }) => {
   await page.goto('/#infra');
   const tip = panel(page).getByRole('button', { name: 'How hosts are ranked' });
-  const text = tip.getByRole('tooltip');
+  const text = await tooltipFor(page, tip);
   await tip.hover();
   await expect(text).toBeVisible();
   await page.mouse.move(0, 0);
@@ -175,6 +176,6 @@ for (const theme of ['light', 'dark']) {
     expect(await tip.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= Math.max(el.clientWidth, el.clientHeight) / 2)).toBe(true);
     await expect(panel(page).getByRole('note')).toHaveCSS('border-radius', '12px');
     await tip.hover();
-    await expect(tip.getByRole('tooltip')).toBeVisible();
+    await expect(await tooltipFor(page, tip)).toBeVisible();
   });
 }

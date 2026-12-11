@@ -1,0 +1,29 @@
+/* Scope the house surface to Tip; Button's and chart tooltips stay unchanged. */
+.ax-tip-plain, .astryx-tooltip:has(.ax-tip-content) {
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-surface);
+  background: var(--color-chart-tooltip);
+  color: var(--color-txt);
+  outline: 1px solid var(--color-chart-tooltip-border);
+  outline-offset: -1px;
+  box-shadow: var(--shadow-overlay);
+  font-family: var(--font-sans);
+  font-size: var(--text-hint);
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ax-tip-plain { position: fixed; inset: auto; margin: 0; }
+.astryx-tooltip:has(.ax-tip-content) > div { padding: 0; max-width: none; }
+.ax-tip-content { display: block; }
+.ax-tip-content b { display: block; font-size: var(--text-copy); font-weight: 600; }

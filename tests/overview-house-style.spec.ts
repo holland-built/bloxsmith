@@ -1,3 +1,4 @@
+import { tooltipFor } from './tooltip-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -21,7 +22,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(tile).toHaveAttribute('aria-pressed', 'true');
     await expect(tile.locator('.ov-kpi-in')).toHaveCSS('background-color', fill);
     const wrap = page.locator('.br-updated .ov-tipwrap').first();
-    const tip = wrap.locator('[role="tooltip"]');
+    const tip = await tooltipFor(page, wrap);
     await wrap.hover();
     await expect(tip).toBeVisible();
     await expect(tip).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(28, 29, 33)');
