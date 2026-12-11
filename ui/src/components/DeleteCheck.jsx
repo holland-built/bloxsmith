@@ -11,11 +11,14 @@ import DeleteInside from './DeleteInside.jsx'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
+import { useRefGate } from '../lib/refGate.js'
 
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
 // and Cancel hands focus back to the button that opened the box.
-export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, children }) {
+export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, refVerb = 'delete', children }) {
+  const gate = useRefGate()
+  const needsRef = showYes && !!refVerb
   const sayId = useId()
   const cancelRef = useRef(null)
   const backRef = useRef(null)
@@ -32,9 +35,11 @@ export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, can
       {note && <p className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
       {extra}
       {failure && <p role="alert" className="text-note" data-delete-failure="" style={{ color: COLORS.crit }}>{failure}</p>}
+      {needsRef && gate.box}
+      {needsRef && gate.blocked && <p className="text-note text-muted">Add a change reference to {refVerb}.</p>}
       <div className="flex gap-2">
         {showYes && (
-          <button type="button" disabled={yesDisabled} onClick={onYes}
+          <button type="button" disabled={yesDisabled || (needsRef && gate.blocked)} onClick={() => { if (!yesDisabled && !(needsRef && gate.blocked)) onYes() }}
             className="text-note font-medium px-3 py-1 rounded-control"
             style={{ background: COLORS.crit, color: COLORS.onCrit }}>
             {yesLabel}
@@ -145,6 +150,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
       )}
       {check && !all && (
         <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} cancelLabel={listed ? 'Close' : 'Cancel'}
+          refVerb={(oneGo && check.blocked) || fail?.status === 409 ? null : 'delete'}
           extra={listed && (
             <>
               <InsideList inside={check.inside} more={check.more} moreAtLeast={check.more_at_least} ro={ro} onDeleted={insideDeleted} label={`What is inside ${what || check.label}`} />
