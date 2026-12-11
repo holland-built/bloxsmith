@@ -784,6 +784,22 @@ func (v *Vault) ActiveKey() string {
 	return ""
 }
 
+// KeyForTenant reads one saved connection without changing the active tenant.
+// Keys are already normalized Authorization values (including Token/Bearer).
+func (v *Vault) KeyForTenant(tid string) (key, label string, ok bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.unlocked {
+		return "", "", false
+	}
+	for _, t := range v.tenants {
+		if t.ID == tid && t.Key != "" {
+			return t.Key, t.Label, true
+		}
+	}
+	return "", "", false
+}
+
 // ActiveLabel returns the portal label of the active tenant, else "" — feeds
 // /api/whoami's "tenant" field (server.py:5095-5100).
 func (v *Vault) ActiveLabel() string {

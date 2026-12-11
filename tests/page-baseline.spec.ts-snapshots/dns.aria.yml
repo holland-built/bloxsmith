@@ -6,7 +6,7 @@
   - term: When to use it
   - definition: Use it when a name does not work or lookups are slow.
   - term: What it can change
-  - definition: Read only Comparing DNS views changes nothing.
+  - definition: Changes your Infoblox Copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
   - list "Headline numbers":
     - listitem:
       - button /DNS queries \d+ a second/
@@ -112,6 +112,7 @@
   - 'button "Options: Query Volume — 7d"'
   - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Jan 1/
   - heading "DNS Zones" [level=2]
+  - button "Copy or move"
   - text: 2 zones
   - textbox "Filter zones":
     - /placeholder: Filter…
@@ -119,7 +120,7 @@
   - 'button "Options: DNS Zones"'
   - table:
     - rowgroup:
-      - row "Zone View Records Cache time Issues":
+      - row "Zone View Records Cache time Issues Actions":
         - columnheader "Zone":
           - button "Zone"
         - columnheader "View":
@@ -130,6 +131,7 @@
           - button "Cache time"
         - columnheader "Issues":
           - button "Issues"
+        - columnheader "Actions"
     - rowgroup:
       - row "other.example. baseline-view 3 5 minutes cache time too short":
         - cell "other.example.":
@@ -139,6 +141,8 @@
         - cell "3"
         - cell "5 minutes"
         - cell "cache time too short"
+        - cell:
+          - group: …
       - row /baseline\.example\. baseline-view \d+ 1 hour —/:
         - cell "baseline.example.":
           - link "baseline.example.":
@@ -147,6 +151,8 @@
         - cell /\d+/
         - cell "1 hour"
         - cell "—"
+        - cell:
+          - group: …
   - heading "Zone signing" [level=2]
   - text: 1 unsigned
   - 'button "About: Zone signing"': "About: ⓘ"

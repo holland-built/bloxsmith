@@ -122,7 +122,7 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 			// A GET that is nevertheless a write: the five SSE streams. If a new
 			// one appears it must be added to tenantWritePaths, and this branch
 			// is what notices.
-			if strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/") {
+			if path == "/api/dns/zone-copy/stream" || strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/") {
 				stateChanging = true
 			}
 		}

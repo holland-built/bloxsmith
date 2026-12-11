@@ -27,6 +27,8 @@ type AuditFn func(event, actor, method, path string)
 // IsMutating, not listed here.
 func DefaultMutatingPaths() map[string]bool {
 	return map[string]bool{
+		"/api/dns/zone-copy/stream":       true,
+		"/api/dns/zone-copy/remove":       true,
 		"/api/provision/stream":           true,
 		"/api/provision/site/stream":      true,
 		"/api/provision/seed-demo/stream": true,
