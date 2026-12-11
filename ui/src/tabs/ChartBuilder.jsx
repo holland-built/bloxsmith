@@ -1,5 +1,5 @@
 import AboutPage from '../components/AboutPage.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
 import { ColumnHeading, FormColumns, PageTitle } from '../components/kit.jsx'
@@ -7,6 +7,7 @@ import ChartView from '../components/ChartView.jsx'
 import { AnyHow, AnyPickers, AnyResult } from './ChartAnyData.jsx'
 import { anySentence } from '../lib/chartAnyData.js'
 import { useAnyChart } from '../lib/useAnyChart.js'
+import { useTheme } from '../lib/theme.jsx'
 import Switch from '../components/Switch.jsx'
 import { setCubeNames, useCubeNames } from '../lib/cubeNames.js'
 import { SAVED_CHART_PAGES, loadSavedChart, newChartId, replacePanel, saveChart } from '../lib/savedCharts.js'
@@ -14,7 +15,7 @@ import { useHashParams } from '../lib/hash.js'
 import PANEL_SOURCES from '../lib/panelSources.json'
 import {
   DEFAULT_PICKS, chartUrl, choiceName, choicesFor, describePicks, picksFromParams, sampleTable, sentence, settlePicks, toCsv, pickOne, filterFields, valueLabel, isBucketSplit,
-  chartData, rawByName,
+  chartData, rawByName, chartKind, displayKind, showOptions, sideways,
 } from '../lib/chartBuilder.js'
 import { portalLink } from '../lib/portalLink.js'
 
@@ -203,12 +204,58 @@ function OpenInInfoblox({ opts, picks, rows, cube }) {
   )
 }
 
-function ResultPanel({ opts, picks, params, result, cube, any }) {
+// The picked A1/B1/C1 mockup: controls above the result, never in the Choose column.
+function ChartAppearance({ opts, picks, rows, cube, onChange }) {
+  const { effective } = useTheme()
+  const reasonId = useId()
+  const [hovered, setHovered] = useState(null)
+  const [focused, setFocused] = useState(null)
+  const options = showOptions(picks)
+  const reason = options.find(o => o.kind === hovered)?.reason || options.find(o => o.kind === focused)?.reason
+  const kind = displayKind(picks)
+  const auto = chartKind(picks)
+  const selected = kind === 'bars' ? (sideways(chartData(opts, picks, rows, cube)) ? 'sideways' : 'bar')
+    : kind === 'stacked' ? 'bar' : kind === 'line' && !picks.show ? 'area' : kind
+  const names = effective === 'dark'
+    ? ['Blue', 'Orange', 'Pale blue', 'Teal', 'Peach', 'Indigo', 'Pink', 'Turquoise']
+    : ['Blue', 'Orange', 'Navy', 'Teal', 'Brown', 'Pink', 'Purple', 'Slate']
+  return (
+    <div data-chart-appearance="" className="mb-4 flex flex-col gap-2">
+      <div className="text-copy font-medium" id={`${reasonId}-label`}>Show as</div>
+      <div role="group" aria-labelledby={`${reasonId}-label`} className="self-start flex flex-wrap gap-0.5 rounded-control bg-pick-bg p-0.5">
+        {auto === 'number' && <button type="button" aria-pressed={kind === 'number'} onClick={() => onChange({ show: undefined })} className={`px-2.5 py-1 rounded-mark text-copy ${kind === 'number' ? 'bg-bg text-txt' : 'text-muted'}`}>Number</button>}
+        {options.map(o => (
+          <button key={o.kind} type="button" aria-pressed={selected === o.kind} aria-disabled={!o.fits}
+            aria-describedby={!o.fits ? reasonId : undefined}
+            onMouseEnter={() => setHovered(o.kind)} onMouseLeave={() => setHovered(null)}
+            onFocus={() => setFocused(o.kind)} onBlur={() => setFocused(null)}
+            onClick={() => o.fits && onChange({ show: o.kind })}
+            className={`px-2.5 py-1 rounded-mark text-copy ${!o.fits ? 'text-muted opacity-50 cursor-not-allowed' : selected === o.kind ? 'bg-bg text-txt shadow-sm' : 'text-muted'}`}
+          >{o.name}</button>
+        ))}
+      </div>
+      <p id={reasonId} className="text-note text-muted" aria-live="polite">{reason}</p>
+      <span id={`${reasonId}-colour`} className="text-copy font-medium">Colour</span>
+      <div role="group" aria-labelledby={`${reasonId}-colour`} className="flex flex-wrap items-center gap-2">
+        {names.map((name, i) => (
+          <button key={i} type="button" aria-label={name} aria-pressed={(picks.colour ?? 1) === i + 1}
+            onClick={() => onChange({ colour: i + 1 })}
+            className="chart-colour h-6 w-6 shrink-0 rounded-mark border border-border"
+            style={{ background: `var(--color-series-${i + 1})` }} />
+        ))}
+      </div>
+      <p className="text-note text-muted">A doughnut or split chart starts its colours from the one you pick.</p>
+    </div>
+  )
+}
+
+function ResultPanel({ opts, picks, onAppearance, params, result, cube, any }) {
   const heading = any ? anySentence(opts, any.set, any.picks, cube) : sentence(opts, picks, cube)
   const status = result.data?.status
   return (
     <section aria-labelledby="chart-result-h" data-chart-result="">
       <ColumnHeading id="chart-result-h">{heading}</ColumnHeading>
+      {!any && <ChartAppearance opts={opts} picks={picks} rows={result.data?.rows ?? []} cube={cube} onChange={onAppearance} />}
       {any ? <AnyResult any={any} cube={cube} /> : result.loading ? <Skeleton h={220} /> : result.error || status === 'error' ? (
         <FeedUnavailable label="This chart could not be drawn" reason={result.data?.reason} />
       ) : status === 'empty' ? (
@@ -401,7 +448,7 @@ function SaveChanges({ id, picks, defaultTitle }) {
   const save = async () => {
     setState({ busy: true, error: null, done: false })
     try {
-      await saveChart({ ...chart, picks })
+      await saveChart({ ...chart, picks, show: picks.show, colour: picks.colour })
       setState({ busy: false, error: null, done: true })
     } catch (err) {
       setState({ busy: false, error: err.message, done: false })
@@ -529,7 +576,7 @@ function Builder({ opts, params }) {
           )}
         </section>
       }
-      result={<ResultPanel opts={opts} picks={picks} params={params} result={result} cube={cube} any={other && any} />}
+      result={<ResultPanel opts={opts} picks={picks} onAppearance={(change) => setPicks(p => ({ ...p, ...change }))} params={params} result={result} cube={cube} any={other && any} />}
       below={<HowPanel opts={opts} picks={picks} result={result} cube={cube} any={other && any} />}
     />
   )

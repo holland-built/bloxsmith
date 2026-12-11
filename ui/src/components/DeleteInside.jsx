@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { planInside, replanInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
+import { useRefGate } from '../lib/refGate.js'
 
 const RESULT = {
   deleted: ['Deleted', COLORS.ok], gone: ['Already gone', COLORS.ok], working: ['Deleting…', undefined],
@@ -22,6 +23,7 @@ function Made({ row }) {
 }
 
 export default function DeleteInside({ container, what, ro, onClose, onRefresh }) {
+  const gate = useRefGate()
   const { kind, id } = container
   const [phase, setPhase] = useState('planning') // planning, confirm, running, done
   const [plan, setPlan] = useState(null)
@@ -58,7 +60,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   useEffect(() => { if (phase === 'done') headRef.current?.focus() }, [phase])
 
   async function run(list) {
-    if (going.current) return
+    if (going.current || gate.blocked) return
     // A second tab could run it too; without the lock there is no way to tell.
     if (!globalThis.navigator?.locks) {
       setError("This browser cannot stop two tabs deleting at once, so it will not run. Nothing was deleted. Use each item's own Delete.")
@@ -92,7 +94,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   // confirmation the person gave are run; anything new inside, or anything that
   // now cannot be deleted, goes back to the confirmation first.
   async function retry() {
-    if (going.current) return
+    if (going.current || gate.blocked) return
     setError('')
     setNotice('')
     setPhase('planning')
@@ -167,16 +169,20 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
         <p className="text-note text-muted">Nothing else was changed. Trying again checks each remaining item first.</p>
       )}
       {phase === 'done' && <p className="text-note text-muted" data-inside-refresh="">{refreshed ? 'The list is refreshed.' : 'The list has not been refreshed yet, so it may still show the old state.'}</p>}
+      {((phase === 'confirm' && !error && stays.length === 0 && plan) || (phase === 'done' && failed.length > 0)) && <>
+        {gate.box}
+        {gate.blocked && <p className="text-note text-muted">Add a change reference to delete.</p>}
+      </>}
       <div className="flex flex-wrap gap-2">
         {phase === 'confirm' && !error && stays.length === 0 && plan && (
-          <button type="button" disabled={ro || willN === 0} onClick={() => run(rows)}
+          <button type="button" disabled={ro || gate.blocked || willN === 0} onClick={() => run(rows)}
             className={`text-note font-medium px-3 py-1 rounded-control ${ro ? 'border border-border text-muted' : ''}`}
             style={ro ? undefined : { background: COLORS.crit, color: COLORS.onCrit }}>
             {`Delete ${plural(willN, 'item', 'items')}`}
           </button>
         )}
         {phase === 'confirm' && <button ref={cancelRef} type="button" onClick={() => onClose(false)} className={btn}>{stays.length > 0 || error ? 'Close' : 'Cancel'}</button>}
-        {phase === 'done' && failed.length > 0 && <button type="button" onClick={retry} className={btn}>Try the rest again</button>}
+        {phase === 'done' && failed.length > 0 && <button type="button" disabled={gate.blocked} onClick={retry} className={btn}>Try the rest again</button>}
         {phase === 'done' && <button type="button" onClick={refresh} className={btn}>Refresh the list</button>}
         {phase === 'done' && <button type="button" onClick={() => onClose(true)} className={btn}>Close</button>}
       </div>
