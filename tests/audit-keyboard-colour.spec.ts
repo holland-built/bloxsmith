@@ -1,3 +1,4 @@
+import { tooltipFor } from './tooltip-helpers';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -70,18 +71,16 @@ test.describe('tips', () => {
       for (const hash of ['overview', 'daily', 'audit']) {
         await open(page, hash, '.ov-tipwrap, .dy-tipwrap');
         await page.keyboard.press('Tab');
-        const bad = await page.evaluate(async () => {
-          const out: string[] = [];
-          for (const wrap of document.querySelectorAll<HTMLElement>('.ov-tipwrap, .dy-tipwrap')) {
-            wrap.focus();
-            await new Promise(requestAnimationFrame);
-            const tip = wrap.querySelector<HTMLElement>(':scope > [role="tooltip"]');
-            if (!tip || getComputedStyle(tip).display === 'none') continue;
-            const r = tip.getBoundingClientRect();
-            if (r.left < 0 || r.right > document.documentElement.clientWidth) out.push(`${Math.round(r.left)}..${Math.round(r.right)} ${tip.textContent?.slice(0, 30)}`);
-          }
-          return out;
-        });
+        const bad: string[] = [];
+        // The layout width, not the window: a vertical scrollbar takes its share.
+        const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+        for (const wrap of await page.locator('.ov-tipwrap, .dy-tipwrap').all()) {
+          const tip = await tooltipFor(page, wrap);
+          await wrap.focus();
+          await expect(tip).toBeVisible();
+          const r = (await tip.boundingBox())!;
+          if (r.x < 0 || r.x + r.width > clientWidth) bad.push(`${Math.round(r.x)}..${Math.round(r.x + r.width)} ${(await tip.textContent())?.slice(0, 30)}`);
+        }
         expect(bad, hash).toEqual([]);
       }
     });
@@ -93,7 +92,7 @@ test.describe('tips', () => {
     const day = page.locator('.ov-day').first();
     await day.scrollIntoViewIfNeeded();
     await day.hover();
-    const tip = day.getByRole('tooltip');
+    const tip = await tooltipFor(page, day);
     await expect(tip).toBeVisible();
     const t = (await tip.boundingBox())!;
     const d = (await day.boundingBox())!;
@@ -177,9 +176,9 @@ test('a warning day differs from a critical day by more than colour', async ({ p
 
 test('a day tile with an open problem names its severity first', async ({ page }) => {
   await open(page, 'overview', '.ov-day');
-  const tips = await page.locator('.ov-day.crit [role="tooltip"], .ov-day.warn [role="tooltip"]').allTextContents();
-  expect(tips.length).toBeGreaterThan(0);
-  for (const t of tips) expect(t).toMatch(/^(Warning|Critical)\b/);
+  const days = page.locator('.ov-day.crit, .ov-day.warn');
+  expect(await days.count()).toBeGreaterThan(0);
+  for (const day of await days.all()) await expect(day).toHaveAccessibleDescription(/^(Warning|Critical)\b/);
 });
 
 test('status and severity colours read at 4.5:1 in both themes', async ({ page }) => {

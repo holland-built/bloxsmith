@@ -1,5 +1,4 @@
 /* Keep the title alignment and house tokens identical during a lazy swap. */
-.ax-control-boundary, .ax-control-stand-in { display: contents; }
 .ax-switch { --text-label-size: var(--text-copy); --text-supporting-size: var(--text-note); }
 .ax-switch .astryx-switch { --color-background-gray: var(--color-border-control); }
 .ax-switch .astryx-switch-label, .ax-switch-label { font-size: var(--text-copy); }

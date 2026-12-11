@@ -1,3 +1,4 @@
+import { tooltipFor } from './tooltip-helpers';
 import { test, expect } from './fixtures';
 import { installFixtures, dataPayload, FIXED_NOW } from './page-fixtures';
 
@@ -33,10 +34,11 @@ test('the zones count shows once, in its tile, not again over or under the table
 test('no sentence under a number: the detail opens as a tip on tap, and Escape closes it', async ({ page }) => {
   await page.goto('/#daily');
   const tile = page.locator('[data-daily-tile="zones"]');
-  const tip = tile.locator('[role="tooltip"]');
+  const trigger = tile.locator('.dy-tipwrap');
+  const tip = await tooltipFor(page, trigger);
   await expect(tile.getByText('12', { exact: true })).toBeVisible();
   await expect(tip).toBeHidden();
-  await expect(tip).toHaveText(/Most common: remembers "not found" too long \(12\)\./);
+  await expect(trigger).toHaveAccessibleDescription(/Most common: remembers "not found" too long \(12\)\./);
 
   await tile.getByText('12', { exact: true }).click();
   await expect(tip).toBeVisible();

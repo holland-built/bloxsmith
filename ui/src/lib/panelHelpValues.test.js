@@ -606,7 +606,7 @@ const CLAIMS = [
       { re: /: sampleCountLabel\(sec\.data, 'events'\)\n/, expect: 'the title count is the sample-aware label, not rows.length' },
       { re: /<span>\{countLabel\}<\/span>/, expect: 'and it is what the title shows' },
       { re: /const scopeTip = \[scopeNote, /, expect: 'the scope note is the start of the tip' },
-      { re: /<Tip tip=\{scopeTip\} prefix="dy" className="dy-tip-end text-note text-muted">\s*<span>\{countLabel\}/, expect: 'and that tip is on the count by the title' },
+      { re: /<Tip tip=\{scopeTip\} prefix="dy" className="text-note text-muted" data-tip-align="end">\s*<span>\{countLabel\}/, expect: 'and that tip is on the count by the title' },
     ],
   },
   {
