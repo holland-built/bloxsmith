@@ -411,7 +411,7 @@ function TrustStrip({ chain, entries }) {
 
   return (
     <div className="ov-look au-look">
-      <section className="ov-card au-strip" aria-label="Can you trust this log">
+      <section className="ov-card au-strip" aria-label="Can you trust this log" data-tip-placement="below" data-tip-align="start">
         <div className={`au-tile au-verdict ${v.state}`} data-verdict={v.state}>
           <div className="au-in">
             <span className="ov-kpi-top"><span>Audit log</span></span>

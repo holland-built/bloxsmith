@@ -2,8 +2,8 @@ import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { useCallback, useState } from 'react'
 import { tooltipPosition } from './tooltipPosition.js'
 
-export default function TooltipLayer({ content, anchorRef, isOpen, ...props }) {
-  const [placement, setPlacement] = useState('above')
+export default function TooltipLayer({ content, anchorRef, isOpen, place, ...props }) {
+  const [placement, setPlacement] = useState(place.placement || 'above')
   const measure = useCallback(body => {
     if (!body || !isOpen) return
     const observer = new ResizeObserver(() => {
@@ -11,11 +11,11 @@ export default function TooltipLayer({ content, anchorRef, isOpen, ...props }) {
       if (!surface?.getClientRects().length) return
       const anchor = anchorRef.current
       const panelTop = anchor.closest('[data-panel-id]')?.getBoundingClientRect().top
-      setPlacement(tooltipPosition(anchor.getBoundingClientRect(), surface.getBoundingClientRect(), innerWidth, innerHeight, panelTop).placement)
+      setPlacement(tooltipPosition(anchor.getBoundingClientRect(), surface.getBoundingClientRect(), innerWidth, innerHeight, panelTop, place).placement)
     })
     observer.observe(body)
     return () => observer.disconnect()
-  }, [anchorRef, isOpen])
-  return <Tooltip {...props} anchorRef={anchorRef} isOpen={isOpen} placement={placement}
-    content={<span ref={measure}>{content}</span>} delay={0} focusTrigger="always" touchTrigger="none" hasHoverIndication={false} />
+  }, [anchorRef, isOpen, place])
+  return <Tooltip {...props} anchorRef={anchorRef} isOpen={isOpen} placement={placement} alignment={place.alignment}
+    content={<span ref={measure} data-tip-side={placement}>{content}</span>} delay={0} focusTrigger="always" touchTrigger="none" hasHoverIndication={false} />
 }

@@ -72,12 +72,14 @@ test.describe('tips', () => {
         await open(page, hash, '.ov-tipwrap, .dy-tipwrap');
         await page.keyboard.press('Tab');
         const bad: string[] = [];
+        // The layout width, not the window: a vertical scrollbar takes its share.
+        const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
         for (const wrap of await page.locator('.ov-tipwrap, .dy-tipwrap').all()) {
           const tip = await tooltipFor(page, wrap);
           await wrap.focus();
           await expect(tip).toBeVisible();
           const r = (await tip.boundingBox())!;
-          if (r.x < 0 || r.x + r.width > width) bad.push(`${Math.round(r.x)}..${Math.round(r.x + r.width)} ${(await tip.textContent())?.slice(0, 30)}`);
+          if (r.x < 0 || r.x + r.width > clientWidth) bad.push(`${Math.round(r.x)}..${Math.round(r.x + r.width)} ${(await tip.textContent())?.slice(0, 30)}`);
         }
         expect(bad, hash).toEqual([]);
       }

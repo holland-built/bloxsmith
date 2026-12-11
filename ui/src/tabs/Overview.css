@@ -7,7 +7,6 @@
   --ov-ink: var(--color-txt); --ov-ink2: var(--color-muted); --ov-muted: var(--color-muted);
   --ov-line: var(--color-border); --ov-line2: var(--color-border);
   --ov-accent: var(--color-accent); --ov-ok: var(--color-ok); --ov-warn: var(--color-warn); --ov-crit: var(--color-crit);
-  --ov-tip: var(--color-chart-tooltip);
   display: flex; flex-direction: column; gap: 16px;
   color: var(--ov-ink); font-variant-numeric: tabular-nums;
 }
@@ -120,17 +119,5 @@
 
 /* one tip system: hover, focus, or tap */
 .ov-tipwrap { position: relative; cursor: help }
-.ov-tip { position: absolute; z-index: 30; left: 50%; bottom: calc(100% + 8px); transform: translateX(calc(-50% + var(--tip-shift, 0px))); width: max-content; max-width: min(280px, calc(100vw - 16px));
-  background: var(--ov-tip); color: var(--color-txt); border-radius: var(--radius-surface); padding: 8px 11px; font-size: var(--text-hint); line-height: 1.4; font-weight: 400; letter-spacing: 0;
-  box-shadow: var(--shadow-overlay); outline: 1px solid var(--color-chart-tooltip-border); outline-offset: -1px; text-align: left; white-space: normal; display: none }
-/* Bridges the gap, so the pointer can reach the tip without closing it. */
-.ov-tip::after { content: ''; position: absolute; inset-inline: 0; top: 100%; height: 8px }
-.ov-tip[data-below] { top: calc(100% + 8px); bottom: auto }
-.ov-tip[data-below]::after { top: auto; bottom: 100% }
-.ov-tip b { display: block; font-size: var(--text-copy); font-weight: 600 }
 .ov-tip-sub { display: block; color: var(--color-muted); font-size: var(--text-note) }
-/* Closed tips take no room, so a tip near the right edge cannot widen the page. */
-.ov-tipwrap:hover > .ov-tip, .ov-tipwrap:focus-visible > .ov-tip, .ov-tipwrap[data-open] > .ov-tip { display: block }
-/* Escape closes a tip even while hovered or keyboard-focused. */
-.ov-tipwrap[data-closed] > .ov-tip { display: none }
 .ov-detail-foot { margin-top: 0; padding-top: 0 }

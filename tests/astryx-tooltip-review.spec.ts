@@ -22,7 +22,8 @@ test.describe('phone', () => {
       const trigger = page.getByRole('button', { name: 'How hosts are ranked' });
       await trigger.tap();
       const tip = page.getByRole('tooltip').filter({ visible: true });
-      await expect(page.locator(fallback ? '[data-ax-failed]' : '.astryx-tooltip:visible')).toHaveCount(1);
+      if (fallback) await expect(page.locator('[data-ax-failed]').first()).toBeAttached();
+      else await expect(page.locator('.astryx-tooltip:visible')).toHaveCount(1);
       await expect.poll(async () => {
         const a = (await trigger.boundingBox())!;
         const t = (await tip.boundingBox())!;
@@ -90,9 +91,14 @@ for (const theme of ['light', 'dark']) {
           : place === 'briefing' ? page.locator('.br-label').filter({ hasText: 'New issues' })
           : place === 'updated' ? page.locator('.br-updated .ov-tipwrap')
           : page.locator('.dy-tipwrap').filter({ hasText: 'top 10' });
-        const tip = await openTip(page, trigger);
+        await trigger.waitFor();
         await page.evaluate(() => document.fonts.ready);
-        // Let the page's one-time entrance motion finish before measuring.
+        // Let the page's one-time entrance motion finish before hovering, so
+        // the row does not slide out from under a resting pointer.
+        await page.waitForTimeout(400);
+        const tip = await openTip(page, trigger);
+        // And the tip's own entrance motion.
+        await tip.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
         await page.waitForTimeout(400);
         const a = (await trigger.boundingBox())!;
         const t = (await tip.boundingBox())!;

@@ -1,32 +1,68 @@
 import { lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import ControlBoundary from './ControlBoundary.jsx'
-import { tooltipPosition } from './tooltipPosition.js'
+import { tipOptions, tooltipPosition } from './tooltipPosition.js'
 import './Tooltip.css'
 
 const AstryxTooltip = lazy(() => import('./TooltipLayer.jsx'))
 
-// The trigger stays outside Suspense: neither a download nor a failed import
-// replaces its DOM, focus, or the page's event handlers.
+// The tip's own surface: Astryx's layer, or the plain stand-in's popover.
+const surfaceOf = body => body?.closest('[role="tooltip"]') ?? body
+
+// True while the point is on the trigger, on the tip, or in the gap between
+// them, so the pointer can rest anywhere on the way to the tip (WCAG 1.4.13).
+function onTipOrTrigger(anchor, surface, x, y) {
+  const within = r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+  const a = anchor?.getBoundingClientRect()
+  if (!a) return false
+  if (within(a)) return true
+  const s = surface?.getBoundingClientRect()
+  if (!s?.width) return false
+  if (within(s)) return true
+  const left = Math.min(a.left, s.left)
+  const right = Math.max(a.right, s.right)
+  if (s.top >= a.bottom) return within({ left, right, top: a.bottom, bottom: s.top })
+  if (s.bottom <= a.top) return within({ left, right, top: s.bottom, bottom: a.top })
+  return false
+}
+
+// The trigger stays outside Suspense, and in the same place whether or not it
+// has tip text: neither a download, a failed import nor a tip that comes and
+// goes replaces its DOM, focus, or the page's event handlers.
 export default function Tooltip({ tip, children, className = '', as: Tag = 'span', prefix = 'ov', ...rest }) {
   const anchor = useRef(null)
   const body = useRef(null)
-  const hideTimer = useRef(null)
+  const stopTracking = useRef(null)
   const pressingTip = useRef(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  // Where this tip sits, read from data-tip-* attributes when it opens.
+  const [place, setPlace] = useState(() => tipOptions(null))
   // null follows hover/focus; a tap pins it; Escape holds it closed.
   const [pinned, setPinned] = useState(null)
-  const open = pinned === true || (pinned !== false && (hovered || focused))
-  const enter = () => { clearTimeout(hideTimer.current); setHovered(true) }
-  const leave = () => {
-    clearTimeout(hideTimer.current)
+  const hasTip = !!tip
+  const open = hasTip && (pinned === true || (pinned !== false && (hovered || focused)))
+  const locate = () => setPlace(tipOptions(anchor.current))
+  const untrack = () => { stopTracking.current?.(); stopTracking.current = null }
+  const enter = () => { untrack(); locate(); setHovered(true) }
+  const leave = event => {
+    untrack()
     if (pinned === false) { setHovered(false); setPinned(null); return }
-    // Give the pointer time to cross the gap and select the tooltip text.
-    hideTimer.current = setTimeout(() => setHovered(false), 100)
+    const hide = () => { untrack(); setHovered(false) }
+    const inside = (x, y) => onTipOrTrigger(anchor.current, surfaceOf(body.current), x, y)
+    if (!inside(event.clientX, event.clientY)) { hide(); return }
+    // Follow the pointer across the gap and over the tip; close once it is off both.
+    const move = e => { if (e.pointerType !== 'touch' && !inside(e.clientX, e.clientY)) hide() }
+    const out = e => { if (!e.relatedTarget) hide() }
+    document.addEventListener('pointermove', move, true)
+    document.addEventListener('pointerout', out, true)
+    stopTracking.current = () => {
+      document.removeEventListener('pointermove', move, true)
+      document.removeEventListener('pointerout', out, true)
+    }
   }
-  useEffect(() => () => clearTimeout(hideTimer.current), [])
+  useEffect(() => () => stopTracking.current?.(), [])
   useEffect(() => {
-    if (!tip || !open) return
+    if (!open) return
     const escape = event => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -34,51 +70,55 @@ export default function Tooltip({ tip, children, className = '', as: Tag = 'span
       setPinned(false)
     }
     const outside = event => {
+      const surface = surfaceOf(body.current)
+      if (event.type === 'pointerdown' && surface?.contains(event.target)) { pressingTip.current = true; return }
       // Reading the surface can already have blurred the trigger. A later
       // press or focus elsewhere still ends that pinned tip.
       if (event.type === 'focusin' && event.target === document.body) return
       if (event.type === 'focusin' && pressingTip.current && event.target.contains(body.current)) return
-      if (anchor.current?.contains(event.target) || body.current?.contains(event.target)) return
+      if (anchor.current?.contains(event.target) || surface?.contains(event.target)) return
       pressingTip.current = false
       setPinned(null)
     }
+    const released = () => { pressingTip.current = false }
     document.addEventListener('keydown', escape, true)
     document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('pointercancel', released, true)
     document.addEventListener('focusin', outside, true)
     return () => {
       document.removeEventListener('keydown', escape, true)
       document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('pointercancel', released, true)
       document.removeEventListener('focusin', outside, true)
     }
-  }, [tip, open])
-  if (!tip) return <Tag className={className} {...rest}>{children}</Tag>
+  }, [open])
   const content = <span ref={body} className="ax-tip-content"
-    onPointerEnter={event => { if (event.pointerType !== 'touch') enter() }}
-    onPointerLeave={event => { if (event.pointerType !== 'touch') leave() }}
-    onPointerDown={() => { pressingTip.current = true }}
-    onPointerCancel={() => { pressingTip.current = false }}
+    data-tip-narrow={place.narrow || undefined} data-tip-card={place.card || undefined}
     onClick={event => { event.stopPropagation(); pressingTip.current = false }}>{tip}</span>
+  const triggerProps = hasTip ? {
+    className: `${prefix}-tipwrap ${className}`, tabIndex: 0,
+    'data-open': pinned === true || undefined, 'data-closed': pinned === false || undefined,
+    onFocus: () => { pressingTip.current = false; locate(); setFocused(true) },
+    onBlur: () => {
+      setFocused(false)
+      // The separate surface can take focus on touch. Keep a tapped tip
+      // pinned while its text is being read or selected.
+      if (!pressingTip.current) setPinned(null)
+    },
+    onPointerEnter: event => { if (event.pointerType !== 'touch') enter() },
+    onPointerLeave: event => { if (event.pointerType !== 'touch') leave(event) },
+    onClick: () => { locate(); setPinned(p => p !== true) },
+  } : { className }
   return <>
-    <Tag ref={anchor} className={`${prefix}-tipwrap ${className}`} tabIndex={0}
-      data-open={pinned === true || undefined} data-closed={pinned === false || undefined}
-      onFocus={() => { pressingTip.current = false; setFocused(true) }}
-      onBlur={() => {
-        setFocused(false)
-        // The separate surface can take focus on touch. Keep a tapped tip
-        // pinned while its text is being read or selected.
-        if (!pressingTip.current) setPinned(null)
-      }}
-      onPointerEnter={event => { if (event.pointerType !== 'touch') enter() }}
-      onPointerLeave={event => { if (event.pointerType !== 'touch') leave() }}
-      onClick={() => setPinned(p => p !== true)} {...rest}>{children}</Tag>
-    <ControlBoundary fallback={<PlainTooltip anchor={anchor} open={open}>{content}</PlainTooltip>}>
-      <AstryxTooltip anchorRef={anchor} content={content} isOpen={open}
+    <Tag ref={anchor} {...triggerProps} {...rest}>{children}</Tag>
+    {hasTip && <ControlBoundary fallback={<PlainTooltip anchor={anchor} open={open} place={place}>{content}</PlainTooltip>}>
+      <AstryxTooltip anchorRef={anchor} content={content} isOpen={open} place={place}
         onOpenChange={next => { if (!next && open) setPinned(false) }} />
-    </ControlBoundary>
+    </ControlBoundary>}
   </>
 }
 
-function PlainTooltip({ anchor, open, children }) {
+function PlainTooltip({ anchor, open, place, children }) {
   const id = useId()
   const surface = useRef(null)
   useLayoutEffect(() => {
@@ -99,7 +139,7 @@ function PlainTooltip({ anchor, open, children }) {
       const box = anchor.current.getBoundingClientRect()
       const tip = el.getBoundingClientRect()
       const panelTop = anchor.current.closest('[data-panel-id]')?.getBoundingClientRect().top
-      const { left, top } = tooltipPosition(box, tip, innerWidth, innerHeight, panelTop)
+      const { left, top } = tooltipPosition(box, tip, document.documentElement.clientWidth, innerHeight, panelTop, place)
       el.style.left = `${left}px`
       el.style.top = `${top}px`
     }
@@ -110,6 +150,6 @@ function PlainTooltip({ anchor, open, children }) {
       window.removeEventListener('resize', position)
       window.removeEventListener('scroll', position, true)
     }
-  }, [anchor, open, children])
+  }, [anchor, open, place, children])
   return <span ref={surface} id={id} role="tooltip" popover="manual" className="ax-tip-plain">{children}</span>
 }

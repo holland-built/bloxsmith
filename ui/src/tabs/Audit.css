@@ -22,10 +22,6 @@
 .au-sub { color: var(--ov-ink2) }
 .au-why { color: var(--ov-ink); overflow-wrap: anywhere }
 .au-cmd code { font-family: var(--font-mono); font-size: var(--text-hint); background: var(--ov-soft); border-radius: var(--radius-mark); padding: 1px 6px; color: var(--ov-ink) }
-/* The tips in this strip sit below their words: the strip is the top of the
-   page and a tip above would run under the page bar. */
-.au-strip .ov-tip { bottom: auto; top: calc(100% + 8px); left: 0; transform: translateX(var(--tip-shift, 0px)) }
-.au-strip .ov-tip::after { top: auto; bottom: 100% }
 
 /* A phone: the verdict takes the whole first row, the two counts share the next. */
 @media (max-width: 640px) {
