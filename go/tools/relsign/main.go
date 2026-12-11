@@ -22,6 +22,14 @@
 //	relsign keygen                                  # print a fresh keypair
 //	relsign sign   -key <hex|@file> -in F -out F.ed25519
 //	relsign verify -pub <hex>       -in F -sig F.ed25519
+//	relsign sshsign  -key <hex|@file> -in F -out F.sshsig   # ssh-keygen -Y sign format
+//	relsign pubforms -key <hex|@file> | -pub <hex|@file>    # hex, ssh and PEM forms
+//
+// sshsign and pubforms let ONE Ed25519 key (the private hex form) produce both
+// signatures a release carries: checksums.txt.ed25519, which the app checks,
+// and checksums.txt.sshsig, which scripts/install.sh and install.ps1 check with
+// ssh-keygen. scripts/release-local.sh verifies the .sshsig with ssh-keygen
+// itself before uploading, so a format mistake here cannot ship.
 package main
 
 import (
@@ -46,13 +54,18 @@ func main() {
 		sign(os.Args[2:])
 	case "verify":
 		verify(os.Args[2:])
+	case "sshsign":
+		sshsign(os.Args[2:])
+	case "pubforms":
+		pubforms(os.Args[2:])
 	default:
 		usage()
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: relsign keygen | sign -key K -in F -out F.sig | verify -pub K -in F -sig F.sig")
+	fmt.Fprintln(os.Stderr, "usage: relsign keygen | sign -key K -in F -out F.sig | verify -pub K -in F -sig F.sig\n"+
+		"       relsign sshsign -key K -in F -out F.sshsig [-n NS] | pubforms -key K | pubforms -pub K")
 	os.Exit(2)
 }
 

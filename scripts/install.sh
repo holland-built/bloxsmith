@@ -212,6 +212,15 @@ SIG_PUBKEY_PEM="-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAL0O2g8iJMvkw7ZxIw1NGsD8Cb6X2H+LbFs3e/GYRG4k=
 -----END PUBLIC KEY-----"
 
+# The NEW release key (go/release-key-new.pub), trusted alongside the keys
+# above while releases move to scripts/release-local.sh. Empty means no new key
+# yet. go/signing_test.go fails if these drift from go/release-key-new.pub.
+# Print both forms with: cd go && go run ./tools/relsign pubforms -pub <hex>
+SIG_SSH_PUBKEY_NEW="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJRUnMhQgL+2yJb2uRUud2nD8fYSoUtVudB/c2tqAfDQ"
+SIG_PUBKEY_PEM_NEW="-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAlFScyFCAv7bIlva5FS53acPx9hKhS1W50H9za2oB8NA=
+-----END PUBLIC KEY-----"
+
 # 3.23.0 is when CI started refusing to publish a release without a signature.
 SIGNING_SINCE="3.23.0"
 
@@ -265,6 +274,9 @@ fi
 
 if command -v ssh-keygen >/dev/null 2>&1 && [ "$SSHSIG_FETCH_RC" -eq 0 ]; then
     printf '%s %s\n' "bloxsmith-release-signing" "$SIG_SSH_PUBKEY" > "$WORK/allowed_signers"
+    if [ -n "$SIG_SSH_PUBKEY_NEW" ]; then
+        printf '%s %s\n' "bloxsmith-release-signing" "$SIG_SSH_PUBKEY_NEW" >> "$WORK/allowed_signers"
+    fi
     if ssh-keygen -Y verify -f "$WORK/allowed_signers" -I bloxsmith-release-signing \
             -n bloxsmith-release -s "$WORK/checksums.txt.sshsig" \
             < "$WORK/checksums.txt" >/dev/null 2>&1; then
@@ -278,13 +290,17 @@ if command -v ssh-keygen >/dev/null 2>&1 && [ "$SSHSIG_FETCH_RC" -eq 0 ]; then
 elif command -v openssl >/dev/null 2>&1 && openssl pkeyutl -help 2>&1 | grep -q -- '-rawin' \
         && [ "$SIG_FETCH_RC" -eq 0 ]; then
     printf '%s\n' "$SIG_PUBKEY_PEM" > "$WORK/relsign.pem"
+    printf '%s\n' "$SIG_PUBKEY_PEM_NEW" > "$WORK/relsign_new.pem"
     if ! base64 -d < "$WORK/checksums.txt.ed25519" > "$WORK/checksums.sig" 2>/dev/null \
        && ! base64 -D < "$WORK/checksums.txt.ed25519" > "$WORK/checksums.sig" 2>/dev/null; then
         echo "error: could not decode checksums.txt.ed25519 — refusing to install" >&2
         exit 1
     fi
     if openssl pkeyutl -verify -pubin -inkey "$WORK/relsign.pem" -rawin \
-            -in "$WORK/checksums.txt" -sigfile "$WORK/checksums.sig" >/dev/null 2>&1; then
+            -in "$WORK/checksums.txt" -sigfile "$WORK/checksums.sig" >/dev/null 2>&1 \
+       || { [ -n "$SIG_PUBKEY_PEM_NEW" ] \
+            && openssl pkeyutl -verify -pubin -inkey "$WORK/relsign_new.pem" -rawin \
+               -in "$WORK/checksums.txt" -sigfile "$WORK/checksums.sig" >/dev/null 2>&1; }; then
         echo "  signature: ok (ed25519, key pinned in this script)"
     else
         echo "error: RELEASE SIGNATURE DOES NOT VERIFY — refusing to install." >&2

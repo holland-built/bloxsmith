@@ -1,0 +1,12 @@
+# The NEW release signing public key (Ed25519, 64 hex characters), compiled
+# into the binary by go/signing.go. Releases signed by EITHER this key or the
+# old releaseSigningKey are accepted, so installed copies keep updating while
+# releases move from GitHub Actions to scripts/release-local.sh.
+#
+# Lines starting with # are ignored. With no key line the second key is off.
+# To fill it in, print every pinned form from the private key in the Keychain:
+#   cd go && go run ./tools/relsign pubforms -key @<file holding the private hex>
+# then paste the hex line below, SIG_SSH_PUBKEY_NEW and SIG_PUBKEY_PEM_NEW into
+# scripts/install.sh, and $SIG_SSH_PUBKEY_NEW into scripts/install.ps1.
+# TestNewReleaseKeyPinnedEverywhere fails until all four agree.
+94549cc85080bfb6c896f6b9152e7769c3f1f612a14b55b9d07f736b6a01f0d0

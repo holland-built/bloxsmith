@@ -112,11 +112,143 @@ func TestVerifyReleaseSignature_RefusesWhenTheBuildHasNoKey(t *testing.T) {
 }
 
 // swapKey temporarily points verification at a throwaway key.
+// The second (rotation) key is cleared so these tests mean the same thing
+// whether or not go/release-key-new.pub has been filled in.
 func swapKey(t *testing.T, hexKey string) func() {
 	t.Helper()
-	prev := activeSigningKey
-	activeSigningKey = hexKey
-	return func() { activeSigningKey = prev }
+	return swapKeys(t, hexKey, "")
+}
+
+// swapKeys sets both the current and the new compiled-in key.
+func swapKeys(t *testing.T, oldHex, newHex string) func() {
+	t.Helper()
+	prevOld, prevNew := activeSigningKey, activeNewSigningKey
+	activeSigningKey, activeNewSigningKey = oldHex, newHex
+	return func() { activeSigningKey, activeNewSigningKey = prevOld, prevNew }
+}
+
+// KEY ROTATION. Releases move from GitHub Actions, whose key cannot be read
+// back, to a Mac build signed with a new key. Installed copies must accept
+// both while the change rolls out, and nothing else.
+
+func TestVerifyReleaseSignature_AcceptsTheNewKey(t *testing.T) {
+	oldPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	newPub, newPriv, _ := ed25519.GenerateKey(rand.Reader)
+	defer swapKeys(t, hex.EncodeToString(oldPub), hex.EncodeToString(newPub))()
+
+	sums := []byte("abc123  bloxsmith_9.9.9_macOS_universal.tar.gz\n")
+	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(newPriv, sums))
+	if err := verifyReleaseSignature(sums, []byte(sig)); err != nil {
+		t.Fatalf("a release signed by the new key was rejected: %v", err)
+	}
+}
+
+func TestVerifyReleaseSignature_StillAcceptsTheOldKeyDuringRotation(t *testing.T) {
+	oldPub, oldPriv, _ := ed25519.GenerateKey(rand.Reader)
+	newPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	defer swapKeys(t, hex.EncodeToString(oldPub), hex.EncodeToString(newPub))()
+
+	sums := []byte("abc123  bloxsmith_9.9.9_macOS_universal.tar.gz\n")
+	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(oldPriv, sums))
+	if err := verifyReleaseSignature(sums, []byte(sig)); err != nil {
+		t.Fatalf("a release signed by the old key was rejected once a new key was added: %v", err)
+	}
+}
+
+func TestVerifyReleaseSignature_RejectsAnUnknownKeyWithBothKeysSet(t *testing.T) {
+	oldPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	newPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	_, attackerPriv, _ := ed25519.GenerateKey(rand.Reader)
+	defer swapKeys(t, hex.EncodeToString(oldPub), hex.EncodeToString(newPub))()
+
+	sums := []byte("deadbeef  bloxsmith_9.9.9_macOS_universal.tar.gz\n")
+	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(attackerPriv, sums))
+	err := verifyReleaseSignature(sums, []byte(sig))
+	if err == nil || !strings.Contains(err.Error(), "DOES NOT VERIFY") {
+		t.Fatalf("a release signed by neither key was not refused as unverified: %v", err)
+	}
+}
+
+// A malformed new key must neither be trusted nor switch off the old one.
+func TestVerifyReleaseSignature_MalformedNewKeyIsIgnored(t *testing.T) {
+	oldPub, oldPriv, _ := ed25519.GenerateKey(rand.Reader)
+	defer swapKeys(t, hex.EncodeToString(oldPub), "PLACEHOLDER")()
+
+	sums := []byte("abc123  x.tar.gz\n")
+	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(oldPriv, sums))
+	if err := verifyReleaseSignature(sums, []byte(sig)); err != nil {
+		t.Fatalf("the old key stopped working because the new key is malformed: %v", err)
+	}
+	restore := swapKeys(t, "not-a-key", "PLACEHOLDER")
+	defer restore()
+	if err := verifyReleaseSignature(sums, []byte(sig)); err == nil {
+		t.Fatal("a build with no usable key at all still allowed an update through")
+	}
+}
+
+func TestKeyLineFrom(t *testing.T) {
+	cases := map[string]string{
+		"":                        "",
+		"# only\n# comments\n":    "",
+		"# c\n\n  abcd  \nefgh\n": "abcd",
+	}
+	for in, want := range cases {
+		if got := keyLineFrom(in); got != want {
+			t.Fatalf("keyLineFrom(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestNewReleaseKeyPinnedEverywhere keeps the new key's four pinned copies in
+// step: go/release-key-new.pub (the app), install.sh's SSH and PEM forms, and
+// install.ps1's SSH form. A release signed by the new key with a stale
+// installer would refuse every fresh install with a message that reads like an
+// attack. With no new key yet, every installer copy must be empty.
+func TestNewReleaseKeyPinnedEverywhere(t *testing.T) {
+	sh, err := os.ReadFile("../scripts/install.sh")
+	if err != nil {
+		t.Fatalf("cannot read install.sh: %v", err)
+	}
+	ps, err := os.ReadFile("../scripts/install.ps1")
+	if err != nil {
+		t.Fatalf("cannot read install.ps1: %v", err)
+	}
+	pick := func(src []byte, re string) string {
+		m := regexp.MustCompile(re).FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("pattern %s not found — if it was renamed, update this test in the same change", re)
+		}
+		return string(m[1])
+	}
+	shSSH := pick(sh, `(?m)^SIG_SSH_PUBKEY_NEW="([^"]*)"`)
+	shPEM := pick(sh, `(?s)\nSIG_PUBKEY_PEM_NEW="([^"]*)"`)
+	psSSH := pick(ps, `(?m)^\s*\$SIG_SSH_PUBKEY_NEW = '([^']*)'`)
+
+	if releaseSigningKeyNew == "" {
+		if shSSH != "" || shPEM != "" || psSSH != "" {
+			t.Fatal("go/release-key-new.pub has no key, but an installer pins a new key — fill in the .pub file or empty the installers")
+		}
+		return
+	}
+	pub, err := hex.DecodeString(releaseSigningKeyNew)
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		t.Fatalf("go/release-key-new.pub holds %q, which is not a 64-hex-character Ed25519 public key", releaseSigningKeyNew)
+	}
+	wire := append([]byte{0, 0, 0, 11}, "ssh-ed25519"...)
+	wire = append(append(wire, 0, 0, 0, 32), pub...)
+	wantSSH := "ssh-ed25519 " + base64.StdEncoding.EncodeToString(wire)
+	spki := append([]byte{0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00}, pub...)
+	wantPEM := "-----BEGIN PUBLIC KEY-----\n" + base64.StdEncoding.EncodeToString(spki) + "\n-----END PUBLIC KEY-----"
+
+	if shSSH != wantSSH {
+		t.Fatalf("install.sh SIG_SSH_PUBKEY_NEW = %q, want %q", shSSH, wantSSH)
+	}
+	if strings.TrimSpace(shPEM) != wantPEM {
+		t.Fatalf("install.sh SIG_PUBKEY_PEM_NEW = %q, want %q", shPEM, wantPEM)
+	}
+	if psSSH != wantSSH {
+		t.Fatalf("install.ps1 $SIG_SSH_PUBKEY_NEW = %q, want %q", psSSH, wantSSH)
+	}
 }
 
 // THE THIRD PINNING, which release.yml does not look at.
