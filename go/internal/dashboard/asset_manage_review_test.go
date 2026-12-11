@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,7 +17,8 @@ import (
 func TestAssetManageReviewCancellationKeepsVerificationBudget(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	reads := 0
+	// The fake server's handler runs on its own goroutine, so the count is atomic.
+	var reads atomic.Int32
 	s := assetManageFake(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/assets/v1/manage" {
 			cancel()
@@ -27,19 +29,19 @@ func TestAssetManageReviewCancellationKeepsVerificationBudget(t *testing.T) {
 			w.WriteHeader(403)
 			return
 		}
-		reads++
+		reads.Add(1)
 		assetManageReply(w, []map[string]any{{"cqid": "one", "managed": false}})
 	})
 	p := &AssetChangePlan{Action: "manage", Assets: []ManagedAsset{{Cqid: "one", DocumentID: "cloud_discovery/devices/one"}}}
 	start := time.Now()
 	out := s.applyAssetChange(ctx, p, 50*time.Millisecond, time.Millisecond)
-	if reads < 3 || out.Outcome != "unverified" || time.Since(start) > time.Second {
-		t.Fatalf("verification stopped with the browser or exceeded its budget: reads=%d result=%+v elapsed=%s", reads, out, time.Since(start))
+	if reads.Load() < 3 || out.Outcome != "unverified" || time.Since(start) > time.Second {
+		t.Fatalf("verification stopped with the browser or exceeded its budget: reads=%d result=%+v elapsed=%s", reads.Load(), out, time.Since(start))
 	}
 }
 
 func TestAssetManageReviewLaterMismatchRevokesConfirmation(t *testing.T) {
-	reads := 0
+	var reads atomic.Int32
 	s := assetManageFake(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/assets/v1/manage" {
 			w.WriteHeader(200)
@@ -49,13 +51,13 @@ func TestAssetManageReviewLaterMismatchRevokesConfirmation(t *testing.T) {
 			w.WriteHeader(403)
 			return
 		}
-		reads++
-		assetManageReply(w, []map[string]any{{"cqid": "one", "managed": reads <= 3}, {"cqid": "two", "managed": false}})
+		n := reads.Add(1)
+		assetManageReply(w, []map[string]any{{"cqid": "one", "managed": n <= 3}, {"cqid": "two", "managed": false}})
 	})
 	p := &AssetChangePlan{Action: "manage", Assets: []ManagedAsset{{Cqid: "one", DocumentID: "cloud_discovery/devices/one"}, {Cqid: "two", DocumentID: "cloud_discovery/devices/two"}}}
 	out := s.applyAssetChange(context.Background(), p, 50*time.Millisecond, time.Millisecond)
-	if reads < 4 || out.ChangedCount != 0 || len(out.Changed) != 0 || out.NotConfirmedCount != 2 {
-		t.Fatalf("later mismatch retained an old confirmation: reads=%d result=%+v", reads, out)
+	if reads.Load() < 4 || out.ChangedCount != 0 || len(out.Changed) != 0 || out.NotConfirmedCount != 2 {
+		t.Fatalf("later mismatch retained an old confirmation: reads=%d result=%+v", reads.Load(), out)
 	}
 }
 
