@@ -175,7 +175,9 @@ const ROUTE = '/#automate?job=network';
 // Astryx steps 2 and 3 add the shared button and switch styles (stand-ins,
 // off-track contrast, label size): measured 492,609 B (2026-12-11). 495,000
 // keeps ~2.4 KB spare.
-const CSS_BUDGET_BYTES = 495_000;
+// Astryx step 9 (dialogs) adds the dialog and drawer shell styles: measured
+// 496,003 B (2026-12-11) with badges and menus merged. 498,500 keeps ~2.5 KB spare.
+const CSS_BUDGET_BYTES = 498_500;
 
 for (const [kind, extension, budget] of [
   ['JavaScript', '.js', BUDGET_BYTES],
