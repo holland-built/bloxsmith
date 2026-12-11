@@ -143,7 +143,7 @@ func (d *Deps) registerCSPRoutes(mux router) {
 			page = 0
 		}
 		d.json(w, r, 200, d.dash(r).FetchAssetInventory(
-			r.Context(), q.Get("q"), q.Get("type"), q.Get("sort"), q.Get("dir"), page, q.Get("gap")))
+			r.Context(), q.Get("q"), q.Get("type"), q.Get("sort"), q.Get("dir"), page, q.Get("gap"), q.Get("managed")))
 	})
 
 	mux.HandleFunc("GET /api/csp/asset-filters", func(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +181,7 @@ func (d *Deps) registerCSPRoutes(mux router) {
 		// The Visibility page shows the counts, and which way each finding
 		// group's reads went, rather than saving a file (ui/src/tabs/Visibility.jsx).
 		if r.URL.Query().Get("view") == "page" {
-			d.json(w, r, 200, dashboard.VisPage{VisFile: f, Via: f.ReadVia, Portal: ds.Rest.BaseURL()})
+			d.json(w, r, 200, dashboard.VisPage{VisFile: f, Via: f.ReadVia, Portal: ds.Rest.BaseURL(), AssetCounts: f.AssetCounts})
 			return
 		}
 		if r.URL.Query().Get("format") == "csv" {

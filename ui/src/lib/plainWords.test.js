@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { categoryWord, countOf, issueWord, noun, plainMessage, subjectName } from './plainWords.js'
+import { categoryWord, countOf, eventWord, issueWord, noun, plainMessage, subjectName } from './plainWords.js'
 
 test('known categories read as words, unknown ones are de-dashed', () => {
   assert.equal(categoryWord('dns-ttl-anomaly'), 'DNS zone timing')
@@ -69,4 +69,9 @@ test('cacheTime says seconds in plain words', async () => {
   assert.equal(cacheTime(0), '0 seconds')
   assert.equal(cacheTime(null), '—')
   assert.equal(cacheTime(''), '—')
+})
+test('asset audit events have plain action labels', () => {
+  assert.equal(eventWord('asset-manage'), 'Assets managed')
+  assert.equal(eventWord('asset-unmanage'), 'Assets unmanaged')
+  assert.equal(eventWord('asset-undo'), 'Asset changes undone')
 })

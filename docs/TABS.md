@@ -146,7 +146,7 @@ DNSSEC Health checks signing for public names. Internal and reverse zones are co
 
 What it is for: Find the devices Infoblox knows about.
 When to use it: Search when you need a device's addresses, type or last sighting.
-What it can change: Read only. Search and filters do not change a device.
+What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
 
 ### How do I find a device?
 
@@ -159,6 +159,18 @@ A name search checks every device on the server. An address search checks device
 Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its detail and Past addresses. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
 
 Coverage gaps compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off.
+
+### Manage or unmanage assets
+
+1. In Asset list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
+2. Tick the assets to change. Ticks stay when you move between pages; switching Managed, Unmanaged or All clears them. The bar offers Manage and Unmanage with their own counts.
+3. Open the preview to see the names, the licence effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
+4. Enter a change reference if needed, then press the blue button. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
+5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only assets confirmed changed by this run.
+
+These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Audit entry with its asset count and change reference. Visibility reports managed and unmanaged counts; Charts can split Assets by Managed; Value counts confirmed asset changes under their own names.
+
+Address searches use a managed-only feed covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
 This page refreshes when you ask, so the table stays still while you read it. Use Refresh at the top for a new reading.
 

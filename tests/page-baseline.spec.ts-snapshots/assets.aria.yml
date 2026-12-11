@@ -6,7 +6,7 @@
   - term: When to use it
   - definition: Search when you need a device's addresses, type or last sighting.
   - term: What it can change
-  - definition: Read only Search and filters do not change a device.
+  - definition: Changes your Infoblox Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
   - list "Headline numbers":
     - listitem:
       - button "Assets 2"
@@ -33,20 +33,26 @@
     - listitem:
       - button /Server 1 \d+%/
   - heading "Asset list" [level=2]
+  - group "Managed assets filter":
+    - button "Managed —" [pressed]
+    - button "Unmanaged —"
+    - button "All —"
+  - 'button "About: Asset list"': "About: ⓘ"
+  - 'button "Options: Asset list"'
+  - paragraph: Showing managed assets only. Headline numbers include all assets.
   - textbox "Search assets by name, IP address or hardware (MAC) address":
     - /placeholder: Name or address
   - button "Search"
   - button "Refresh"
-  - 'button "About: Asset list"': "About: ⓘ"
-  - 'button "Options: Asset list"'
-  - paragraph: Infoblox listed 1 asset but counted 2. The two numbers come from separate reads and can differ for a while.
   - table:
     - rowgroup:
-      - row "Name Type Provider Vendor Last seen":
+      - row "Name Type Managed Provider Vendor Last seen":
+        - columnheader
         - columnheader "Name":
           - button "Name"
         - columnheader "Type":
           - button "Type"
+        - columnheader "Managed"
         - columnheader "Provider":
           - button "Provider"
         - columnheader "Vendor":
@@ -54,11 +60,13 @@
         - columnheader "Last seen":
           - button "Last seen"
     - rowgroup:
-      - row /View details for baseline-asset-a baseline-asset-a Server baseline-provider baseline-vendor \d+[hmsp]+ ago/:
-        - cell "View details for baseline-asset-a baseline-asset-a":
+      - row /View details for baseline-asset-a Select baseline-asset-a baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
+        - cell "View details for baseline-asset-a Select baseline-asset-a":
           - button "View details for baseline-asset-a"
-          - text: ""
+          - checkbox "Select baseline-asset-a" [disabled]
+        - cell "baseline-asset-a"
         - cell "Server"
+        - cell "Not checked"
         - cell "baseline-provider"
         - cell "baseline-vendor"
         - cell /\d+[hmsp]+ ago/

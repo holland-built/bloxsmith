@@ -87,5 +87,9 @@ export function buildModel(data) {
     const rows = SECS.filter((s) => s.cat === cat).flatMap((s) => s.rows)
     return { cat, checks: rows.length, ...sum(rows) }
   })
-  return { tiles, row, sum }
+  const assets = [['total', 'All assets'], ['managed', 'Managed'], ['unmanaged', 'Unmanaged']].map(([key, label]) => {
+    const metric = data?.asset_counts?.[key]
+    return { key, label, count: metric?.status === 'ok' && countKind(metric) !== 'unread' ? metric.count : null }
+  })
+  return { tiles, row, sum, assets }
 }

@@ -70,6 +70,9 @@ export function plainMessage(text) {
 }
 
 const EVENT = {
+  'asset-manage': 'Assets managed',
+  'asset-unmanage': 'Assets unmanaged',
+  'asset-undo': 'Asset changes undone',
   'write-authorized': 'Change allowed',
   'write-refused-read-only': 'Change blocked (read-only)',
   'tenant-write-granted': 'Changes turned on',

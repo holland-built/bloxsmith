@@ -87,6 +87,8 @@ type Deps struct {
 	demoDataMu sync.Mutex
 
 	protectedWrites sync.Map // account ID → *sync.Mutex
+	assetPlans      sync.Map // plan ID → *assetSavedPlan; IDs and tenant remain on the server
+	assetWrites     sync.Mutex
 	protectedDemoMu sync.Mutex
 	protectedDemos  map[string]*dashboard.ProtectedDemo
 
@@ -187,6 +189,7 @@ func (d *Deps) registerAll(mux router) {
 	d.registerStateRoutes(mux)
 	d.registerDataRoutes(mux)
 	d.registerCSPRoutes(mux)
+	d.registerAssetManageRoutes(mux)
 	d.registerEditRoutes(mux)
 	d.registerDeskRoutes(mux)
 	d.registerMadeRoutes(mux)

@@ -114,6 +114,16 @@ func assetTypeIs(t string) map[string]any {
 	return map[string]any{"member": cubeAssets + ".taxonomy_type_label", "operator": "equals", "values": []string{t}}
 }
 
+func assetManagedIs(managed bool) map[string]any {
+	return map[string]any{"member": cubeAssets + ".managed", "operator": "equals", "values": []string{fmt.Sprint(managed)}}
+}
+
+type AssetManagementCounts struct {
+	Total     Metric `json:"total"`
+	Managed   Metric `json:"managed"`
+	Unmanaged Metric `json:"unmanaged"`
+}
+
 // assetCount counts the assets that pass every filter.
 func (s *Service) assetCount(ctx context.Context, filters ...map[string]any) Metric {
 	q := map[string]any{"measures": []string{assetsMeasure}}

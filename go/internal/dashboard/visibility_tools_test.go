@@ -24,6 +24,28 @@ func visAssets() []fakeAsset {
 	}
 }
 
+func TestVisibilityAssetManagementCounts(t *testing.T) {
+	f := (&visTenant{Assets: []fakeAsset{{Managed: "true"}, {Managed: "true"}, {Managed: "false"}, {Managed: ""}}}).service(t).VisibilityCounts(context.Background())
+	b, err := json.Marshal(VisPage{VisFile: f, AssetCounts: f.AssetCounts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := visDecode(t, string(b))
+	counts, ok := page["asset_counts"].(map[string]any)
+	if !ok {
+		t.Fatalf("page has no asset_counts: %v", page["asset_counts"])
+	}
+	for key, want := range map[string]float64{"total": 4, "managed": 2, "unmanaged": 1} {
+		if got := countOf(t, counts[key]); got != want {
+			t.Errorf("%s: got %v, want %v", key, got, want)
+		}
+	}
+	b, _ = json.Marshal(f)
+	if strings.Contains(string(b), "asset_counts") {
+		t.Fatal("page-only asset counts changed the Glean download schema")
+	}
+}
+
 func visDecode(t *testing.T, s string) map[string]any {
 	t.Helper()
 	var m map[string]any

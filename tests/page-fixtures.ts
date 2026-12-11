@@ -939,6 +939,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/cache-bust', body: { ok: true } },
   ],
   value: [
+    { method: 'GET', path: '/api/audit/log', body: AUDIT_LOG, required: true },
     { method: 'GET', path: '/api/csp/value-security', body: VALUE_SECURITY, required: true },
     { method: 'GET', path: '/api/csp/value-platform', body: VALUE_PLATFORM, required: true },
     { method: 'GET', path: '/api/csp/value-daily', body: VALUE_DAILY, required: true },

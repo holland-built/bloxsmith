@@ -68,6 +68,7 @@ func TestBuildChartQuery_EveryAllowedCombination(t *testing.T) {
 		"where":    {"AssetDetails_ch_agg.deploymentContext"},
 		"vendor":   {"AssetDetails_ch_agg.vendor"},
 		"region":   {"AssetDetails_ch_agg.region_label"},
+		"managed":  {"AssetDetails_ch_agg.managed"},
 	}
 	// Bucket splits add a filter per bucket when run, not a dimension.
 	buckets := map[string]bool{"problem": true, "missing": true}
@@ -239,7 +240,7 @@ func TestChartCombos_FollowThePickerRules(t *testing.T) {
 	assetSplit := map[string]bool{"atype": true, "acat": true, "os": true, "source": true, "where": true,
 		"vendor": true, "region": true, "none": true}
 	splits["newassets"] = assetSplit
-	splits["assets"] = map[string]bool{"problem": true, "missing": true}
+	splits["assets"] = map[string]bool{"managed": true, "problem": true, "missing": true}
 	for k := range assetSplit {
 		splits["assets"][k] = true
 	}
@@ -593,5 +594,21 @@ func TestBuildChartQuery_AssetsExactly(t *testing.T) {
 	want = `{"measures":["AssetDetails_ch_agg.assetsCount"],"timeDimensions":[{"dateRange":"last 90 days","dimension":"AssetDetails_ch_agg.first_seen","granularity":"week"}]}`
 	if b, _ := json.Marshal(q); string(b) != want {
 		t.Errorf("new assets by week:\n got %s\nwant %s", b, want)
+	}
+}
+
+func TestBuildChartQuery_AssetsManaged(t *testing.T) {
+	p := ChartPicks{Count: "assets", Split: "managed", Window: "now", Over: "none", Top: 5}
+	q, _, err := BuildChartQuery(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(q)
+	want := `{"dimensions":["AssetDetails_ch_agg.managed"],"limit":5,"measures":["AssetDetails_ch_agg.assetsCount"],"order":{"AssetDetails_ch_agg.assetsCount":"desc"}}`
+	if string(b) != want {
+		t.Fatalf("managed split: got %s, want %s", b, want)
+	}
+	if chartCatalog.Names[cubeAssets+".managed"] != "Managed" || chartCatalog.Values[cubeAssets+".managed"]["true"] != "Yes" || chartCatalog.Values[cubeAssets+".managed"]["false"] != "No" {
+		t.Fatal("managed split must name true/false as Yes/No")
 	}
 }

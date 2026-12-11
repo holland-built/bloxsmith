@@ -43,3 +43,41 @@
 @media (pointer: coarse) {
   .as-row, .as-more { min-height: 44px }
 }
+
+/* A1/B1/C1 in mockups/asset-manage.html, using the app's theme roles. */
+/* The picked mockup's compact controls use the smaller corner locally. */
+.as-managed-switch, .as-selection, .as-manage-button { --radius-control: 8px }
+.as-managed-switch { --as-choice-solid: #F7F8F8; --as-on-choice: #08090A; display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-radius: var(--radius-control); overflow: hidden; max-width: 100%; font-size: var(--text-note); font-variant-numeric: tabular-nums }
+:root[data-theme="light"] .as-managed-switch { --as-choice-solid: #1D1D1F; --as-on-choice: #FFFFFF }
+.as-managed-switch button { flex: 1; padding: 5px 12px; white-space: nowrap; border-inline-end: 1px solid var(--color-border) }
+main .as-managed-switch[role="group"] button[aria-pressed] { border-radius: unset }
+.as-managed-switch button:last-child { border-inline-end: 0 }
+main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choice-solid) !important; color: var(--as-on-choice) !important; font-weight: 600 }
+.as-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-control); background: var(--color-pick-bg); margin-bottom: 8px; font-size: var(--text-copy) }
+.as-selection > span { margin-inline-end: auto }
+/* Bulk ticks use the checkbox; only the opened row gets the selected-row fill. */
+.as-asset-list tr:has(input[type="checkbox"]:checked) > td { background: transparent }
+.as-asset-list tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: none }
+:root[data-theme="light"] .as-selection { --color-pick-bg: #E8F1FC }
+.as-manage-button { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 7px 14px; background: var(--color-field); color: var(--color-txt); font-size: var(--text-copy) }
+.as-manage-button:disabled { opacity: .45; cursor: default }
+.as-managed-switch button:disabled { cursor: default }
+.as-manage-primary { border-color: var(--color-action-solid); background: var(--color-action-solid); color: var(--color-on-action); font-weight: 600 }
+.as-manage-panel { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 14px; margin-bottom: 12px; font-size: var(--text-copy); background: var(--color-field); overflow-wrap: anywhere; min-width: 0; overscroll-behavior: contain }
+.as-manage-panel h3 { font-size: var(--text-copy); font-weight: 600; margin: 0 0 10px }
+.as-manage-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin-bottom: 12px }
+.as-manage-facts dt { color: var(--color-muted) }
+.as-manage-facts dd { margin: 0 }
+.as-manage-ref > div { margin: 0; padding: 0; border: 0 }
+.as-manage-ref label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.as-manage-ref input { max-width: none }
+.as-manage-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px }
+.as-manage-checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: var(--text-note) }
+.as-manage-open [data-asset-search] { background: var(--color-fill-quiet); color: var(--color-txt); border-color: transparent }
+@media (hover: hover) {
+  .as-manage-button:not(:disabled):hover, .as-managed-switch button:not(:disabled):not([aria-pressed="true"]):hover { background: var(--color-fill-hover) }
+  .as-manage-primary:not(:disabled):hover { background: var(--color-accent-hover) }
+}
+@media (pointer: coarse) {
+  .as-manage-button, .as-managed-switch button { min-height: 44px }
+}
