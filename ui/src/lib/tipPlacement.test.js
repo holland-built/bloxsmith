@@ -31,3 +31,15 @@ test('moving below still keeps a tip inside the left and right edges', () => {
     assert.equal(position.left, expected)
   }
 })
+
+test('a phone tip stays below its trigger even when its text extends past the viewport', () => {
+  const position = tooltipPosition({ top: 772, bottom: 796, left: 214, width: 24 }, { width: 280, height: 260 }, 390, 1000, 728)
+  assert.equal(position.placement, 'below')
+  assert.equal(position.top, 804)
+})
+
+test('explicit below and edge alignment survive page-specific placement', () => {
+  assert.equal(tooltipPosition(anchor, tip, 1600, 900, 8, { placement: 'below', alignment: 'start' }).top, 533)
+  assert.equal(tooltipPosition(anchor, tip, 1600, 900, 8, { alignment: 'start' }).left, 400)
+  assert.equal(tooltipPosition(anchor, tip, 1600, 900, 8, { alignment: 'end' }).left, 220)
+})
