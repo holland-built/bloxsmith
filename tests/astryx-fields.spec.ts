@@ -78,8 +78,10 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
 
 // Master measured 556,155 B on this route before fields moved to Astryx; a
 // lazy Astryx TextInput took it to 860,499 B. Native fields must stay near
-// master: measured 556,660 B (2026-12-11), so ~0.8 KB of room.
-const NEAR_MASTER_JS = 557_500;
+// master: measured 556,660 B (2026-12-11). Later steps on the same route
+// (Skeleton, dialogs) share the route budget, so this follows it: 562,000 B.
+// The TextInput/TextArea chunk check below is what catches Astryx fields.
+const NEAR_MASTER_JS = 562_000;
 
 test('Make a new network keeps its JavaScript near master', async ({ page }) => {
   const bytes = new Map<string, number>();
