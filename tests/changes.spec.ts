@@ -41,13 +41,19 @@ function row(over: Partial<Record<string, string>> & { ts: string; id: string })
 
 const agoIso = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-// A past instant whose LOCAL hour is out of hours (>= 20:00 or < 08:00) and
-// which is still inside the last 24 h. Twelve of any 24 consecutive hours are
-// out of hours, so this always finds one wherever the runner's clock is set.
+// The app judges "out of hours" in the BROWSER's time zone, and the browser may
+// run on another machine (pw-remote.sh) whose zone differs from this runner's.
+// So the page is pinned to UTC below, and the helper reads the UTC hour; keep
+// the two together (getUTCHours only matches a UTC page).
+const BROWSER_TZ = 'UTC';
+
+// A past instant whose hour in BROWSER_TZ is out of hours (>= 20:00 or < 08:00)
+// and which is still inside the last 24 h. Twelve of any 24 consecutive hours
+// are out of hours, so this always finds one whatever the clock says.
 function outOfHoursAgoIso(): string {
   for (let h = 1; h < 24; h++) {
     const d = new Date(Date.now() - h * HOUR);
-    const hour = d.getHours();
+    const hour = d.getUTCHours();
     if (hour >= 20 || hour < 8) return d.toISOString();
   }
   throw new Error('no out-of-hours instant inside the last 24 h — impossible, check the clock');
@@ -81,6 +87,8 @@ const feedTable = (page: import('@playwright/test').Page) =>
   page.getByRole('table', { name: /changed objects/i });
 
 test.describe('#changes — what changed in the last 24 hours', () => {
+  test.use({ timezoneId: BROWSER_TZ });
+
   test('(a) a row outside the 24 h window never reaches the page', async ({ page }) => {
     const payload = liveWindow();
     payload.rows.push(
