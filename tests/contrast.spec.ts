@@ -369,9 +369,33 @@ const TOKEN_PAIRS: Array<[string, string]> = [
   ...['--color-bg', '--color-card', '--color-field', '--color-fill-quiet', '--color-pick-bg'].flatMap((bg): Array<[string, string]> =>
     ['--color-other-text', '--color-purple-text'].map((fg) => [fg, bg])),
   ['--color-on-warn', '--color-warn'],
-  ['--color-info', '--color-bg'],
+  ['--color-link', '--color-bg'],
   ...['crit', 'warn', 'ok', 'neutral'].map((kind): [string, string] => [`--pill-${kind}-fg`, `--pill-${kind}-bg`]),
 ];
+
+test('dark theme: all eleven house root tokens resolve to hex', async ({ page }) => {
+  await open(page, 'dark', '#overview');
+  await expect(page.locator('html')).toHaveAttribute('data-astryx-theme', 'bloxsmith-house');
+  const expected = {
+    '--color-background-body': '#08090a',
+    '--color-background-card': '#141516',
+    '--color-text-primary': '#f7f8f8',
+    '--color-text-secondary': '#8a8f98',
+    '--color-border': '#23252a',
+    '--color-accent': '#0071e3',
+    '--color-accent-hover': '#006ad6',
+    '--color-accent-pressed': '#005fc2',
+    '--color-accent-muted': '#1c1d21',
+    '--color-link': '#2997ff',
+    '--color-on-accent': '#ffffff',
+  };
+  const actual = await page.evaluate(names => {
+    const style = getComputedStyle(document.documentElement);
+    return Object.fromEntries(names.map(name => [name, style.getPropertyValue(name).trim().toLowerCase()
+      .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')]));
+  }, Object.keys(expected));
+  expect(actual).toEqual(expected);
+});
 
 for (const theme of ['dark', 'light'] as const) {
   test(`${theme} theme: the browser resolves the house palette`, async ({ page }) => {

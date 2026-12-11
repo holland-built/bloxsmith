@@ -84,7 +84,20 @@ import { test, expect } from './fixtures';
 // Merging demo mode with the collapsed rail's hover list took the route to
 // 419,975 B (135 B over): the entry chunk 155,103 -> 156,183 B, because JobNav's
 // hover timers, focus and Escape handling live in the always-loaded rail.
-const BUDGET_BYTES = 416 * 1024; // 425,984 B
+// RAISED 416 -> 526 KB on 2026-12-10, with the chunks that grew identified.
+// The Astryx foundation (Theme only; the measurement Button was removed) took
+// #automate?job=network from 400,848 B to 538,017 B: vendor-astryx adds 118,352 B,
+// the entry grows 159,183 -> 177,870 B (+18,687: the built house theme), and the
+// route's other chunks add 130 B. vendor-react stays 218,754 B; charts stays off
+// the route. 526 KB is the smallest whole-KB ceiling that fits (607 B spare).
+// RAISED 526 -> 530 KB on 2026-12-10 after merging master. The growth is not
+// Astryx's: this branch measured 538,017 B before the merge and 539,091 B after,
+// the +1,074 B being master's own Lab clouds (#601) and change-reference box
+// (#599) code, which master absorbed inside its 416 KB budget's spare room.
+// Astryx's own cost is unchanged (+137,102 B over master's 400,915 B route), so
+// 530 KB is still well under master's budget plus that cost (550 KB). The extra
+// 3.5 KB matches the spare room master keeps, so ordinary merges do not fail it.
+const BUDGET_BYTES = 530 * 1024; // 542,720 B
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
@@ -141,44 +154,62 @@ const BUDGET_BYTES = 416 * 1024; // 425,984 B
 // page itself is its own lazy chunk and is not on this route.
 const ROUTE = '/#automate?job=network';
 
-test('Make a new network on Automate downloads less JavaScript than the committed budget', async ({ page }) => {
-  const bytes = new Map<string, number>();
-  const pending: Promise<unknown>[] = [];
+// CSS gets its own budget: Astryx's complete component stylesheet grew the
+// entry CSS from 73,586 B to 488,646 B, outside the JavaScript-only guard.
+// After removing its duplicate reset and preserving the app's root tokens,
+// the entry is 485,972 B; the wizard adds 2,883 B. Keep the full Astryx CSS
+// in this foundation PR and cap this cold-route download at the measured
+// 488,855 B (2026-12-10), with no extra headroom. Splitting it is separate work.
+// After merging master the route measured 489,418 B: +563 B from master's #599
+// and #601 styles, none from Astryx. 492,000 keeps about 2.5 KB spare for that.
+const CSS_BUDGET_BYTES = 492_000;
 
-  page.on('response', (res) => {
-    const path = new URL(res.url()).pathname;
-    if (!path.endsWith('.js')) return;
-    // Keyed by path so a redirect or a repeat request cannot double-count.
-    pending.push(
-      res
-        .body()
-        .then((b) => bytes.set(path, b.length))
-        .catch(() => {
-          /* body already discarded — it simply does not count */
-        }),
-    );
+for (const [kind, extension, budget] of [
+  ['JavaScript', '.js', BUDGET_BYTES],
+  ['CSS', '.css', CSS_BUDGET_BYTES],
+] as const) {
+  test(`Make a new network on Automate downloads less ${kind} than the committed budget`, async ({ page }) => {
+    const bytes = new Map<string, number>();
+    const pending: Promise<unknown>[] = [];
+    const unreadable: string[] = [];
+
+    page.on('response', (res) => {
+      const path = new URL(res.url()).pathname;
+      if (!path.endsWith(extension)) return;
+      // Keyed by path so a redirect or a repeat request cannot double-count.
+      pending.push(
+        res
+          .body()
+          .then((b) => bytes.set(path, b.length))
+          .catch(() => {
+            unreadable.push(path);
+          }),
+      );
+    });
+
+    await page.goto(ROUTE);
+    // The tab's own chunk is fetched after the entry chunk parses, so waiting for
+    // the heading is what makes this a measurement of "everything #provision
+    // needed", not "everything that happened to arrive first".
+    await expect(page.locator('h1')).toBeVisible();
+    // The quick route now opens the chooser before loading the job forms.
+    // Wait for that lazy chunk too, not merely the page title above it.
+    await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+    await page.waitForLoadState('networkidle');
+    await Promise.all(pending);
+
+    expect(unreadable, `${kind} response bodies could not be measured`).toEqual([]);
+    expect(bytes.size, `No ${kind} responses were measured`).toBeGreaterThan(0);
+    const total = [...bytes.values()].reduce((a, b) => a + b, 0);
+    const breakdown = [...bytes.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([p, n]) => `  ${String(n).padStart(8)} B  ${p}`)
+      .join('\n');
+
+    expect(
+      total,
+      `${ROUTE} pulled ${total} B of ${kind}, over the ${budget} B budget.\n` +
+        `Chunks fetched:\n${breakdown}`,
+    ).toBeLessThanOrEqual(budget);
   });
-
-  await page.goto(ROUTE);
-  // The tab's own chunk is fetched after the entry chunk parses, so waiting for
-  // the heading is what makes this a measurement of "everything #provision
-  // needed", not "everything that happened to arrive first".
-  await expect(page.locator('h1')).toBeVisible();
-  // The quick route now opens the chooser before loading the job forms.
-  // Wait for that lazy chunk too, not merely the page title above it.
-  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
-  await page.waitForLoadState('networkidle');
-  await Promise.all(pending);
-
-  const total = [...bytes.values()].reduce((a, b) => a + b, 0);
-  const breakdown = [...bytes.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([p, n]) => `  ${String(n).padStart(8)} B  ${p}`)
-    .join('\n');
-
-  expect(
-    total,
-    `${ROUTE} pulled ${total} B of JavaScript, over the ${BUDGET_BYTES} B budget.\n` +
-      `Chunks fetched:\n${breakdown}`,
-  ).toBeLessThanOrEqual(BUDGET_BYTES);
-});
+}
