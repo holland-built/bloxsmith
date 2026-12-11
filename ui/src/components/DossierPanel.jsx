@@ -1,4 +1,5 @@
 import { useChartTheme, FeedUnavailable } from './ui.jsx'
+import Badge from './ax/Badge.jsx'
 import { dossierHasVerdict, dossierVerdict, dossierVerdictTone } from '../lib/dossierVerdict.js'
 
 // ---------- parsing helpers ----------
@@ -44,12 +45,12 @@ function Pill({ children, tone = 'muted' }) {
       ? { background: 'var(--pill-warn-bg)', color: 'var(--pill-warn-fg)' }
       : {}
   return (
-    <span
-      className={`text-note px-2 py-0.5 rounded-full border ${tone === 'muted' ? 'border-border text-muted' : 'border-transparent'}`}
+    <Badge
+      className={`ax-badge-dossier ${tone === 'muted' ? 'ax-badge-muted' : ''}`}
       style={style}
     >
       {children}
-    </span>
+    </Badge>
   )
 }
 
