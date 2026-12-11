@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Wizard from './Wizard.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, PreviewApply } from './ui.jsx'
@@ -162,7 +163,7 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
       <label className="grid gap-1">DNS view<select aria-label="DNS view" className={FIELD_CLS} value={view} disabled={loading} onChange={e => { clearPlan(); setView(e.target.value) }}>
         <option value="">{loading ? 'Loading views…' : 'Choose a DNS view'}</option>{targets.views.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
       </select></label>
-      <label className="grid gap-1">Zone name there<input {...MACHINE_TEXT} className={FIELD_CLS} value={fqdn} onChange={e => { clearPlan(); setFqdn(e.target.value) }} /></label>
+      <label className="grid gap-1">Zone name there<TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={fqdn} onChange={e => { clearPlan(); setFqdn(e.target.value) }} /></label>
       {target?.writable === false && <p>That tenant is read only. You can check the copy, but it must allow changes before copying.</p>}
       {error && <p role="alert" style={{ color: COLORS.crit }}>{error}</p>}
     </> },

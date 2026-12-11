@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Empty, FeedUnavailable, FOCUS_RING, Skeleton } from './ui.jsx'
-import { dialogKeyDown } from '../lib/focusTrap.js'
+import { Drawer } from './ax/Dialog.jsx'
 import { failureText } from '../lib/api.js'
 import { formatWhen } from '../lib/dates.js'
 
@@ -72,16 +72,8 @@ export default function HostConfigViewer({ host, onClose }) {
     return () => ctl.abort()
   }, [host.ophid, type, gridMember, attempt])
 
-  // Focus moves into the viewer on open and back to the row on close.
-  useEffect(() => {
-    const opener = document.activeElement
-    panelRef.current?.focus()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
-  }, [])
-
-  const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
+  // Focus moves into the viewer on open and back to the row on close: the
+  // Drawer wrapper does both.
 
   const data = state.data
   const files = data?.status === 'ok' ? data.files || [] : []
@@ -140,17 +132,8 @@ export default function HostConfigViewer({ host, onClose }) {
   const facts = [data?.version && `version ${data.version}`, when && `saved ${when}`].filter(Boolean).join(' · ')
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--color-scrim)]" onClick={onClose} onKeyDown={onKeyDown}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="host-config-title"
-        tabIndex={-1}
-        data-host-config=""
-        className="h-full w-full max-w-[760px] bg-card border-l border-card-border flex flex-col outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Drawer appearance="host-config" panelRef={panelRef} onClose={onClose} data-host-config=""
+      aria-label={`Settings on ${host.name || 'this host'}`} aria-labelledby="host-config-title">
         <div className="px-4 pt-4 pb-3 border-b border-line flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -200,8 +183,7 @@ export default function HostConfigViewer({ host, onClose }) {
             </div>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto p-4">{body}</div>
-      </div>
-    </div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4">{body}</div>
+    </Drawer>
   )
 }

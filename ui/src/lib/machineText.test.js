@@ -40,7 +40,7 @@ function jsxFiles(dir, out = []) {
 // is not a tag.
 function textTags(src) {
   const out = []
-  const re = /<(input|textarea)\b/g
+  const re = /<(input|textarea|TextInput)\b/g
   let m
   while ((m = re.exec(src))) {
     const lineStart = src.lastIndexOf('\n', m.index) + 1

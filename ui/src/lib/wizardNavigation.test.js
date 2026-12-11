@@ -24,12 +24,12 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   const slots = [], effects = []
   const context = {
     ...wizardState, ...quickJobs, JOB_GROUPS, focusPageHeading,
-    React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
+    TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} },
     useNetworkPrefill: (start = {}) => ({ space: start.space || '', subnet: start.subnet || '', pending: false }),
-    element: (type, props, ...children) => ({ type, props: { ...props, children } }),
+    element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),
     useState(initial) {
       const i = cursor++
       if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial

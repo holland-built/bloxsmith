@@ -37,10 +37,9 @@ async function openDrawerByKeyboard(page: Page) {
 // Is focus inside the drawer's panel? The panel is the heading's grandparent
 // (heading -> title row -> panel), which holds on the old markup too.
 function focusInDrawer(page: Page) {
-  return page.getByRole('heading', { name: 'Action detail' }).evaluate((h) => {
-    const panel = h.parentElement!.parentElement!;
-    return panel.contains(document.activeElement);
-  });
+  // The drawer is the dialog element itself (an Astryx Drawer since the
+  // dialogs step); focus on the panel or anything inside it counts.
+  return page.getByRole('dialog', { name: 'Action detail' }).evaluate((panel) => panel.contains(document.activeElement));
 }
 
 test('the action drawer is a named dialog', async ({ page }) => {

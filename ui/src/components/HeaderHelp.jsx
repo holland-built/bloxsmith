@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useEffect, useState } from 'react'
 import { CONTROL_HELP } from '../lib/controlHelp.js'
-import { dialogKeyDown } from '../lib/focusTrap.js'
+import Dialog from './ax/Dialog.jsx'
 
 const DocsPanel = lazy(() => import('./DocsPanel.jsx'))
 
@@ -33,21 +33,11 @@ export default function HeaderHelp({ onClose }) {
   // be closed. Same choice, same reason, as the settings sheet.
   useEffect(() => { panelRef.current?.focus() }, [guide])
 
-  const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
 
   if (guide) return <Suspense fallback={<p role="status">Loading Help…</p>}><DocsPanel document={guide} onClose={() => setGuide(null)} /></Suspense>
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--color-scrim)] px-4" onClick={onClose} onKeyDown={onKeyDown}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="hh-title"
-        tabIndex={-1}
-        className="w-[420px] max-w-full max-h-[80vh] overflow-y-auto overscroll-contain bg-card border border-card-border rounded-surface p-5 outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Dialog appearance="help" panelRef={panelRef} onClose={onClose} aria-labelledby="hh-title">
         <div className="flex items-center mb-4">
           <h2 id="hh-title" className="text-copy font-semibold">What these controls do</h2>
           <span className="flex-1" />
@@ -71,7 +61,6 @@ export default function HeaderHelp({ onClose }) {
           <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => setGuide('getting-started')}>Your first 10 minutes</button>
           <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => setGuide('glossary')}>Words used in Bloxsmith</button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 // What Bloxsmith made and deleted, from the runs record (go/internal/runs).
 // The caller wraps it in its own <Card> with a literal title, so "Arrange this
 // page" can name the panel (arrangeNames.test.js).
@@ -171,7 +172,7 @@ export default function MadeList({ ro, empty }) {
         <>
           <UndoAll runs={runs} tenant={tenant} ro={ro} refetch={api.refetch} lead={lead} />
           <div className="flex flex-wrap items-center gap-2 pb-3" role="group" aria-label="Find in this list">
-            <input {...MACHINE_TEXT} type="search" aria-label="Search" placeholder="Search, e.g. 10.250 or db01"
+            <TextInput {...MACHINE_TEXT} type="search" aria-label="Search" placeholder="Search, e.g. 10.250 or db01"
               className={`${FIELD_CLS} min-w-[11rem] flex-1 max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="flex gap-1.5" role="group" aria-label="Show">
               {CHIPS.map(([v, label]) => <Chip key={v} on={status === v} onClick={() => setStatus(v)}>{label}</Chip>)}

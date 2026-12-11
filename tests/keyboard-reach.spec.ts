@@ -146,9 +146,8 @@ test('incidents: the action drawer paints a real surface, not the scrim', async 
   await page.getByRole('button', { name: 'Baseline suspicious domain' }).click();
   await expect(page.getByRole('heading', { name: 'Action detail' })).toBeVisible();
 
-  const panel = page.locator('div.overflow-y-auto').filter({
-    has: page.getByRole('heading', { name: 'Action detail' }),
-  });
+  // The drawer is a modal <dialog> (Astryx Drawer) and the scrim is its ::backdrop.
+  const panel = page.getByRole('dialog', { name: 'Action detail' });
   const bg = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
 
   // Transparent is the tell: an undeclared token leaves background-color at
@@ -157,8 +156,7 @@ test('incidents: the action drawer paints a real surface, not the scrim', async 
   expect(alpha, `the drawer painted no surface of its own (${bg})`).toBe(1);
 
   // And it must not be the scrim's own colour showing through.
-  const scrim = await page.locator('div.fixed.inset-0').first()
-    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const scrim = await panel.evaluate((el) => getComputedStyle(el, '::backdrop').backgroundColor);
   expect(bg, 'the drawer background is indistinguishable from the scrim').not.toBe(scrim);
 });
 

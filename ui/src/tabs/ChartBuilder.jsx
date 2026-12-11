@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useState, useId } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
@@ -333,7 +334,7 @@ function AddToPage({ picks, defaultTitle }) {
     <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-3">
       <div className="flex flex-col gap-1 min-w-[16rem] flex-1">
         <label htmlFor="chart-save-title" className="text-note text-muted">Name on the page</label>
-        <input
+        <TextInput
           id="chart-save-title"
           value={title}
           maxLength={TITLE_MAX}
@@ -405,7 +406,7 @@ function ReplaceForm({ panelId, picks }) {
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1 min-w-[16rem] flex-1">
           <label htmlFor="chart-replace-title" className="text-note text-muted">Name on the page</label>
-          <input id="chart-replace-title" value={title} maxLength={TITLE_MAX} required onChange={(e) => setTitle(e.target.value)} className={FIELD_CLS} />
+          <TextInput id="chart-replace-title" value={title} maxLength={TITLE_MAX} required onChange={(e) => setTitle(e.target.value)} className={FIELD_CLS} />
         </div>
         <button
           type="submit"

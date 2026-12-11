@@ -1,5 +1,6 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
@@ -14,7 +15,7 @@ import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
-import { dialogKeyDown } from '../lib/focusTrap.js'
+import { Drawer } from '../components/ax/Dialog.jsx'
 import './Overview.css'
 import './Incidents.css'
 
@@ -495,7 +496,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       note={filteredBy ? `only ${filteredBy}` : undefined}
       right={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Filter incidents"
             placeholder="Filter…"
             value={filter}
@@ -700,34 +701,10 @@ function ActionDetailDrawer({ actionId, onClose }) {
   const action = detail.data?.action || detail.data
 
   // Focus goes to the panel when it opens, and back to the row that opened it
-  // when it closes. The row outlives the drawer (SocQueue stays mounted), so
-  // the drawer can hand focus back itself.
-  useEffect(() => {
-    const opener = document.activeElement
-    panelRef.current?.focus()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
-  }, [])
-
-  const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
-
+  // when it closes (the Drawer wrapper does both). The row outlives the drawer
+  // (SocQueue stays mounted), so the drawer can hand focus back itself.
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--color-scrim)]" onClick={onClose} onKeyDown={onKeyDown}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="action-detail-title"
-        tabIndex={-1}
-        // bg-panel WAS NOT A TOKEN. `@theme` in index.css declares no
-        // --color-panel, so Tailwind emitted no rule at all and this drawer
-        // painted its content straight onto the bg-[var(--color-scrim)] scrim behind it.
-        // bg-card is the surface every other drawer and dialog uses
-        // (DocsPanel, HeaderHelp, TenantManager).
-        className="h-full w-full max-w-[420px] bg-card shadow-[var(--shadow-overlay)] border-l border-card-border p-4 overflow-y-auto outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Drawer appearance="action" panelRef={panelRef} onClose={onClose} aria-label="Action detail" aria-labelledby="action-detail-title">
         <div className="flex items-center justify-between mb-3">
           <h2 id="action-detail-title" className="text-copy font-semibold">Action detail</h2>
           <button type="button" onClick={onClose} className="px-2 py-1 rounded-control border border-border bg-field text-field-txt text-note" aria-label="Close">
@@ -750,8 +727,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
             ))}
           </dl>
         )}
-      </div>
-    </div>
+    </Drawer>
   )
 }
 

@@ -46,8 +46,10 @@
   - button "Refresh"
   - table:
     - rowgroup:
-      - row "Name Type Managed Provider Vendor Last seen":
-        - columnheader
+      - row "Select all assets on this page Name Type Managed Provider Vendor Last seen":
+        - columnheader "Select all assets on this page":
+          - checkbox "Select all assets on this page" [disabled]
+          - text: Select all assets on this page
         - columnheader "Name":
           - button "Name"
         - columnheader "Type":
@@ -60,10 +62,11 @@
         - columnheader "Last seen":
           - button "Last seen"
     - rowgroup:
-      - row /View details for baseline-asset-a Select baseline-asset-a baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
-        - cell "View details for baseline-asset-a Select baseline-asset-a":
+      - row /View details for baseline-asset-a Select baseline-asset-a Managed state could not be read baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
+        - cell "View details for baseline-asset-a Select baseline-asset-a Managed state could not be read":
           - button "View details for baseline-asset-a"
           - checkbox "Select baseline-asset-a" [disabled]
+          - text: Select baseline-asset-a Managed state could not be read
         - cell "baseline-asset-a"
         - cell "Server"
         - cell "Not checked"

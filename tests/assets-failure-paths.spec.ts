@@ -189,7 +189,7 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     // 50 is the whole page: DataTable renders sorted.slice(0, rowCap) with
     // rowCap = PAGE_SIZE and no virtualization, so every row is in the DOM.
     await expect(list.locator('tbody tr')).toHaveCount(50);
-    await expect(list.getByText('host-0.example.internal')).toBeVisible();
+    await expect(list.getByText('host-0.example.internal', { exact: true })).toBeVisible();
 
     await expect(list.locator('[data-feed-unavailable]')).toHaveCount(0);
     await expect(list.getByText('no assets discovered for this tenant')).toHaveCount(0);

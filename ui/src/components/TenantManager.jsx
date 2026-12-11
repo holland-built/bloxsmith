@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { FeedUnavailable, FIELD_CLS } from './ui.jsx'
 import { API_KEY_BOX } from '../lib/secretBox.js'
@@ -9,7 +10,7 @@ import AiProviderForm from './AiProviderForm.jsx'
 import PurposeChoice from './PurposeChoice.jsx'
 import GroupSwitches from './GroupSwitches.jsx'
 import Switch from './Switch.jsx'
-import { dialogKeyDown } from '../lib/focusTrap.js'
+import { Drawer } from './ax/Dialog.jsx'
 import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
@@ -176,7 +177,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   // with no idea what would be closed. App.jsx owns the other half — the
   // background goes inert, and focus returns to the "…" on close.
   const panelRef = useRef(null)
-  useEffect(() => { panelRef.current?.focus() }, [])
 
   // Closing unmounts the sheet and with it every busy guard, so a reopened sheet
   // could remove a key that is still being saved. It stays open during a save.
@@ -187,7 +187,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   useEffect(() => {
     if (!saving && document.activeElement === document.body) panelRef.current?.focus()
   }, [saving])
-  const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, closeIfIdle)
 
   const tenants = (status && status.tenants) || []
   const activeId = status && status.active
@@ -446,16 +445,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   }
 
   return (
-    <div className="fixed inset-0 z-[200] flex justify-end bg-[var(--color-scrim)]" onClick={closeIfIdle} onKeyDown={onKeyDown}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tm-title"
-        tabIndex={-1}
-        className="flex flex-col w-[760px] max-w-full h-full bg-card border-l border-card-border shadow-[var(--shadow-overlay)] outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Drawer appearance="settings" panelRef={panelRef} onClose={closeIfIdle} aria-label="Settings" aria-labelledby="tm-title">
         <div className="shrink-0 flex items-center px-5 py-3 border-b border-line-2">
           <h2 id="tm-title" className="text-copy font-semibold">Settings</h2>
           <span className="flex-1" />
@@ -505,7 +495,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             <div>
               <h3 className="text-note font-semibold mb-2">Add a connection</h3>
               <label htmlFor="tm-add-key" className="block text-note text-dim mb-1">Infoblox API key</label>
-              <input
+              <TextInput
                 id="tm-add-key"
                 className={inCls}
                 type="password"
@@ -516,9 +506,9 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 autoFocus
               />
               <label htmlFor="tm-add-label" className="block text-note text-dim mt-2 mb-1">Name (optional)</label>
-              <input id="tm-add-label" className={inCls} value={add.label} onChange={(e) => setAdd((a) => ({ ...a, label: e.target.value }))} />
+              <TextInput id="tm-add-label" className={inCls} value={add.label} onChange={(e) => setAdd((a) => ({ ...a, label: e.target.value }))} />
               <label htmlFor="tm-add-groq" className="block text-note text-dim mt-2 mb-1">Groq API key (optional)</label>
-              <input
+              <TextInput
                 id="tm-add-groq"
                 className={inCls}
                 type="password"
@@ -555,7 +545,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             <div>
               <h3 className="text-note font-semibold mb-2">Replace key for {edit.label || 'connection'}</h3>
               <label htmlFor="tm-edit-key" className="block text-note text-dim mb-1">New Infoblox API key</label>
-              <input
+              <TextInput
                 id="tm-edit-key"
                 className={inCls}
                 type="password"
@@ -832,7 +822,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                     A password field that arrives populated invites a reader to
                     believe they can read it back, and puts a live secret in the
                     DOM for anything on the page to find. */}
-                <input
+                <TextInput
                   id="tm-axur-key"
                   className={inCls}
                   type="password"
@@ -877,7 +867,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               <div className="text-copy font-medium mb-2">Kentik (network traffic)</div>
               <div className="mb-4 rounded-control border border-border bg-field p-3">
                 <label htmlFor="tm-kentik-email" className="block text-note text-dim mb-1">Kentik login email</label>
-                <input
+                <TextInput
                   id="tm-kentik-email"
                   className={inCls}
                   type="email"
@@ -888,7 +878,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 />
                 <label htmlFor="tm-kentik-token" className="block text-note text-dim mb-1 mt-2">Kentik API token</label>
                 {/* Never prefilled, for the reason given on the Axur box above. */}
-                <input
+                <TextInput
                   id="tm-kentik-token"
                   className={inCls}
                   type="password"
@@ -997,7 +987,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             <section className={section === 'security' ? '' : 'hidden'} aria-label="Security">
             <h3 className="text-copy font-semibold mb-3">Security</h3>
               <label htmlFor="tm-dash-token" className="block text-copy font-medium mb-2">Dashboard token</label>
-              <input
+              <TextInput
                 id="tm-dash-token"
                 className={inCls + ' mb-4'}
                 type="password"
@@ -1013,7 +1003,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
           </div>
         </div>
-      </div>
-    </div>
+    </Drawer>
   )
 }

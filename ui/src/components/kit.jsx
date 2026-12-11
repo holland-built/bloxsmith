@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 // Shared pieces of the page chrome: the row of headline number tiles and the
 // breadcrumb bar.
 //
@@ -263,7 +264,7 @@ export function DevicesInput({ prefix, onPrefix, minPrefix = 1, maxPrefix = 30, 
   return (
     <div data-field="" className="flex flex-col gap-1 text-note text-muted" {...rest}>
       <label htmlFor={inputId}>{label}{required ? ' *' : ''}</label>
-      <input {...MACHINE_TEXT} id={inputId} type="number" min="1" step="1" inputMode="numeric" className={`${FIELD_CLS} w-full disabled:opacity-60`}
+      <TextInput {...MACHINE_TEXT} id={inputId} type="number" min="1" step="1" inputMode="numeric" className={`${FIELD_CLS} w-full disabled:opacity-60`}
         value={shown} disabled={disabled} title={title} data-devices-input=""
         aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}
         onChange={(e) => {

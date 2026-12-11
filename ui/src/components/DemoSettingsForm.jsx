@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useEffect, useState } from 'react'
 import { COLORS, FIELD_CLS, FieldError } from './ui.jsx'
 import { tokenFetch } from '../lib/authFetch.js'
@@ -90,7 +91,7 @@ export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, 
     }
     return <div key={key} className="text-note text-muted flex flex-col gap-1">
       <label htmlFor={`demo-${key}`}>{label}</label>
-      {key === 'joinToken' ? <input type="password" {...props} {...API_KEY_BOX} /> : <input {...props} {...MACHINE_TEXT} />}
+      {key === 'joinToken' ? <TextInput type="password" {...props} {...API_KEY_BOX} /> : <TextInput {...props} {...MACHINE_TEXT} />}
       {error && <FieldError id={`demo-error-${key}`}>{error}</FieldError>}
     </div>
   }

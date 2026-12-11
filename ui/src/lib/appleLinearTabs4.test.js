@@ -47,7 +47,10 @@ test('Incidents uses neutral selection, role pills, and one drawer shadow', () =
   assert.match(css, /\.inc-chip\[aria-pressed="true"\]\s*\{ background: var\(--color-pick-bg\); border-color: var\(--color-border\)/)
   assert.match(jsx, /className="inc-chip rounded-full"/)
   assert.match(jsx, /inc-state rounded-full/)
-  assert.match(jsx, /shadow-\[var\(--shadow-overlay\)\]/)
+  // The action drawer's shell is the Astryx Drawer now; its one shadow lives
+  // with the shell's appearance in ax/Dialog.css.
+  assert.match(jsx, /<Drawer appearance="action"/)
+  assert.match(read('components/ax/Dialog.css'), /\.ax-dialog--action\.ax-dialog \{ box-shadow: var\(--shadow-overlay\); \}/)
   assert.doesNotMatch(jsx, /bg-crit\/10/)
 })
 

@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -6,7 +7,7 @@ import { mergeStateKey, nextMergeState } from '../lib/assetColumns.js'
 import { UNCLASSIFIED, parseSeen, rankTypes, seenAgo, shareText, typeTotal, unclassifiedCount } from '../lib/assetTypes.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
-import { DataTable } from '../components/DataTable.jsx'
+import AssetTable from '../components/ax/AssetTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
 import AssetManagePanel from '../components/AssetManagePanel.jsx'
@@ -354,7 +355,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
     <div className="flex items-center gap-2 min-w-0">
       {/* Shrinks on a phone: at a fixed 220px the box ran off the left
           edge of the card. */}
-      <input {...MACHINE_TEXT}
+      <TextInput {...MACHINE_TEXT}
         placeholder="Name or address"
         aria-label="Search assets by name, IP address or hardware (MAC) address"
         value={input}
@@ -463,17 +464,6 @@ function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, ty
   // the Vendor column, and the header would change shape as you page. A stable
   // column set is worth the occasional column of em-dashes.
   const columns = [
-    { key: 'select', label: '', keep: true, width: 42, render: (_v, row) => (
-      <input type="checkbox" aria-label={`Select ${row.name || row.cqid}`} checked={ticks.has(row.cqid)} disabled={!!change || (row.managed == null && !ticks.has(row.cqid))}
-        title={row.managed == null ? 'Managed state could not be read' : undefined}
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => setTicks((current) => {
-          const next = new Map(current)
-          if (event.target.checked) next.set(row.cqid, row)
-          else next.delete(row.cqid)
-          return next
-        })} />
-    ) },
     { key: 'name', label: 'Name', sortable: true, keep: true, grow: true, render: textCell },
     { key: 'type', label: 'Type', sortable: true, keep: true, badge: true },
     { key: 'managed', label: 'Managed', keep: true, render: (value) => <span className={value === true ? 'text-ok' : 'text-muted'}>{value === true ? 'Yes' : value === false ? 'No' : 'Not checked'}</span> },
@@ -598,7 +588,10 @@ function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, ty
               {d.truncated ? ` Only the first ${(d.fetched ?? rows.length).toLocaleString()} found can be shown.` : ''}
             </p>
           )}
-          <DataTable
+          <AssetTable
+            ticks={ticks}
+            onTicks={setTicks}
+            disabled={!!change}
             rows={rows}
             // After an address search, Provider is which sources saw the device.
             columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { parseInline, sectionFor, parseBlocks, slugify } from '../lib/markdown.js'
-import { dialogKeyDown } from '../lib/focusTrap.js'
+import { Drawer } from './ax/Dialog.jsx'
 
 // The tab documentation, read inside the app instead of on GitHub.
 //
@@ -135,7 +135,6 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
   const [doc, setDoc] = useState(null)
   const [failed, setFailed] = useState(false)
 
-  useEffect(() => { panelRef.current?.focus() }, [])
 
   useEffect(() => {
     let alive = true
@@ -149,7 +148,6 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
 
   useEffect(() => { setDestination({ document, anchor }) }, [document, anchor])
 
-  const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, onClose)
 
   // A section that does not exist falls back to the whole document rather than
   // to an error: an anchor stops matching when the docs are REORGANISED, which
@@ -166,16 +164,7 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
   const title = heading?.type === 'heading' ? heading.text : null
 
   return (
-    <div className="fixed inset-0 z-[200] bg-[var(--color-scrim)] flex justify-end" onClick={onClose} onKeyDown={onKeyDown}>
-      <aside
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="docs-title"
-        tabIndex={-1}
-        className="w-[420px] max-w-full h-full overflow-y-auto overscroll-contain bg-card border-l border-card-border p-5 outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Drawer appearance="docs" panelRef={panelRef} onClose={onClose} aria-label={title ? `Help: ${title}` : 'Help'} aria-labelledby="docs-title">
         <div className="flex items-center mb-3">
           <h2 id="docs-title" className="text-copy font-semibold">{title ? `Help: ${title}` : 'Help'}</h2>
           <span className="flex-1" />
@@ -204,7 +193,7 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
                 repeated in the body. */}
             <NavigateHelp.Provider value={(docId, nextAnchor) => {
               setDestination((d) => ({ document: docId || d.document, anchor: nextAnchor }))
-              panelRef.current?.scrollTo({ top: 0 })
+              panelRef.current?.querySelector('.ax-dialog-body')?.scrollTo({ top: 0 })
               panelRef.current?.focus()
             }}>
               <Blocks blocks={heading?.type === 'heading' ? blocks.slice(1) : blocks} />
@@ -216,7 +205,6 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
             </p>
           </>
         )}
-      </aside>
-    </div>
+    </Drawer>
   )
 }

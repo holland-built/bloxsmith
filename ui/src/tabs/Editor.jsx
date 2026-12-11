@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { DevicesInput } from '../components/kit.jsx'
 import { PrefixInput } from '../components/PrefixInput.jsx'
@@ -228,7 +229,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
     <div className="flex flex-col gap-1">
       <label className="text-note text-muted flex flex-col gap-1">
         <span>Change or delete an existing {noun}</span>
-        <input
+        <TextInput
           {...MACHINE_TEXT}
           type="search"
           className={inputCls}
@@ -264,7 +265,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
       <details>
         <summary className="text-link underline cursor-pointer">Enter an ID</summary>
         <label className="flex flex-col gap-1 text-note mt-2">Item ID
-          <input className={inputCls} value={manualId} disabled={findingId || busy} onChange={(e) => setManualId(e.target.value)} {...MACHINE_TEXT} />
+          <TextInput className={inputCls} value={manualId} disabled={findingId || busy} onChange={(e) => setManualId(e.target.value)} {...MACHINE_TEXT} />
         </label>
         <button type="button" className="wizard-back" disabled={busy || findingId || !manualId.trim()} onClick={async () => {
           const id = manualId.trim()
@@ -757,7 +758,7 @@ export default function Editor({ start: params = {}, ro = false }) {
           ) : (
             <label key={f.key} data-field="" data-field-key={f.key} className="text-note text-muted flex flex-col gap-1">
               <span>{f.label}{anyRequired && !f.required ? ' (optional)' : ''}</span>
-              <input {...(f.key === 'comment' ? null : MACHINE_TEXT)}
+              <TextInput {...(f.key === 'comment' ? null : MACHINE_TEXT)}
                 className={`${inputCls} disabled:opacity-60`}
                 disabled={isUpdate && (UPDATE_FIXED[type] || []).includes(f.key)}
                 title={isUpdate && (UPDATE_FIXED[type] || []).includes(f.key) ? "Can't be changed on an existing one" : undefined}

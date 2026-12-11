@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { oneBoxTarget } from '../lib/oneBox.js'
 import { FOCUS_RING } from './ui.jsx'
+import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 
 /**
@@ -22,13 +23,13 @@ export default function Palette({ tabs, jobs = [], onPick }) {
   const inputRef = useRef(null)
   // Where focus was when the palette opened, and whether picking a result has
   // already sent it elsewhere (a tab change moves focus to the page itself).
-  const openerRef = useRef(null)
   const pickedRef = useRef(false)
 
   useEffect(() => {
     const on = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        pickedRef.current = false
         setOpen((o) => !o)
         setQ('')
         setIdx(0)
@@ -37,6 +38,7 @@ export default function Palette({ tabs, jobs = [], onPick }) {
       }
     }
     const openFromButton = () => {
+      pickedRef.current = false
       setOpen(true)
       setQ('')
       setIdx(0)
@@ -48,17 +50,6 @@ export default function Palette({ tabs, jobs = [], onPick }) {
       window.removeEventListener(OPEN_SEARCH, openFromButton)
     }
   }, [])
-
-  useEffect(() => {
-    if (open) {
-      openerRef.current = document.activeElement
-      inputRef.current?.focus()
-    } else {
-      if (!pickedRef.current) openerRef.current?.focus?.()
-      pickedRef.current = false
-      openerRef.current = null
-    }
-  }, [open])
 
   const target = oneBoxTarget(q)
   const hits = useMemo(() => {
@@ -98,17 +89,8 @@ export default function Palette({ tabs, jobs = [], onPick }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[var(--color-scrim)] flex items-start justify-center pt-[18vh]"
-      onClick={() => setOpen(false)}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        className="w-[420px] max-w-full rounded-surface border border-border bg-card shadow-[var(--shadow-overlay)] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Dialog appearance="palette" onClose={() => setOpen(false)} initialFocusRef={inputRef}
+      returnFocus={() => !pickedRef.current} aria-label="Command palette">
         <input {...MACHINE_TEXT}
           ref={inputRef}
           value={q}
@@ -119,7 +101,13 @@ export default function Palette({ tabs, jobs = [], onPick }) {
             if (e.key === 'Tab') e.preventDefault()
             else if (e.key === 'ArrowDown') setIdx((i) => Math.min(i + 1, hits.length - 1))
             else if (e.key === 'ArrowUp') setIdx((i) => Math.max(i - 1, 0))
-            else if (e.key === 'Enter' && hits[idx]) pick(hits[idx])
+            else if (e.key === 'Enter' && hits[idx]) {
+              // Closing hands focus back to the opener during this keydown, so
+              // without this the same Enter would also press that button
+              // (Settings, say) and open it over the page just picked.
+              e.preventDefault()
+              pick(hits[idx])
+            }
           }}
           placeholder="Search… (tabs, IP, hostname)"
           role="combobox"
@@ -150,7 +138,6 @@ export default function Palette({ tabs, jobs = [], onPick }) {
             </button>
           ))}
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

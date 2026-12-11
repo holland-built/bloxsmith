@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useEffect, useState , useRef} from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -173,10 +174,10 @@ export function BrandEdit({ onClose, onSaved }) {
         </div>
 
         <label htmlFor="brand-edit-domain" className="block text-note text-dim mb-1">Company domain</label>
-        <input {...MACHINE_TEXT} id="brand-edit-domain" className={inCls} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="infoblox.com" autoFocus />
+        <TextInput {...MACHINE_TEXT} id="brand-edit-domain" className={inCls} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="infoblox.com" autoFocus />
 
         <label htmlFor="brand-edit-name" className="block text-note text-dim mt-3 mb-1">Display name</label>
-        <input
+        <TextInput
           id="brand-edit-name"
           className={inCls}
           value={name}
