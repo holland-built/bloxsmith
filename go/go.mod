@@ -20,14 +20,17 @@ module bloxsmith
 // Raised from 1.26.10 to 1.26.11 on 2026-11-11 for the same reason: govulncheck
 // found GO-2026-6859 (net/http), reachable through the server's response
 // writers, "Fixed in net/http@go1.26.11".
-go 1.26.11
+//
+// Raised from 1.26.11 to 1.26.12 on 2026-12-10: govulncheck flagged
+// GO-2026-7049, 7051 and 7052 in net/http, "Fixed in net/http@go1.26.12".
+go 1.26.12
 
 require (
 	github.com/fernet/fernet-go v0.0.0-20240119011108-303da6aec611
 	github.com/kardianos/service v1.3.0
 	github.com/minio/selfupdate v0.6.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
