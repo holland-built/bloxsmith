@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 // "Cloud: planned vs built" on the Network page: pick the IP space that holds
 // the plan, and its subnets are compared with what cloud discovery found
@@ -142,7 +143,7 @@ export default function CloudPlan({ panelId, hp }) {
               {space && !list.some((s) => s.id === space) && <option value={space}>{space}</option>}
               {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-            {space && <button type="button" className={`${FIELD_CLS} cursor-pointer`} onClick={() => setRound((n) => n + 1)}>Refresh</button>}
+            {space && <Button onClick={() => setRound((n) => n + 1)} label="Refresh" />}
           </div>
           {space ? <Report key={space} report={report} /> : <Empty>Pick the IP space that holds your plan.</Empty>}
         </>
