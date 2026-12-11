@@ -60,6 +60,7 @@ var routeGroups = map[group][]string{
 		"/api/dossier", "/api/threat-lookup", "/api/kentik/traffic", "/api/csp/assets",
 	},
 	grpProduct: {
+		"/api/dns/zone-copy/targets", "/api/dns/zone-copy/check", "/api/dns/zone-copy/stream", "/api/dns/zone-copy/remove",
 		"/api/csp/ip-history", "/api/csp/licence-use", "/api/csp/host-triage",
 		"/api/csp-audit", "/api/csp-audit-count", "/api/audit/log", "/api/audit/export", "/api/alerts/snooze",
 		"/api/hub/health", "/api/hub/domains", "/api/service-inventory", "/api/actions", "/api/actions/{id}",
