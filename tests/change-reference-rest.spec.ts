@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
+import { checkWizard } from './wizard-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
 
 const TENANT = 'reference-rest/-';
@@ -24,10 +25,10 @@ async function setup(page: Page, required: boolean) {
   return { writes, write };
 }
 
-async function gate(scope: Locator, label: string, required: boolean, verb: string) {
+async function gate(scope: Locator, label: string, required: boolean, verb: string, fieldScope = scope) {
   const button = scope.getByRole('button', { name: label, exact: true });
   await expect(button).toBeVisible();
-  const box = scope.getByLabel('Change reference', { exact: true });
+  const box = fieldScope.getByLabel('Change reference', { exact: true });
   if (required) {
     await expect(box).toHaveCount(1);
     await expect(box).toBeVisible();
@@ -63,6 +64,96 @@ async function made(page: Page, container = false) {
   return row;
 }
 
+for (const tab of ['security', 'incidents']) test(`one reference box gates every ${tab} row`, async ({ page }) => {
+  await setup(page, true);
+  const names = [NAME, 'second.example.com'];
+  await page.route('**/api/hub/security*', (r) => json(r, {
+    availability: 'ok', complete: true, total: 2, counted: 2,
+    events: names.map((qname) => ({ qname, policy_action: 'log', severity: 'high', event_time: '2026-12-10T10:00:00Z' })),
+    counts: { high: 2 },
+  }));
+  await page.route(/\/api\/actions(\?.*)?$/, (r) => json(r, { availability: 'ok', actions:
+    names.map((title, i) => ({ id: `ticket-${i}`, title, status: i ? 'resolved' : 'active', priority: 'high', type: 'investigation' })),
+  }));
+  await page.goto(`/#${tab}`);
+  const panel = page.locator(`[data-panel-id="${tab === 'security' ? 'security-triage-inbox' : 'incidents-soc-queue'}"]`);
+  const rows = panel.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  const buttons = rows.getByRole('button', { name: /^(Block|Resolve|Reopen)$/ });
+  await expect(buttons).toHaveCount(2);
+  for (const button of await buttons.all()) await expect(button).toBeDisabled();
+  const box = page.getByLabel('Change reference', { exact: true });
+  await expect(box).toHaveCount(1);
+  await expect(box).toBeVisible();
+  await box.fill('CHG 12');
+  await box.blur();
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  for (const button of await buttons.all()) await expect(button).toBeDisabled();
+  await box.fill(REF);
+  for (const button of await buttons.all()) await expect(button).toBeEnabled();
+  await box.fill('');
+  for (const button of await buttons.all()) await expect(button).toBeDisabled();
+});
+
+test('one reference box when Editor Check preview and Delete are armed', async ({ page }) => {
+  await setup(page, true);
+  await page.route('**/api/edit/dns_zone/zone-1', (r) => json(r, { ok: true, dry_run: true, would_update: { comment: 'changed' } }));
+  await page.route('**/api/made/delete', (r) => json(r, { ok: true, made: false, label: NAME, confirm: 'checked-code' }));
+  await page.goto('/#editor?type=dns_zone&id=zone-1&comment=changed');
+  await checkWizard(page);
+  const box = page.getByLabel('Change reference', { exact: true });
+  await expect(box).toHaveCount(1);
+  await expect(box).toBeVisible();
+  await page.getByRole('button', { name: 'Delete DNS zone', exact: true }).click();
+  const confirm = page.getByRole('button', { name: 'Permanently delete', exact: true });
+  await expect(confirm).toBeVisible();
+  await expect(box).toHaveCount(1);
+  await expect(confirm).toBeDisabled();
+  await box.fill('CHG 12');
+  await expect(confirm).toBeDisabled();
+  await box.fill(REF);
+  await expect(confirm).toBeEnabled();
+  await page.getByRole('group').filter({ has: confirm }).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(box).toHaveCount(1);
+  await expect(box).toBeVisible();
+  await expect(box).toHaveValue(REF);
+});
+
+for (const otherRow of [false, true]) test(`one reference box when Self-Service switches edit and delete on ${otherRow ? 'another' : 'the same'} row`, async ({ page }) => {
+  await setup(page, true);
+  const records = [
+    { id: ID, type: 'A', name_in_zone: 'ticket', ttl: 300, dns_rdata: '192.0.2.10', comment: '' },
+    { id: 'dns/record/second', type: 'A', name_in_zone: 'second', ttl: 300, dns_rdata: '192.0.2.11', comment: '' },
+  ];
+  await page.route('**/api/dns/zones*', (r) => json(r, { zones: [{ id: 'zone1', fqdn: 'example.com' }] }));
+  await page.route('**/api/dns/records*', (r) => json(r, r.request().method() === 'PATCH'
+    ? { ok: true, would_update: { comment: 'changed' } } : { records }));
+  await page.route('**/api/made/delete', (r) => json(r, { ok: true, made: true, label: NAME, confirm: 'checked-code' }));
+  await page.goto('/#selfservice');
+  const panel = await openTask(page, 'records');
+  await panel.locator('select').first().selectOption('zone1');
+  const box = page.getByLabel('Change reference', { exact: true });
+  await panel.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await panel.getByLabel('Comment', { exact: true }).fill('changed');
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(box).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Delete', exact: true }).nth(otherRow ? 1 : 0).click();
+  const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
+  await expect(confirm).toBeVisible();
+  await expect(box).toHaveCount(1);
+  await expect(panel.getByLabel('Comment', { exact: true })).toHaveCount(0);
+  await expect(confirm).toBeDisabled();
+  await box.fill(REF);
+  await expect(confirm).toBeEnabled();
+  await panel.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await expect(confirm).toHaveCount(0);
+  await panel.getByLabel('Comment', { exact: true }).fill('changed again');
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(box).toHaveCount(1);
+  await expect(box).toBeVisible();
+  await expect(box).toHaveValue(REF);
+});
+
 for (const required of [true, false]) {
   const setting = required ? 'required' : 'off';
 
@@ -80,7 +171,7 @@ for (const required of [true, false]) {
     await page.goto('/#security');
     const row = page.locator('[data-panel-id="security-triage-inbox"] tbody tr').filter({ hasText: NAME });
     for (const [label, verb] of [['Block', 'block'], ['Retry', 'block'], ['Send the block again', 'block'], ['Unblock', 'unblock']]) {
-      await gate(row, label, required, verb);
+      await gate(row, label, required, verb, page.locator('[data-panel-id="security-triage-inbox"]'));
     }
     await expect.poll(() => writes.length).toBe(4);
     expect(writes.map((w) => w.path)).toEqual(['/api/block-domain', '/api/block-domain', '/api/block-domain', '/api/unblock-domain']);
@@ -95,7 +186,7 @@ for (const required of [true, false]) {
     await page.route('**/api/actions/ticket-action/status', (r) => write(r));
     await page.goto('/#incidents');
     const row = page.locator('[data-panel-id="incidents-soc-queue"] tbody tr').filter({ hasText: NAME });
-    await gate(row, resolved ? 'Reopen' : 'Resolve', required, resolved ? 'reopen' : 'resolve');
+    await gate(row, resolved ? 'Reopen' : 'Resolve', required, resolved ? 'reopen' : 'resolve', page.locator('[data-panel-id="incidents-soc-queue"]'));
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0].body).toEqual({ status: resolved ? 'active' : 'resolved' });
     headers(writes, required);

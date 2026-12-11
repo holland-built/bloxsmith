@@ -647,7 +647,6 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
                 {st.pending ? 'saving…' : s.resolved ? 'Reopen' : 'Resolve'}
               </button>
             </div>
-            {gate.box}
             {gate.blocked && <span className="text-note text-muted">Add a change reference to {s.resolved ? 'reopen' : 'resolve'}.</span>}
             {st.error && <span className="text-note text-crit" style={{ color: COLORS.crit }}>{st.error}</span>}
           </div>
@@ -678,6 +677,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
       ) : (
         <>
           <ReadOnlyNote ro={ro} what="Resolve and Reopen are off." />
+          {gate.box}
           <DataTable rows={ordered} columns={columns} maxHeight={420} rowCap={150} rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
           {openActionId != null && <ActionDetailDrawer actionId={openActionId} onClose={() => onOpenAction(null)} />}
         </>

@@ -662,6 +662,7 @@ export function ManageRecordsPanel({ start = {} }) {
   }
 
   function startEdit(row) {
+    closeConfirm()
     setEditingId(row.id)
     setValue(row.dns_rdata ?? '')
     setTtl(row.ttl ?? '')
@@ -791,6 +792,7 @@ export function ManageRecordsPanel({ start = {} }) {
 
   function handleDeleteClick(row) {
     if (armedId === row.id) { closeConfirm(); return }
+    setEditingId(null)
     {
       setDeleteError(null)
       setPanelMessage(null)
