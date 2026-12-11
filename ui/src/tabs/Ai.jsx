@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { questionFromHash } from '../lib/oneBox.js'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -289,9 +290,7 @@ function AnswerText({ text }) {
 function RetryButton({ onClick }) {
   return (
     <div className="mt-2">
-      <button type="button" className="text-note font-medium px-2 py-0.5 rounded-control border border-border hover:border-border-hover" onClick={onClick}>
-        Try again
-      </button>
+      <Button onClick={onClick} label="Try again" />
     </div>
   )
 }
@@ -868,14 +867,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
         {accepted ? (
           <button type="button" className="underline underline-offset-2" onClick={() => setOpen(false)}>Hide</button>
         ) : (
-          <button
-            type="button"
-            disabled={!host}
-            onClick={onAccept}
-            className="px-3 py-1 rounded-control border border-border bg-field text-field-txt font-semibold disabled:opacity-40"
-          >
-            Allow AI questions
-          </button>
+          <Button disabled={!host} onClick={onAccept} label="Allow AI questions" />
         )}
       </div>
     </div>

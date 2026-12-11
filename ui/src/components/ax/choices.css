@@ -1,0 +1,15 @@
+/* Native checkboxes and radios in the Astryx look: the house accent fills a
+   ticked box, the browser's own edge (#767676 light, a light grey under
+   color-scheme: dark) keeps 3:1 against the card, and keyboard focus gets the
+   same ring as .ax-field. Native, not Astryx's Checkbox/RadioGroup, because
+   those add JavaScript for a near-identical look (see fields.css). */
+.ax-choice {
+  accent-color: var(--color-accent);
+}
+.ax-choice:focus-visible {
+  outline: 2px solid var(--focus-outline-color);
+  outline-offset: 2px;
+}
+.ax-choice:disabled {
+  cursor: not-allowed;
+}

@@ -1,4 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -615,9 +617,7 @@ function DhcpRequests({ panelId, requests }) {
             <p role="status" data-panel-failed="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy pt-1">
               {/* FetchError's look, at body size (GUI audit R3-B2). */}
               <span className="font-semibold text-crit">{allFailed ? "Couldn't read these numbers from Infoblox." : "Couldn't read some of these numbers from Infoblox."}</span>
-              <button type="button" onClick={requests.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-                Try again
-              </button>
+              <Button onClick={requests.refetch} label="Try again" />
             </p>
           )}
           {!allFailed && DHCP_REQUEST_WINDOWS.map((w) => (
@@ -878,6 +878,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             title="Networks where nothing but the first and last address is taken">
             <input
               type="checkbox"
+              className="ax-choice"
               checked={unused}
               onChange={(e) => setHashParams('network', { ...hp, unused: e.target.checked ? '1' : undefined })}
             />
@@ -886,6 +887,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
           {!unused && <label className="flex items-center gap-1.5 text-note text-muted whitespace-nowrap">
             <input
               type="checkbox"
+              className="ax-choice"
               checked={links}
               onChange={(e) => setHashParams('network', { ...hp, links: e.target.checked ? '1' : undefined })}
             />

@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Made with Bloxsmith (owner, 2026-11-13): everything Bloxsmith made and
@@ -64,11 +65,8 @@ function FindOther({ ro }) {
           <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={q} placeholder={HINTS[kind]}
             onChange={(e) => setQ(e.target.value)} />
         </label>
-        {/* Greyed while the box is empty, not the bright accent that looked pressable. */}
-        <button type="submit" disabled={!q.trim() || busy} className="text-copy font-medium px-4 py-1.5 rounded-control disabled:cursor-not-allowed"
-          style={!q.trim() || busy
-            ? { background: 'var(--color-field)', color: 'var(--color-dim)', boxShadow: 'inset 0 0 0 1px var(--color-border)' }
-            : { background: COLORS.accent, color: COLORS.onAccent }}>{busy ? 'Finding…' : 'Find item'}</button>
+        {/* Greyed while the box is empty (ax/Button.css), not the bright accent that looked pressable. */}
+        <Button type="submit" variant="primary" disabled={!q.trim() || busy} label={busy ? 'Finding…' : 'Find item'} />
       </form>
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
       {found && (found.length === 0

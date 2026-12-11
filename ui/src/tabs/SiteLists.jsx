@@ -1,4 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
+import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 // Site lists: put a list of websites into a security policy (owner,
 // 2026-11-12). The sites come from the top sites, a CSV file or pasted text.
@@ -41,10 +43,6 @@ const ACTIONS = [
   { id: 'action_redirect_nolog', label: 'Redirect without logging', says: 'People are sent to a block page, and nothing is logged.' },
 ]
 const actionLabel = (id) => ACTIONS.find((a) => a.id === id)?.label || id
-// A plain button: the quiet hairline buttons keep (DESIGN.md, Fields). When it
-// cannot be pressed its words go dim, as a greyed Preview's do.
-const QUIET_BTN = 'px-3 py-1.5 rounded-control border text-copy disabled:cursor-not-allowed'
-const quietStyle = (off) => ({ borderColor: 'var(--color-border)', color: off ? 'var(--color-muted)' : 'var(--color-txt)', background: 'var(--color-field)' })
 
 function Field({ label, group = false, children }) {
   const id = useId()
@@ -65,7 +63,7 @@ function Field({ label, group = false, children }) {
 function Choice({ name, value, checked, onChange, children }) {
   return (
     <label className="flex items-center gap-2 text-copy">
-      <input type="radio" name={name} value={value} checked={checked} onChange={() => onChange(value)} />
+      <input type="radio" className="ax-choice" name={name} value={value} checked={checked} onChange={() => onChange(value)} />
       {children}
     </label>
   )
@@ -98,7 +96,7 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
             {risky.map((r) => (
               <li key={r.domain}>
                 <label className="flex items-start gap-2">
-                  <input type="checkbox" checked={riskyOk.includes(r.domain)} onChange={(e) => onRisky(r.domain, e.target.checked)} />
+                  <input type="checkbox" className="ax-choice" checked={riskyOk.includes(r.domain)} onChange={(e) => onRisky(r.domain, e.target.checked)} />
                   <span><span className="font-medium">{r.domain}</span>: {String(r.class || 'threat').replace(/_/g, ' ')}, threat level {r.level}. Add anyway</span>
                 </label>
               </li>
@@ -109,7 +107,7 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
       )}
       {unchecked > 0 && (
         <label className="flex items-start gap-2">
-          <input type="checkbox" checked={uncheckedOk} onChange={(e) => onUnchecked(e.target.checked)} />
+          <input type="checkbox" className="ax-choice" checked={uncheckedOk} onChange={(e) => onUnchecked(e.target.checked)} />
           <span>{plural(unchecked, 'site')} could not be checked ({reason}), so {unchecked === 1 ? 'it is' : 'they are'} left out. Add them without the check</span>
         </label>
       )}
@@ -315,12 +313,10 @@ function DailyProposals({ setup, why }) {
         Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.
       </p>
       <div className="flex flex-wrap items-center gap-3 mb-2">
-        <button type="button" disabled={!setup || busy}
+        <Button disabled={!setup || busy}
           onClick={() => setWatch(setup, `Each day, Bloxsmith will propose changes to ${setup.list_name}.`)}
           aria-describedby={setup ? undefined : 'sl-daily-why'}
-          className={QUIET_BTN} style={quietStyle(!setup || busy)}>
-          {setup ? `Propose changes to ${setup.list_name} every day` : 'Propose changes every day'}
-        </button>
+          label={setup ? `Propose changes to ${setup.list_name} every day` : 'Propose changes every day'} />
         {!setup && <span id="sl-daily-why" className="text-note text-muted">To turn this on, {why}.</span>}
         {msg && <span role={msg.err ? 'alert' : 'status'} className="text-note" style={{ color: msg.err ? COLORS.crit : undefined }}>{msg.text}</span>}
       </div>
@@ -591,10 +587,7 @@ export default function SiteLists() {
                       <TextInput {...MACHINE_TEXT} className={`${FIELD_CLS} w-32`} type="number" min="1" max={MAX_SITES} value={top}
                         onChange={(e) => { loadSeq.current++; setTop(e.target.value); setTops(null); setLoading(false); flow.markStale() }} />
                     </Field>
-                    <button type="button" onClick={loadTop} disabled={loading}
-                      className={QUIET_BTN} style={quietStyle(loading)}>
-                      {loading ? 'Getting…' : 'Get both lists'}
-                    </button>
+                    <Button onClick={loadTop} disabled={loading} label={loading ? 'Getting…' : 'Get both lists'} />
                   </div>
                   {tops && <TopCompare tops={tops} cmp={cmp} use={use} onUse={(v) => { setUse(v); flow.markStale() }} />}
                 </>
@@ -633,10 +626,8 @@ export default function SiteLists() {
                 placeholder={neverReady ? 'e.g. example.com' : neverApi.loading ? 'Loading…' : ''} />
             </Field>
             <div className="flex items-center gap-3">
-              <button type="button" onClick={saveNever} disabled={!neverReady || neverBusy || neverEdit === null}
-                className={QUIET_BTN} style={quietStyle(!neverReady || neverBusy || neverEdit === null)}>
-                {neverBusy ? 'Saving…' : 'Save never-add list'}
-              </button>
+              <Button onClick={saveNever} disabled={!neverReady || neverBusy || neverEdit === null}
+                label={neverBusy ? 'Saving…' : 'Save never-add list'} />
               {neverMsg && <span role={neverMsg.err ? 'alert' : 'status'} className="text-note" style={{ color: neverMsg.err ? COLORS.crit : undefined }}>{neverMsg.text}</span>}
             </div>
             {split.left.length > 0 && (

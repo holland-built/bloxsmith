@@ -1,3 +1,4 @@
+import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useState, useId } from 'react'
@@ -304,13 +305,7 @@ function AddToPage({ picks, defaultTitle }) {
   if (!open) {
     return (
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium"
-        >
-          Add to a page
-        </button>
+        <Button variant="primary" onClick={() => setOpen(true)} label="Add to a page" />
         {state.added && (
           <span role="status" className="text-note text-muted">
             Added to {page(state.added).name}. <a href={`#${state.added}`} className="text-link underline">Open {page(state.added).name}</a>
@@ -350,13 +345,7 @@ function AddToPage({ picks, defaultTitle }) {
           {SAVED_CHART_PAGES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       </div>
-      <button
-        type="submit"
-        disabled={state.busy || !title.trim()}
-        className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60"
-      >
-        {state.busy ? 'Adding…' : 'Add'}
-      </button>
+      <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} label={state.busy ? 'Adding…' : 'Add'} />
       <button type="button" onClick={() => setOpen(false)} className="py-1.5 text-copy text-link underline">
         Cancel
       </button>
@@ -409,13 +398,7 @@ function ReplaceForm({ panelId, picks }) {
           <label htmlFor="chart-replace-title" className="text-note text-muted">Name on the page</label>
           <TextInput id="chart-replace-title" value={title} maxLength={TITLE_MAX} required onChange={(e) => setTitle(e.target.value)} className={FIELD_CLS} />
         </div>
-        <button
-          type="submit"
-          disabled={state.busy || !title.trim()}
-          className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60"
-        >
-          {state.busy ? 'Replacing…' : 'Replace'}
-        </button>
+        <Button type="submit" variant="primary" disabled={state.busy || !title.trim()} label={state.busy ? 'Replacing…' : 'Replace'} />
         <button type="button" onClick={() => { window.location.hash = tab }} className="py-1.5 text-copy text-link underline">
           Cancel
         </button>
@@ -458,14 +441,7 @@ function SaveChanges({ id, picks, defaultTitle }) {
   }
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        onClick={save}
-        disabled={state.busy}
-        className="px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium disabled:opacity-60"
-      >
-        {state.busy ? 'Saving…' : `Save changes to ${chart.title}`}
-      </button>
+      <Button variant="primary" onClick={save} disabled={state.busy} label={state.busy ? 'Saving…' : `Save changes to ${chart.title}`} />
       {state.done && <Done text="Saved." tab={chart.tab} />}
       {state.error && <span role="alert" className="text-note text-crit">{state.error}</span>}
     </div>

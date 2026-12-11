@@ -18,7 +18,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     ...rules, focusPageHeading, MAX_SITES: siteList.MAX_SITES,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
-    Select: 'select',
+    Select: 'select', Button: 'button',
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} },
     element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),

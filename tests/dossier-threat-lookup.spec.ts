@@ -86,7 +86,8 @@ test('on a read-only account Block is off and says why, and nothing is sent', as
   await page.route('**/api/block-domain', (r) => { writes += 1; return r.fulfill(json({ ok: true })); });
   await page.goto(`/#dossier?q=${Q}`);
   const lookup = page.locator('[data-threat-lookup]');
-  await expect(lookup.getByText('off: this account is read-only')).toBeVisible();
+  // Exact: the Astryx button's tooltip holds the same words, capitalised, hidden.
+  await expect(lookup.getByText('off: this account is read-only', { exact: true })).toBeVisible();
   await expect(lookup.getByRole('button', { name: 'Block domain' })).toBeDisabled();
   await lookup.getByRole('button', { name: 'Block domain' }).click({ force: true });
   expect(writes).toBe(0);
