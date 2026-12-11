@@ -29,3 +29,14 @@ test('a name nothing carries keeps the inventory wording', async ({ page }) => {
   await expect(row).toHaveAttribute('data-dossier-state', 'none');
   await expect(row).toContainText('the inventory holds none');
 });
+
+test('review: a dossier name lookup explicitly includes unmanaged assets', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/csp/assets?*', r => r.fulfill({ json: {
+    availability: 'ok', total: 1, rows: [{ cqid: 'unmanaged', name: 'unmanaged-printer', managed: false }],
+  } }));
+  const requested = page.waitForRequest(r => r.url().includes('/api/csp/assets?'));
+  await page.goto('/#dossier?q=unmanaged-printer');
+  expect(new URL((await requested).url()).searchParams.get('managed')).toBe('all');
+  await expect(page.locator('[data-dossier-source="assets"]')).toContainText('unmanaged-printer');
+});

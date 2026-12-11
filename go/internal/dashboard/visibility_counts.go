@@ -78,7 +78,8 @@ type VisFile struct {
 	// the API, and why), keyed by visGroups, for the line under each panel on
 	// the Visibility page. Not part of data.json: the page reads it from
 	// VisPage, and it is cached with the counts it describes.
-	ReadVia map[string]*via.Summary `json:"-"`
+	ReadVia     map[string]*via.Summary `json:"-"`
+	AssetCounts AssetManagementCounts   `json:"-"`
 }
 
 // VisPage is what the Visibility page reads (GET
@@ -87,8 +88,9 @@ type VisFile struct {
 // that was not read.
 type VisPage struct {
 	VisFile
-	Via    map[string]*via.Summary `json:"via"`
-	Portal string                  `json:"portal"`
+	Via         map[string]*via.Summary `json:"via"`
+	Portal      string                  `json:"portal"`
+	AssetCounts AssetManagementCounts   `json:"asset_counts"`
 }
 
 // The finding groups on the Visibility page, as the Glean report groups the
@@ -130,6 +132,7 @@ const reasonOverlap = "Bloxsmith's overlap check (ranges used in more than one I
 
 // visInputs is every read the assessment makes, for its counts and charts.
 type visInputs struct {
+	AssetCounts   AssetManagementCounts
 	Zombie        [4]Metric
 	Noncompliant  Metric
 	NonIndicators map[string]Metric
@@ -183,6 +186,9 @@ func (s *Service) readVisibility(ctx context.Context) visInputs {
 		tasks = append(tasks, func() { dns[i] = rs.readDNSFlag(rctx, f, 0).Count })
 	}
 	tasks = append(tasks,
+		func() { in.AssetCounts.Total = s.assetCount(ctx) },
+		func() { in.AssetCounts.Managed = s.assetCount(ctx, assetManagedIs(true)) },
+		func() { in.AssetCounts.Unmanaged = s.assetCount(ctx, assetManagedIs(false)) },
 		func() { in.Combos, in.CombosM = cs.readCombos(cctx) },
 		func() { in.Connectors = cs.FetchConnectorHealth(cctx) },
 		func() { in.MissFwd = ms.assetCount(mctx, indicatorIs("DNS Forward Record")) },
@@ -244,8 +250,14 @@ func assembleVisibility(in visInputs, date string) (f VisFile, whole bool) {
 		Source:     VisSource{Kind: "bloxsmith", Name: "Bloxsmith, read from the Infoblox Portal API", Link: ""},
 		Charts: VisCharts{AssetTypes: []chartItem{}, CmdbMissingBySource: []chartItem{},
 			CmdbOrphanedByType: []chartItem{}, CloudProviders: []chartItem{}},
-		Notes:   []VisNote{},
-		ReadVia: in.Via,
+		Notes:       []VisNote{},
+		ReadVia:     in.Via,
+		AssetCounts: in.AssetCounts,
+	}
+	for _, m := range []Metric{in.AssetCounts.Total, in.AssetCounts.Managed, in.AssetCounts.Unmanaged} {
+		if !m.OK() {
+			whole = false
+		}
 	}
 	set := func(n int, m Metric, how string) {
 		row := VisCount{N: n, From: "portal", Ref: visFindings[n-1].Ref}
@@ -364,19 +376,20 @@ func assembleVisibility(in visInputs, date string) (f VisFile, whole bool) {
 // same numbers without asking Infoblox twice.
 func (s *Service) VisibilityCounts(ctx context.Context) VisFile {
 	key := cache.Key("visibility-counts", s.Rest.TenantTag(), nil, false)
-	if v, ok := s.Cache.Get(key); ok {
-		if f, ok := v.(VisFile); ok {
-			return f
+	// DoFresh fences the read by its in-flight identity: InvalidatePrefix
+	// detaches it after a write, so old counts cannot refill the cache.
+	v, _ := s.Cache.DoFresh(key, func() (any, error) {
+		bctx, cancel := context.WithTimeout(ctx, visBudget)
+		defer cancel()
+		in := s.readVisibility(bctx)
+		f, whole := assembleVisibility(in, time.Now().Format("2006-01-02"))
+		if !whole || bctx.Err() != nil {
+			return f, fmt.Errorf("visibility counts are incomplete")
 		}
-	}
-	g := s.Cache.Gen()
-	bctx, cancel := context.WithTimeout(ctx, visBudget)
-	defer cancel()
-	in := s.readVisibility(bctx)
-	f, whole := assembleVisibility(in, time.Now().Format("2006-01-02"))
-	if whole && bctx.Err() == nil {
-		s.Cache.SetGen(key, f, g)
-	}
+		return f, nil
+	})
+	// A failed shared read hands waiters no value; never crash on it.
+	f, _ := v.(VisFile)
 	return f
 }
 

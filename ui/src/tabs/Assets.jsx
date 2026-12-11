@@ -9,6 +9,8 @@ import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTh
 import { DataTable } from '../components/DataTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
+import AssetManagePanel from '../components/AssetManagePanel.jsx'
+import { selectionCounts } from '../lib/assetManage.js'
 import IPHistory from '../components/IPHistory.jsx'
 import { historyAddress } from '../lib/historyAddress.js'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
@@ -44,11 +46,12 @@ import './Overview.css'
 
 const PAGE_SIZE = 50
 
-function buildUrl({ q, type, gap, sort, dir, page }) {
+function buildUrl({ q, type, gap, managed, sort, dir, page }) {
   const p = new URLSearchParams()
   if (q) p.set('q', q)
   if (type) p.set('type', type)
   if (gap) p.set('gap', gap)
+  p.set('managed', managed)
   p.set('sort', sort)
   p.set('dir', dir)
   p.set('page', String(page))
@@ -87,14 +90,15 @@ export default function Assets() {
   const type = hp.type ?? ''
   // A coverage-gap tile filters the list the same way (#assets?gap=<source>).
   const gap = hp.gap ?? ''
-  const setType = (t) => setHashParams('assets', { type: t })
+  const setType = (t) => setHashParams('assets', { type: t, gap: hp.gap, managed: hp.managed })
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState(null)
+  const managed = ['true', 'false', 'all'].includes(hp.managed) ? hp.managed : gap ? 'all' : 'true'
 
   const url = useMemo(
-    () => buildUrl({ q, type, gap, sort: sort.key, dir: sort.dir, page }),
-    [q, type, gap, sort, page],
+    () => buildUrl({ q, type, gap, managed, sort: sort.key, dir: sort.dir, page }),
+    [q, type, gap, managed, sort, page],
   )
   // THE TWO SLOWEST READS IN THE APP, AND WHY THEY GET A LONGER LEASH.
   //
@@ -129,7 +133,7 @@ export default function Assets() {
   useEffect(() => {
     setPage(0)
     setSelected(null)
-  }, [q, type, gap, sort])
+  }, [q, type, gap, managed, sort])
 
   function refresh() {
     list.refetch()
@@ -173,6 +177,9 @@ export default function Assets() {
             />
           )}
           list={list}
+          managed={managed}
+          onManaged={(value) => { setPage(0); setHashParams('assets', { ...hp, managed: value }) }}
+          onChanged={refresh}
           allTotal={!filters.loading && !filters.error && filters.data?.availability !== 'error' && typeof filters.data?.total === 'number' ? filters.data.total : null}
           searched={q}
           type={type}
@@ -357,6 +364,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
       />
       {/* Search is the one filled button: the thing this row is for. */}
       <button
+        data-asset-search=""
         type="button"
         onClick={onSearch}
         className="px-2.5 py-1.5 rounded-control border border-accent bg-accent text-on-accent text-copy font-medium"
@@ -377,11 +385,47 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 
 // ---------- the list ----------
 
-function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, history }) {
+function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, history }) {
+  const [ticks, setTicks] = useState(new Map())
+  const [change, setChange] = useState(null)
+  const ticked = [...ticks.values()]
+  const actions = selectionCounts(ticked)
+  const actionFrom = useRef(null)
+  const switchRef = useRef(null)
+  useEffect(() => {
+    if (!change && actionFrom.current) {
+      const target = actionFrom.current.isConnected ? actionFrom.current : switchRef.current?.querySelector('[aria-pressed="true"]')
+      target?.focus()
+    }
+  }, [change])
+  useEffect(() => {
+    if (!list.data?.rows) return
+    setTicks(current => {
+      const next = new Map(current)
+      for (const row of list.data.rows) if (next.has(row.cqid)) next.set(row.cqid, row)
+      return next
+    })
+  }, [list.data])
+  function preview(action, event) {
+    actionFrom.current = event.currentTarget
+    setChange({ action, rows: ticked.filter(row => row.managed === (action === 'unmanage')) })
+  }
+  function closeChange() {
+    setChange(null)
+  }
+  function switchManaged(value) {
+    onManaged(value)
+  }
+  // However the Managed choice changes (switch, link, address), ticks from the
+  // old list are cleared, as the help text says.
+  const lastManaged = useRef(managed)
+  useEffect(() => {
+    if (lastManaged.current !== managed) { lastManaged.current = managed; setTicks(new Map()) }
+  }, [managed])
   // A new sort order keeps the current rows up until it lands. Swapping the
   // table for a skeleton would destroy the heading that holds keyboard focus.
   // Only for a sort: rows from another search must never show under this one.
-  const scope = `${searched}|${type}|${gap}`
+  const scope = `${searched}|${type}|${gap}|${managed}`
   const lastShown = useRef(null)
   if (list.data) lastShown.current = { scope, sort, page, data: list.data }
   const held = lastShown.current
@@ -419,8 +463,20 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
   // the Vendor column, and the header would change shape as you page. A stable
   // column set is worth the occasional column of em-dashes.
   const columns = [
+    { key: 'select', label: '', keep: true, width: 42, render: (_v, row) => (
+      <input type="checkbox" aria-label={`Select ${row.name || row.cqid}`} checked={ticks.has(row.cqid)} disabled={!!change || (row.managed == null && !ticks.has(row.cqid))}
+        title={row.managed == null ? 'Managed state could not be read' : undefined}
+        onClick={(event) => event.stopPropagation()}
+        onChange={(event) => setTicks((current) => {
+          const next = new Map(current)
+          if (event.target.checked) next.set(row.cqid, row)
+          else next.delete(row.cqid)
+          return next
+        })} />
+    ) },
     { key: 'name', label: 'Name', sortable: true, keep: true, grow: true, render: textCell },
     { key: 'type', label: 'Type', sortable: true, keep: true, badge: true },
+    { key: 'managed', label: 'Managed', keep: true, render: (value) => <span className={value === true ? 'text-ok' : 'text-muted'}>{value === true ? 'Yes' : value === false ? 'No' : 'Not checked'}</span> },
     // The merged column keeps the `provider` key. Both keys are server-side
     // sortable (assets.go assetSortDims whitelists provider and vendor alike),
     // so this is not a capability limit — it is that a merged column must sort
@@ -457,7 +513,8 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
   // an empty later page means the pages ran out, not that the list is empty.
   const listed = total ?? (page === 0 && rows.length === 0 && !hasMore ? 0 : null)
   const unfiltered = !searched && !type && !gap
-  const mismatch = unfiltered && allTotal != null && listed != null && listed !== allTotal
+  const expectedTotal = managed === 'all' ? allTotal : d?.counts?.[managed === 'true' ? 'managed' : 'unmanaged']
+  const mismatch = unfiltered && expectedTotal != null && listed != null && listed !== expectedTotal
   const SEPARATE = 'The two numbers come from separate reads and can differ for a while.'
 
   const from = page * PAGE_SIZE + 1
@@ -474,9 +531,27 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
       panelId={panelId}
       // Not "Assets" again, the page's own name (GUI audit B12).
       title="Asset list"
-      right={search}
+      right={<div ref={switchRef} className="as-managed-switch" role="group" aria-label="Managed assets filter">
+        {[['true', 'Managed', 'managed'], ['false', 'Unmanaged', 'unmanaged'], ['all', 'All', 'all']].map(([value, label, key]) => (
+          <button key={value} type="button" aria-pressed={managed === value} disabled={!!change} onClick={() => switchManaged(value)}>
+            {label} {typeof d?.counts?.[key] === 'number' ? d.counts[key].toLocaleString() : '—'}
+          </button>
+        ))}
+      </div>}
     >
+      <div className={`as-asset-list${change ? ' as-manage-open' : ''}`}>
+      {managed !== 'all' && !byAddress && <p className="text-note text-muted mb-2">Showing {managed === 'true' ? 'managed' : 'unmanaged'} assets only. Headline numbers include all assets.</p>}
+      <div className="mb-3">{search}</div>
       {history}
+      {ticked.length > 0 && <div className="as-selection" aria-label="Selected assets">
+        <span aria-live="polite">{ticked.length} selected</span>
+        {actions.manage > 0 && <button type="button" className="as-manage-button" disabled={!!change} onClick={event => preview('manage', event)}>Manage {actions.manage}</button>}
+        {actions.unmanage > 0 && <button type="button" className="as-manage-button" disabled={!!change} onClick={event => preview('unmanage', event)}>Unmanage {actions.unmanage}</button>}
+        <button type="button" className="as-manage-button" disabled={!!change} onClick={() => setTicks(new Map())}>Clear</button>
+      </div>}
+      {change && <AssetManagePanel action={change.action} rows={change.rows} onClose={closeChange}
+        onChanged={() => { setTicks(new Map()); onChanged() }} />}
+      {d?.managed_scope === 'managed_only' && <p className="text-note text-muted mb-2">{d.scope_reason || 'Address search includes only managed devices seen in the last seven days.'}</p>}
       {list.loading && !d ? (
         <Skeleton h={320} />
       ) : unavailable ? (
@@ -489,9 +564,9 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
           <Empty>Nothing more to show.</Empty>
           <Pager page={page} onPage={onPage} hasMore={false} total={total} loading={list.loading} />
         </>
-      ) : rows.length === 0 && mismatch && allTotal > 0 ? (
+      ) : rows.length === 0 && mismatch && expectedTotal > 0 ? (
         <p className="text-note text-muted py-2">
-          Infoblox's list came back empty but its count says {countOf(allTotal, 'asset')}. {SEPARATE}
+          Infoblox's list came back empty but its count says {countOf(expectedTotal, 'asset')}. {SEPARATE}
         </p>
       ) : rows.length === 0 ? (
         <Empty>
@@ -499,13 +574,14 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
             ? `every device seen on the network is in ${gap}`
             : byAddress
             ? `No device with that address was seen in the last ${d.window_days} days`
+            : managed !== 'all' ? `no ${managed === 'true' ? 'managed' : 'unmanaged'} assets match`
             : searched || type ? 'no assets match' : 'no assets discovered for this tenant'}
         </Empty>
       ) : (
         <>
           {mismatch && (
             <p className="text-note text-muted mb-2">
-              Infoblox listed {countOf(listed, 'asset')} but counted {allTotal.toLocaleString()}. {SEPARATE}
+              Infoblox listed {countOf(listed, 'asset')} but counted {expectedTotal.toLocaleString()}. {SEPARATE}
             </p>
           )}
           {gap && !byAddress && (
@@ -547,6 +623,7 @@ function AssetList({ list, allTotal, searched, type, gap, sort, onSort, page, on
           />
         </>
       )}
+      </div>
     </Card>
   )
 }

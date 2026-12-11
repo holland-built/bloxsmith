@@ -50,6 +50,8 @@ type router interface {
 // in exactly one of this set or localWritePaths, so adding a route without
 // classifying it fails the build rather than silently escaping the lock.
 var tenantWritePaths = map[string]bool{
+	"/api/csp/assets/apply":     true,
+	"/api/csp/assets/undo":      true,
 	"/api/dns/zone-copy/stream": true,
 	"/api/dns/zone-copy/remove": true,
 	// Provisioning and teardown. These are SSE streams driven by EventSource, so
@@ -153,6 +155,7 @@ var tenantWritePrefixes = []string{
 //	/api/lists/watch     turns a list's daily proposal on or off, in the same
 //	                     file. It never calls Infoblox; approving is gated.
 var nonTenantWritePaths = map[string]bool{
+	"/api/csp/assets/preview":      true, // Resolves and saves a preview; no tenant write.
 	"/api/dns/zone-copy/check":     true, // Reads only; saves a short-lived plan in memory.
 	"/api/protected-names/preview": true, // Reads only.
 	"/api/lab/preview":             true, // Reads only; remembers the form on this machine.

@@ -3,6 +3,7 @@
 // go/internal/runs). Pure, so the counting is tested without a browser.
 
 import { countOf } from './plainWords.js'
+import { entryTimeMs, joinPages, pageOf } from './auditChain.js'
 
 // Minutes one job would take by hand in the Infoblox Portal. An estimate,
 // said as one on the page.
@@ -28,6 +29,27 @@ export const SOURCES = [
 // undone from a failed one that was cleaned up. Undone jobs are left out
 // with them, and the panel says so.
 const DONE = new Set(['built'])
+const ASSET_ACTIONS = [['asset-manage', 'Assets managed'], ['asset-unmanage', 'Assets unmanaged'], ['asset-undo', 'Asset changes undone']]
+
+// The log is paged. A report must read its older pages too, joining only an
+// unchanged chain; a failed page leaves an explicit incomplete-history note.
+export async function readAssetHistory(first, fetchOlder) {
+  if (!first?.truncated || first.read_error || first.skipped_lines > 0) return first
+  let view = pageOf(first)
+  try {
+    if (!view) throw new Error('Asset history has no usable page position.')
+    while (view.first > 0) {
+      const data = await fetchOlder(view.first)
+      const page = pageOf(data)
+      const joined = page && page.first < view.first ? joinPages(page, view) : null
+      if (data.read_error || data.skipped_lines > 0 || !joined) throw new Error('Asset history changed or could not be read completely.')
+      view = joined
+    }
+    return { ...first, entries: view.entries, first_index: 0, next_before: null, truncated: false }
+  } catch (error) {
+    return { ...first, entries: view?.entries ?? first.entries, read_error: error.message, truncated: true }
+  }
+}
 
 // The one job count on the Value page, for the panel and the printed report:
 // runs recorded on this tenant, inside the whole UTC days the page names (range
@@ -67,9 +89,51 @@ export function countWork(data, range) {
   return {
     jobs,
     objects,
+    assets: 0,
+    byAssetAction: [],
+    assetNote: null,
     bySource: SOURCES.map(([s, label, one, many]) => [label, per.get(s).jobs, per.get(s).objects, one, many]).filter(([, j]) => j > 0),
     older,
     other,
+    hours: hoursSaved(jobs),
+  }
+}
+
+// Asset changes have their own audit history and never create objects. Add
+// their confirmed work once to the completed-runs result for the same period.
+export function addAssetWork(work, audit, tenant, range) {
+  if (!work || work.noPeriod) return work
+  const from = Array.isArray(range) && range.length === 2 ? Date.parse(`${range[0]}T00:00:00Z`) : NaN
+  const last = Array.isArray(range) && range.length === 2 ? Date.parse(`${range[1]}T00:00:00Z`) : NaN
+  if (!Number.isFinite(from) || !Number.isFinite(last) || last < from) return { noPeriod: true }
+  const end = last + 24 * 60 * 60 * 1000
+  let jobs = work.jobs
+  let assets = 0
+  const perAsset = new Map(ASSET_ACTIONS.map(([kind]) => [kind, { jobs: 0, assets: 0 }]))
+  const seen = new Set()
+  for (const [i, e] of (Array.isArray(audit?.entries) ? audit.entries : []).entries()) {
+    const p = perAsset.get(e?.event)
+    const d = e?.detail
+    const t = entryTimeMs(e?.ts)
+    if (!p || !d?.tenant || !tenant || d.tenant !== tenant || d.outcome === 'rejected' || t == null || t < from || t >= end) continue
+    if (!Number.isSafeInteger(d.count) || d.count <= 0) continue
+    const key = `${e.event}:${d.plan_id || (e.seq ?? e.hash ?? `row-${i}`)}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    p.jobs += 1
+    p.assets += d.count
+    jobs += 1
+    assets += d.count
+  }
+  const assetNote = audit === undefined ? null
+    : !Array.isArray(audit?.entries) ? 'Asset change history could not be read; asset jobs are not included.'
+      : audit.truncated || audit.read_error || audit.skipped_lines > 0 ? 'Asset change history is incomplete; these totals include only the entries read.' : null
+  return {
+    ...work,
+    jobs,
+    assets,
+    byAssetAction: ASSET_ACTIONS.map(([kind, label]) => [label, perAsset.get(kind).jobs, perAsset.get(kind).assets]).filter(([, n]) => n > 0),
+    assetNote,
     hours: hoursSaved(jobs),
   }
 }

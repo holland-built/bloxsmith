@@ -20,6 +20,7 @@ import (
 
 type fakeAsset struct {
 	Type       string
+	Managed    string
 	Providers  []string
 	Classes    []string
 	Indicators []string
@@ -132,6 +133,7 @@ func (f *visTenant) cube(t *testing.T, w http.ResponseWriter, r *http.Request) {
 		for _, a := range f.Assets {
 			rows = append(rows, map[string]string{
 				"taxonomy_type_label":           a.Type,
+				"managed":                       a.Managed,
 				"providers_label":               jsonList(a.Providers),
 				"insight_classifications_label": jsonList(a.Classes),
 				"insight_indicators_label":      jsonList(a.Indicators),

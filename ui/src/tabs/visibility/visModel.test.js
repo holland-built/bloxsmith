@@ -9,6 +9,12 @@ const counts = (over = {}) => Array.from({ length: 19 }, (_, i) => {
   return { n, count, raw: count == null ? '' : String(count), ref: `Screen ${n}`, note: count == null ? `Why ${n}.` : '' }
 })
 
+test('inventory counts keep total, managed and unmanaged separate and failed counts unread', () => {
+  const m = buildModel({ counts: [], asset_counts: { total: { status: 'ok', count: 8 }, managed: { status: 'ok', count: 0 }, unmanaged: { status: 'error', count: null } } })
+  assert.deepEqual(m.assets, [{ key: 'total', label: 'All assets', count: 8 }, { key: 'managed', label: 'Managed', count: 0 }, { key: 'unmanaged', label: 'Unmanaged', count: null }])
+  assert.ok(buildModel({ counts: [] }).assets.every((a) => a.count === null))
+})
+
 test('every one of the 19 findings sits in exactly one group, in the Glean report order', () => {
   const all = SECS.flatMap((s) => s.rows).sort((a, b) => a - b)
   assert.deepEqual(all, Array.from({ length: 19 }, (_, i) => i + 1))

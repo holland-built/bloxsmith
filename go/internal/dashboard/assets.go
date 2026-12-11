@@ -162,12 +162,13 @@ var errAssetFeedDegraded = errors.New("assets: upstream read failed — not cach
 // it through normalizeAssetQuery and never construct it by hand, so there is
 // exactly one place where an untrusted string becomes a safe one.
 type AssetQuery struct {
-	Q    string // free-text, matched with `contains` against name
-	Type string // exact taxonomy_type_label, or "" for all
-	Sort string // a KEY of assetSortDims, never a raw dimension
-	Dir  string // "asc" or "desc", never anything else
-	Page int    // zero-based
-	Gap  string // a coverage-gap source (assetcoverage.go), or "" for none
+	Managed string // true, false, or all; the HTTP default is true
+	Q       string // free-text, matched with `contains` against name
+	Type    string // exact taxonomy_type_label, or "" for all
+	Sort    string // a KEY of assetSortDims, never a raw dimension
+	Dir     string // "asc" or "desc", never anything else
+	Page    int    // zero-based
+	Gap     string // a coverage-gap source (assetcoverage.go), or "" for none
 }
 
 // normalizeAssetQuery turns raw query-string values into an AssetQuery that
@@ -213,6 +214,9 @@ func clampLen(s string, n int) string {
 // unfiltered query turns into a mystery.
 func assetFilters(aq AssetQuery) []map[string]any {
 	var out []map[string]any
+	if aq.Managed == "true" || aq.Managed == "false" {
+		out = append(out, map[string]any{"member": assetsCube + ".managed", "operator": "equals", "values": []string{aq.Managed}})
+	}
 	if aq.Q != "" {
 		// `contains` on name only. It is tempting to OR this across name and
 		// ip_addresses (contains works on the JSON-array dims too, measured),
@@ -275,24 +279,47 @@ func assetsUnavailable(aq AssetQuery, reason string) map[string]any {
 // sync cycles, not second to second, so Security.jsx's 30s poll would spend
 // two upstream calls every 30 seconds per open tab to redraw identical rows.
 // The tab has a manual Refresh instead.
-func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir string, page int, gap string) map[string]any {
+func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir string, page int, gap string, managed ...string) map[string]any {
 	aq := normalizeAssetQuery(q, typ, sort, dir, page)
+	aq.Managed = "all"
+	if len(managed) > 0 {
+		aq.Managed = normalizeManaged(managed[0])
+	}
 	aq.Gap = clampLen(strings.TrimSpace(gap), assetQueryMax)
 	// One IP or MAC goes to the address search (assetsearch.go); the cube
 	// cannot match an address. It keeps its own cache, read once per address
 	// and paged from there.
 	if field, value, ok := addressQuery(aq.Q); ok {
-		return s.fetchAssetsByAddress(ctx, aq, field, value)
+		if aq.Managed == "false" {
+			out := assetsUnavailable(aq, "Address search only covers managed assets seen in the last 7 days. Search by name to find unmanaged assets.")
+			out["mode"] = "address"
+			out["managed_scope"] = "managed_only"
+			out["managed"] = aq.Managed
+			return out
+		}
+		out := s.fetchAssetsByAddress(ctx, aq, field, value)
+		out["managed"] = aq.Managed
+		out["managed_scope"] = "managed_only"
+		out["scope_reason"] = "Address search only covers managed assets seen in the last 7 days."
+		out["counts"] = map[string]any{"managed": out["total"], "unmanaged": nil, "all": nil}
+		return out
 	}
 	ck := cache.Key("assets", "list", map[string]string{
 		"q": aq.Q, "type": aq.Type, "sort": aq.Sort, "dir": aq.Dir,
-		"page": strconv.Itoa(aq.Page), "gap": aq.Gap,
+		"page": strconv.Itoa(aq.Page), "gap": aq.Gap, "managed": aq.Managed,
 	}, false)
 
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
 		res := s.assetInventoryUncached(ctx, aq)
 		if res["availability"] == "error" || res["total"] == nil {
 			return res, errAssetFeedDegraded
+		}
+		if counts, ok := res["counts"].(map[string]any); ok {
+			for _, key := range []string{"managed", "unmanaged", "all"} {
+				if counts[key] == nil {
+					return res, errAssetFeedDegraded
+				}
+			}
 		}
 		return res, nil
 	})
@@ -324,6 +351,8 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 			// Nothing is missing: an honest empty list, not a query.
 			out := assembleAssetInventory(aq, []map[string]any{}, []map[string]any{{"assetsCount": 0}})
 			out["gap"] = aq.Gap
+			out["managed"] = aq.Managed
+			out["counts"] = map[string]any{"managed": 0, "unmanaged": 0, "all": 0}
 			return out
 		}
 		filters = append(filters, f)
@@ -343,9 +372,11 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 	// The total is a SEPARATE measures-only query, not a number derived from
 	// the page. A page can only ever tell you about its own 50 rows; the
 	// header says "N assets", which is a claim about the whole filtered set.
-	countOpts := map[string]any{}
-	if filters != nil {
-		countOpts["filters"] = filters
+	countFilters := make([]map[string]any, 0, len(filters))
+	for _, f := range filters {
+		if f["member"] != assetsCube+".managed" {
+			countFilters = append(countFilters, f)
+		}
 	}
 
 	// SIDE BY SIDE, BECAUSE THE SECOND QUERY NEVER NEEDED THE FIRST'S ANSWER.
@@ -366,11 +397,22 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 	// fanOut is this package's existing helper (dashboard.go:193) and its
 	// WaitGroup establishes happens-before, so the reads below need no locking.
 	// Each task writes only its own variable.
-	var listRows, countRows []map[string]any
+	var listRows []map[string]any
+	var counts map[string]any
 	var listErr error
 	if fanOut(2,
 		func() { listRows, listErr = s.Mcp.QueryCubeErr(ctx, assetsCube, []string{assetsMeasure}, listOpts) },
-		func() { countRows = s.Mcp.QueryCube(ctx, assetsCube, []string{assetsMeasure}, countOpts) },
+		func() {
+			if aq.Managed == "" {
+				opts := map[string]any{}
+				if filters != nil {
+					opts["filters"] = filters
+				}
+				counts = map[string]any{"all": assetTotal(s.Mcp.QueryCube(ctx, assetsCube, []string{assetsMeasure}, opts))}
+			} else {
+				counts = s.assetManagedCounts(ctx, countFilters)
+			}
+		},
 	) > 0 {
 		return assetsUnavailable(aq, errTaskPanicked.Error())
 	}
@@ -399,7 +441,24 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 			i, len(listRows), why, aq.Page, aq.Sort, aq.Dir, aq.Q, aq.Type)
 	}
 
+	countKey := "all"
+	if aq.Managed == "true" {
+		countKey = "managed"
+	}
+	if aq.Managed == "false" {
+		countKey = "unmanaged"
+	}
+	var countRows []map[string]any
+	if n := counts[countKey]; n != nil {
+		countRows = []map[string]any{{"assetsCount": n}}
+	}
 	out := assembleAssetInventory(aq, listRows, countRows)
+	out["managed"] = aq.Managed
+	out["counts"] = counts
+	if out["availability"] == "ok" {
+		rows, _ := out["rows"].([]any)
+		s.addAssetManaged(ctx, rows)
+	}
 	if aq.Gap != "" {
 		out["gap"] = aq.Gap
 	}

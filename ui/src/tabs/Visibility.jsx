@@ -213,6 +213,9 @@ export default function Visibility() {
 
       {m ? (
         <div className={loading ? 'vis-stale' : ''} aria-busy={loading || undefined}>
+          <p className="text-muted [&_strong]:text-txt [&_strong]:font-medium" data-visibility-assets="">
+            {m.assets.map((asset, i) => <span key={asset.key}>{i ? ' · ' : ''}{asset.label}: <strong>{asset.count == null ? 'Not read' : fmt(asset.count)}</strong></span>)}
+          </p>
           <Tiles m={m} on={on} onPick={pick} />
           {CATS.map((cat, i) => {
             const at = { m, data, portal }

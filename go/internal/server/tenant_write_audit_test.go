@@ -79,6 +79,8 @@ import (
 // assembled at run time from the resource in the path, and a declaration that
 // pretended otherwise would be naming an event that never exists.
 var tenantWriteAuditEvents = map[string][]string{
+	"POST /api/csp/assets/apply":     {"asset-manage", "asset-unmanage"},
+	"POST /api/csp/assets/undo":      {"asset-undo"},
 	"GET /api/dns/zone-copy/stream":  {"zone-copy"},
 	"POST /api/dns/zone-copy/remove": {"zone-copy-remove"},
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------

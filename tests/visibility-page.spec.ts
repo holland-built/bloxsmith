@@ -26,6 +26,17 @@ async function open(page: Page, width = 1440, after?: () => Promise<void>) {
 const tile = (page: Page, cat: string) => page.locator(`[data-tile="${cat}"]`);
 const row = (page: Page, n: number) => page.locator(`[data-finding="${n}"]`);
 
+test('managed and unmanaged counts sit beside the asset total', async ({ page }) => {
+  await open(page, 1440, async () => {
+    await page.route('**/api/visibility-counts?view=page', route => json(route, {
+      ...VISIBILITY, asset_counts: { total: { status: 'ok', count: 2061 }, managed: { status: 'ok', count: 1860 }, unmanaged: { status: 'ok', count: 201 } },
+    }));
+  });
+  await expect(page.locator('[data-visibility-assets]')).toContainText('All assets: 2,061');
+  await expect(page.locator('[data-visibility-assets]')).toContainText('Managed: 1,860');
+  await expect(page.locator('[data-visibility-assets]')).toContainText('Unmanaged: 201');
+});
+
 for (const [name, width] of [['desktop', 1440], ['phone', 390]] as const) {
   test(`${name}: four tiles, every panel, a Not read row, both downloads, the via lines, and no dollar sign`, async ({ page }) => {
     const session = await open(page, width);

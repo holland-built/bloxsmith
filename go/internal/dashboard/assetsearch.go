@@ -163,6 +163,7 @@ func assembleAddressSearch(aq AssetQuery, field, value string, body any, status 
 			return fail("the address search returned a device with no id")
 		}
 		rows = append(rows, map[string]any{
+			"managed":   true,
 			"cqid":      getStr(r["id"]),
 			"name":      getStr(r["name"]),
 			"type":      joinLabels(r["type"]),
