@@ -7,9 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -227,6 +225,10 @@ type Check = demo.Check
 
 // Preflight reads only: the tools, the AWS sign-in and the Grid's license.
 func (e *Engine) Preflight(ctx context.Context, spaceID, profile, region string) []Check {
+	return e.PreflightInput(ctx, Input{Settings: Settings{Space: spaceID, Profile: profile, Region: region}})
+}
+
+func (e *Engine) PreflightInput(ctx context.Context, in Input) []Check {
 	var out []Check
 	add := func(ok bool, says, fix string) {
 		if ok {
@@ -235,19 +237,38 @@ func (e *Engine) Preflight(ctx context.Context, spaceID, profile, region string)
 		out = append(out, Check{OK: ok, Says: says, Fix: fix})
 	}
 	add(e.Bin("tofu") != "" || e.Bin("terraform") != "", "OpenTofu is installed", "brew install opentofu")
-	hasAWS := e.Bin("aws") != ""
-	add(hasAWS, "The AWS command line tool is installed", "brew install awscli")
-	if profileRe.MatchString(profile) && regionRe.MatchString(region) {
-		says, ok := "AWS is signed in", false
-		if hasAWS {
-			if acct, err := e.awsAccount(ctx, profile, region); err == nil {
-				says, ok = "AWS is signed in to account "+acct, true
+	c, err := cloudOf(in.Cloud)
+	if err != nil {
+		add(false, err.Error(), "Choose AWS, Azure or Google Cloud")
+		return out
+	}
+	bin, install := c.CLI()
+	hasCLI := e.Bin(bin) != ""
+	add(hasCLI, "The "+c.Label()+" command line tool ("+bin+") is installed", install)
+	if bad := c.Clean(in); len(bad) == 0 {
+		says, ok := c.Label()+" is signed in", false
+		h := inputHalf(in)
+		fix := "Run: " + c.SignIn(h)
+		if hasCLI {
+			acct, err := c.Account(ctx, e, h)
+			if err == nil {
+				h.Account = acct
+				_, _, err = c.Env(ctx, e, &Build{Cloud: c.Key(), Input: in, AWS: h})
+			}
+			if err != nil {
+				fix = err.Error()
+			} else {
+				says, ok = c.Label()+" is signed in to account "+acct, true
 			}
 		}
-		add(ok, says, "Run: "+SignIn(profile, region))
+		add(ok, says, fix)
 	} else {
-		add(false, "An AWS profile and region are chosen", "Enter both")
+		add(false, strings.Join(bad, ". "), "Complete the cloud fields")
 	}
+	if c.Key() != "aws" {
+		add(true, c.Label()+" labs have not yet been run against a live account.", "")
+	}
+	spaceID := in.Space
 	if spaceRe.MatchString(spaceID) {
 		sp, err := e.space(ctx, spaceID)
 		if err == nil {
@@ -264,17 +285,19 @@ func (e *Engine) Preflight(ctx context.Context, spaceID, profile, region string)
 
 // Preview is what a build would make. Nothing is written to anything remote.
 type Preview struct {
-	Input      Input             `json:"input"`
-	Name       string            `json:"name"`
-	Zone       string            `json:"zone"`
-	CIDR       string            `json:"cidr"`
-	Grid       string            `json:"grid"`
-	SpaceName  string            `json:"spaceName"`
-	AWSAccount string            `json:"awsAccount"`
-	Items      []Item            `json:"items"`
-	Links      map[string]string `json:"links"`
-	NewParent  bool              `json:"newParent"`
-	Parent     string            `json:"parent"`
+	Cloud        string            `json:"cloud"`
+	CloudAccount string            `json:"cloudAccount"`
+	Input        Input             `json:"input"`
+	Name         string            `json:"name"`
+	Zone         string            `json:"zone"`
+	CIDR         string            `json:"cidr"`
+	Grid         string            `json:"grid"`
+	SpaceName    string            `json:"spaceName"`
+	AWSAccount   string            `json:"awsAccount"`
+	Items        []Item            `json:"items"`
+	Links        map[string]string `json:"links"`
+	NewParent    bool              `json:"newParent"`
+	Parent       string            `json:"parent"`
 
 	license string
 }
@@ -353,42 +376,22 @@ func (e *Engine) Preview(ctx context.Context, in Input) (*Preview, error) {
 		return nil, fmt.Errorf("the DNS zone %s is already in the Grid", p.Zone)
 	}
 
-	var regions struct {
-		Regions []struct{ RegionName string }
-	}
-	if p.AWSAccount, err = e.awsAccount(ctx, in.Profile, in.Region); err != nil {
-		return nil, err
-	}
-	if err := e.aws(ctx, in.Profile, in.Region, &regions, "ec2", "describe-regions", "--region-names", in.Region); err != nil || len(regions.Regions) != 1 {
-		return nil, fmt.Errorf("AWS region %s is not available to this account", in.Region)
-	}
-	vpcs, err := e.vpcs(ctx, in.Profile, in.Region)
+	c, err := cloudOf(in.Cloud)
 	if err != nil {
 		return nil, err
 	}
-	for _, v := range vpcs {
-		if v.tag("Name") == p.Name {
-			return nil, fmt.Errorf("AWS already has a VPC named %s in %s", p.Name, in.Region)
-		}
-		blocks := []string{v.CidrBlock}
-		for _, a := range v.Assoc {
-			blocks = append(blocks, a.CidrBlock)
-		}
-		for _, c := range blocks {
-			if pre, err := netip.ParsePrefix(c); err == nil {
-				used = append(used, pre)
-			}
-		}
+	p.Cloud = c.Key()
+	if p.CloudAccount, err = c.Account(ctx, e, inputHalf(in)); err != nil {
+		return nil, err
 	}
-	hosted, err := e.hostedZones(ctx, in.Profile, in.Region)
+	if c.Key() == "aws" {
+		p.AWSAccount = p.CloudAccount
+	}
+	cloudUsed, err := c.Taken(ctx, e, in, p.Name, p.Zone)
 	if err != nil {
 		return nil, err
 	}
-	for _, z := range hosted {
-		if strings.EqualFold(strings.TrimSuffix(z.Name, "."), p.Zone) {
-			return nil, fmt.Errorf("AWS already has a DNS zone named %s", p.Zone)
-		}
-	}
+	used = append(used, cloudUsed...)
 	// Labs recorded here count too: the Grid may not list a half-built one yet.
 	for _, b := range builds {
 		if b.Status != "removed" && b.Input.Space == in.Space {
@@ -398,7 +401,7 @@ func (e *Engine) Preview(ctx context.Context, in Input) (*Preview, error) {
 
 	cidr, ok := firstFree(parent, in.Size, used)
 	if !ok {
-		return nil, fmt.Errorf("overlap: no /%d inside %s is free in both the Grid and AWS %s. Change the parent block", in.Size, parent, in.Region)
+		return nil, fmt.Errorf("overlap: no /%d inside %s is free in both the Grid and %s %s. Change the parent block", in.Size, parent, c.Label(), in.Region)
 	}
 	p.CIDR = cidr.String()
 	p.Items = plan(in, cidr)
@@ -439,12 +442,14 @@ func firstFree(parent netip.Prefix, bits int, used []netip.Prefix) (netip.Prefix
 // links to the list instead.
 func (e *Engine) links(ctx context.Context, in Input, grid, name string) map[string]string {
 	const portal = "https://csp.infoblox.com/#"
-	region := in.Region
 	l := map[string]string{
 		"networks": portal + "/ipam/ip_spaces/view/grid/space/object/" + in.Space,
 		"zones":    portal + "/dns/views",
-		"subnets":  "https://" + region + ".console.aws.amazon.com/vpcconsole/home?region=" + region + "#subnets:search=" + url.QueryEscape(name),
-		"route53":  "https://" + region + ".console.aws.amazon.com/route53/v2/hostedzones",
+	}
+	if c, err := cloudOf(in.Cloud); err == nil {
+		for k, v := range c.Links(in, name) {
+			l[k] = v
+		}
 	}
 	if in.NIOS != "" {
 		l["nios"] = "https://" + in.NIOS + "/ui/"
@@ -474,16 +479,17 @@ func (e *Engine) Start(ctx context.Context, want *Preview) (*Build, error) {
 	if err != nil {
 		return nil, fmt.Errorf("checked again before building, and: %w", err)
 	}
-	if now.CIDR != want.CIDR || now.AWSAccount != want.AWSAccount || now.Grid != want.Grid || (now.NewParent && !want.NewParent) {
+	if now.CIDR != want.CIDR || now.CloudAccount != want.CloudAccount || now.Cloud != want.Cloud || now.Grid != want.Grid || (now.NewParent && !want.NewParent) {
 		return nil, fmt.Errorf("something changed since the preview. Preview again")
 	}
 	id := newID(Slug(now.Input.Customer))
 	b := &Build{
 		ID: id, Created: e.Now().UTC(), Status: "building", Tenant: e.Account,
 		Grid: now.Grid, License: now.license, SpaceName: now.SpaceName, Folder: e.Store.folder(id),
-		Input: now.Input, CIDR: now.CIDR, Items: now.Items,
-		AWS: AWS{Account: now.AWSAccount, Region: now.Input.Region, Profile: now.Input.Profile},
+		Cloud: now.Cloud, Input: now.Input, CIDR: now.CIDR, Items: now.Items,
+		AWS: inputHalf(now.Input),
 	}
+	b.AWS.Account = now.CloudAccount
 	if err := e.Store.Save(b); err != nil {
 		return nil, err
 	}
@@ -495,13 +501,18 @@ func (e *Engine) same(ctx context.Context, b *Build) error {
 	if e.Account == "" || e.Account != b.Tenant {
 		return fmt.Errorf("this lab was built in a different Infoblox account. Switch back to that account first")
 	}
-	acct, err := e.awsAccount(ctx, b.AWS.Profile, b.AWS.Region)
+	c, err := cloudOf(b.Cloud)
+	if err != nil {
+		return err
+	}
+	acct, err := c.Account(ctx, e, b.AWS)
 	if err != nil {
 		return err
 	}
 	if acct != b.AWS.Account {
-		return fmt.Errorf("AWS profile %s is now account %s, but this lab was built in %s. Sign in to that account first", b.AWS.Profile, acct, b.AWS.Account)
+		return fmt.Errorf("%s is now account %s, but this lab was built in %s. Sign in to that account first", c.Label(), acct, b.AWS.Account)
 	}
+
 	return nil
 }
 
@@ -549,40 +560,11 @@ func (e *Engine) recheck(ctx context.Context, b *Build) error {
 			}
 		}
 	}
-	vpcs, err := e.vpcs(ctx, b.AWS.Profile, b.AWS.Region)
+	c, err := cloudOf(b.Cloud)
 	if err != nil {
 		return err
 	}
-	ownVPC := ""
-	for _, v := range vpcs {
-		if v.tag("bloxsmith_build") == b.ID {
-			ownVPC = v.VpcId
-			continue
-		}
-		blocks := []string{v.CidrBlock}
-		for _, a := range v.Assoc {
-			blocks = append(blocks, a.CidrBlock)
-		}
-		for _, c := range blocks {
-			if pre, err := netip.ParsePrefix(c); err == nil && pre.Overlaps(cidr) {
-				return fmt.Errorf("overlap: AWS VPC %s now uses %s. Tear this lab down and preview again", v.VpcId, pre)
-			}
-		}
-	}
-	zones, err := e.hostedZones(ctx, b.AWS.Profile, b.AWS.Region)
-	if err != nil {
-		return err
-	}
-	own, err := e.ownZone(ctx, b)
-	if err != nil {
-		return err
-	}
-	for _, z := range zones {
-		if strings.EqualFold(strings.TrimSuffix(z.Name, "."), b.Input.Zone()) && z.id() != own {
-			return fmt.Errorf("AWS has a DNS zone %s (%s) that is not tagged as this build's%s. Delete it in Route 53, then try again", b.Input.Zone(), z.id(), idPart(ownVPC))
-		}
-	}
-	return nil
+	return c.Recheck(ctx, e, b)
 }
 
 // match is the search that finds one item again.
@@ -661,7 +643,7 @@ func (e *Engine) parentsOurs(ctx context.Context, b *Build, child Item) error {
 }
 
 // stateOurs is teardown's ownership check on everything the state file holds.
-func (e *Engine) stateOurs(ctx context.Context, b *Build, run func(...string) (string, error)) error {
+func (e *Engine) awsStateOurs(ctx context.Context, b *Build, run func(...string) (string, error)) error {
 	f, bad, err := e.owned(ctx, b)
 	if err != nil {
 		return err
@@ -692,6 +674,10 @@ func (e *Engine) stateOurs(ctx context.Context, b *Build, run func(...string) (s
 
 // make creates whatever the record does not yet show as made.
 func (e *Engine) make(ctx context.Context, b *Build) (err error) {
+	c, err := cloudOf(b.Cloud)
+	if err != nil {
+		return err
+	}
 	b.Status, b.Error = "building", ""
 	if err := e.Store.Save(b); err != nil {
 		return err
@@ -777,13 +763,13 @@ func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 		return err
 	}
 	if interrupted {
-		if err := e.reconcile(ctx, b, run); err != nil {
-			return fmt.Errorf("AWS: %w", err)
+		if err := c.Reconcile(ctx, e, b, run); err != nil {
+			return fmt.Errorf("%s: %w", c.Label(), err)
 		}
 		// Apply would put a removed tag back, and teardown would then delete
 		// what is no longer the build's.
-		if err := e.stateOurs(ctx, b, run); err != nil {
-			return fmt.Errorf("AWS: %w", err)
+		if err := c.StateOurs(ctx, e, b, run); err != nil {
+			return fmt.Errorf("%s: %w", c.Label(), err)
 		}
 	}
 	b.AWS.Intent = true
@@ -799,20 +785,25 @@ func (e *Engine) make(ctx context.Context, b *Build) (err error) {
 		return err
 	}
 	if _, err := run("apply", "-auto-approve", "-input=false", "-no-color"); err != nil {
-		e.noteRecords(ctx, b)
-		return fmt.Errorf("AWS: %w", err)
+		c.NoteRecords(ctx, e, b)
+		return fmt.Errorf("%s: %w", c.Label(), err)
 	}
 	out, err := run("output", "-json")
 	if err != nil {
-		return fmt.Errorf("AWS: %w", err)
+		return fmt.Errorf("%s: %w", c.Label(), err)
 	}
 	var o map[string]struct {
 		Value string `json:"value"`
 	}
 	if json.Unmarshal([]byte(out), &o) != nil || o["vpc_id"].Value == "" {
-		return fmt.Errorf("AWS: OpenTofu did not report what it made")
+		return fmt.Errorf("%s: OpenTofu did not report what it made", c.Label())
 	}
-	b.AWS.VPC, b.AWS.Subnet, b.AWS.Zone, b.AWS.State = o["vpc_id"].Value, o["subnet_id"].Value, o["zone_id"].Value, "made"
+	values := map[string]string{}
+	for k, v := range o {
+		values[k] = v.Value
+	}
+	c.Adopt(b, values)
+	b.AWS.State = "made"
 	return nil
 }
 
@@ -889,7 +880,7 @@ func (e *Engine) stateRecords(b *Build) map[string]bool {
 	var st struct {
 		Resources []struct{ Type, Name string }
 	}
-	raw, err := os.ReadFile(filepath.Join(b.Folder, "aws", "terraform.tfstate"))
+	raw, err := os.ReadFile(cloudState(b))
 	have := map[string]bool{}
 	if err == nil && json.Unmarshal(raw, &st) == nil {
 		for _, r := range st.Resources {
@@ -930,16 +921,20 @@ func (e *Engine) Plan(ctx context.Context, id string) (*Removal, error) {
 	if err != nil {
 		return nil, err
 	}
+	c, err := cloudOf(b.Cloud)
+	if err != nil {
+		return nil, err
+	}
 	if err := e.same(ctx, b); err != nil {
 		return nil, err
 	}
 	r := &Removal{Removes: []string{}, Left: []string{}, Keeps: "The parent block " + b.Input.Parent + " stays."}
 	if b.AWS.State != "" && b.AWS.State != "removed" {
-		f, other, err := e.owned(ctx, b)
+		f, other, err := c.Owned(ctx, e, b)
 		if err != nil {
 			return nil, err
 		}
-		inside, err := e.foreign(ctx, b, f, e.stateRecords(b))
+		inside, err := c.Foreign(ctx, e, b, f, e.stateRecords(b))
 		if err != nil {
 			return nil, err
 		}
@@ -947,7 +942,7 @@ func (e *Engine) Plan(ctx context.Context, id string) (*Removal, error) {
 		if len(other) > 0 {
 			r.Left = append(r.Left, other...)
 		} else {
-			r.Removes = append(r.Removes, awsItems(b)...)
+			r.Removes = append(r.Removes, c.Items(b)...)
 		}
 	}
 	stuck := map[string]bool{}
@@ -1046,8 +1041,8 @@ func (e *Engine) Teardown(ctx context.Context, id string) (*Build, error) {
 	}
 
 	if b.AWS.State != "" && b.AWS.State != "removed" {
-		if err := e.removeAWS(ctx, b); err != nil {
-			b.Left = append(b.Left, "AWS: "+err.Error())
+		if err := e.removeCloud(ctx, b); err != nil {
+			b.Left = append(b.Left, "Cloud: "+err.Error())
 		} else {
 			b.AWS.State = "removed"
 		}
@@ -1109,11 +1104,15 @@ func (e *Engine) Teardown(ctx context.Context, id string) (*Build, error) {
 	return finish(nil)
 }
 
-func (e *Engine) removeAWS(ctx context.Context, b *Build) error {
+func (e *Engine) removeCloud(ctx context.Context, b *Build) error {
+	c, err := cloudOf(b.Cloud)
+	if err != nil {
+		return err
+	}
 	if err := e.May(); err != nil {
 		return err
 	}
-	f, other, err := e.owned(ctx, b)
+	f, other, err := c.Owned(ctx, e, b)
 	if err != nil {
 		return err
 	}
@@ -1125,14 +1124,14 @@ func (e *Engine) removeAWS(ctx context.Context, b *Build) error {
 	if err != nil {
 		return err
 	}
-	inside, err := e.foreign(ctx, b, f, have)
+	inside, err := c.Foreign(ctx, e, b, f, have)
 	if err != nil {
 		return err
 	}
 	if other = append(other, inside...); len(other) > 0 {
-		return fmt.Errorf("something in the lab's AWS half is not, or is no longer, this build's, so nothing in AWS was removed: %s", strings.Join(other, ", "))
+		return fmt.Errorf("something in the lab's %s half is not, or is no longer, this build's, so nothing in %s was removed: %s", c.Label(), c.Label(), strings.Join(other, ", "))
 	}
-	if err := e.reconcile(ctx, b, run); err != nil {
+	if err := c.Reconcile(ctx, e, b, run); err != nil {
 		return err
 	}
 	if err := e.May(); err != nil {
@@ -1141,11 +1140,11 @@ func (e *Engine) removeAWS(ctx context.Context, b *Build) error {
 	if _, err := run("destroy", "-auto-approve", "-input=false", "-no-color"); err != nil {
 		return err
 	}
-	if f, err = e.findAWS(ctx, b); err != nil {
+	if f, err = c.Find(ctx, e, b); err != nil {
 		return err
 	}
 	if f != (found{}) {
-		return fmt.Errorf("AWS still lists %s after the delete. Try Tear down again in a minute", strings.TrimSpace(f.vpc+" "+f.subnet+" "+f.zone))
+		return fmt.Errorf("%s still lists %s after the delete. Try Tear down again in a minute", c.Label(), strings.TrimSpace(f.vpc+" "+f.subnet+" "+f.zone+" "+f.group))
 	}
 	return nil
 }
@@ -1160,6 +1159,10 @@ type Seen struct {
 // is minutes behind the Grid, so it waits rather than fails.
 func (e *Engine) ReadBack(ctx context.Context, id string) (map[string]Seen, map[string]string, error) {
 	b, err := e.Store.Load(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	c, err := cloudOf(b.Cloud)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1191,17 +1194,20 @@ func (e *Engine) ReadBack(ctx context.Context, id string) (map[string]Seen, map[
 	}
 	out["portal"] = portal
 
-	cloud := Seen{false, "AWS could not be read"}
-	if acct, err := e.awsAccount(ctx, b.AWS.Profile, b.AWS.Region); err != nil {
+	cloud := Seen{false, c.Label() + " could not be read"}
+	if acct, err := c.Account(ctx, e, b.AWS); err != nil {
 		cloud.Says = err.Error()
 	} else if acct != b.AWS.Account {
-		cloud.Says = "AWS is signed in to a different account"
-	} else if f, err := e.findAWS(ctx, b); err == nil {
-		cloud = Seen{false, "AWS does not have all of it"}
+		cloud.Says = c.Label() + " is signed in to a different account"
+	} else if f, err := c.Find(ctx, e, b); err == nil {
+		cloud = Seen{false, c.Label() + " does not have all of it"}
 		if f.vpc != "" && f.subnet != "" && f.zone != "" {
-			cloud = Seen{true, "AWS has it"}
+			cloud = Seen{true, c.Label() + " has it"}
 		}
 	}
-	out["aws"] = cloud
+	out["cloud"] = cloud
+	if c.Key() == "aws" {
+		out["aws"] = cloud
+	}
 	return out, e.links(ctx, b.Input, b.Grid, b.Input.Name()), nil
 }

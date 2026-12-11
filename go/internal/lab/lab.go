@@ -1,9 +1,9 @@
 // Package lab builds and removes one customer's lab: a network, reservations and
-// DNS names in a NIOS Grid, and the matching network and private DNS in AWS.
+// DNS names in a NIOS Grid, and the matching network and private DNS in one cloud.
 //
 // The rules that keep it safe: a preview only reads; every remote create is
 // written to the build's record before it is sent and its exact reference after;
-// teardown deletes only what the record holds and the Grid or AWS still marks as
+// teardown deletes only what the record holds and the Grid or cloud still marks as
 // this build's.
 package lab
 
@@ -26,13 +26,16 @@ import (
 
 // Settings is what the person chose last time. Nothing here has a default.
 type Settings struct {
-	Space       string `json:"space"` // IP space id of a Grid-synced space
-	NetworkView string `json:"networkView"`
-	DNSView     string `json:"dnsView"`
-	Parent      string `json:"parent"`
-	NIOS        string `json:"nios"` // Grid Manager address, for links only
-	Profile     string `json:"profile"`
-	Region      string `json:"region"`
+	Cloud        string `json:"cloud,omitempty"`
+	Subscription string `json:"subscription,omitempty"`
+	Project      string `json:"project,omitempty"`
+	Space        string `json:"space"` // IP space id of a Grid-synced space
+	NetworkView  string `json:"networkView"`
+	DNSView      string `json:"dnsView"`
+	Parent       string `json:"parent"`
+	NIOS         string `json:"nios"` // Grid Manager address, for links only
+	Profile      string `json:"profile"`
+	Region       string `json:"region"`
 }
 
 // Input is one lab as asked for.
@@ -78,7 +81,7 @@ func (in Input) Zone() string { return in.Name() + ".test" }
 
 // Clean trims the input and says what is wrong with it.
 func Clean(in Input) (Input, error) {
-	for _, p := range []*string{&in.Customer, &in.Space, &in.NetworkView, &in.DNSView, &in.Parent, &in.NIOS, &in.Profile, &in.Region} {
+	for _, p := range []*string{&in.Customer, &in.Space, &in.NetworkView, &in.DNSView, &in.Parent, &in.NIOS, &in.Profile, &in.Region, &in.Cloud, &in.Subscription, &in.Project} {
 		*p = strings.TrimSpace(*p)
 	}
 	if in.Size == 0 {
@@ -105,11 +108,11 @@ func Clean(in Input) (Input, error) {
 	if in.NIOS != "" && !hostRe.MatchString(in.NIOS) && net.ParseIP(in.NIOS) == nil {
 		bad = append(bad, "Enter the NIOS address as a host name or IP address, without https://")
 	}
-	if !profileRe.MatchString(in.Profile) {
-		bad = append(bad, "Enter an AWS profile name (letters, numbers, . _ @ -)")
-	}
-	if !regionRe.MatchString(in.Region) {
-		bad = append(bad, "Enter an AWS region like us-east-1")
+	c, cloudErr := cloudOf(in.Cloud)
+	if cloudErr != nil {
+		bad = append(bad, cloudErr.Error())
+	} else {
+		bad = append(bad, c.Clean(in)...)
 	}
 	sort.Ints(in.Reserve)
 	in.Reserve = slices.Compact(in.Reserve)
@@ -158,6 +161,8 @@ func (i Item) Says() string {
 
 // AWS is the cloud half of a build.
 type AWS struct {
+	Scope   string `json:"scope,omitempty"`
+	Group   string `json:"group,omitempty"`
 	Account string `json:"account"`
 	Region  string `json:"region"`
 	Profile string `json:"profile"`
@@ -172,8 +177,11 @@ type AWS struct {
 	Seen   []string `json:"seen,omitempty"`
 }
 
+type Half = AWS
+
 // Build is the record of one lab.
 type Build struct {
+	Cloud   string    `json:"cloud,omitempty"`
 	ID      string    `json:"id"`
 	Created time.Time `json:"created"`
 	// building, built, failed, removing, removed, remove-failed
