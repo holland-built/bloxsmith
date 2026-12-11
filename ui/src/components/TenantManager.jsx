@@ -10,7 +10,7 @@ import AiProviderForm from './AiProviderForm.jsx'
 import PurposeChoice from './PurposeChoice.jsx'
 import GroupSwitches from './GroupSwitches.jsx'
 import Switch from './Switch.jsx'
-import { dialogKeyDown } from '../lib/focusTrap.js'
+import { Drawer } from './ax/Dialog.jsx'
 import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
@@ -177,7 +177,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   // with no idea what would be closed. App.jsx owns the other half — the
   // background goes inert, and focus returns to the "…" on close.
   const panelRef = useRef(null)
-  useEffect(() => { panelRef.current?.focus() }, [])
 
   // Closing unmounts the sheet and with it every busy guard, so a reopened sheet
   // could remove a key that is still being saved. It stays open during a save.
@@ -188,7 +187,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   useEffect(() => {
     if (!saving && document.activeElement === document.body) panelRef.current?.focus()
   }, [saving])
-  const onKeyDown = (e) => dialogKeyDown(e, panelRef.current, closeIfIdle)
 
   const tenants = (status && status.tenants) || []
   const activeId = status && status.active
@@ -447,16 +445,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   }
 
   return (
-    <div className="fixed inset-0 z-[200] flex justify-end bg-[var(--color-scrim)]" onClick={closeIfIdle} onKeyDown={onKeyDown}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tm-title"
-        tabIndex={-1}
-        className="flex flex-col w-[760px] max-w-full h-full bg-card border-l border-card-border shadow-[var(--shadow-overlay)] outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Drawer appearance="settings" panelRef={panelRef} onClose={closeIfIdle} aria-label="Settings" aria-labelledby="tm-title">
         <div className="shrink-0 flex items-center px-5 py-3 border-b border-line-2">
           <h2 id="tm-title" className="text-copy font-semibold">Settings</h2>
           <span className="flex-1" />
@@ -1014,7 +1003,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
           </div>
         </div>
-      </div>
-    </div>
+    </Drawer>
   )
 }
