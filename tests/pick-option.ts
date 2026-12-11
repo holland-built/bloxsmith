@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 
 type Choice = string | { value: string } | { label: string } | { index: number };
 
@@ -12,10 +12,12 @@ export async function pickOption(locator: Locator, choice: Choice): Promise<void
 
   if (await locator.getAttribute('aria-expanded') !== 'true') await locator.click();
   // Astryx may portal its list outside the field's parent, and only set
-  // aria-controls after opening. Keep other pickers' options out of the match.
-  const listId = await locator.getAttribute('aria-controls');
+  // aria-controls after opening. Wait for it, so the match never widens to
+  // other pickers' options on the page; a picker without it fails loudly here.
+  await expect(locator).toHaveAttribute('aria-controls', /\S/);
+  const listId = (await locator.getAttribute('aria-controls'))!;
   const page = locator.page();
-  const scope = listId ? page.locator(`[id=${JSON.stringify(listId)}]`) : page;
+  const scope = page.locator(`[id=${JSON.stringify(listId)}]`);
   const options = scope.getByRole('option');
   let option: Locator;
   if (typeof choice === 'string') {

@@ -67,7 +67,9 @@ test('an already open combobox waits for its option without closing the list', a
   await expect(page.getByRole('combobox', { name: 'Office' })).toHaveValue('Berlin Office');
 });
 
-test('a trigger without aria-controls selects a visible option by its exact name', async ({ page }) => {
+// Without aria-controls the helper cannot tell which list is this picker's, so it
+// must fail rather than pick a same-named option from another list on the page.
+test('a trigger without aria-controls fails instead of searching the whole page', async ({ page }) => {
   await page.setContent(`
     <button aria-haspopup="listbox" onclick="document.querySelector('ul').hidden = false">Office</button>
     <ul role="listbox" hidden>
@@ -76,6 +78,6 @@ test('a trigger without aria-controls selects a visible option by its exact name
     </ul>
   `);
   const trigger = page.getByRole('button');
-  await pickOption(trigger, { label: 'Berlin Office' });
-  await expect(trigger).toHaveText('Berlin Office');
+  await expect(pickOption(trigger, { label: 'Berlin Office' })).rejects.toThrow(/toHaveAttribute|aria-controls/);
+  await expect(trigger).toHaveText('Office');
 });
