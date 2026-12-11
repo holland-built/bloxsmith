@@ -87,6 +87,10 @@ func utBody(t *testing.T, rr *httptest.ResponseRecorder) map[string]any {
 // one derive, then a 429 that tells it when to come back — while the operator
 // on a different address is unaffected and unlocks at once.
 func TestUnlockRoute_LocksOutOneClientWithoutClosingTheRoute(t *testing.T) {
+	// The 50ms check below only proves "refused before the derive" while a
+	// derive costs far more than 50ms, so this test uses the production KDF,
+	// not the cheap one TestMain installs. Not parallel, by design.
+	useRealVaultKDF(t)
 	h, v := utServer(t)
 
 	const guesser = "198.51.100.23:40001"
