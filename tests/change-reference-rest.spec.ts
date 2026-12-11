@@ -141,14 +141,14 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
   await expect(confirm).toBeVisible();
   await expect(box).toHaveCount(1);
-  await expect(panel.getByLabel('Comment', { exact: true })).toHaveCount(0);
+  // The open edit keeps what was typed; only its box steps aside.
+  await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
   await expect(confirm).toBeDisabled();
   await box.fill(REF);
   await expect(confirm).toBeEnabled();
-  await panel.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await panel.getByRole('button', { name: 'Delete', exact: true }).nth(otherRow ? 1 : 0).click();
   await expect(confirm).toHaveCount(0);
-  await panel.getByLabel('Comment', { exact: true }).fill('changed again');
-  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
   await expect(box).toHaveCount(1);
   await expect(box).toBeVisible();
   await expect(box).toHaveValue(REF);

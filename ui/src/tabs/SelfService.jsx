@@ -792,7 +792,6 @@ export function ManageRecordsPanel({ start = {} }) {
 
   function handleDeleteClick(row) {
     if (armedId === row.id) { closeConfirm(); return }
-    setEditingId(null)
     {
       setDeleteError(null)
       setPanelMessage(null)
@@ -954,6 +953,7 @@ export function ManageRecordsPanel({ start = {} }) {
                         <PreviewApply
                           status={status}
                           stale={stale}
+                          hideChangeRef={!!armedId}
                           onPreview={runPreview}
                           onApply={runApply}
                           applyLabel={changesLabel(1)}
