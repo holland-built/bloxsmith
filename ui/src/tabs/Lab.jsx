@@ -131,7 +131,8 @@ export default function Lab() {
     let live = true
     setChecks([])
     const t = setTimeout(() => {
-      const q = new URLSearchParams({ space: form.space, ...cloudScope(form), region: form.region })
+      const scope = cloudScope({ cloud: form.cloud, profile: form.profile, subscription: form.subscription, project: form.project })
+      const q = new URLSearchParams({ space: form.space, ...scope, region: form.region })
       call(`/api/lab/preflight?${q}`).then((j) => { if (live) setChecks(j.checks || []) })
     }, 600)
     return () => { live = false; clearTimeout(t) }
