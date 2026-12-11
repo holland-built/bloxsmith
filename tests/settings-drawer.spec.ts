@@ -288,3 +288,34 @@ test('on a 320px phone every section tab is on screen', async ({ page }) => {
   }
   expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the tab row does not scroll').toBeLessThanOrEqual(0);
 });
+
+// Lock vault now used to ignore the answer: a 500 still announced "locked" and
+// closed the drawer, and a dropped connection left the button on "Locking…".
+for (const [what, failLock] of [
+  ['the server refuses', (route: Route) => json(route, { error: 'boom' }, 500)],
+  ['the Dashboard token is refused', (route: Route) => json(route, { error: 'forbidden' }, 403)],
+  ['the connection drops', (route: Route) => route.abort('failed')],
+] as const) {
+  test(`when ${what}, Lock vault now keeps the drawer open, says it failed, and can be pressed again`, async ({ page }) => {
+    let calls = 0;
+    await page.route('**/api/vault/lock', (route) => { calls++; return failLock(route); });
+    let lockedEvents = 0;
+    await page.exposeFunction('__lockedSeen', () => { lockedEvents++; });
+    await page.addInitScript(() => {
+      window.addEventListener('bx:vault-locked', () => (window as unknown as { __lockedSeen: () => void }).__lockedSeen());
+    });
+
+    const sheet = await openSheet(page);
+    await sheet.getByRole('button', { name: 'Security', exact: true }).click();
+    const lock = sheet.getByRole('button', { name: 'Lock vault now' });
+    await lock.click();
+
+    await expect(pane(page, 'Security').getByRole('alert')).toContainText(/still unlocked/i);
+    await expect(sheet, 'the drawer stays open').toBeVisible();
+    await expect(lock, 'the button is back to its own label').toBeEnabled();
+    expect(lockedEvents, 'nobody is told the vault locked').toBe(0);
+
+    await lock.click();
+    await expect.poll(() => calls, 'a second press sends a second request').toBe(2);
+  });
+}

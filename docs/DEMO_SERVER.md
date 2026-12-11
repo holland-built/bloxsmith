@@ -9,7 +9,7 @@ The **Demo server** page builds a NIOS-X server on Proxmox while a customer watc
 
 | Where | Needs |
 |---|---|
-| Your computer | Bloxsmith installed with Homebrew or an installer script (see **Other ways to install** in the README included with Bloxsmith). The Docker version from the quick start cannot run the demo, because its container has no OpenTofu and no SSH |
+| Your computer | Bloxsmith installed with the installer script from the README's quick start. The older Docker version cannot run the demo, because its container has no OpenTofu and no SSH |
 | Your computer | OpenTofu or Terraform. On macOS, `brew install opentofu` installs OpenTofu |
 | Your computer | An SSH key that logs in to Proxmox without asking for a password, and `rsync` for the first copy of the image to Proxmox |
 | Proxmox | Your own login with passwordless `sudo` for `bash` and `rsync` (next section), or `root` |

@@ -56,7 +56,7 @@ watch lists and are safe to edit in the main checkout. So are config files like
 `docs/TABS.md` is outside both watch lists too, but not outside the build.
 `ui/src/components/DocsPanel.jsx` imports it into the in-app help, so editing it changes the UI
 bundle. `:8090` keeps showing the old help text until something else triggers a rebuild, and a
-docs-only PR fails CI's `build` check until `go/web` is rebuilt from `ui/dist`, as #243 did.
+docs-only change is refused by `scripts/release-local.sh` until `go/web` is rebuilt from `ui/dist`, as #243 was by the old CI.
 Run `scripts/needs-tag.sh` after that rebuild is committed, not before: it skips `docs/*` and
 `*.md`, so on the doc edit alone it says `skip`, and only the rebuilt `go/web` makes it say
 `tag`. Customers see the new help text only once it is released.
@@ -75,11 +75,11 @@ it. A worktree does not protect the owner's `:8090` from that; only the flag doe
 ## Before pushing a UI change
 
 ```bash
-bash scripts/check-ui-dist.sh        # the same "UI dist up to date" check CI runs
+bash scripts/check-ui-dist.sh        # the same "UI dist up to date" check the release script runs
 bash scripts/check-ui-dist.sh --fix  # copy ui/dist into go/web, then commit go/web
 ```
 
-Six CI runs failed on that check because `go/web` was not rebuilt before the push.
+Six old CI runs failed on that check because `go/web` was not rebuilt before the push. GitHub runs no checks now, so this script is the only thing that catches it before a release.
 
 Browser tests run on the test server: `~/.claude/shared/pw-remote.sh scripts/e2e.sh tests/<spec>`.
 

@@ -14,16 +14,16 @@ handled on a best-effort basis.
 ## Scope
 
 In scope: the Go single-binary app (`go/`), the embedded dashboard (`go/web/`), the
-Docker packaging, and the documented configuration surface. Out of scope: the Infoblox
+installer scripts, the release files and their signatures, and the documented
+configuration surface. The Docker image no longer receives updates. Out of scope: the Infoblox
 CSP / Infoblox Portal platform itself (report those to Infoblox) and third-party LLM providers.
 
 ## Token handling — read this
 
 - **Never commit `.env` or a real Infoblox token.** `.env` is gitignored, and the
-  Docker image ships no secrets because nothing secret is in the build context:
-  the local build runs from `go/`, and the release image is built by goreleaser
-  from its `dist/` tree plus `extra_files: [templates]`. Secrets reach the
-  container at run time, from the environment.
+  release files ship no secrets because nothing secret is in the build: the
+  release is built from `go/` by `scripts/release-local.sh`. Secrets reach the
+  program at run time, from the environment or the encrypted vault.
 - **If a token is ever exposed, rotate it in the CSP portal**
   (<https://csp.infoblox.com> → User API Keys). Scrubbing the token from files or git
   history does **not** revoke it — only rotation in the portal does.

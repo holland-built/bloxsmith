@@ -21,18 +21,23 @@ settings, and how the security pieces work.
 ## Ways to run it
 
 The install commands are in the README: the
-[quick start](../README.md#quick-start) for Docker Compose, and **Other ways to install** under it
-for Docker without Compose, Homebrew and the installer scripts.
+[quick start](../README.md#quick-start) uses the installer scripts, and **Other ways to install**
+under it covers downloading a release archive yourself.
 
 | Scenario | Command | URL |
 |----------|---------|-----|
-| This computer only (Compose) | `docker compose up -d` | http://localhost:8080 |
-| Whole network (Compose) | `DASHBOARD_TOKEN=<long-random-string> BIND=0.0.0.0 docker compose up -d` | http://host-ip:8080 |
-| Whole network, with HTTPS and a login | `docker compose --profile secure up -d` | https://host-ip:8443 |
-| No Compose | `docker run … ghcr.io/holland-built/bloxsmith:latest` | http://localhost:8080 |
-| No Docker | `bloxsmith` (Homebrew or installer script) | http://localhost:8080 |
+| This computer only | `bloxsmith` | http://localhost:8080 |
+| Whole network | `DASHBOARD_TOKEN=<long-random-string> HOST=0.0.0.0 bloxsmith` | http://host-ip:8080 |
+| Whole network, with HTTPS and a login | Your own proxy in front, see [Behind a reverse proxy](#behind-a-reverse-proxy) | https://host-ip |
 
-The README's **Run it as an always-on server** has the steps for the network and HTTPS rows.
+> **The Docker image no longer receives updates.** New releases are not published to
+> ghcr.io, so `docker compose up -d` and `docker run … ghcr.io/holland-built/bloxsmith:latest`
+> start the last image that was published, and the `update` scripts only say so. The
+> Docker sections below stay for existing installs and for an image you build yourself
+> ([Build the container image locally](#build-the-container-image-locally)). To move
+> an existing Docker install, see **Moving from Docker or Homebrew** in the README.
+
+The README's **Run it as an always-on server** has the steps for the network rows.
 
 If you run from a clone of the repo, compare `.env` with `.env.example` after each `git pull`
 and add any new settings shown in the example. Your existing values are kept.
@@ -49,39 +54,32 @@ The README's **Updating** section has the commands for each install. In short:
 
 | Installed with | Update with |
 |---|---|
-| Docker Compose | `docker compose pull && docker compose up -d`, or double-click the update file |
-| Docker without Compose | `docker pull ghcr.io/holland-built/bloxsmith:latest`, then remove and re-run the container |
-| Homebrew or an installer script | `bloxsmith update`, then `bloxsmith service restart`. The in-app **Update now** button restarts by itself |
+| The installer script or a release archive | The in-app **Update now** button, which restarts by itself, or `bloxsmith update`, then `bloxsmith service restart` |
+| Docker, or Homebrew | No longer updated. Move to the installer script (README, **Moving from Docker or Homebrew**) |
 
 Bloxsmith checks GitHub for a new release only when the dashboard is open or you run
-`bloxsmith update`. It never updates itself without you pressing a button.
-`DISABLE_UPDATE_CHECK=1` turns the check off; the dashboard then shows no update prompt.
-
-In Docker, **Update now** patches the running program only. The next `docker compose pull` or
-any container re-create puts the image's version back, so update Docker installs with the
-commands above. To go back to an older version, pin its tag (below) and run
-`docker compose up -d`. How the update check works inside is in
+`bloxsmith update`. It never updates itself without you pressing a button, unless you
+turn on overnight updates. `DISABLE_UPDATE_CHECK=1` turns the check off; the dashboard
+then shows no update prompt. How the update check works inside is in
 [SHIP.md](SHIP.md#how-the-update-check-works).
+
+In Docker, **Update now** patches the running program only. Any container re-create puts
+the image's old version back, and the image is no longer published, so move to the
+installer script instead.
 
 ### Pinning a version
 
-`:latest` follows every release. To freeze a deploy, use the exact version tag —
-**no `v` prefix, full `major.minor.patch`**, copied from the release badge or the
-[Releases page](https://github.com/holland-built/bloxsmith/releases/latest).
-Shortened (`:3.52`) and `v`-prefixed (`:v3.52.1`) tags are **not** published.
-
-Pinning holds a Docker install on that version: `docker compose pull` fetches the same image
-again. **Update now** still offers newer releases, but in Docker it only patches the running
-program until the container is re-created (see above). Updating a pinned
-deploy means editing the number yourself.
+Install a set version with `sh install.sh --version vX.Y.Z` (on Windows,
+`install.ps1 -Version vX.Y.Z`), using a number from the
+[Releases page](https://github.com/holland-built/bloxsmith/releases). To go back to an
+older version, run the same command with the older number. Your keys and settings are kept.
 
 ---
 
 ## Build from source (dev)
 
-Use this if you're developing or want to build the binary locally instead of pulling
-the image. Requires **Go 1.26+** and **Node 24** (the version CI builds the UI with,
-`.github/workflows/ci.yml`).
+Use this if you're developing or want to build the binary yourself. Requires
+**Go 1.26+** and **Node 24**.
 
 ```bash
 # get the code and go into its folder
@@ -98,8 +96,9 @@ cd go && go build -o bloxsmith .
 
 The copy step is not optional and its absence is silent. `go/web` is committed, so
 `go build` succeeds whether or not you rebuilt the UI — it just bakes in whatever was
-already there. CI runs the same build and checks that every file in `ui/dist` is in
-`go/web` and identical, which is what catches a bundle that was never refreshed.
+already there. `bash scripts/check-ui-dist.sh` runs the same build and checks that every
+file in `ui/dist` is in `go/web` and identical, which is what catches a bundle that was
+never refreshed. The release script runs that check too and refuses a stale `go/web`.
 
 Keys are read from the environment or the in-app vault at runtime — nothing is baked
 into the binary. Point at a `.env` by exporting the vars (`set -a; . ../.env; set +a`)
@@ -352,7 +351,19 @@ never turn a visibly tampered log into a clean one.
 The encrypted vault survives upgrades **as long as the volume stays mounted**
 (`-v noc-vault:/vault`) — `docker rm -f` removes the container, not the volume. What
 you'd otherwise re-type after each upgrade is the **passphrase** to decrypt it.
-Supply it at boot and the dashboard comes up live with no browser step:
+Supply it at boot and the dashboard comes up live with no browser step.
+
+For the installed version (on macOS, `bloxsmith vault-passphrase set` is the better
+choice; see below):
+
+```bash
+# save the passphrase to a file only you can read
+printf '%s' 'your-vault-passphrase' > ~/.noc-vault-pass && chmod 600 ~/.noc-vault-pass
+# start it with the passphrase file, so the vault unlocks on its own
+VAULT_PASSPHRASE_FILE=~/.noc-vault-pass bloxsmith
+```
+
+For an older Docker install (the image no longer receives updates):
 
 ```bash
 # preferred: save the passphrase to a file only you can read, which keeps it out of `docker inspect`
@@ -441,7 +452,7 @@ because "vault unlocked" on its own never told you whether the file you thought 
 had deleted was still in play.
 
 **What it does not buy.** It does **not** make the passphrase secret from this
-machine. The binary is installed by curl, Homebrew or a tarball rather than as a
+machine. The binary is installed by the installer script or a tarball rather than as a
 signed app with a stable identity, so the keychain item cannot be scoped in a way
 that makes other programs prompt — anything running as you can read it back exactly
 as the server does. It also puts the passphrase on a command line for a fraction of
@@ -724,9 +735,8 @@ into an admin bypass or into a forged name in a tamper-evident log.
 ## Security notes
 
 - **Never commit `.env`** (gitignored). Use `.env.example` as the template.
-- The image ships no secrets — nothing secret is in the build context. The local
-  build runs from `go/`; the release image is built by goreleaser from its `dist/`
-  tree plus `extra_files: [templates]`. Secrets arrive at run time via the environment.
+- The release files ship no secrets: nothing secret is in the build, which runs from
+  `go/`. Secrets arrive at run time via the environment or the encrypted vault.
 - The app has **no client auth** on its read/query/account endpoints (writes are
   gated by `DASHBOARD_TOKEN`; with no token they are accepted only from this machine,
   and refused outright when the container is published beyond `127.0.0.1`). CORS is restricted to the
@@ -734,8 +744,6 @@ into an admin bypass or into a forged name in a tamper-evident log.
   can use your Infoblox key indirectly. The binary/compose publish on **`127.0.0.1`
   by default**; `BIND=0.0.0.0` exposes on the LAN, and only then behind your own
   auth/TLS (the `secure` Caddy profile, or a VPN).
-- The compose file mounts the Docker socket into the app for self-update; remove
-  that line if you don't want the dashboard to have Docker control.
 - **Running a reverse proxy? Set `TRUSTED_PROXIES`.** Without it the unlock rate limit
   sees one client — the proxy — so anyone's wrong guesses lock out everybody. See
   [Behind a reverse proxy](#behind-a-reverse-proxy).
@@ -752,12 +760,10 @@ into an admin bypass or into a forged name in a tamper-evident log.
   [what the AI box sends, and what can steer it](#what-the-ai-box-sends-and-what-can-steer-it).
 - Releases are Ed25519-signed with a key that is not in the release, and the in-app updater
   refuses an unsigned or badly-signed one. That authenticates the release pipeline, not the
-  source — someone who can push a tag or steal the CI secret can still sign.
-- Every release ships a signed **SBOM**, so "what libraries are in this?" is answerable
-  without unpacking anything: one per archive for the Go modules, one for the embedded
-  UI's npm closure, and a cosign **attestation** on each architecture of the ghcr image.
-  The UI SBOM is read from the lockfile, so it says what the bundle was built from rather
-  than proving what is in it. See [the SBOM and the image attestation](SHIP.md#whats-inside-a-release-sbom).
+  source: someone who holds the signing key can still sign.
+- Releases no longer ship SBOM files or cosign signatures. To list what a release is built
+  from, read `go/go.mod` and `ui/package-lock.json` at its tag. See
+  [SBOMs and cosign signatures](SHIP.md#sboms-and-cosign-signatures).
 
 See [SECURITY.md](../.github/SECURITY.md) for the policy and how to report a vulnerability,
 and [CONTRIBUTING.md](../.github/CONTRIBUTING.md) for local setup and the test suite.

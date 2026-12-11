@@ -1,16 +1,14 @@
 # Bloxsmith
 
-[![CI](https://img.shields.io/github/actions/workflow/status/holland-built/bloxsmith/ci.yml?branch=master&label=CI)](https://github.com/holland-built/bloxsmith/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/holland-built/bloxsmith?label=release)](https://github.com/holland-built/bloxsmith/releases/latest)
 [![Last commit](https://img.shields.io/github/last-commit/holland-built/bloxsmith)](https://github.com/holland-built/bloxsmith/commits/master)
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![Infoblox](https://img.shields.io/badge/Infoblox-Portal%20%2F%20CSP-0F6EB4)
 ![Runs on](https://img.shields.io/badge/runs%20on-macOS%20%7C%20Windows%20%7C%20Linux-555)
 ![Tests](https://img.shields.io/badge/tests-go%20test%20%7C%20Playwright-2EA44F)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs attention, how full your subnets are, how DNS is answering, and what security blocked. It runs on your own computer, and setup takes about five minutes with Docker Desktop. You end up with a page at <http://localhost:8080> that keeps your API key encrypted on your machine.
+Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs attention, how full your subnets are, how DNS is answering, and what security blocked. It runs on your own computer as one program, and setup takes about five minutes. You end up with a page at <http://localhost:8080> that keeps your API key encrypted on your machine.
 
 ![Bloxsmith Overview page: four items needing attention, recent DNS traffic and changes, and a status card for each service](docs/dashboard.png)
 
@@ -67,145 +65,36 @@ Every page is in the menu down the left side: the everyday ones on top, the rest
 
 ## Quick start
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (free), open it once, and leave it running.
-2. Open a terminal (Terminal on macOS and Linux, Command Prompt on Windows) and paste the block for your computer:
+1. Open a terminal (Terminal on macOS and Linux, Command Prompt on Windows) and paste the block for your computer. Each one downloads the installer, lets you read it, then runs it:
 
-   **macOS**
+   **macOS or Linux**
    ```bash
-   # make a Bloxsmith folder in your home folder and go into it
-   mkdir -p ~/Bloxsmith && cd ~/Bloxsmith
-   # download the file that tells Docker how to run Bloxsmith
-   curl -fsSLO https://raw.githubusercontent.com/holland-built/bloxsmith/master/docker-compose.yml
-   # download the updater you double-click later
-   curl -fsSLO https://raw.githubusercontent.com/holland-built/bloxsmith/master/update.command
-   # allow the updater to run
-   chmod +x update.command
+   # download the installer
+   curl --proto '=https' --tlsv1.2 -fsSLo install.sh https://github.com/holland-built/bloxsmith/releases/latest/download/install.sh
+   # read it before running it; press q to quit
+   less install.sh
+   # run it
+   sh install.sh
    ```
 
    **Windows**
    ```bat
-   REM make a Bloxsmith folder in your user folder
-   mkdir "%USERPROFILE%\Bloxsmith" 2>nul
-   REM go into it
-   cd /d "%USERPROFILE%\Bloxsmith"
-   REM download the file that tells Docker how to run Bloxsmith
-   curl.exe -fsSLO https://raw.githubusercontent.com/holland-built/bloxsmith/master/docker-compose.yml
-   REM download the updater you double-click later
-   curl.exe -fsSLO https://raw.githubusercontent.com/holland-built/bloxsmith/master/update.bat
+   REM download the installer
+   powershell -Command "iwr -UseBasicParsing -OutFile install.ps1 https://github.com/holland-built/bloxsmith/releases/latest/download/install.ps1"
+   REM read it before running it
+   notepad install.ps1
+   REM run it
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-   **Linux**
-   ```bash
-   # make a Bloxsmith folder in your home folder and go into it
-   mkdir -p ~/Bloxsmith && cd ~/Bloxsmith
-   # download the file that tells Docker how to run Bloxsmith
-   curl -fsSLO https://raw.githubusercontent.com/holland-built/bloxsmith/master/docker-compose.yml
-   # download the updater you run later
-   curl -fsSLO https://raw.githubusercontent.com/holland-built/bloxsmith/master/update.sh
-   # allow the updater to run
-   chmod +x update.sh
-   ```
-3. Start it from the same terminal. The first start downloads Bloxsmith and takes a minute or two:
-   ```bash
-   # start Bloxsmith in the background; it also starts again after a reboot
-   docker compose up -d
-   ```
-4. Go to <http://localhost:8080> and pick a passphrase. It unlocks your saved keys.
-5. Make an API key at <https://csp.infoblox.com> (your name, top right > **User API Keys** > **Create**) and paste it into Bloxsmith.
+   The macOS and Linux installer asks one question at the end: whether to start Bloxsmith when you log in.
+2. If the installer did not start it, run `bloxsmith`. On Windows, open a new terminal first so it can find the program.
+3. Go to <http://localhost:8080> and pick a passphrase. It unlocks your saved keys.
+4. Make an API key at <https://csp.infoblox.com> (your name, top right > **User API Keys** > **Create**) and paste it into Bloxsmith.
 
 You only add the key once. It is kept encrypted and survives restarts and updates.
 
 The dashboard then opens with a short **Finish setting up** checklist: AI answers, the demo server, and your logo and name. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
-
-<details>
-<summary><b>What you need</b></summary>
-
-| Where | Needs |
-|---|---|
-| Your computer | Docker Desktop on macOS, Windows or Linux |
-| Infoblox | A Portal login that can create a User API key |
-| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Infra**. Your Infoblox account admin adds it. Everything else works without it |
-| Network | Outbound HTTPS to csp.infoblox.com |
-| Port | 8080 free on your computer, or change `PORT` (see Troubleshooting) |
-
-</details>
-
-<details>
-<summary><b>Updating</b></summary>
-
-Nothing updates on its own unless you turn on overnight updates. Bloxsmith shows a small banner when a newer version is out, and you
-decide when to take it. Your passphrase, keys and saved views are kept, and the dashboard is
-unavailable for about a minute.
-
-| How you installed | What to do |
-|---|---|
-| Quick start on macOS | Double-click `update.command` in the Bloxsmith folder |
-| Quick start on Windows | Double-click `update.bat` in the Bloxsmith folder |
-| Quick start on Linux | Run `./update.sh` in the Bloxsmith folder |
-| Homebrew or an installer script | Click **Update** in the dashboard's header, or run `bloxsmith update` |
-
-To type the Docker update yourself, run this from the Bloxsmith folder. It does the same as the
-update files:
-
-```bash
-# download the newest Bloxsmith and restart it
-docker compose pull && docker compose up -d
-```
-
-All update modes, including pinning a version: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#updating).
-
-</details>
-
-<details>
-<summary><b>Other ways to install (Homebrew, installer script, Docker without Compose)</b></summary>
-
-These skip Docker Compose, so the update files above do not apply to them.
-
-**Docker without Compose, any computer**
-
-```bash
-# run Bloxsmith with two named storage volumes: one for your keys, one for the audit log's signing key
-# PUBLISHED_BIND tells it the port is only on this computer; without it (or a DASHBOARD_TOKEN) it refuses changes
-docker run -d --name bloxsmith -p 127.0.0.1:8080:8080 -e PUBLISHED_BIND=127.0.0.1 -v noc-vault:/vault -v noc-audit-trust:/audit-trust --restart unless-stopped ghcr.io/holland-built/bloxsmith:latest
-```
-
-The two volumes are separate on purpose, so a copy of one is not a copy of both. Leave out the
-second one and the audit log still records everything, but after you replace the container it
-reports *could not verify* instead of *intact*.
-
-**macOS with Homebrew**
-
-```bash
-# install Bloxsmith
-brew install holland-built/tap/bloxsmith
-# start it; it runs until you press Ctrl+C
-bloxsmith
-```
-
-**macOS or Linux installer script**
-
-```bash
-# download the installer
-curl --proto '=https' --tlsv1.2 -fsSLo install.sh https://github.com/holland-built/bloxsmith/releases/latest/download/install.sh
-# read it before running it; press q to quit
-less install.sh
-# run it
-sh install.sh
-```
-
-**Windows installer script** (Command Prompt or PowerShell)
-
-```bat
-REM download the installer
-powershell -Command "iwr -UseBasicParsing -OutFile install.ps1 https://github.com/holland-built/bloxsmith/releases/latest/download/install.ps1"
-REM read it before running it
-notepad install.ps1
-REM run it
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-The macOS and Linux script asks one question at the end: whether to start Bloxsmith when you log
-in. Then open <http://localhost:8080>.
 
 | System | Where the program goes |
 |---|---|
@@ -216,10 +105,87 @@ Both installers check the download's SHA-256 checksum and refuse to install if i
 They also check an Ed25519 signature and refuse if the signature is missing or wrong.
 See **Code signing** below.
 
+<details>
+<summary><b>What you need</b></summary>
+
+| Where | Needs |
+|---|---|
+| Your computer | macOS, Windows or Linux |
+| Infoblox | A Portal login that can create a User API key |
+| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Infra**. Your Infoblox account admin adds it. Everything else works without it |
+| Network | Outbound HTTPS to csp.infoblox.com, and to github.com for updates |
+| Port | 8080 free on your computer, or start it with `bloxsmith --port 9090` |
+
 </details>
 
 <details>
-<summary><b>Commands for the Homebrew and installer-script versions</b></summary>
+<summary><b>Updating</b></summary>
+
+Nothing updates on its own unless you turn on overnight updates. Bloxsmith shows a small banner when a newer version is out, and you
+decide when to take it. Your passphrase, keys and saved views are kept, and the dashboard is
+unavailable for about a minute.
+
+Click **Update** in the dashboard's header. From a terminal, run `bloxsmith update`, then
+`bloxsmith service restart` if it runs at login, or stop and start it yourself if it does not.
+
+The Docker image and the Homebrew tap no longer receive updates. If you installed either way,
+see **Moving from Docker or Homebrew** below.
+
+All update modes, including pinning a version: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#updating).
+
+</details>
+
+<details>
+<summary><b>Moving from Docker or Homebrew</b></summary>
+
+Earlier versions of this guide installed Bloxsmith with Docker or Homebrew. New releases are no
+longer published to either, so those copies stay on the version they have. Your keys can come
+with you.
+
+**From Docker.** Save a backup out of the container, stop it, install with the installer script
+above, then restore the backup into the new copy before you start it:
+
+```bash
+# write a backup inside the container
+docker exec bloxsmith /app/bloxsmith vault-backup /tmp/backup.tar.gz --force
+# copy it out to the current folder
+docker cp bloxsmith:/tmp/backup.tar.gz .
+# stop the Docker copy so it no longer holds port 8080; its volumes are kept
+docker stop bloxsmith
+# after running the installer: put the backup into the installed copy
+bloxsmith vault-restore ./backup.tar.gz --confirm restore --force
+```
+
+Unlock it with the passphrase you used in Docker. The audit log's signing key is not in the
+backup on purpose ([why](docs/DEPLOYMENT.md#backup--restore)), so the restored log reports
+*could not verify* instead of *intact*. When the new copy works, remove the Docker one (see
+**Uninstall** below).
+
+**From Homebrew.** Your keys live in your user folder, not in Homebrew, so they stay where they
+are. Remove the Homebrew copy, then run the installer script above:
+
+```bash
+# remove the login service first, because Homebrew does not know about it
+bloxsmith service uninstall
+# remove the Homebrew copy; your settings and keys are kept
+brew uninstall bloxsmith
+```
+
+</details>
+
+<details>
+<summary><b>Other ways to install (download the files yourself)</b></summary>
+
+Every [release](https://github.com/holland-built/bloxsmith/releases/latest) has an archive for
+each system (`macOS_universal.tar.gz`, `linux_amd64.tar.gz`, `linux_arm64.tar.gz`,
+`windows_amd64.zip`) and a `checksums.txt` to check them against. Unpack the one for your
+computer and run `bloxsmith` from that folder, keeping the `templates` folder next to the
+program. The installer script does the same steps for you and checks the signature too.
+
+</details>
+
+<details>
+<summary><b>Commands for the installed version</b></summary>
 
 | Command | What it does |
 |---|---|
@@ -265,40 +231,25 @@ The **Demo server** page builds a NIOS-X server on Proxmox while a customer watc
 
 > [!WARNING]
 > LAN mode has no login. Anyone on your network can open the dashboard and query your Infoblox
-> tenant with your key. Lock the vault when you are not using it, or use the secure proxy below.
+> tenant with your key. Lock the vault when you are not using it, or put a proxy with a login in front of it.
 
 <details>
 <summary><b>Run it as an always-on server</b></summary>
 
 ```bash
-# expose Bloxsmith to your whole network; the token is what lets people make changes
-DASHBOARD_TOKEN=pick-a-long-random-string BIND=0.0.0.0 docker compose up -d
+# listen on every network address; the token is what lets people make changes
+DASHBOARD_TOKEN=pick-a-long-random-string HOST=0.0.0.0 bloxsmith
 ```
 
 Without `DASHBOARD_TOKEN`, a network-facing Bloxsmith refuses every change (provisioning, deletes,
 tenant keys) and only shows data. Paste the token into Settings so your browser sends it.
 
-The safer choice is the secure proxy: HTTPS with a username and password on port 8443, while
-Bloxsmith itself only listens on the machine. It needs the whole repo, because the proxy reads
-`deploy/Caddyfile`. The quick-start folder does not have it.
+The safer choice is HTTPS with a username and password in front of it, while Bloxsmith itself only
+listens on the machine. Put your own reverse proxy in front: [Behind a reverse
+proxy](docs/DEPLOYMENT.md#behind-a-reverse-proxy) has the settings. The `secure` profile in this
+repo's `docker-compose.yml` runs the Docker image, which no longer receives updates.
 
-```bash
-# get the repo, which includes the proxy settings
-git clone https://github.com/holland-built/bloxsmith && cd bloxsmith
-# make your own copy of the settings file
-cp .env.example .env
-# turn a password into the hash the proxy stores (use your own password)
-docker run --rm caddy caddy hash-password -p 'your-password'
-# open the settings: set BIND=127.0.0.1 and paste the hash into BASIC_AUTH_HASH
-nano .env
-# start Bloxsmith and the proxy; open https://<server>:8443
-docker compose --profile secure up -d
-```
-
-Leave `BASIC_AUTH_HASH` empty and the proxy has no working password. Leave `BIND` at `0.0.0.0`
-and anyone can still skip the proxy by using port 8080.
-
-Your keys are encrypted in the `noc-vault` volume. If you turn on auto-unlock, the passphrase is
+Your keys are encrypted on disk. If you turn on auto-unlock, the passphrase is
 stored on the same machine, so the encryption protects a stolen disk or backup, not a machine
 someone is already logged in to. [What the encryption is worth](docs/DEPLOYMENT.md#what-aes-encrypted-vault-is-worth-exactly).
 
@@ -320,7 +271,7 @@ The backup file holds your vault already encrypted, so it is as secret as your p
 audit signing key and `.env` are not in it on purpose: [why, and the restore
 checks](docs/DEPLOYMENT.md#backup--restore).
 
-With Docker, with or without Compose:
+With an older Docker install, with or without Compose:
 
 ```bash
 # write a backup to the container's temporary folder, outside the vault volume
@@ -332,7 +283,7 @@ docker cp bloxsmith:/tmp/backup.tar.gz .
 The copy in the container's temporary folder is gone when the container is replaced, and the next
 backup overwrites it.
 
-With Homebrew or an installer script:
+With the installed version:
 
 ```bash
 # save everything into one file only you can read
@@ -342,7 +293,7 @@ bloxsmith vault-backup ./backup.tar.gz
 To restore, stop Bloxsmith first. A running copy keeps the old vault in memory and can write it
 back over the restore. `--force` replaces the files the backup holds and leaves other files alone.
 
-With Docker, with or without Compose, from the folder that holds `backup.tar.gz`. In Command
+With an older Docker install, from the folder that holds `backup.tar.gz`. In Command
 Prompt, write `%cd%` where it says `$PWD`:
 
 ```bash
@@ -354,7 +305,7 @@ docker run --rm -v noc-vault:/vault -v "$PWD":/backup:ro ghcr.io/holland-built/b
 docker start bloxsmith
 ```
 
-With Homebrew or an installer script, stop Bloxsmith (Ctrl+C, or `bloxsmith service stop` if it
+With the installed version, stop Bloxsmith (Ctrl+C, or `bloxsmith service stop` if it
 runs at login), then:
 
 ```bash
@@ -368,30 +319,6 @@ bloxsmith vault-restore ./backup.tar.gz --confirm restore --force
 <summary><b>Uninstall</b></summary>
 
 Each method keeps your keys unless you add the delete option.
-
-**Docker Compose**, from your Bloxsmith folder:
-
-```bash
-# stop and remove Bloxsmith, keep your keys
-docker compose down
-```
-
-```bash
-# stop and remove Bloxsmith and delete its volumes, including your keys
-docker compose down -v
-```
-
-**Docker without Compose:**
-
-```bash
-# stop and remove Bloxsmith, keep your keys
-docker rm -f bloxsmith
-```
-
-```bash
-# stop and remove Bloxsmith and delete its volumes, including your keys and the audit signing key
-docker rm -f bloxsmith && docker volume rm noc-vault noc-audit-trust
-```
 
 **macOS or Linux installer script:**
 
@@ -417,7 +344,31 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -Purge
 ```
 
-**Homebrew:**
+**Older Docker Compose install**, from your Bloxsmith folder:
+
+```bash
+# stop and remove Bloxsmith, keep your keys
+docker compose down
+```
+
+```bash
+# stop and remove Bloxsmith and delete its volumes, including your keys
+docker compose down -v
+```
+
+**Older Docker install without Compose:**
+
+```bash
+# stop and remove Bloxsmith, keep your keys
+docker rm -f bloxsmith
+```
+
+```bash
+# stop and remove Bloxsmith and delete its volumes, including your keys and the audit signing key
+docker rm -f bloxsmith && docker volume rm noc-vault noc-audit-trust
+```
+
+**Older Homebrew install:**
 
 ```bash
 # remove the login service first, because Homebrew does not know about it
@@ -439,24 +390,24 @@ rm -rf ~/Library/Application\ Support/bloxsmith
 <details>
 <summary><b>Code signing</b></summary>
 
-Releases are built and published by GitHub Actions. The Windows and macOS programs are not
-signed by Apple or Microsoft, which is why the warnings in Troubleshooting appear.
+Releases are built and signed on the maintainer's computer and uploaded to GitHub, which only
+stores the files. The Windows and macOS programs are not signed by Apple or Microsoft, which is
+why the warnings in Troubleshooting appear.
 
-Each release's `checksums.txt` has two signatures:
+Each release's `checksums.txt` is signed with one Ed25519 key, in two forms:
 
-| Signature | Checked by | What it proves |
-|---|---|---|
-| Ed25519 | The installer and the in-app updater, automatically | This project published the release. Both refuse a release with a missing or bad signature |
-| Cosign (keyless) | You, by hand | Which GitHub workflow run built the files |
+| File | Checked by |
+|---|---|
+| `checksums.txt.ed25519` | The in-app updater and `bloxsmith update` |
+| `checksums.txt.sshsig` | Both installer scripts, with `ssh-keygen` |
 
-The Ed25519 public key is built into every program (`go/signing.go`) and pinned in both installer scripts,
-so the key that decides whether a release is genuine does not come with the release. It stops
-someone who can change release files. It does not stop someone who controls this repo's CI.
+Both refuse a release with a missing or bad signature. The public key is built into every program
+(`go/signing.go`) and pinned in both installer scripts, so the key that decides whether a release
+is genuine does not come with the release. It stops someone who can change release files. It
+does not stop someone who holds the signing key.
 
-```bash
-# check that checksums.txt was signed by this repo's release workflow
-cosign verify-blob --certificate checksums.txt.pem --signature checksums.txt.sig --certificate-identity-regexp '^https://github\.com/holland-built/bloxsmith/\.github/workflows/release\.yml@refs/tags/' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
-```
+Some older releases also carried a cosign signature or SBOM files. Releases from v3.245.0 on have
+neither.
 
 Report signing problems in the GitHub issue tracker.
 
@@ -516,12 +467,16 @@ E2E_SKIP_LIVE=1 npm run test:e2e
 | `deploy/` | Settings for the optional secure proxy |
 | `third_party/` | The Inter font, and the open-source projects the provisioning engine is based on |
 
-The files at the top level stay there because something reads them by that path. The quick
-start downloads `docker-compose.yml` and the `update` files from there. The release build
+The files at the top level stay there because something reads them by that path. Older Docker
+installs downloaded `docker-compose.yml` and the `update` files from there; the `update` files
+now only say that the Docker image no longer receives updates. The release build
 packs `LICENSE` and `NOTICE.md`. The release tool reads its steps from `SHIP.md`, and
 `package.json` and `playwright.config.ts` set up the browser tests. `.env.example` is the
 settings template for Docker Compose. `CLAUDE.md` holds the notes Claude Code loads for this repo, and
 `IMPROVE_TASKS.md` lists the tasks the design checks run on the Overview page.
+
+Releases are built, signed and published from the maintainer's computer with
+`bash scripts/release-local.sh vX.Y.Z`: [docs/SHIP.md](docs/SHIP.md#release) has what it checks.
 
 Full reference, including every setting: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 

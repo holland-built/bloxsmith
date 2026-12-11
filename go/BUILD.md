@@ -7,11 +7,11 @@ the distribution layer (Phase 2 of `plans/030-go-single-binary-migration.md`).
 ## Prerequisites
 
 - Go toolchain (see `go/go.mod` — currently `go 1.26.9`).
-- goreleaser v2: `brew install goreleaser` **or**
-  `go install github.com/goreleaser/goreleaser/v2@latest`.
-- For the container image only: Docker with buildx (release step, not build step).
+- goreleaser v2: `go install github.com/goreleaser/goreleaser/v2@latest`, or your
+  package manager's copy.
 
-All commands run **from the `go/` directory** (the config lives at `go/.goreleaser.yaml`
+All commands run **from the `go/` directory** (the configs live at `go/.goreleaser.yaml` and
+`go/.goreleaser.local.yaml`
 because the module and the embedded `web/` assets both live here).
 
 ## Local test build (NO publish)
@@ -43,55 +43,43 @@ curl -s localhost:8099/api/update/check
 curl -s localhost:8099/ | head
 ```
 
+To build exactly what a release would contain, signed with a throwaway key and sent
+nowhere, run `bash scripts/release-local.sh --dry-run` from the repo root. The files
+land in `go/dist`.
+
 ## Real release (publishes)
 
-Canonical path is the **tag-triggered CI workflow** (`.github/workflows/release.yml`):
-cut a **semver** tag on `master` and push it — CI runs goreleaser (see `docs/SHIP.md`).
+Releases are built, signed and published from the maintainer's Mac, from a clean
+checkout of `origin/master`, with one command run from the repo root:
 
 ```bash
-# tag the release with its version number, for example v2.2.0
-git tag vX.Y.Z
-# push the tag; CI builds and publishes the release
-git push origin vX.Y.Z
+# build with go/.goreleaser.local.yaml, sign with the Keychain key, publish
+bash scripts/release-local.sh vX.Y.Z
 ```
 
-Local fallback: stage the installers into `go/` first (goreleaser's
-`release.extra_files` globs them without a `../` prefix, which its zglob rejects
-at publish time — the copies are gitignored):
+`docs/SHIP.md` lists what it checks before anything is public. GitHub only stores
+the files; the GitHub Actions workflows are disabled. A release contains:
+- per-OS archives (`.tar.gz`, Windows `.zip`), each with the `templates` folder,
+  `LICENSE` and `NOTICE.md`
+- `checksums.txt`, signed as `checksums.txt.ed25519` (checked by the app) and
+  `checksums.txt.sshsig` (checked by the installers)
+- `version.json` and both installers (`install.sh`, `install.ps1`)
 
-```bash
-# copy the installers next to the Go code, where goreleaser looks for them
-cd go && cp ../scripts/install.sh ../scripts/install.ps1 .
-# build and publish the release using your GitHub login
-GITHUB_TOKEN=$(gh auth token) goreleaser release --clean
-```
+No Docker image, Homebrew formula, SBOM or cosign signature is published any more.
+`go/.goreleaser.yaml` and `go/Dockerfile.goreleaser` still describe those and are
+kept only for reference.
 
-The release (CI, or the local `cd go && goreleaser release --clean` fallback)
-produces and publishes:
-- per-OS archives (`.tar.gz`, Windows `.zip`) + `checksums.txt` (go-selfupdate verifies against it)
-- a **GitHub Release** (tag `vX.Y.Z`) — the in-app update banner keys off this
-- the third-party demo/seed **templates**, fetched by goreleaser's `before` hook
-  and bundled into each archive (next to the binary) and the image at `/templates`
-- a **Homebrew formula** pushed to `holland-built/homebrew-tap`
-  → `brew install holland-built/tap/bloxsmith` (CI: gated on `HOMEBREW_TAP_TOKEN`)
-- **Windows**: no winget. Windows users run `scripts/install.ps1` (auto-attached
-  to each release) or download the `_windows_amd64.zip` directly.
-- both installers (`scripts/install.sh`, `scripts/install.ps1`) auto-attached via
-  goreleaser `release.extra_files` — no manual upload.
-- a **container image** to `ghcr.io/holland-built/bloxsmith` (`:latest` + `:vX.Y.Z`,
-  distroless, multi-arch), **cosign keyless-signed** in CI — same env contract as
-  before, drops into the existing `docker-compose.yml` + `noc-vault` volume unchanged.
+**Windows**: no winget. Windows users run `install.ps1` from the release or download
+the `_windows_amd64.zip` directly.
 
-## Secrets/tokens needed at real-release time (not for `--snapshot`)
+## What a real release needs (not for `--snapshot`)
 
-- `GITHUB_TOKEN` — creating the GitHub Release and uploading its archives,
-  checksums and `release.extra_files` (needs `contents:write` on **this** repo).
-  It does *not* cover the homebrew-tap push — see `HOMEBREW_TAP_TOKEN` below.
-- Registry auth for ghcr push (`docker login ghcr.io`, `write:packages`) — the
-  release workflow uses the built-in `GITHUB_TOKEN`.
-- `HOMEBREW_TAP_TOKEN` (CI, optional) — PAT with repo scope on `homebrew-tap` to
-  enable the brew channel in CI; absent → CI runs `--skip=homebrew`, release still succeeds.
-- ghcr **image** signing is **live**: `release.yml` cosign keyless-signs the images
-  (GitHub OIDC, `id-token: write` — no stored key). Binary code signing (Apple
-  notarization `$99/yr`, Windows Authenticode) stays deliberately deferred — the
-  standalone binary and Homebrew/Windows installs remain unsigned (checksum-verified).
+- `gh` signed in with write access to this repo; the script passes its token to
+  goreleaser to create the draft release and upload the files.
+- The Ed25519 signing key in the macOS Keychain (service `bloxsmith-release-signing`,
+  account `ed25519`). Its public half must match `go/release-key-new.pub` and the key
+  pinned in `scripts/install.sh`.
+- `goversioninfo` on PATH, for the Windows program details.
+- Binary code signing (Apple notarization, Windows Authenticode) stays deliberately
+  deferred. The programs are checksum-verified and Ed25519-signed, not signed by
+  Apple or Microsoft.
