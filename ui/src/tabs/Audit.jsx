@@ -1,4 +1,5 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
@@ -504,14 +505,8 @@ function LoadOlder({ more }) {
   if (!more.canLoadOlder) return null
   return (
     <div className="flex items-center gap-2 mb-2">
-      <button
-        type="button"
-        onClick={more.loadOlder}
-        disabled={more.loadingOlder}
-        className={`${FIELD_CLS} disabled:opacity-60`}
-      >
-        {more.loadingOlder ? 'Loading older…' : 'Load older'}
-      </button>
+      <Button onClick={more.loadOlder} disabled={more.loadingOlder}
+        label={more.loadingOlder ? 'Loading older…' : 'Load older'} />
       {more.olderError ? (
         <span className="text-note" style={{ color: COLORS.warn }}>
           could not load older entries — {more.olderError}
@@ -777,9 +772,7 @@ function CspAuditTable({ panelId }) {
             onKeyDown={(e) => e.key === 'Enter' && runSearch(q)}
             className={`${FIELD_CLS} w-[220px] max-w-full`}
           />
-          <button onClick={() => runSearch(q)} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-            {loading ? 'Searching…' : 'Search'}
-          </button>
+          <Button onClick={() => runSearch(q)} label={loading ? 'Searching…' : 'Search'} />
           {/* `500` here is the `_limit` CSPAudit sends upstream, not a fact
               about the tenant (go/internal/dashboard/csp.go). The server has
               always returned `truncated` alongside the rows and this chip threw
