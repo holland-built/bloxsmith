@@ -3110,6 +3110,7 @@ export function PreviewApply({
   stale = false,
   disabled = false,
   applyDisabled = false, // extra gate on Apply only (admin role, typed confirm)
+  hideChangeRef = false, // another visible confirmation owns the shared field
   applyNote,
   onPreview,
   onApply,
@@ -3162,7 +3163,7 @@ export function PreviewApply({
   const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full order-last !mt-0" />
   const bitsFor = (label) => showApply && (
     <>
-      {cr.on && <ChangeRefField value={cr.ref} onChange={cr.change} />}
+      {cr.on && !hideChangeRef && <ChangeRefField value={cr.ref} onChange={cr.change} />}
       <button
         type="button"
         onClick={onApply}
