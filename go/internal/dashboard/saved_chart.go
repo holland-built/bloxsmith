@@ -59,6 +59,20 @@ func ValidSavedChart(name string, raw any) (map[string]any, error) {
 		return nil, err
 	}
 	out := map[string]any{"v": 1, "title": title, "tab": tab, "picks": p}
+	if raw, exists := c["show"]; exists {
+		show, ok := raw.(string)
+		if !ok || !slices.Contains([]string{"bar", "sideways", "line", "area", "donut", "table"}, show) {
+			return nil, fmt.Errorf("show must be bar, sideways, line, area, donut or table")
+		}
+		out["show"] = show
+	}
+	if raw, exists := c["colour"]; exists {
+		colour, ok := raw.(float64)
+		if !ok || colour < 1 || colour > 8 || colour != float64(int(colour)) {
+			return nil, fmt.Errorf("colour must be a whole number from 1 to 8")
+		}
+		out["colour"] = colour
+	}
 	// replaces: the built-in panel this chart stands in for. Only one Build a
 	// chart draws exactly, and only on that panel's own page.
 	if r, ok := c["replaces"]; ok {
