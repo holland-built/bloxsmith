@@ -116,6 +116,9 @@ test('select all remains reachable on a phone and unknown states explain why', a
   await expect(unknown).not.toBeChecked();
   await expect(list.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
   await expect(list.locator('table')).toHaveClass(/dt-stack/);
+  // The visible words are the box's label: tapping them toggles it.
+  await list.locator('.ax-asset-select-all > span[aria-hidden]').click();
+  await expect(all).not.toBeChecked();
 });
 
 for (const theme of ['light', 'dark']) {

@@ -41,7 +41,10 @@ export default function AssetTable({ rows, columns, ticks, onTicks, disabled, ..
       })} />,
   }
   return <div className="ax-asset-table">
-    {phone && <div className="ax-asset-select-all">{all}<span>Select all on this page</span></div>}
+    {phone && <div className="ax-asset-select-all">{all}
+      {/* Tapping the words ticks the box too; the box keeps its own accessible name. */}
+      <span aria-hidden="true" onClick={event => event.currentTarget.parentElement.querySelector('input[type="checkbox"]')?.click()}>Select all assets on this page</span>
+    </div>}
     <DataTable {...props} rows={rows} columns={[selection, ...columns]} />
   </div>
 }
