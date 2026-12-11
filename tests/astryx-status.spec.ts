@@ -136,6 +136,7 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
       });
     });
     console.log(`Status contrast ${theme} ${width}: ${JSON.stringify(pairs)}`);
+    for (const pair of pairs) expect(pair.ratio, pair.selector).toBeGreaterThanOrEqual(4.5);
     if (process.env.STATUS_SHOT_PHASE) {
       await page.screenshot({ path: `/private/tmp/astryx-status-shots/${process.env.STATUS_SHOT_PHASE}-parts-${theme}-${width}.png`, fullPage: true });
     }
