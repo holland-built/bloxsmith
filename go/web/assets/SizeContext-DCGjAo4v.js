@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-XKyaHtl9.js";import{i as t}from"./vendor-react-C1iE8mnY.js";import{O as n}from"./popoverOperations-1W00W7CL.js";var r=e(t(),1),i=n(`SizeContext`,1,null);i.displayName=`SizeContext`;function a(e,t=`md`){let n=(0,r.use)(i);return e??n??t}i.Provider;export{a as t};
