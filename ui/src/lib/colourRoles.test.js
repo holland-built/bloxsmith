@@ -71,7 +71,7 @@ const HOUSE = {
   dark: ['#08090a', '#141516', '#f7f8f8', '#8a8f98', '#23252a', '#0071e3', '#ffffff', '#1c1d21', '#62666d', '#2997ff', '#64af4c', '#ff705d', '#ffce2f'],
   light: ['#ffffff', '#f5f5f7', '#1d1d1f', '#66666b', '#d2d2d7', '#0071e3', '#ffffff', '#e8e8ed', '#86868b', '#0066cc', '#198100', '#c9303a', '#8a6a00'],
 }
-const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'info', 'ok', 'crit', 'warn']
+const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'link', 'ok', 'crit', 'warn']
 const CHART_PALETTE = {
   dark: {
     series: ['#2997ff', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
@@ -114,7 +114,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
       [['txt', 'field-txt', 'chart-tooltip-text'], 'text-primary'],
       [['muted', 'dim', 'tick', 'chart-tick', 'chart-tooltip-muted', 'other-text'], 'text-secondary'],
       [['pick-bg', 'chart-no-data'], 'accent-muted'],
-      [['link'], 'info'], [['status-success'], 'ok'],
+      [['link'], 'link'], [['status-success'], 'ok'],
       [['sev-high', 'status-error'], 'crit'], [['status-warning', 'status-warning-edge'], 'warn'],
     ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
     assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
@@ -156,9 +156,9 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     pairs.push(...['accent', 'ok', 'crit', 'warn'].map((bg) => [`--color-on-${bg}`, `--color-${bg}`]))
     pairs.push(...['ok', 'crit', 'warn', 'neutral'].map((kind) => [`--pill-${kind}-fg`, `--pill-${kind}-bg`]))
     // These small labels also appear on cards and neutral chips.
-    pairs.push(['--color-info', '--color-bg'])
+    pairs.push(['--color-link', '--color-bg'])
     pairs.push(...surfaces.map((bg) => ['--color-purple-text', `--color-${bg}`]))
-    pairs.push(['--color-info', '--color-card'], ['--color-purple-text', '--color-card'], ['--color-crit', '--pill-neutral-bg'])
+    pairs.push(['--color-link', '--color-card'], ['--color-purple-text', '--color-card'], ['--color-crit', '--pill-neutral-bg'])
     const failures = pairs.flatMap(([fg, bg]) => {
       if (!value(block, fg) || !value(block, bg)) return [`missing ${fg} or ${bg}`]
       const ratio = contrast(value(block, fg), value(block, bg))

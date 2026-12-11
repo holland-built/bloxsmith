@@ -1,4 +1,16 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 @import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "../generated/theme/house.css";
+
+/* Keep bare app text as it was before Astryx's prose defaults. Components
+   still receive their own typography in the later Astryx layers. */
+@layer base {
+  :where(h1, h2, h3, h4, h5, h6, p) { font: inherit; color: inherit; }
+  :where(small) { font-family: inherit; font-weight: inherit; color: inherit; }
+  :where(small, code, pre) { line-height: inherit; }
+}
 
 /* Tailwind v4 auto-detects its sources and scans COMMENTS as readily as code,
    so a file that merely DOCUMENTS a class name keeps that class's rule alive in
@@ -85,8 +97,7 @@
   --color-dim: var(--color-text-secondary);
   --color-grid: var(--color-border);
   --color-tick: var(--color-text-secondary);
-  --color-info: #2997FF;
-  --color-link: var(--color-info);
+  --color-link: #2997FF;
   /* A measured series and a healthy state remain separate roles. */
   --color-series: #2997FF;
   --color-purple: #1E8A96;
@@ -237,7 +248,6 @@
   --color-accent-pressed: #005FC2;
   --color-accent-muted: #E8E8ED;
   --color-field-border: #86868B;
-  --color-info: #0066CC;
   --color-link: #0066CC;
   --color-series: #0071E3;
   --color-purple: #0A7E8C;
@@ -503,6 +513,12 @@ body {
   color: var(--color-txt);
   background: var(--color-bg);
   min-height: 100vh;
+}
+
+/* The foundation adds a Theme wrapper, not a new text scale for existing pages. */
+#root > [data-astryx-theme="bloxsmith-house"] {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 /* Theme-aware scrollbars — tell the browser the UI's color scheme so native

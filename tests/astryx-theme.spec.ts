@@ -1,0 +1,77 @@
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+test.beforeEach(async ({ page }) => {
+  await installBaselineWorld(page);
+});
+
+for (const hasTouch of [false, true]) {
+  test.describe(hasTouch ? 'touch' : 'mouse', () => {
+    test.use({ hasTouch, viewport: { width: 390, height: 844 } });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`Inter is the computed font inside the ${colorScheme} Astryx Theme wrapper`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        await page.goto('/#overview');
+        const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
+        await expect(wrapper).toBeVisible();
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(hasTouch);
+        await page.evaluate(() => document.fonts.ready);
+        for (const element of [wrapper, wrapper.locator('h1'), wrapper.locator('button').first()]) {
+          await expect(element).toHaveCSS('font-family', /^Inter,/);
+        }
+        expect(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'))).toBe(true);
+        expect(await page.evaluate(() => [...document.fonts].some(f => /Figtree/i.test(f.family)))).toBe(false);
+        const body = await page.locator('body').evaluate(el => {
+          const style = getComputedStyle(el);
+          return { fontSize: style.fontSize, lineHeight: style.lineHeight };
+        });
+        await expect(wrapper).toHaveCSS('font-size', body.fontSize);
+        await expect(wrapper).toHaveCSS('line-height', body.lineHeight);
+        await expect(wrapper.locator('main p').first()).toHaveCSS('line-height', body.lineHeight);
+        const heading = await wrapper.locator('main h2').first().evaluate(el => {
+          const style = getComputedStyle(el);
+          return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+        });
+        const bodyLeading = parseFloat(body.lineHeight) / parseFloat(body.fontSize);
+        expect(Number.isFinite(bodyLeading)).toBe(true);
+        expect(Number.isFinite(heading)).toBe(true);
+        expect(heading).toBe(bodyLeading);
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCSS('font-family', /^Inter,/);
+      });
+    }
+  });
+}
+
+test('html and Astryx keep the effective theme through Auto, light and dark', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/#overview');
+  const html = page.locator('html');
+  const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
+  const toggle = page.locator('header [data-theme-toggle]');
+  async function effective(mode: 'light' | 'dark') {
+    await expect(html).toHaveAttribute('data-theme', mode);
+    await expect(wrapper).toHaveAttribute('data-theme', mode);
+    await expect(wrapper).toHaveCSS('color-scheme', mode);
+  }
+  await effective('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await effective('dark');
+  await toggle.click(); // Auto -> Light, independent of the dark computer.
+  await effective('light');
+  await page.reload();
+  await effective('light');
+  await toggle.click(); // Light -> Dark.
+  await effective('dark');
+  await page.reload();
+  await effective('dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await effective('dark');
+  await toggle.click(); // Dark -> Auto.
+  await effective('light');
+  await page.reload();
+  await effective('light');
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('system');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await effective('dark');
+});

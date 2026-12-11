@@ -2,12 +2,24 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { ThemeProvider } from './lib/theme.jsx'
+import { Theme } from '@astryxdesign/core/theme'
+import { bloxsmithHouseTheme as houseTheme } from '../generated/theme/bloxsmith-house.js'
+import { ThemeProvider, useTheme } from './lib/theme.jsx'
 import { followMovedAddress } from './lib/automateJobs.js'
 
 // Before any page reads the address, here and on every later change of it.
 followMovedAddress()
 window.addEventListener('hashchange', followMovedAddress)
+
+// eslint-disable-next-line react/only-export-components -- This is the createRoot entry point.
+function ThemedApp() {
+  const { effective } = useTheme()
+  return (
+    <Theme theme={houseTheme} mode={effective}>
+      <App />
+    </Theme>
+  )
+}
 
 // Wait for Inter before the first draw. Tables and panel headers size their
 // columns by measuring text on a canvas, once, when they first render; if that
@@ -25,7 +37,7 @@ Promise.race([fontReady, cap]).then(() => {
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <ThemeProvider>
-        <App />
+        <ThemedApp />
       </ThemeProvider>
     </StrictMode>,
   )

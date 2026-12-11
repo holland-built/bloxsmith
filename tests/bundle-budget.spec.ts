@@ -84,7 +84,13 @@ import { test, expect } from './fixtures';
 // Merging demo mode with the collapsed rail's hover list took the route to
 // 419,975 B (135 B over): the entry chunk 155,103 -> 156,183 B, because JobNav's
 // hover timers, focus and Escape handling live in the always-loaded rail.
-const BUDGET_BYTES = 416 * 1024; // 425,984 B
+// RAISED 416 -> 526 KB on 2026-12-10, with the chunks that grew identified.
+// The Astryx foundation (Theme only; the measurement Button was removed) took
+// #automate?job=network from 400,848 B to 538,017 B: vendor-astryx adds 118,352 B,
+// the entry grows 159,183 -> 177,870 B (+18,687: the built house theme), and the
+// route's other chunks add 130 B. vendor-react stays 218,754 B; charts stays off
+// the route. 526 KB is the smallest whole-KB ceiling that fits (607 B spare).
+const BUDGET_BYTES = 526 * 1024; // 538,624 B
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
