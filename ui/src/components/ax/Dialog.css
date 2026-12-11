@@ -1,0 +1,52 @@
+/* The picked preview has no overlay layouts. Preserve the existing shells,
+   including full-width phone drawers, while Astryx owns modal presentation. */
+.ax-dialog.ax-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: 420px;
+  max-width: 100%;
+  height: fit-content;
+  max-height: 80vh;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-surface);
+  background: var(--color-card);
+  color: var(--color-txt);
+  font: inherit;
+  outline: none;
+  box-shadow: none;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  /* Replacing a ready stand-in must not replay an entrance or move its fields. */
+  animation: none;
+  transition: none;
+  transform: none;
+  opacity: 1;
+}
+.ax-dialog[open] { display: flex; flex-direction: column; }
+.ax-dialog.ax-dialog::backdrop { background: var(--color-scrim); animation: none; transition: none; opacity: 1; }
+.ax-dialog.ax-dialog > div, .ax-dialog-mount, .ax-dialog-content, .ax-dialog-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  max-height: inherit;
+  overscroll-behavior: contain;
+}
+.ax-dialog.ax-dialog > div { overflow: visible; background: inherit; }
+.ax-dialog--settings.ax-dialog, .ax-dialog--docs.ax-dialog {
+  margin: 0 0 0 auto;
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  border-left: 1px solid var(--color-card-border);
+  border-radius: 0;
+}
+.ax-dialog--settings.ax-dialog { width: 760px; box-shadow: var(--shadow-overlay); }
+.ax-dialog--help.ax-dialog { max-width: calc(100% - 32px); }
+.ax-dialog--docs .ax-dialog-body, .ax-dialog--help .ax-dialog-body { padding: 20px; overflow-y: auto; display: block; }
+.ax-dialog--palette.ax-dialog { top: 18vh; bottom: auto; margin: 0 auto; max-height: none; box-shadow: var(--shadow-overlay); border-color: var(--color-border); }
+.ax-dialog--palette .ax-dialog-body { display: block; }
+.ax-dialog--palette [role="listbox"] { overscroll-behavior: contain; }
