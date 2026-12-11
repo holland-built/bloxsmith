@@ -87,7 +87,7 @@ test('a failed list says it is trying again, then offers Try again once the retr
   expect(await reason.evaluate((el) => getComputedStyle(el).color)).toBe(await mutedColour(page));
 });
 
-test('the Try again button in a failed panel is the size of a header button', async ({ page }) => {
+test('the Try again button in a failed panel is 28px tall, the Astryx small button', async ({ page }) => {
   test.setTimeout(60_000);
   await everyFeedFails(page);
   await page.goto('/#network');
@@ -96,6 +96,21 @@ test('the Try again button in a failed panel is the size of a header button', as
   const s = await again.evaluate((el) => ({ font: getComputedStyle(el).fontSize, padTop: getComputedStyle(el).paddingTop, height: el.getBoundingClientRect().height }));
   await expect(again).toHaveAttribute('data-size', 'sm');
   expect(s).toEqual({ font: '14px', padTop: '8px', height: 28 });
+});
+
+// Error states are often the first place a button appears, which is when the
+// app may not answer. A button file that cannot download must leave a plain
+// Try again in place, not replace the tab with "This page could not load".
+test('a failed panel keeps a working Try again when the button file cannot load', async ({ page }) => {
+  test.setTimeout(60_000);
+  await everyFeedFails(page);
+  await page.route('**/assets/Button-*.js', (r) => r.abort());
+  await page.goto('/#network');
+  const again = page.locator('[data-feed-unavailable]').getByRole('button', { name: 'Try again' }).first();
+  await expect(again).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('This page could not load')).toHaveCount(0);
+  await again.click();
+  await expect(page.getByText('This page could not load')).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) {

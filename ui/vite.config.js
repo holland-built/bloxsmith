@@ -74,7 +74,7 @@ export default defineConfig({
               // Keep theme code cached without pulling lazy controls into the
               // shell's initial download. Controls get their own async chunks.
               name: 'vendor-astryx',
-              test: /[\\/]node_modules[\\/](?:@astryxdesign[\\/](?:core[\\/]dist[\\/]theme|theme-neutral)|@stylexjs)[\\/]/,
+              test: /[\\/]node_modules[\\/](?:@astryxdesign[\\/](?:core[\\/]dist[\\/]theme[\\/]|theme-neutral)|@stylexjs)[\\/]/,
             },
             {
               // recharts and everything it drags in. 7 of the 15 tabs import

@@ -59,13 +59,16 @@ for (const [name, getClasses] of secondary) {
   })
 }
 
-test('Try again uses the shared button with a quiet card fill and the border token', () => {
+// The picked preview (B1) keeps Astryx's own secondary: a grey fill, no border.
+// The plain stand-in shown while Astryx loads uses the same grey.
+test('Try again uses the shared button in the picked secondary look', () => {
   assert.match(ui, /<Button onClick=\{onRetry\} label="Try again" \/>/)
   const button = read('components/ax/Button.css')
-  const secondary = button.match(/\.ax-button\[data-variant="secondary"\]\s*\{([^}]+)\}/)?.[1]
-  assert.ok(secondary, 'missing secondary button styling')
-  assert.match(secondary, /background-color:\s*var\(--color-background-card\)/)
-  assert.match(secondary, /border:\s*1px solid var\(--color-border\)/)
+  assert.doesNotMatch(button, /\.ax-button\[data-variant="secondary"\]/)
+  const plain = button.match(/\.ax-button-plain\s*\{([^}]+)\}/)?.[1]
+  assert.ok(plain, 'missing the plain stand-in styling')
+  assert.match(plain, /background-color:\s*var\(--color-accent-muted\)/)
+  assert.match(plain, /border:\s*1px solid transparent/)
 })
 
 for (const marker of ['data-panel-menu-toggle=""', 'data-panel-help-toggle=""']) {
