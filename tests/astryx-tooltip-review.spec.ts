@@ -36,6 +36,105 @@ test.describe('phone', () => {
   }
 });
 
+test.describe('short phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 480 } });
+  for (const fallback of [false, true]) {
+    test(`ranking help never covers its trigger and can be read whole (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
+      if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
+      await page.goto('/#infra');
+      const trigger = page.getByRole('button', { name: 'How hosts are ranked' });
+      await trigger.tap();
+      const tip = page.getByRole('tooltip').filter({ visible: true });
+      if (fallback) await expect(page.locator('[data-ax-failed]').first()).toBeAttached();
+      else await expect(page.locator('.astryx-tooltip:visible')).toHaveCount(1);
+      await expect(tip).toBeVisible();
+      await page.waitForTimeout(300);
+      const apart = async () => {
+        const a = (await trigger.boundingBox())!;
+        const t = (await tip.boundingBox())!;
+        return t.y >= a.y + a.height + 7 || t.y + t.height <= a.y - 7;
+      };
+      expect(await apart(), 'the tip sits clear of its trigger').toBe(true);
+      // Whatever side the app picked, scrolling the page brings the whole tip into view.
+      const t = (await tip.boundingBox())!;
+      if (t.y + t.height > 480) await page.evaluate(by => window.scrollBy(0, by), t.y + t.height - 480 + 8);
+      if (t.y < 0) await page.evaluate(by => window.scrollBy(0, by), t.y - 8);
+      await expect.poll(async () => {
+        const box = (await tip.boundingBox())!;
+        return box.y >= 0 && box.y + box.height <= 480;
+      }).toBe(true);
+      await expect(tip).toBeVisible();
+      expect(await apart(), 'still clear of its trigger after scrolling').toBe(true);
+    });
+  }
+});
+
+test.describe('open and closed by hand', () => {
+  test.use({ viewport: { width: 1440, height: 1000 } });
+  for (const fallback of [false, true]) {
+    const name = fallback ? 'fallback' : 'Astryx';
+    const setUp = async (page: Page) => {
+      if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
+      await page.goto('/#overview');
+      const trigger = page.locator('.br-label').filter({ hasText: 'New issues' });
+      await trigger.waitFor();
+      await page.waitForTimeout(400);
+      return { trigger, tip: page.getByRole('tooltip').filter({ visible: true }) };
+    };
+
+    test(`a tip closed by a second click stays closed when the pointer leaves (${name})`, async ({ page }) => {
+      const { trigger, tip } = await setUp(page);
+      await trigger.hover();
+      await expect(tip).toBeVisible();
+      await trigger.click();
+      await expect(tip).toBeVisible();
+      await trigger.click();
+      await expect(tip).toBeHidden();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+      await expect(tip).toBeHidden();
+    });
+
+    test(`Escape on the tip closes it only until the pointer leaves (${name})`, async ({ page }) => {
+      const { trigger, tip } = await setUp(page);
+      await trigger.hover();
+      await expect(tip).toBeVisible();
+      const t = (await tip.boundingBox())!;
+      await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+      await page.keyboard.press('Escape');
+      await expect(tip).toBeHidden();
+      await page.mouse.move(0, 0);
+      await trigger.hover();
+      await expect(tip, 'the next hover opens it').toBeVisible();
+      await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+      await page.keyboard.press('Escape');
+      await expect(tip).toBeHidden();
+      await page.mouse.move(0, 0);
+      await trigger.focus();
+      await expect(tip, 'the next keyboard focus opens it').toBeVisible();
+    });
+
+    test(`a keyboard-opened tip stays open while text on it is selected (${name})`, async ({ page }) => {
+      const { trigger, tip } = await setUp(page);
+      await trigger.focus();
+      await expect(tip).toBeVisible();
+      // A person reads before selecting; Astryx also ignores presses that land
+      // while its layer is still arriving.
+      await page.waitForTimeout(600);
+      const t = (await tip.boundingBox())!;
+      await page.mouse.move(t.x + 14, t.y + t.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(200);
+      await expect(tip).toBeVisible();
+      await page.mouse.move(t.x + t.width - 14, t.y + t.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+      await expect(tip).toBeVisible();
+      expect(await page.evaluate(() => String(getSelection()))).not.toBe('');
+    });
+  }
+});
+
 for (const target of ['edge', 'gap']) {
   for (const fallback of [false, true]) {
     test(`pointer can rest on the ${target} (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {

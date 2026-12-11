@@ -47,7 +47,8 @@ export default function Tooltip({ tip, children, className = '', as: Tag = 'span
   const leave = event => {
     untrack()
     if (pinned === false) { setHovered(false); setPinned(null); return }
-    const hide = () => { untrack(); setHovered(false) }
+    // Leaving also ends an Escape hold, as leaving the trigger does above.
+    const hide = () => { untrack(); setHovered(false); setPinned(p => (p === false ? null : p)) }
     const inside = (x, y) => onTipOrTrigger(anchor.current, surfaceOf(body.current), x, y)
     if (!inside(event.clientX, event.clientY)) { hide(); return }
     // Follow the pointer across the gap and over the tip; close once it is off both.
@@ -98,12 +99,14 @@ export default function Tooltip({ tip, children, className = '', as: Tag = 'span
   const triggerProps = hasTip ? {
     className: `${prefix}-tipwrap ${className}`, tabIndex: 0,
     'data-open': pinned === true || undefined, 'data-closed': pinned === false || undefined,
-    onFocus: () => { pressingTip.current = false; locate(); setFocused(true) },
+    // Only keyboard focus opens the tip, as :focus-visible did before: the
+    // focus a click leaves behind must not reopen a tip the click closed.
+    onFocus: event => { pressingTip.current = false; locate(); setFocused(event.currentTarget.matches(':focus-visible')) },
     onBlur: () => {
       setFocused(false)
-      // The separate surface can take focus on touch. Keep a tapped tip
-      // pinned while its text is being read or selected.
-      if (!pressingTip.current) setPinned(null)
+      // A press on the tip (to read or select its text) moves focus off the
+      // trigger. Pin the tip so it stays open; otherwise blur ends any pin.
+      setPinned(pressingTip.current ? true : null)
     },
     onPointerEnter: event => { if (event.pointerType !== 'touch') enter() },
     onPointerLeave: event => { if (event.pointerType !== 'touch') leave(event) },

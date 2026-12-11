@@ -262,7 +262,7 @@ function SecurityToday({ sec, panelId }) {
       title="Security today"
       // No count at all while it is unknown, rather than "— events".
       right={sec.loading || secDead || !countLabel ? null : (
-        <Tip tip={scopeTip} prefix="dy" className="dy-tip-end text-note text-muted" data-tip-align="end">
+        <Tip tip={scopeTip} prefix="dy" className="text-note text-muted" data-tip-align="end">
           <span>{countLabel}</span>
         </Tip>
       )}
@@ -340,7 +340,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
       panelId={panelId}
       title="Top capacity risks"
       note="least room left"
-      right={<Tip tip="The 10 with the fewest free addresses. Tiny networks (8 addresses or fewer) are left out." prefix="dy" className="dy-tip-end text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
+      right={<Tip tip="The 10 with the fewest free addresses. Tiny networks (8 addresses or fewer) are left out." prefix="dy" className="text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
     >
       {!loading && stale && !feedDead && <StaleNote />}
       {loading ? (

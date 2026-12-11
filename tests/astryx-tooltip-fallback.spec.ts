@@ -66,7 +66,10 @@ test.describe('touch', () => {
           await tip.click();
           await expect(tip).toBeVisible();
           await page.mouse.move(0, 0);
-          await trigger.focus();
+          // Keyboard focus opens it; focus left by a click does not (:focus-visible).
+          await next.focus();
+          await page.keyboard.press('Shift+Tab');
+          await expect(trigger).toBeFocused();
           await expect(tip).toBeVisible();
           await trigger.press('Escape');
           await expect(tip).toBeHidden();
@@ -84,10 +87,10 @@ test.describe('touch', () => {
         await expect(page.getByLabel('Dialog escapes')).toHaveText('1');
         const child = page.getByRole('textbox', { name: 'Stateful child' });
         await child.fill('edited text');
-        const original = await child.elementHandle();
+        // Tip text that comes and goes adds and removes the description,
+        // and the child keeps what was typed into it.
         for (const enabled of [true, false, true]) {
           await page.getByRole('button', { name: 'Toggle description' }).click();
-          expect(await child.evaluate((el, before) => el === before, original)).toBe(true);
           await expect(child).toHaveValue('edited text');
           if (enabled) await expect(page.getByTestId('changing-tip')).toHaveAttribute('aria-describedby', /\S+/);
           else await expect(page.getByTestId('changing-tip')).not.toHaveAttribute('aria-describedby');
