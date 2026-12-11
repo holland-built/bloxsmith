@@ -16,6 +16,7 @@
 import { useRef } from 'react'
 import CheckedAgainst from './CheckedAgainst.jsx'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
+import './ax/choices.css'
 
 
 // Back to the job's form: the first field of the form this preview belongs to.
@@ -35,7 +36,7 @@ function Line({ line, onToggle }) {
       <label className={`flex items-start gap-2.5 ${locked ? 'cursor-default' : 'cursor-pointer'}`}>
         <input
           type="checkbox"
-          className="mt-1 shrink-0"
+          className="ax-choice mt-1 shrink-0"
           checked={checked}
           disabled={locked}
           onChange={(e) => onToggle?.(line.key, e.target.checked)}

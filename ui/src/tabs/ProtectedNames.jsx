@@ -7,6 +7,7 @@ import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, sele
 import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
 import './ProtectedNames.css'
 import Select from '../components/ax/Select.jsx'
+import '../components/ax/choices.css'
 
 const TILES = [['in_use', 'In use by a device'], ['open', 'Open to anyone'], ['blocked', 'Lookups blocked'], ['unchecked', 'Could not check']]
 const REGISTER_WARNING = 'Blocking lookups does not stop a device registering the name again.'
@@ -233,7 +234,7 @@ function ProtectedNamesDemoContent() {
             <h2>{group.title}</h2>
             {group.rows?.length ? <table><thead><tr><th scope="col">Name</th><th scope="col">Who has it</th><th scope="col">State</th><th scope="col">Suggested</th></tr></thead>
               <tbody>{group.rows.map((row, i) => <tr key={`${row.name}-${row.view}-${i}`}>
-                <td><label className="pn-name"><input type="checkbox" aria-label={`Select ${row.name}${row.view ? ` in ${row.view}` : ''}`} disabled={off || !row.can_block} checked={rowNames(row).every(name => nameSet.has(name)) && !!row.can_block} onChange={(e) => select(row, e.target.checked)} /><span>{row.name}</span></label>
+                <td><label className="pn-name"><input type="checkbox" className="ax-choice" aria-label={`Select ${row.name}${row.view ? ` in ${row.view}` : ''}`} disabled={off || !row.can_block} checked={rowNames(row).every(name => nameSet.has(name)) && !!row.can_block} onChange={(e) => select(row, e.target.checked)} /><span>{row.name}</span></label>
                   {row.domains?.length ? <details className="pn-context"><summary>{row.domains.length} domains</summary>{row.domains.join(', ')}</details> : (row.zone || row.view) && <p className="pn-context">{[row.zone, row.view].filter(Boolean).join(' · ')}</p>}</td>
                 <td>{row.holder || (row.state === 'unchecked' ? 'Could not check' : row.state === 'open' ? 'Nobody' : 'No holder reported')}</td>
                 <td><span className={`pn-state pn-${row.state}`}>{stateText(row)}</span></td>

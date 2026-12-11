@@ -9,6 +9,7 @@ import { canRemoveOriginal, groupCopyRows } from '../lib/zoneCopy.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from './ax/Select.jsx'
 import ScrollBox from './ScrollBox.jsx'
+import './ax/choices.css'
 
 const TH = 'text-left font-medium text-muted px-2 py-1 border-b border-line break-normal'
 const TD = 'px-2 py-1 border-b border-line align-top break-words'
@@ -158,7 +159,7 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
         <option value="">Choose a zone</option>{zones.filter(z => z.id).map(z => <option key={z.id} value={z.id}>{z.fqdn} ({z.view || 'default'})</option>)}
       </Select></label>
       <fieldset className="wizard-choices"><legend className="mb-2">What do you want to do?</legend>{[[false, 'Copy'], [true, 'Move']].map(([value, label]) => <label key={label} className="wizard-choice">
-        <input type="radio" name="zone-copy-mode" checked={move === value} onChange={() => { clearPlan(); setMove(value) }} />{label}
+        <input type="radio" className="ax-choice" name="zone-copy-mode" checked={move === value} onChange={() => { clearPlan(); setMove(value) }} />{label}
       </label>)}</fieldset>
       <p>A move copies and verifies first. Removing the original is a separate step.</p><p>Up to 5,000 records per zone.</p>
     </> },
@@ -198,7 +199,7 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
       <p style={{ color: COLORS.crit }}>This cannot be undone.</p>
       {removePlan?.message && <p>{removePlan.message}</p>}
       {removePlan?.plan && <ScrollBox label="Scrollable list of what will be removed" className="max-h-[320px]"><ul>{removePlan.plan.map((r, i) => <li key={i}>{r.label || r.id}</li>)}</ul></ScrollBox>}
-      {!removed && <label className="flex items-start gap-2"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I have checked the copy and want to remove the original zone and its records.</label>}
+      {!removed && <label className="flex items-start gap-2"><input type="checkbox" className="ax-choice" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I have checked the copy and want to remove the original zone and its records.</label>}
       {reference}
       {source.data?.writable === false && <p>The source tenant is read only. It must allow changes before the original can be removed.</p>}
       <PreviewApply status={removeState} onPreview={() => remove(true)} onApply={() => remove(false)} destructive
