@@ -6,6 +6,9 @@ import ChangeRefField from './ChangeRefField.jsx'
 import ViaLine from './ViaLine.jsx'
 
 // This write has no MCP tool. Like the other API fallbacks, say why beside it.
+// "1 asset", "2 assets".
+const countAssets = (n) => `${n} ${n === 1 ? 'asset' : 'assets'}`
+
 const API_REASON = 'the MCP has no tool to manage or unmanage assets'
 
 export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
@@ -67,14 +70,14 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   const leftOut = [...(preview?.left_out || []), ...(result?.left_out || [])]
   return (
     <section ref={panel} tabIndex={-1} aria-labelledby={id} className="as-manage-panel" data-asset-manage-preview="">
-      <h3 id={id}>{result?.undo ? 'Undo asset change' : `${label} ${n} assets`}</h3>
+      <h3 id={id}>{result?.undo ? 'Undo asset change' : `${label} ${countAssets(n)}`}</h3>
       {tooMany && <p role="alert" className="text-warn">Select no more than 100 assets per change. {rows.length} are selected.</p>}
       {busy === 'preview' && !tooMany && <p role="status">Checking the selected assets…</p>}
       {error && <p role="alert" className="text-crit">{error}</p>}
       {preview && !attempted && <>
         <dl className="as-manage-facts">
           <dt>Will change</dt><dd>{preview.assets?.map(row => row.name || row.cqid).join(', ') || 'None'}</dd>
-          <dt>Token use</dt><dd>{n} {action === 'manage' ? 'more' : 'fewer'} managed assets count toward your licence</dd>
+          <dt>Token use</dt><dd>{n} {action === 'manage' ? 'more' : 'fewer'} managed {n === 1 ? 'asset counts' : 'assets count'} toward your licence</dd>
           <dt>Left out</dt><dd>{preview.left_out?.length ? <ul>{preview.left_out.map(row => <li key={row.cqid} className="text-warn">{row.name || rows.find(selected => selected.cqid === row.cqid)?.name || row.cqid}: {row.reason}</li>)}</ul> : 'None'}</dd>
           <dt>Change reference</dt><dd className="as-manage-ref">{refBox}</dd>
         </dl>
@@ -83,8 +86,8 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       {readOnly && <p className="text-note text-muted">{tenantName} is read-only. Changes are off.</p>}
       {writing && <p role="status" className="mt-3">{busy === 'undo' ? 'Undoing the change' : 'Applying the change'} and checking the inventory. This can take up to 60 seconds.</p>}
       {result && !writing && <div role="status" className="mt-3">
-        <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${result.changed_count} assets changed.`
-          : result.outcome === 'unverified' ? `Not confirmed yet: ${result.not_confirmed_count} assets. ${result.changed_count} confirmed changed.`
+        <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${countAssets(result.changed_count)} changed.`
+          : result.outcome === 'unverified' ? `Not confirmed yet: ${countAssets(result.not_confirmed_count)}. ${result.changed_count} confirmed changed.`
           : result.message || result.error || 'The change was refused.'}</p>
         {result.outcome !== 'rejected' && <ol className="as-manage-checks" aria-label="Inventory checks">
           {[1, 2, 3].map(check => <li key={check} className={check <= result.checks ? 'text-ok' : 'text-muted'}>Check {check} {check <= result.checks ? '✓' : '…'}</li>)}
@@ -93,7 +96,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       </div>}
       <div className="as-manage-actions">
         <button type="button" className="as-manage-button" disabled={writing} onClick={onClose}>{attempted ? 'Close' : 'Cancel'}</button>
-        {preview && !attempted && <button type="button" className="as-manage-button as-manage-primary" disabled={!!busy || readOnly || referenceBlocked || !n} onClick={() => send()}>{label} {n} assets</button>}
+        {preview && !attempted && <button type="button" className="as-manage-button as-manage-primary" disabled={!!busy || readOnly || referenceBlocked || !n} onClick={() => send()}>{label} {countAssets(n)}</button>}
         {result?.undo_available && <button type="button" className="as-manage-button" disabled={!!busy || readOnly || referenceBlocked} onClick={() => send(true)}>Undo</button>}
       </div>
       <ViaLine text={`${attempted ? 'Used' : 'Through'} the Infoblox API: ${API_REASON}`} />
