@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"bloxsmith/internal/audit"
 )
@@ -713,7 +714,20 @@ func TestTenantWriteRoutesAreRecordedOnDisk(t *testing.T) {
 
 		before := *hits
 		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, lockReq(method, liveRun(method, path)))
+		req := lockReq(method, liveRun(method, path))
+		if path == zoneCopyStreamPath {
+			// This stream takes its write target from a saved check. Supply one
+			// so the refusal exercises the write lock, not a missing-plan guard.
+			id, unknown := d.requestIdentity(req)
+			if unknown != "" {
+				t.Fatalf("zone copy audit fixture has no tenant identity: %s", unknown)
+			}
+			d.zoneCopies.Store("audit-zone-copy", &zoneCopyPlan{
+				at: time.Now(), sourceID: id, sourceTag: d.restFor(req).TenantTag(), destID: id,
+			})
+			req.URL.RawQuery = "plan=audit-zone-copy"
+		}
+		h.ServeHTTP(rr, req)
 
 		if rr.Code != http.StatusForbidden {
 			t.Fatalf("%s answered %d instead of refusing — this test cannot say anything about the audit "+
