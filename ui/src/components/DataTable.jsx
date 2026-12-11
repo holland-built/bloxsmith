@@ -6,6 +6,7 @@ import { compareCells } from '../lib/sortCompare.js'
 import { sortWords } from '../lib/sortWords.js'
 import { statusTone } from '../lib/statusWord.js'
 import { feedCountLabel, feedCountTitle } from '../lib/feedCount.js'
+import Select from './ax/Select.jsx'
 
 // ---------- extracted shared helpers ----------
 
@@ -791,7 +792,7 @@ export function DataTable({
     phone && sortable.length ? (
       <label className="flex items-center gap-2 text-note text-muted px-2.5 pb-1.5">
         Sort by
-        <select
+        <Select
           className={`${FIELD_CLS} min-w-0`}
           value={activeSort?.key ? `${activeSort.key}|${activeSort.dir}` : ''}
           onChange={(e) => {
@@ -809,7 +810,7 @@ export function DataTable({
               <option key={`${c.key}|desc`} value={`${c.key}|desc`}>{down}</option>,
             ]
           })}
-        </select>
+        </Select>
       </label>
     ) : null
 

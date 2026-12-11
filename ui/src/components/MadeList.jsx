@@ -21,6 +21,7 @@ import { canDelete, when } from '../lib/madeDelete.js'
 import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { deletedWhen, RESTORE_KINDS } from '../lib/madeRestore.js'
+import Select from './ax/Select.jsx'
 
 const RestoreCheck = lazy(() => import('./RestoreCheck.jsx'))
 
@@ -176,13 +177,13 @@ export default function MadeList({ ro, empty }) {
             <div className="flex gap-1.5" role="group" aria-label="Show">
               {CHIPS.map(([v, label]) => <Chip key={v} on={status === v} onClick={() => setStatus(v)}>{label}</Chip>)}
             </div>
-            <select aria-label="Kind" className={FIELD_CLS} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <Select aria-label="Kind" className={FIELD_CLS} value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">All kinds</option>
               {kindsPresent(items).map((k) => <option key={k} value={k}>{k}</option>)}
-            </select>
-            <select aria-label="Sort" className={FIELD_CLS} value={sort} onChange={(e) => { setSort(e.target.value); setToggled({}) }}>
+            </Select>
+            <Select aria-label="Sort" className={FIELD_CLS} value={sort} onChange={(e) => { setSort(e.target.value); setToggled({}) }}>
               {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-            </select>
+            </Select>
           </div>
         </>
       )}

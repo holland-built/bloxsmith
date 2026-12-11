@@ -5,6 +5,7 @@ import { COLORS, FIELD_CLS, FOCUS_RING, GREYED } from '../components/ui.jsx'
 import { authFetch, vpost } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import Select from '../components/ax/Select.jsx'
 
 // Build a lab: one customer's network, reservations and DNS names in a NIOS
 // Grid and one cloud, one step at a time (go/internal/lab does the work). Nothing
@@ -237,27 +238,27 @@ export default function Lab() {
               <input id="lab-customer" className={FIELD_CLS} value={form.customer} maxLength={80} autoComplete="off" onChange={(e) => set({ customer: e.target.value })} />
             </Field>
             <Field label="Grid space">
-              <select className={FIELD_CLS} value={form.space} onChange={(e) => set({ space: e.target.value, networkView: '', dnsView: '', parent: '', nios: '' })}>
+              <Select className={FIELD_CLS} value={form.space} onChange={(e) => set({ space: e.target.value, networkView: '', dnsView: '', parent: '', nios: '' })}>
                 <option value="">{!state ? 'Loading…' : 'Choose a Grid space'}</option>
                 {(state?.spaces || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              </Select>
             </Field>
             {form.space && !grid && !gridError && <p className="text-note text-muted mb-3">Reading the Grid…</p>}
             <Problem text={gridError} />
             {grid && grid.networkViews.length > 1 && (
               <Field label="Network view">
-                <select className={FIELD_CLS} value={form.networkView} onChange={(e) => set({ networkView: e.target.value, dnsView: '', parent: '' })}>
+                <Select className={FIELD_CLS} value={form.networkView} onChange={(e) => set({ networkView: e.target.value, dnsView: '', parent: '' })}>
                   <option value="">Choose a network view</option>
                   {grid.networkViews.map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </Select>
               </Field>
             )}
             {views.length > 1 && (
               <Field label="DNS view">
-                <select className={FIELD_CLS} value={form.dnsView} onChange={(e) => set({ dnsView: e.target.value })}>
+                <Select className={FIELD_CLS} value={form.dnsView} onChange={(e) => set({ dnsView: e.target.value })}>
                   <option value="">Choose a DNS view</option>
                   {views.map((v) => <option key={v.name}>{v.name}</option>)}
-                </select>
+                </Select>
               </Field>
             )}
             <Field label="Parent block">
@@ -311,9 +312,9 @@ export default function Lab() {
             <li>The customer name is in every DNS name. <code className="font-mono">.test</code> never clashes with a real domain.</li>
           </>}>
             <Field label="Size">
-              <select className={FIELD_CLS} value={form.size} onChange={(e) => set({ size: Number(e.target.value) })}>
+              <Select className={FIELD_CLS} value={form.size} onChange={(e) => set({ size: Number(e.target.value) })}>
                 {chosen.usable.map((count, i) => <option key={i} value={24 + i}>/{24 + i} ({count} usable in {chosen.label})</option>)}
-              </select>
+              </Select>
             </Field>
             <fieldset className="mb-3 text-copy">
               <legend className="mb-1">Reservations</legend>

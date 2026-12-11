@@ -3,6 +3,7 @@ import { FIELD_CLS } from './ui.jsx'
 import { API_KEY_BOX } from '../lib/secretBox.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { vpost } from '../lib/authFetch.js'
+import Select from './ax/Select.jsx'
 
 // The AI tab's provider: one form, used in Settings > Integrations and in the
 // setup checklist. Any provider that takes OpenAI-style chat requests works;
@@ -125,19 +126,19 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
           title={ai.key || hasKey ? undefined : 'Paste the API key first'}>Find models</button>
       </div>
       {models.length > 0 && (
-        <select aria-label="Models this provider offers" className={`${inCls} mb-1.5`} value={models.includes(ai.model) ? ai.model : ''}
+        <Select aria-label="Models this provider offers" className={`${inCls} mb-1.5`} value={models.includes(ai.model) ? ai.model : ''}
           onChange={(e) => setAi((a) => ({ ...a, model: e.target.value, msg: '', err: '' }))}>
           <option value="" disabled>Pick from {models.length} models</option>
           {models.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
+        </Select>
       )}
       <input id={`${idPrefix}-model`} {...MACHINE_TEXT} className={inCls} value={ai.model} placeholder="empty = the app's default"
         onChange={(e) => setAi((a) => ({ ...a, model: e.target.value, msg: '', err: '' }))} />
       <label htmlFor={`${idPrefix}-effort`} className="block text-note text-dim mt-2 mb-1">Effort</label>
-      <select id={`${idPrefix}-effort`} className={inCls} value={ai.effort}
+      <Select id={`${idPrefix}-effort`} className={inCls} value={ai.effort}
         onChange={(e) => setAi((a) => ({ ...a, effort: e.target.value, before: null, msg: '', err: '' }))}>
         {EFFORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-      </select>
+      </Select>
       <div className="text-note text-dim mt-1">How long the model thinks before answering. Higher is slower and uses more of the daily allowance. Not every model takes every level, so Test before saving. Claude ignores it.</div>
       <label htmlFor={`${idPrefix}-key`} className="block text-note text-dim mt-2 mb-1">API key</label>
       <input id={`${idPrefix}-key`} className={inCls} type="password" {...API_KEY_BOX} value={ai.key}

@@ -24,6 +24,7 @@ function mount(settings = {}, builds = []) {
   const context = {
     React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
     useRefGate: () => ({ blocked: false }), authFetch: request, vpost: request,
+    Select: 'select',
     setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id }, clearTimeout(id) { timers.delete(id) },
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
     useState(initial) {

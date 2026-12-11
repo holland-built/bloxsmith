@@ -24,6 +24,7 @@ import './Dns.css'
 import { formatTime } from '../lib/dates.js'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import Select from '../components/ax/Select.jsx'
 
 // THE DNS PAGE IN THE OVERVIEW'S LOOK (2026-11-10).
 //
@@ -392,9 +393,9 @@ function FailedLookups({ panelId }) {
       span={2}
       title="Failed Lookups"
       right={
-        <select aria-label="Time window" className={FIELD_CLS} value={win} onChange={(e) => pick(e.target.value)}>
+        <Select aria-label="Time window" className={FIELD_CLS} value={win} onChange={(e) => pick(e.target.value)}>
           {FAILURE_WINDOWS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-        </select>
+        </Select>
       }
     >
       {v.state === 'loading' ? (

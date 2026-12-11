@@ -28,6 +28,7 @@ import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import Select from '../components/ax/Select.jsx'
 
 const inputCls = FIELD_CLS
 const RTYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'PTR', 'NS', 'CAA']
@@ -488,7 +489,7 @@ export function DnsPanel({ start = {}, ro = false }) {
           />
         </Field>
         <Field label="Type">
-          <select className={inputCls} value={type} onChange={(e) => {
+          <Select className={inputCls} value={type} onChange={(e) => {
             // PTR lives in reverse zones and everything else in forward ones, so
             // crossing that line drops a zone the new list no longer holds.
             if ((e.target.value === 'PTR') !== (type === 'PTR')) setZoneId('')
@@ -498,7 +499,7 @@ export function DnsPanel({ start = {}, ro = false }) {
             <optgroup label="More types">
               {RTYPES.filter((t) => !COMMON_RTYPES.includes(t)).map((t) => <option key={t} value={t}>{t}</option>)}
             </optgroup>
-          </select>
+          </Select>
         </Field>
         <Field label="Name">
           <input {...MACHINE_TEXT} className={inputCls} value={name} onChange={(e) => { setName(e.target.value); flow.markStale() }} placeholder="host or @" />

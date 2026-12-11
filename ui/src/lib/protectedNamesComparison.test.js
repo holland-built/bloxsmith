@@ -58,7 +58,7 @@ async function mountComparison() {
   })
   assert.deepEqual(errors, [])
   const Component = vm.runInNewContext(`${code.replace('export default ', '')}\nProtectedNamesComparison`, {
-    ...data, useState, useRef, useEffect, authFetch, MACHINE_TEXT, AbortController, React: { Fragment: 'fragment' },
+    ...data, useState, useRef, useEffect, authFetch, MACHINE_TEXT, AbortController, Select: 'select', React: { Fragment: 'fragment' },
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
   })
   let nodes = []

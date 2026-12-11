@@ -3,6 +3,7 @@ import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js
 import { tokenFetch } from '../lib/authFetch.js'
 import { setGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
+import Select from './ax/Select.jsx'
 
 // Long enough that repeated presses cannot keep emptying the server's cache
 // while the slowest reads (3.5-7.5s cold) are still coming back.
@@ -35,7 +36,7 @@ export function RefreshControl() {
   return (
     <span className="frame-refresh" data-off={choice === 'off' ? '' : undefined}>
       {choice === 'off' && <span className="frame-refresh-off">{REFRESH_OFF}</span>}
-      <select
+      <Select
         aria-label="Automatic refresh"
         title="How often this page reloads its data"
         value={choice}
@@ -43,7 +44,7 @@ export function RefreshControl() {
         className="h-8 w-[66px] sm:w-[76px] px-1 rounded-control border border-field-border bg-field text-note text-field-txt hover:border-border-hover"
       >
         {REFRESH_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-      </select>
+      </Select>
       <button
         type="button"
         onClick={refreshNow}

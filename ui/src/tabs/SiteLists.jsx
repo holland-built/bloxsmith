@@ -26,6 +26,7 @@ import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import Wizard from '../components/Wizard.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { siteListNeeds } from '../lib/moreWizardRules.js'
+import Select from '../components/ax/Select.jsx'
 
 // The six actions a policy takes for a list, in the order people reach for
 // them, each with what it means for someone visiting one of the sites.
@@ -391,11 +392,11 @@ function TopCompare({ tops, cmp, use, onUse }) {
         </div>
       )}
       <Field label={`Which of the top ${n.toLocaleString()} go in`}>
-        <select className={FIELD_CLS} value={use} onChange={(e) => onUse(e.target.value)}>
+        <Select className={FIELD_CLS} value={use} onChange={(e) => onUse(e.target.value)}>
           {USE.filter((u) => (u.id === 'inforank' ? !inforank.error : u.id === 'network' ? !network.error : cmp)).map((u) => (
             <option key={u.id} value={u.id}>{u.label}</option>
           ))}
-        </select>
+        </Select>
       </Field>
     </div>
   )
@@ -670,27 +671,27 @@ export default function SiteLists() {
 
           <div className="flex flex-col gap-1">
             <Field label="What the policy does with these sites">
-              <select className={FIELD_CLS} value={action} aria-describedby="sl-action-says" onChange={(e) => edit(setAction)(e.target.value)}>
+              <Select className={FIELD_CLS} value={action} aria-describedby="sl-action-says" onChange={(e) => edit(setAction)(e.target.value)}>
                 {ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-              </select>
+              </Select>
             </Field>
             <span id="sl-action-says" className="text-note text-muted">{ACTIONS.find((a) => a.id === action)?.says}</span>
           </div>
 
           {isRedirect && (
             <Field label="Block page">
-              <select className={FIELD_CLS} value={redirect} onChange={(e) => edit(setRedirect)(e.target.value)}>
+              <Select className={FIELD_CLS} value={redirect} onChange={(e) => edit(setRedirect)(e.target.value)}>
                 <option value="">Infoblox block page</option>
                 {redirects.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
+              </Select>
             </Field>
           )}
 
           <Field label="Where the rule goes (rules are checked from the top)">
-            <select className={FIELD_CLS} value={position} disabled={!policy} onChange={(e) => edit(setPosition)(e.target.value)}>
+            <Select className={FIELD_CLS} value={position} disabled={!policy} onChange={(e) => edit(setPosition)(e.target.value)}>
               <option value="0">First, before every other rule</option>
               {rules.map((r, i) => <option key={i} value={String(i + 1)}>After rule {i + 1}: {ruleWords(r)}</option>)}
-            </select>
+            </Select>
           </Field>
 
           </> },

@@ -12,6 +12,7 @@ import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { setHashParams } from '../lib/hash.js'
 import { DASH } from '../lib/measured.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import Select from '../components/ax/Select.jsx'
 
 const NO_ROWS = Object.freeze([])
 // Rows to a page; every row is reachable by Previous and Next or by the search.
@@ -129,7 +130,7 @@ export default function CloudPlan({ panelId, hp }) {
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
             <label htmlFor={id} className="text-copy">Planned IP space</label>
-            <select
+            <Select
               id={id}
               className={`${FIELD_CLS} max-w-full min-w-0`}
               value={space}
@@ -139,7 +140,7 @@ export default function CloudPlan({ panelId, hp }) {
               <option value="">{spaces.loading ? 'Loading…' : 'Choose…'}</option>
               {space && !list.some((s) => s.id === space) && <option value={space}>{space}</option>}
               {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            </Select>
             {space && <button type="button" className={`${FIELD_CLS} cursor-pointer`} onClick={() => setRound((n) => n + 1)}>Refresh</button>}
           </div>
           {space ? <Report key={space} report={report} /> : <Empty>Pick the IP space that holds your plan.</Empty>}
