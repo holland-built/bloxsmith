@@ -113,6 +113,27 @@ test('a failed panel keeps a working Try again when the button file cannot load'
   await expect(page.getByText('This page could not load')).toHaveCount(0);
 });
 
+// A keyboard user can reach the plain stand-in before the Astryx file lands.
+// When the Astryx button replaces it, the focus moves with it.
+test('a focused Try again keeps the focus when the Astryx button replaces the stand-in', async ({ page }) => {
+  test.setTimeout(60_000);
+  await everyFeedFails(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Button-*.js', async (r) => { await held; await r.continue(); });
+  await page.goto('/#network');
+  const plain = page.locator('[data-feed-unavailable] .ax-button-plain').first();
+  await expect(plain).toBeVisible({ timeout: 30_000 });
+  await plain.focus();
+  release();
+  await expect(page.locator('[data-feed-unavailable] .ax-button-plain')).toHaveCount(0, { timeout: 15_000 });
+  const focused = await page.evaluate(() => {
+    const el = document.activeElement;
+    return { tag: el?.tagName, text: el?.textContent?.trim(), plain: el?.classList.contains('ax-button-plain') };
+  });
+  expect(focused).toEqual({ tag: 'BUTTON', text: 'Try again', plain: false });
+});
+
 for (const width of [390, 1440]) {
   test(`at ${width}px every failed panel's message stays inside its panel`, async ({ page }) => {
     test.setTimeout(90_000);
