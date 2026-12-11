@@ -20,7 +20,6 @@ import { SEV_WORD } from '../lib/severity.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { loadFailureLabel, LOAD_NEXT_STEP } from '../lib/loadFailure.js'
 import Button from './ax/Button.jsx'
-export { default as Empty } from './ax/Empty.jsx'
 export { default as Skeleton } from './ax/Skeleton.jsx'
 
 // Every About's words (lib/panelHelp.js) and where each panel's numbers come
@@ -3362,10 +3361,18 @@ export function FormHint({ missing, children }) {
   )
 }
 
-// No h-full on Empty (ax/Empty.jsx) or on FeedUnavailable: a Card is a plain block, so a full
+// No h-full here or on FeedUnavailable: a Card is a plain block, so a full
 // height box under its title row came out taller than the room left, by the
 // title's height, and spilled past the panel's bottom edge (19-105px measured
 // on Network, Assets and Incidents, 2026-11-25).
+//
+// Not Astryx's EmptyState: that renders its title as an h1-h6 heading and
+// announces text changes, which would add a heading to the page outline at
+// each of the ~100 places an empty message shows.
+export function Empty({ children = 'Nothing to show' }) {
+  return <div className="min-h-[100px] flex items-center justify-center text-muted text-copy">{children}</div>
+}
+
 // A dead upstream feed must never read as "you have none" — this is visually
 // and lexically distinct from <Empty>: no zero-count language, no "no data".
 //

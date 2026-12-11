@@ -22,7 +22,7 @@ async function fixture(page: Page, outcome = 'loaded') {
   await page.route('**/__status-fixture/**', async route => {
     const fileName = new URL(route.request().url()).pathname.split('/__status-fixture/')[1];
     if (fileName === 'index.html') return route.fulfill({ contentType: 'text/html', body: html });
-    if (/\/(EmptyState|Skeleton)-[^/]+\.js$/.test('/' + fileName)) {
+    if (/\/(Skeleton)-[^/]+\.js$/.test('/' + fileName)) {
       await gate;
       if (outcome === 'failed') return route.abort('failed');
     }
@@ -42,16 +42,13 @@ for (const outcome of ['loaded', 'failed']) {
     await expect(retry).toBeVisible();
     const sizes = () => page.locator('[data-case]').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
     const before = await sizes();
-    await expect(page.locator('[data-case="empty"] .ax-control-stand-in')).toHaveCount(1);
     await expect(page.locator('[data-case="default"] .ax-control-stand-in')).toHaveCount(1);
     await retry.focus();
     release();
     if (outcome === 'failed') {
-      await expect(page.locator('[data-case="empty"] [data-ax-failed]')).toHaveCount(1);
       await expect(page.locator('[data-case="default"] [data-ax-failed]')).toHaveCount(1);
     }
     else {
-      await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
       await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
     }
     await expect(retry).toBeFocused();
@@ -65,13 +62,16 @@ for (const outcome of ['loaded', 'failed']) {
   });
 }
 
-test('rich empty children keep their control and focus while the other status parts load', async ({ page }) => {
+// Empty stays plain: Astryx's EmptyState would make each message a heading.
+test('empty messages stay plain text and keep their controls and focus while skeletons load', async ({ page }) => {
   const release = await fixture(page);
   const choose = page.getByRole('button', { name: 'Choose network' });
   await choose.focus();
   await choose.evaluate(el => { (window as any).__emptyControl = el; });
   release();
-  await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
+  await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
+  await expect(page.locator('[data-case="empty"], [data-case="rich"]').getByRole('heading')).toHaveCount(0);
+  await expect(page.locator('[data-case="empty"]')).toHaveText('No networks found');
   await expect(choose).toBeFocused();
   expect(await choose.evaluate(el => el === (window as any).__emptyControl)).toBe(true);
   await choose.press('Enter');
@@ -84,7 +84,7 @@ test('a completed download does not steal focus from the next control', async ({
   const next = page.getByRole('button', { name: 'Next control' });
   await next.focus();
   release();
-  await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
+  await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
   await expect(next).toBeFocused();
 });
 
@@ -112,7 +112,6 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveAttribute('data-size', 'sm');
     if (process.env.STATUS_SHOT_PHASE !== 'before') {
-      await expect(page.locator('.astryx-empty-state')).toHaveCount(1);
       await expect(page.locator('.astryx-skeleton')).toHaveCount(3);
       const loading = page.locator('[data-case="default"] span').filter({ hasText: /^Loading…$/ });
       expect(await loading.evaluate(el => getComputedStyle(el).fontSize)).toBe(width === 390 ? '14px' : '11px');
@@ -128,7 +127,7 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
       };
       return ['[data-case="empty"]', '[data-case="error"] .font-semibold', '[data-case="feed"] [data-failure-reason]', '[data-case="default"] > div > span:last-child'].map(selector => {
         const container = document.querySelector(selector)!;
-        const el = container.querySelector('.astryx-empty-state-title') || container.querySelector('div') || container;
+        const el = container.querySelector('div') || container;
         const fg = rgb(getComputedStyle(el).color);
         const sibling = el.previousElementSibling;
         const bg = selector.includes('default') ? rgb(getComputedStyle(sibling!.querySelector('[aria-hidden="true"]') || sibling!).backgroundColor) : background(el);

@@ -17,7 +17,6 @@ for (const theme of ['light', 'dark'] as const) for (const width of [1440, 390])
     };
     await page.goto('/#dossier');
     await expect(page.getByText('Type an IP or a hostname above and press Enter to search everything.')).toBeVisible();
-    if (process.env.STATUS_SHOT_PHASE !== 'before') await expect(page.locator('.astryx-empty-state')).toBeVisible();
     await shot('dossier-empty');
 
     // Loading first: every feed but the shell's waits, so the skeletons stay.
