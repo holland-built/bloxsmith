@@ -1,0 +1,29 @@
+/* Keep the approved compact rows and surface in both download outcomes. */
+.ax-menu-host { --text-label-size: var(--text-copy); --text-body-size: var(--text-copy); --text-body-leading: 1.5; --_item-label-color: var(--color-field-txt); }
+.ax-menu-host .ax-control-boundary, .ax-menu-host .ax-control-stand-in { display: contents; }
+.ax-menu-anchor { display: block; width: 0; height: 0; position: absolute; top: -4px; left: 0; pointer-events: none; }
+.ax-menu-surface, .ax-menu-host [popover] {
+  min-width: 214px; max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 132px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-overlay); padding: 6px;
+}
+.ax-menu-host [popover] { --spacing-4: 8px; }
+.ax-menu-host:not([data-item-menu]) [popover] { inline-size: 214px; }
+.ax-menu-host .astryx-popover { background: transparent; box-shadow: none; }
+.ax-menu-host .ax-menu { display: block; padding: 0; max-height: none; overflow: visible; border-radius: 0; }
+.ax-menu-host .ax-menu-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; height: 32px; min-height: 32px; padding: 0 10px; border: 0;
+  border-radius: var(--radius-control); background: transparent;
+  color: var(--color-field-txt); font-size: var(--text-copy); font-family: inherit;
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+.ax-menu-host .ax-menu-row[aria-current='page'] { background: var(--color-pick-bg); color: var(--color-txt); font-weight: 600; }
+.ax-menu-host .ax-menu-row:focus { background: transparent; color: var(--color-txt); }
+.ax-menu-host .ax-menu-row[aria-current='page']:focus { background: var(--color-pick-bg); }
+.ax-menu-host[data-item-menu] .ax-menu-row:focus { background: var(--color-fill-row-hover); }
+.ax-menu-host .ax-menu-row:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+@media (hover: hover) {
+  .ax-menu-host .ax-menu-row:hover { background: var(--color-fill-row-hover); color: var(--color-txt); }
+}
