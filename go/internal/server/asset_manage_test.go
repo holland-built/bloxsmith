@@ -33,6 +33,45 @@ func TestAssetManageRoutesRefuseLockedWrites(t *testing.T) {
 	}
 }
 
+func TestAssetManageReviewBrowserLeavingPreservesUndoAndAudit(t *testing.T) {
+	_, d, _ := lockedTestServer(t)
+	tenant, _ := d.writeIdentity()
+	d.Vault.SetWritable(tenant, true)
+	d.Vault.SetRequireRef(tenant, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	managed := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/cubejs/v1/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"data": []map[string]any{{"cqid": "one", "managed": managed, "source_table": "devices", "composite_id": "one"}}}})
+		case "/api/assets/v1/manage":
+			managed = true
+			cancel() // The browser leaves after Infoblox receives the write.
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			w.WriteHeader(403)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	d.Rest = rest.New(upstream.URL, d.Auth)
+	d.Dashboard = &dashboard.Service{Rest: d.Rest, Cache: d.Cache, McpFor: func(auth string) *mcp.Client { return mcp.New(upstream.URL+"/mcp", func() string { return auth }) }}
+	saved := &assetSavedPlan{tenant: tenant, expires: time.Now().Add(time.Minute), plan: &dashboard.AssetChangePlan{Action: "manage", Assets: []dashboard.ManagedAsset{{Cqid: "one", DocumentID: "cloud_discovery/devices/one"}}}}
+	d.assetPlans.Store("leaving", saved)
+	r := refReq("POST", "/api/csp/assets/apply", `{"plan_id":"leaving"}`, "").WithContext(ctx)
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	w := httptest.NewRecorder()
+	New(d).ServeHTTP(w, r)
+	out := bodyOf(t, w)
+	if w.Code != 200 || out["outcome"] != "verified" || out["checks"] != float64(3) || out["undo_available"] != true || len(saved.changed) != 1 || saved.changed[0].Cqid != "one" {
+		t.Fatalf("browser departure lost verification/Undo: %d %+v changed=%+v", w.Code, out, saved.changed)
+	}
+	entries := auditEvents(t, d, "asset-manage")
+	if len(entries) != 1 || fmt.Sprint(entries[0]["count"]) != "1" || entries[0]["outcome"] != "verified" {
+		t.Fatalf("browser departure lost audit count: %+v", entries)
+	}
+}
+
 func TestAssetManageSavedPlanGuardsAndExactUndo(t *testing.T) {
 	_, d, _ := lockedTestServer(t)
 	tenant, _ := d.writeIdentity()

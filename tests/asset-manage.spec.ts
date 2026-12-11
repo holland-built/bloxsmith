@@ -8,7 +8,7 @@ const inventory = () => Array.from({ length: 103 }, (_, i) => ({
   type: i < 101 ? 'Gateway' : 'Device', provider: 'AWS', vendor: 'AWS', managed: i < 101, last_seen: '2026-12-10T12:00:00Z',
 }));
 
-async function setup(page: Page, options: { requireRef?: boolean; unverified?: boolean; readOnly?: boolean; leftOut?: boolean; applyLeftOut?: boolean } = {}) {
+async function setup(page: Page, options: { requireRef?: boolean; unverified?: boolean; readOnly?: boolean; leftOut?: boolean; applyLeftOut?: boolean; errorOn?: 'apply' | 'undo' } = {}) {
   await installFixtures(page, 'assets');
   const rows = inventory();
   const calls: { path: string; body: any; ref?: string }[] = [];
@@ -28,6 +28,7 @@ async function setup(page: Page, options: { requireRef?: boolean; unverified?: b
     }
     const body = r.request().postDataJSON();
     calls.push({ path: u.pathname, body, ref: r.request().headers()['x-change-ref'] });
+    if (options.errorOn && u.pathname.endsWith(`/${options.errorOn}`)) return json(r, { error: 'The saved plan is unavailable.' }, 409);
     if (u.pathname.endsWith('/preview')) {
       const picked = rows.filter(x => body.cqids.includes(x.cqid));
       const eligible = picked.filter(x => x.managed !== (body.action === 'manage'));
@@ -247,4 +248,96 @@ test('apply explains assets left out after the preview', async ({ page }) => {
   await panel.getByRole('button', { name: 'Manage 2 assets' }).click();
   await expect(panel).toContainText('Verified: 1 asset changed.');
   await expect(panel).toContainText('cam-lobby-2: already managed');
+});
+
+for (const undo of [false, true]) {
+  test(`review: ${undo ? 'Undo' : 'Apply'} moves focus to the displayed result`, async ({ page }) => {
+    await setup(page);
+    const list = page.locator('[data-panel-id="assets-list"]');
+    await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
+    await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
+    const panel = page.locator('[data-asset-manage-preview]');
+    await panel.getByRole('button', { name: 'Unmanage 1 asset' }).click();
+    await expect(panel).toContainText('Verified: 1 asset changed.');
+    if (undo) {
+      await panel.getByRole('button', { name: 'Undo', exact: true }).click();
+      await expect(panel).toContainText('Undo verified: 1 asset changed.');
+    }
+    await expect(panel.getByRole('status')).toBeFocused();
+  });
+}
+
+for (const action of ['manage', 'unmanage']) {
+  test(`review: mixed selection sends only rows eligible for ${action}`, async ({ page }) => {
+    const { calls } = await setup(page);
+    const list = page.locator('[data-panel-id="assets-list"]');
+    await list.getByRole('button', { name: 'All 103', exact: true }).click();
+    await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
+    await list.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(list.getByRole('checkbox').first()).toHaveAccessibleName('Select edge-gw-51');
+    await list.getByRole('button', { name: 'Next', exact: true }).click();
+    await list.getByRole('checkbox', { name: 'Select printer-4f', exact: true }).check();
+    const label = action === 'manage' ? 'Manage' : 'Unmanage';
+    await list.getByRole('button', { name: `${label} 1`, exact: true }).click();
+    const panel = page.locator('[data-asset-manage-preview]');
+    await expect(panel).toContainText('Will change');
+    expect(calls[0].body).toEqual({ action, cqids: [action === 'manage' ? 'cq-101' : 'cq-0'] });
+    await expect(panel).toContainText('Left outNone');
+  });
+}
+
+test('review: the 100 cap counts only the chosen action', async ({ page }) => {
+  test.setTimeout(90000);
+  const { calls } = await setup(page);
+  const list = page.locator('[data-panel-id="assets-list"]');
+  await list.getByRole('button', { name: 'All 103', exact: true }).click();
+  for (let p = 0; p < 3; p++) {
+    await expect(list.getByRole('checkbox').first()).toHaveAccessibleName(`Select edge-gw-${String(p * 50 + 1).padStart(2, '0')}`);
+    for (const box of await list.getByRole('checkbox').all()) await box.check();
+    if (p < 2) await list.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await list.getByRole('button', { name: 'Manage 2', exact: true }).click();
+  const panel = page.locator('[data-asset-manage-preview]');
+  await expect(panel.getByRole('button', { name: 'Manage 2 assets' })).toBeEnabled();
+  expect(calls[0].body).toEqual({ action: 'manage', cqids: ['cq-101', 'cq-102'] });
+  await expect(panel).toContainText('Left outNone');
+});
+
+for (const errorOn of ['apply', 'undo'] as const) {
+  test(`review: ${errorOn} without an outcome preserves selection and avoids refresh`, async ({ page }) => {
+    const { queries } = await setup(page, { errorOn });
+    const list = page.locator('[data-panel-id="assets-list"]');
+    await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
+    await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
+    const panel = page.locator('[data-asset-manage-preview]');
+    const readsBeforeApply = queries.length;
+    await panel.getByRole('button', { name: 'Unmanage 1 asset' }).click();
+    let readsBeforeUndo = 0;
+    if (errorOn === 'undo') {
+      await expect(panel).toContainText('Verified: 1 asset changed.');
+      await expect(list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true })).toHaveCount(0);
+      readsBeforeUndo = queries.length;
+      await panel.getByRole('button', { name: 'Undo', exact: true }).click();
+    }
+    await expect(panel.getByRole('alert')).toHaveText('The saved plan is unavailable.');
+    if (errorOn === 'apply') {
+      await expect(list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true })).toBeChecked();
+      expect(queries).toHaveLength(readsBeforeApply);
+    } else {
+      expect(queries).toHaveLength(readsBeforeUndo);
+    }
+  });
+}
+
+test('review: a coverage gap opens All from the default Managed view and a direct link', async ({ page }) => {
+  const { queries } = await setup(page);
+  const list = page.locator('[data-panel-id="assets-list"]');
+  await expect(list.getByRole('button', { name: 'Managed 101', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-panel-id="assets-coverage"]').getByRole('link').first().click();
+  await expect(list.getByRole('button', { name: 'All 103', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(queries.some(u => u.searchParams.has('gap') && u.searchParams.get('managed') === 'all')).toBe(true);
+  await page.reload();
+  await expect(list.getByRole('button', { name: 'All 103', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await list.getByRole('button', { name: 'Managed 101', exact: true }).click();
+  await expect(list.getByRole('button', { name: 'Managed 101', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

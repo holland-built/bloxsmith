@@ -192,8 +192,13 @@ func TestAssetManageRejectsMalformedResolution(t *testing.T) {
 			}
 			assetManageReply(w, rows)
 		})
-		if _, err := s.PreviewAssetChange(context.Background(), "manage", []string{"one"}); err == nil {
-			t.Fatal("ambiguous/unrequested resolver response accepted")
+		p, err := s.PreviewAssetChange(context.Background(), "manage", []string{"one"})
+		if rows[0]["cqid"] == "other" {
+			if err == nil {
+				t.Fatal("unrequested resolver response accepted")
+			}
+		} else if err != nil || len(p.Assets) != 0 || len(p.LeftOut) != 1 || p.LeftOut[0].Reason != "the inventory returned more than one record for this asset" {
+			t.Fatalf("ambiguous asset must be left out with a reason: plan=%+v err=%v", p, err)
 		}
 	}
 }

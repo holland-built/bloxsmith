@@ -90,11 +90,11 @@ export default function Assets() {
   const type = hp.type ?? ''
   // A coverage-gap tile filters the list the same way (#assets?gap=<source>).
   const gap = hp.gap ?? ''
-  const setType = (t) => setHashParams('assets', { type: t })
+  const setType = (t) => setHashParams('assets', { type: t, managed: hp.managed })
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState(null)
-  const [managed, setManaged] = useState('true')
+  const managed = ['true', 'false', 'all'].includes(hp.managed) ? hp.managed : gap ? 'all' : 'true'
 
   const url = useMemo(
     () => buildUrl({ q, type, gap, managed, sort: sort.key, dir: sort.dir, page }),
@@ -178,7 +178,7 @@ export default function Assets() {
           )}
           list={list}
           managed={managed}
-          onManaged={(value) => { setPage(0); setManaged(value) }}
+          onManaged={(value) => { setPage(0); setHashParams('assets', { ...hp, managed: value }) }}
           onChanged={refresh}
           allTotal={!filters.loading && !filters.error && filters.data?.availability !== 'error' && typeof filters.data?.total === 'number' ? filters.data.total : null}
           searched={q}
@@ -408,7 +408,7 @@ function AssetList({ list, allTotal, managed, onManaged, onChanged, searched, ty
   }, [list.data])
   function preview(action, event) {
     actionFrom.current = event.currentTarget
-    setChange({ action, rows: ticked })
+    setChange({ action, rows: ticked.filter(row => row.managed === (action === 'unmanage')) })
   }
   function closeChange() {
     setChange(null)

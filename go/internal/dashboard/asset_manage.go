@@ -78,14 +78,27 @@ func (s *Service) assetRowsByIDs(ctx context.Context, ids []string, resolve bool
 	if resolve {
 		dims = []string{assetsCube + ".cqid", assetsCube + ".name", assetsCube + ".managed", assetsCube + ".source_table", assetsCube + ".composite_id"}
 	}
-	rows, err := s.Mcp.QueryCubeErr(ctx, assetsCube, []string{assetsMeasure}, map[string]any{
-		"dimensions": dims, "limit": len(ids) + 1,
-		"filters": []map[string]any{{"member": assetsCube + ".cqid", "operator": "equals", "values": ids}},
-	})
-	if err != nil || rows == nil {
-		return nil, fmt.Errorf("the selected assets could not be read: %s", failReason(err, "inventory read failed"))
+	// One cqid can have several inventory records. Page through all of them
+	// in a stable order so duplicates cannot hide another selected asset.
+	const pageSize = 1000
+	order := map[string]string{}
+	for _, dim := range dims {
+		order[dim] = "asc"
 	}
-	return rows, nil
+	rows := []map[string]any{}
+	for {
+		page, err := s.Mcp.QueryCubeErr(ctx, assetsCube, []string{assetsMeasure}, map[string]any{
+			"dimensions": dims, "limit": pageSize, "offset": len(rows), "order": order,
+			"filters": []map[string]any{{"member": assetsCube + ".cqid", "operator": "equals", "values": ids}},
+		})
+		if err != nil || page == nil {
+			return nil, fmt.Errorf("the selected assets could not be read: %s", failReason(err, "inventory read failed"))
+		}
+		rows = append(rows, page...)
+		if len(page) < pageSize {
+			return rows, nil
+		}
+	}
 }
 
 func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []string) (*AssetChangePlan, error) {
@@ -111,6 +124,7 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 		return nil, err
 	}
 	found := map[string]map[string]any{}
+	ambiguous := map[string]bool{}
 	for _, raw := range rows {
 		r := flattenCubeRow(raw)
 		id := getStr(r["cqid"])
@@ -118,7 +132,8 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 			return nil, fmt.Errorf("the inventory returned an unexpected asset")
 		}
 		if _, dup := found[id]; dup {
-			return nil, fmt.Errorf("the inventory returned more than one record for an asset")
+			ambiguous[id] = true
+			continue
 		}
 		found[id] = r
 	}
@@ -132,6 +147,8 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 		switch {
 		case !exists:
 			reason = "not found in the current inventory"
+		case ambiguous[id]:
+			reason = "the inventory returned more than one record for this asset"
 		case !known:
 			reason = "managed status could not be read"
 		case managed == (action == "manage"):
@@ -189,7 +206,7 @@ func (s *Service) applyAssetChange(ctx context.Context, p *AssetChangePlan, budg
 	r.SubmittedCount = len(ids)
 	r.NotConfirmedCount = len(ids)
 	r.Outcome = "unverified"
-	verifyCtx, cancel := context.WithTimeout(ctx, budget)
+	verifyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), budget)
 	defer cancel()
 	streaks := map[string]int{}
 	confirmed := map[string]bool{}
@@ -221,6 +238,11 @@ func (s *Service) applyAssetChange(ctx context.Context, p *AssetChangePlan, budg
 				}
 			} else {
 				streaks[id] = 0
+				// A failed read adds no evidence, but a fresh mismatch revokes
+				// the previous proof and must not remain in the Undo scope.
+				if readErr == nil && verifyCtx.Err() == nil {
+					delete(confirmed, id)
+				}
 				all = false
 			}
 		}
@@ -265,10 +287,10 @@ func (s *Service) applyAssetChange(ctx context.Context, p *AssetChangePlan, budg
 }
 
 func normalizeManaged(v string) string {
-	if v == "false" || v == "all" {
+	if v == "true" || v == "false" {
 		return v
 	}
-	return "true"
+	return "all"
 }
 
 func (s *Service) addAssetManaged(ctx context.Context, rows []any) {

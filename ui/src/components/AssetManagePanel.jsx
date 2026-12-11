@@ -14,6 +14,7 @@ const API_REASON = 'the MCP has no tool to manage or unmanage assets'
 export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   const id = useId()
   const panel = useRef(null)
+  const resultLine = useRef(null)
   const pending = useRef(false)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null)
@@ -44,6 +45,10 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
     return () => controller.abort()
   }, [action, rows, tooMany])
 
+  useEffect(() => {
+    if (!error) resultLine.current?.focus({ preventScroll: true })
+  }, [result, error])
+
   async function send(undo = false) {
     if (pending.current || busy || readOnly || referenceBlocked || !preview?.plan_id || (attempted && !undo)) return
     pending.current = true
@@ -55,13 +60,14 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
     })
     pending.current = false
     setBusy('')
-    if (response.data?.outcome) setResult({ ...response.data, undo })
-    else {
+    if (response.data?.outcome) {
+      setResult({ ...response.data, undo })
+      onChanged()
+    } else {
       setError(response.data?.error || 'The result could not be read. Check the inventory before trying again.')
       // A lost response cannot prove nothing changed. Never offer to repeat it.
       setResult(previous => previous ? { ...previous, undo_available: false } : null)
     }
-    onChanged()
   }
 
   const writing = busy === 'apply' || busy === 'undo'
@@ -85,7 +91,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       {attempted && result?.undo_available && refBox}
       {readOnly && <p className="text-note text-muted">{tenantName} is read-only. Changes are off.</p>}
       {writing && <p role="status" className="mt-3">{busy === 'undo' ? 'Undoing the change' : 'Applying the change'} and checking the inventory. This can take up to 60 seconds.</p>}
-      {result && !writing && <div role="status" className="mt-3">
+      {result && !writing && <div ref={resultLine} tabIndex={-1} role="status" className="mt-3">
         <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${countAssets(result.changed_count)} changed.`
           : result.outcome === 'unverified' ? `Not confirmed yet: ${countAssets(result.not_confirmed_count)}. ${result.changed_count} confirmed changed.`
           : result.message || result.error || 'The change was refused.'}</p>

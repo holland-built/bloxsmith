@@ -376,20 +376,19 @@ func assembleVisibility(in visInputs, date string) (f VisFile, whole bool) {
 // same numbers without asking Infoblox twice.
 func (s *Service) VisibilityCounts(ctx context.Context) VisFile {
 	key := cache.Key("visibility-counts", s.Rest.TenantTag(), nil, false)
-	if v, ok := s.Cache.Get(key); ok {
-		if f, ok := v.(VisFile); ok {
-			return f
+	// DoFresh fences the read by its in-flight identity: InvalidatePrefix
+	// detaches it after a write, so old counts cannot refill the cache.
+	v, _ := s.Cache.DoFresh(key, func() (any, error) {
+		bctx, cancel := context.WithTimeout(ctx, visBudget)
+		defer cancel()
+		in := s.readVisibility(bctx)
+		f, whole := assembleVisibility(in, time.Now().Format("2006-01-02"))
+		if !whole || bctx.Err() != nil {
+			return f, fmt.Errorf("visibility counts are incomplete")
 		}
-	}
-	g := s.Cache.Gen()
-	bctx, cancel := context.WithTimeout(ctx, visBudget)
-	defer cancel()
-	in := s.readVisibility(bctx)
-	f, whole := assembleVisibility(in, time.Now().Format("2006-01-02"))
-	if whole && bctx.Err() == nil {
-		s.Cache.SetGen(key, f, g)
-	}
-	return f
+		return f, nil
+	})
+	return v.(VisFile)
 }
 
 // visibilityCountsTool gives the model a short summary, never the whole file

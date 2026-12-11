@@ -281,7 +281,7 @@ func assetsUnavailable(aq AssetQuery, reason string) map[string]any {
 // The tab has a manual Refresh instead.
 func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir string, page int, gap string, managed ...string) map[string]any {
 	aq := normalizeAssetQuery(q, typ, sort, dir, page)
-	aq.Managed = "true"
+	aq.Managed = "all"
 	if len(managed) > 0 {
 		aq.Managed = normalizeManaged(managed[0])
 	}

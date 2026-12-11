@@ -148,7 +148,7 @@ const SOURCES = [
     short: 'Assets',
     tab: 'assets',
     tabLabel: 'Assets',
-    url: (q) => `/api/csp/assets?q=${encodeURIComponent(q)}`,
+    url: (q) => `/api/csp/assets?q=${encodeURIComponent(q)}&managed=all`,
     noneText: 'no asset in the inventory carries this — we asked, and the inventory holds none',
     // An IP or MAC is answered by Infoblox's asset search, which only sees
     // devices synced in the last 7 days (go/internal/dashboard/assetsearch.go),
