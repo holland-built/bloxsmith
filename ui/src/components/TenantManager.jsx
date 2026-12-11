@@ -99,6 +99,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   const [dashToken, setDashToken] = useState(() => localStorage.getItem('dashToken') || '')
   const [confirmRm, setConfirmRm] = useState(null)
   const [locking, setLocking] = useState(false)
+  const [lockErr, setLockErr] = useState('')
   const [switchingAcct, setSwitchingAcct] = useState(false)
   const [writeTarget, setWriteTarget] = useState(null)
   const [writeTargetError, setWriteTargetError] = useState(null)
@@ -432,10 +433,25 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   const lockNow = async () => {
     if (saving) return
     setLocking(true)
-    await tokenFetch('/api/vault/lock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-    setLocking(false)
-    window.dispatchEvent(new Event('bx:vault-locked'))
-    onClose()
+    setLockErr('')
+    // Only a 2xx means the vault is locked. On a refusal or a dropped
+    // connection the vault is still open, so the drawer stays and says so.
+    let r = null
+    try {
+      r = await tokenFetch('/api/vault/lock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    } catch {
+      r = null
+    } finally {
+      setLocking(false)
+    }
+    if (r && r.ok) {
+      window.dispatchEvent(new Event('bx:vault-locked'))
+      onClose()
+    } else if (r) {
+      setLockErr(failureText(r.status, 'lock the vault, so it is still unlocked'))
+    } else {
+      setLockErr('Could not reach Bloxsmith to lock the vault. It is still unlocked. Try again in a moment.')
+    }
   }
 
   return (
@@ -940,6 +956,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               />
 
               <Button className="w-full" onClick={lockNow} disabled={locking} label={locking ? 'Locking…' : 'Lock vault now'} />
+              {lockErr && <div role="alert" className="mt-2 text-note text-crit">{lockErr}</div>}
             </section>
           </div>
         </div>
