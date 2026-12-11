@@ -1,3 +1,4 @@
+import Button from '../../components/ax/Button.jsx'
 import { missedNote } from './valueModel.js'
 
 // A Value panel's one failure line, in the look every other failed list
@@ -14,7 +15,7 @@ export default function PanelMissed({ stats, what, onRetry }) {
         <span className="font-semibold text-crit">{`Could not load ${what}.`}</span>
         <span className="text-muted" data-failure-reason=""> Infoblox did not answer.</span>
       </span>
-      <button type="button" onClick={onRetry} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">Try again</button>
+      <Button onClick={onRetry} label="Try again" />
     </div>
   )
 }
