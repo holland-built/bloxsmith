@@ -147,44 +147,60 @@ const BUDGET_BYTES = 526 * 1024; // 538,624 B
 // page itself is its own lazy chunk and is not on this route.
 const ROUTE = '/#automate?job=network';
 
-test('Make a new network on Automate downloads less JavaScript than the committed budget', async ({ page }) => {
-  const bytes = new Map<string, number>();
-  const pending: Promise<unknown>[] = [];
+// CSS gets its own budget: Astryx's complete component stylesheet grew the
+// entry CSS from 73,586 B to 488,646 B, outside the JavaScript-only guard.
+// After removing its duplicate reset and preserving the app's root tokens,
+// the entry is 485,972 B; the wizard adds 2,883 B. Keep the full Astryx CSS
+// in this foundation PR and cap this cold-route download at the measured
+// 488,855 B (2026-12-10), with no extra headroom. Splitting it is separate work.
+const CSS_BUDGET_BYTES = 488_855;
 
-  page.on('response', (res) => {
-    const path = new URL(res.url()).pathname;
-    if (!path.endsWith('.js')) return;
-    // Keyed by path so a redirect or a repeat request cannot double-count.
-    pending.push(
-      res
-        .body()
-        .then((b) => bytes.set(path, b.length))
-        .catch(() => {
-          /* body already discarded — it simply does not count */
-        }),
-    );
+for (const [kind, extension, budget] of [
+  ['JavaScript', '.js', BUDGET_BYTES],
+  ['CSS', '.css', CSS_BUDGET_BYTES],
+] as const) {
+  test(`Make a new network on Automate downloads less ${kind} than the committed budget`, async ({ page }) => {
+    const bytes = new Map<string, number>();
+    const pending: Promise<unknown>[] = [];
+    const unreadable: string[] = [];
+
+    page.on('response', (res) => {
+      const path = new URL(res.url()).pathname;
+      if (!path.endsWith(extension)) return;
+      // Keyed by path so a redirect or a repeat request cannot double-count.
+      pending.push(
+        res
+          .body()
+          .then((b) => bytes.set(path, b.length))
+          .catch(() => {
+            unreadable.push(path);
+          }),
+      );
+    });
+
+    await page.goto(ROUTE);
+    // The tab's own chunk is fetched after the entry chunk parses, so waiting for
+    // the heading is what makes this a measurement of "everything #provision
+    // needed", not "everything that happened to arrive first".
+    await expect(page.locator('h1')).toBeVisible();
+    // The quick route now opens the chooser before loading the job forms.
+    // Wait for that lazy chunk too, not merely the page title above it.
+    await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+    await page.waitForLoadState('networkidle');
+    await Promise.all(pending);
+
+    expect(unreadable, `${kind} response bodies could not be measured`).toEqual([]);
+    expect(bytes.size, `No ${kind} responses were measured`).toBeGreaterThan(0);
+    const total = [...bytes.values()].reduce((a, b) => a + b, 0);
+    const breakdown = [...bytes.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([p, n]) => `  ${String(n).padStart(8)} B  ${p}`)
+      .join('\n');
+
+    expect(
+      total,
+      `${ROUTE} pulled ${total} B of ${kind}, over the ${budget} B budget.\n` +
+        `Chunks fetched:\n${breakdown}`,
+    ).toBeLessThanOrEqual(budget);
   });
-
-  await page.goto(ROUTE);
-  // The tab's own chunk is fetched after the entry chunk parses, so waiting for
-  // the heading is what makes this a measurement of "everything #provision
-  // needed", not "everything that happened to arrive first".
-  await expect(page.locator('h1')).toBeVisible();
-  // The quick route now opens the chooser before loading the job forms.
-  // Wait for that lazy chunk too, not merely the page title above it.
-  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
-  await page.waitForLoadState('networkidle');
-  await Promise.all(pending);
-
-  const total = [...bytes.values()].reduce((a, b) => a + b, 0);
-  const breakdown = [...bytes.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([p, n]) => `  ${String(n).padStart(8)} B  ${p}`)
-    .join('\n');
-
-  expect(
-    total,
-    `${ROUTE} pulled ${total} B of JavaScript, over the ${BUDGET_BYTES} B budget.\n` +
-      `Chunks fetched:\n${breakdown}`,
-  ).toBeLessThanOrEqual(BUDGET_BYTES);
-});
+}

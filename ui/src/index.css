@@ -1,6 +1,5 @@
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 @import "tailwindcss";
-@import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "../generated/theme/house.css";
 
@@ -161,6 +160,22 @@
   --text-copy--line-height: calc(1.25 / 0.875);   /* unchanged from text-body */
   --text-note: 11px;
   --text-note--line-height: 1.45;
+}
+
+/* Keep app root reads as hex: the generated Astryx theme layer overrides
+   Tailwind's @theme defaults on html[data-astryx-theme]. */
+:root {
+  --color-background-body: #08090A;
+  --color-background-card: #141516;
+  --color-text-primary: #F7F8F8;
+  --color-text-secondary: #8A8F98;
+  --color-border: #23252A;
+  --color-accent: #0071E3;
+  --color-accent-hover: #006AD6;
+  --color-accent-pressed: #005FC2;
+  --color-accent-muted: #1C1D21;
+  --color-link: #2997FF;
+  --color-on-accent: #FFFFFF;
 }
 
 :root {

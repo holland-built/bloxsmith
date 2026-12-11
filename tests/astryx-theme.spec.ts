@@ -75,3 +75,41 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   await page.emulateMedia({ colorScheme: 'dark' });
   await effective('dark');
 });
+
+test('body smoothing and a plain button retain the pre-Astryx defaults', async ({ page }) => {
+  await page.goto('/#overview');
+  await expect(page.locator('#root > [data-astryx-theme]')).toBeVisible();
+  const defaults = await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.textContent = 'Plain button';
+    document.querySelector('#root > [data-astryx-theme]')!.append(button);
+    const values = {
+      smoothing: getComputedStyle(document.body).getPropertyValue('-webkit-font-smoothing'),
+      cursor: getComputedStyle(button).cursor,
+    };
+    button.remove();
+    return values;
+  });
+  // origin/master's Tailwind reset leaves these browser defaults alone.
+  expect(defaults).toEqual({ smoothing: 'auto', cursor: 'default' });
+});
+
+for (const [route, report] of [
+  ['health-report', '.health-report'],
+  ['protected-demo', '.pn-print'],
+  ['value', '.vl-report'],
+]) {
+  test(`${route}: print forces the root and Astryx wrapper to light`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(`/#${route}`);
+    await expect(page.locator(report)).toBeAttached();
+    const wrapper = page.locator('#root > [data-astryx-theme]');
+    await expect(wrapper).toHaveCSS('color-scheme', 'dark');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+    await expect(wrapper).toHaveCSS('color-scheme', 'light');
+    await page.emulateMedia({ media: 'screen' });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+    await expect(wrapper).toHaveCSS('color-scheme', 'dark');
+  });
+}
