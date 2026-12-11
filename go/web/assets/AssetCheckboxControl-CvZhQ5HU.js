@@ -1,0 +1,1 @@
+import{t as e}from"./CheckboxInput-HVtME1t6.js";import{t}from"./vendor-react-C1iE8mnY.js";var n=t();function r({label:t,checked:r,onChange:i,disabled:a,reasonId:o}){return(0,n.jsx)(e,{size:`sm`,isLabelHidden:!0,label:t,value:r,isDisabled:a,"aria-describedby":o,onChange:i})}export{r as default};
