@@ -193,7 +193,10 @@ test('a long host list scrolls inside the card instead of stretching the page', 
   const header = p.getByRole('columnheader', { name: 'Host' });
   const last = p.getByRole('row').filter({ hasText: 'long-host-399' });
   await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeVisible();
+  await expect(last).toBeInViewport();
   // The header row stays in view while the rows scroll.
   await expect(header).toBeInViewport();
+  // A new filter starts at the top of its list, not where the old one was scrolled.
+  await p.getByRole('group', { name: 'Filter hosts by reason' }).getByRole('button', { name: /^Not online/ }).click();
+  await expect(p.getByRole('row').nth(1)).toBeInViewport();
 });
