@@ -1,0 +1,11 @@
+/* Skeleton was not shown in the picked preview. Keep its existing
+   geometry and house colours while Astryx supplies the underlying parts. */
+.ax-control-boundary, .ax-control-stand-in { display: contents; }
+.ax-skeleton.astryx-skeleton {
+  background: var(--color-fill-quiet);
+  opacity: 1;
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ax-skeleton.astryx-skeleton { animation: none; }
+}

@@ -20,6 +20,7 @@ import { SEV_WORD } from '../lib/severity.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { loadFailureLabel, LOAD_NEXT_STEP } from '../lib/loadFailure.js'
 import Button from './ax/Button.jsx'
+export { default as Skeleton } from './ax/Skeleton.jsx'
 
 // Every About's words (lib/panelHelp.js) and where each panel's numbers come
 // from (dashboard/panel_sources.go). Loaded the first time any About opens, not
@@ -3364,6 +3365,10 @@ export function FormHint({ missing, children }) {
 // height box under its title row came out taller than the room left, by the
 // title's height, and spilled past the panel's bottom edge (19-105px measured
 // on Network, Assets and Incidents, 2026-11-25).
+//
+// Not Astryx's EmptyState: that renders its title as an h1-h6 heading and
+// announces text changes, which would add a heading to the page outline at
+// each of the ~100 places an empty message shows.
 export function Empty({ children = 'Nothing to show' }) {
   return <div className="min-h-[100px] flex items-center justify-center text-muted text-copy">{children}</div>
 }
@@ -3405,16 +3410,6 @@ export function FeedUnavailable({ reason, label = 'Information unavailable', onR
       {reason ? <span className="text-muted" data-failure-reason="">{plainReason(reason)}</span> : null}
       {!denied && <span className="text-muted">{LOAD_NEXT_STEP}</span>}
       <RetryPart denied={denied} showButton={showButton} retrying={retrying} onRetry={onRetry || retryFailedFeeds} />
-    </div>
-  )
-}
-
-// A blank grey box reads as broken, so the placeholder says what it is doing.
-export function Skeleton({ h = 140 }) {
-  return (
-    <div role="status" className="relative w-full" style={{ height: h }}>
-      <div className="absolute inset-0 animate-pulse motion-reduce:animate-none bg-fill-quiet rounded-control" />
-      <span className="absolute inset-0 grid place-items-center text-note text-muted">Loading…</span>
     </div>
   )
 }

@@ -107,7 +107,10 @@ import { test, expect } from './fixtures';
 // Astryx. The switch parts load lazily, but the shared Astryx motion and style
 // helpers they need now reach this route: measured 556,155 B (2026-12-11),
 // +6.5 KB over master's 549,648 B. 558,500 keeps ~2.3 KB spare as before.
-const BUDGET_BYTES = 558_500;
+// Astryx step 6 (status parts) moved the loading placeholder onto Astryx
+// Skeleton: measured 559,631 B (2026-12-11) with badges merged, +1.1 KB.
+// 562,000 keeps ~2.4 KB spare as before.
+const BUDGET_BYTES = 562_000;
 
 //
 // RAISED 404 -> 405 KB on 2026-11-25 (GUI audit round 2, job r2a), approved by
