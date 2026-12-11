@@ -24,7 +24,7 @@ function mount(settings = {}, builds = []) {
   const context = {
     TextInput: 'text-input', React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
     useRefGate: () => ({ blocked: false }), authFetch: request, vpost: request,
-    Select: 'select',
+    Select: 'select', Button: 'button',
     setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id }, clearTimeout(id) { timers.delete(id) },
     element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),
     useState(initial) {
@@ -71,7 +71,8 @@ function words(node) {
   if (node?.props) return words(node.props.children) + words(node.props.help)
   return node == null || typeof node === 'boolean' ? '' : String(node)
 }
-const button = (page, label) => nodes(page.current, n => (n.type === 'button' && words(n) === label) || (label === 'Back' && n.type?.name === 'Back'))[0]
+// ax/Button takes its words as a label prop, a plain <button> as children.
+const button = (page, label) => nodes(page.current, n => (n.type === 'button' && (words(n) === label || n.props.label === label)) || (label === 'Back' && n.type?.name === 'Back'))[0]
 const field = (page, label) => nodes(page.current, n => n.type?.name === 'Field' && n.props.label === label)[0]
 const fill = (page, label, value) => { assert.ok(field(page, label), `${label} is visible`); nodes(field(page, label), n => n.type === 'input')[0].props.onChange({ target: { value } }); page.render() }
 const choose = (page, cloud) => { const radio = nodes(page.current, n => n.type === 'input' && n.props.type === 'radio' && n.props.value === cloud)[0]; assert.ok(radio, `${cloud} is a choice`); radio.props.onChange(); page.render() }
