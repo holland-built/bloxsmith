@@ -10,7 +10,6 @@
   color: var(--color-field-txt);
   line-height: var(--text-body-leading);
   padding: var(--spacing-1) var(--spacing-2);
-  opacity: 1;
 }
 .ax-input { height: max(var(--size-element-sm), calc(1em * var(--text-body-leading) + 2px)); }
 .ax-field.pr-36 { padding-right: 9rem; }
@@ -18,9 +17,7 @@
   color: var(--color-dim);
   background: var(--color-card);
   cursor: not-allowed;
-  opacity: 1;
 }
 .ax-field[aria-invalid="true"] { border-color: var(--color-crit); }
 .ax-field:focus-visible { border-color: var(--focus-outline-color); outline: 2px solid var(--focus-outline-color); outline-offset: 2px; box-shadow: none; }
 .ax-field::placeholder { color: var(--color-muted); opacity: 1; }
-.ax-field-error { color: var(--color-crit); font-size: var(--text-note); }
