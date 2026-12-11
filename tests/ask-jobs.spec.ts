@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
@@ -159,14 +160,14 @@ test('Preview in the chat sends the same request and shows the same preview as o
 
   // Enter the same phone details through Where and Details in Do a job.
   const onAutomate = await startJob(page, 'ip');
-  await onAutomate.getByRole('combobox', { name: 'IP space' }).selectOption(DEMO_SPACE.id);
-  await onAutomate.getByRole('combobox', { name: 'Network', exact: true }).selectOption(DEMO.subnet.id);
+  await pickOption(onAutomate.getByRole('combobox', { name: 'IP space' }), DEMO_SPACE.id);
+  await pickOption(onAutomate.getByRole('combobox', { name: 'Network', exact: true }), DEMO.subnet.id);
   await nextStep(wizard(page), 3, 'Details');
   await onAutomate.getByLabel('Name (optional)', { exact: true }).fill('voip-desk-7');
   await onAutomate.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   await onAutomate.getByLabel('Device MAC address', { exact: true }).fill('02:42:0a:00:00:07');
   await onAutomate.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
-  await onAutomate.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(DEMO.zone.id);
+  await pickOption(onAutomate.getByRole('combobox', { name: 'Zone', exact: true }), DEMO.zone.id);
   await nextStep(wizard(page), 4, 'Check what will be made');
   const preview = onAutomate.locator('[data-write-preview]');
   await expect(preview).toContainText('10.250.1.5');

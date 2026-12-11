@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from '@playwright/test';
 import { openTask } from './page-fixtures';
 
@@ -51,7 +52,7 @@ test('a subnet is found by typing, and the preview lists the change in words', a
   );
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await panel.getByRole('combobox', { name: 'Subnet', exact: true }).fill('site-42');
   await panel.getByRole('option', { name: '10.0.42.0/24 (256 addresses) — site-42', exact: true }).click();
   await panel.getByPlaceholder('host-01').fill('printer-3');

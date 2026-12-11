@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -31,7 +32,7 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
     changed: false, gone: false, blocked: '', confirm: 'c' } }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   await expect(card.getByText('showing 200 of 300')).toBeVisible();
   await card.getByRole('button', { name: 'Show 200 more' }).click();
   await expect(card.getByText('10.0.1.0', { exact: true })).toBeVisible();
@@ -55,7 +56,7 @@ test('the record search asks the server, after typing stops', async ({ page }) =
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   await card.getByRole('searchbox', { name: 'Find a record' }).pressSequentially('host7');
   await expect(card.getByText('host7', { exact: true })).toBeVisible();
   expect(qs).toEqual(['host7']);
@@ -70,8 +71,8 @@ test('an address is found by its full IP', async ({ page }) => {
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'addresses');
-  await card.locator('select').first().selectOption('sp1');
-  await card.locator('select').nth(1).selectOption('sub1');
+  await pickOption(card.locator('select').first(), 'sp1');
+  await pickOption(card.locator('select').nth(1), 'sub1');
   await card.getByRole('searchbox', { name: 'Find an address' }).fill('10.9.200.9');
   await expect(card.getByText('10.9.200.9')).toBeVisible();
   expect(qs).toContain('10.9.200.9');

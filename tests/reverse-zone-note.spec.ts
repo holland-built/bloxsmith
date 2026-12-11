@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask } from './page-fixtures';
 
@@ -22,11 +23,11 @@ test('Get an address: the preview warns when no reverse zone covers the address'
   );
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await panel.getByText('More options').click();
   await panel.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
   await panel.getByPlaceholder('host-01').fill('printer-3');
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await panel.getByRole('button', { name: 'Preview' }).click();
   const line = panel.locator('[data-write-line="ptr"]');
   await expect(line.locator('[data-line-off]')).toHaveText(OFF('10.0.42.1', '42.0.10.in-addr.arpa'));
@@ -43,7 +44,7 @@ test('Create a DNS record: the preview warns when no reverse zone covers the add
   );
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'record');
-  await panel.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/z1');
+  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
   await panel.getByPlaceholder('host or @').fill('host1');
   await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
   await panel.getByRole('button', { name: 'Preview' }).click();

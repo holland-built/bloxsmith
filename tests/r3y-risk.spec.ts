@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -113,11 +114,11 @@ test('Codex review of r3y: picking "A to Z" on the phone Audit log sorts A to Z'
   const log = panel(page, 'audit-log');
   const picker = log.getByRole('combobox', { name: 'Sort by' });
   // From the default Time sort straight to a new column, ascending.
-  await picker.selectOption({ label: 'Event, A to Z' });
+  await pickOption(picker, { label: 'Event, A to Z' });
   await expect(picker.locator('option:checked')).toHaveText('Event, A to Z');
   // dns-record-delete-error is first of the five event names A to Z.
   await expect(log.locator('tbody tr').first()).toContainText("Couldn't delete a DNS record");
-  await picker.selectOption({ label: 'Event, Z to A' });
+  await pickOption(picker, { label: 'Event, Z to A' });
   await expect(picker.locator('option:checked')).toHaveText('Event, Z to A');
   await expect(log.locator('tbody tr').first()).not.toContainText("Couldn't delete a DNS record");
 });

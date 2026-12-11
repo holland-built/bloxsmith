@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -66,8 +67,8 @@ test('a successful Allocate is what gets remembered, not a pick', async ({ page 
   await page.route('**/api/selfservice/allocate*', (route) => json(route, route.request().postDataJSON().dry ? { ok: true, dry_run: true, addresses: [{ address: '10.2.1.5' }] } : [{ address: '10.2.1.5' }]));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Berlin Office' });
-  await panel.getByRole('combobox', { name: 'Subnet' }).selectOption({ label: '10.2.1.0/24 (256 addresses) — office-b' });
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), { label: 'Berlin Office' });
+  await pickOption(panel.getByRole('combobox', { name: 'Subnet' }), { label: '10.2.1.0/24 (256 addresses) — office-b' });
   expect(await page.evaluate(() => localStorage.getItem('bloxsmith.allocate.last'))).toBeNull();
   await panel.getByRole('button', { name: 'Preview' }).click();
   await panel.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();

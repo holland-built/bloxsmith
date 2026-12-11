@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 
 // The Failed Lookups panel on the DNS tab (2026-11-20): the window picker
@@ -36,12 +37,12 @@ test('changing the window asks for that window and shows its numbers', async ({ 
   await expect(p.locator('[data-failed-source]')).toHaveText('Every number is for today, from the failed-lookup records.');
   expect(asked[0]).toBe('today');
 
-  await p.getByLabel('Time window').selectOption('this week');
+  await pickOption(p.getByLabel('Time window'), 'this week');
   await expect(p.locator('[data-failed-total] dd')).toHaveText('5,600');
   await expect(p.locator('[data-failed-source]')).toHaveText('Every number is for this week, from the query logs.');
   expect(asked).toContain('this week');
 
-  await p.getByLabel('Time window').selectOption('last 30 days');
+  await pickOption(p.getByLabel('Time window'), 'last 30 days');
   await expect(p.locator('[data-failed-total] dd')).toHaveText('78,000');
   expect(asked).toContain('last 30 days');
 

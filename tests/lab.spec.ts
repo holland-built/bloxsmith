@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -50,7 +51,7 @@ test('Azure uses its own scope, preview and readback', async ({ page }) => {
   await world(page, sent, 'azure');
   await page.goto('/#lab');
   await page.getByLabel('Customer name').fill('Acme & Co');
-  await page.getByLabel('Grid space').selectOption('ipam/ip_space/s1');
+  await pickOption(page.getByLabel('Grid space'), 'ipam/ip_space/s1');
   await page.getByLabel('Parent block').fill('10.20.0.0/16');
   await page.getByLabel('AWS profile').fill('old-aws-profile');
   await page.getByRole('radio', { name: 'Azure', exact: true }).check();
@@ -102,7 +103,7 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
 
     await expect(page.getByRole('heading', { name: 'Who is it for, and where does it go?' })).toBeVisible();
     await page.getByLabel('Customer name').fill('Acme & Co');
-    await page.getByLabel('Grid space').selectOption('ipam/ip_space/s1');
+    await pickOption(page.getByLabel('Grid space'), 'ipam/ip_space/s1');
     await page.getByLabel('Parent block').fill('10.20.0.0/16');
     await page.getByLabel('AWS profile').fill('lab');
     await page.getByLabel('AWS region').fill('us-east-1');

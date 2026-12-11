@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -27,7 +28,7 @@ test('an edit made while Preview is loading leaves no Create button for the old 
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'record');
-  await card.getByRole('combobox', { name: 'Zone' }).selectOption(ZONE.id);
+  await pickOption(card.getByRole('combobox', { name: 'Zone' }), ZONE.id);
   await card.getByLabel('Value').fill('192.0.2.10');
   await card.getByRole('button', { name: 'Preview' }).click();
   await card.getByLabel('Value').fill('192.0.2.99');
@@ -46,7 +47,7 @@ test('Delete does not arm when the record cannot be re-checked', async ({ page }
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
-  await card.locator('select').selectOption(ZONE.id);
+  await pickOption(card.locator('select'), ZONE.id);
   await card.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(card.getByText("Couldn't re-check that record, so it wasn't deleted. Try again.")).toBeVisible();
   await expect(card.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
@@ -63,8 +64,8 @@ test('Allocate says which address it reserved', async ({ page }) => {
   });
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
-  await card.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Lab' });
-  await card.getByRole('combobox', { name: 'Subnet' }).selectOption('sub1');
+  await pickOption(card.getByRole('combobox', { name: 'IP space' }), { label: 'Lab' });
+  await pickOption(card.getByRole('combobox', { name: 'Subnet' }), 'sub1');
   await card.getByRole('button', { name: 'Preview' }).click();
   await card.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect(card.getByText('Done. 10.1.2.37 is yours.')).toBeVisible();

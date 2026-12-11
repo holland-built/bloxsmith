@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import { goToWizardStep, newEditorItem, checkWizard, wizard, startJob } from './wizard-helpers';
 import { test, expect, type Page, type Locator } from './fixtures';
@@ -56,7 +57,7 @@ test('D1: the Editor asks for a DNS view, address block and IP space by name, ne
   await expect(form.getByText(/ID of an existing one/)).toHaveCount(0);
   await expect(form.getByPlaceholder(/object id/)).toHaveCount(0);
   await form.getByRole('textbox', { name: /Zone name/ }).fill('lab.example.');
-  await form.getByRole('combobox', { name: 'DNS view' }).selectOption({ label: 'default' });
+  await pickOption(form.getByRole('combobox', { name: 'DNS view' }), { label: 'default' });
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ fqdn: 'lab.example.', view: 'dns/view/baseline-1' });
@@ -65,7 +66,7 @@ test('D1: the Editor asks for a DNS view, address block and IP space by name, ne
   await page.getByRole('button', { name: 'Subnet', exact: true }).click();
   await newEditorItem(page);
   await expect(form.getByRole('textbox', { name: /Address block ID/ })).toHaveCount(0);
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
   await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.10.0.0/16' })).toHaveCount(1);
 
   await goToWizardStep(page, 1);
@@ -82,8 +83,8 @@ test('D1: the block-tags form sends the IP space by name, as the server looks it
   await page.goto('/#editor?type=tags');
   await goToWizardStep(page, 2);
   const form = wizard(page);
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Baseline Space' });
-  await form.getByRole('combobox', { name: 'Address block' }).selectOption({ index: 1 });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
+  await pickOption(form.getByRole('combobox', { name: 'Address block' }), { index: 1 });
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ ip_space: 'Baseline Space' });
@@ -244,7 +245,7 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
   await page.goto('/#drift');
   const tpl = page.getByRole('combobox', { name: 'Template' });
   await expect(tpl.locator('option', { hasText: 'bare' })).toHaveText('bare');
-  await tpl.selectOption('baseline-site');
+  await pickOption(tpl, 'baseline-site');
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(page.getByText('7 differences')).toBeVisible();
   await expect(page.getByText('Subnets', { exact: true })).toBeVisible();
@@ -308,18 +309,18 @@ test('D1: a subnet\'s address block is picked within one IP space, so same-addre
   const form = page.locator('[data-editor-form]');
   const blocks = form.getByRole('combobox', { name: 'Address block' });
   await expect(blocks).toBeDisabled();
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Space A' });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space A' });
   await expect(blocks.locator('option')).toHaveCount(2);
-  await blocks.selectOption('ipam/address_block/in-a');
+  await pickOption(blocks, 'ipam/address_block/in-a');
   // Every option that can be picked reads differently from the others.
   const labels = (await blocks.locator('option').allTextContents()).slice(1);
   expect(new Set(labels).size).toBe(labels.length);
 
-  await form.getByRole('combobox', { name: 'IP space' }).selectOption({ label: 'Space B' });
+  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space B' });
   await expect(blocks).toHaveValue('');
   await expect(blocks.locator('option[value="ipam/address_block/in-a"]')).toHaveCount(0);
   await expect(blocks.locator('option')).toHaveCount(2);
-  await blocks.selectOption('ipam/address_block/in-b');
+  await pickOption(blocks, 'ipam/address_block/in-b');
   await form.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();

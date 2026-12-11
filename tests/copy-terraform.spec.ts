@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { nextStep, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -29,8 +30,8 @@ test('after Preview, the IP job can be copied as Terraform, loaded only then', a
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
   const job = await startJob(page, 'ip');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
   await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host-01').fill('printer-02');
   await expect(job.locator('[data-terraform]')).toHaveCount(0);
@@ -56,8 +57,8 @@ test('after Preview, both copies can be downloaded as a ready-to-run script', as
   await page.route('**/api/chart/options', (route) => json(route, { portal: 'https://csp.eu.infoblox.com' }));
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
   const job = await startJob(page, 'ip');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
   await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host-01').fill('printer-02');
   await nextStep(job, 4, 'Check what will be made');
@@ -86,8 +87,8 @@ test('after Preview, both copies can be downloaded as a ready-to-run script', as
 async function previewIp(page: import('@playwright/test').Page) {
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
   const job = await startJob(page, 'ip');
-  await job.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/a');
-  await job.getByRole('combobox', { name: 'Network' }).selectOption('ipam/subnet/s2');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
+  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
   await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host-01').fill('printer-02');
   await nextStep(job, 4, 'Check what will be made');

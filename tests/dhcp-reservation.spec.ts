@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, startJob } from './wizard-helpers';
@@ -18,8 +19,8 @@ async function openAddress(page: import('@playwright/test').Page) {
     r.fulfill(json({ subnets: [{ id: 'ipam/subnet/1', address: '10.0.42.0', cidr: 24, name: 'site-42', utilization: { free: 200 } }] })),
   );
   const panel = await startJob(page, 'ip');
-  await panel.getByRole('combobox', { name: 'IP space' }).selectOption('ipam/ip_space/1');
-  await panel.getByRole('combobox', { name: 'Network', exact: true }).selectOption('ipam/subnet/1');
+  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
+  await pickOption(panel.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
   await nextStep(panel, 3, 'Details');
   return panel;
 }

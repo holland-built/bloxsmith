@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect, type APIRequestContext, type Page } from './fixtures';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
@@ -40,12 +41,12 @@ const saved = (page: Page) => page.locator('[data-panel-id^="saved-"]');
 
 async function addToInfra(page: Page) {
   await page.goto('/#chart');
-  await page.getByLabel('What to count').selectOption({ label: 'DHCP lease changes' });
+  await pickOption(page.getByLabel('What to count'), { label: 'DHCP lease changes' });
   await page.getByRole('button', { name: 'Add to a page' }).click();
   // The name starts as the chart's own sentence.
   await expect(page.getByLabel('Name on the page')).toHaveValue('Top 10 kinds of change by DHCP lease changes, last 7 days');
   await page.getByLabel('Name on the page').fill(NAME);
-  await page.getByLabel('Page', { exact: true }).selectOption({ label: 'Infra' });
+  await pickOption(page.getByLabel('Page', { exact: true }), { label: 'Infra' });
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Added to Infra.' })).toBeVisible();
 }

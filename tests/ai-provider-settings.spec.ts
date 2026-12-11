@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect, type Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -79,9 +80,9 @@ test('Find models lists the models the provider offers, and the chosen effort is
   expect(sent.list).toEqual({ key: 'test-key-not-real', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai' });
   await expect(sheet.getByText('Found 2 models. Pick one from the list.')).toBeVisible();
 
-  await sheet.getByLabel('Models this provider offers').selectOption('gemini-b');
+  await pickOption(sheet.getByLabel('Models this provider offers'), 'gemini-b');
   await expect(sheet.getByLabel('Model', { exact: true })).toHaveValue('gemini-b');
-  await sheet.getByLabel('Effort').selectOption('high');
+  await pickOption(sheet.getByLabel('Effort'), 'high');
 
   await sheet.getByRole('button', { name: 'Test' }).click();
   await expect(sheet.getByText('It answered (model gemini-b). Save to use it.')).toBeVisible();
@@ -126,7 +127,7 @@ test('with a key saved, changing the effort saves without typing the key again',
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
-  await sheet.getByLabel('Effort').selectOption('medium');
+  await pickOption(sheet.getByLabel('Effort'), 'medium');
   await sheet.getByRole('button', { name: 'Save AI provider' }).click();
   await expect(sheet.getByText('Saved. Ask AI uses it from the next question.')).toBeVisible();
   expect(saved).toEqual({ key: '', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-x', effort: 'medium' });
@@ -196,8 +197,8 @@ for (const { name, saved, pick, want, twice } of [
     await expect(sheet.getByLabel('Effort')).toHaveValue('none');
     if (pick) {
       // Choosing the value already shown fires no change, so go by way of another.
-      await sheet.getByLabel('Effort').selectOption('medium');
-      await sheet.getByLabel('Effort').selectOption(pick);
+      await pickOption(sheet.getByLabel('Effort'), 'medium');
+      await pickOption(sheet.getByLabel('Effort'), pick);
     }
     await sheet.getByRole('button', { name: 'Groq (free, default)' }).click();
     await expect(sheet.getByLabel('Effort')).toHaveValue(want);

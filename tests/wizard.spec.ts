@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
@@ -30,16 +31,16 @@ test.beforeEach(async ({ page }) => {
 
 async function details(page: Page, id = 'network') {
   const box = await startJob(page, id);
-  if (id === 'dns') await box.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(ZONE);
-  else await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
-  if (id === 'ip') await box.getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
-  if (id === 'network') await box.getByRole('combobox', { name: 'Address block', exact: true }).selectOption(BLOCK);
+  if (id === 'dns') await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
+  else await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+  if (id === 'ip') await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
+  if (id === 'network') await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
   await nextStep(box, 3, 'Details');
   if (id === 'dns') {
     await box.getByRole('textbox', { name: 'Name', exact: true }).fill('printer');
     await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.7');
   } else if (id === 'branch') {
-    await box.getByRole('combobox', { name: 'Site template' }).selectOption(TEMPLATE);
+    await pickOption(box.getByRole('combobox', { name: 'Site template' }), TEMPLATE);
     await box.getByRole('textbox', { name: 'Site name' }).fill('test-branch');
   } else if (id === 'demo') {
     await box.getByRole('textbox', { name: 'Customer or call name' }).fill('test-call');
@@ -141,8 +142,8 @@ test('address-block filtering and automatic choice use the network shown in the 
     return r.fulfill({ json: result(body) });
   });
   const box = await startJob(page, 'ip');
-  await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
-  await box.getByRole('combobox', { name: 'Address block', exact: true }).selectOption(BLOCK);
+  await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+  await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
   await expect.poll(() => networkReads).toContain(BLOCK);
   await expect(box.getByRole('combobox', { name: 'Network', exact: true })).toHaveValue('');
   await expect(box).toContainText('Any network with room (now 10.30.2.0/24)');
@@ -191,8 +192,8 @@ for (const restart of ['browser Back', 'Start another']) {
     await expectStep(wizard(page), 1, 'What do you want to do');
     expect(posts).toHaveLength(2);
     await nextStep(wizard(page), 2, 'Where');
-    await wizard(page).getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
-    await wizard(page).getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
+    await pickOption(wizard(page).getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+    await pickOption(wizard(page).getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
     await nextStep(wizard(page), 3, 'Details');
     await expect(wizard(page).getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('');
   });
@@ -483,9 +484,9 @@ for (const id of ['ip', 'dns']) for (const earlier of [2, 3]) {
     await expectStep(wizard(page), 1, 'What do you want to do');
     await nextStep(wizard(page), 2, 'Where');
     if (id === 'ip') {
-      await box.getByRole('combobox', { name: 'IP space', exact: true }).selectOption(SPACE);
-      await box.getByRole('combobox', { name: 'Network', exact: true }).selectOption(SUBNET);
-    } else await box.getByRole('combobox', { name: 'Zone', exact: true }).selectOption(ZONE);
+      await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+      await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
+    } else await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
     await nextStep(box, 3, 'Details');
     if (id === 'dns') await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.8');
     await nextStep(box, 4, 'Check what will be made');

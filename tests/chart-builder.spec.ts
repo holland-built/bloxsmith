@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installFixtures } from './page-fixtures';
 
@@ -39,9 +40,9 @@ test('the sentence follows the picks', async ({ page }) => {
   await page.goto('/#chart');
   await expect(heading(page)).toHaveText('Top 10 devices by DNS queries, last 7 days');
 
-  await page.getByLabel('What to count').selectOption({ label: 'Security hits' });
-  await page.getByLabel('Over time').selectOption({ label: 'By day' });
-  await page.getByLabel('When').selectOption({ label: 'Last 30 days' });
+  await pickOption(page.getByLabel('What to count'), { label: 'Security hits' });
+  await pickOption(page.getByLabel('Over time'), { label: 'By day' });
+  await pickOption(page.getByLabel('When'), { label: 'Last 30 days' });
   await expect(heading(page)).toHaveText('Security hits by day, blocked vs allowed, last 30 days');
 });
 
@@ -50,10 +51,10 @@ test('choices that do not fit are hidden, not greyed out', async ({ page }) => {
   const split = page.getByLabel('Split by');
   await expect(split.locator('option')).toHaveText(['Device', 'Record type', 'Domain', 'Answer', 'Nothing, one total']);
 
-  await page.getByLabel('What to count').selectOption({ label: 'DNS queries per second' });
+  await pickOption(page.getByLabel('What to count'), { label: 'DNS queries per second' });
   await expect(split.locator('option')).toHaveText(['Nothing, one total']);
   // Over time for today offers only By hour, and How many disappears.
-  await page.getByLabel('When').selectOption({ label: 'Today' });
+  await pickOption(page.getByLabel('When'), { label: 'Today' });
   await expect(page.getByLabel('Over time').locator('option')).toHaveText(['By hour', 'No, one total']);
   await expect(page.getByLabel('How many')).toHaveCount(0);
   await expect(page.locator('option[disabled]')).toHaveCount(0);
@@ -67,23 +68,23 @@ test('round two adds things to count and split by, each hidden where it does not
   await expect(page.getByLabel('When').locator('option')).toHaveText(['Today', 'Last 24 hours', 'Last 7 days', 'Last 30 days', 'This month', 'Last month', 'Last 90 days']);
 
   // A domain is a top N only: over time offers nothing but one total.
-  await split.selectOption({ label: 'Domain' });
+  await pickOption(split, { label: 'Domain' });
   await expect(page.getByLabel('Over time').locator('option')).toHaveText(['No, one total']);
   await expect(heading(page)).toHaveText('Top 10 domains by DNS queries, last 7 days');
 
-  await count.selectOption({ label: 'Security hits' });
+  await pickOption(count, { label: 'Security hits' });
   await expect(split.locator('option')).toHaveText(['What happened', 'Threat type', 'Policy', 'Severity', 'Nothing, one total']);
   // The security cube keeps one row a day: no rolling 24 hours, no by hour.
   await expect(page.getByLabel('When').locator('option')).toHaveText(['Today', 'Last 7 days', 'Last 30 days', 'This month', 'Last month', 'Last 90 days']);
-  await split.selectOption({ label: 'Policy' });
+  await pickOption(split, { label: 'Policy' });
   await expect(heading(page)).toHaveText('Top 10 policies by Security hits, last 7 days');
 
-  await count.selectOption({ label: 'DHCP lease changes' });
+  await pickOption(count, { label: 'DHCP lease changes' });
   await expect(split.locator('option')).toHaveText(['What changed', 'Nothing, one total']);
 
   // Last 24 hours slices by hour, never by day.
-  await split.selectOption({ label: 'Nothing, one total' });
-  await page.getByLabel('When').selectOption({ label: 'Last 24 hours' });
+  await pickOption(split, { label: 'Nothing, one total' });
+  await pickOption(page.getByLabel('When'), { label: 'Last 24 hours' });
   await expect(page.getByLabel('Over time').locator('option')).toHaveText(['By hour', 'No, one total']);
   await expect(heading(page)).toHaveText('DHCP lease changes by hour, last 24 hours');
   await expect(page.locator('option[disabled]')).toHaveCount(0);
@@ -113,7 +114,7 @@ test('every pick sends an allowed GET', async ({ page }) => {
     if (u.pathname === '/api/chart') sent.push(u.search);
   });
   await page.goto('/#chart');
-  await page.getByLabel('Split by').selectOption({ label: 'Record type' });
+  await pickOption(page.getByLabel('Split by'), { label: 'Record type' });
   await expect.poll(() => sent).toContain('?count=dns&split=qtype&window=7d&over=none&top=10');
 });
 
@@ -149,8 +150,8 @@ test('an upstream failure says so, and is not shown as no activity', async ({ pa
 
 test('no split and one total draws the total as a number', async ({ page }) => {
   await page.goto('/#chart');
-  await page.getByLabel('Split by').selectOption({ label: 'Nothing, one total' });
-  await page.getByLabel('Over time').selectOption({ label: 'No, one total' });
+  await pickOption(page.getByLabel('Split by'), { label: 'Nothing, one total' });
+  await pickOption(page.getByLabel('Over time'), { label: 'No, one total' });
   await expect(heading(page)).toHaveText('DNS queries, last 7 days');
   await expect(page.getByRole('img', { name: 'Your chart: DNS queries, 48,211' })).toBeVisible();
 });
@@ -199,9 +200,9 @@ test('assets count what Infoblox holds now, and problems are one bar each', asyn
     }),
   );
   await page.goto('/#chart');
-  await page.getByLabel('What to count').selectOption({ label: 'Assets' });
+  await pickOption(page.getByLabel('What to count'), { label: 'Assets' });
   await expect(page.getByLabel('When').locator('option')).toHaveText(['Latest inventory']);
-  await page.getByLabel('Split by').selectOption({ label: 'Problem' });
+  await pickOption(page.getByLabel('Split by'), { label: 'Problem' });
   await expect(heading(page)).toHaveText('Assets by problem, latest inventory');
   await expect(page.getByLabel('How many')).toHaveCount(0);
   await expect(page.getByText('counted on its own, so an asset with two is in both bars')).toBeVisible();
@@ -209,7 +210,7 @@ test('assets count what Infoblox holds now, and problems are one bar each', asyn
 
 test('a question sets every menu, filter included', async ({ page }) => {
   await page.goto('/#chart');
-  await page.getByLabel('Start from a question').selectOption({ label: 'Which policies blocked the most this week?' });
+  await pickOption(page.getByLabel('Start from a question'), { label: 'Which policies blocked the most this week?' });
   await expect(heading(page)).toHaveText('Top 10 policies by Security hits, last 7 days, only where What happened is Blocked');
   await expect(page.getByLabel('Only show')).toHaveValue('action');
   // The menu reads "Choose a question" again, so the picks can be changed.
@@ -223,13 +224,13 @@ test('only show offers real values and sends the filter', async ({ page }) => {
     route.fulfill({ json: { status: 'ok', values: ['Block', 'Allow'] } }),
   );
   await page.goto('/#chart?count=threats&split=policy&window=7d&over=none&top=10');
-  await page.getByLabel('Only show').selectOption({ label: 'What happened' });
+  await pickOption(page.getByLabel('Only show'), { label: 'What happened' });
   await expect(page.getByLabel('Value').locator('option')).toHaveText(['Choose…', 'Blocked', 'Allowed']);
-  await page.getByLabel('Is or is not').selectOption({ label: 'is not' });
-  await page.getByLabel('Value').selectOption({ label: 'Allowed' });
+  await pickOption(page.getByLabel('Is or is not'), { label: 'is not' });
+  await pickOption(page.getByLabel('Value'), { label: 'Allowed' });
   await expect(heading(page)).toHaveText('Top 10 policies by Security hits, last 7 days, only where What happened is not Allowed');
   await expect.poll(() => sent.some((u) => u.includes('only=action&is=not&value=Allow'))).toBe(true);
   // Splitting by the filtered field drops the filter.
-  await page.getByLabel('Split by').selectOption({ label: 'What happened' });
+  await pickOption(page.getByLabel('Split by'), { label: 'What happened' });
   await expect(page.getByLabel('Only show')).toHaveValue('');
 });

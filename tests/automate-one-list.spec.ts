@@ -1,3 +1,4 @@
+import { pickOption } from './pick-option';
 import { expectStep, nextStep, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
@@ -138,8 +139,8 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
     await page.goto('/#overview');
     await page.goto('/#automate');
     job = await openJob(page, 'Get an IP address');
-    await job.getByRole('combobox', { name: 'IP space' }).selectOption(SPACE);
-    await job.getByRole('combobox', { name: 'Network' }).selectOption(SUBNET);
+    await pickOption(job.getByRole('combobox', { name: 'IP space' }), SPACE);
+    await pickOption(job.getByRole('combobox', { name: 'Network' }), SUBNET);
     await nextStep(job, 3, 'Details');
     await job.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   } else {
@@ -186,7 +187,7 @@ async function previewRecord(page: Page, from: 'list' | 'link') {
     job = shownJob(page);
     await nextStep(job, 2, 'Where');
   }
-  await job.getByRole('combobox', { name: 'Zone' }).selectOption('dns/auth_zone/1');
+  await pickOption(job.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/1');
   await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host or @').fill('printer-3');
   await job.getByPlaceholder('e.g. 192.0.2.10').fill('10.0.42.7');
