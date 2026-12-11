@@ -14,8 +14,10 @@ var realKDF = kdfByVersion
 // CI (audit/tests.md #1). The two rows keep different costs so that a file
 // sealed under one version still cannot be opened with the other's key.
 //
-// This is set only from a _test.go file, so no build and no environment
-// variable can make a real vault use it.
+// This is set only from a _test.go file. Other packages' tests use the same
+// kind of table through UseCheapKDFForTests (testkdf.go), which panics outside
+// a go test binary, so no build and no environment variable can make a real
+// vault use either.
 var cheapKDF = map[int]kdfParams{
 	1: {N: 1 << 4, R: 8, P: 1, KeyLen: 32},
 	2: {N: 1 << 5, R: 8, P: 1, KeyLen: 32},
