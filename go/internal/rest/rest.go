@@ -477,6 +477,15 @@ func (c *Client) Pin() *Client {
 	return &cp
 }
 
+// PinTo binds a direct API client to an already resolved Authorization value.
+// It never offers destination work to the source account's MCP router.
+func (c *Client) PinTo(auth string) *Client {
+	cp := *c
+	cp.pinned, cp.router, cp.mcpWrites = auth, nil, false
+	cp.auth = NewAuth("", nil) // an empty pin must never fall back to the source
+	return &cp
+}
+
 // PinSwitched is Pin, plus whether the credential it froze is a portal account
 // switch's and for which account, from one look at the slot.
 func (c *Client) PinSwitched() (pin *Client, account string, switched bool) {

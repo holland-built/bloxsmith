@@ -29,7 +29,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Overview | Read only |
 | Daily report | Read only |
 | Network | Read only |
-| DNS | Read only |
+| DNS | Copy or move zones and their records |
 | Devices | Read only |
 | Servers | Read only |
 | Security | Changes your Infoblox |
@@ -118,7 +118,7 @@ The small /29 to /32 links are hidden unless you tick their box. Full-network wa
 
 What it is for: See how DNS is answering and check your zones.
 When to use it: Use it when a name does not work or lookups are slow.
-What it can change: Read only. Comparing DNS views changes nothing.
+What it can change: Changes your Infoblox. Copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
 
 ### How do I check a DNS problem?
 
@@ -127,6 +127,16 @@ What it can change: Read only. Comparing DNS views changes nothing.
 3. Find the zone in DNS Zones.
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
+
+### How do I copy or move a zone?
+
+1. Press Copy or move beside Compare views, or open a zone's Actions menu to start with that zone.
+2. Choose Copy or Move, then the destination account, DNS view and zone name.
+3. Check the counts by record type. Identical records are left alone. Records with different data are listed and never overwritten.
+4. Copy the zone and records. Bloxsmith reads the destination back to check it matches.
+5. For a verified move, check removal and separately confirm removing the original zone and records. Removal cannot be undone.
+
+A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's write access and required change reference still apply.
 
 Failed Lookups groups failures by their reason. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 

@@ -78,6 +78,8 @@ import (
 // assembled at run time from the resource in the path, and a declaration that
 // pretended otherwise would be naming an event that never exists.
 var tenantWriteAuditEvents = map[string][]string{
+	"GET /api/dns/zone-copy/stream":  {"zone-copy"},
+	"POST /api/dns/zone-copy/remove": {"zone-copy-remove"},
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------
 	"GET /api/provision/stream":           {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 	"GET /api/provision/site/stream":      {"provision-site", "provision-site-error"},
@@ -159,7 +161,7 @@ func twaStateChanging(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodHead {
 		return true
 	}
-	return strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
+	return path == "/api/dns/zone-copy/stream" || strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
 }
 
 // twaTenantWriteRoutes returns every REGISTERED route pattern that both changes

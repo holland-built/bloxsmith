@@ -52,6 +52,7 @@ const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--c
 const GradientArea = lazy(() => import('../charts/GradientArea.jsx'))
 // "Compare views" loads only when it is opened.
 const ZoneCompare = lazy(() => import('../components/ZoneCompare.jsx'))
+const ZoneCopyWizard = lazy(() => import('../components/ZoneCopyWizard.jsx'))
 
 // CSPDNSServices asks Infoblox for `_limit: 200` (go/internal/dashboard/csp.go),
 // so a list of exactly that many may have been cut there.
@@ -652,6 +653,8 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
   const theme = useThemeColors()
   const [filter, setFilter] = useState('')
   const [comparing, setComparing] = useState(false)
+  const [copying, setCopying] = useState(null)
+  const [copyBusy, setCopyBusy] = useState(false)
   // "Compare views" is offered only when some zone name is in two or more views.
   const canCompare = useMemo(() => {
     const seen = new Set()
@@ -791,6 +794,14 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
     // Only when anyFlag: a render column is never auto-hidden, and with no
     // flag the column must still hide as before.
     { key: 'issues', label: 'Issues', hideWhenConstant: true, keep: anyFlag, sortable: true, render: anyFlag ? (v) => v : undefined },
+    { key: 'actions', label: 'Actions', keep: true, render: (_, row) => <details>
+      <summary aria-label={`Actions for ${row.fqdn}`} className="cursor-pointer px-2 py-1.5 text-copy focus-visible:ring-2 focus-visible:ring-accent">…</summary>
+      <button type="button" className="text-copy text-link underline px-2 py-1.5 whitespace-nowrap" disabled={copyBusy} onClick={e => {
+        e.currentTarget.closest('details').open = false
+        setComparing(false)
+        setCopying(zones.find(z => z.id === row.id) || row)
+      }}>Copy or move this zone</button>
+    </details> },
   ]
 
   return (
@@ -831,6 +842,10 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
               Compare views
             </button>
           )}
+          <button type="button" aria-expanded={copying !== null} onClick={() => { setComparing(false); setCopying(copying === null ? {} : null) }}
+            className="text-copy text-link underline whitespace-nowrap px-1 py-1.5" disabled={copyBusy || listLoading || listFailed || !zones.length}>
+            Copy or move
+          </button>
           {/* A list that failed or has not arrived has no count: a dash, not 0 (B2). */}
           <span className="text-note text-muted whitespace-nowrap">{countOf(listLoading || listFailed ? null : sorted.length, 'zone')}</span>
           <input {...MACHINE_TEXT}
@@ -843,6 +858,9 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
         </div>
       }
     >
+      {copying !== null && <Suspense fallback={<Skeleton h={250} />}>
+        <ZoneCopyWizard key={copying.id || 'choose'} zones={zones} initialZone={copying} onClose={() => setCopying(null)} onBusyChange={setCopyBusy} />
+      </Suspense>}
       {comparing && canCompare && (
         <Suspense fallback={<Skeleton h={80} />}>
           <ZoneCompare zones={zones} onClose={() => setComparing(false)} />

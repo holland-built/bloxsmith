@@ -1,0 +1,209 @@
+import { useEffect, useRef, useState } from 'react'
+import Wizard from './Wizard.jsx'
+import { COLORS, FIELD_CLS, FOCUS_RING, PreviewApply } from './ui.jsx'
+import ChangeRefField from './ChangeRefField.jsx'
+import { authFetch, tokenFetch, withChangeRef, withToken } from '../lib/authFetch.js'
+import { useChangeRef, useWriteTarget } from '../lib/writeTarget.js'
+import { canRemoveOriginal, groupCopyRows } from '../lib/zoneCopy.js'
+import { MACHINE_TEXT } from '../lib/machineText.js'
+
+const TH = 'text-left font-medium text-muted px-2 py-1 border-b border-line break-normal'
+const TD = 'px-2 py-1 border-b border-line align-top break-words'
+const shown = (value) => typeof value === 'string' ? value : JSON.stringify(value)
+
+function CheckTable({ plan }) {
+  return <>
+    <table className="w-full text-copy" aria-label="Records to copy">
+      <thead><tr>{['Type', 'Copy', 'Already there', 'Not copied'].map(h => <th key={h} className={TH} style={{ textAlign: h === 'Type' ? 'left' : 'right' }}>{h}</th>)}</tr></thead>
+      <tbody>{groupCopyRows(plan.rows).map(row => <tr key={row.type}>
+        <td className={TD}>{row.type}</td>{['copy', 'already', 'not_copied'].map(key => <td key={key} className={`${TD} tabular-nums text-right`}>{row[key].toLocaleString()}</td>)}
+      </tr>)}</tbody>
+    </table>
+    <p>Identical records are left as they are. Records with the same name and type but different data are not changed.</p>
+    {!!plan.clashes?.length && <div>
+      <h3 className="font-medium mb-2" style={{ color: COLORS.crit }}>Different data at the destination</h3>
+      <table className="w-full table-fixed text-copy" aria-label="Records with different data"><thead><tr>{['Name / type', 'Here', 'There'].map(h => <th key={h} className={TH}>{h}</th>)}</tr></thead>
+        <tbody>{plan.clashes.map((r, i) => <tr key={i}><td className={TD}>{r.name} {r.type}</td><td className={TD}>{shown(r.here)}</td><td className={TD}>{shown(r.there)}</td></tr>)}</tbody>
+      </table>
+    </div>}
+    {!!plan.not_copied?.length && <details><summary className={`cursor-pointer ${FOCUS_RING}`}>Not copied ({plan.not_copied.length})</summary>
+      <ul className="mt-2 space-y-2 text-copy">{plan.not_copied.map((r, i) => <li key={i}>{r.name} {r.type}: {r.why}</li>)}</ul>
+    </details>}
+  </>
+}
+
+export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChange }) {
+  const [zoneId, setZoneId] = useState(initialZone?.id || '')
+  const zone = zones.find(z => z.id === zoneId)
+  const [move, setMove] = useState(false)
+  const [tenant, setTenant] = useState('')
+  const [targets, setTargets] = useState({ tenants: [], views: [] })
+  const [loading, setLoading] = useState(true)
+  const [view, setView] = useState('')
+  const [fqdn, setFqdn] = useState(initialZone?.fqdn || '')
+  const [plan, setPlan] = useState(null)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('idle')
+  const [progress, setProgress] = useState(null)
+  const [result, setResult] = useState(null)
+  const [removeState, setRemoveState] = useState('idle')
+  const [removePlan, setRemovePlan] = useState(null)
+  const [removed, setRemoved] = useState(null)
+  const [confirmed, setConfirmed] = useState(false)
+  const [forceRef, setForceRef] = useState(false)
+  const stream = useRef(null)
+  const cr = useChangeRef()
+  const source = useWriteTarget()
+  const target = targets.tenants.find(t => t.id === tenant) || targets.tenants.find(t => t.current)
+  const refNeeded = forceRef || target?.needs_ref
+  const mayRemove = canRemoveOriginal(move, plan, result)
+  const busy = status === 'busy' || removeState === 'busy'
+
+  useEffect(() => {
+    let live = true
+    setLoading(true)
+    setView('')
+    authFetch(`/api/dns/zone-copy/targets${tenant ? `?tenant=${encodeURIComponent(tenant)}` : ''}`, { cache: 'no-store' }).then(r => {
+      if (!live) return
+      setLoading(false)
+      if (!r.ok) { setTargets({ tenants: [], views: [] }); setError(r.data?.error || 'Could not load destinations. Close and try again.'); return }
+      setTargets(r.data)
+      setError('')
+      if (!tenant) setTenant(r.data.tenants.find(t => t.current)?.id || '')
+      if (r.data.views.length === 1) setView(r.data.views[0].id)
+    })
+    return () => { live = false }
+  }, [tenant])
+  useEffect(() => () => stream.current?.abort(), [])
+  useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false) }, [busy, onBusyChange])
+
+  function clearPlan() {
+    setPlan(null); setResult(null); setError(''); setProgress(null); setStatus('idle')
+    setRemovePlan(null); setRemoveState('idle'); setRemoved(null); setConfirmed(false); setForceRef(false)
+  }
+
+  async function check() {
+    setError(''); setPlan(null); setResult(null)
+    const r = await authFetch('/api/dns/zone-copy/check', { method: 'POST', body: JSON.stringify({ zone_id: zoneId, dest_tenant: tenant, dest_view: view, dest_fqdn: fqdn.trim(), move }) })
+    if (!r.ok || !r.data?.ok) { setError(r.data?.error || 'Could not check this copy. Try again.'); if (r.status === 428) setForceRef(true); return false }
+    setPlan(r.data); setStatus('previewed')
+  }
+
+  async function copy() {
+    if (busy || !plan) return
+    setStatus('busy'); setError(''); setProgress(null)
+    const controller = new AbortController()
+    stream.current = controller
+    let final = false
+    try {
+      const url = withToken(withChangeRef(`/api/dns/zone-copy/stream?plan=${encodeURIComponent(plan.plan_id)}`))
+      const response = await tokenFetch(url, { signal: controller.signal, cache: 'no-store' })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        if (response.status === 428) setForceRef(true)
+        setError(body.error || 'The copy was refused. Check the destination and try again.')
+        setStatus('previewed'); return
+      }
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      while (true) {
+        const { value, done } = await reader.read()
+        buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, '\n')
+        let end
+        while ((end = buffer.indexOf('\n\n')) >= 0) {
+          const frame = buffer.slice(0, end); buffer = buffer.slice(end + 2)
+          const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n')
+          if (!data) continue
+          const event = JSON.parse(data)
+          if ('verified' in event || 'run_id' in event || frame.includes('event: final')) {
+            final = true; setResult(event); setStatus('applied')
+            if (event.error) setError(event.error)
+          } else if (event.error) {
+            final = true; setStatus('applied'); setError(event.error)
+          } else setProgress(event)
+        }
+        if (done || final) break
+      }
+      await reader.cancel()
+      if (!final) throw new Error('incomplete')
+    } catch {
+      if (!controller.signal.aborted) { setStatus('applied'); setError('The connection ended before verification. Check the destination before trying again. Cannot remove the original.') }
+    } finally { stream.current = null }
+  }
+
+  async function remove(dry) {
+    setRemoveState('busy'); setError('')
+    const r = await authFetch('/api/dns/zone-copy/remove', { method: 'POST', body: JSON.stringify({ plan_id: plan.plan_id, dry }) })
+    if (!r.ok || !r.data?.ok) {
+      setError(r.data?.error || 'Could not remove the original. Check it before trying again.')
+      if (r.status === 428) setForceRef(true)
+      setRemoveState(dry ? 'idle' : 'previewed'); return false
+    }
+    if (dry) { setRemovePlan(r.data); setRemoveState('previewed') }
+    else { setRemoved(r.data); setRemoveState('applied') }
+  }
+
+  const reference = refNeeded && !cr.on && <ChangeRefField value={cr.ref} onChange={cr.change} />
+  const steps = [
+    { title: 'Zone', needs: [!zone && 'Choose a zone.'], body: <>
+      <label className="grid gap-1">Zone<select aria-label="Zone" className={FIELD_CLS} value={zoneId} onChange={e => { clearPlan(); setZoneId(e.target.value); setFqdn(zones.find(z => z.id === e.target.value)?.fqdn || '') }}>
+        <option value="">Choose a zone</option>{zones.filter(z => z.id).map(z => <option key={z.id} value={z.id}>{z.fqdn} ({z.view || 'default'})</option>)}
+      </select></label>
+      <fieldset className="wizard-choices"><legend className="mb-2">What do you want to do?</legend>{[[false, 'Copy'], [true, 'Move']].map(([value, label]) => <label key={label} className="wizard-choice">
+        <input type="radio" name="zone-copy-mode" checked={move === value} onChange={() => { clearPlan(); setMove(value) }} />{label}
+      </label>)}</fieldset>
+      <p>A move copies and verifies first. Removing the original is a separate step.</p><p>Up to 5,000 records per zone.</p>
+    </> },
+    { title: 'Where to', needs: [loading && 'Wait for the destinations to load.', !tenant && 'Choose a tenant.', !view && 'Choose a DNS view.', !fqdn.trim() && 'Enter the zone name there.'], onNext: check, body: <>
+      <label className="grid gap-1">Tenant<select aria-label="Tenant" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
+        <option value="">Choose a tenant</option>{targets.tenants.map(t => <option key={t.id} value={t.id}>{t.current ? `This tenant (${t.label})` : t.label}{t.writable ? '' : ' (read only)'}</option>)}
+      </select></label>
+      <label className="grid gap-1">DNS view<select aria-label="DNS view" className={FIELD_CLS} value={view} disabled={loading} onChange={e => { clearPlan(); setView(e.target.value) }}>
+        <option value="">{loading ? 'Loading views…' : 'Choose a DNS view'}</option>{targets.views.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+      </select></label>
+      <label className="grid gap-1">Zone name there<input {...MACHINE_TEXT} className={FIELD_CLS} value={fqdn} onChange={e => { clearPlan(); setFqdn(e.target.value) }} /></label>
+      {target?.writable === false && <p>That tenant is read only. You can check the copy, but it must allow changes before copying.</p>}
+      {error && <p role="alert" style={{ color: COLORS.crit }}>{error}</p>}
+    </> },
+    { title: 'Check', body: plan ? <>
+      <p>{plan.dest?.zone_exists ? 'Merge into' : 'Create'} {fqdn} in {plan.dest?.label || target?.label}, {plan.dest?.view || view}.</p>
+      <CheckTable plan={plan} />
+      {move && !!plan.clashes?.length && <p style={{ color: COLORS.crit }}>Cannot remove the original because records have different data at the destination.</p>}
+    </> : null },
+    { title: 'Copy', needs: status !== 'applied' ? ['Copy and verify the zone first.'] : [], body: plan ? <>
+      <p>{zone?.fqdn} to {fqdn} in {plan.dest?.label || target?.label}, {plan.dest?.view || view}.</p>
+      {reference}
+      <PreviewApply part="outcome" status={status} onApply={copy} applyLabel="Copy zone and records" error={error}
+        applyDisabled={target?.writable === false || (refNeeded && !cr.valid)} applyNote={target?.writable === false ? 'The destination must allow changes.' : 'Add a change reference to apply.'} />
+      {status === 'busy' && <div role="status"><p>{progress?.label || 'Copying the zone and records…'}</p>{progress?.total > 0 && <progress className="w-full" value={progress.done} max={progress.total} aria-label="Records copied" />}</div>}
+      {result && <>
+        <p role="status" style={{ color: result.verified ? COLORS.ok : COLORS.crit }}>{result.verified ? 'Copy verified.' : 'Copy could not be verified.'}</p>
+        <p>{result.made ?? 0} copied. {result.already ?? 0} already there. {result.failed?.length || 0} failed.</p>
+        {!!result.failed?.length && <ul>{result.failed.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul>}
+        {!!result.differences?.length && <ul>{result.differences.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul>}
+        {result.undo_hint && <p>{result.undo_hint}</p>}
+        {move && !mayRemove && <p style={{ color: COLORS.crit }}>Cannot remove the original. The copy must match with no clashes or unsupported records.</p>}
+      </>}
+    </> : null },
+    ...(mayRemove ? [{ title: 'Remove the original', onNext: null, body: <>
+      <p>The copy was read back and matches. This removes {zone?.fqdn} and its original records from {zone?.view || 'the source view'}.</p>
+      <p style={{ color: COLORS.crit }}>This cannot be undone.</p>
+      {removePlan?.message && <p>{removePlan.message}</p>}
+      {removePlan?.plan && <ul>{removePlan.plan.map((r, i) => <li key={i}>{r.label || r.id}</li>)}</ul>}
+      {!removed && <label className="flex items-start gap-2"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I have checked the copy and want to remove the original zone and its records.</label>}
+      {reference}
+      {source.data?.writable === false && <p>The source tenant is read only. It must allow changes before the original can be removed.</p>}
+      <PreviewApply status={removeState} onPreview={() => remove(true)} onApply={() => remove(false)} destructive
+        previewLabel="Check removal" applyLabel="Remove the original" error={error}
+        applyDisabled={!confirmed || source.checking || source.error || source.data?.writable !== true || (forceRef && !cr.valid)}
+        applyNote="Check the copy and confirm removal first." message={removed ? 'The original zone and its records were removed.' : null} />
+    </> }] : []),
+  ]
+
+  return <div className="my-4 min-w-0">
+    <div className="flex justify-end mb-2"><button type="button" className={`wizard-back ${FOCUS_RING}`} disabled={busy} onClick={onClose}>Close copy or move</button></div>
+    <Wizard id="zone-copy" title="Copy or move a DNS zone" steps={steps} flow={{ status: busy ? 'busy' : status }}
+      onFinish={status === 'applied' && (!mayRemove || removed) ? onClose : undefined} finishLabel="Done" />
+  </div>
+}
