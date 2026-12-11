@@ -10,7 +10,7 @@ const AstryxButton = lazy(() => import('@astryxdesign/core/Button').then(({ Butt
 // Bloxsmith may not answer; a failed download must not replace the whole tab.
 // If it has keyboard focus when the Astryx button replaces it, it says so in
 // `focusMoves`, so the new button takes the focus instead of the page losing it.
-function PlainButton({ label, onClick, disabled, variant = 'secondary', className, isLoading, focusMoves, ...rest }) {
+function PlainButton({ label, onClick, disabled, variant = 'secondary', className, isLoading, focusMoves, type = 'button', title, ...rest }) {
   const self = useRef(null)
   useLayoutEffect(() => {
     // Mounted in place of a focused button (the Astryx file failed): take it.
@@ -23,9 +23,11 @@ function PlainButton({ label, onClick, disabled, variant = 'secondary', classNam
       if (focusMoves && el && document.activeElement === el) focusMoves.current = true
     }
   }, [focusMoves])
-  const aria = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('aria-')))
+  // Page buttons carry aria and data attributes (data-busy, data-more) that
+  // tests and styles read; the stand-in keeps them, and the type of a submit.
+  const aria = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('aria-') || k.startsWith('data-')))
   return (
-    <button ref={self} type="button" onClick={onClick} disabled={disabled || isLoading}
+    <button ref={self} type={type} title={title} onClick={onClick} disabled={disabled || isLoading}
       aria-busy={isLoading || undefined} data-variant={variant}
       className={`ax-button ax-button-plain ${className}`} {...aria}>
       {label}
@@ -49,7 +51,7 @@ export default function Button({ size = 'sm', disabled = false, title, tooltip =
       el.focus()
     }
   }, [])
-  const plain = <PlainButton {...props} disabled={disabled} className={className} focusMoves={focusMoves} />
+  const plain = <PlainButton {...props} title={title} disabled={disabled} className={className} focusMoves={focusMoves} />
   return <LoadGuard fallback={plain}>
     <Suspense fallback={plain}>
       <AstryxButton {...props} ref={takeFocus} size={size} disabled={disabled} isDisabled={disabled}
