@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import Tip from '../components/Tip.jsx'
+import StatusDot from '../components/ax/StatusDot.jsx'
 import { formatTime } from '../lib/dates.js'
 
 // "Updated 11:02 PM" at the top right of a page with live data: the time the
@@ -17,7 +18,7 @@ export default function UpdatedPill({ api, tip, unavailable = 'Information is un
   const label = failed ? (time ? `Couldn't refresh · ${time}` : unavailable) : time ? `Updated ${time}` : 'Checking…'
   return (
     <Tip tip={tip || null} className="ov-pill" data-updated="">
-      <span className={`ov-live ${dot}`} aria-hidden="true" />{label}
+      <StatusDot state={dot} label={label} />{label}
     </Tip>
   )
 }
