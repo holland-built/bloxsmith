@@ -1,4 +1,5 @@
 import TextInput from '../components/ax/TextInput.jsx'
+import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
@@ -410,9 +411,7 @@ function FailedLookups({ panelId }) {
             <p role="status" data-panel-failed="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-copy pt-1">
               {/* FetchError's look, at body size (GUI audit R3-B2). */}
               <span className="font-semibold text-crit">{v.state === 'error' ? "Couldn't read these numbers from Infoblox." : "Couldn't read some of these numbers from Infoblox."}</span>
-              <button type="button" onClick={feed.refetch} className="px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy">
-                Try again
-              </button>
+              <Button onClick={feed.refetch} label="Try again" />
             </p>
           )}
           {v.state !== 'error' && <>
