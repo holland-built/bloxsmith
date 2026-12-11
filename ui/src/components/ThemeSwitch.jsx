@@ -1,4 +1,5 @@
 import { useTheme } from '../lib/theme.jsx'
+import SegmentedControl from './ax/SegmentedControl.jsx'
 
 // The same three choices in the header and Settings: Light, Dark, Auto.
 //
@@ -52,22 +53,6 @@ export default function ThemeSwitch({ className = 'flex' }) {
     { id: 'dark', Icon: MoonIcon, label: 'Dark' },
     { id: 'system', Icon: MonitorIcon, label: 'Auto' },
   ]
-  return (
-    <div className={`${className} items-center rounded-control border border-border bg-card p-0.5`}>
-      {opts.map(({ id, Icon, label }) => (
-        <button
-          key={id}
-          onClick={() => setMode(id)}
-          title={label}
-          aria-label={`${label} theme`}
-          aria-pressed={mode === id}
-          className={`w-6 h-6 rounded-control flex items-center justify-center ${
-            mode === id ? 'bg-accent-muted text-txt' : 'text-dim hover:text-muted'
-          }`}
-        >
-          <Icon />
-        </button>
-      ))}
-    </div>
-  )
+  return <SegmentedControl className={className} label="Theme" value={mode} onChange={setMode}
+    options={opts.map(({ id, Icon, label }) => ({ value: id, icon: <Icon />, label: `${label} theme`, title: label }))} />
 }

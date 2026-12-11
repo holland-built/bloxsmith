@@ -219,11 +219,11 @@ test('at 390px the theme switch is not on the bar and still works from Settings'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?cb=fold-390#overview');
 
-  await expect(page.locator('header').getByRole('button', { name: 'Light theme' })).toHaveCount(0);
+  await expect(page.locator('header').getByRole('radio', { name: 'Light theme' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
-  const lightInSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Light theme' });
+  const lightInSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Light theme' });
   await expect(lightInSheet).toBeVisible();
   await lightInSheet.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

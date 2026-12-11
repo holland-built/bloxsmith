@@ -88,7 +88,7 @@ test('the switches in Settings change the open page at once', async ({ page }) =
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-  const box = (name: string) => sheet.getByRole('checkbox', { name, exact: true });
+  const box = (name: string) => sheet.getByRole('switch', { name, exact: true });
   await expect(box('Product')).toBeChecked();
   await expect(box('Health check')).toBeChecked();
   await expect(box('Demo')).not.toBeChecked();

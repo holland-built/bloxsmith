@@ -1,4 +1,5 @@
 import { DENSITIES, setDensity, useDensity } from '../lib/density.js'
+import SegmentedControl from './ax/SegmentedControl.jsx'
 
 // Sibling of ThemeSwitch, deliberately the same pill: both are whole-app modes
 // that persist, so a second shape would imply a second kind of thing. Two cells
@@ -28,25 +29,9 @@ const LABELS = { comfortable: 'Comfortable', compact: 'Compact' }
 
 export default function DensitySwitch({ className = 'flex' }) {
   const density = useDensity()
-  return (
-    <div className={`${className} items-center rounded-full border border-border bg-field p-0.5`}>
-      {DENSITIES.map((id) => {
-        const Icon = ICONS[id]
-        return (
-          <button
-            key={id}
-            onClick={() => setDensity(id)}
-            title={`${LABELS[id]} spacing`}
-            aria-label={`${LABELS[id]} density`}
-            aria-pressed={density === id}
-            className={`w-6 h-6 rounded-full flex items-center justify-center ${
-              density === id ? 'bg-fill-quiet text-txt' : 'text-dim hover:text-muted'
-            }`}
-          >
-            <Icon />
-          </button>
-        )
-      })}
-    </div>
-  )
+  return <SegmentedControl className={className} label="Density" value={density} onChange={setDensity}
+    options={DENSITIES.map(id => {
+      const Icon = ICONS[id]
+      return { value: id, icon: <Icon />, label: `${LABELS[id]} density`, title: `${LABELS[id]} spacing` }
+    })} />
 }

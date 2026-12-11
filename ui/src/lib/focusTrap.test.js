@@ -9,7 +9,7 @@ import { trapTab, dialogKeyDown } from './focusTrap.js'
 // A stand-in for a dialog: a panel holding controls, one document tracking focus.
 function dialog(n, { hidden = [] } = {}) {
   const doc = { activeElement: null }
-  const mk = (name) => ({ name, offsetParent: hidden.includes(name) ? null : {}, focus() { doc.activeElement = this } })
+  const mk = (name) => ({ name, tabIndex: 0, offsetParent: hidden.includes(name) ? null : {}, focus() { doc.activeElement = this } })
   const items = Array.from({ length: n }, (_, i) => mk(`c${i}`))
   const panel = { name: 'panel', ownerDocument: doc, focus() { doc.activeElement = this }, querySelectorAll: () => items }
   return { doc, panel, items }
@@ -56,6 +56,17 @@ test('hidden controls are skipped when finding the ends', () => {
   items[1].focus()
   press(panel)
   assert.equal(doc.activeElement, items[0])
+})
+
+test('unselected radio buttons outside the Tab order are skipped at both ends', () => {
+  const { doc, panel, items } = dialog(4)
+  items[0].tabIndex = -1
+  items[3].tabIndex = -1
+  items[2].focus()
+  assert.equal(press(panel).prevented, true)
+  assert.equal(doc.activeElement, items[1])
+  assert.equal(press(panel, true).prevented, true)
+  assert.equal(doc.activeElement, items[2])
 })
 
 test('with no visible control, focus stays on the panel', () => {

@@ -86,7 +86,7 @@ async function setDensity(
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
-  await sheet.getByRole('button', { name }).click();
+  await sheet.getByRole('radio', { name }).click();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 }
@@ -208,17 +208,17 @@ test('the spacing switch is in Settings at every width, and not in the top bar',
   for (const width of [1920, 900]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#overview');
-    await expect(page.locator('header').getByRole('button', { name: 'Compact density' })).toHaveCount(0);
+    await expect(page.locator('header').getByRole('radio', { name: 'Compact density' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
-    const inSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Compact density' });
+    const inSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Compact density' });
     await expect(inSheet).toBeVisible();
     await inSheet.click();
     await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
 
     // Put it back, so the second width starts from the same place.
-    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Comfortable density' }).click();
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Comfortable density' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-density', 'comfortable');
     // Close the sheet: a second goto to the same page only changes the hash, so
     // an open modal would still be sitting over the Settings button.

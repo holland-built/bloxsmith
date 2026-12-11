@@ -13,7 +13,7 @@ export const FOCUSABLE =
 // control. A dialog with no visible control keeps focus on the panel.
 export function trapTab(e, panel) {
   if (e.key !== 'Tab' || !panel) return
-  const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null)
+  const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null && el.tabIndex >= 0)
   if (!items.length) {
     e.preventDefault()
     panel.focus()
