@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { copyText, itemActions } from '../lib/itemActions.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { ITEM_WORDS } from '../lib/itemHref.js'
+import Menu from './ax/Menu.jsx'
 
 const WORDS = { ...ITEM_WORDS, block: 'Address block' }
 
@@ -33,7 +34,7 @@ export default function ItemMenu({ item, at, anchor, onClose }) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const r = el.getBoundingClientRect()
+    const r = (el.querySelector('[data-ax-menu-surface], [popover]') || el).getBoundingClientRect()
     const left = Math.max(8, Math.min(at.x, window.innerWidth - r.width - 8))
     const top = at.y + r.height + 8 > window.innerHeight ? Math.max(8, at.y - r.height) : at.y
     setPos({ left, top })
@@ -76,13 +77,12 @@ export default function ItemMenu({ item, at, anchor, onClose }) {
     else dialogKeyDown(e, ref.current, () => close())
   }
 
-  const row = 'flex items-center w-full h-8 px-2.5 rounded-control text-copy text-left no-underline text-field-txt hover:bg-fill-row-hover hover:text-txt focus:bg-fill-row-hover focus:text-txt'
-
   return createPortal(
-    <div
+    <Menu
       ref={ref}
-      role="menu"
-      aria-label={`${word} ${item.q}`}
+      label={`${word} ${item.q}`}
+      anchor={anchor}
+      onClose={onClose}
       data-item-menu={item.kind}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation() }}
@@ -90,35 +90,21 @@ export default function ItemMenu({ item, at, anchor, onClose }) {
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       style={{ position: 'fixed', left: pos.left, top: pos.top }}
-      className="min-w-[214px] max-w-[min(360px,calc(100vw-16px))] z-50 bg-card border border-border rounded-surface shadow-[var(--shadow-overlay)] p-1.5"
-    >
-      <div aria-hidden="true" className="px-2.5 pt-1 pb-1 text-note text-dim truncate">
+      className="z-50"
+      header={<div aria-hidden="true" className="px-2.5 pt-1 pb-1 text-note text-dim truncate">
         {word}: <span className="font-mono">{item.q}</span>
-      </div>
-      {actions.map((a) =>
-        a.href ? (
-          <a key={a.key} role="menuitem" href={a.href} data-action={a.key} className={row} onClick={() => close(false)}>
-            {a.label}
-          </a>
-        ) : (
-          <button
-            key={a.key}
-            type="button"
-            role="menuitem"
-            data-action={a.key}
-            className={row}
-            onClick={async () => {
-              const ok = await copyText(a.copy)
-              setCopied(ok ? 'Copied' : 'Could not copy')
-              setTimeout(() => close(), 900)
-            }}
-          >
-            {copied || a.label}
-          </button>
-        ),
-      )}
-      <span role="status" className="sr-only">{copied === 'Copied' ? `Copied ${item.q}` : copied || ''}</span>
-    </div>,
+      </div>}
+      groups={[{ key: 'actions', items: actions.map(a => ({ key: a.key, 'data-action': a.key,
+        label: a.href ? a.label : copied || a.label, href: a.href,
+        hasCloseOnSelect: !!a.href,
+        onClick: a.href ? () => close(false) : async () => {
+          const ok = await copyText(a.copy)
+          setCopied(ok ? 'Copied' : 'Could not copy')
+          setTimeout(() => close(), 900)
+        },
+      })) }]}
+      footer={<span role="status" className="sr-only">{copied === 'Copied' ? `Copied ${item.q}` : copied || ''}</span>}
+    />,
     document.body,
   )
 }
