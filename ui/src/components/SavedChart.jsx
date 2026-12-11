@@ -45,7 +45,7 @@ function AboutControls({ chart, onRemoved }) {
   const label = chart.replaces ? 'Restore original' : 'Remove from this page'
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <a href={chartLink(chart.picks, { saved: chart.id })} className="text-note text-link underline">Open in Build a chart</a>
+      <a href={chartLink({ ...chart.picks, show: chart.show, colour: chart.colour }, { saved: chart.id })} className="text-note text-link underline">Open in Build a chart</a>
       <button
         type="button"
         onClick={remove}
@@ -83,7 +83,7 @@ export default function SavedChart({ panelId, chart, onRemoved }) {
       ) : status === 'empty' ? (
         <Empty>Infoblox has no activity to count for this chart.</Empty>
       ) : (
-        <ChartView label={chart.title} opts={options.data} picks={chart.picks} rows={result.data?.rows ?? []} />
+        <ChartView label={chart.title} opts={options.data} picks={{ ...chart.picks, show: chart.show, colour: chart.colour }} rows={result.data?.rows ?? []} />
       )}
     </Card>
   )

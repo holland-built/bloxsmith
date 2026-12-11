@@ -292,6 +292,8 @@ What it can change: Read only. Saving a chart changes your Bloxsmith page, not I
 3. Choose whether to show changes over time.
 4. Read the sentence above the chart to check what it counts.
 
+Show as changes the chart to bars, sideways bars, a line, an area, a doughnut or a table; choices that do not fit explain why when you hover or focus them. Colour picks the main colour, and both choices stay with the chart when you save it.
+
 Start from a question fills the choices for a ready-made chart. Only show narrows the result to one value. How this chart was made lists the choices. Download as CSV saves the returned rows.
 
 Add to a page saves the chart on Overview, DNS, Security, Network or Servers. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.

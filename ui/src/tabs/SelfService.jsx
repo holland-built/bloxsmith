@@ -662,6 +662,7 @@ export function ManageRecordsPanel({ start = {} }) {
   }
 
   function startEdit(row) {
+    closeConfirm()
     setEditingId(row.id)
     setValue(row.dns_rdata ?? '')
     setTtl(row.ttl ?? '')
@@ -952,6 +953,7 @@ export function ManageRecordsPanel({ start = {} }) {
                         <PreviewApply
                           status={status}
                           stale={stale}
+                          hideChangeRef={!!armedId}
                           onPreview={runPreview}
                           onApply={runApply}
                           applyLabel={changesLabel(1)}
@@ -1141,7 +1143,7 @@ export function ManageAddressesPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>

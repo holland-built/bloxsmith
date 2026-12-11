@@ -46,6 +46,8 @@ export function settlePicks(opts, picks) {
     out.is = picks.is
     out.value = picks.value ?? ''
   }
+  Object.assign(out, chartAppearance(picks))
+  if (out.show && !showOptions(out).some(o => o.kind === out.show && o.fits)) delete out.show
   return out
 }
 
@@ -102,6 +104,37 @@ export function chartKind(picks) {
   if (picks.split === 'none') return 'number'
   // Few slices that make up a whole: record types, cloud vs on-premises.
   return picks.split === 'qtype' || picks.split === 'where' ? 'donut' : 'bars'
+}
+
+const SHOW_NAMES = { bar: 'Bar', sideways: 'Sideways bar', line: 'Line', area: 'Area', donut: 'Doughnut', table: 'Table' }
+
+/** Optional appearance fields only; old charts keep their automatic look. */
+export function chartAppearance({ show, colour } = {}) {
+  const out = {}
+  if (typeof show === 'string' && Object.hasOwn(SHOW_NAMES, show)) out.show = show
+  if (Number.isInteger(colour) && colour >= 1 && colour <= 8) out.colour = colour
+  return out
+}
+
+/** Unavailable choices stay visible and keyboard reachable with a reason. */
+export function showOptions(picks) {
+  const timed = picks.over !== 'none'
+  const split = picks.split !== 'none'
+  return Object.entries(SHOW_NAMES).map(([kind, name]) => {
+    let reason = ''
+    if ((kind === 'line' || kind === 'area') && !timed) reason = 'pick an Over time step first.'
+    if (kind === 'donut') {
+      if (timed) reason = 'pick No, one total in Over time first.'
+      else if (!split) reason = 'pick a Split by choice first.'
+    }
+    if ((kind === 'bar' || kind === 'sideways') && !split && !timed) reason = 'pick a Split by or Over time step first.'
+    return { kind, name, fits: !reason, reason: reason ? `${name}: ${reason}` : '' }
+  })
+}
+
+/** An explicit fitting choice, otherwise exactly the existing automatic kind. */
+export function displayKind(picks) {
+  return showOptions(picks).find(o => o.kind === picks.show && o.fits)?.kind ?? chartKind(picks)
 }
 
 function choice(opts, level, id) {
@@ -345,6 +378,7 @@ export function toCsv(table) {
  */
 export function chartLink(picks, extra = {}) {
   const q = pickParams(picks)
+  for (const [k, v] of Object.entries(chartAppearance(picks))) q.set(k, String(v))
   for (const [k, v] of Object.entries(extra)) if (v) q.set(k, v)
   return `#chart?${q}`
 }
@@ -354,6 +388,7 @@ export function picksFromParams(params) {
   if (!params?.count) return null
   const p = { count: params.count, split: params.split, window: params.window, over: params.over, top: Number(params.top) || 0 }
   if (params.only) Object.assign(p, { only: params.only, is: params.is, value: params.value ?? '' })
+  Object.assign(p, chartAppearance({ show: params.show, colour: Number(params.colour) }))
   return p
 }
 
