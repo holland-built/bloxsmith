@@ -174,7 +174,7 @@ test.describe('ok state', () => {
   test('Codex B: the headline asset count and the list agree, or the list says why', async ({ page }) => {
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('baseline-asset-a')).toBeVisible({ timeout: 20_000 });
+    await expect(list.getByText('baseline-asset-a', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(list.getByRole('button', { name: 'Managed —', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(list).toContainText('Showing managed assets only. Headline numbers include all assets.');
     // The headline covers all assets, so compare the same scope before checking a read mismatch.
@@ -207,15 +207,15 @@ test.describe('ok state', () => {
     });
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('page-one-asset')).toBeVisible({ timeout: 20_000 });
+    await expect(list.getByText('page-one-asset', { exact: true })).toBeVisible({ timeout: 20_000 });
     await list.getByRole('button', { name: 'Next' }).click();
-    await expect(list.getByText('page-one-asset')).toBeHidden();
+    await expect(list.getByText('page-one-asset', { exact: true })).toBeHidden();
     await expect(list.getByText('Nothing more to show.')).toBeVisible();
     await expect(list.getByText(/came back empty/)).toHaveCount(0);
     await expect(list.getByText(/no assets discovered/i)).toHaveCount(0);
     // And the way back is still there.
     await list.getByRole('button', { name: 'Previous' }).click();
-    await expect(list.getByText('page-one-asset')).toBeVisible();
+    await expect(list.getByText('page-one-asset', { exact: true })).toBeVisible();
   });
 
   test('B14: a partly working connection says what is wrong in plain words first, the server text under Details', async ({ page }) => {
