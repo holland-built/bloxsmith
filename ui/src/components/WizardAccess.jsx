@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { FOCUS_RING } from './ui.jsx'
+import Switch from './ax/Switch.jsx'
 import { authFetch } from '../lib/authFetch.js'
 
 const ReadOnlySwitch = lazy(() => import('./ReadOnlySwitch.jsx'))
@@ -28,8 +28,10 @@ export default function WizardAccess({ onChanged }) {
   return <div className="wizard-access">
     <p>{target?.writable ? 'Changes are allowed for this account.' : 'Look only. Preview works because it changes nothing.'}</p>
     {error && <p role="alert">{error} <button type="button" onClick={load}>Retry</button></p>}
-    <button type="button" role="switch" aria-checked={!!target?.writable} disabled={!target || busy} className={`wizard-choice ${FOCUS_RING}`}
-      onClick={() => target.writable ? makeReadOnly() : setConfirming(true)}>Allow changes</button>
+    <div className="wizard-choice">
+      <Switch checked={!!target?.writable} disabled={!target || busy} label="Allow changes"
+        onChange={() => target.writable ? makeReadOnly() : setConfirming(true)} />
+    </div>
     {confirming && target && <Suspense fallback={<p>Loading…</p>}><ReadOnlySwitch
       wt={{ data: target, name: target.label || target.tenant, reload: load }} onClose={() => setConfirming(false)} /></Suspense>}
   </div>

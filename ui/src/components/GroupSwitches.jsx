@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Switch from './ax/Switch.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { GROUP_SWITCHES, setGroups, useGroups } from '../lib/groups.js'
@@ -20,15 +21,8 @@ export default function GroupSwitches() {
     <div className="flex flex-col gap-3" data-group-switches="">
       {groups.damaged && <p role="alert" className="text-note text-txt">The saved switches could not be read, so every group is off. Tick the ones you want to save them again.</p>}
       {GROUP_SWITCHES.map(([id, title, says]) => (
-        <label key={id} className="flex items-start gap-2.5 cursor-pointer">
-          <input type="checkbox" className="mt-0.5" checked={!!groups[id]} disabled={busy}
-            aria-labelledby={`group-${id}-name`} aria-describedby={`group-${id}-says`}
-            onChange={(e) => flip(id, e.target.checked)} />
-          <span>
-            <strong id={`group-${id}-name`} className="block text-copy font-semibold text-txt">{title}</strong>
-            <span id={`group-${id}-says`} className="text-note text-muted">{says}</span>
-          </span>
-        </label>
+        <Switch key={id} checked={!!groups[id]} disabled={busy}
+          label={title} description={says} onChange={(on) => flip(id, on)} />
       ))}
       <p className="text-note text-muted">Switched off, a group leaves the menu and the server refuses it.</p>
       {error && <p role="alert" className="text-note text-txt">{error}</p>}

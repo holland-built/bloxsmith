@@ -106,8 +106,8 @@ test('each section holds what it should, and nothing from the others', async ({ 
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toBeVisible();
   await go('Appearance');
-  await expect(sheet.getByRole('button', { name: 'Dark theme' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Compact density' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'Compact density' })).toBeVisible();
   await go('Updates');
   await expect(sheet.getByRole('button', { name: 'Check for updates' })).toBeVisible();
   await go('Security');

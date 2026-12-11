@@ -494,10 +494,10 @@ for (const [w, h] of [
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
 
-    await expect(sheet.getByRole('button', { name: 'Dark theme' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Compact density' })).toBeVisible();
+    await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
+    await expect(sheet.getByRole('radio', { name: 'Compact density' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'What these controls do', exact: true })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Auto theme' })).toBeVisible();
+    await expect(sheet.getByRole('radio', { name: 'Auto theme' })).toBeVisible();
   });
 }
 
@@ -541,7 +541,7 @@ test('under 380px the light/dark button gives way and Settings still has the swi
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
-  await expect(sheet.getByRole('button', { name: 'Dark theme' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
 });
 
 // Fix 3 (2026-11-24): on a phone the tenant name and "Changes allowed" were

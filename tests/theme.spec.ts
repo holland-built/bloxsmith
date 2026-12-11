@@ -28,8 +28,8 @@ test('default theme is Auto; Settings can switch to light and it persists', asyn
   // The switch lives in Settings now, not the top bar.
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Auto theme' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Light theme' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Auto theme' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Light theme' }).click();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const stored = await page.evaluate(() => localStorage.getItem('theme'));

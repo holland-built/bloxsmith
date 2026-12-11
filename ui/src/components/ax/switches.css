@@ -1,0 +1,33 @@
+/* Keep the title alignment and house tokens identical during a lazy swap. */
+.ax-control-boundary, .ax-control-stand-in { display: contents; }
+.ax-switch { --text-label-size: var(--text-copy); --text-supporting-size: var(--text-note); }
+.ax-switch .astryx-switch { --color-background-gray: var(--color-border-control); }
+.ax-switch .astryx-switch-label, .ax-switch-label { font-size: var(--text-copy); }
+.ax-switch > div:first-child { align-items: flex-start; }
+
+@layer components {
+  .ax-switch-row { display: flex; align-items: flex-start; gap: var(--spacing-2); cursor: pointer; }
+  .ax-switch-hit { position: relative; display: flex; flex: none; }
+  .ax-switch-hit input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .ax-switch-track { display: block; width: 32px; height: 20px; border-radius: 999px; background: var(--color-border-control); pointer-events: none; }
+  .ax-switch-track > span { display: block; position: relative; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-background-surface); }
+  .ax-switch-hit input:checked + .ax-switch-track { background: var(--color-accent); }
+  .ax-switch-hit input:checked + .ax-switch-track > span { width: 16px; height: 16px; top: 2px; left: 14px; }
+  .ax-switch-copy { display: flex; flex-direction: column; min-width: 0; }
+  .ax-switch-label { color: var(--color-text-primary); font-weight: var(--font-weight-semibold); line-height: var(--text-label-leading); }
+  .ax-switch-description { color: var(--color-text-secondary); font-size: var(--text-note); line-height: var(--text-supporting-leading); }
+  .ax-switch-hit input[aria-disabled="true"] { cursor: default; }
+  .ax-switch-hit input[aria-disabled="true"] + .ax-switch-track { opacity: .5; }
+  .ax-switch-fallback:has(input[aria-disabled="true"]) .ax-switch-label { color: var(--color-text-disabled); }
+  .ax-segments-fallback { display: inline-flex; width: fit-content; align-items: center; gap: var(--spacing-0-5); padding: var(--spacing-1); border-radius: var(--radius-element); background: var(--color-neutral); }
+  .ax-segments-fallback button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; height: max(calc(var(--size-element-sm) - 8px), 1lh); padding: 0 var(--spacing-2); border: 0; border-radius: calc(var(--radius-element) - var(--spacing-1)); font-size: var(--text-note); line-height: var(--text-supporting-leading); color: var(--color-text-secondary); background: transparent; cursor: pointer; }
+  .ax-segments-fallback button[aria-checked="true"] { color: var(--color-text-primary); background: var(--color-background-surface); }
+  .ax-segments-fallback button:focus-visible, .ax-switch-hit input:focus-visible + .ax-switch-track { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+  @media (pointer: coarse) {
+    .ax-switch-hit input { width: 44px; height: 44px; inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
+  }
+  @media (forced-colors: active) {
+    .ax-switch-track { border: 1px solid ButtonText; }
+    .ax-switch-hit input:checked + .ax-switch-track, .ax-segments-fallback button[aria-checked="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  }
+}

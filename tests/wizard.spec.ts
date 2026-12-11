@@ -311,6 +311,42 @@ test('Back clears Preview and changing an answer requires a fresh Preview', asyn
   expect(draft).not.toContain('10.30.1.16');
 });
 
+for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+  test(`Allow changes keeps its choice card in ${theme} at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
+    await page.route('**/api/vault/write-target*', r => r.fulfill({ json: { known: true, tenant: ACCOUNT, label: 'Wizard account', writable: false } }));
+    await page.route('**/api/desk/run', r => r.fulfill({ json: result(r.request().postDataJSON()) }));
+    const box = await details(page);
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('.wizard-access .astryx-switch')).toHaveCount(1);
+    const allow = box.getByRole('switch', { name: 'Allow changes' });
+    await allow.scrollIntoViewIfNeeded();
+    const phase = process.env.SWITCH_SHOTS_PHASE;
+    if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/fix-${phase}-${theme}-${width}-wizard.png` });
+    const card = box.locator('.wizard-access .wizard-choice');
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS('padding', '12px');
+    await expect(card).toHaveCSS('border-top-width', '1px');
+    await expect(card).toHaveCSS('border-radius', '10px');
+    await expect(card.getByRole('switch', { name: 'Allow changes' })).toBeVisible();
+    const colours = await card.locator('.astryx-switch').evaluate(track => {
+      let surface = track.parentElement!;
+      while (getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)' && surface.parentElement) surface = surface.parentElement;
+      return { track: getComputedStyle(track).backgroundColor, surface: getComputedStyle(surface).backgroundColor };
+    });
+    const luminance = (colour: string) => {
+      const rgb = colour.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(n => n / 255);
+      return rgb.map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
+        .reduce((sum, n, index) => sum + n * [.2126, .7152, .0722][index], 0);
+    };
+    const values = [luminance(colours.track), luminance(colours.surface)].sort((a, b) => a - b);
+    const ratio = (values[1] + .05) / (values[0] + .05);
+    await test.info().attach('off-track-contrast', { body: JSON.stringify({ theme, ...colours, ratio }), contentType: 'application/json' });
+    expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+}
+
 test('a read-only Preview offers Allow changes in place and confirms the named account', async ({ page }) => {
   let writable = false;
   const permissions: unknown[] = [];
