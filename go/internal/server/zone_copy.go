@@ -417,17 +417,7 @@ func (d *Deps) zoneCopyCheck(w http.ResponseWriter, r *http.Request, b map[strin
 	}
 	check := zoneCopyCompare(a.recs, z.recs)
 	p := &zoneCopyPlan{at: time.Now(), sourceID: sourceID, sourceTag: source.TenantTag(), destID: destID, destTag: dest.TenantTag(), destTenant: strings.SplitN(destID, "/", 2)[0], destLabel: label, zone: zone, view: view, fqdn: fqdn, destZone: destZone, fingerprint: zoneCopyFingerprint(metadata, a.recs), move: b["move"] == true}
-	// Drop expired previews, including their fingerprints, on the next check.
-	d.zoneCopies.Range(func(k, v any) bool {
-		old := v.(*zoneCopyPlan)
-		old.mu.Lock()
-		expired := time.Since(old.at) > previewLife
-		old.mu.Unlock()
-		if expired {
-			d.zoneCopies.Delete(k)
-		}
-		return true
-	})
+	dropExpiredZoneCopies(&d.zoneCopies)
 	id := newLabPreviewID()
 	d.zoneCopies.Store(id, p)
 	d.json(w, r, 200, map[string]any{"ok": true, "plan_id": id, "expires": p.at.Add(previewLife).UTC().Format(time.RFC3339), "rows": check.Rows, "clashes": check.Clashes, "not_copied": check.NotCopied, "dest": map[string]any{"label": label, "view": view, "zone_exists": destZone != ""}})
@@ -829,4 +819,23 @@ func (d *Deps) zoneCopyRemove(w http.ResponseWriter, r *http.Request, b map[stri
 		}
 		return ""
 	}()})
+}
+
+// dropExpiredZoneCopies drops expired previews, including their fingerprints.
+// A plan whose lock is held is busy (a copy or a removal can hold it for
+// minutes), so it is skipped and looked at again on a later check: waiting
+// for it would stall every other user's Check.
+func dropExpiredZoneCopies(m *sync.Map) {
+	m.Range(func(k, v any) bool {
+		old := v.(*zoneCopyPlan)
+		if !old.mu.TryLock() {
+			return true
+		}
+		expired := time.Since(old.at) > previewLife
+		old.mu.Unlock()
+		if expired {
+			m.Delete(k)
+		}
+		return true
+	})
 }
