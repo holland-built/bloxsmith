@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useId, useState } from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { validRef } from '../lib/changeRef.js'
@@ -13,7 +14,7 @@ export default function ChangeRefField({ value, onChange, optional = false, hint
   return (
     <div className="basis-full border-t border-card-border pt-3 mt-1">
       <label htmlFor={id} className="block text-copy font-medium text-txt mb-1">Change reference</label>
-      <input
+      <TextInput
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}

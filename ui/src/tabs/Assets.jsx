@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -354,7 +355,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
     <div className="flex items-center gap-2 min-w-0">
       {/* Shrinks on a phone: at a fixed 220px the box ran off the left
           edge of the card. */}
-      <input {...MACHINE_TEXT}
+      <TextInput {...MACHINE_TEXT}
         placeholder="Name or address"
         aria-label="Search assets by name, IP address or hardware (MAC) address"
         value={input}

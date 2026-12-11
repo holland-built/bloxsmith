@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -156,7 +157,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
       <span role="status" className="sr-only">{open ? says : ''}</span>
       {searchable ? (
         <>
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             ref={inputRef}
             type="text"
             role="combobox"

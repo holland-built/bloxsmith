@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 // The exact network-size box. Only the Editor uses it, so it lives in its own
 // file and stays out of the entry chunk that every page downloads.
 import { useId, useState } from 'react'
@@ -20,7 +21,7 @@ export function PrefixInput({ prefix, onPrefix, family = 4, label = 'Size: the n
     <div className="flex flex-col gap-1">
       <label className="flex flex-col gap-1 text-note text-muted">
         <span>{label}{required ? ' *' : ''}</span>
-        <input {...MACHINE_TEXT} type="number" min="1" max={family === 6 ? 128 : 32} step="1" inputMode="numeric"
+        <TextInput {...MACHINE_TEXT} type="number" min="1" max={family === 6 ? 128 : 32} step="1" inputMode="numeric"
           className={`${FIELD_CLS} w-full disabled:opacity-60`} placeholder={family === 6 ? 'e.g. 64' : 'e.g. 24'}
           value={shown} disabled={disabled} title={title} data-prefix-input=""
           aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined}

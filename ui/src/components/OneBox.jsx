@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useId, useState } from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { oneBoxTarget } from '../lib/oneBox.js'
@@ -21,7 +22,7 @@ export default function OneBox() {
     >
       <label htmlFor={id} className="sr-only">Search or ask</label>
       <div className="relative">
-        <input
+        <TextInput
           id={id}
           data-onebox=""
           value={v}

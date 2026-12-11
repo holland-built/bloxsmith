@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Made with Bloxsmith (owner, 2026-11-13): everything Bloxsmith made and
 // deleted, with Delete on each item still there, and a finder to delete other
@@ -59,7 +60,7 @@ function FindOther({ ro }) {
         </label>
         <label className="flex flex-col gap-1 text-note text-muted flex-1 min-w-[12rem]">
           Name or address
-          <input {...MACHINE_TEXT} className={FIELD_CLS} value={q} placeholder={HINTS[kind]}
+          <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={q} placeholder={HINTS[kind]}
             onChange={(e) => setQ(e.target.value)} />
         </label>
         {/* Greyed while the box is empty, not the bright accent that looked pressable. */}

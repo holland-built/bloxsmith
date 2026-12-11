@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 // FetchError is the same shared component SelfService.jsx uses. /api/ipam/spaces
@@ -443,10 +444,10 @@ function SubnetMode({ seed }) {
           </Field>
           <DevicesInput prefix={cidr} onPrefix={(p) => { setCidr(p); flow.markStale() }} />
           <Field label="Name">
-            <input {...MACHINE_TEXT} className={inputCls} value={name} onChange={(e) => { setName(e.target.value); flow.markStale() }} placeholder="e.g. branch-office" />
+            <TextInput {...MACHINE_TEXT} className={inputCls} value={name} onChange={(e) => { setName(e.target.value); flow.markStale() }} placeholder="e.g. branch-office" />
           </Field>
           <Field label="Comment (optional)">
-            <input className={inputCls} value={comment} onChange={(e) => { setComment(e.target.value); flow.markStale() }} />
+            <TextInput className={inputCls} value={comment} onChange={(e) => { setComment(e.target.value); flow.markStale() }} />
           </Field>
           <CheckRow checked={makeZone} onChange={(v) => { setMakeZone(v); flow.markStale() }} label="Create matching DNS zone" />
 
@@ -686,7 +687,7 @@ function SiteMode({ isAdmin, seed }) {
           {isAdmin ? (
             <>
               <Field label="Type the site name to confirm">
-                <input {...MACHINE_TEXT} className={inputCls} value={tdConfirm} onChange={(e) => setTdConfirm(e.target.value)} placeholder={tdSite || 'site name'} />
+                <TextInput {...MACHINE_TEXT} className={inputCls} value={tdConfirm} onChange={(e) => setTdConfirm(e.target.value)} placeholder={tdSite || 'site name'} />
               </Field>
               <p className="text-note text-muted">
                 {tdSite ? <>Site name: <span className="font-mono text-txt">{tdSite}</span></> : 'Press Preview to see the site name.'}
@@ -876,7 +877,7 @@ function SeedMode({ isAdmin }) {
           </p>
           {isAdmin ? (
             <Field label="Type DELETE to remove those sites">
-              <input {...MACHINE_TEXT} className={inputCls} value={tdConfirm} onChange={(e) => setTdConfirm(e.target.value)} placeholder="DELETE" />
+              <TextInput {...MACHINE_TEXT} className={inputCls} value={tdConfirm} onChange={(e) => setTdConfirm(e.target.value)} placeholder="DELETE" />
             </Field>
           ) : (
             <div className="text-note" style={{ color: COLORS.warn }}>Admin (dashboard token) required for live teardown</div>

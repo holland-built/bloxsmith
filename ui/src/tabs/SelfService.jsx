@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 // This tab's feature set — next-available-subnet allocation from a tagged address
 // block, subnet plus forward/reverse DNS zones in one action, record editing, and
 // IP allocate/release — is derived from Chris Marrison's BSD-2-Clause
@@ -302,7 +303,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
           <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="subnets" />
         </Field>
         <Field label="How many addresses">
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             className={inputCls}
             type="number"
             min="1"
@@ -311,7 +312,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
           />
         </Field>
         <Field label="Name (optional)">
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             className={inputCls}
             value={name}
             onChange={(e) => { setName(e.target.value); flow.markStale() }}
@@ -332,7 +333,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
             <div className="flex flex-col gap-1">
             <Field label="Device MAC address">
-              <input {...MACHINE_TEXT}
+              <TextInput {...MACHINE_TEXT}
                 className={inputCls}
                 value={mac}
                 onChange={(e) => { setMac(e.target.value); flow.markStale() }}
@@ -501,17 +502,17 @@ export function DnsPanel({ start = {}, ro = false }) {
           </select>
         </Field>
         <Field label="Name">
-          <input {...MACHINE_TEXT} className={inputCls} value={name} onChange={(e) => { setName(e.target.value); flow.markStale() }} placeholder="host or @" />
+          <TextInput {...MACHINE_TEXT} className={inputCls} value={name} onChange={(e) => { setName(e.target.value); flow.markStale() }} placeholder="host or @" />
         </Field>
         <Field label="Value">
-          <input {...MACHINE_TEXT} className={inputCls} value={value} onChange={(e) => { setValue(e.target.value); flow.markStale() }} placeholder="e.g. 192.0.2.10" />
+          <TextInput {...MACHINE_TEXT} className={inputCls} value={value} onChange={(e) => { setValue(e.target.value); flow.markStale() }} placeholder="e.g. 192.0.2.10" />
         </Field>
       </div>
       <details className="mb-3" open={ttl !== ''}>
         <summary className="cursor-pointer text-copy text-link">More options</summary>
         <div className="flex flex-col gap-3 mt-3">
           <Field label="TTL (optional)">
-            <input {...MACHINE_TEXT} className={inputCls} type="number" min="0" value={ttl} onChange={(e) => { setTtl(e.target.value); flow.markStale() }} />
+            <TextInput {...MACHINE_TEXT} className={inputCls} type="number" min="0" value={ttl} onChange={(e) => { setTtl(e.target.value); flow.markStale() }} />
           </Field>
         </div>
       </details>
@@ -873,7 +874,7 @@ export function ManageRecordsPanel({ start = {} }) {
       <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
       {!zonesApi.loading && !zonesApi.error && zones.length === 0 && <Empty>no DNS zones</Empty>}
       {zoneId && (
-          <input
+          <TextInput
             {...MACHINE_TEXT}
             type="search"
             className={`${inputCls} w-full mb-2`}
@@ -941,13 +942,13 @@ export function ManageRecordsPanel({ start = {} }) {
                       <div className="mt-2 flex flex-col gap-2">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <Field label="Value">
-                            <input {...MACHINE_TEXT} className={inputCls} value={value} onChange={(e) => { setValue(e.target.value); markStale() }} />
+                            <TextInput {...MACHINE_TEXT} className={inputCls} value={value} onChange={(e) => { setValue(e.target.value); markStale() }} />
                           </Field>
                           <Field label="TTL">
-                            <input {...MACHINE_TEXT} className={inputCls} type="number" min="0" value={ttl} onChange={(e) => { setTtl(e.target.value); markStale() }} />
+                            <TextInput {...MACHINE_TEXT} className={inputCls} type="number" min="0" value={ttl} onChange={(e) => { setTtl(e.target.value); markStale() }} />
                           </Field>
                           <Field label="Comment">
-                            <input className={inputCls} value={comment} onChange={(e) => { setComment(e.target.value); markStale() }} />
+                            <TextInput className={inputCls} value={comment} onChange={(e) => { setComment(e.target.value); markStale() }} />
                           </Field>
                         </div>
                         <PreviewApply
@@ -1101,7 +1102,7 @@ export function ManageAddressesPanel({ start = {} }) {
         </Field>
       </div>
       {subnetId && (
-          <input
+          <TextInput
             {...MACHINE_TEXT}
             type="search"
             className={`${inputCls} w-full mb-2`}

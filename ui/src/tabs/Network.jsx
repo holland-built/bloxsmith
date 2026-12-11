@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -553,7 +554,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
           {/* Last on a phone, beside the state picker, not alone left of the
               search box (B15). A failed or unfinished read has no count (B2). */}
           <span className="text-note text-muted max-md:order-last">{dhcp.loading || (dhcp.error && !dhcp.data) || status === 'error' ? '—' : `${filtered.length.toLocaleString()} of ${rows.length.toLocaleString()}${dhcp.error ? ' · last check failed, showing data from before' : ''}`}</span>
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Search address, hostname, MAC"
             placeholder="Address, name or hardware"
             value={q}
@@ -889,7 +890,7 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
             />
             Tiny networks
           </label>}
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Filter networks"
             placeholder="Filter…"
             value={filter}

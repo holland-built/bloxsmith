@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 // The jobs that Build a thing and record it (go/internal/runs): Make a new
 // network, Set up a branch office and Get a demo ready. The page that lists
 // them is AutomatePage.jsx. Every Build is recorded with the exact Infoblox IDs
@@ -207,7 +208,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
       </Field>
       <label className="flex flex-col gap-1 text-note text-muted">
         Site name
-        <input {...MACHINE_TEXT} className={FIELD_CLS} value={site} placeholder="e.g. branch-boston"
+        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={site} placeholder="e.g. branch-boston"
           onChange={(e) => { setSite(siteText(e.target.value)); reset() }} />
       </label>
       <SpacePicker value={space.id} onChange={pickSpace} want={start.space || undefined} />
@@ -249,7 +250,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
       <SpacePicker value={space.id} onChange={pickSpace} />
       <label className="flex flex-col gap-1 text-note text-muted">
         Customer or call name
-        <input {...MACHINE_TEXT} className={FIELD_CLS} value={customer} placeholder="e.g. acme-bank"
+        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={customer} placeholder="e.g. acme-bank"
           onChange={(e) => { setCustomer(siteText(e.target.value)); reset() }} />
       </label>
       <fieldset className="flex flex-col gap-1 text-note text-muted">
@@ -367,7 +368,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
       <DevicesInput prefix={cidr} minPrefix={SIZE_MIN} maxPrefix={sizeMax} held={cloudDef.held ?? 0} onPrefix={(p) => { setCidr(p); flow.reset() }} />
       <label className="flex flex-col gap-1 text-note text-muted">
         Name (optional)
-        <input {...MACHINE_TEXT} className={FIELD_CLS} value={name} placeholder="e.g. demo-lab"
+        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={name} placeholder="e.g. demo-lab"
           onChange={(e) => { setName(e.target.value); flow.reset() }} />
       </label>
       {more?.({ space, block: blockId, cidr, name })}
@@ -460,7 +461,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   }, [subnetsApi.data, blocksApi.data, zonesApi.data])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const pickSpace = useCallback((id, name, fromLink) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { subnet: fromLink ? linked.subnet : '', block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset, linked.subnet])
-  const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<input {...MACHINE_TEXT} className={FIELD_CLS}
+  const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<TextInput {...MACHINE_TEXT} className={FIELD_CLS}
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
     onChange={(v) => change({ [key]: v, ...(key === 'block' && job === 'ip' ? { subnet: '' } : {}) })} placeholder={placeholder} /></Field>

@@ -22,10 +22,10 @@ function mount(settings = {}, builds = []) {
     return { ok: true, data }
   }
   const context = {
-    React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
+    TextInput: 'text-input', React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
     useRefGate: () => ({ blocked: false }), authFetch: request, vpost: request,
     setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id }, clearTimeout(id) { timers.delete(id) },
-    element: (type, props, ...children) => ({ type, props: { ...props, children } }),
+    element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),
     useState(initial) {
       const i = cursor++
       if (!(i in slots)) slots[i] = initial

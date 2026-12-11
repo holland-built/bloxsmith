@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
@@ -610,7 +611,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       note="Bloxsmith actions"
       right={
         <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Filter audit entries"
             placeholder="Filter…"
             value={filter}
@@ -767,7 +768,7 @@ function CspAuditTable({ panelId }) {
       note={<>From the Infoblox Portal{error && result && !loading && resultQuery === lastQuery && result.status !== 'error' ? ' · last check failed, showing data from before' : ''}</>}
       right={
         <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
-          <input {...MACHINE_TEXT}
+          <TextInput {...MACHINE_TEXT}
             aria-label="Search user or resource"
             placeholder="Search user or resource…"
             value={q}

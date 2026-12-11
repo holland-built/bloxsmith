@@ -1,3 +1,4 @@
+import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Automate: one page and one list of jobs (owner's pick, mockup A 1,
 // 2026-12-01). Get an address, Provision and the Editor used to be pages of
@@ -101,7 +102,7 @@ function PlanBox({ onOpen }) {
     <div className="flex flex-col gap-2">
       <form className="flex flex-wrap items-center gap-2" onSubmit={ask}>
         <label htmlFor="automate-describe" className="text-copy w-full sm:w-auto">Describe the job</label>
-        <input id="automate-describe" className={`${FIELD_CLS} flex-1 min-w-0 basis-full sm:basis-48`} value={text}
+        <TextInput id="automate-describe" className={`${FIELD_CLS} flex-1 min-w-0 basis-full sm:basis-48`} value={text}
           onChange={(e) => setText(e.target.value)} placeholder="e.g. a demo for acme-bank in Europe" />
         <button type="submit" disabled={off} className="text-copy font-medium px-4 py-1.5 rounded-control min-w-[7.5rem] disabled:cursor-not-allowed"
           style={off

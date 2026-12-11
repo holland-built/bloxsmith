@@ -1,3 +1,4 @@
+import TextInput from './ax/TextInput.jsx'
 import { useEffect, useState } from 'react'
 import { FIELD_CLS } from './ui.jsx'
 import { API_KEY_BOX } from '../lib/secretBox.js'
@@ -117,7 +118,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
       </div>
       {stopping && <p className="m-0 mb-2 text-note text-warn">{stopping} stops working on January 14, 2027. Press OpenAI, then Save.</p>}
       <label htmlFor={`${idPrefix}-base`} className="block text-note text-dim mb-1">Provider address</label>
-      <input id={`${idPrefix}-base`} {...MACHINE_TEXT} className={inCls} value={ai.base} placeholder="empty = Groq"
+      <TextInput id={`${idPrefix}-base`} {...MACHINE_TEXT} className={inCls} value={ai.base} placeholder="empty = Groq"
         onChange={(e) => { setModels([]); setAi((a) => ({ ...a, base: e.target.value, msg: '', err: '' })) }} />
       <div className="flex items-end justify-between gap-2 mt-2 mb-1">
         <label htmlFor={`${idPrefix}-model`} className="block text-note text-dim">Model</label>
@@ -131,7 +132,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
           {models.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
       )}
-      <input id={`${idPrefix}-model`} {...MACHINE_TEXT} className={inCls} value={ai.model} placeholder="empty = the app's default"
+      <TextInput id={`${idPrefix}-model`} {...MACHINE_TEXT} className={inCls} value={ai.model} placeholder="empty = the app's default"
         onChange={(e) => setAi((a) => ({ ...a, model: e.target.value, msg: '', err: '' }))} />
       <label htmlFor={`${idPrefix}-effort`} className="block text-note text-dim mt-2 mb-1">Effort</label>
       <select id={`${idPrefix}-effort`} className={inCls} value={ai.effort}
@@ -140,7 +141,7 @@ export default function AiProviderForm({ llm, inContainer, idPrefix, onSaved }) 
       </select>
       <div className="text-note text-dim mt-1">How long the model thinks before answering. Higher is slower and uses more of the daily allowance. Not every model takes every level, so Test before saving. Claude ignores it.</div>
       <label htmlFor={`${idPrefix}-key`} className="block text-note text-dim mt-2 mb-1">API key</label>
-      <input id={`${idPrefix}-key`} className={inCls} type="password" {...API_KEY_BOX} value={ai.key}
+      <TextInput id={`${idPrefix}-key`} className={inCls} type="password" {...API_KEY_BOX} value={ai.key}
         placeholder={hasKey ? 'a key is saved — leave empty to keep it' : 'paste key (Ollama: any word)'}
         onChange={(e) => setAi((a) => ({ ...a, key: e.target.value, msg: '', err: '' }))} />
       <div className="text-note text-dim mt-1.5">Encrypted in the vault. Test before saving; saving replaces the current key, address, model and effort.</div>
