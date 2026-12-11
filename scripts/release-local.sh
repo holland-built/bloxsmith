@@ -110,7 +110,7 @@ if [ "$DRY" = no ]; then
   # Publishing creates the tag, and release.yml runs on every v* tag. Both
   # pipelines would then write assets to the same release, and CI's rebuilt
   # archives would no longer match the checksums.txt signed here.
-  wf_state="$(gh workflow view release.yml --repo "$REPO_SLUG" --json state -q .state 2>/dev/null || echo unknown)"
+  wf_state="$(gh api "repos/$REPO_SLUG/actions/workflows/release.yml" -q .state 2>/dev/null || echo unknown)"
   case "$wf_state" in
     active) die "the GitHub Release workflow (release.yml) is still active and would rebuild this tag; disable it first: gh workflow disable release.yml --repo $REPO_SLUG" ;;
     unknown) die "could not read the state of release.yml on GitHub (gh signed in?)" ;;
