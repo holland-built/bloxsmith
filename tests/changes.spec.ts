@@ -519,3 +519,19 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(cell.locator('.sr-only')).toHaveText('Not answered');
   });
 });
+
+// Owner, 2026-12-11: long lists stop at a set height and scroll inside, the
+// same 420px the other lists use. On a phone the list flows with the page.
+test('a long change list stops at 420px on a desktop and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 200 }, (_, i) => row({ id: `f${i}`, ts: agoIso((i + 1) * 60 * 1000), user: 'actor-a' }));
+  await page.route('**/api/csp-audit*', (route) =>
+    fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false }),
+  );
+  await page.goto('/#changes');
+  const box = page.getByRole('table', { name: 'Changed objects, grouped by resource' });
+  await expect(box).toBeVisible();
+  const size = await box.evaluate((el) => ({ h: el.clientHeight, sh: el.scrollHeight }));
+  expect(size.h, `box is ${size.h}px`).toBeLessThanOrEqual(420);
+  expect(size.sh).toBeGreaterThan(size.h);
+});

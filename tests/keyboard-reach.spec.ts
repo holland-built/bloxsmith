@@ -249,7 +249,7 @@ test('infra: the tab stop follows the rows when spacing changes without a render
 });
 
 test('changes: the changed-objects list is a tab stop and shows focus', async ({ page }) => {
-  // Not a DataTable: Changes draws its own grid in a box capped at 520px, and
+  // Not a DataTable: Changes draws its own grid in a box capped at 420px, and
   // its rows hold nothing focusable. Same defect, second place.
   await page.goto('/#changes');
   const list = page.getByRole('table', { name: 'Changed objects, grouped by resource' });
