@@ -55,13 +55,13 @@ jobs:
           go-version: '1.26.12'
           cache-dependency-path: go/go.sum
 
-      # Don't publish a tag that never passed tests: a tag can point at any
-      # commit, not just a CI-green master. Gate the release on the suite.
-      - name: Go build + test
+      # Tests run on our own test machines before a change merges (owner,
+      # 2026-12-11), so the release only checks that the code builds. A timing
+      # test failing on a busy runner was blocking releases of tested code.
+      - name: Go build
         working-directory: go
         run: |
           go build ./...
-          go test ./...
 
       - name: Set up QEMU (arm64 image build)
         uses: docker/setup-qemu-action@v4
