@@ -96,7 +96,7 @@
 
 /* Service history: solid days, outlined when not on record. */
 .ov-strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; min-width: 0 }
-.ov-day { height: 20px; min-width: 0; border-radius: 6px; display: block }
+.ov-day { height: 16px; min-width: 0; border-radius: 5px; display: block }
 .ov-day.ok { background: var(--color-ok) }
 /* Review carries a dark foot, so it differs from Needs action without colour. */
 .ov-day.warn { background: linear-gradient(to top, var(--color-status-warning-foot) 0 6px, transparent 6px) var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-crit) }
@@ -124,7 +124,7 @@
 /* The picked Big columns layout; CardGrid still owns saved order and sizes. */
 .ov-charts { --sp-grid-gap: 12px; margin-bottom: 32px }
 .ov-charts [data-card-grid] { --grid-tracks: 6; grid-template-columns: repeat(6, minmax(0, 1fr)) }
-.ov-charts [data-panel-id] { padding: 16px 18px; border-radius: 12px; min-width: 0 }
+.ov-charts [data-panel-id] { padding: 12px 14px; border-radius: 12px; min-width: 0 }
 .ov-charts [data-panel-id][class~="xl:col-span-2"] { grid-column: span 2 / span 2 }
 .ov-charts [data-panel-id][class~="xl:col-span-3"] { grid-column: span 3 / span 3 }
 .ov-charts [data-panel-id][class~="xl:col-span-4"] { grid-column: span 4 / span 4 }
@@ -134,11 +134,11 @@
    on phones as in the mockup; Card's ordinary controls still own their room. */
 .ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="shrink-0"] { order: 0; flex: 0 1 auto; max-width: 100%; margin: 0; font-size: var(--text-copy) }
 .ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="flex-1"] { display: block }
-.ov-chart-row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; margin: 2px 0 8px }
+.ov-chart-row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; margin: 0 0 6px }
 .ov-chart-row > span { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: baseline; min-width: 0 }
 .ov-chart-big { --text-figure: var(--chart-number-size); font-size: var(--text-figure); line-height: 1.05; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
-.ov-chart-mid { --text-figure: var(--chart-total-size); font-size: var(--text-figure); line-height: 26px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
-.ov-service-history { display: grid; gap: 6px; margin-top: 10px }
+.ov-chart-mid { --text-figure: var(--chart-total-size); font-size: var(--text-figure); line-height: 20px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.ov-service-history { display: grid; gap: 5px; margin-top: 8px }
 .ov-service-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; font-weight: 500 }
 .ov-service-dates { display: flex; justify-content: space-between; font-size: 12px; color: var(--color-muted) }
 .ov-service-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px }

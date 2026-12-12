@@ -8,7 +8,7 @@ test('the approved list owns all twelve types, sizes, state roles and unknown-ty
     assert.deepEqual(Object.keys(entry), ['name', 'use', 'data', 'size', 'colours', 'legend', 'numbers', 'empty'])
     for (const key of ['name', 'use', 'data', 'legend', 'numbers', 'empty']) assert.ok(entry[key].length > 0, key)
   }
-  assert.deepEqual(charts.chartSizes, { plot: 130, ring: 130, number: 80, row: 47, maxBar: 60, sidewaysBar: 10, minBar: 4, minSidewaysBar: 3 })
+  assert.deepEqual(charts.chartSizes, { plot: 104, ring: 110, number: 64, row: 45, maxBar: 48, sidewaysBar: 8, minBar: 4, minSidewaysBar: 3 })
   assert.equal(charts.chartList.bars.size, charts.chartSizes.plot)
   assert.equal(charts.chartList.stateRing.size, charts.chartSizes.plot)
   assert.equal(charts.chartList.number.size, charts.chartSizes.number)

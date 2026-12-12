@@ -72,6 +72,20 @@ test('the panels on Overview are the six charts and the two licence lists', asyn
   expect(ids).toEqual(['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
 });
 
+test('the six charts sit three, two and one to a row as the window narrows', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#overview');
+  await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });
+  const perRow = () => page.locator('[data-panel-id="dns-hero"], [data-panel-id^="overview-"]').evaluateAll((els) => {
+    const tops = els.map((el) => Math.round(el.getBoundingClientRect().top));
+    return [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
+  });
+  for (const [width, rows] of [[1440, [3, 3]], [1000, [2, 2, 2]], [390, [1, 1, 1, 1, 1, 1]]] as const) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect.poll(perRow, { message: `${width}px` }).toEqual(rows);
+  }
+});
+
 test('a saved layout that names panels Overview no longer has does not list them as off the page', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/views', (route) => fulfillJson(route, { views: [{ name: '__layout_overview' }] }));

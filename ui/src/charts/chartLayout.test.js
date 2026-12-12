@@ -16,12 +16,12 @@ test('bar direction measures names and numbers, while time bars keep their direc
   assert.equal(layout.barLayout(days, 390, { type: 'stackedBars', orientation: 'sideways', measure }).sideways, true)
   for (const count of [1, 30]) {
     const got = layout.barLayout(rows(Array(count).fill(1)), 390, { type: 'timeBars', measure })
-    assert.equal(got.height, 130)
-    assert.equal(got.barWidth, Math.min(60, got.slot * 0.86))
+    assert.equal(got.height, 104)
+    assert.equal(got.barWidth, Math.min(48, got.slot * 0.86))
   }
   const side = layout.barLayout(days, 390, { orientation: 'sideways', measure })
-  assert.equal(side.height, 30 * 47 - 12)
-  assert.equal(side.barWidth, 10)
+  assert.equal(side.height, 30 * 45 - 12)
+  assert.equal(side.barWidth, 8)
   assert.deepEqual(layout.barLayout(rows([100000, 100000, 0]), 100, { type: 'timeBars', measure }).labelIndices, [0, 1])
   assert.deepEqual(layout.barLayout(rows([-9, -2, -2]), 20, { type: 'timeBars', measure }).labelIndices, [0, 1])
   assert.deepEqual(layout.barLayout(rows([0, 0]), 390, { measure }).labelIndices, [0, 1])
