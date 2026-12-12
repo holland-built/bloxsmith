@@ -1,3 +1,4 @@
+import { ApprovedBars } from './CategoryBars.jsx'
 import { NoChartData, ChartLegend } from './ChartExtras.jsx'
 import { useThemeColors } from '../lib/theme.jsx'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -15,7 +16,12 @@ import { BAR_HOVER } from './hoverCursor.js'
 // would mean four more props that only this caller ever sets, and a component
 // whose body is mostly branches — the version of "reuse" that costs more than
 // the duplication it removes.
-export default function StackedDayBars({ label, data, blockedColor, allowedColor, tickFormat, height = 150, horizontal = false }) {
+export default function StackedDayBars(props) {
+  return props.type ? <ApprovedBars {...props} /> : <LegacyStackedDayBars {...props} />
+}
+
+// Old-prop compatibility path; remove after the remaining pages move to Chart.
+function LegacyStackedDayBars({ label, data, blockedColor, allowedColor, tickFormat, height = 150, horizontal = false }) {
   const { markRadius } = useThemeColors()
   if (!data?.some(d => Number.isFinite(d.blocked) || Number.isFinite(d.allowed))) return <NoChartData height={height} />
   // Two runs over the same days, one sentence each, in the tooltip's order.

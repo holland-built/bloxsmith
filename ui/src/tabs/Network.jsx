@@ -2,12 +2,13 @@ import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme, utilStatus } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { sortRows } from '../lib/sortCompare.js'
 import { withSize } from '../lib/sizes.js'
@@ -73,8 +74,6 @@ function cloudCell(v, r) {
 
 // ---------- main ----------
 
-// Only the utilisation panel needs recharts, so only it waits for it.
-const CategoryBars = lazy(() => import('../charts/CategoryBars.jsx'))
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -219,11 +218,10 @@ function subnetSize(network, total) {
 const barColor = (status) => status.label === 'Healthy' ? 'var(--color-status-success-quiet)' : status.color
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
-  const { COLORS } = useChartTheme()
   const BANDS = [
-    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok', color: 'var(--color-status-success-quiet)' },
-    { key: 'warn', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%`, test: (u) => utilBand(u) === 'warn', color: COLORS.warn },
-    { key: 'crit', label: `≥${UTIL_CRIT}%`, test: (u) => utilBand(u) === 'crit', color: COLORS.crit },
+    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok' },
+    { key: 'warn', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%`, test: (u) => utilBand(u) === 'warn' },
+    { key: 'crit', label: `≥${UTIL_CRIT}%`, test: (u) => utilBand(u) === 'crit' },
   ]
   // A subnet with no reported utilisation belongs in no band — counted as 0 it
   // lands in "<70%" and inflates the healthy bar with subnets nobody measured.
@@ -231,9 +229,9 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
   const measured = subnets.filter((s) => num(s.util) !== null)
   const unmeasured = subnets.length - measured.length
   const counts = BANDS.map((b) => ({
-    label: b.label,
+    name: b.label,
     value: measured.filter((s) => b.test(num(s.util))).length,
-    color: b.color,
+    state: b.key,
   }))
   const hasData = measured.length > 0
   const estateTotal = Number.isFinite(totals?.subnets) ? totals.subnets : null
@@ -250,7 +248,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
     <Card panelId={panelId} span={4} title="Utilization Distribution" right={<span className="text-note text-muted">{scopeLabel}</span>}>
       {!hasData ? (
         loading && subnets.length === 0 ? (
-          <Skeleton h={220} />
+          <ChartLoading type="stateBars" />
         ) : subnetsStatus === 'error' ? (
           <FeedUnavailable label="Couldn't load Utilization Distribution" reason={COULD_NOT_READ} />
         ) : subnets.length > 0 ? (
@@ -261,9 +259,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
       ) : (
         /* Already said "<70% · 486 subnets" before ChartTip existed; that
            tooltip now lives in charts/CategoryBars.jsx along with the bars. */
-        <Suspense fallback={<Skeleton h={220} />}>
-          <CategoryBars label="Utilization Distribution" data={counts} unit="subnets" height={220} xKey="label" showY />
-        </Suspense>
+        <Chart type="stateBars" label="Utilization Distribution" data={counts} unit="subnets" />
       )}
     </Card>
   )
