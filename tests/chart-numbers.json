@@ -1,18 +1,18 @@
 {
  "dns-hero": [
-  "9:00 AM 100 queries per second",
-  "10:00 AM 150 queries per second",
-  "11:00 AM 125 queries per second"
+  "9 AM 100 queries per second",
+  "10 AM 150 queries per second",
+  "11 AM 125 queries per second"
  ],
  "network-utilization-distribution": [
-  "<70% 1 subnets",
-  "70–89% 1 subnets",
-  "≥90% 1 subnets"
+  "Under 70% full 1",
+  "70 to 89% full 1",
+  "90% full or more 1"
  ],
  "dns-query-rate": [
-  "9:00 AM 100 queries per second",
-  "10:00 AM 150 queries per second",
-  "11:00 AM 125 queries per second"
+  "9 AM 100 queries per second",
+  "10 AM 150 queries per second",
+  "11 AM 125 queries per second"
  ],
  "dns-query-volume-7d": [
   "Dec 26 1,000 queries",
@@ -24,39 +24,41 @@
   "Jan 1 2,500 queries"
  ],
  "security-threat-events": [
-  "0:00 0 events",
-  "1:00 0 events",
-  "2:00 0 events",
-  "3:00 0 events",
-  "4:00 0 events",
-  "5:00 0 events",
-  "6:00 0 events",
-  "7:00 0 events",
-  "8:00 1 events",
-  "9:00 0 events",
-  "10:00 1 events",
-  "11:00 0 events",
-  "12:00 0 events",
-  "13:00 0 events",
-  "14:00 0 events",
-  "15:00 0 events",
-  "16:00 0 events",
-  "17:00 0 events",
-  "18:00 0 events",
-  "19:00 0 events",
-  "20:00 0 events",
-  "21:00 0 events",
-  "22:00 0 events",
-  "23:00 0 events"
+  "12 AM 0 events",
+  "1 AM 0 events",
+  "2 AM 0 events",
+  "3 AM 0 events",
+  "4 AM 0 events",
+  "5 AM 0 events",
+  "6 AM 0 events",
+  "7 AM 0 events",
+  "8 AM 1 events",
+  "9 AM 0 events",
+  "10 AM 1 events",
+  "11 AM 0 events",
+  "12 PM 0 events",
+  "1 PM 0 events",
+  "2 PM 0 events",
+  "3 PM 0 events",
+  "4 PM 0 events",
+  "5 PM 0 events",
+  "6 PM 0 events",
+  "7 PM 0 events",
+  "8 PM 0 events",
+  "9 PM 0 events",
+  "10 PM 0 events",
+  "11 PM 0 events"
  ],
  "security-threat-feed-activity": [
   "Dec 30 Blocked 120 Allowed 0",
   "Dec 31 Blocked 0 Allowed 0"
  ],
  "infra-host-status": [
-  "Active 1 hosts",
-  "Review 1 hosts",
-  "Not online 1 hosts"
+  "Not online 1",
+  "Review 1",
+  "Active 1",
+  "Unknown 0",
+  "Other 0"
  ],
  "incidents-action-volume": [
   "Dec 31 1 actions",
@@ -66,13 +68,13 @@
   "Laptop 48,211.3 DNS queries",
   "Router 1,200 DNS queries",
   "Printer 37 DNS queries",
-  "Camera 0 DNS queries"
+  "Camera 0.04 DNS queries"
  ],
  "builder sideways bars": [
   "Laptop 48,211.3 DNS queries",
   "Router 1,200 DNS queries",
   "Printer 37 DNS queries",
-  "Camera 0 DNS queries"
+  "Camera 0.04 DNS queries"
  ],
  "builder doughnut": [
   "Type 0 1,000 DNS queries",
@@ -108,9 +110,9 @@
   "Oct 22 Blocked 120 Allowed 44"
  ],
  "builder stacked sideways": [
-  "Oct 20 Blocked 41 Allowed 3",
-  "Oct 21 Blocked 0 Allowed 9",
-  "Oct 22 Blocked 120 Allowed 44"
+  "Oct 20 41 Blocked, 3 Allowed",
+  "Oct 21 0 Blocked, 9 Allowed",
+  "Oct 22 120 Blocked, 44 Allowed"
  ],
  "builder stacked lines": [
   "Oct 20 Blocked 41 Allowed 3",

@@ -490,10 +490,11 @@ export async function loadLayout(tabId, fetchImpl = tokenFetch) {
     // Insert new panels beside the existing DNS panel, keeping every saved
     // panel's relative position, width and hidden choice unchanged.
     const added = ['overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services']
-    if (!loaded.order.some(id => ['dns-hero', 'license-inventory', 'licence-use', ...added].includes(id))) return loaded
+    // With the DNS panel off the page there is no such place, so they go last
+    // like any other new panel.
+    let anchor = loaded.order.indexOf('dns-hero')
+    if (anchor < 0) return loaded
     const order = [...loaded.order]
-    let anchor = order.indexOf('dns-hero')
-    if (anchor < 0) anchor = -1
     for (const id of added) {
       const existing = order.indexOf(id)
       if (existing >= 0) anchor = existing

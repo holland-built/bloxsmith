@@ -15,7 +15,7 @@
 .chart-sideways-mark[data-unfinished] { border: 1px dashed; }
 .chart-sideways-zero { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--color-chart-tick); }
 .chart-show-all { margin-top: 14px; min-height: 40px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--color-field-border); background: transparent; color: var(--color-txt); font-size: var(--text-copy); line-height: 20px; font-weight: 600; font-family: var(--font-sans); cursor: pointer; }
-.chart-show-all:focus-visible, .chart-sideways-row:focus-visible, .chart-split-item:focus-visible, .chart-mark-link:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+.chart-show-all:focus-visible, .chart-sideways-row:focus-visible, .chart-mark-link:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
 .chart-split-track { display: flex; gap: 3px; height: 72px; border-radius: 10px; background: var(--color-chart-no-data); position: relative; overflow: hidden; }
 .chart-split-part { display: block; flex: none; height: 72px; }
 .chart-split-part[data-state="warn"] { border: 1.5px solid var(--color-status-warning-edge); }

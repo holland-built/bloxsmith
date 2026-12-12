@@ -743,7 +743,7 @@ function DnsHero({ dns, health, panelId }) {
           <WhenNear h={chartType('timeBars').size}>
             <Chart
               type="timeBars"
-              label="DNS query rate — 24 hours"
+              label="DNS queries, last 24 hours"
               data={chartData}
               unit="queries per second"
             />
@@ -784,7 +784,7 @@ function OverviewSubnets({ panelId, inventory }) {
         <FeedUnavailable label="Couldn't load Utilization Distribution" />
       ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (
         <>
-          <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[2].value)}</span><span>of the {n0(measured)} read are 90% full or more</span></div>
+          <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[2].value)}</span><span>of the {n0(measured)} {unmeasured > 0 ? 'with a reading' : 'read'} are 90% full or more</span></div>
           <Chart type="splitBar" label="Subnets" data={counts} unit="subnets" />
           {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} subnets have no fullness reading</p>}
           {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} subnets</p>}
@@ -820,7 +820,7 @@ function DnsDays({ panelId, analytics }) {
         <FeedUnavailable label="Couldn't load Query Volume" />
       ) : data.length === 0 ? <Empty>No DNS query volumes for this period</Empty> : (
         <>
-          <div className="ov-chart-row"><span><b className="ov-chart-mid">{n0(trafficTotal(data))}</b> queries in 7 days</span></div>
+          <div className="ov-chart-row"><span>{trafficTotal(data) === null ? 'Total not available: a day has no reading' : <><b className="ov-chart-mid">{n0(trafficTotal(data))}</b> queries in 7 days</>}</span></div>
           <Chart type="timeBars" label="DNS queries by day" data={data} tickFormat={fmtShortDay} unit="queries" />
           {analytics.error && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
         </>

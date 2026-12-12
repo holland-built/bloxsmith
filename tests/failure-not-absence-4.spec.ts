@@ -484,12 +484,10 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
     await expect(pendingRow.getByText('pending', { exact: true })).toBeVisible();
     await expect(pendingRow.getByText('unknown', { exact: true })).toHaveCount(0);
 
-    // The donut breaks Unknown out into its own slice rather than burying the
+    // The bar breaks Unknown out into its own part rather than burying the
     // unreported host inside the Other bucket alongside the pending one.
     const status = card(page, 'Host Status');
-    await expect(status.getByText(/^Unknown\s*1\s*\(50%\)$/)).toBeVisible();
-    const other = status.getByText(/^Other\s*\d[\d,]*\s*\(\d+%\)$/);
-    await expect(other).not.toContainText('(100%)');
-    await expect(other).toHaveText(/^Other\s*1\s*\(50%\)$/);
+    await expect(status.locator('.chart-split-item', { hasText: 'Unknown' })).toHaveText('1Unknown50%');
+    await expect(status.locator('.chart-split-item', { hasText: 'Other' })).toHaveText('1Other50%');
   });
 });

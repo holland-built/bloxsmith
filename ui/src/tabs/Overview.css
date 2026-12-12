@@ -124,11 +124,11 @@
 .ov-charts { --sp-grid-gap: 12px; margin-bottom: 32px }
 .ov-charts [data-card-grid] { --grid-tracks: 6; grid-template-columns: repeat(6, minmax(0, 1fr)) }
 .ov-charts [data-panel-id] { padding: 18px 20px; border-radius: 12px; min-width: 0 }
-.ov-charts [data-panel-id][class~="xl:col-span-2"] { grid-column: span 2 }
-.ov-charts [data-panel-id][class~="xl:col-span-3"] { grid-column: span 3 }
-.ov-charts [data-panel-id][class~="xl:col-span-4"] { grid-column: span 4 }
-.ov-charts [data-panel-id][class~="xl:col-span-5"] { grid-column: span 5 }
-.ov-charts [data-panel-id][class~="xl:col-span-6"] { grid-column: span 6 }
+.ov-charts [data-panel-id][class~="xl:col-span-2"] { grid-column: span 2 / span 2 }
+.ov-charts [data-panel-id][class~="xl:col-span-3"] { grid-column: span 3 / span 3 }
+.ov-charts [data-panel-id][class~="xl:col-span-4"] { grid-column: span 4 / span 4 }
+.ov-charts [data-panel-id][class~="xl:col-span-5"] { grid-column: span 5 / span 5 }
+.ov-charts [data-panel-id][class~="xl:col-span-6"] { grid-column: span 6 / span 6 }
 /* These four headers carry short scope text, so keep it beside the title
    on phones as in the mockup; Card's ordinary controls still own their room. */
 .ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="shrink-0"] { order: 0; flex: 0 1 auto; max-width: 100%; margin: 0; font-size: var(--text-copy) }
@@ -143,7 +143,8 @@
 .ov-service-key { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px }
 .ov-service-key > span { display: inline-flex; gap: 8px; align-items: center }
 .ov-service-key .ov-day { width: 12px; height: 12px; border-radius: 3px }
-@media (max-width: 900px) {
+/* The menu takes about 250px, so three cards across need a window this wide. */
+@media (max-width: 1180px) {
   .ov-charts [data-card-grid] { --grid-tracks: 2; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .ov-charts [data-panel-id][class] { grid-column: span 2 }
+  .ov-charts [data-panel-id][class] { grid-column: span 2 / span 2 }
 }

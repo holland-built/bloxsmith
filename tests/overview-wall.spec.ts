@@ -64,12 +64,12 @@ test('each service row shows its state from the health feed, and a partial servi
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });
 
-test('below the board, only the DNS chart and licences remain as panels', async ({ page }) => {
+test('Overview's panels are the six charts and the two licence lists', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });
   const ids = await page.locator('[data-panel-id]').evaluateAll((els) => els.map((el) => el.getAttribute('data-panel-id')));
-  expect(ids.sort()).toEqual(['dns-hero', 'licence-use', 'license-inventory']);
+  expect(ids).toEqual(['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
 });
 
 test('a saved layout that names panels Overview no longer has does not list them as off the page', async ({ page }) => {
@@ -86,7 +86,7 @@ test('a saved layout that names panels Overview no longer has does not list them
     }),
   );
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.locator('[data-panel-id]')).toHaveCount(8, { timeout: 20_000 });
   // "Take off the page" lives in every panel's menu, so match the notice, and
   // the old panels' names, rather than the bare phrase.
   await expect(page.getByText(/(is|are) off the page/)).toHaveCount(0);
@@ -96,5 +96,5 @@ test('a saved layout that names panels Overview no longer has does not list them
   await expect(page.locator('[data-arrange-dialog]')).not.toContainText(/Subnet Heatmap|Host Status|Off this page/);
   await page.keyboard.press('Escape');
   const ids = await page.locator('[data-panel-id]').evaluateAll((els) => els.map((el) => el.getAttribute('data-panel-id')));
-  expect(ids).toEqual(['dns-hero', 'license-inventory', 'licence-use']);
+  expect(ids).toEqual(['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
 });

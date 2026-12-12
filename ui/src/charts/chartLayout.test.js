@@ -159,7 +159,7 @@ test('up and down uses the same scale without changing the source counts', () =>
   assert.equal(result[0].allowed, -10)
   assert.equal(result[0].source.allowed, 10)
   assert.equal(result[1].allowed, undefined)
-  assert.equal(result.length, 2)
+  assert.equal(result.length, 3, 'a day with no reading keeps its place')
   assert.equal(input[0].allowed, 10)
   assert.throws(() => layout.upDownRows(input, [parts[0]]), /two/)
   const negative = layout.upDownRows([{ name: 'Change', blocked: 100, allowed: -10 }], parts)[0]
@@ -199,4 +199,26 @@ test('printed numbers keep whole counts in full and readings to one decimal', ()
   assert.equal(layout.printed(1234567), '1,234,567')
   assert.equal(layout.printed(10.659607658505966), '10.7')
   assert.equal(layout.printed(0.04), '0.04')
+})
+
+test('a missing period keeps its place and reads as No data, never as zero', () => {
+  assert.deepEqual(layout.timeRows([{ name: 'a', value: 1 }, { name: 'b', value: null }]).map(r => r.value), [1, null])
+  assert.deepEqual(layout.timeRows([{ name: 'a', value: null }]), [])
+  assert.equal(layout.upDownRows([{ a: 1, b: 2 }, { a: null, b: null }], [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }]).length, 2)
+  const week = [1, 2, null, 4, 5, 6, 7, 8].map((value, i) => ({ name: `Dec ${i + 1}`, value, unfinished: i === 7 }))
+  assert.match(layout.describeChartPoints(week, 'queries'), /^Queries: 7 values, Dec 1 to Dec 8\. Lowest 1 at Dec 1, highest 8 at Dec 8\. No data for Dec 3\. Dec 8 so far\.$/)
+})
+
+test('the month prints again where it changes, and a name like Lab 1 is no date', () => {
+  assert.deepEqual(layout.axisNames(['Nov 28', 'Nov 29', 'Nov 30', 'Dec 1', 'Dec 2'], 220, text => text.length * 6).names, ['Nov 28', '29', '30', 'Dec 1', '2'])
+  const month = Array.from({ length: 30 }, (_, i) => i < 19 ? `Nov ${i + 12}` : `Dec ${i - 18}`)
+  const axis = layout.axisNames(month, 460, text => text.length * 6)
+  assert.ok(axis.names.filter((_, i) => i % axis.nameEvery === 0).some(name => name.startsWith('Dec ')))
+  assert.ok(layout.axisNames(['Lab 1', 'Lab 2', 'Lab 3', 'Lab 4'], 200, text => text.length * 6).names.every(name => name.startsWith('Lab ')))
+})
+
+test('labels on two halves of one scale are measured on that scale', () => {
+  const allowed = [2500, 3000, 2500, 2600, 2500, 2600, 2500].map(value => ({ value }))
+  const measure = text => text.length * 7
+  assert.equal(layout.labelIndices(allowed, 215, measure, false, false, false, 37000).length < 7, true)
 })

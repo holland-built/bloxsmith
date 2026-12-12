@@ -705,3 +705,11 @@ test('old Overview layouts gain every new chart beside DNS without losing saved 
     spans: { 'dns-hero': 4, 'saved-custom': 2 }, hidden: ['licence-use'],
   })
 })
+
+test('an Overview layout saved with the DNS chart off the page keeps its own order', async () => {
+  const { fetchImpl } = fakeServer({
+    listed: ['__layout_overview'],
+    record: { name: '__layout_overview', order: ['license-inventory', 'licence-use'], layout: { version: 1, spans: {}, hidden: ['dns-hero'] } },
+  })
+  assert.deepEqual((await loadLayout('overview', fetchImpl)).order, ['license-inventory', 'licence-use'])
+})

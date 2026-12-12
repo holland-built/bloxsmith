@@ -24,7 +24,7 @@ const split = (names, pairs) => names.map((name, i) => ({ name, blocked: pairs[i
 const longWeek = days.map((d, i) => `${week[i]} ${d}`)
 const threats = split(days, [[8097, 2553], [7379, 2308], [7152, 2957], [28032, 2803], [27960, 2348], [33981, 2663], [10121, 2530]])
 const hosts = rows(['Not online', 337, 'crit'], ['Review', 19, 'warn'], ['Active', 141, 'ok'], ['Unknown', 12, 'unknown'], ['Other', 42, 'other'])
-const quiet = hours.map((row, i) => ({ ...row, value: i === 8 ? 50 : i === 9 ? 4 : 0 }))
+const quiet = hours.map((row, i) => ({ ...row, value: i === 8 ? 50 : i === 9 ? 4 : 0, ...(i === 9 && { latest: true }) }))
 
 const CHARTS = [
   { type: 'bars', unit: 'queries', typical: rows(['Laptop', 4210], ['Router', 3120], ['Printer', 1980], ['Camera', 760], ['Phone', 212]), one: rows(['Laptop', 4210]), long: longNames, many: sites },
@@ -54,7 +54,7 @@ function Page() {
       const id = c.id ?? c.type
       const draw = (data, label, series = c.series, extra = {}) => <Chart type={c.type} label={label} data={data} unit={c.unit} series={series} {...extra} />
       const change = value => c.one.map(row => ({ ...row, ...(c.series ? Object.fromEntries(c.series.map(part => [part.key, value])) : { value }) }))
-      const sparse = c.series ? quiet.map(row => ({ name: row.name, ...Object.fromEntries(c.series.map(part => [part.key, row.value])) })) : quiet
+      const sparse = c.series ? quiet.map(row => ({ ...row, ...Object.fromEntries(c.series.map(part => [part.key, row.value])) })) : quiet
       return <div key={id} data-chart={id} style={{ display: 'grid', gap: 14, minWidth: 0 }}>
         <Case id={`${id}-typical`} title={id}>{draw(c.typical, id)}</Case>
         <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' }}>

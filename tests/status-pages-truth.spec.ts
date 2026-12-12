@@ -209,7 +209,7 @@ test('A15: Daily and Overview titles are in sentence case, in plain words', asyn
   await expect(page.getByRole('link', { name: 'Open hosts' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('low ttl');
   await page.goto('/#overview');
-  for (const t of ['License inventory', 'DNS query rate — 24 hours']) {
+  for (const t of ['License inventory', 'DNS queries, last 24 hours']) {
     await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible(SLOW);
   }
 });

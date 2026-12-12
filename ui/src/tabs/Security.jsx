@@ -160,16 +160,16 @@ function SeverityHero({ panelId, hub, events }) {
   const unavailable = hub.data?.availability === 'error' || (!!hub.error && !hub.data)
   const hourly = useMemo(() => {
     const buckets = new Array(24).fill(0)
-    let any = false
+    let newest = null
     for (const e of events) {
       const t = e.event_time
       if (t == null || t === '') continue
       let ms = typeof t === 'number' ? (t < 1e12 ? t * 1000 : t) : new Date(t).getTime()
       if (isNaN(ms)) continue
       buckets[new Date(ms).getHours()]++
-      any = true
+      if (newest === null || ms > newest) newest = ms
     }
-    return any ? buckets.map((v, h) => ({ hour: new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }), value: v })) : []
+    return newest !== null ? buckets.map((v, h) => ({ ...(h === new Date(newest).getHours() ? { latest: true } : {}), hour: new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }), value: v })) : []
   }, [events])
   const legend = SEV_ORDER.reduce((n, s) => n + (Number(counts[s]) || 0), 0)
   const covered = eventsCovered(hub.data)
@@ -218,7 +218,7 @@ function SeverityHero({ panelId, hub, events }) {
             <Chart
               type="timeBars"
               label="Threat events by hour"
-              data={hourly.map(({ hour, value }) => ({ name: hour, value }))}
+              data={hourly.map(({ hour, ...row }) => ({ name: hour, ...row }))}
               unit="events"
             />
           )}

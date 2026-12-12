@@ -1,5 +1,5 @@
 import { chartType } from './chartList.js'
-import { describeChartPoints, exactNumber, printed, validRows } from './chartLayout.js'
+import { describeChartPoints, printed, validRows } from './chartLayout.js'
 import { chartA11y } from '../lib/chartSummary.js'
 
 // The same eight shapes repeat on the slice and its 10px legend square. Unlike
@@ -24,7 +24,7 @@ export function ChartNumber({ type, label, data, unit }) {
   const rows = validRows(data)
   const spec = chartType(type)
   if (!rows.length) return <NoChartData height={spec.size} label={label} text={spec.empty} />
-  return <div role="img" aria-label={`${label} chart: ${unit}, ${exactNumber(rows[0].value)}`} className="flex flex-col items-center justify-center gap-1" style={{ minHeight: spec.size }}>
+  return <div role="img" aria-label={`${label} chart: ${unit}, ${printed(rows[0].value)}`} className="flex flex-col items-center justify-center gap-1" style={{ minHeight: spec.size }}>
     <strong className="chart-big-number">{printed(rows[0].value)}</strong>
     <span className="text-note text-muted text-center">{unit}</span>
   </div>
@@ -37,7 +37,7 @@ export function ChartTable({ type, label, data, unit }) {
   return <table aria-label={a11y['aria-label']} aria-description={a11y.desc} className="w-full text-copy">
     <thead><tr><th scope="col" className="text-left text-muted font-semibold py-1">Name</th><th scope="col" className="text-right text-muted font-semibold py-1 pl-3">{unit}</th></tr></thead>
     <tbody>{rows.map((row, i) => <tr key={i} className="border-t border-line">
-      <th scope="row" className="text-left font-normal py-1" style={{ overflowWrap: 'anywhere' }}>{row.name}</th><td className="text-right py-1 pl-3 tabular-nums whitespace-nowrap">{exactNumber(row.value)}</td>
+      <th scope="row" className="text-left font-normal py-1" style={{ overflowWrap: 'anywhere' }}>{row.name}</th><td className="text-right py-1 pl-3 tabular-nums whitespace-nowrap">{printed(row.value)}</td>
     </tr>)}</tbody>
   </table>
 }

@@ -26,7 +26,7 @@ import {
 // Every test here fails on v3.88.0, where there is no "…" button to find.
 
 const VIEW = '/api/views/__layout_overview';
-const PANELS = 3;
+const PANELS = 8;
 
 test.beforeEach(async ({ page, request }) => {
   await installBaselineWorld(page);
@@ -75,8 +75,8 @@ test('the menu opens on a click and shuts on Escape, on a press elsewhere, and w
   await expect(list).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   // Named by the words they show, then the panel.
-  await expect(hideBtn(page, id)).toHaveAccessibleName(/^Take off the page DNS query rate/);
-  await expect(moveBtn(page, id)).toHaveAccessibleName(/^Move DNS query rate/);
+  await expect(hideBtn(page, id)).toHaveAccessibleName(/^Take off the page DNS queries, last 24 hours/);
+  await expect(moveBtn(page, id)).toHaveAccessibleName(/^Move DNS queries, last 24 hours/);
   await expect(hideBtn(page, id)).toContainText('Take off the page');
   await expect(moveBtn(page, id)).toContainText('Move');
 

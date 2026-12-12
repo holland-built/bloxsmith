@@ -1,7 +1,7 @@
 import { useChartWidth } from './useChartWidth.js'
 import { useId } from 'react'
 import { chartType, seriesColour } from './chartList.js'
-import { axisNames, compact, describeChartPoints, exactNumber, labelIndices, numberScale } from './chartLayout.js'
+import { axisNames, compact, describeChartPoints, printed, labelIndices, numberScale } from './chartLayout.js'
 import { NoChartData, ChartLegend } from './ChartExtras.jsx'
 import { Area, AreaChart, Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
@@ -47,7 +47,7 @@ export default function GradientArea({ type, label, data = [], unit, tickFormat,
           return <text x={Math.max(axisWidth + half, Math.min(width - half - 6, x))} y={y + 6} textAnchor="middle" fill="var(--color-chart-tick)" className="recharts-cartesian-axis-tick-value chart-axis-label">{text}</text>
         }} axisLine={{ stroke: 'var(--color-chart-axis)' }} tickLine={false} />
         <YAxis width={axisWidth} domain={domain} ticks={ticks} tickFormatter={compact} tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }} axisLine={false} tickLine={false} />
-        <Tooltip wrapperStyle={tipFit(width)} content={<ChartTip name={unit} names={series ? Object.fromEntries(lines.map(line => [line.key, line.name])) : undefined} valueFormat={exactNumber} labelFormat={tickFormat} />} cursor={AREA_HOVER} />
+        <Tooltip wrapperStyle={tipFit(width)} content={<ChartTip name={unit} names={series ? Object.fromEntries(lines.map(line => [line.key, line.name])) : undefined} valueFormat={printed} labelFormat={tickFormat} />} cursor={AREA_HOVER} />
         {lines.map((line, i) => <Mark key={line.key} type="linear" dataKey={line.key} stroke={line.color} strokeWidth={4} fill={plain ? 'none' : `url(#${id}-${i})`} fillOpacity={1} baseValue={0} dot={dot(line)} isAnimationActive={false} />)}
       </Plot>
     </ResponsiveContainer>}

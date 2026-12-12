@@ -7,7 +7,7 @@ import Tip from '../components/Tip.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
-import { barLayout, barLabelPosition, describeChartPoints, exactNumber, printed, labelFormat, labelIndices, minimumBar, partTotal, sidewaysSegments, stackBox, stackRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
+import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
 
 // Recharts stays behind Chart's lazy import. Sideways bars use normal text so
 // a long name can wrap above its track without losing either end.
@@ -21,12 +21,14 @@ function Mark({ x, y, width, height, payload, fill, part, parts, stacked, upDown
   if (upDown) ({ y } = upDownBox({ y }, value))
   const href = barHref?.(payload.source)
   const mark = <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={payload.unfinished ? 'transparent' : value === 0 ? 'var(--color-chart-grid)' : fill} stroke={payload.unfinished ? fill : undefined} strokeDasharray={payload.unfinished ? '3 3' : undefined} />
-  return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="chart-mark-link" aria-label={`${payload.name}: ${exactNumber(payload.source[parts.find(p => p.key === part).sourceKey])}`} style={{ cursor: 'pointer' }}>{mark}</a> : mark
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="chart-mark-link" aria-label={`${payload.name}: ${printed(payload.source[parts.find(p => p.key === part).sourceKey])}`} style={{ cursor: 'pointer' }}>{mark}</a> : mark
 }
 
-function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tickFormat, summary, width }) {
+function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tickFormat, summary, width, time }) {
   const [expanded, setExpanded] = useState(false)
-  const shown = expanded ? rows : rows.slice(0, 10)
+  // A ranked list folds after ten. Time never does: its newest rows come last.
+  const folds = !time && rows.length > 10
+  const shown = expanded || !folds ? rows : rows.slice(0, 10)
   const low = Math.min(0, ...rows.map(row => stacked ? row.negative : row.value))
   const high = Math.max(0, ...rows.map(row => stacked ? row.positive : row.value))
   const range = high - low || 1
@@ -36,9 +38,9 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
       const href = barHref?.(row.source)
       const segments = sidewaysSegments(row, parts, low, high, width)
       const name = tickFormat ? tickFormat(row.name) : row.name
-      const tip = `${name}${row.unfinished ? ' so far' : ''}: ${parts.map(part => `${exactNumber(row[part.key] ?? 0)} ${part.name ?? unit ?? ''}`).filter((_, i) => Number.isFinite(row[parts[i].key])).join(', ')}`
+      const tip = `${name}${row.unfinished ? ' so far' : ''}: ${parts.map(part => `${printed(row[part.key] ?? 0)} ${part.name ?? unit ?? ''}`).filter((_, i) => Number.isFinite(row[parts[i].key])).join(', ') || 'No data'}`
       return <Tip key={index} as={href ? 'a' : 'div'} href={href} target={href ? '_blank' : undefined} rel={href ? 'noopener noreferrer' : undefined} className="chart-sideways-row" tip={tip} aria-label={tip}>
-        <div className="chart-sideways-heading"><span>{name}</span><strong>{printed(row.value)}</strong></div>
+        <div className="chart-sideways-heading"><span>{name}</span><strong>{Number.isFinite(row.value) ? printed(row.value) : 'No data'}</strong></div>
         <div className="chart-sideways-track" aria-hidden="true">
           {low < 0 && <i className="chart-sideways-zero" style={{ left: `${origin}%` }} />}
           {parts.map((part, i) => {
@@ -49,7 +51,7 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
         </div>
       </Tip>
     })}</div>
-    {rows.length > 10 && <button type="button" className="chart-show-all" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+    {folds && <button type="button" className="chart-show-all" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show fewer' : `Show all ${rows.length}`}</button>}
   </div>
 }
 
@@ -57,7 +59,7 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
 function UpDownTotals({ data, parts, firstColour }) {
   return <div className="chart-totals">{parts.map((part, i) => {
     const total = partTotal(data, part.sourceKey)
-    return <span key={part.key}><i aria-hidden="true" style={{ background: seriesColour(i, firstColour) }} /><strong>{total === null ? '—' : printed(total)}</strong> {part.name.toLowerCase()}</span>
+    return <span key={part.key}><i aria-hidden="true" style={{ background: seriesColour(i, firstColour) }} />{total === null ? `${part.name} total not available` : <><strong>{printed(total)}</strong> {part.name.toLowerCase()}</>}</span>
   })}</div>
 }
 
@@ -68,10 +70,10 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   const upDown = type === 'upDownBars'
   const multiple = stacked || upDown
   const parts = multiple ? series?.map((part, i) => ({ key: `part${i}`, name: part.name, sourceKey: part.key })) : [{ key: 'value', sourceKey: 'value', name: unit }]
-  const clean = data.map(row => ({ name: row.name, state: row.state, unfinished: row.unfinished === true, source: row,
+  const clean = data.map(row => ({ name: row.name, state: row.state, unfinished: row.unfinished === true, latest: row.latest === true, source: row,
     ...Object.fromEntries((parts ?? []).map(part => [part.key, row[part.sourceKey]])),
   }))
-  const rows = upDown ? upDownRows(clean, parts) : stacked ? stackRows(clean, parts) : validRows(clean)
+  const rows = upDown ? upDownRows(clean, parts) : stacked ? stackRows(clean, parts) : type === 'timeBars' ? timeRows(clean) : validRows(clean)
   const displayed = rows.map(row => ({ ...row, name: tickFormat ? tickFormat(row.name) : row.name }))
   const layout = barLayout(displayed, width, { type, orientation: upDown ? 'upright' : orientation, measure })
   const { sideways, height, barWidth } = layout
@@ -84,7 +86,10 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   const high = Math.max(0, ...values)
   const domain = [low, high || (low === 0 ? 1 : 0)]
   const summary = multiple ? parts.map(part => describeChartPoints(data.map(row => ({ name: tickFormat ? tickFormat(row.name) : row.name, value: row[part.sourceKey], unfinished: row.unfinished })), part.name)).join(' ') : describeChartPoints(data.map(row => ({ ...row, name: tickFormat ? tickFormat(row.name) : row.name })), unit)
-  const latest = rows.findLastIndex(row => row.value !== 0)
+  // The newest period is the bright one, even at zero. A page whose hours run
+  // past now (an hour-of-day chart) marks its own newest row.
+  const marked = rows.findIndex(row => row.latest)
+  const latest = marked >= 0 ? marked : rows.length - 1
   const colour = (row, part, index) => multiple ? seriesColour(part, firstColour) : type === 'timeBars' ? timeColour(index, latest + 1, firstColour) : rowColour(row, type, 0, firstColour)
   const lastPart = row => {
     const sameSide = parts.filter(part => Number.isFinite(row[part.key]) && (row.value < 0 ? row[part.key] < 0 : row[part.key] > 0))
@@ -93,7 +98,7 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   const prints = Object.fromEntries((parts ?? []).map(part => [part.key, labelFormat(rows.map(row => upDown ? row.source[part.sourceKey] : row.value))]))
   const numberLabel = part => props => {
     const row = rows[props.index]
-    const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure) : layout.labelIndices
+    const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure, false, false, false, high - low || 1) : layout.labelIndices
     if (!row || !selected.includes(props.index) || (stacked && lastPart(row) !== part.key)) return null
     const value = upDown ? row.source[part.sourceKey] : row.value
     if (!Number.isFinite(value)) return null
@@ -104,7 +109,7 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   }
   return <div ref={ref} className="chart-drawing" style={{ minWidth: 0, minHeight: width ? undefined : spec.size }}>
     {multiple && rows.length > 0 && <div style={{ marginBottom: 14 }}>{upDown ? <UpDownTotals data={data} parts={parts} firstColour={firstColour} /> : <ChartLegend items={parts.map((part, i) => ({ name: part.name, color: seriesColour(i, firstColour) }))} />}</div>}
-    {!rows.length ? <NoChartData height={spec.size} label={label} text={spec.empty} /> : sideways ? <SidewaysBars key={`${type}-${rows.length}`} rows={rows} parts={parts} stacked={stacked} label={label} unit={unit} colour={colour} barHref={barHref} tickFormat={tickFormat} summary={summary} width={width} /> : width > 0 && <ResponsiveContainer width="100%" height={height}>
+    {!rows.length ? <NoChartData height={spec.size} label={label} text={spec.empty} /> : sideways ? <SidewaysBars time={type === 'timeBars' || stacked} key={`${type}-${rows.length}`} rows={rows} parts={parts} stacked={stacked} label={label} unit={unit} colour={colour} barHref={barHref} tickFormat={tickFormat} summary={summary} width={width} /> : width > 0 && <ResponsiveContainer width="100%" height={height}>
       <BarChart stackOffset="sign" data={rows} barSize={barWidth} barCategoryGap="7%" margin={{ top: 20, right: 0, left: 0, bottom: upDown ? 16 : low < 0 ? 16 : 0 }} {...chartA11y(label, summary)}>
         <XAxis dataKey="name" height={upDown || low < 0 ? 38 : 24} tickMargin={upDown || low < 0 ? 20 : 5} interval={layout.nameEvery - 1} tick={({ x, y, payload }) => {
           const index = rows.findIndex(row => row.name === payload.value)
@@ -114,7 +119,8 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
         }} axisLine={false} tickLine={false} />
         <YAxis hide domain={domain} />
         {low < 0 && <ReferenceLine y={0} stroke="var(--color-chart-axis)" />}
-        <Tooltip wrapperStyle={tipFit(width)} content={<ChartTip name={unit} names={multiple ? Object.fromEntries(parts.map(part => [part.key, part.name])) : undefined} valueFormat={(value, point) => exactNumber(upDown ? point.payload.source[parts.find(part => part.key === point.dataKey).sourceKey] : value)} labelFormat={(name, payload) => `${tickFormat ? tickFormat(name) : name}${payload?.[0]?.payload?.unfinished ? ' so far' : ''}`} />} cursor={BAR_HOVER} />
+        {rows.map((row, i) => parts.some(part => Number.isFinite(row[part.key])) ? null : <text key={`gap${i}`} data-no-data="" x={(i + .5) * layout.slot} y={20 + (height - 44 - (low < 0 || upDown ? 30 : 0)) * (high / (high - low || 1)) - 6} textAnchor="middle" fill="var(--color-chart-tick)" className="chart-axis-label">{measure('No data') + 8 <= layout.slot ? 'No data' : '–'}</text>)}
+        <Tooltip wrapperStyle={tipFit(width)} content={<ChartTip name={unit} names={multiple ? Object.fromEntries(parts.map(part => [part.key, part.name])) : undefined} valueFormat={(value, point) => printed(upDown ? point.payload.source[parts.find(part => part.key === point.dataKey).sourceKey] : value)} labelFormat={(name, payload) => `${tickFormat ? tickFormat(name) : name}${payload?.[0]?.payload?.unfinished ? ' so far' : ''}`} />} cursor={BAR_HOVER} />
         {parts.map((part, i) => <Bar key={part.key} dataKey={part.key} stackId={multiple ? 'parts' : undefined} fill={seriesColour(i, firstColour)} isAnimationActive={false} minPointSize={(_value, index) => multiple ? 0 : type === 'timeBars' && rows[index]?.value === 0 ? 3 : minimumBar(rows[index]?.[part.key] ?? 0, false)} shape={<Mark part={part.key} parts={parts} stacked={stacked} upDown={upDown} time={type === 'timeBars'} barHref={barHref} />}>
           {rows.map((row, index) => <Cell key={index} fill={colour(row, i, index)} style={barHref?.(row.source) ? { cursor: 'pointer' } : undefined} />)}
           <LabelList dataKey={part.key} content={numberLabel(part)} />

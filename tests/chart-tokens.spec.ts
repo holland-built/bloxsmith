@@ -23,11 +23,11 @@ const HOVER_SETTLE_MS = 70;
 const CHART_READY_MS = 20_000;
 
 // One chart per chart COMPONENT, which is what this spec is really about:
-// GradientArea (which also has the one Y axis), CategoryBars and its stack.
+// columns over time, plain columns and the up and down pair.
 const AXIS_CHARTS = [
-  { tab: 'overview', panel: 'dns-hero', component: 'GradientArea' },
-  { tab: 'network', panel: 'network-utilization-distribution', component: 'CategoryBars' },
-  { tab: 'security', panel: 'security-threat-feed-activity', component: 'CategoryBars, stacked' },
+  { tab: 'overview', panel: 'dns-hero', component: 'time columns' },
+  { tab: 'dns', panel: 'dns-query-volume-7d', component: 'time columns' },
+  { tab: 'security', panel: 'security-threat-feed-activity', component: 'up and down' },
 ];
 
 async function chartBox(page: import('@playwright/test').Page, panel: string) {
@@ -39,7 +39,7 @@ async function chartBox(page: import('@playwright/test').Page, panel: string) {
   return box!;
 }
 
-test('every chart axis tick paints at the note token, not a hand-written size', async ({ page }) => {
+test('every chart axis tick paints at the chart label token, not a hand-written size', async ({ page }) => {
   const wrong: string[] = [];
   for (const c of AXIS_CHARTS) {
     await page.goto(`/#${c.tab}`);
@@ -48,7 +48,7 @@ test('every chart axis tick paints at the note token, not a hand-written size', 
     const sizes = await page.evaluate((panel) => {
       const root = document.querySelector(`[data-panel-id="${panel}"]`);
       if (!root) return null;
-      const note = getComputedStyle(document.documentElement).getPropertyValue('--text-note').trim();
+      const note = getComputedStyle(document.documentElement).getPropertyValue('--chart-label-size').trim();
       const ticks = Array.from(root.querySelectorAll('text.recharts-cartesian-axis-tick-value'));
       return {
         note,
@@ -61,11 +61,11 @@ test('every chart axis tick paints at the note token, not a hand-written size', 
       wrong.push(`${c.panel} (${c.component}): no axis ticks found to measure`);
       continue;
     }
-    // --text-note is 11px. Comparing against the token rather than the literal
+    // The picked look prints chart words at 12px. Comparing against the token rather than the literal
     // means moving the token moves this assertion with it.
     if (sizes.seen.length !== 1 || sizes.seen[0] !== sizes.note) {
       wrong.push(
-        `${c.panel} (${c.component}): ticks paint at ${sizes.seen.join(', ')}, --text-note is ${sizes.note}`,
+        `${c.panel} (${c.component}): ticks paint at ${sizes.seen.join(', ')}, --chart-label-size is ${sizes.note}`,
       );
     }
   }

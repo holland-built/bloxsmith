@@ -59,14 +59,16 @@ type Chart = { tab: string; panel: string; what: string };
 // now a ranked list of rows, with every name beside its own number — no SVG, no
 // tooltip, nothing for this file to sweep. Removed rather than left failing,
 // because a panel with no recharts surface cannot be made to answer a hover.
+// Host Status and Utilization Distribution left on 2026-12-12: they are state
+// bars made of page text now, and tests/chart-descriptions.spec.ts reads their tips.
 const CHARTS: Chart[] = [
-  { tab: 'overview', panel: 'dns-hero', what: 'DNS query rate — 24 hours area' },
-  { tab: 'network', panel: 'network-utilization-distribution', what: 'Utilization Distribution bars' },
+  { tab: 'overview', panel: 'dns-hero', what: 'DNS queries, last 24 hours columns' },
+  { tab: 'overview', panel: 'overview-threat-lookups', what: 'Threat lookups up and down bars' },
+  { tab: 'overview', panel: 'overview-dns-days', what: 'DNS queries by day columns' },
   { tab: 'dns', panel: 'dns-query-rate', what: 'Query Rate area' },
   { tab: 'dns', panel: 'dns-query-volume-7d', what: 'Query Volume — 7d bars' },
   { tab: 'security', panel: 'security-threat-events', what: 'Threat Events by severity' },
   { tab: 'security', panel: 'security-threat-feed-activity', what: 'Threat Feed Activity bars' },
-  { tab: 'infra', panel: 'infra-host-status', what: 'Host Status donut' },
   { tab: 'incidents', panel: 'incidents-action-volume', what: 'Action Volume bars' },
 ];
 

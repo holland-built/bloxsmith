@@ -63,7 +63,7 @@ test('threat hours keep local hour labels and counts without an unfinished bar',
   const props = chart(render({ hub: { data: {} }, events }), 'timeBars', 'Threat events by hour')
   assert.equal(props.unit, 'events')
   assert.deepEqual(plain(props.data), Array.from({ length: 24 }, (_, hour) => ({
-    name: new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' }), value: hour === new Date(ms).getHours() ? 3 : 0,
+    name: new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' }), value: hour === new Date(ms).getHours() ? 3 : 0, ...(hour === new Date(ms).getHours() ? { latest: true } : {}),
   })))
 })
 

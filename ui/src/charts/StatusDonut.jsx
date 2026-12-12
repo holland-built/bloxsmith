@@ -1,5 +1,5 @@
 import { chartType, rowColour, shapeLimits } from './chartList.js'
-import { compact, describeChartPoints, exactNumber, ringRows } from './chartLayout.js'
+import { compact, describeChartPoints, printed, ringRows } from './chartLayout.js'
 import { tipFit } from './hoverCursor.js'
 import { useTheme } from '../lib/theme.jsx'
 import { useId } from 'react'
@@ -28,9 +28,9 @@ export default function StatusDonut({ type, label, data = [], unit, firstColour 
         <Pie data={rows} dataKey="value" cx="50%" cy="50%" innerRadius={58} outerRadius={98} startAngle={90} endAngle={-270} stroke="var(--color-card)" strokeWidth={rows.length > 1 ? 3 : 0} isAnimationActive={false}>
           {rows.map((row, i) => <Cell key={i} fill={patterned ? `url(#${id}-${i})` : row.color} />)}
         </Pie>
-        <Tooltip wrapperStyle={tipFit(spec.size)} content={<ChartTip name={unit} valueFormat={exactNumber} labelFormat={(_label, payload) => payload?.[0]?.name ?? ''} />} position={{ y: 150 }} allowEscapeViewBox={{ x: false, y: true }} />
+        <Tooltip wrapperStyle={tipFit(spec.size)} content={<ChartTip name={unit} valueFormat={printed} labelFormat={(_label, payload) => payload?.[0]?.name ?? ''} />} position={{ y: 150 }} allowEscapeViewBox={{ x: false, y: true }} />
       </PieChart>
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" aria-label={`${exactNumber(sum)} ${unit ?? ''}`}>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" aria-label={`${printed(sum)} ${unit ?? ''}`}>
         <strong className="chart-ring-number">{compact(sum)}</strong>
         <span className="text-note text-muted text-center" style={{ maxWidth: 110, overflowWrap: 'anywhere' }}>{unit}</span>
       </div>

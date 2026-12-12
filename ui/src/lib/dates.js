@@ -33,7 +33,8 @@ export function parseHour(value) {
   return new Date(unzoned ? `${text}Z` : text)
 }
 
+// Minutes show only where the zone is off the hour, such as India's 5:30 PM.
 export function formatHour(value) {
   const date = parseHour(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString(undefined, { hour: 'numeric' })
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString(undefined, date.getMinutes() ? TIME : { hour: 'numeric' })
 }

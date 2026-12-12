@@ -228,7 +228,7 @@ test('the disclosure is operable with the keyboard alone', async ({ page }) => {
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
 
-  const btn = page.getByRole('button', { name: 'About: DNS query rate — 24 hours', exact: true });
+  const btn = page.getByRole('button', { name: 'About: DNS queries, last 24 hours', exact: true });
   // press() focuses the element and sends a real key event — no click is
   // synthesised by Playwright, so this fails if the affordance is
   // pointer-only.
@@ -251,7 +251,7 @@ test("an open panel's help is about that panel and nothing else", async ({ page 
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
 
-  const btn = page.getByRole('button', { name: 'About: DNS query rate — 24 hours', exact: true });
+  const btn = page.getByRole('button', { name: 'About: DNS queries, last 24 hours', exact: true });
   await btn.click();
   const region = page.locator(`#${await btn.getAttribute('aria-controls')}`);
   await expect(region).toBeVisible();

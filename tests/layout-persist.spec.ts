@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-const DECLARED_ORDER = ['dns-hero', 'license-inventory', 'licence-use'];
+const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
 
 // A saved order naming only license-inventory. dns-hero, declared FIRST, is
 // deliberately OMITTED — an omitted panel must go to the end rather than vanish
@@ -61,6 +61,11 @@ const SAVED_SPANS = { 'dns-hero': 6, 'license-inventory': 2 };
 const EXPECTED_ORDER = [
   'license-inventory',
   'dns-hero', // omitted panels follow the saved order, in their declared order
+  'overview-hosts',
+  'overview-subnets',
+  'overview-threat-lookups',
+  'overview-dns-days',
+  'overview-services',
   'licence-use',
 ];
 
@@ -148,12 +153,11 @@ test('with no saved layout the tab renders in its declared order, with no span w
 
   // Nothing carries a user override, so the only inline spans present are the
   // fit system's own — and the two non-measuring chart panels have none at all.
-  // dns-hero is a chart and never measures, so its span has one possible
-  // source: the row fill. license-inventory needs more than the two tracks
-  // dns-hero leaves, so dns-hero is alone in its row and is handed them.
+  // dns-hero is a chart and never measures, and it is declared across the whole
+  // row, so nothing writes a span on it.
   const { spans } = await page.evaluate(readSpans);
   expect(spans['dns-hero']).toBe(6);
-  await expect(page.locator('[data-panel-id="dns-hero"]')).toHaveAttribute('data-grown', '2');
+  await expect(page.locator('[data-panel-id="dns-hero"]')).not.toHaveAttribute('data-grown', /./);
 });
 
 test('a real round-trip through the live endpoint drops nothing and rejects nothing', async ({ request }) => {
