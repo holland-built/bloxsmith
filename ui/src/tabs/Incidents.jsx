@@ -2,7 +2,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
@@ -15,6 +15,8 @@ import Badge from '../components/ax/Badge.jsx'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
+import { unfinishedBucket } from '../charts/chartLayout.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
@@ -95,9 +97,6 @@ function saveAcks(acks) {
 }
 
 // ---------- main ----------
-
-// Only the IQ action trend needs recharts, so only it waits for it.
-const CategoryBars = lazy(() => import('../charts/CategoryBars.jsx'))
 
 export default function Incidents() {
   const incApi = useApi('/api/incidents', { poll: 20000 })
@@ -730,8 +729,6 @@ function ActionDetailDrawer({ actionId, onClose }) {
 // ---------- action volume trend strip ----------
 
 function ActionTrendStrip({ rows, loading, error, unavailable, reason, onRetry, panelId }) {
-  const { COLORS } = useChartTheme()
-
   const { byDay, byPriority } = useMemo(() => {
     const days = {}
     const pri = { low: 0, medium: 0, high: 0 }
@@ -756,11 +753,12 @@ function ActionTrendStrip({ rows, loading, error, unavailable, reason, onRetry, 
       .map(([date, count]) => ({ date, count }))
     return { byDay, byPriority: pri }
   }, [rows])
+  const now = Date.now()
 
   return (
     <Card panelId={panelId} span={2} title="Action volume" note="by day">
       {loading ? (
-        <Skeleton h={220} />
+        <ChartLoading type="timeBars" />
       ) : unavailable ? (
         <FeedUnavailable label="Couldn't load Action volume" reason={reason} onRetry={onRetry} />
       ) : error ? (
@@ -769,19 +767,16 @@ function ActionTrendStrip({ rows, loading, error, unavailable, reason, onRetry, 
         <Empty>No suggested actions to show over time</Empty>
       ) : (
         <>
-          <Suspense fallback={<Skeleton h={150} />}>
-            <CategoryBars
-              label="Action volume"
-              data={byDay}
-              unit="actions"
-              height={150}
-              xKey="date"
-              yKey="count"
-              tickFormat={fmtShortDay}
-              fill={COLORS.series}
-              minTickGap={20}
-            />
-          </Suspense>
+          <Chart
+            type="timeBars"
+            label="Action volume"
+            data={byDay.map(({ date, count }) => ({
+              name: date, value: count,
+              ...(unfinishedBucket(date, 'day', now) ? { unfinished: true } : {}),
+            }))}
+            unit="actions"
+            tickFormat={fmtShortDay}
+          />
           <div className="flex items-center justify-between mt-2 text-note text-muted">
             <span>High {byPriority.high}</span>
             <span>Medium {byPriority.medium}</span>

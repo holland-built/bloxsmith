@@ -41,15 +41,16 @@ function hostStatusCard(page: import('@playwright/test').Page) {
   return page.locator('h2', { hasText: 'Host Status' }).first().locator(CARD);
 }
 /**
- * One legend row: swatch <i>, name <span>, percentage <b>.
- * Scoped to the shared chart legend rather than the label's colour classes: since
+ * One shared ring-list row: name, count and percentage.
+ * Match the complete row rather than its markup or colour classes: since
  * 2026-10-03 the Overview panel also lists the hosts that are not active, each
  * with its state as a word, so "Unknown" by itself names the legend entry AND
  * those list rows.
  */
 function legendRow(page: import('@playwright/test').Page, name: string) {
-  return hostStatusCard(page).locator('.chart-legend').getByText(name, { exact: true }).locator('..');
+  return hostStatusCard(page).getByText(new RegExp(`^${name}\\s*\\d[\\d,]*\\s*\\(\\d+%\\)$`));
 }
+const LEGEND_ROW = /^(Active|Review|Not online|Unknown|Other)\s*\d[\d,]*\s*\(\d+%\)$/;
 
 // 10 hosts, deliberately chosen so every bucket lands on a distinct, whole
 // percentage of the loaded rows:
@@ -87,23 +88,25 @@ test.describe('Infra → Host Status donut (hosts reported as "unknown")', () =>
     await expect(legendRow(page, 'Unknown')).toBeVisible();
 
     // 1. Unknown carries the two unreported hosts.
-    await expect(legendRow(page, 'Unknown').locator('b')).toHaveText('20%');
+    await expect(legendRow(page, 'Unknown')).toHaveText(/^Unknown\s*2\s*\(20%\)$/);
 
     // 2. Other carries ONLY the genuinely-other host (pending). 30% was the
     //    merged figure this fix removes — asserting its absence is what stops a
     //    build that renders an Unknown row while still double-counting.
     const other = legendRow(page, 'Other');
-    await expect(other.locator('b')).toHaveText('10%');
-    await expect(other.getByText('30%', { exact: true })).toHaveCount(0);
+    await expect(other).toHaveText(/^Other\s*1\s*\(10%\)$/);
+    await expect(other).not.toContainText('(30%)');
 
     // The rest of the donut is untouched by the split.
-    await expect(legendRow(page, 'Active').locator('b')).toHaveText('50%');
-    await expect(legendRow(page, 'Review').locator('b')).toHaveText('10%');
-    await expect(legendRow(page, 'Not online').locator('b')).toHaveText('10%');
+    await expect(legendRow(page, 'Active')).toHaveText(/^Active\s*5\s*\(50%\)$/);
+    await expect(legendRow(page, 'Review')).toHaveText(/^Review\s*1\s*\(10%\)$/);
+    await expect(legendRow(page, 'Not online')).toHaveText(/^Not online\s*1\s*\(10%\)$/);
 
     // Severity order matches Infra's bucket order — Unknown above Other, since
     // "we were not told" is a thing to go and check and "pending" is not.
-    await expect(card.locator('.chart-legend > div > span')).toHaveText(['Active', 'Review', 'Not online', 'Unknown', 'Other']);
+    await expect(card.getByText(LEGEND_ROW)).toHaveText([
+      /^Active\s*5\s*\(50%\)$/, /^Review\s*1\s*\(10%\)$/, /^Not online\s*1\s*\(10%\)$/, /^Unknown\s*2\s*\(20%\)$/, /^Other\s*1\s*\(10%\)$/,
+    ]);
   });
 
   test('an estate with no unknown hosts shows no Unknown slice at all', async ({ page }) => {
@@ -114,13 +117,13 @@ test.describe('Infra → Host Status donut (hosts reported as "unknown")', () =>
     await page.goto('/#infra');
 
     const card = hostStatusCard(page);
-    await expect(card.getByText('Active', { exact: true })).toBeVisible();
-    await expect(card.getByText('Unknown', { exact: true })).toHaveCount(0);
-    await expect(card.getByText('0%', { exact: true })).toHaveCount(0);
-    await expect(card.locator('.chart-legend > div > span')).toHaveText(['Active', 'Other']);
+    await expect(legendRow(page, 'Active')).toBeVisible();
+    await expect(card.getByText(/^Unknown(?:\s|$)/)).toHaveCount(0);
+    await expect(card.getByText(/(?:^|\s|\()0%(?:$|\))/)).toHaveCount(0);
+    await expect(card.getByText(LEGEND_ROW)).toHaveText([/^Active\s*4\s*\(80%\)$/, /^Other\s*1\s*\(20%\)$/]);
 
     // The surviving buckets still add up over the loaded rows.
-    await expect(legendRow(page, 'Active').locator('b')).toHaveText('80%');
-    await expect(legendRow(page, 'Other').locator('b')).toHaveText('20%');
+    await expect(legendRow(page, 'Active')).toHaveText(/^Active\s*4\s*\(80%\)$/);
+    await expect(legendRow(page, 'Other')).toHaveText(/^Other\s*1\s*\(20%\)$/);
   });
 });

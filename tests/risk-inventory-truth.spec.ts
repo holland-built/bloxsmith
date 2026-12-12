@@ -332,7 +332,7 @@ test.describe('Infra', () => {
     const chips = (await table.locator('tbody td span.rounded-full').allTextContents()).map((t) => t.trim());
     expect(chips.sort()).toEqual(['Active', 'Not online', 'Review']);
     const legend = panel(page, 'infra-host-status');
-    for (const w of ['Active', 'Review', 'Not online']) await expect(legend.getByText(w, { exact: true })).toBeVisible();
+    for (const w of ['Active', 'Review', 'Not online']) await expect(legend.getByText(new RegExp(`^${w}\\s*1\\s*\\(33%\\)$`))).toBeVisible();
   });
 
   test('B8 follow-up: a status that only contains a healthy word is never counted Active', async ({ page }) => {
@@ -346,10 +346,10 @@ test.describe('Infra', () => {
     await page.route('**/api/data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) }));
     await page.goto('/#infra');
     const donut = panel(page, 'infra-host-status');
-    await expect(donut.getByText('Not online', { exact: true })).toBeVisible();
+    await expect(donut.getByText(/^Not online\s*2\s*\(67%\)$/)).toBeVisible();
     // One healthy host of three: Active is a third, the other two are not online.
-    await expect(donut).toContainText(/Active\s*33%/);
-    await expect(donut).toContainText(/Not online\s*67%/);
+    await expect(donut).toContainText(/Active\s*1\s*\(33%\)/);
+    await expect(donut).toContainText(/Not online\s*2\s*\(67%\)/);
     await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Not online\b/ })).toHaveAccessibleName(/ 2$/);
   });
 });

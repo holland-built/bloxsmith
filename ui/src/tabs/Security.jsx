@@ -1,7 +1,7 @@
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
@@ -12,6 +12,8 @@ import UpdatedPill from './UpdatedPill.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
+import { unfinishedBucket } from '../charts/chartLayout.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { countedOf, isSample, knownTotal, sampleCountLabel, sampleScopeNote, shownNote, totalEventsTile } from '../lib/sampleCount.js'
@@ -49,10 +51,6 @@ function ackKey(e) {
 }
 
 // ---------- main ----------
-
-// Two chart shapes on this tab; only the panels drawing them wait for recharts.
-const CategoryBars = lazy(() => import('../charts/CategoryBars.jsx'))
-const StackedDayBars = lazy(() => import('../charts/StackedDayBars.jsx'))
 
 export default function Security() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -155,7 +153,6 @@ function eventsCovered(d) {
 }
 
 function SeverityHero({ panelId, hub, events }) {
-  const { COLORS } = useChartTheme()
   const counts = hub.data?.counts ?? {}
   // hub.error covers the transport path (any non-2xx, or the 12s abort in
   // lib/api.js) — availability:"error" alone only covers the upstream-
@@ -188,7 +185,7 @@ function SeverityHero({ panelId, hub, events }) {
   return (
     <Card panelId={panelId} span={4} title="Threat events by hour" right={unavailable ? null : <span className="text-note text-muted">{headCount}</span>}>
       {hub.loading ? (
-        <Skeleton h={230} />
+        <ChartLoading type="timeBars" />
       ) : unavailable ? (
         <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
       ) : events.length === 0 ? (
@@ -218,17 +215,12 @@ function SeverityHero({ panelId, hub, events }) {
             /* The bar is a count of flagged lookups in that hour of the
                day, so the unit IS "events" — the same word the panel's own
                right-hand count uses. Recharts' default said `value : 0`. */
-            <Suspense fallback={<Skeleton h={180} />}>
-              <CategoryBars
-                label="Threat events by hour"
-                data={hourly}
-                unit="events"
-                height={180}
-                xKey="hour"
-                fill={COLORS.series}
-                minTickGap={30}
-              />
-            </Suspense>
+            <Chart
+              type="timeBars"
+              label="Threat events by hour"
+              data={hourly.map(({ hour, value }) => ({ name: hour, value }))}
+              unit="events"
+            />
           )}
           {/* The legend covers every event counted; the bars are drawn from the
               listed rows only, so they say so. A capped read's longer scope
@@ -827,10 +819,10 @@ function pivotByDay(rows) {
 }
 
 function ThreatFeed({ panelId, threats }) {
-  const { COLORS } = useChartTheme()
   const rows = threats.data?.rows ?? NO_ROWS
   const status = threats.data?.status
   const chartData = useMemo(() => pivotByDay(rows), [rows])
+  const now = Date.now()
   const totals = chartData.reduce(
     (m, d) => ({ block: m.block + d.blocked, allow: m.allow + d.allowed }),
     { block: 0, allow: 0 },
@@ -838,7 +830,7 @@ function ThreatFeed({ panelId, threats }) {
 
   return (
     <Card panelId={panelId} span={3} title="Threat feed activity">
-      {threats.loading ? <Skeleton h={220} /> : (threats.error && !threats.data) || status === 'error' ? (
+      {threats.loading ? <ChartLoading type="stackedBars" /> : (threats.error && !threats.data) || status === 'error' ? (
         <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
@@ -846,16 +838,16 @@ function ThreatFeed({ panelId, threats }) {
             <div><span className="text-figure font-semibold">{totals.block.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted">Blocked, last 7 days</div></div>
             <div><span className="text-figure font-semibold">{totals.allow.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted">Allowed, last 7 days</div></div>
           </div>
-          <Suspense fallback={<Skeleton h={150} />}>
-            <StackedDayBars
-              label="Threat feed activity"
-              data={chartData}
-              blockedColor={COLORS.series}
-              allowedColor={COLORS.series2}
-              tickFormat={fmtShortDay}
-              height={150}
-            />
-          </Suspense>
+          <Chart
+            type="stackedBars"
+            label="Threat feed activity"
+            data={chartData.map(({ day, blocked, allowed }) => ({
+              name: day, blocked, allowed,
+              ...(unfinishedBucket(day, 'day', now) ? { unfinished: true } : {}),
+            }))}
+            series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]}
+            tickFormat={fmtShortDay}
+          />
         </>
       )}
     </Card>
