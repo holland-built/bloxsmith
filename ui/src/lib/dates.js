@@ -23,3 +23,17 @@ export function formatTime(v) {
 export function formatWhen(v) {
   return toDate(v)?.toLocaleString(undefined, { ...DAY, ...TIME }) ?? '—'
 }
+
+// Hourly Cube readings are UTC even when the upstream omits the zone.
+// Daily buckets must use fmtShortDay instead: they name a calendar day.
+export function parseHour(value) {
+  if (value == null || value === '') return new Date(NaN)
+  const text = typeof value === 'string' ? value.trim() : value
+  const unzoned = typeof text === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(text)
+  return new Date(unzoned ? `${text}Z` : text)
+}
+
+export function formatHour(value) {
+  const date = parseHour(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString(undefined, { hour: 'numeric' })
+}

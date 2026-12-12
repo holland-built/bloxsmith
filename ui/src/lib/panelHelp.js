@@ -51,6 +51,26 @@ export const PANEL_HELP = {
     what: 'The average number of DNS lookups a second your servers answered, hour by hour across the last 24 hours.',
     look: 'The big figure is the latest hour, compared with the first hour on the chart. Below it, over 24 hours: average answer time, and the share of lookups answered without an error, not found, and failed.',
   },
+  'overview-hosts': {
+    what: 'Hosts grouped by their reported state, using the same counts as Host Status on Infra.',
+    look: 'The headline counts hosts that are not online. Percentages cover the hosts read; an incomplete read is named below.',
+  },
+  'overview-subnets': {
+    what: 'Subnets grouped by how full they are, using the same counts as Utilization Distribution on Network.',
+    look: 'The headline counts the subnets read that are 90% full or more. Subnets with no fullness reading are named separately.',
+  },
+  'overview-threat-lookups': {
+    what: 'Blocked and allowed threat lookups each day over the last 7 days.',
+    look: 'Blocked rises above the baseline; allowed goes below it. The two totals cover the days shown.',
+  },
+  'overview-dns-days': {
+    what: 'DNS queries each day over the last 7 days, with their total above the columns.',
+    look: 'Each date keeps the calendar day reported by Infoblox.',
+  },
+  'overview-services': {
+    what: 'The last 10 days of open service issues, with the current service check included today.',
+    look: 'Needs action, Review and OK have solid marks. An outlined mark means no data, not a healthy day.',
+  },
   'license-inventory': {
     what: 'Every Infoblox licence on this account, what it covers, when it runs out, and how many you hold.',
     look: 'Time Left turns amber under 90 days and red under 30. Sort by that column to see what expires soonest.',
@@ -191,7 +211,7 @@ export const PANEL_HELP = {
   },
   'security-threat-feed-activity': {
     what: 'How many requests matched the threat feed each day, split into ones that were stopped and ones that were let through.',
-    look: 'Each day is one column: the green part was blocked, the grey cap on top was let through. Point at a column to read both figures.',
+    look: 'Each day has blocked lookups above the baseline and allowed lookups below it. Point at a column to read both figures.',
   },
   'security-soc-insights': {
     what: 'Threat campaigns the security service has raised against your account, with how many events each caused and when it was last seen.',
