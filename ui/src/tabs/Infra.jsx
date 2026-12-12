@@ -1,9 +1,10 @@
+import { hostBuckets } from '../lib/inventoryCharts.js'
 import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
-import { bucketWord, COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
+import { COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
@@ -317,35 +318,16 @@ function headlines(hosts, totalHosts, hostsStatus) {
 // ---------- host status ----------
 
 function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetrics, dnsHealth }) {
-  // Buckets come from the same statusBucket() the table sorts and filters by,
-  // so one host cannot be "Other" here and "unknown" there. Unknown is its own
-  // slice rather than part of Other: a host whose status the upstream never
-  // reported is not a category of health, and burying 52-of-532 in "Other"
-  // hides exactly the population an operator needs to go look at.
-  const buckets = { Active: 0, Review: 0, Offline: 0, Unknown: 0, Other: 0 }
-  for (const h of hosts) buckets[BUCKET_LABEL[statusBucket(h.status)]]++
-  const stateMap = {
-    Active: 'ok',
-    Review: 'warn',
-    Offline: 'crit',
-    Unknown: 'unknown',
-    Other: 'unknown',
-  }
-  // Headline uses the real estate total when the backend has it; the pie is
-  // always built from the fetched rows only (loaded !== estate), so its
-  // slices are shown as a % of rows loaded, never scaled to invent the gap.
   const loaded = hosts.length
   const total = totalHosts ?? loaded
   const partial = totalHosts != null && totalHosts !== loaded
-  const pieData = Object.entries(buckets)
-    .filter(([, v]) => v > 0)
-    .map(([key, value]) => ({ name: bucketWord(key), value, state: stateMap[key] }))
+  const chartData = hostBuckets(hosts)
 
   return (
     <Card span={2} panelId={panelId} title="Host Status">
       {loading ? (
         // An unfinished read is neither "no hosts" nor a dead feed.
-        <ChartLoading type="stateRing" />
+        <ChartLoading type="splitBar" />
       ) : hostsStatus === 'error' && loaded === 0 ? (
         // Checked BEFORE the zero test: a dead read has no total, and printing
         // the empty state for it claims an estate with no hosts in it.
@@ -355,12 +337,10 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
       ) : (
         <div className="flex flex-col gap-4">
           <Chart
-            type="stateRing"
+            type="splitBar"
             label="Host Status"
-            data={pieData}
+            data={chartData}
             unit="hosts"
-            total={total}
-            totalLabel={totalHosts == null ? 'hosts (loaded)' : 'hosts'}
           />
           {partial && (
             <div className="text-dim text-note leading-tight">
@@ -374,7 +354,7 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   )
 }
 
-// Per-host load under the donut: CPU and memory from /api/host-metrics (the
+// Per-host load under the status bar: CPU and memory from /api/host-metrics (the
 // latest reading Infoblox holds for each host), and DNS answer time and
 // timeouts from /api/csp/dns-health when it reports them per host. A host
 // with no reading for a metric says "not checked", never 0%.
@@ -466,8 +446,6 @@ function discoveryTile(feed) {
 }
 
 // ---------- host inventory table ----------
-
-const BUCKET_LABEL = { active: 'Active', degraded: 'Review', offline: 'Offline', unknown: 'Unknown', other: 'Other' }
 
 // Severity rank for status sort: offline first, then degraded, then unknown,
 // then active, then other. Unknown sorts ABOVE healthy because "we could not

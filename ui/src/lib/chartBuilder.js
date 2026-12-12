@@ -1,3 +1,4 @@
+import { parseHour } from './dates.js'
 import { fmtShortDay } from './chartFormat.js'
 import { unfinishedBucket } from '../charts/unfinished.js'
 import { SHOW_NAMES, chartAppearance, pickParams } from './chartLink.js'
@@ -278,7 +279,7 @@ const LABEL_MAX = 20
 const num = (v) => Number(v) || 0
 
 function timeLabel(s, granularity) {
-  if (granularity === 'hour' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s.slice(11, 16)
+  if (granularity === 'hour' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return parseHour(s).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return fmtShortDay(s)
 }
 

@@ -1,3 +1,5 @@
+import { parseHour } from './dates.js'
+
 // The DNS query rate compared like for like: the latest hour against the same
 // time a day earlier, so the daily rhythm (quiet nights, busy mornings) never
 // reads as a rise or a fall. Comparing with the first hour on the chart did
@@ -26,11 +28,11 @@ export function reading(v) {
 export function vsYesterday(rows) {
   if (!Array.isArray(rows) || rows.length < 2) return null
   const last = rows[rows.length - 1]
-  const tl = new Date(last.hour).getTime()
+  const tl = parseHour(last.hour).getTime()
   if (!Number.isFinite(tl)) return null
   let best = null
   for (const r of rows.slice(0, -1)) {
-    const gap = (tl - new Date(r.hour).getTime()) / HOUR_MS
+    const gap = (tl - parseHour(r.hour).getTime()) / HOUR_MS
     if (!(gap >= 23 && gap <= 25)) continue
     if (!best || Math.abs(gap - 24) < Math.abs(best.gap - 24)) best = { r, gap }
   }

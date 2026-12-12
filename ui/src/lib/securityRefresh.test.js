@@ -11,7 +11,7 @@ function expression(pattern, scope) {
 
 for (const feed of ['ctem', 'threats', 'assetInsights', 'assetRisk', 'ctemAssets']) {
   test(`${feed} keeps held data, but rejects missing data and failed payloads`, () => {
-    const loading = feed === 'threats' ? 'ChartLoading type="stackedBars"' : 'Skeleton'
+    const loading = feed === 'threats' ? 'ChartLoading type="upDownBars"' : 'Skeleton'
     const pattern = new RegExp(`${feed}\\.loading \\? <${loading}[^]*? : ([^\\n]+) \\? \\(`)
     const check = (data) => expression(pattern, { [feed]: { data, error: new Error('refresh failed') }, status: data?.status })
     assert.equal(check({ status: 'ok' }), false)

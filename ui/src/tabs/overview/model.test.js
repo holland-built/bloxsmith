@@ -207,3 +207,12 @@ test('held DNS trend survives a failed refresh', () => {
   const data = { status: 'ok', rows: [{ hour: '2026-11-20T13:00:00Z', avg_value: 10 }] }
   assert.equal(dnsTrend({ data, error: new Error('refresh failed') }).now, 10)
 })
+
+test('a missing latest DNS reading never becomes zero or an older current value', () => {
+  for (const avg_value of [null, '', undefined]) {
+    assert.equal(dnsTrend({data:{rows:[
+      {hour:'2026-12-12T11:00:00.000',avg_value:12},
+      {hour:'2026-12-12T12:00:00.000',avg_value},
+    ]}}).state, 'error')
+  }
+})

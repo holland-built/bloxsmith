@@ -692,3 +692,16 @@ test('fillRows: a span wider than the grid is clamped, not passed through', () =
   assert.deepEqual(fillRows([], 6, w100), [])
 })
 
+
+
+test('old Overview layouts gain every new chart beside DNS without losing saved choices', async () => {
+  const { fetchImpl } = fakeServer({
+    listed: ['__layout_overview'],
+    record: { name: '__layout_overview', order: ['saved-custom', 'dns-hero', 'licence-use', 'license-inventory'],
+      layout: { version: 1, spans: { 'dns-hero': 4, 'saved-custom': 2 }, hidden: ['licence-use'] } },
+  })
+  assert.deepEqual(await loadLayout('overview', fetchImpl), {
+    order: ['saved-custom', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'licence-use', 'license-inventory'],
+    spans: { 'dns-hero': 4, 'saved-custom': 2 }, hidden: ['licence-use'],
+  })
+})
