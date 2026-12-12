@@ -7,7 +7,7 @@ import Tip from '../components/Tip.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
-import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
+import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, fullNumbersFit, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
 
 // Recharts stays behind Chart's lazy import. Sideways bars use normal text so
 // a long name can wrap above its track without losing either end.
@@ -95,7 +95,13 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
     const sameSide = parts.filter(part => Number.isFinite(row[part.key]) && (row.value < 0 ? row[part.key] < 0 : row[part.key] > 0))
     return (sameSide.at(-1) ?? parts.find(part => Number.isFinite(row[part.key])))?.key
   }
-  const prints = Object.fromEntries((parts ?? []).map(part => [part.key, labelFormat(rows.map(row => upDown ? row.source[part.sourceKey] : row.value))]))
+  // Short numbers (48K) only where the full ones (48,211) would crowd.
+  const printedValues = part => rows.map(row => upDown ? row.source[part.sourceKey] : row.value)
+  const roomy = (parts ?? []).every(part => fullNumbersFit(printedValues(part), layout.slot, measure))
+  const prints = Object.fromEntries((parts ?? []).map(part => {
+    const values = printedValues(part)
+    return [part.key, roomy && values.every(value => !Number.isFinite(value) || Number.isInteger(value)) ? printed : labelFormat(values)]
+  }))
   const numberLabel = part => props => {
     const row = rows[props.index]
     const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure, false, false, false, high - low || 1) : layout.labelIndices

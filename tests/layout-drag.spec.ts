@@ -690,7 +690,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 // counted in the browser on 2026-08-08 and written down by hand. `provision`
 // is the subnet mode, which is the one it opens on.
 const TAB_PANEL_COUNTS: Record<string, number> = {
-  overview: 3,
+  overview: 8, // 3 until 2026-12-12, when the five new charts joined
   daily: 5,
   network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups

@@ -89,11 +89,20 @@ test.describe('tips', () => {
   test('the pointer can move from the word onto its tip without the tip closing', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'overview', '.ov-day');
+    // The charts above change height as their data arrives, so let the page
+    // settle: measuring while it moves points the mouse at the wrong place.
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-panel-id="dns-hero"] .recharts-bar-rectangle').first()).toBeAttached();
     const day = page.locator('.ov-day').first();
     await day.scrollIntoViewIfNeeded();
     await day.hover();
     const tip = await tooltipFor(page, day);
     await expect(tip).toBeVisible();
+    await expect(async () => {
+      const before = await tip.boundingBox();
+      await page.waitForTimeout(150);
+      expect(await tip.boundingBox()).toEqual(before);
+    }).toPass();
     const t = (await tip.boundingBox())!;
     const d = (await day.boundingBox())!;
     // Across the gap between them, on whichever side the tip opened.

@@ -29,7 +29,7 @@ async function spoken(page: Page, root: Locator): Promise<string[]> {
   const parts = root.locator('.chart-split-item');
   if (await parts.count()) return parts.evaluateAll((els) => els.map((el) => `${el.children[1].textContent} ${el.children[0].textContent}`));
   const bars = root.locator('.chart-sideways-row');
-  if (await bars.count()) return bars.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(': ', ' ')));
+  if (await bars.count()) return (await bars.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(': ', ' ')))).map(clean);
   const svg = root.locator('svg.recharts-surface[role="application"]').first();
   await expect(svg).toBeVisible({ timeout: 20_000 });
   await svg.scrollIntoViewIfNeeded();

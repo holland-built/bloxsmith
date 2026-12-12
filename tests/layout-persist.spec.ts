@@ -156,7 +156,8 @@ test('with no saved layout the tab renders in its declared order, with no span w
   // dns-hero is a chart and never measures, and it is declared across the whole
   // row, so nothing writes a span on it.
   const { spans } = await page.evaluate(readSpans);
-  expect(spans['dns-hero']).toBe(6);
+  expect(spans['dns-hero']).toBeNull();
+  expect(await page.locator('[data-panel-id="dns-hero"]').evaluate((el) => (el as HTMLElement).offsetWidth === (el.closest('[data-card-grid]') as HTMLElement).clientWidth)).toBe(true);
   await expect(page.locator('[data-panel-id="dns-hero"]')).not.toHaveAttribute('data-grown', /./);
 });
 

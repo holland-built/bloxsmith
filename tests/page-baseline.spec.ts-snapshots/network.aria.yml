@@ -25,7 +25,13 @@
   - text: 3 loaded of 3 total
   - 'button "About: Utilization Distribution"': "About: ⓘ"
   - 'button "Options: Utilization Distribution"'
-  - application "Utilization Distribution chart": /<\d+% \d+–\d+% ≥\d+% 1 1 1/
+  - group "Utilization Distribution chart":
+    - strong: "1"
+    - text: /Under \d+% full \d+%/
+    - strong: "1"
+    - text: /\d+ to \d+% full \d+%/
+    - strong: "1"
+    - text: /\d+% full or more \d+%/
   - heading "IP spaces — most used" [level=2]
   - text: addresses used
   - 'button "About: IP spaces — most used"': "About: ⓘ"
@@ -164,7 +170,9 @@
   - 'button "Options: DHCP Requests"'
   - status:
     - text: Couldn't read some of these numbers from Infoblox.
-    - button "Try again"
+    - button "Try again":
+      - text: ""
+      - status
   - text: Today
   - term: Requests for an address
   - definition: /\d+,\d+/

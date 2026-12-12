@@ -76,7 +76,7 @@ test('the page guide opens in the app and stops at the next page', async ({ page
   await page.getByRole('button', { name: 'Help for this page' }).click();
   const dialog = page.getByRole('dialog', { name: 'Help: Overview', exact: true });
   await expect(dialog).toContainText('See what needs attention across your network.');
-  await expect(dialog).toContainText('License Inventory');
+  await expect(dialog).toContainText('License inventory');
   await expect(dialog).not.toContainText('Use it for your morning check.');
   await expect(page.locator('main h1')).toHaveText('Overview');
   await expect(page).toHaveURL(/#overview$/);

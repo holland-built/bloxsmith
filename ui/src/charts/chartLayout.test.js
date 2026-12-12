@@ -227,3 +227,9 @@ test('crowded hours print the number of the marked latest hour, not of the last 
   const day = Array.from({ length: 24 }, (_, i) => ({ value: i === 3 ? 90 : i === 8 ? 20 : i === 23 ? 30 : 0, ...(i === 8 && { latest: true }) }))
   assert.ok(layout.labelIndices(day, 500, () => 100, true).includes(8))
 })
+
+test('wide columns have room for full numbers and narrow ones do not', () => {
+  const measure = text => text.length * 7
+  assert.equal(layout.fullNumbersFit([48211, 9120, null], 100, measure), true)
+  assert.equal(layout.fullNumbersFit([48211, 9120], 50, measure), false)
+})

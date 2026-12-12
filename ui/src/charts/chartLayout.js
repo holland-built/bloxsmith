@@ -5,6 +5,9 @@ import { describePoints } from '../lib/chartSummary.js'
 export const formatNumber = value => value.toLocaleString(undefined, Math.abs(value) > 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 })
 export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value) : formatNumber(value)
 // The numbers along one chart share a style: 11.0 beside 10.7, never a bare 11.
+// Whether every number fits over its own column in full, with air around it.
+export const fullNumbersFit = (values, slot, measure) =>
+  values.filter(Number.isFinite).every(value => measure(printed(value)) + 24 <= slot)
 export const labelFormat = values => {
   const decimals = values.some(value => Number.isFinite(value) && !Number.isInteger(value)) && values.every(value => !Number.isFinite(value) || value === 0 || (Math.abs(value) >= 1 && Math.abs(value) < 10000))
   return decimals ? value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : compact
