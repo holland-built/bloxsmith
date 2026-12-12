@@ -2,11 +2,11 @@ import { useChartWidth } from './useChartWidth.js'
 import { useId } from 'react'
 import { chartType, seriesColour } from './chartList.js'
 import { compact, numberScale } from './chartLayout.js'
-import { NoChartData, ApprovedTip, ChartLegend } from './ChartExtras.jsx'
+import { NoChartData, ChartLegend } from './ChartExtras.jsx'
 import { Area, AreaChart, Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
 import { chartA11y, describePoints } from '../lib/chartSummary.js'
-import { AREA_HOVER } from './hoverCursor.js'
+import { AREA_HOVER, tipFit } from './hoverCursor.js'
 
 // The gradient-filled area chart Dns draws twice — queries per second, and
 // query volume by day — in its own module so recharts stays off that tab's
@@ -101,10 +101,10 @@ function ApprovedTrend({ type, label, data = [], unit, tickFormat, series, first
         <XAxis dataKey="name" height={22} interval={every - 1} tick={({ x, y, payload }) => {
           const text = name(payload.value)
           const half = measure(text) / 2
-          return <text x={Math.max(axisWidth + half, Math.min(width - half - 6, x))} y={y + 6} textAnchor="middle" fill="var(--color-chart-tick)" className="text-note">{text}</text>
+          return <text x={Math.max(axisWidth + half, Math.min(width - half - 6, x))} y={y + 6} textAnchor="middle" fill="var(--color-chart-tick)" className="recharts-cartesian-axis-tick-value text-note">{text}</text>
         }} axisLine={{ stroke: 'var(--color-chart-axis)' }} tickLine={false} />
         <YAxis width={axisWidth} domain={domain} ticks={ticks} tickFormatter={compact} tick={{ fill: 'var(--color-chart-tick)', className: 'text-note' }} axisLine={false} tickLine={false} />
-        <Tooltip content={<ApprovedTip width={width} name={unit} names={series ? Object.fromEntries(lines.map(line => [line.key, line.name])) : undefined} labelFormat={tickFormat} />} cursor={AREA_HOVER} />
+        <Tooltip wrapperStyle={tipFit(width)} content={<ChartTip name={unit} names={series ? Object.fromEntries(lines.map(line => [line.key, line.name])) : undefined} labelFormat={tickFormat} />} cursor={AREA_HOVER} />
         {lines.map((line, i) => <Mark key={line.key} type="linear" dataKey={line.key} stroke={line.color} strokeWidth={2} fill={plain ? 'none' : `url(#${id}-${i})`} fillOpacity={1} baseValue={0} dot={dot(line.color)} isAnimationActive={false} />)}
       </Plot>
     </ResponsiveContainer>}

@@ -1,4 +1,3 @@
-import { ChartTip } from '../components/ui.jsx'
 import { chartType } from './chartList.js'
 import { formatNumber, validRows } from './chartLayout.js'
 import { chartA11y, describePoints } from '../lib/chartSummary.js'
@@ -19,10 +18,6 @@ export function ChartLegend({ items, patterned = false, numbers = false }) {
 
 export function NoChartData({ height = '100%', label, text = 'No data' }) {
   return <div className="chart-no-data" style={{ height }} role={label ? 'img' : undefined} aria-label={label ? `${label} chart: ${text}` : undefined}><i aria-hidden="true" />{text}</div>
-}
-
-export function ApprovedTip({ width, ...props }) {
-  return <div style={{ maxWidth: width, overflowWrap: 'anywhere', whiteSpace: 'normal' }}><ChartTip {...props} /></div>
 }
 
 export function ChartNumber({ type, label, data, unit }) {

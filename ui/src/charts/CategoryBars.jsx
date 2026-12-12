@@ -1,11 +1,11 @@
 import { useChartWidth } from './useChartWidth.js'
-import { NoChartData, ApprovedTip, ChartLegend } from './ChartExtras.jsx'
+import { NoChartData, ChartLegend } from './ChartExtras.jsx'
 import { useThemeColors } from '../lib/theme.jsx'
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis, Rectangle, ReferenceLine } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
 import { chartA11y, describePoints } from '../lib/chartSummary.js'
-import { BAR_HOVER } from './hoverCursor.js'
+import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour } from './chartList.js'
 import { barLayout, barLabelPosition, cut, formatNumber, minimumBar, stackBox, stackRows, validRows } from './chartLayout.js'
 
@@ -158,7 +158,7 @@ function NameTick({ x, y, payload, sideways, width, labelWidth, negativePad = 0,
     text = cut(text, length)
   }
   const half = measure(text) / 2
-  return <text x={sideways ? x - negativePad : Math.max(half + 2, Math.min(width - half - 6, x))} y={y + (sideways ? 4 : 6)} textAnchor={sideways ? 'end' : 'middle'} fill="var(--color-chart-tick)" className="text-note">{text}</text>
+  return <text x={sideways ? x - negativePad : Math.max(half + 2, Math.min(width - half - 6, x))} y={y + (sideways ? 4 : 6)} textAnchor={sideways ? 'end' : 'middle'} fill="var(--color-chart-tick)" className="recharts-cartesian-axis-tick-value text-note">{text}</text>
 }
 
 function ApprovedBar({ x, y, width, height, payload, fill, part, parts, stacked, sideways, barHref }) {
@@ -224,7 +224,7 @@ export function ApprovedBars({ type, label, data = [], unit, tickFormat, orienta
           <YAxis hide domain={domain} ticks={[low, low + (domain[1] - low) / 3, low + 2 * (domain[1] - low) / 3, domain[1]]} />
           {low < 0 && <ReferenceLine y={0} stroke="var(--color-chart-axis)" />}
         </>}
-        <Tooltip content={<ApprovedTip width={width} name={unit} names={stacked ? Object.fromEntries(parts.map(part => [part.key, part.name])) : undefined} labelFormat={(name, payload) => `${tickFormat ? tickFormat(name) : name}${payload?.[0]?.payload?.unfinished ? ' so far' : ''}`} />} cursor={BAR_HOVER} />
+        <Tooltip wrapperStyle={tipFit(width)} content={<ChartTip name={unit} names={stacked ? Object.fromEntries(parts.map(part => [part.key, part.name])) : undefined} labelFormat={(name, payload) => `${tickFormat ? tickFormat(name) : name}${payload?.[0]?.payload?.unfinished ? ' so far' : ''}`} />} cursor={BAR_HOVER} />
         {parts.map((part, i) => <Bar key={part.key} dataKey={part.key} stackId={stacked ? 'parts' : undefined} fill={seriesColour(i, firstColour)} isAnimationActive={false} minPointSize={(_value, index) => stacked ? 0 : minimumBar(rows[index]?.[part.key] ?? 0, sideways)} shape={<ApprovedBar part={part.key} parts={parts} stacked={stacked} sideways={sideways} barHref={barHref} />}>
           {rows.map((row, index) => <Cell key={index} fill={colour(row, i)} style={barHref?.(row.source) ? { cursor: 'pointer' } : undefined} />)}
           <LabelList dataKey={part.key} content={numberLabel(part)} />
