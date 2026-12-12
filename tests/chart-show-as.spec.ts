@@ -12,8 +12,15 @@ test.beforeEach(async ({ page }) => {
 });
 const result = (page: Page) => page.locator('[data-chart-result]');
 async function orangeFill(page: Page, root = result(page)) {
-  const color = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-series-2').trim().toLowerCase());
-  await expect(root.locator('.recharts-bar-rectangle path').first()).toHaveAttribute('fill', color);
+  const color = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--color-series-2)';
+    const painted = getComputedStyle(probe).color;
+    probe.remove();
+    return painted;
+  });
+  expect(color).toMatch(/^rgb/);
+  await expect(root.locator('.recharts-bar-rectangle path').first()).toHaveCSS('fill', color);
 }
 test('Table shows chart rows and Sideways bar draws horizontal bars', async ({ page }) => {
   await page.goto('/#chart');
@@ -169,4 +176,33 @@ test('appearance controls fit phone and desktop in both themes', async ({ page }
       await page.screenshot({ path: `test-results/chart-show-${theme}-${width}.png`, fullPage: true });
     }
   }
+});
+
+test('the pressed button matches the drawing when a narrow card lays bars sideways', async ({ page }) => {
+  const names = Array.from({ length: 10 }, (_, i) => ({ 'DnsActivityV1.device_name': `Branch-ws-${10 + i}`, 'DnsActivityV1.device_ip': `10.0.0.${i}`, 'DnsActivityV1.total_query_count': String(900 - i) }));
+  await page.route('**/api/chart?*', route => route.fulfill({ json: { status: 'ok', rows: names, query: {} } }));
+  const seen = new Set<boolean>();
+  for (const width of [1920, 1100, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#chart');
+    await page.reload();
+    const bar = result(page).locator('.recharts-bar-rectangle path').first();
+    await expect(bar).toBeVisible();
+    await page.waitForTimeout(300);
+    const lying = (await bar.boundingBox())!.width > (await bar.boundingBox())!.height;
+    seen.add(lying);
+    await expect(result(page).getByRole('button', { name: lying ? 'Sideways bar' : 'Bar', exact: true }), `at ${width}`).toHaveAttribute('aria-pressed', 'true');
+  }
+  expect(seen.size, 'no width turned the bars, so this proved nothing').toBe(2);
+});
+
+test('with no bars on screen, the pressed button still follows the pick', async ({ page }) => {
+  await page.goto('/#chart');
+  await expect(result(page).locator('.recharts-bar-rectangle path').first()).toBeVisible();
+  await expect(result(page).getByRole('button', { name: 'Bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.route('**/api/chart?*', route => route.fulfill({ json: { status: 'ok', rows: [], query: {} } }));
+  await pickOption(page.getByLabel('Split by'), { label: 'Domain' });
+  await expect(result(page).locator('.recharts-bar-rectangle')).toHaveCount(0);
+  await result(page).getByRole('button', { name: 'Sideways bar', exact: true }).click();
+  await expect(result(page).getByRole('button', { name: 'Sideways bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as builder from './chartBuilder.js'
-import * as palette from './chartSeries.js'
+import { otherColour, rowColour, seriesColour } from '../charts/chartList.js'
 import { buildChartBlob, parseSavedChart } from './savedCharts.js'
 import OPTIONS from '../../../tests/chart-options.json' with { type: 'json' }
 
@@ -25,14 +25,10 @@ test('auto keeps chartKind and invalid or unavailable shows fall back to auto', 
   assert.equal(builder.displayKind({ ...base, show: 'sideways' }), 'sideways')
   assert.equal(builder.displayKind({ ...base, show: 'pie' }), builder.chartKind(base))
 })
-test('palette rotates every slot and leaves Other neutral', () => {
-  const colors = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`series${i + 1}`, `c${i + 1}`]))
-  colors.other = 'grey'
+test('a saved colour rotates every slot and leaves Other neutral', () => {
   for (let n = 1; n <= 8; n++) {
-    const rotated = palette.rotatePalette(colors, n)
-    assert.deepEqual(Array.from({ length: 8 }, (_, i) => rotated[`series${i + 1}`]), Array.from({ length: 8 }, (_, i) => `c${(n - 1 + i) % 8 + 1}`))
-    assert.equal(rotated.series, `c${n}`)
-    assert.equal(rotated.other, 'grey')
+    assert.deepEqual(Array.from({ length: 8 }, (_, i) => seriesColour(i, n)), Array.from({ length: 8 }, (_, i) => `var(--color-series-${(n - 1 + i) % 8 + 1})`))
+    assert.equal(rowColour({ name: 'Other' }, 'ring', 2, n), otherColour)
   }
 })
 test('saved charts carry valid appearance at the top level and drop invalid values', () => {

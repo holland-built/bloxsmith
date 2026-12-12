@@ -9,7 +9,7 @@ import ChangeRefField from './ChangeRefField.jsx'
 import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY, writeAfter, writeBefore } from '../lib/via.js'
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
-import { chartLink } from '../lib/chartBuilder.js'
+import { chartLink } from '../lib/chartLink.js'
 import { shouldHidePanel, showAnyway } from '../lib/services.js'
 import {
   declaredSpan, fillRows, insertionIndex, loadLayout, moveItem, resolveSpan, saveLayout,

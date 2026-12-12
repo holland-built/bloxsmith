@@ -6,6 +6,7 @@ import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
 import { ColumnHeading, FormColumns, PageTitle } from '../components/kit.jsx'
 import ChartView from '../components/ChartView.jsx'
+import { ChartLoading } from '../components/Chart.jsx'
 import { AnyHow, AnyPickers, AnyResult } from './ChartAnyData.jsx'
 import { anySentence } from '../lib/chartAnyData.js'
 import { useAnyChart } from '../lib/useAnyChart.js'
@@ -17,7 +18,7 @@ import { useHashParams } from '../lib/hash.js'
 import PANEL_SOURCES from '../lib/panelSources.json'
 import {
   DEFAULT_PICKS, chartUrl, choiceName, choicesFor, describePicks, picksFromParams, sampleTable, sentence, settlePicks, toCsv, pickOne, filterFields, valueLabel, isBucketSplit,
-  chartData, rawByName, chartKind, displayKind, showOptions, sideways,
+  chartData, rawByName, chartKind, chartTypeFor, displayKind, showOptions, shownAs,
 } from '../lib/chartBuilder.js'
 import { portalLink } from '../lib/portalLink.js'
 import Select from '../components/ax/Select.jsx'
@@ -208,7 +209,7 @@ function OpenInInfoblox({ opts, picks, rows, cube }) {
 }
 
 // The picked A1/B1/C1 mockup: controls above the result, never in the Choose column.
-function ChartAppearance({ opts, picks, rows, cube, onChange }) {
+function ChartAppearance({ opts, picks, rows, cube, lying, onChange }) {
   const { effective } = useTheme()
   const reasonId = useId()
   const [hovered, setHovered] = useState(null)
@@ -217,8 +218,7 @@ function ChartAppearance({ opts, picks, rows, cube, onChange }) {
   const reason = options.find(o => o.kind === hovered)?.reason || options.find(o => o.kind === focused)?.reason
   const kind = displayKind(picks)
   const auto = chartKind(picks)
-  const selected = kind === 'bars' ? (sideways(chartData(opts, picks, rows, cube)) ? 'sideways' : 'bar')
-    : kind === 'stacked' ? 'bar' : kind === 'line' && !picks.show ? 'area' : kind
+  const selected = shownAs(picks, chartData(opts, picks, rows, cube, Date.now()), lying)
   const names = effective === 'dark'
     ? ['Blue', 'Orange', 'Pale blue', 'Teal', 'Peach', 'Indigo', 'Pink', 'Turquoise']
     : ['Blue', 'Orange', 'Navy', 'Teal', 'Brown', 'Pink', 'Purple', 'Slate']
@@ -255,11 +255,12 @@ function ChartAppearance({ opts, picks, rows, cube, onChange }) {
 function ResultPanel({ opts, picks, onAppearance, params, result, cube, any }) {
   const heading = any ? anySentence(opts, any.set, any.picks, cube) : sentence(opts, picks, cube)
   const status = result.data?.status
+  const [lying, setLying] = useState()
   return (
     <section aria-labelledby="chart-result-h" data-chart-result="">
       <ColumnHeading id="chart-result-h">{heading}</ColumnHeading>
-      {!any && <ChartAppearance opts={opts} picks={picks} rows={result.data?.rows ?? []} cube={cube} onChange={onAppearance} />}
-      {any ? <AnyResult any={any} cube={cube} /> : result.loading ? <Skeleton h={220} /> : result.error || status === 'error' ? (
+      {!any && <ChartAppearance opts={opts} picks={picks} rows={result.data?.rows ?? []} cube={cube} lying={lying} onChange={onAppearance} />}
+      {any ? <AnyResult any={any} cube={cube} /> : result.loading ? <ChartLoading type={chartTypeFor(picks)} /> : result.error || status === 'error' ? (
         <FeedUnavailable label="This chart could not be drawn" reason={result.data?.reason} />
       ) : status === 'empty' ? (
         <Empty>Infoblox has no activity to count for these choices.</Empty>
@@ -268,7 +269,7 @@ function ResultPanel({ opts, picks, onAppearance, params, result, cube, any }) {
         // heading above carries the sentence.
         <>
           <FewerThanTop picks={picks} rows={result.data?.rows ?? []} />
-          <ChartView label="Your" opts={opts} picks={picks} rows={result.data?.rows ?? []} barHref={barHrefFor(opts, picks, result.data?.rows ?? [], cube)} />
+          <ChartView label="Your" opts={opts} picks={picks} rows={result.data?.rows ?? []} barHref={barHrefFor(opts, picks, result.data?.rows ?? [], cube)} onSideways={setLying} />
           <OpenInInfoblox opts={opts} picks={picks} rows={result.data?.rows ?? []} cube={cube} />
         </>
       )}

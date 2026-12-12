@@ -1,8 +1,8 @@
 import { chartSizes } from './chartList.js'
 
 // One decimal, except below 1, where that would print a real 0.04 as 0.
-export const formatNumber = value => value.toLocaleString('en-US', Math.abs(value) > 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 })
-export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat('en-US', { notation: 'compact' }).format(value) : formatNumber(value)
+export const formatNumber = value => value.toLocaleString(undefined, Math.abs(value) > 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 })
+export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value) : formatNumber(value)
 export const cut = (text, max) => text.length <= max ? text : text.slice(0, max - 1 - ((max - 1) >> 1)) + '…' + text.slice(-((max - 1) >> 1))
 
 // Pass a text measurer so the rule works in the browser and in unit tests.
@@ -37,11 +37,6 @@ function roundStep(range, count) {
   return [1, 2, 2.5, 5, 10].map(k => k * power).find(step => step >= raw)
 }
 
-export function nice(max, count = 4) {
-  const step = roundStep(max, count)
-  return Array.from({ length: Math.max(1, Math.ceil(max / step)) + 1 }, (_, i) => +(i * step).toPrecision(12))
-}
-
 export function numberScale(values) {
   const finite = values.filter(Number.isFinite)
   const min = Math.min(0, ...finite)
@@ -51,23 +46,6 @@ export function numberScale(values) {
   const high = Math.max(low + 1, Math.ceil(max / step))
   const ticks = Array.from({ length: high - low + 1 }, (_, i) => +((low + i) * step).toPrecision(12))
   return { domain: [ticks[0], ticks.at(-1)], ticks }
-}
-
-function utcDate(value) {
-  if (typeof value !== 'string') return new Date(value)
-  const text = value.trim().replace(' ', 'T')
-  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00Z` : /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text) ? text : `${text}Z`)
-}
-
-export function unfinishedBucket(start, step, now = Date.now()) {
-  const end = utcDate(start)
-  if (step === 'month') end.setUTCMonth(end.getUTCMonth() + 1)
-  else {
-    const hours = { hour: 1, day: 24, week: 168 }[step]
-    if (!hours) throw new Error(`Unknown bucket step: ${step}`)
-    end.setUTCHours(end.getUTCHours() + hours)
-  }
-  return end.getTime() > utcDate(now).getTime()
 }
 
 export function stackRows(rows, series) {

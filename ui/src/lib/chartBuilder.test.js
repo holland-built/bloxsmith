@@ -6,9 +6,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import OPTIONS from '../../../tests/chart-options.json' with { type: 'json' }
+import * as builder from './chartBuilder.js'
 import {
   DEFAULT_PICKS, choicesFor, settlePicks, chartKind, choiceName, sentence,
-  chartData, fieldName, describePicks, chartUrl, sampleTable, shortLabel, chartLink, picksFromParams, toCsv, sideways, pickOne, filterFields,
+  chartData, fieldName, describePicks, chartUrl, sampleTable, chartLink, picksFromParams, toCsv, sideways, pickOne, filterFields,
 } from './chartBuilder.js'
 
 const picks = (count, split, window, over, top = 0) => ({ count, split, window, over, top })
@@ -177,11 +178,11 @@ test('over time becomes a line in time order, labelled the way people say it', (
     { 'DnsActivityV1.timestamp.hour': '2026-10-21T13:00:00.000', 'DnsActivityV1.total_query_count': '10' },
   ]
   assert.deepEqual(chartData(OPTIONS, picks('dns', 'none', 'today', 'hour'), rows, false), [
-    { label: '13:00', value: 10 },
-    { label: '14:00', value: 20 },
+    { name: '13:00', value: 10 },
+    { name: '14:00', value: 20 },
   ])
   const days = [{ 'HostMetricsV1.timestamp.day': '2026-10-20T00:00:00.000', 'HostMetricsV1.avg_value': '346.1' }]
-  assert.deepEqual(chartData(OPTIONS, picks('qps', 'none', '7d', 'day'), days, false), [{ label: 'Oct 20', value: 346.1 }])
+  assert.deepEqual(chartData(OPTIONS, picks('qps', 'none', '7d', 'day'), days, false), [{ name: 'Oct 20', value: 346.1 }])
 })
 
 test('security by day stacks blocked over everything else, nothing dropped', () => {
@@ -191,9 +192,83 @@ test('security by day stacks blocked over everything else, nothing dropped', () 
     { 'PortunusAggThreat_ch.timestamp.day': '2026-10-19T00:00:00.000', 'PortunusAggThreat_ch.action': 'log', 'PortunusAggThreat_ch.requests': '5' },
   ]
   assert.deepEqual(chartData(OPTIONS, picks('threats', 'action', '30d', 'day'), rows, false), [
-    { day: 'Oct 19', blocked: 0, allowed: 5 },
-    { day: 'Oct 20', blocked: 41, allowed: 3 },
+    { name: 'Oct 19', blocked: 0, allowed: 5 },
+    { name: 'Oct 20', blocked: 41, allowed: 3 },
   ])
+})
+
+for (const [step, previous, current, end, names] of [
+  ['hour', '2026-12-12T10:00:00.000', '2026-12-12T11:00:00.000', '2026-12-12T12:00:00Z', ['10:00', '11:00']],
+  ['day', '2026-12-11T00:00:00.000', '2026-12-12T00:00:00.000', '2026-12-13T00:00:00Z', ['Dec 11', 'Dec 12']],
+  ['week', '2026-11-30T00:00:00.000', '2026-12-07T00:00:00.000', '2026-12-14T00:00:00Z', ['Nov 30', 'Dec 7']],
+  ['month', '2026-11-01T00:00:00.000', '2026-12-01T00:00:00.000', '2027-01-01T00:00:00Z', ['Nov 1', 'Dec 1']],
+]) {
+  test(`${step} rows mark only the unfinished UTC bucket, keeping names and counts`, () => {
+    // Month is supported when the catalogue offers it, without a second step list in the page.
+    const opts = step === 'month' ? { ...OPTIONS, overs: [...OPTIONS.overs, { id: step, value: step }] } : OPTIONS
+    const p = picks('dns', 'none', '30d', step)
+    const rows = [current, previous].map((time, i) => ({
+      [`DnsActivityV1.timestamp.${step}`]: time,
+      'DnsActivityV1.total_query_count': String(20 - i * 10),
+    }))
+    const complete = [{ name: names[0], value: 10 }, { name: names[1], value: 20 }]
+    assert.deepEqual(chartData(opts, p, rows, false, Date.parse('2026-12-12T11:30:00Z')), [complete[0], { ...complete[1], unfinished: true }])
+    assert.deepEqual(chartData(opts, p, rows, false, Date.parse(end)), complete)
+  })
+}
+
+test('stacked rows keep every outcome and mark the running bucket before or after grouping', () => {
+  const p = picks('threats', 'action', '30d', 'day')
+  const rows = [
+    { 'PortunusAggThreat_ch.timestamp': '2026-12-12T00:00:00.000', 'PortunusAggThreat_ch.action': 'Block', 'PortunusAggThreat_ch.requests': '41' },
+    { 'PortunusAggThreat_ch.timestamp': '2026-12-12T00:00:00.000', 'PortunusAggThreat_ch.action': 'log', 'PortunusAggThreat_ch.requests': '3' },
+    { 'PortunusAggThreat_ch.timestamp': '2026-12-11T00:00:00.000', 'PortunusAggThreat_ch.action': 'Allow', 'PortunusAggThreat_ch.requests': '5' },
+  ]
+  const complete = [{ name: 'Dec 11', blocked: 0, allowed: 5 }, { name: 'Dec 12', blocked: 41, allowed: 3 }]
+  assert.deepEqual(chartData(OPTIONS, p, rows, false, Date.parse('2026-12-12T11:30:00Z')), [complete[0], { ...complete[1], unfinished: true }])
+  assert.deepEqual(chartData(OPTIONS, p, rows, false, Date.parse('2026-12-13T00:00:00Z')), complete)
+})
+
+test('saved show choices select the approved drawing without changing their data kind', () => {
+  for (const [p, type] of [
+    [picks('dns', 'none', '7d', 'none'), 'number'],
+    [picks('dns', 'device', '7d', 'none', 10), 'bars'],
+    [picks('dns', 'qtype', '7d', 'none', 10), 'ring'],
+    [picks('dns', 'none', '7d', 'day'), 'area'],
+    [{ ...picks('dns', 'none', '7d', 'day'), show: 'bar' }, 'timeBars'],
+    [{ ...picks('dns', 'none', '7d', 'day'), show: 'sideways' }, 'timeBars'],
+    [picks('threats', 'action', '7d', 'day'), 'stackedBars'],
+    [{ ...picks('threats', 'action', '7d', 'day'), show: 'sideways' }, 'stackedBars'],
+    ...['line', 'area', 'table'].map(show => [{ ...picks('threats', 'action', '7d', 'day'), show }, show]),
+  ]) assert.equal(builder.chartTypeFor(p), type, JSON.stringify(p))
+})
+
+test('bar direction and the pressed button agree for short and long names', () => {
+  const short = [{ name: 'Laptop', value: 42 }]
+  const long = [{ name: 'telemetry.eu.example-cdn-provider.net', value: 42 }]
+  const byName = DEFAULT_PICKS
+  const overTime = [picks('dns', 'none', '7d', 'day'), picks('threats', 'action', '7d', 'day')]
+  for (const p of [byName, ...overTime]) {
+    for (const data of [short, long]) {
+      assert.equal(builder.chartOrientation({ ...p, show: 'sideways' }, data), 'sideways')
+      assert.equal(builder.shownAs({ ...p, show: 'sideways' }, data), 'sideways')
+    }
+    for (const q of [p, { ...p, show: 'bar' }]) assert.equal(builder.chartOrientation(q, short), undefined, 'Chart decides from its own width')
+    assert.equal(builder.shownAs({ ...p, show: 'bar' }, short), 'bar')
+  }
+  for (const p of [byName, { ...byName, show: 'bar' }]) {
+    assert.equal(builder.chartOrientation(p, long), 'sideways', 'a long name gets a whole row')
+    assert.equal(builder.shownAs(p, long), 'sideways')
+  }
+  for (const p of overTime) {
+    assert.equal(builder.chartOrientation({ ...p, show: 'bar' }, long), undefined, 'time only lies sideways when the person picks it')
+    assert.equal(builder.shownAs({ ...p, show: 'bar' }, long), 'bar')
+  }
+  assert.equal(builder.shownAs(DEFAULT_PICKS, short), 'bar')
+  assert.equal(builder.shownAs(DEFAULT_PICKS, short, true), 'sideways', 'the drawing on screen wins')
+  assert.equal(builder.shownAs(picks('dns', 'qtype', '7d', 'none', 10), short, true), 'donut')
+  assert.equal(builder.shownAs(overTime[0], short), 'area')
+  assert.equal(builder.shownAs(overTime[1], short), 'bar')
 })
 
 test('record types become donut slices', () => {
@@ -291,16 +366,6 @@ test('a blank severity reads as Not graded and is kept, as one bar', () => {
     { 'PortunusAggThreat_ch.severity': null, 'PortunusAggThreat_ch.requests': '70' },
   ]
   assert.deepEqual(chartData(OPTIONS, picks('threats', 'severity', '7d', 'none', 5), mixed, false).map((d) => d.name), ['Not graded', 'High', 'Medium'])
-})
-
-test('long bar labels are shortened in the middle, short ones kept', () => {
-  assert.equal(shortLabel('www.facebook.com.'), 'www.facebook.com.')
-  // recharts passes the tick index second; it must not shorten anything.
-  assert.equal(shortLabel('baseline-ws-1', 0), 'baseline-ws-1')
-  const long = 'e1234.dscb.akamaiedge.example-cdn.net.'
-  const short = shortLabel(long)
-  assert.ok(short.length <= 20, short)
-  assert.ok(short.startsWith('e1234') && short.endsWith('cdn.net.') && short.includes('…'), short)
 })
 
 test('the request URL carries the picks, and top only when it applies', () => {

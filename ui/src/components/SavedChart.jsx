@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
-import { Card, Empty, FeedUnavailable, Skeleton, useGridLayout } from './ui.jsx'
+import { Card, Empty, FeedUnavailable, useGridLayout } from './ui.jsx'
+import { ChartLoading } from './Chart.jsx'
 import ChartView from './ChartView.jsx'
-import { chartLink, chartUrl } from '../lib/chartBuilder.js'
+import { chartLink, chartTypeFor, chartUrl } from '../lib/chartBuilder.js'
 import { removeChart } from '../lib/savedCharts.js'
 import { saveLayout } from '../lib/layout.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
@@ -74,7 +75,7 @@ export default function SavedChart({ panelId, chart, onRemoved }) {
       aboutExtra={<AboutControls chart={chart} onRemoved={onRemoved} />}
     >
       {options.loading || result.loading ? (
-        <Skeleton h={220} />
+        <ChartLoading type={chartTypeFor({ ...chart.picks, show: chart.show })} />
       ) : status === 'invalid' ? (
         // The catalog changed under it: these picks are no longer offered.
         <FeedUnavailable label="Build a chart no longer offers these choices" reason={result.data?.reason} />

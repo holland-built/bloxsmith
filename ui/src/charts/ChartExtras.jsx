@@ -24,7 +24,7 @@ export function ChartNumber({ type, label, data, unit }) {
   const rows = validRows(data)
   const spec = chartType(type)
   if (!rows.length) return <NoChartData height={spec.size} label={label} text={spec.empty} />
-  return <div role="img" aria-label={`${label} chart`} aria-description={describePoints(rows.map(row => ({ label: row.name, value: row.value })), unit)} className="flex flex-col items-center justify-center gap-1" style={{ height: spec.size }}>
+  return <div role="img" aria-label={`${label} chart: ${unit}, ${formatNumber(rows[0].value)}`} className="flex flex-col items-center justify-center gap-1" style={{ height: spec.size }}>
     <strong className="text-figure font-semibold tabular-nums">{formatNumber(rows[0].value)}</strong>
     <span className="text-note text-muted text-center">{unit}</span>
   </div>

@@ -31,8 +31,7 @@
 //
 // IT SCANS STRING LITERALS ONLY, which is the whole reason it can be strict.
 // A className is always inside a '', "" or `` literal, and prose never is —
-// charts/StackedDayBars.jsx says "carries the rounded cap" in a comment, which
-// is English. Collecting literals is a much smaller job than stripping
+// a comment saying "carries the rounded cap" is English. Collecting literals is a much smaller job than stripping
 // comments correctly (regex literals, `//` inside a URL, division), and it
 // fails in the safe direction: a literal the collector misses is a hit not
 // reported, never a false accusation against prose.

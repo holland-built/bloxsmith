@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as layout from './chartLayout.js'
+import { unfinishedBucket } from './unfinished.js'
 
 const measure = text => String(text).length * 6
 const rows = (values, name = 'A') => values.map(value => ({ name, value }))
@@ -27,8 +28,6 @@ test('bar direction measures names and numbers, while time bars keep their direc
 })
 
 test('scales include zero and negatives; missing numbers stay missing and zero has no mark', () => {
-  assert.deepEqual(layout.nice(274.7, 3), [0, 100, 200, 300])
-  assert.deepEqual(layout.nice(0, 3), [0, 1])
   assert.deepEqual(layout.numberScale([-12, 3]).ticks, [-15, -10, -5, 0, 5])
   for (const values of [[-2, -1], [-0.004, 0.003], [0], [1e9, -1e8]]) {
     const { domain, ticks } = layout.numberScale(values)
@@ -48,17 +47,17 @@ test('scales include zero and negatives; missing numbers stay missing and zero h
 
 test('unfinished uses the bucket end in UTC, including midnight and calendar months', () => {
   const now = '2026-12-12T00:00:00Z'
-  assert.equal(layout.unfinishedBucket('2026-12-11T23:00:00', 'hour', now), false)
-  assert.equal(layout.unfinishedBucket('2026-12-12T00:00:00', 'hour', now), true)
-  assert.equal(layout.unfinishedBucket('2026-12-11', 'day', '2026-12-11T23:59:59.999Z'), true)
-  assert.equal(layout.unfinishedBucket('2026-12-11', 'day', now), false)
-  assert.equal(layout.unfinishedBucket('2026-12-11T19:00:00-05:00', 'hour', now), true)
-  assert.equal(layout.unfinishedBucket('2026-12-05', 'week', now), false)
-  assert.equal(layout.unfinishedBucket('2026-12-06', 'week', now), true)
-  assert.equal(layout.unfinishedBucket('2026-12-01', 'month', '2027-01-01T00:00:00Z'), false)
-  assert.equal(layout.unfinishedBucket('2028-02-01', 'month', '2028-02-29T23:59:59Z'), true)
-  assert.equal(layout.unfinishedBucket('bad', 'day', now), false)
-  assert.throws(() => layout.unfinishedBucket('2026-12-01', 'year', now), /Unknown bucket step/)
+  assert.equal(unfinishedBucket('2026-12-11T23:00:00', 'hour', now), false)
+  assert.equal(unfinishedBucket('2026-12-12T00:00:00', 'hour', now), true)
+  assert.equal(unfinishedBucket('2026-12-11', 'day', '2026-12-11T23:59:59.999Z'), true)
+  assert.equal(unfinishedBucket('2026-12-11', 'day', now), false)
+  assert.equal(unfinishedBucket('2026-12-11T19:00:00-05:00', 'hour', now), true)
+  assert.equal(unfinishedBucket('2026-12-05', 'week', now), false)
+  assert.equal(unfinishedBucket('2026-12-06', 'week', now), true)
+  assert.equal(unfinishedBucket('2026-12-01', 'month', '2027-01-01T00:00:00Z'), false)
+  assert.equal(unfinishedBucket('2028-02-01', 'month', '2028-02-29T23:59:59Z'), true)
+  assert.equal(unfinishedBucket('bad', 'day', now), false)
+  assert.throws(() => unfinishedBucket('2026-12-01', 'year', now), /Unknown bucket step/)
 })
 
 test('stacked totals omit missing parts; ring grouping keeps names, totals and neutral Other', () => {
@@ -116,4 +115,10 @@ test('tiny stacked parts join into one minimum-size bar in both directions and b
 
 test('a number below 1 never reads as 0', () => {
   assert.deepEqual([0.04, 0.256, -0.04, 0, 1.26, 4210].map(layout.formatNumber), ['0.04', '0.26', '-0.04', '0', '1.3', '4,210'])
+})
+
+test('names cut to fit keep their start and end', () => {
+  assert.equal(layout.cut('www.facebook.com.', 20), 'www.facebook.com.')
+  const short = layout.cut('e1234.dscb.akamaiedge.example-cdn.net.', 20)
+  assert.ok(short.length <= 20 && short.startsWith('e1234') && short.endsWith('cdn.net.') && short.includes('…'), short)
 })
