@@ -8,9 +8,10 @@ export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat
 // Whether every number fits over its own column in full, with air around it.
 export const fullNumbersFit = (values, slot, measure) =>
   values.filter(Number.isFinite).every(value => measure(printed(value)) + 24 <= slot)
-export const labelFormat = values => {
+// With room for full numbers (roomy), nothing is shortened to 48K.
+export const labelFormat = (values, roomy = false) => {
   const decimals = values.some(value => Number.isFinite(value) && !Number.isInteger(value)) && values.every(value => !Number.isFinite(value) || value === 0 || (Math.abs(value) >= 1 && Math.abs(value) < 10000))
-  return decimals ? value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : compact
+  return decimals ? value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : roomy ? printed : compact
 }
 export const exactNumber = value => value.toLocaleString(undefined, { maximumSignificantDigits: 21 })
 // Whole numbers in full, readings at one decimal, on the card, in the tip and

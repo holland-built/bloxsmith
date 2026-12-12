@@ -233,3 +233,9 @@ test('wide columns have room for full numbers and narrow ones do not', () => {
   assert.equal(layout.fullNumbersFit([48211, 9120, null], 100, measure), true)
   assert.equal(layout.fullNumbersFit([48211, 9120], 50, measure), false)
 })
+
+test('with room, counts beside a decimal print in full too', () => {
+  const print = layout.labelFormat([48211.26, 1200, 37, 0.04], true)
+  assert.deepEqual([48211.26, 1200, 37, 0.04].map(print), ['48,211.3', '1,200', '37', '0.04'])
+  assert.equal(layout.labelFormat([12.3, 11], true)(11), '11.0')
+})

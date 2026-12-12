@@ -98,10 +98,7 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   // Short numbers (48K) only where the full ones (48,211) would crowd.
   const printedValues = part => rows.map(row => upDown ? row.source[part.sourceKey] : row.value)
   const roomy = (parts ?? []).every(part => fullNumbersFit(printedValues(part), layout.slot, measure))
-  const prints = Object.fromEntries((parts ?? []).map(part => {
-    const values = printedValues(part)
-    return [part.key, roomy && values.every(value => !Number.isFinite(value) || Number.isInteger(value)) ? printed : labelFormat(values)]
-  }))
+  const prints = Object.fromEntries((parts ?? []).map(part => [part.key, labelFormat(printedValues(part), roomy)]))
   const numberLabel = part => props => {
     const row = rows[props.index]
     const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure, false, false, false, high - low || 1) : layout.labelIndices
