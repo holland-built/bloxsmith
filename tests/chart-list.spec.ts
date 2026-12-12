@@ -90,7 +90,7 @@ test('columns fill 86% of a slot up to 48px; time zeros are quiet 3px stubs', as
   }
   expect((await bars(page, 'bars-one').first().boundingBox())!.width).toBeCloseTo(48, 0);
   const plot = (await box(page, 'timeBars-typical').locator('svg.recharts-surface').boundingBox())!;
-  expect((await bars(page, 'timeBars-typical').first().boundingBox())!.width).toBeCloseTo(plot.width / 24 * .86, 0);
+  expect((await bars(page, 'timeBars-typical').first().boundingBox())!.width).toBeCloseTo(Math.min(48, plot.width / 24 * .86), 0);
   const quiet = await bars(page, 'timeBars-quiet').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
   expect(quiet).toHaveLength(24);
   expect(quiet.filter(height => Math.abs(height - 3) < .1)).toHaveLength(22);
@@ -100,7 +100,7 @@ test('columns fill 86% of a slot up to 48px; time zeros are quiet 3px stubs', as
   expect(Math.min(...odd)).toBeGreaterThanOrEqual(3.5);
 });
 
-test('time stays upright; long names are complete above 18px sideways tracks and retain their link', async ({ page }) => {
+test('time stays upright; long names are complete above 8px sideways tracks and retain their link', async ({ page }) => {
   await open(page, 'light', 390);
   expect(await box(page, 'timeBars-many').locator('.chart-sideways').count()).toBe(0);
   await expect(bars(page, 'timeBars-many')).toHaveCount(30);
