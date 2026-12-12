@@ -82,21 +82,24 @@ for (const width of [390, 1280]) {
 }
 
 test('charts recolor under light theme', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+  // The columns on Overview: each theme paints its own colour, from the theme.
+  const fill = async (theme: string) => {
+    await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+    await page.reload();
+    const bar = page.locator('[data-panel-id="dns-hero"] .recharts-bar-rectangle path').last();
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    const painted = await bar.evaluate((el) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = 'var(--color-series-1)';
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      return { fill: getComputedStyle(el).fill, token };
+    });
+    expect(painted.fill, theme).toBe(painted.token);
+    return painted.fill;
+  };
   await page.goto('/#overview');
-
-  // Grid lines are zero-height <line> elements (horizontal gridlines), so
-  // Playwright's bounding-box visibility check reports them "hidden" even
-  // though they render — assert on the parent group instead.
-  await expect(page.locator('.recharts-cartesian-grid').first()).toBeVisible();
-  const grid = page.locator('.recharts-cartesian-grid line').first();
-  await grid.waitFor({ state: 'attached' });
-  const stroke = await grid.getAttribute('stroke');
-
-  expect(stroke).not.toBeNull();
-  expect(stroke).not.toBe('#222');
-  const isLight = stroke === 'var(--color-chart-grid)' || /^#(f|e|d|c)/i.test(stroke as string);
-  expect(isLight).toBe(true);
+  expect(await fill('light')).not.toBe(await fill('dark'));
 });
 
 for (const theme of ['dark', 'light'] as const) {

@@ -3,6 +3,7 @@ import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/tr
 import { reading as dnsReading } from '../lib/dnsCompare.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { sliceState } from '../lib/data.js'
+import { dataVia } from '../lib/via.js'
 import AboutPage from '../components/AboutPage.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -232,7 +233,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
   return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
-    inventory: { hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
+    inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
   }
 }
@@ -760,7 +761,7 @@ function OverviewHosts({ panelId, inventory }) {
   const counts = hostBuckets(hosts)
   const partial = typeof totals.hosts !== 'number' || hosts.length < totals.hosts || hostsStatus === 'error'
   return (
-    <Card panelId={panelId} span={3} title="Hosts">
+    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={3} title="Hosts">
       {loading ? <ChartLoading type="splitBar" /> : hostsStatus === 'error' && hosts.length === 0 ? (
         <FeedUnavailable label="Couldn't load Host Status" />
       ) : hosts.length === 0 ? <Empty>{totals.hosts > 0 ? 'No hosts read yet' : 'No hosts found'}</Empty> : (
@@ -780,7 +781,7 @@ function OverviewSubnets({ panelId, inventory }) {
   const { subnets, totals, subnetsStatus, loading, stale } = inventory
   const { counts, measured, unmeasured } = subnetBands(subnets)
   return (
-    <Card panelId={panelId} span={3} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
+    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={3} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
       {loading ? <ChartLoading type="splitBar" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
         <FeedUnavailable label="Couldn't load Utilization Distribution" />
       ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (
@@ -800,7 +801,7 @@ function ThreatLookups({ panelId, threats }) {
   const rows = threats.data?.rows ?? []
   const data = threatDays(rows)
   return (
-    <Card panelId={panelId} span={2} title="Threat lookups" right={<span className="text-copy text-muted">Last 7 days</span>}>
+    <Card panelId={panelId} via={threats.via} span={2} title="Threat lookups" right={<span className="text-copy text-muted">Last 7 days</span>}>
       {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || threats.data?.status === 'error' ? (
         <FeedUnavailable label="Couldn't load Threat feed activity" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
@@ -816,7 +817,7 @@ function ThreatLookups({ panelId, threats }) {
 function DnsDays({ panelId, analytics }) {
   const data = dnsVolumeRows(analytics.data?.volume ?? [])
   return (
-    <Card panelId={panelId} span={2} title="DNS queries by day" right={<span className="text-copy text-muted">Last 7 days</span>}>
+    <Card panelId={panelId} via={analytics.via} span={2} title="DNS queries by day" right={<span className="text-copy text-muted">Last 7 days</span>}>
       {analytics.loading ? <ChartLoading type="timeBars" /> : (analytics.error && !analytics.data) || analytics.data?.availability === 'error' ? (
         <FeedUnavailable label="Couldn't load Query Volume" />
       ) : data.length === 0 ? <Empty>No DNS query volumes for this period</Empty> : (

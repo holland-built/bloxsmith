@@ -96,7 +96,8 @@ test.describe('tips', () => {
     await expect(tip).toBeVisible();
     const t = (await tip.boundingBox())!;
     const d = (await day.boundingBox())!;
-    await page.mouse.move(d.x + d.width / 2, d.y - 4, { steps: 3 });
+    // Across the gap between them, on whichever side the tip opened.
+    await page.mouse.move(d.x + d.width / 2, t.y > d.y ? d.y + d.height + 4 : d.y - 4, { steps: 3 });
     await expect(tip).toBeVisible();
     await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 3 });
     await expect(tip).toBeVisible();
@@ -176,7 +177,7 @@ test('a warning day differs from a critical day by more than colour', async ({ p
 
 test('a day tile with an open problem names its severity first', async ({ page }) => {
   await open(page, 'overview', '.ov-day');
-  const days = page.locator('.ov-day.crit, .ov-day.warn');
+  const days = page.locator('.ov-strip :is(.ov-day.crit, .ov-day.warn)');
   expect(await days.count()).toBeGreaterThan(0);
   for (const day of await days.all()) await expect(day).toHaveAccessibleDescription(/^(Review|Needs action)\b/);
 });

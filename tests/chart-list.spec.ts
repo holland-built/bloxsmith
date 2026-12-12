@@ -146,8 +146,9 @@ test('every unfinished bar type is dashed and keeps the full value in its tip', 
   await bars(page, 'upDownBars-typical').nth(3).hover({ force: true });
   await expect(box(page, 'upDownBars-typical').locator('.recharts-tooltip-wrapper')).toContainText('28,032');
   const desc = await box(page, 'upDownBars-typical').locator('svg.recharts-surface desc').textContent();
-  expect(desc).toContain('28,032');
-  expect(desc).toContain('2,803');
+  // Seven days are summed up by their lowest and highest, not listed.
+  expect(desc).toContain('highest 33,981 at Dec 10');
+  expect(desc).toContain('highest 2,957 at Dec 7');
 });
 
 test('up and down shares one scale and leaves a 2px gap at zero', async ({ page }) => {

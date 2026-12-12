@@ -36,10 +36,10 @@ test('chart bars carry their numbers, and a short top 10 says why it is short', 
   await page.goto('/#chart');
   const card = page.locator('[data-chart-result]').filter({ has: page.getByRole('heading', { name: /^Top 10 devices/ }) });
   await expect(card.getByText('Only 2 have anything to count, so this shows all 2.')).toBeVisible();
-  // The numbers are SVG text inside the chart, which is one image to a screen
-  // reader, so they are found as drawn text rather than by role.
-  await expect(card.locator('svg text', { hasText: '48,211' })).toBeVisible();
-  await expect(card.locator('svg text', { hasText: '9,120' })).toBeVisible();
+  // Each bar's own number, above a column or at the end of a sideways row.
+  const numbers = card.locator('.chart-number-label, .chart-sideways-heading strong');
+  await expect(numbers.filter({ hasText: '48,211' })).toBeVisible();
+  await expect(numbers.filter({ hasText: '9,120' })).toBeVisible();
 });
 
 test('a subnet is found by typing, and the preview lists the change in words', async ({ page }) => {

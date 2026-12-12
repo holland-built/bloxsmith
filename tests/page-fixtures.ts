@@ -924,6 +924,9 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/dns-health', body: DNS_HEALTH, required: true },
     { method: 'GET', path: '/api/csp/license-alerts', body: LICENSE_ALERTS, required: true },
     { method: 'GET', path: '/api/csp/licence-use', body: LICENCE_USE },
+    // The threat and DNS day charts, read from the feeds the Security and DNS pages use.
+    { method: 'GET', path: '/api/csp/threats', body: THREATS, required: true },
+    { method: 'GET', path: '/api/dns-analytics', body: DNS_ANALYTICS, required: true },
     // The summary column beside the panels (Overview.jsx EstateRail).
     { method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },

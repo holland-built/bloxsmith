@@ -9,13 +9,14 @@ import * as dates from './dates.js'
 import * as overviewModel from '../tabs/overview/model.js'
 import { reading as dnsReading } from './dnsCompare.js'
 import { fmtShortDay } from './chartFormat.js'
+import { dataVia } from './via.js'
 import { chartType } from '../charts/chartList.js'
 
 const source = readFileSync(new URL('../tabs/Overview.jsx', import.meta.url), 'utf8')
 const { code, errors } = transformSync('Overview.jsx', source.replace(/^import .*\n/gm, '').replace('export default ', ''), { jsx: { runtime: 'classic', pragma: 'element' } })
 assert.deepEqual(errors, [])
 const components = vm.runInNewContext(`${code}\n({ DnsHero, OverviewHosts, OverviewSubnets, ThreatLookups, DnsDays, Strip })`, {
-  ...traffic, ...dates, ...overviewModel, hostBuckets, subnetBands, dnsReading, fmtShortDay, chartType,
+  ...traffic, ...dates, ...overviewModel, hostBuckets, subnetBands, dnsReading, fmtShortDay, chartType, dataVia,
   React: { Fragment: 'fragment' }, Card: 'card', Chart: 'chart', ChartLoading: 'loading', Empty: 'empty', FeedUnavailable: 'failed', Tip: 'tip',
   useMemo: fn => fn(), useEffect() {}, useRef: () => ({}), useState: init => [typeof init === 'function' ? init() : init, () => {}],
   element: (type, props, ...children) => ({type, props:{...props, children}}),
