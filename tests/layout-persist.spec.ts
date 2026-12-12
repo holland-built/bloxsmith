@@ -153,11 +153,11 @@ test('with no saved layout the tab renders in its declared order, with no span w
 
   // Nothing carries a user override, so the only inline spans present are the
   // fit system's own — and the two non-measuring chart panels have none at all.
-  // dns-hero is a chart and never measures, and it is declared across the whole
-  // row, so nothing writes a span on it.
+  // dns-hero is a chart and never measures, and it is declared as a third of the
+  // row with two others beside it, so nothing writes a span on it.
   const { spans } = await page.evaluate(readSpans);
   expect(spans['dns-hero']).toBeNull();
-  expect(await page.locator('[data-panel-id="dns-hero"]').evaluate((el) => (el as HTMLElement).offsetWidth === (el.closest('[data-card-grid]') as HTMLElement).clientWidth)).toBe(true);
+  expect(await page.locator('[data-panel-id="dns-hero"]').evaluate((el) => Math.round((el.closest('[data-card-grid]') as HTMLElement).clientWidth / (el as HTMLElement).offsetWidth))).toBe(3);
   await expect(page.locator('[data-panel-id="dns-hero"]')).not.toHaveAttribute('data-grown', /./);
 });
 

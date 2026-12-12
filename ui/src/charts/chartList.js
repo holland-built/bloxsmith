@@ -1,4 +1,4 @@
-export const chartSizes = Object.freeze({ plot: 260, ring: 200, number: 160, row: 55, maxBar: 120, sidewaysBar: 18, minBar: 4, minSidewaysBar: 3 })
+export const chartSizes = Object.freeze({ plot: 130, ring: 130, number: 80, row: 47, maxBar: 60, sidewaysBar: 10, minBar: 4, minSidewaysBar: 3 })
 export const stateColours = Object.freeze({
   ok: 'var(--color-status-success-quiet)',
   warn: 'var(--color-status-warning)',

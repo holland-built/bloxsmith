@@ -57,13 +57,13 @@ for (const theme of ['light', 'dark']) for (const width of [390, 768, 1440, 1920
   });
 }
 
-test('plots are 260 high, rings 200, and loading holds the approved space', async ({ page }) => {
+test('plots are 130 high, rings 130, and loading holds the approved space', async ({ page }) => {
   await open(page, 'light', 1440);
   for (const id of ['bars', 'stateBars', 'timeBars', 'area', 'line', 'stackedBars', 'upDownBars']) {
-    expect((await box(page, `${id}-typical`).locator('svg.recharts-surface').first().boundingBox())!.height, id).toBe(260);
-    expect((await box(page, `${id}-loading`).locator('> :last-child').boundingBox())!.height, `${id} loading`).toBe(260);
+    expect((await box(page, `${id}-typical`).locator('svg.recharts-surface').first().boundingBox())!.height, id).toBe(130);
+    expect((await box(page, `${id}-loading`).locator('> :last-child').boundingBox())!.height, `${id} loading`).toBe(130);
   }
-  expect((await box(page, 'ring-typical').locator('svg.recharts-surface').first().boundingBox())!.height).toBe(200);
+  expect((await box(page, 'ring-typical').locator('svg.recharts-surface').first().boundingBox())!.height).toBe(130);
   for (const id of ['splitBar', 'stateRing']) expect((await box(page, `${id}-typical`).locator('.chart-split-track').boundingBox())!.height, id).toBe(72);
 });
 
@@ -86,9 +86,9 @@ test('labels show all that fit, or the high, low and latest time values', async 
 test('columns fill 86% of a slot up to 120px; time zeros are quiet 3px stubs', async ({ page }) => {
   await open(page, 'light', 1440);
   for (const id of ['bars-typical', 'bars-one', 'timeBars-many', 'stackedBars-one', 'upDownBars-one']) {
-    for (const b of await bars(page, id).all()) expect((await b.boundingBox())!.width, id).toBeLessThanOrEqual(120.5);
+    for (const b of await bars(page, id).all()) expect((await b.boundingBox())!.width, id).toBeLessThanOrEqual(60.5);
   }
-  expect((await bars(page, 'bars-one').first().boundingBox())!.width).toBeCloseTo(120, 0);
+  expect((await bars(page, 'bars-one').first().boundingBox())!.width).toBeCloseTo(60, 0);
   const plot = (await box(page, 'timeBars-typical').locator('svg.recharts-surface').boundingBox())!;
   expect((await bars(page, 'timeBars-typical').first().boundingBox())!.width).toBeCloseTo(plot.width / 24 * .86, 0);
   const quiet = await bars(page, 'timeBars-quiet').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
@@ -198,7 +198,7 @@ test('lines are 4px and mark high, low and latest; the single number uses the la
     expect(await box(page, `${id}-typical`).locator('.chart-number-label').allTextContents()).toEqual(['12.9', '10.5', '10.6']);
     expect(await words(page, `${id}-typical`)).toEqual(expect.arrayContaining(['0', '5', '10', '15']));
   }
-  await expect(box(page, 'number-typical').locator('.chart-big-number')).toHaveCSS('font-size', '60px');
+  await expect(box(page, 'number-typical').locator('.chart-big-number')).toHaveCSS('font-size', '32px');
 });
 
 test('no data is separate from zero, negative values keep their signs, and missing values are named', async ({ page }) => {
