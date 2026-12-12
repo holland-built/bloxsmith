@@ -4,10 +4,10 @@ import { describePoints } from '../lib/chartSummary.js'
 // One decimal, except below 1, where that would print a real 0.04 as 0.
 export const formatNumber = value => value.toLocaleString(undefined, Math.abs(value) > 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 })
 export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value) : formatNumber(value)
-// The numbers along one chart share a style: 11.0 beside 10.7, never a bare 11.
 // Whether every number fits over its own column in full, with air around it.
 export const fullNumbersFit = (values, slot, measure) =>
   values.filter(Number.isFinite).every(value => measure(printed(value)) + 24 <= slot)
+// The numbers along one chart share a style: 11.0 beside 10.7, never a bare 11.
 // With room for full numbers (roomy), nothing is shortened to 48K.
 export const labelFormat = (values, roomy = false) => {
   const decimals = values.some(value => Number.isFinite(value) && !Number.isInteger(value)) && values.every(value => !Number.isFinite(value) || value === 0 || (Math.abs(value) >= 1 && Math.abs(value) < 10000))
