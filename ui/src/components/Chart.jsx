@@ -7,7 +7,7 @@ const Trend = lazy(() => import('../charts/GradientArea.jsx'))
 const Ring = lazy(() => import('../charts/StatusDonut.jsx'))
 const NumberChart = lazy(() => import('../charts/ChartExtras.jsx').then(m => ({ default: m.ChartNumber })))
 const Table = lazy(() => import('../charts/ChartExtras.jsx').then(m => ({ default: m.ChartTable })))
-const drawings = { bars: Bars, stateBars: Bars, timeBars: Bars, area: Trend, line: Trend, stackedBars: Bars, ring: Ring, stateRing: Ring, number: NumberChart, table: Table }
+const drawings = { bars: Bars, stateBars: Bars, timeBars: Bars, area: Trend, line: Trend, stackedBars: Bars, upDownBars: Bars, splitBar: Ring, ring: Ring, stateRing: Ring, number: NumberChart, table: Table }
 
 // Every chart in the app. Pages say what they are showing; looks live in
 // charts/chartList.js, and lib/chartListOnly.test.js fails a page that sets its own.
