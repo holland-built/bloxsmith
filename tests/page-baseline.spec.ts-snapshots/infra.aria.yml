@@ -81,7 +81,7 @@
   - heading "Host Status" [level=2]
   - 'button "About: Host Status"': "About: ⓘ"
   - 'button "Options: Host Status"'
-  - text: /Active \d+% Review \d+% Not online \d+%/
+  - text: /Active 1 \(\d+%\) Review 1 \(\d+%\) Not online 1 \(\d+%\)/
   - application "Host Status chart"
   - text: 3 hosts CPU and memory, latest reading
   - table:

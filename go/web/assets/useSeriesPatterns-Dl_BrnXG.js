@@ -1,1 +1,0 @@
-import{Xn as e}from"./index-Dvi5Ni3d.js";function t(t){let{effective:n}=e();return t>(n===`light`?4:6)}export{t};
