@@ -1,1 +1,0 @@
-var e={fill:`var(--color-chart-grid)`,fillOpacity:.35},t={stroke:`var(--color-chart-grid)`,strokeWidth:1};export{e as n,t};

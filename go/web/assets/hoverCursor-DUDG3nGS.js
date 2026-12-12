@@ -1,0 +1,1 @@
+var e={fill:`var(--color-chart-grid)`,fillOpacity:.35},t={stroke:`var(--color-chart-grid)`,strokeWidth:1},n=e=>({maxWidth:e,overflowWrap:`anywhere`,whiteSpace:`normal`});export{e as n,n as r,t};
