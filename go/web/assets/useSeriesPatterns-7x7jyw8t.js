@@ -1,0 +1,1 @@
+import{Xn as e}from"./index-oL-LzY6j.js";function t(t){let{effective:n}=e();return t>(n===`light`?4:6)}export{t};

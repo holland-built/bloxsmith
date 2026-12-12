@@ -7,6 +7,7 @@ import { useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { useData } from '../lib/data.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { dnssecPanelLabel, fmtShortDay } from '../lib/chartFormat.js'
 import { useHashParams } from '../lib/hash.js'
@@ -51,8 +52,6 @@ import Select from '../components/ax/Select.jsx'
 const SLICES = ['zones']
 const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted)))`
 
-// Both charts on this tab share one shape; only they wait for recharts.
-const GradientArea = lazy(() => import('../charts/GradientArea.jsx'))
 // "Compare views" loads only when it is opened.
 const ZoneCompare = lazy(() => import('../components/ZoneCompare.jsx'))
 const ZoneCopyWizard = lazy(() => import('../components/ZoneCopyWizard.jsx'))
@@ -250,10 +249,9 @@ export default function Dns() {
 // ---------- hero ----------
 
 function QpsHero({ panelId, qps }) {
-  const { COLORS } = useChartTheme()
   const rows = qps.data?.rows ?? []
   const status = qps.data?.status
-  const chartData = rows.map((r) => ({ label: clock(r.hour), value: Number(r.avg_value) || 0 }))
+  const chartData = rows.map((r) => ({ name: clock(r.hour), value: Number(r.avg_value) || 0 }))
   // The big number is the latest reading as sent: a missing one is a dash,
   // not the 0 the chart has to draw it as.
   const current = rows.length ? reading(rows[rows.length - 1].avg_value) : null
@@ -270,7 +268,7 @@ function QpsHero({ panelId, qps }) {
       right={<span className="flex items-center gap-1.5 text-note text-muted">queries per second{qps.error && qps.data && !qps.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}
     >
       {qps.loading ? (
-        <Skeleton h={250} />
+        <ChartLoading type="area" />
       ) : (qps.error && !qps.data) || status === 'error' ? (
         <FeedUnavailable label="Couldn't load DNS Query Rate" reason={failReason(qps)} />
       ) : chartData.length === 0 ? (
@@ -294,17 +292,12 @@ function QpsHero({ panelId, qps }) {
               274.715`). Same series, same rounding, and the unit said out
               loud — the point labels are already clock times ("03:00 PM"),
               which fmtShortDay hands back untouched. */}
-          <Suspense fallback={<Skeleton h={230} />}>
-            <GradientArea
-              label="DNS Query Rate — 24h"
-              data={chartData}
-              color={COLORS.series}
-              gradientId="qpsFill"
-              unit="queries per second"
-              height={230}
-              yDomain={['dataMin - 0.5', 'dataMax + 0.5']}
-            />
-          </Suspense>
+          <Chart
+            type="area"
+            label="DNS Query Rate — 24h"
+            data={chartData}
+            unit="queries per second"
+          />
         </>
       )}
     </Card>
@@ -599,7 +592,6 @@ function DnsServices({ panelId, services }) {
 // ---------- query volume 7d (known-broken feed) ----------
 
 function QueryVolume7d({ panelId, analytics }) {
-  const { COLORS } = useChartTheme()
   // dns-analytics can legitimately return zero rows for a tenant with no query
   // activity — that must render as empty, not as a dead feed. Only a fetch
   // error or an explicit availability:"error" from the backend (a dead
@@ -614,14 +606,14 @@ function QueryVolume7d({ panelId, analytics }) {
   // `hour` stays in the chain because the qps feed does use that name and this
   // panel is the one that would inherit it if the two were ever merged.
   const chartData = volume.map((r, i) => ({
-    label: r.timestamp ?? r.hour ?? i,
+    name: r.timestamp ?? r.hour ?? i,
     value: Number(r.total_query_count) || 0,
   }))
 
   return (
     <Card panelId={panelId} span={3} title="Query Volume — 7d">
       {analytics.loading ? (
-        <Skeleton h={180} />
+        <ChartLoading type="area" />
       ) : broken ? (
         // "no data" in the body with "feed unavailable" in small grey beside
         // the title was the wrong way round: the empty-looking half was the
@@ -631,17 +623,13 @@ function QueryVolume7d({ panelId, analytics }) {
         /* The label is now the day itself, so both the axis and the hover
            have to spell it — an ISO timestamp on the axis would just be a
            different kind of unreadable than the index it replaced. */
-        <Suspense fallback={<Skeleton h={200} />}>
-          <GradientArea
-            label="Query Volume — 7d"
-            data={chartData}
-            color={COLORS.series}
-            gradientId="volFill"
-            unit="queries"
-            height={200}
-            tickFormat={fmtShortDay}
-          />
-        </Suspense>
+        <Chart
+          type="area"
+          label="Query Volume — 7d"
+          data={chartData}
+          unit="queries"
+          tickFormat={fmtShortDay}
+        />
       )}
     </Card>
   )

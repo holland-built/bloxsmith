@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { rowColour } from '../charts/chartList.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 const css = read('../index.css').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -28,8 +29,12 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
   for (const file of ['Network.jsx', 'Infra.jsx']) {
     test(`${theme}: ${file} healthy chart fill reaches 3:1 on the card`, () => {
       const source = read(`../tabs/${file}`)
-      if (file === 'Infra.jsx') assert.match(source, /Active: 'var\(--color-status-success-quiet\)'/)
-      else {
+      if (file === 'Infra.jsx') {
+        assert.match(source, /Active: 'ok'/)
+        assert.match(source, /state: stateMap\[key\]/)
+        assert.match(source, /type="stateRing"/)
+        assert.equal(rowColour({ state: 'ok' }, 'stateRing'), 'var(--color-status-success-quiet)')
+      } else {
         assert.match(source, /<Chart type="stateBars"/)
         assert.match(source, /state: b\.key/)
         assert.match(read('../charts/chartList.js'), /ok: 'var\(--color-status-success-quiet\)'/)

@@ -1,10 +1,12 @@
 import AboutPage from '../components/AboutPage.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { inboxRows } from '../lib/inboxRows.js'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { healthMetric } from '../lib/dnsHealth.js'
 import { Card, CardGrid, Empty, FeedUnavailable, Skeleton, useChartTheme } from '../components/ui.jsx'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
+import { chartType } from '../charts/chartList.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { countedOf, sampleSince } from '../lib/sampleCount.js'
 import { statusBucket } from '../lib/statusBucket.js'
@@ -41,10 +43,8 @@ import { useUpdate } from '../lib/updateState.js'
 // The morning briefing (overview/Briefing.jsx) leads the page since 2026-11-21:
 // the owner picked it from three looks. Tiles, board and charts stay below it.
 
-const GradientArea = lazy(() => import('../charts/GradientArea.jsx'))
-
 // Draws its children once the box is within 400px of the screen, or once the
-// browser is idle after the first draw, whichever comes first, with a Skeleton
+// browser is idle after the first draw, whichever comes first, with ChartLoading
 // of the same height until then. The DNS chart below the board is the only thing
 // on Overview that needs the chart library (111 KB gzipped), and it sits under
 // the fold, so the library is no longer fetched and parsed ahead of the board.
@@ -70,7 +70,7 @@ function WhenNear({ h, children }) {
       else clearTimeout(idle)
     }
   }, [near])
-  return near ? children : <div ref={ref}><Skeleton h={h} /></div>
+  return near ? children : <div ref={ref} style={{ height: h }}><ChartLoading type="area" /></div>
 }
 
 const DAY_S = 86400
@@ -705,14 +705,13 @@ function DnsHealthLine({ health, inCard = false }) {
 }
 
 function DnsHero({ dns, health, panelId }) {
-  const { COLORS } = useChartTheme()
   const rows = dns.data?.rows ?? []
   const status = dns.data?.status
   const chartData = rows.map((r) => {
-    let label = r.hour
+    let name = r.hour
     const d = new Date(r.hour)
-    if (!isNaN(d)) label = formatTime(d)
-    return { label, value: Number(r.avg_value) || 0 }
+    if (!isNaN(d)) name = formatTime(d)
+    return { name, value: Number(r.avg_value) || 0 }
   })
   const current = chartData.at(-1)?.value
   const first = chartData[0]?.value
@@ -735,7 +734,7 @@ function DnsHero({ dns, health, panelId }) {
       right={<span className="flex items-center gap-1.5 text-note text-muted">queries per second</span>}
     >
       {dns.loading ? (
-        <Skeleton h={250} />
+        <ChartLoading type="area" />
       ) : (dns.error && !dns.data) || status === 'error' ? (
         <FeedUnavailable label="Couldn't load DNS query rate information" />
       ) : chartData.length === 0 ? (
@@ -754,18 +753,13 @@ function DnsHero({ dns, health, panelId }) {
           {/* The headline above this chart already rounds the same series to
               one decimal; the tooltip used to answer `value : 346.1144444444444`
               for the very same point. One decimal, and the unit spelled out. */}
-          <WhenNear h={230}>
-            <Suspense fallback={<Skeleton h={230} />}>
-              <GradientArea
-                label="DNS query rate — 24 hours"
-                data={chartData}
-                color={COLORS.series}
-                gradientId="dnsFill"
-                unit="queries per second"
-                height={230}
-                yDomain={['dataMin - 0.5', 'dataMax + 0.5']}
-              />
-            </Suspense>
+          <WhenNear h={chartType('area').size}>
+            <Chart
+              type="area"
+              label="DNS query rate — 24 hours"
+              data={chartData}
+              unit="queries per second"
+            />
           </WhenNear>
         </>
       )}

@@ -107,14 +107,14 @@ function ApprovedRing({ type, label, data, unit, total, totalLabel, firstColour 
   const percentages = statePercentages(rows)
   const summary = describePoints(rows.map(row => ({ label: row.name, value: row.value })), unit)
   const ring = <div style={{ width: spec.size, height: spec.size, flex: 'none', position: 'relative' }}>
-    <PieChart width={spec.size} height={spec.size} {...chartA11y(label, `${summary} Total: ${formatNumber(center)} ${centerLabel ?? ''}.`)}>
+    <PieChart width={spec.size} height={spec.size} {...chartA11y(label, summary)}>
       {patterned && <defs>{rows.map((row, i) => <pattern key={i} id={`${id}-${i}`} width="10" height="10" patternUnits="userSpaceOnUse"><SeriesMark color={row.color} index={i} /></pattern>)}</defs>}
       <Pie data={rows} dataKey="value" cx="50%" cy="50%" innerRadius={53} outerRadius={74} startAngle={90} endAngle={-270} stroke="var(--color-card)" strokeWidth={rows.length > 1 ? 2 : 0} isAnimationActive={false}>
         {rows.map((row, i) => <Cell key={i} fill={patterned ? `url(#${id}-${i})` : row.color} />)}
       </Pie>
       <Tooltip wrapperStyle={tipFit(spec.size)} content={<ChartTip name={unit} labelFormat={(_label, payload) => payload?.[0]?.name ?? ''} />} position={{ y: 100 }} allowEscapeViewBox={{ x: false, y: true }} />
     </PieChart>
-    <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
       <strong className="text-copy font-semibold tabular-nums">{formatNumber(center)}</strong>
       <span className="text-note text-muted text-center" style={{ maxWidth: 100, overflowWrap: 'anywhere' }}>{centerLabel}</span>
     </div>

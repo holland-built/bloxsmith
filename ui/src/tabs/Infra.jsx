@@ -1,14 +1,15 @@
 import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { bucketWord, COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
 import { sliceState } from '../lib/data.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, useChartTheme, useGridLayout } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, useGridLayout } from '../components/ui.jsx'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable, FeedCard, statusBadgeColor } from '../components/DataTable.jsx'
 import { useThemeColors } from '../lib/theme.jsx'
 import { useHashParams } from '../lib/hash.js'
@@ -315,13 +316,7 @@ function headlines(hosts, totalHosts, hostsStatus) {
 
 // ---------- host status ----------
 
-// The donut is the only thing on this tab that needs recharts, so it is the only
-// thing that waits for it. See charts/StatusDonut.jsx for the measurement
-// this is based on.
-const StatusDonut = lazy(() => import('../charts/StatusDonut.jsx'))
-
 function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetrics, dnsHealth }) {
-  const { COLORS } = useChartTheme()
   // Buckets come from the same statusBucket() the table sorts and filters by,
   // so one host cannot be "Other" here and "unknown" there. Unknown is its own
   // slice rather than part of Other: a host whose status the upstream never
@@ -329,13 +324,12 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   // hides exactly the population an operator needs to go look at.
   const buckets = { Active: 0, Review: 0, Offline: 0, Unknown: 0, Other: 0 }
   for (const h of hosts) buckets[BUCKET_LABEL[statusBucket(h.status)]]++
-  const colorMap = {
-    // Healthy stays quiet while retaining 3:1 contrast on the card.
-    Active: 'var(--color-status-success-quiet)',
-    Review: COLORS.warn,
-    Offline: COLORS.crit,
-    Unknown: COLORS.other,
-    Other: COLORS.other,
+  const stateMap = {
+    Active: 'ok',
+    Review: 'warn',
+    Offline: 'crit',
+    Unknown: 'unknown',
+    Other: 'unknown',
   }
   // Headline uses the real estate total when the backend has it; the pie is
   // always built from the fetched rows only (loaded !== estate), so its
@@ -345,13 +339,13 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   const partial = totalHosts != null && totalHosts !== loaded
   const pieData = Object.entries(buckets)
     .filter(([, v]) => v > 0)
-    .map(([key, value]) => ({ key, name: bucketWord(key), value, color: colorMap[key] }))
+    .map(([key, value]) => ({ name: bucketWord(key), value, state: stateMap[key] }))
 
   return (
     <Card span={2} panelId={panelId} title="Host Status">
       {loading ? (
         // An unfinished read is neither "no hosts" nor a dead feed.
-        <Skeleton h={130} />
+        <ChartLoading type="stateRing" />
       ) : hostsStatus === 'error' && loaded === 0 ? (
         // Checked BEFORE the zero test: a dead read has no total, and printing
         // the empty state for it claims an estate with no hosts in it.
@@ -360,33 +354,19 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
         <Empty>No hosts found</Empty>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="chart-legend">
-            {pieData.map((d) => (
-              <div key={d.key} className="flex items-center gap-1.5 text-copy">
-                <i className="inline-block" style={{ width: 10, height: 10, background: d.color }} />
-                <span className="text-txt">{d.name}</span>
-                <b>{((d.value / loaded) * 100).toFixed(0)}%</b>
-              </div>
-            ))}
-            {partial && (
-              <div className="text-dim text-note leading-tight">
-                breakdown of {loaded.toLocaleString()} loaded of {total.toLocaleString()} total
-              </div>
-            )}
-          </div>
-          <div className="relative w-[130px] h-[130px] shrink-0">
-            {/* No skeleton in the fallback: the ring sits under an absolutely
-                positioned count that is already legible on its own, so a grey
-                bar flashing behind it would be more movement than the empty
-                space it replaces. The box keeps its 130px either way. */}
-            <Suspense fallback={<div className="w-full h-full" />}>
-              <StatusDonut label="Host Status" data={pieData} unit="hosts" />
-            </Suspense>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-copy font-semibold">{total.toLocaleString()}</span>
-              <span className="text-dim text-note">{totalHosts == null ? 'hosts (loaded)' : 'hosts'}</span>
+          <Chart
+            type="stateRing"
+            label="Host Status"
+            data={pieData}
+            unit="hosts"
+            total={total}
+            totalLabel={totalHosts == null ? 'hosts (loaded)' : 'hosts'}
+          />
+          {partial && (
+            <div className="text-dim text-note leading-tight">
+              breakdown of {loaded.toLocaleString()} loaded of {total.toLocaleString()} total
             </div>
-          </div>
+          )}
         </div>
       )}
       <HostLoad hostMetrics={hostMetrics} dnsHealth={dnsHealth} />

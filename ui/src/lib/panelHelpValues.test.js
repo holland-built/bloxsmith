@@ -279,10 +279,8 @@ const INFRA = 'ui/src/tabs/Infra.jsx'
 const ASSETS = 'ui/src/tabs/Assets.jsx'
 const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
-// Chart bodies live outside the tabs since 2026-08-10, so recharts can be
-// loaded lazily. A sentence about what a chart LOOKS like is now proven partly
-// at the call site (which colour) and partly here (which order, which cap).
-const CHART_STACKED = 'ui/src/charts/StackedDayBars.jsx'
+// Pages give the series order; the approved chart list gives their colours.
+const CHART_LIST = 'ui/src/charts/chartList.js'
 const CHANGES_TAB = 'ui/src/tabs/Changes.jsx'
 const PROVISION = 'ui/src/tabs/Provision.jsx'
 const CHANGES_LIB = 'ui/src/lib/changes.js'
@@ -779,24 +777,17 @@ const CLAIMS = [
     proofs: [
       // The step-2 brief freezes wording: the green/grey sentence above is a
       // reported copy mismatch. These assertions pin the new series wiring.
-      // The chart body moved to ui/src/charts/StackedDayBars.jsx
-      // so recharts could be loaded lazily; the two series now take their fill
-      // from props, and it is Security.jsx that still decides WHICH colour each
-      // one gets. That decision is what this sentence is about, so this is
-      // where the proof belongs. Which series sits on TOP — the other half of
-      // "the blue cap on top" — is proven in the entry immediately below, in
-      // the module that now owns the stacking.
-      { re: /blockedColor=\{COLORS\.series\}/, expect: 'the blocked series is COLORS.series (slot 1)' },
-      { re: /allowedColor=\{COLORS\.series2\}/, expect: 'the allowed series is COLORS.series2 (slot 2)' },
+      { re: /<Chart\s+type="stackedBars"\s+label="Threat feed activity"/, expect: 'the threat feed uses the approved stacked bars' },
+      { re: /series=\{\[\{ key: 'blocked', name: 'Blocked' \}, \{ key: 'allowed', name: 'Allowed' \}\]\}/, expect: 'Blocked is first at the bottom; Allowed is second on top' },
     ],
   },
   {
     panel: 'security-threat-feed-activity',
     says: /the green part was blocked, the grey cap on top was let through/,
-    file: CHART_STACKED,
+    file: CHART_LIST,
     proofs: [
-      { re: /dataKey="blocked" stackId="day" stroke="var\(--color-card\)" strokeWidth=\{1\} fill=\{blockedColor\}/, expect: 'blocked is the lower half of the stack' },
-      { re: /dataKey="allowed" stackId="day" stroke="var\(--color-card\)" strokeWidth=\{1\} radius=\{\[markRadius, markRadius, 0, 0\]\} fill=\{allowedColor\}/, expect: 'allowed sits on top and carries the rounded cap' },
+      { re: /export const seriesColours = Object\.freeze\(Array\.from\(\{ length: 8 \}, \(_, i\) => `var\(--color-series-\$\{i \+ 1\}\)`\)\)/, expect: 'the palette starts with series 1, followed by series 2' },
+      { re: /stackedBars: entry\([^\n]*chartSizes\.plot, seriesColours,/, expect: 'stacked bars use that ordered palette' },
     ],
   },
   {
