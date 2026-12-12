@@ -1,4 +1,8 @@
 import { fmtShortDay } from './chartFormat.js'
+import { unfinishedBucket } from '../charts/unfinished.js'
+import { SHOW_NAMES, chartAppearance, pickParams } from './chartLink.js'
+
+export { chartAppearance, chartLink } from './chartLink.js'
 
 // The Build a chart tab's logic, kept out of the .jsx so `node --test` can run
 // it (chartBuilder.test.js).
@@ -106,16 +110,6 @@ export function chartKind(picks) {
   return picks.split === 'qtype' || picks.split === 'where' ? 'donut' : 'bars'
 }
 
-const SHOW_NAMES = { bar: 'Bar', sideways: 'Sideways bar', line: 'Line', area: 'Area', donut: 'Doughnut', table: 'Table' }
-
-/** Optional appearance fields only; old charts keep their automatic look. */
-export function chartAppearance({ show, colour } = {}) {
-  const out = {}
-  if (typeof show === 'string' && Object.hasOwn(SHOW_NAMES, show)) out.show = show
-  if (Number.isInteger(colour) && colour >= 1 && colour <= 8) out.colour = colour
-  return out
-}
-
 /** Unavailable choices stay visible and keyboard reachable with a reason. */
 export function showOptions(picks) {
   const timed = picks.over !== 'none'
@@ -135,6 +129,33 @@ export function showOptions(picks) {
 /** An explicit fitting choice, otherwise exactly the existing automatic kind. */
 export function displayKind(picks) {
   return showOptions(picks).find(o => o.kind === picks.show && o.fits)?.kind ?? chartKind(picks)
+}
+
+/** The shared drawing, also used for its loading box. Automatic lines stay filled. */
+export function chartTypeFor(picks) {
+  const kind = displayKind(picks)
+  if (kind === 'line') return picks.show === 'line' ? 'line' : 'area'
+  if (kind === 'area' || kind === 'table' || kind === 'number') return kind
+  if (chartKind(picks) === 'stacked') return 'stackedBars'
+  if (kind === 'donut') return 'ring'
+  return picks.over === 'none' ? 'bars' : 'timeBars'
+}
+
+/**
+ * Sideways when the person chose it or a name is too long for its bar.
+ * Otherwise the chart decides from its own width.
+ */
+export function chartOrientation(picks, data) {
+  if (displayKind(picks) === 'sideways' || (chartTypeFor(picks) === 'bars' && sideways(data))) return 'sideways'
+}
+
+/** The Show as button for the drawing. `lying` is what the chart on screen did; before it has drawn, the name rule answers. */
+export function shownAs(picks, data, lying = chartOrientation(picks, data) === 'sideways') {
+  const type = chartTypeFor(picks)
+  if (type === 'bars' || type === 'timeBars' || type === 'stackedBars') {
+    return lying ? 'sideways' : 'bar'
+  }
+  return type === 'ring' ? 'donut' : type
 }
 
 function choice(opts, level, id) {
@@ -254,29 +275,6 @@ export function describePicks(opts, picks, cube) {
 
 const LABEL_MAX = 20
 
-/**
- * A bar label short enough to sit under its bar: the start and end, "…"
- * between. One argument only: recharts calls a tick formatter with the index
- * second, which must not be read as a length.
- */
-export function shortLabel(s) {
-  return cut(s, LABEL_MAX)
-}
-
-const WIDE_MAX = 40
-
-/** The same for a sideways bar, whose label has a whole row's width. */
-export function wideLabel(s) {
-  return cut(s, WIDE_MAX)
-}
-
-function cut(s, max) {
-  const t = String(s)
-  if (t.length <= max) return t
-  const tail = Math.floor((max - 1) / 2)
-  return `${t.slice(0, max - 1 - tail)}…${t.slice(-tail)}`
-}
-
 const num = (v) => Number(v) || 0
 
 function timeLabel(s, granularity) {
@@ -291,9 +289,10 @@ export function sideways(data) {
 
 /**
  * The rows in the shape the chart for these picks takes:
- * line [{label, value}], stacked [{day, blocked, allowed}], bars, donut and number [{name, value}].
+ * stacked [{name, blocked, allowed}], all others [{name, value}].
+ * An over-time row carries unfinished only while its UTC bucket is running.
  */
-export function chartData(opts, picks, rows, cube) {
+export function chartData(opts, picks, rows, cube, now = Date.now()) {
   const count = countOf(opts, picks)
   const granularity = choice(opts, 'over', picks.over).value
   const kind = chartKind(picks)
@@ -305,17 +304,18 @@ export function chartData(opts, picks, rows, cube) {
   if (kind === 'line' || kind === 'stacked') {
     const tKey = `${count.time}.${granularity}`
     const timeOf = (r) => String(r[tKey] ?? r[count.time] ?? '')
+    const timeRow = (t) => ({ name: timeLabel(t, granularity), ...(unfinishedBucket(t, granularity, now) ? { unfinished: true } : {}) })
     const sorted = [...rows].sort((a, b) => timeOf(a).localeCompare(timeOf(b)))
     if (kind === 'line') {
-      return sorted.map((r) => ({ label: timeLabel(timeOf(r), granularity), value: num(r[count.measure]) }))
+      return sorted.map((r) => ({ ...timeRow(timeOf(r)), value: num(r[count.measure]) }))
     }
-    // StackedDayBars draws two series. Blocked is one; every other outcome
+    // The stack has two parts. Blocked is one; every other outcome
     // (allowed, and any the tenant adds) goes in the other, so no hit is lost.
     const [actionField] = choice(opts, 'split', picks.split).fields
     const byTime = new Map()
     for (const r of sorted) {
       const t = timeOf(r)
-      if (!byTime.has(t)) byTime.set(t, { day: timeLabel(t, granularity), blocked: 0, allowed: 0 })
+      if (!byTime.has(t)) byTime.set(t, { ...timeRow(t), blocked: 0, allowed: 0 })
       const bucket = byTime.get(t)
       if (String(r[actionField]).toLowerCase() === 'block') bucket.blocked += num(r[count.measure])
       else bucket.allowed += num(r[count.measure])
@@ -372,17 +372,6 @@ export function toCsv(table) {
   return [table.headers, ...table.rows].map((r) => r.map(csvCell).join(',') + '\r\n').join('')
 }
 
-/**
- * A link that opens Build a chart on these picks, with any extra parameters
- * (saved=<id> to edit a saved chart, replace=<panelId> to replace a panel).
- */
-export function chartLink(picks, extra = {}) {
-  const q = pickParams(picks)
-  for (const [k, v] of Object.entries(chartAppearance(picks))) q.set(k, String(v))
-  for (const [k, v] of Object.entries(extra)) if (v) q.set(k, v)
-  return `#chart?${q}`
-}
-
 /** The picks a #chart?… link carries, or null when it carries none. Not yet settled. */
 export function picksFromParams(params) {
   if (!params?.count) return null
@@ -392,17 +381,6 @@ export function picksFromParams(params) {
   return p
 }
 
-// The picks as query parameters. The filter goes along only once it has a value.
-function pickParams(picks) {
-  const q = new URLSearchParams({ count: picks.count, split: picks.split, window: picks.window, over: picks.over })
-  if (picks.top > 0) q.set('top', String(picks.top))
-  if (picks.only && picks.value) {
-    q.set('only', picks.only)
-    q.set('is', picks.is)
-    q.set('value', picks.value)
-  }
-  return q
-}
 
 /** The GET that runs these picks. */
 export function chartUrl(picks) {

@@ -100,7 +100,7 @@ const BUILT: [string, string, unknown[]][] = [
   ['builder doughnut', 'count=dns&split=qtype&window=7d&over=none&top=10&show=donut', kinds],
   ['builder area', 'count=dns&split=none&window=7d&over=day', daily],
   ['builder line', 'count=dns&split=none&window=7d&over=day&show=line', daily],
-  ['builder bars over time', 'count=dns&split=none&window=7d&over=day&show=bars', daily],
+  ['builder bars over time', 'count=dns&split=none&window=7d&over=day&show=bar', daily],
   ['builder stacked', 'count=threats&split=action&window=7d&over=day', hits],
   ['builder stacked sideways', 'count=threats&split=action&window=7d&over=day&show=sideways', hits],
   ['builder stacked lines', 'count=threats&split=action&window=7d&over=day&show=line', hits],

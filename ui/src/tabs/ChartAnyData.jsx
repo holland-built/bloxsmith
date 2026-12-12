@@ -1,9 +1,8 @@
 import TextInput from '../components/ax/TextInput.jsx'
-import { lazy, Suspense, useMemo, useState } from 'react'
-import { Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
+import { useMemo, useState } from 'react'
+import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { BigNumber } from '../components/ChartView.jsx'
-import { shortLabel, sideways, wideLabel } from '../lib/chartBuilder.js'
+import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { anyValue, findSets, firstSentence, label } from '../lib/chartAnyData.js'
 import AxSelect from '../components/ax/Select.jsx'
 
@@ -11,8 +10,6 @@ import AxSelect from '../components/ax/Select.jsx'
 // of its counts, a field to split by and a window. The list and each data
 // set's fields come trimmed from the server (dashboard/chart_cubes.go), which
 // also checks every name before a query is sent.
-
-const CategoryBars = lazy(() => import('../charts/CategoryBars.jsx'))
 
 const SEARCH_MAX = 200
 
@@ -108,7 +105,6 @@ export function AnyPickers({ opts, any: { list, set, fields, picks, setPicks }, 
 }
 
 function AnyChart({ set, picks, rows, cube }) {
-  const { COLORS } = useChartTheme()
   const unit = label(set.measures.find((m) => m.name === picks.measure) ?? { name: picks.measure }, cube)
   const all = useMemo(
     () => rows.map((r) => ({ name: picks.split ? String(r[picks.split] ?? '(blank)') : unit, value: anyValue(r[picks.measure]) })),
@@ -118,25 +114,19 @@ function AnyChart({ set, picks, rows, cube }) {
   const data = all.filter((d) => d.value !== null)
   const missing = all.filter((d) => d.value === null).map((d) => d.name)
   if (!data.length) return <Empty>Infoblox sent no value for these choices.</Empty>
-  if (!picks.split) return <BigNumber label="Your" name={unit} value={data[0].value} />
-  const wide = sideways(data)
-  // Names too long to sit under a bar get a row each, as ChartView does.
+  if (!picks.split) return <Chart type="number" label="Your" data={[data[0]]} unit={unit} />
   return (
-    <Suspense fallback={<Skeleton h={220} />}>
+    <>
       {missing.length > 0 && (
         <p className="text-note text-muted mb-2">No value from Infoblox for {missing.join(', ')}, so {missing.length === 1 ? 'it is' : 'they are'} left out.</p>
       )}
-      <CategoryBars
+      <Chart
+        type="bars"
         label="Your"
         data={data}
         unit={unit}
-        fill={COLORS.series1}
-        values
-        {...(wide
-          ? { height: Math.max(160, data.length * 26 + 8), tickFormat: wideLabel, horizontal: true }
-          : { height: 220, minTickGap: 8, tickFormat: shortLabel })}
       />
-    </Suspense>
+    </>
   )
 }
 
@@ -144,7 +134,7 @@ function AnyChart({ set, picks, rows, cube }) {
 export function AnyResult({ any: { set, picks, result }, cube }) {
   const status = result.data?.status
   if (!set) return <Empty>Choose the data to chart.</Empty>
-  if (result.loading) return <Skeleton h={220} />
+  if (result.loading) return <ChartLoading type={picks.split ? 'bars' : 'number'} />
   if ((result.error && !result.data) || status === 'error') return <FeedUnavailable label="This chart could not be drawn" reason={result.data?.reason} />
   if (status === 'empty') return <Empty>Infoblox has nothing to count for these choices.</Empty>
   return <AnyChart set={set} picks={picks} rows={result.data?.rows ?? []} cube={cube} />

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
-import { unfinishedBucket } from '../charts/chartLayout.js'
+import { unfinishedBucket } from '../charts/unfinished.js'
 import { fmtShortDay } from './chartFormat.js'
 import * as sampleCount from './sampleCount.js'
 

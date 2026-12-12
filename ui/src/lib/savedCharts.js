@@ -1,4 +1,4 @@
-import { chartAppearance } from './chartBuilder.js'
+import { chartAppearance } from './chartLink.js'
 import { tokenFetch } from './authFetch.js'
 import { loadLayout, saveLayout } from './layout.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'

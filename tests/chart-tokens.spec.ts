@@ -23,12 +23,11 @@ const HOVER_SETTLE_MS = 70;
 const CHART_READY_MS = 20_000;
 
 // One chart per chart COMPONENT, which is what this spec is really about:
-// GradientArea, CategoryBars (x and y axes) and StackedDayBars.
+// GradientArea (which also has the one Y axis), CategoryBars and its stack.
 const AXIS_CHARTS = [
   { tab: 'overview', panel: 'dns-hero', component: 'GradientArea' },
-  // showY, so this one covers the Y axis as well as the X.
   { tab: 'network', panel: 'network-utilization-distribution', component: 'CategoryBars' },
-  { tab: 'security', panel: 'security-threat-feed-activity', component: 'StackedDayBars' },
+  { tab: 'security', panel: 'security-threat-feed-activity', component: 'CategoryBars, stacked' },
 ];
 
 async function chartBox(page: import('@playwright/test').Page, panel: string) {
@@ -165,15 +164,22 @@ for (const [theme, count, patterned] of [['light', 4, false], ['light', 5, true]
     await expect(chart.locator('.chart-legend > span')).toHaveCount(expected);
     await expect(chart.locator('.chart-legend svg')).toHaveCount(patterned ? expected : 0);
     await expect(chart.locator('.recharts-pie-label-text')).toHaveCount(0);
-    const colors = await chart.locator('.recharts-pie-sector path').evaluateAll(els => els.map(el => el.getAttribute('fill')));
+    const colors = await chart.locator('.recharts-pie-sector path').evaluateAll(els => els.map(el => [el.getAttribute('fill')!, getComputedStyle(el).fill]));
     if (patterned) {
-      expect(new Set(colors).size).toBe(expected);
-      expect(colors.every(c => c!.startsWith('url(#'))).toBe(true);
+      expect(new Set(colors.map(c => c[0])).size).toBe(expected);
+      expect(colors.every(c => c[0].startsWith('url(#'))).toBe(true);
       const shapes = await chart.locator('pattern path').evaluateAll(els => els.map(el => el.getAttribute('d')));
       expect(new Set(shapes).size).toBe(expected);
     } else {
-      const expectedColors = await page.evaluate(n => Array.from({ length: n }, (_, i) => getComputedStyle(document.documentElement).getPropertyValue(`--color-series-${i + 1}`).trim().toLowerCase()), count);
-      expect(colors.map(c => c!.toLowerCase())).toEqual(expectedColors);
+      const expectedColors = await page.evaluate(n => Array.from({ length: n }, (_, i) => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = `var(--color-series-${i + 1})`;
+        const painted = getComputedStyle(probe).color;
+        probe.remove();
+        return painted;
+      }), count);
+      expect(new Set(expectedColors).size).toBe(count);
+      expect(colors.map(c => c[1])).toEqual(expectedColors);
     }
     if (count > 8) await expect(chart.locator('.chart-legend')).toContainText('Other');
     await page.screenshot({ path: `mockups/al-shared/donut-${theme}-${count}.png`, fullPage: true });

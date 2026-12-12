@@ -382,7 +382,7 @@ test('Settings Appearance keeps the selected-row fill separate from hover fills'
 })
 
 test('chart furniture and tooltips use their named chart roles', () => {
-  for (const file of ['CategoryBars', 'GradientArea', 'StackedDayBars']) {
+  for (const file of ['CategoryBars', 'GradientArea']) {
     const source = fs.readFileSync(path.join(SRC, 'charts', `${file}.jsx`), 'utf8')
     assert.match(source, /var\(--color-chart-axis\)/, file)
     assert.match(source, /var\(--color-chart-tick\)/, file)

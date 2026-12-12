@@ -16,7 +16,7 @@ import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTh
 import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
-import { unfinishedBucket } from '../charts/chartLayout.js'
+import { unfinishedBucket } from '../charts/unfinished.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
