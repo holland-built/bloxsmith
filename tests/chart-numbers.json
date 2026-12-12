@@ -1,0 +1,128 @@
+{
+ "dns-hero": [
+  "9:00 AM 100 queries per second",
+  "10:00 AM 150 queries per second",
+  "11:00 AM 125 queries per second"
+ ],
+ "network-utilization-distribution": [
+  "<70% 1 subnets",
+  "70–89% 1 subnets",
+  "≥90% 1 subnets"
+ ],
+ "dns-query-rate": [
+  "9:00 AM 100 queries per second",
+  "10:00 AM 150 queries per second",
+  "11:00 AM 125 queries per second"
+ ],
+ "dns-query-volume-7d": [
+  "Dec 26 1,000 queries",
+  "Dec 27 1,250 queries",
+  "Dec 28 1,500 queries",
+  "Dec 29 1,750 queries",
+  "Dec 30 2,000 queries",
+  "Dec 31 2,250 queries",
+  "Jan 1 2,500 queries"
+ ],
+ "security-threat-events": [
+  "0:00 0 events",
+  "1:00 0 events",
+  "2:00 0 events",
+  "3:00 0 events",
+  "4:00 0 events",
+  "5:00 0 events",
+  "6:00 0 events",
+  "7:00 0 events",
+  "8:00 1 events",
+  "9:00 0 events",
+  "10:00 1 events",
+  "11:00 0 events",
+  "12:00 0 events",
+  "13:00 0 events",
+  "14:00 0 events",
+  "15:00 0 events",
+  "16:00 0 events",
+  "17:00 0 events",
+  "18:00 0 events",
+  "19:00 0 events",
+  "20:00 0 events",
+  "21:00 0 events",
+  "22:00 0 events",
+  "23:00 0 events"
+ ],
+ "security-threat-feed-activity": [
+  "Dec 30 Blocked 120 Allowed 0",
+  "Dec 31 Blocked 0 Allowed 0"
+ ],
+ "infra-host-status": [
+  "Active 1 hosts",
+  "Review 1 hosts",
+  "Not online 1 hosts"
+ ],
+ "incidents-action-volume": [
+  "Dec 31 1 actions",
+  "Jan 1 1 actions"
+ ],
+ "builder bars": [
+  "Laptop 48,211.3 DNS queries",
+  "Router 1,200 DNS queries",
+  "Printer 37 DNS queries",
+  "Camera 0 DNS queries"
+ ],
+ "builder sideways bars": [
+  "Laptop 48,211.3 DNS queries",
+  "Router 1,200 DNS queries",
+  "Printer 37 DNS queries",
+  "Camera 0 DNS queries"
+ ],
+ "builder doughnut": [
+  "Type 0 1,000 DNS queries",
+  "Type 1 910 DNS queries",
+  "Type 2 820 DNS queries",
+  "Type 3 730 DNS queries",
+  "Type 4 640 DNS queries",
+  "Type 5 550 DNS queries",
+  "Type 6 460 DNS queries",
+  "Other 840 DNS queries"
+ ],
+ "builder area": [
+  "Oct 20 5 DNS queries",
+  "Oct 21 0 DNS queries",
+  "Oct 22 12 DNS queries",
+  "Oct 23 400 DNS queries"
+ ],
+ "builder line": [
+  "Oct 20 5 DNS queries",
+  "Oct 21 0 DNS queries",
+  "Oct 22 12 DNS queries",
+  "Oct 23 400 DNS queries"
+ ],
+ "builder bars over time": [
+  "Oct 20 5 DNS queries",
+  "Oct 21 0 DNS queries",
+  "Oct 22 12 DNS queries",
+  "Oct 23 400 DNS queries"
+ ],
+ "builder stacked": [
+  "Oct 20 Blocked 41 Allowed 3",
+  "Oct 21 Blocked 0 Allowed 9",
+  "Oct 22 Blocked 120 Allowed 44"
+ ],
+ "builder stacked sideways": [
+  "Oct 20 Blocked 41 Allowed 3",
+  "Oct 21 Blocked 0 Allowed 9",
+  "Oct 22 Blocked 120 Allowed 44"
+ ],
+ "builder stacked lines": [
+  "Oct 20 Blocked 41 Allowed 3",
+  "Oct 21 Blocked 0 Allowed 9",
+  "Oct 22 Blocked 120 Allowed 44"
+ ],
+ "any data": [
+  "ws-014.lab 48,211 Total Query Count",
+  "ws-020.lab 1,200 Total Query Count"
+ ],
+ "any data, long names": [
+  "telemetry-ingest.us-east-1.example.com 48,211 Total Query Count",
+  "ntp.example.org 7 Total Query Count"
+ ]
+}

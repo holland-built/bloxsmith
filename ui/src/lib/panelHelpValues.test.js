@@ -405,6 +405,16 @@ const CLAIMS = [
   },
   // ---- caps and counts ----
   {
+    panel: 'network-utilization-distribution',
+    says: /Green is under 70% full, amber 70–89%, red 90% or more/,
+    file: 'ui/src/charts/chartList.js',
+    proofs: [
+      { re: /ok: 'var\(--color-status-success-quiet\)'/, expect: 'healthy bars use the quiet success role' },
+      { re: /warn: 'var\(--color-status-warning\)'/, expect: 'warning bars use the warning role' },
+      { re: /crit: 'var\(--color-status-error\)'/, expect: 'critical bars use the error role' },
+    ],
+  },
+  {
     panel: 'network-ipam-spaces',
     says: /The twelve busiest address spaces among those read/,
     file: NETWORK,
@@ -512,9 +522,11 @@ const CLAIMS = [
     says: /Green is under 70% full, amber 70–89%, red 90% or more/,
     file: NETWORK,
     proofs: [
-      { re: /label: `<\$\{UTIL_WARN\}%`, test: \(u\) => utilBand\(u\) === 'ok', color: 'var\(--color-status-success-quiet\)'/, expect: "the quiet green bar is utilBand()'s 'ok' band, labelled from UTIL_WARN" },
-      { re: /label: `\$\{UTIL_WARN\}–\$\{UTIL_CRIT - 1\}%`, test: \(u\) => utilBand\(u\) === 'warn', color: COLORS\.warn/, expect: "the amber bar is the 'warn' band, labelled 70–89%" },
-      { re: /label: `≥\$\{UTIL_CRIT\}%`, test: \(u\) => utilBand\(u\) === 'crit', color: COLORS\.crit/, expect: "the red bar is the 'crit' band, labelled from UTIL_CRIT" },
+      { re: /key: 'ok', label: `<\$\{UTIL_WARN\}%`, test: \(u\) => utilBand\(u\) === 'ok'/, expect: "the quiet green bar is utilBand()'s 'ok' band, labelled from UTIL_WARN" },
+      { re: /key: 'warn', label: `\$\{UTIL_WARN\}–\$\{UTIL_CRIT - 1\}%`, test: \(u\) => utilBand\(u\) === 'warn'/, expect: "the amber bar is the 'warn' band, labelled 70–89%" },
+      { re: /key: 'crit', label: `≥\$\{UTIL_CRIT\}%`, test: \(u\) => utilBand\(u\) === 'crit'/, expect: "the red bar is the 'crit' band, labelled from UTIL_CRIT" },
+      { re: /state: b\.key/, expect: 'each bar carries its band state' },
+      { re: /<Chart type="stateBars"/, expect: 'the shared state chart draws these bars' },
     ],
   },
   {

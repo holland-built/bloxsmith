@@ -28,7 +28,12 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
   for (const file of ['Network.jsx', 'Infra.jsx']) {
     test(`${theme}: ${file} healthy chart fill reaches 3:1 on the card`, () => {
       const source = read(`../tabs/${file}`)
-      assert.match(source, file === 'Infra.jsx' ? /Active: 'var\(--color-status-success-quiet\)'/ : /color: 'var\(--color-status-success-quiet\)'/)
+      if (file === 'Infra.jsx') assert.match(source, /Active: 'var\(--color-status-success-quiet\)'/)
+      else {
+        assert.match(source, /<Chart type="stateBars"/)
+        assert.match(source, /state: b\.key/)
+        assert.match(read('../charts/chartList.js'), /ok: 'var\(--color-status-success-quiet\)'/)
+      }
       const quiet = tokens['--color-status-success-quiet'].match(/^color-mix\(in srgb, var\(--color-ok\) (\d+)%, transparent\)$/)
       assert.ok(quiet, 'quiet healthy marks must derive from the healthy green token')
       const alpha = Number(quiet[1]) / 100

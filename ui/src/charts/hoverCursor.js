@@ -5,3 +5,5 @@
 // StackedDayBars already used. tests/chart-hover-box.spec.ts holds every chart to it.
 export const BAR_HOVER = { fill: 'var(--color-chart-grid)', fillOpacity: 0.35 }
 export const AREA_HOVER = { stroke: 'var(--color-chart-grid)', strokeWidth: 1 }
+// A tip never wider than its own chart, so a long name wraps.
+export const tipFit = width => ({ maxWidth: width, overflowWrap: 'anywhere', whiteSpace: 'normal' })

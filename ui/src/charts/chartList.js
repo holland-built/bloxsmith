@@ -1,0 +1,39 @@
+export const chartSizes = Object.freeze({ plot: 220, ring: 160, number: 160, row: 26, maxBar: 40, sidewaysBar: 16, minBar: 4, minSidewaysBar: 3 })
+export const stateColours = Object.freeze({
+  ok: 'var(--color-status-success-quiet)',
+  warn: 'var(--color-status-warning)',
+  crit: 'var(--color-status-error)',
+  unknown: 'var(--color-chart-other)',
+})
+export const seriesColours = Object.freeze(Array.from({ length: 8 }, (_, i) => `var(--color-series-${i + 1})`))
+export const otherColour = 'var(--color-chart-other)'
+export const shapeLimits = Object.freeze({ light: 4, dark: 6 })
+
+const rows = 'Rows with a name and a number. Leave missing numbers out.'
+const barNumbers = 'Every number when they fit; otherwise the highest, once.'
+const entry = (name, use, data, size, colours, legend, numbers) => Object.freeze({ name, use, data, size, colours, legend, numbers, empty: 'No data' })
+export const chartList = Object.freeze({
+  bars: entry('Bars', 'Compare networks, servers, domains or other groups.', rows, chartSizes.plot, seriesColours[0], 'No legend.', barNumbers),
+  stateBars: entry('Bars that show a state', 'Compare healthy counts, warnings and problems.', `${rows} Each row says ok, warn, crit or unknown.`, chartSizes.plot, stateColours, 'No legend.', barNumbers),
+  timeBars: entry('Bars over time', 'Count events in each hour or day.', `${rows} Mark a period unfinished while it is still running.`, chartSizes.plot, seriesColours[0], 'No legend.', barNumbers),
+  area: entry('Filled line over time', 'Show a rate or amount as it rises and falls.', `${rows} Several lines: give each field a key and name, as for stacked bars.`, chartSizes.plot, seriesColours, 'None for one line; names in a row above the plot for several.', 'Round numbers on the left, starting at zero.'),
+  line: entry('Line over time', 'Show changes with an unfilled line.', `${rows} Several lines: give each field a key and name, as for stacked bars.`, chartSizes.plot, seriesColours, 'None for one line; names in a row above the plot for several.', 'Round numbers on the left, starting at zero.'),
+  stackedBars: entry('Stacked bars over time', 'Split each period into named parts.', 'Rows with a name and up to eight number fields; give each field a key and name.', chartSizes.plot, seriesColours, 'Names in a row above the plot.', `Print the total. ${barNumbers}`),
+  ring: entry('Ring', 'Show how a whole splits into a few kinds.', rows, chartSizes.ring, seriesColours, 'Names and numbers above the ring; top seven plus Other after eight kinds.', 'Total in the center.'),
+  stateRing: entry('Ring that shows a state', 'Show how many are healthy, need review or have a problem.', `${rows} Each row says ok, warn, crit or unknown.`, chartSizes.ring, stateColours, 'Names, numbers and percentages to the left.', 'Total in the center; percentages use the rows.'),
+  number: entry('One number', 'Show a single total.', 'One row with a name and a number.', chartSizes.number, 'var(--color-txt)', 'No legend.', 'The number and its unit.'),
+  table: entry('Table', 'Read the same names and numbers in rows.', rows, chartSizes.plot, 'var(--color-txt)', 'Column headings.', 'Every number.'),
+})
+
+export function chartType(type) {
+  if (!Object.hasOwn(chartList, type)) throw new Error(`Unknown chart type: ${type}`)
+  return chartList[type]
+}
+
+/** The colour of part `index`. `first` is the colour a person picked for their own saved chart, 1 to 8. */
+export const seriesColour = (index, first = 1) => seriesColours[(first - 1 + index) % seriesColours.length]
+
+export function rowColour(row, type, index = 0, first = 1) {
+  if (type === 'stateBars' || type === 'stateRing') return stateColours[row.state] ?? stateColours.unknown
+  return row.name === 'Other' ? otherColour : seriesColour(index, first)
+}
