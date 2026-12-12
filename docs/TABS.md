@@ -68,9 +68,17 @@ The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Need
 
 Updated shows when the inventory arrived. Point at it to see how much was read. Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
-DNS Query Rate shows the average number of lookups each second. License Inventory shows each licence and when it expires.
+The charts come next:
 
-Licence use sits beside License Inventory and shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
+- DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
+- Hosts and Subnets show how many are in each state, as one wide bar with the count under each part.
+- Threat lookups shows blocked lookups above the line and allowed lookups below it, for the last 7 days.
+- DNS queries by day shows the last 7 days and their total. A day with no reading stays empty and says No data.
+- Services shows the last 10 days for each of the five services.
+
+Select Arrange panels to move, resize or hide a chart. License inventory shows each licence and when it expires.
+
+Licence use shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
 
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
