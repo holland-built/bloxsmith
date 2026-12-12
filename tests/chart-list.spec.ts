@@ -86,7 +86,9 @@ test('labels show all that fit, or the high, low and latest time values', async 
 test('columns fill 86% of a slot up to 48px; time zeros are quiet 3px stubs', async ({ page }) => {
   await open(page, 'light', 1440);
   for (const id of ['bars-typical', 'bars-one', 'timeBars-many', 'stackedBars-one', 'upDownBars-one']) {
-    for (const b of await bars(page, id).all()) expect((await b.boundingBox())!.width, id).toBeLessThanOrEqual(48.5);
+    const widths = await bars(page, id).evaluateAll(els => els.map(el => el.getBoundingClientRect().width));
+    expect(widths.length, id).toBeGreaterThan(0);
+    expect(Math.max(...widths), id).toBeLessThanOrEqual(48.5);
   }
   expect((await bars(page, 'bars-one').first().boundingBox())!.width).toBeCloseTo(48, 0);
   const plot = (await box(page, 'timeBars-typical').locator('svg.recharts-surface').boundingBox())!;
