@@ -804,7 +804,6 @@ function ThreatLookups({ panelId, threats }) {
         <FeedUnavailable label="Couldn't load Threat feed activity" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
-          <div className="ov-chart-row ov-threat-totals"><span><b className="ov-chart-mid">{n0(trafficTotal(data, 'blocked'))}</b> blocked</span><span><b className="ov-chart-mid">{n0(trafficTotal(data, 'allowed'))}</b> allowed</span></div>
           <Chart type="upDownBars" label="Threat lookups" data={data} series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]} tickFormat={fmtShortDay} unit="lookups" />
           {threats.error && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
         </>

@@ -3,6 +3,11 @@ import { chartSizes } from './chartList.js'
 // One decimal, except below 1, where that would print a real 0.04 as 0.
 export const formatNumber = value => value.toLocaleString(undefined, Math.abs(value) > 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 })
 export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value) : formatNumber(value)
+// The numbers along one chart share a style: 11.0 beside 10.7, never a bare 11.
+export const labelFormat = values => {
+  const decimals = values.some(value => Number.isFinite(value) && !Number.isInteger(value)) && values.every(value => !Number.isFinite(value) || value === 0 || (Math.abs(value) >= 1 && Math.abs(value) < 10000))
+  return decimals ? value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : compact
+}
 export const exactNumber = value => value.toLocaleString(undefined, { maximumSignificantDigits: 21 })
 export const describeChartPoints = (rows, unit = '') => rows.length ? `${unit ? `${unit}: ` : ''}${rows.map(row => `${row.name} ${Number.isFinite(row.value) ? exactNumber(row.value) : 'No data'}${row.unfinished ? ' so far' : ''}`).join(', ')}.` : 'No data.'
 export const cut = (text, max) => text.length <= max ? text : text.slice(0, max - 1 - ((max - 1) >> 1)) + '…' + text.slice(-((max - 1) >> 1))
@@ -29,11 +34,12 @@ export function barLayout(rows, width, { type = 'bars', orientation = 'auto', me
 // above adjacent columns when their heights leave enough room.
 export function labelIndices(rows, width, measure, time = false, alwaysExtremes = false, omitZero = time) {
   const values = rows.map(row => row.value)
+  const print = labelFormat(values)
   const low = Math.min(0, ...values.filter(Number.isFinite))
   const high = Math.max(0, ...values.filter(Number.isFinite))
   const slot = width / Math.max(1, rows.length)
   const boxes = rows.map((row, index) => {
-    const w = measure(compact(row.value ?? 0))
+    const w = measure(print(row.value ?? 0))
     return { x: Math.max(w / 2, Math.min(width - w / 2, (index + .5) * slot)), y: (high - row.value) / (high - low || 1) * (chartSizes.plot - 60), w }
   })
   const touch = (a, b) => Math.abs(boxes[a].x - boxes[b].x) < (boxes[a].w + boxes[b].w) / 2 + 6 && Math.abs(boxes[a].y - boxes[b].y) < 17
@@ -52,7 +58,7 @@ export function labelIndices(rows, width, measure, time = false, alwaysExtremes 
 export function axisNames(names, width, measure) {
   const slot = width / Math.max(1, names.length)
   const normalized = names.map(name => String(name).replace(/^0?(\d{1,2})(?::00)?\s*([AP]M)$/i, (_, hour, period) => `${Number(hour)} ${period.toUpperCase()}`))
-  if (normalized.length > 8 && normalized.every(name => /^\d{1,2} [AP]M$/.test(name))) return { names: normalized, nameEvery: slot > 48 ? 1 : slot > 24 ? 3 : 6 }
+  if (normalized.length > 8 && normalized.every(name => /^\d{1,2} [AP]M$/.test(name))) return { names: normalized, nameEvery: Math.max(...normalized.map(measure)) + 8 <= slot ? 1 : slot > 24 ? 3 : 6 }
   const shortened = normalized.map((name, i) => {
     const day = name.match(/(?:^|\s)([A-Z][a-z]{2}) (\d{1,2})$/)
     if (day && (slot < 56 || measure(name) + 14 > slot)) return i === 0 ? `${day[1]} ${day[2]}` : day[2]
@@ -92,6 +98,9 @@ export function upDownRows(rows, series) {
     [series[1].key]: Number.isFinite(row[series[1].key]) ? -row[series[1].key] : undefined,
   })), series)
 }
+
+// A missing reading makes the total unknown, never smaller.
+export const partTotal = (data, key) => data.every(row => Number.isFinite(row[key])) ? data.reduce((sum, row) => sum + row[key], 0) : null
 
 export const upDownBox = (box, value) => ({ ...box, y: box.y + (value < 0 ? 1 : -1) })
 

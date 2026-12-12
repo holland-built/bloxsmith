@@ -1,4 +1,4 @@
-import { threatDays, trafficTotal } from '../lib/trafficCharts.js'
+import { threatDays } from '../lib/trafficCharts.js'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
@@ -169,7 +169,7 @@ function SeverityHero({ panelId, hub, events }) {
       buckets[new Date(ms).getHours()]++
       any = true
     }
-    return any ? buckets.map((v, h) => ({ hour: `${h}:00`, value: v })) : []
+    return any ? buckets.map((v, h) => ({ hour: new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }), value: v })) : []
   }, [events])
   const legend = SEV_ORDER.reduce((n, s) => n + (Number(counts[s]) || 0), 0)
   const covered = eventsCovered(hub.data)
@@ -808,18 +808,13 @@ function ThreatFeed({ panelId, threats }) {
   const rows = threats.data?.rows ?? NO_ROWS
   const status = threats.data?.status
   const chartData = threatDays(rows, Date.now())
-  const totals = { block: trafficTotal(chartData, 'blocked'), allow: trafficTotal(chartData, 'allowed') }
 
   return (
-    <Card panelId={panelId} span={3} title="Threat feed activity">
+    <Card panelId={panelId} span={3} title="Threat feed activity" right={<span className="text-note text-muted">Last 7 days</span>}>
       {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || status === 'error' ? (
         <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
-          <div className="flex gap-5 mb-2">
-            <div><span className="text-figure font-semibold">{totals.block?.toLocaleString() ?? '—'}</span><div className="flex items-center gap-1.5 text-note text-muted">Blocked, last 7 days</div></div>
-            <div><span className="text-figure font-semibold">{totals.allow?.toLocaleString() ?? '—'}</span><div className="flex items-center gap-1.5 text-note text-muted">Allowed, last 7 days</div></div>
-          </div>
           <Chart
             type="upDownBars"
             label="Threat feed activity"

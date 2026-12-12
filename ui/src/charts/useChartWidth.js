@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
 let context
+// Printed numbers use equal-width digits, so every digit measures as a 0.
 export function measureChartText(text) {
+  text = String(text).replace(/\d/g, '0')
   context ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
-  if (!context) return String(text).length * 6
+  if (!context) return text.length * 6
   context.font = '600 12px Inter'
-  return context.measureText(String(text)).width
+  return context.measureText(text).width
 }
 
 export function useChartWidth() {

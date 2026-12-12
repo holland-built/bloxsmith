@@ -7,7 +7,7 @@ import Tip from '../components/Tip.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
-import { barLayout, barLabelPosition, compact, describeChartPoints, exactNumber, labelIndices, minimumBar, sidewaysSegments, stackBox, stackRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
+import { barLayout, barLabelPosition, describeChartPoints, exactNumber, labelFormat, labelIndices, minimumBar, partTotal, sidewaysSegments, stackBox, stackRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
 
 // Recharts stays behind Chart's lazy import. Sideways bars use normal text so
 // a long name can wrap above its track without losing either end.
@@ -53,6 +53,14 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
   </div>
 }
 
+// The key of an up and down chart is its two totals.
+function UpDownTotals({ data, parts, firstColour }) {
+  return <div className="chart-totals">{parts.map((part, i) => {
+    const total = partTotal(data, part.sourceKey)
+    return <span key={part.key}><i aria-hidden="true" style={{ background: seriesColour(i, firstColour) }} /><strong>{total === null ? '—' : exactNumber(total)}</strong> {part.name.toLowerCase()}</span>
+  })}</div>
+}
+
 export default function CategoryBars({ type, label, data = [], unit, tickFormat, orientation = 'auto', barHref, series, firstColour, onSideways }) {
   const { ref, width, measure } = useChartWidth()
   const spec = chartType(type)
@@ -82,19 +90,20 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
     const sameSide = parts.filter(part => Number.isFinite(row[part.key]) && (row.value < 0 ? row[part.key] < 0 : row[part.key] > 0))
     return (sameSide.at(-1) ?? parts.find(part => Number.isFinite(row[part.key])))?.key
   }
+  const prints = Object.fromEntries((parts ?? []).map(part => [part.key, labelFormat(rows.map(row => upDown ? row.source[part.sourceKey] : row.value))]))
   const numberLabel = part => props => {
     const row = rows[props.index]
     const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure) : layout.labelIndices
     if (!row || !selected.includes(props.index) || (stacked && lastPart(row) !== part.key)) return null
     const value = upDown ? row.source[part.sourceKey] : row.value
     if (!Number.isFinite(value)) return null
-    const text = compact(value)
+    const text = prints[part.key](value)
     const box = stacked ? stackBox(props.viewBox ?? props, row, parts, part.key, false) : upDown ? upDownBox(props.viewBox ?? props, row[part.key]) : props.viewBox ?? props
     const position = barLabelPosition(box, upDown ? row[part.key] || (part === parts[1] ? -1 : 1) : value, false, width, measure(text))
     return <text {...position} className="chart-number-label">{text}</text>
   }
   return <div ref={ref} className="chart-drawing" style={{ minWidth: 0, minHeight: width ? undefined : spec.size }}>
-    {multiple && rows.length > 0 && <div style={{ marginBottom: 14 }}><ChartLegend items={parts.map((part, i) => ({ name: part.name, color: seriesColour(i, firstColour) }))} /></div>}
+    {multiple && rows.length > 0 && <div style={{ marginBottom: 14 }}>{upDown ? <UpDownTotals data={data} parts={parts} firstColour={firstColour} /> : <ChartLegend items={parts.map((part, i) => ({ name: part.name, color: seriesColour(i, firstColour) }))} />}</div>}
     {!rows.length ? <NoChartData height={spec.size} label={label} text={spec.empty} /> : sideways ? <SidewaysBars key={`${type}-${rows.length}`} rows={rows} parts={parts} stacked={stacked} label={label} unit={unit} colour={colour} barHref={barHref} tickFormat={tickFormat} summary={summary} width={width} /> : width > 0 && <ResponsiveContainer width="100%" height={height}>
       <BarChart stackOffset="sign" data={rows} barSize={barWidth} barCategoryGap="7%" margin={{ top: 20, right: 0, left: 0, bottom: upDown ? 16 : low < 0 ? 16 : 0 }} {...chartA11y(label, summary)}>
         <XAxis dataKey="name" height={upDown || low < 0 ? 38 : 24} tickMargin={upDown || low < 0 ? 20 : 5} interval={layout.nameEvery - 1} tick={({ x, y, payload }) => {

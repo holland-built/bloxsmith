@@ -186,3 +186,11 @@ test('the 2px up/down gap shifts bars without shortening them or changing their 
   assert.equal(down.y + down.height - (up.y + up.height), 2)
   assert.equal(layout.upDownBox({ y: 200.02, height: -.02 }, -.1).height, -.02)
 })
+
+test('numbers along one chart share the same decimals', async () => {
+  const { labelFormat } = await import('./chartLayout.js')
+  assert.equal(labelFormat([12.3, 11, 10.7])(11), '11.0')
+  assert.equal(labelFormat([12, 11])(11), '11')
+  assert.equal(labelFormat([28000, 7.5])(28000), '28K')
+  assert.equal(labelFormat([0.04, 2])(0.04), '0.04')
+})
