@@ -3,6 +3,8 @@ import { chartSizes } from './chartList.js'
 // One decimal, except below 1, where that would print a real 0.04 as 0.
 export const formatNumber = value => value.toLocaleString(undefined, Math.abs(value) > 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 })
 export const compact = value => Math.abs(value) >= 10000 ? new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value) : formatNumber(value)
+export const exactNumber = value => value.toLocaleString(undefined, { maximumSignificantDigits: 21 })
+export const describeChartPoints = (rows, unit = '') => rows.length ? `${unit ? `${unit}: ` : ''}${rows.map(row => `${row.name} ${Number.isFinite(row.value) ? exactNumber(row.value) : 'No data'}${row.unfinished ? ' so far' : ''}`).join(', ')}.` : 'No data.'
 export const cut = (text, max) => text.length <= max ? text : text.slice(0, max - 1 - ((max - 1) >> 1)) + '…' + text.slice(-((max - 1) >> 1))
 
 // Pass a text measurer so the rule works in the browser and in unit tests.
@@ -13,23 +15,102 @@ export function barsSideways(rows, width, measure) {
 
 export function barLayout(rows, width, { type = 'bars', orientation = 'auto', measure } = {}) {
   const sideways = orientation === 'sideways' || (orientation === 'auto' && (type === 'bars' || type === 'stateBars') && barsSideways(rows, width, measure))
-  const widestValue = Math.max(0, ...rows.map(row => measure(formatNumber(row.value))))
-  const labelWidth = sideways ? Math.min(260, width * 0.45, Math.max(0, ...rows.map(row => measure(cut(String(row.name), 40)))) + 22) : 0
-  const valuePad = sideways ? widestValue + 8 : 0
   const slot = width / Math.max(1, rows.length)
-  const fits = sideways || slot >= widestValue + 6
-  const highest = rows.findIndex(row => row.value === Math.max(...rows.map(r => r.value)))
   return {
-    sideways, labelWidth, valuePad, slot,
-    height: sideways ? rows.length * chartSizes.row + 8 : chartSizes.plot,
-    barWidth: sideways ? chartSizes.sidewaysBar : Math.min(chartSizes.maxBar, slot * 0.8),
-    labelIndices: rows.flatMap((_, index) => fits || index === highest ? [index] : []),
-    nameEvery: Math.max(1, Math.ceil((Math.max(0, ...rows.map(row => measure(String(row.name)))) + 14) / slot)),
+    sideways, slot,
+    height: sideways ? rows.length * chartSizes.row - 12 : chartSizes.plot,
+    barWidth: sideways ? chartSizes.sidewaysBar : Math.min(chartSizes.maxBar, slot * 0.86),
+    labelIndices: sideways ? rows.map((_, index) => index) : labelIndices(rows, width, measure, type === 'timeBars'),
+    ...axisNames(rows.map(row => row.name), width, measure),
   }
 }
 
+// Compare measured label widths and scaled values, so two counts can be printed
+// above adjacent columns when their heights leave enough room.
+export function labelIndices(rows, width, measure, time = false, alwaysExtremes = false, omitZero = time) {
+  const values = rows.map(row => row.value)
+  const low = Math.min(0, ...values.filter(Number.isFinite))
+  const high = Math.max(0, ...values.filter(Number.isFinite))
+  const slot = width / Math.max(1, rows.length)
+  const boxes = rows.map((row, index) => {
+    const w = measure(compact(row.value ?? 0))
+    return { x: Math.max(w / 2, Math.min(width - w / 2, (index + .5) * slot)), y: (high - row.value) / (high - low || 1) * (chartSizes.plot - 60), w }
+  })
+  const touch = (a, b) => Math.abs(boxes[a].x - boxes[b].x) < (boxes[a].w + boxes[b].w) / 2 + 6 && Math.abs(boxes[a].y - boxes[b].y) < 17
+  const valid = rows.flatMap((row, i) => Number.isFinite(row.value) && (!omitZero || row.value !== 0) ? [i] : [])
+  if (!alwaysExtremes && valid.every((index, i) => valid.slice(i + 1).every(other => !touch(index, other)))) return valid
+  if (!valid.length) return []
+  const highest = valid.reduce((a, b) => values[a] >= values[b] ? a : b)
+  const lowest = valid.reduce((a, b) => values[a] <= values[b] ? a : b)
+  const chosen = []
+  for (const index of [...new Set([highest, ...(time ? [lowest] : []), valid.at(-1)])]) {
+    if (chosen.every(other => !touch(index, other))) chosen.push(index)
+  }
+  return chosen.sort((a, b) => a - b)
+}
+
+export function axisNames(names, width, measure) {
+  const slot = width / Math.max(1, names.length)
+  const normalized = names.map(name => String(name).replace(/^0?(\d{1,2})(?::00)?\s*([AP]M)$/i, (_, hour, period) => `${Number(hour)} ${period.toUpperCase()}`))
+  if (normalized.length > 8 && normalized.every(name => /^\d{1,2} [AP]M$/.test(name))) return { names: normalized, nameEvery: slot > 48 ? 1 : slot > 24 ? 3 : 6 }
+  const shortened = normalized.map((name, i) => {
+    const day = name.match(/(?:^|\s)([A-Z][a-z]{2}) (\d{1,2})$/)
+    if (day && (slot < 56 || measure(name) + 14 > slot)) return i === 0 ? `${day[1]} ${day[2]}` : day[2]
+    if (measure(name) + 14 <= slot) return name
+    return name.replace(/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/, word => word.slice(0, 3))
+  })
+  // A first date can keep its month while the following days use just digits.
+  const crowded = shortened.some((name, i) => i > 0 && (measure(name) + measure(shortened[i - 1])) / 2 + 8 > slot)
+  const every = crowded ? Math.max(1, Math.ceil((Math.max(0, ...shortened.map(measure)) + 14) / slot)) : 1
+  return { names: shortened, nameEvery: every }
+}
+
+export function splitWidths(values, width) {
+  if (values.some(value => !Number.isFinite(value))) throw new Error('Split bar has missing values')
+  if (values.some(value => value < 0)) throw new Error('Split bar has negative values')
+  const positive = values.flatMap((value, i) => value > 0 ? [i] : [])
+  const sizes = values.map(() => 0)
+  let left = Math.max(0, width - Math.max(0, positive.length - 1) * 3)
+  let remaining = positive
+  while (remaining.length) {
+    const total = remaining.reduce((sum, i) => sum + values[i], 0)
+    const small = remaining.filter(i => left * values[i] / total < 10)
+    if (!small.length) {
+      for (const i of remaining) sizes[i] = left * values[i] / total
+      break
+    }
+    for (const i of small) sizes[i] = 10
+    left -= small.length * 10
+    remaining = remaining.filter(i => !small.includes(i))
+  }
+  return sizes
+}
+
+export function upDownRows(rows, series) {
+  if (series?.length !== 2) throw new Error('Up and down bars need exactly two named parts')
+  return stackRows(rows.map(row => ({ ...row, source: row.source ?? row,
+    [series[1].key]: Number.isFinite(row[series[1].key]) ? -row[series[1].key] : undefined,
+  })), series)
+}
+
+export const upDownBox = (box, value) => ({ ...box, y: box.y + (value < 0 ? 1 : -1) })
+
 export const validRows = (rows = []) => rows.filter(row => Number.isFinite(row.value))
 export const minimumBar = (value, sideways) => value === 0 ? 0 : sideways ? chartSizes.minSidewaysBar : chartSizes.minBar
+
+export function sidewaysSegments(row, parts, low, high, width) {
+  const range = high - low || 1
+  const origin = -low / range * width
+  return parts.map((part, i) => {
+    const value = row[part.key]
+    if (!Number.isFinite(value) || value === 0) return null
+    const sameSide = key => Math.sign(row[key]) === Math.sign(value)
+    const total = parts.reduce((sum, p) => sum + (sameSide(p.key) ? Math.abs(row[p.key]) : 0), 0)
+    const scale = Math.max(chartSizes.minSidewaysBar, total / range * width) / total
+    const before = parts.slice(0, i).reduce((sum, p) => sum + (sameSide(p.key) ? row[p.key] : 0), 0)
+    return { left: +(origin + (before + Math.min(0, value)) * scale).toPrecision(12), width: +(Math.abs(value) * scale).toPrecision(12) }
+  })
+}
 
 function roundStep(range, count) {
   const raw = range / count || 1

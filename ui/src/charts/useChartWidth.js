@@ -4,7 +4,7 @@ let context
 export function measureChartText(text) {
   context ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
   if (!context) return String(text).length * 6
-  context.font = '400 11px Inter'
+  context.font = '600 12px Inter'
   return context.measureText(String(text)).width
 }
 

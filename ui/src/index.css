@@ -183,6 +183,10 @@
   --color-purple-text: #20929E;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
   --color-series-1: #2997FF;
+  --color-chart-time-quiet: #1C5FA8;
+  --chart-label-size: 12px;
+  --chart-number-size: clamp(34px, 5vw, 60px);
+  --chart-ring-number-size: 40px;
   --color-series-2: #F0883E;
   --color-series-3: #D9E8FF;
   --color-series-4: #1E8A96;
@@ -279,6 +283,7 @@
 
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
   --color-series-1: #0071E3;
+  --color-chart-time-quiet: #62A5EC;
   --color-series-2: #C2570C;
   --color-series-3: #12305F;
   --color-series-4: #0A7E8C;

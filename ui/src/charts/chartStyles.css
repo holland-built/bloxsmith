@@ -1,0 +1,40 @@
+.chart-drawing { min-width: 0; }
+.chart-number-label { fill: var(--color-txt); --text-note: var(--chart-label-size); font-size: var(--text-note); font-weight: 600; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.chart-axis-label { --text-note: var(--chart-label-size); font-size: var(--text-note); font-weight: 500; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.chart-sideways-rows { display: grid; gap: 12px; }
+.chart-sideways-row { display: block; min-width: 0; color: inherit; text-decoration: none; }
+.chart-sideways-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 5px; font-size: var(--text-copy); line-height: 20px; }
+.chart-sideways-heading > span { min-width: 0; overflow-wrap: anywhere; }
+.chart-sideways-heading > strong { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart-sideways-track { height: 18px; position: relative; background: var(--color-chart-grid); border-radius: 6px; overflow: hidden; }
+.chart-sideways-mark { position: absolute; top: 0; height: 18px; border-radius: 6px; }
+.chart-sideways-mark[data-unfinished] { border: 1px dashed; }
+.chart-sideways-zero { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--color-chart-tick); }
+.chart-show-all { margin-top: 14px; min-height: 40px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--color-field-border); background: transparent; color: var(--color-txt); font-size: var(--text-copy); line-height: 20px; font-weight: 600; font-family: var(--font-sans); cursor: pointer; }
+.chart-show-all:focus-visible, .chart-sideways-row:focus-visible, .chart-split-item:focus-visible, .chart-mark-link:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+.chart-split-track { display: flex; gap: 3px; height: 72px; border-radius: 10px; background: var(--color-chart-no-data); position: relative; overflow: hidden; }
+.chart-split-part { display: block; flex: none; height: 72px; }
+.chart-split-part[data-state="warn"] { border: 1.5px solid var(--color-status-warning-edge); }
+.chart-split-part[data-unfinished] { border: 1px dashed; }
+.chart-split-part:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -3px; }
+.chart-split-zero { position: absolute; inset: 0; display: grid; place-content: center; color: var(--color-muted); border: 1px solid var(--color-chart-no-data-edge); border-radius: 10px; }
+.chart-split-key { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(92px, 100%), 1fr)); gap: 12px; margin-top: 16px; }
+.chart-split-item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; border-top: 4px solid; padding-top: 8px; font-size: var(--text-copy); line-height: 20px; overflow-wrap: anywhere; }
+.chart-split-item strong { font-size: var(--text-figure); line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart-big-number { --text-figure: var(--chart-number-size); font-size: var(--text-figure); line-height: 1.05; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.chart-ring-number { --text-figure: var(--chart-ring-number-size); font-size: var(--text-figure); line-height: 1.05; letter-spacing: -.02em; font-weight: 600; font-variant-numeric: tabular-nums; max-width: 120px; overflow-wrap: anywhere; text-align: center; }
+@media (hover: hover) {
+  .chart-show-all:hover { background: var(--color-accent-muted); }
+}
+@media print {
+  .chart-drawing, .chart-sideways { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .chart-split-part { border: 1px solid var(--color-txt); }
+  .chart-sideways-track { outline: 1px solid var(--color-txt); }
+}
+@media (forced-colors: active) {
+  .chart-drawing svg path, .chart-drawing svg rect { stroke: CanvasText; }
+  .chart-number-label, .chart-axis-label { fill: CanvasText; }
+  .chart-sideways-track, .chart-sideways-mark { border: 1px solid CanvasText; }
+  .chart-split-track, .chart-split-part { border: 1px solid CanvasText; }
+  .chart-split-item { border-top-color: CanvasText !important; }
+}

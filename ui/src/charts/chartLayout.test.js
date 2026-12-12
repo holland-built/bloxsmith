@@ -16,14 +16,14 @@ test('bar direction measures names and numbers, while time bars keep their direc
   assert.equal(layout.barLayout(days, 390, { type: 'stackedBars', orientation: 'sideways', measure }).sideways, true)
   for (const count of [1, 30]) {
     const got = layout.barLayout(rows(Array(count).fill(1)), 390, { type: 'timeBars', measure })
-    assert.equal(got.height, 220)
-    assert.ok(got.barWidth <= 40 && got.barWidth <= got.slot * 0.8)
+    assert.equal(got.height, 260)
+    assert.equal(got.barWidth, Math.min(120, got.slot * 0.86))
   }
   const side = layout.barLayout(days, 390, { orientation: 'sideways', measure })
-  assert.equal(side.height, 30 * 26 + 8)
-  assert.equal(side.barWidth, 16)
-  assert.deepEqual(layout.barLayout(rows([100000, 100000, 0]), 100, { type: 'timeBars', measure }).labelIndices, [0])
-  assert.deepEqual(layout.barLayout(rows([-9, -2, -2]), 20, { type: 'timeBars', measure }).labelIndices, [1])
+  assert.equal(side.height, 30 * 55 - 12)
+  assert.equal(side.barWidth, 18)
+  assert.deepEqual(layout.barLayout(rows([100000, 100000, 0]), 100, { type: 'timeBars', measure }).labelIndices, [0, 1])
+  assert.deepEqual(layout.barLayout(rows([-9, -2, -2]), 20, { type: 'timeBars', measure }).labelIndices, [0, 1])
   assert.deepEqual(layout.barLayout(rows([0, 0]), 390, { measure }).labelIndices, [0, 1])
 })
 
@@ -121,4 +121,68 @@ test('names cut to fit keep their start and end', () => {
   assert.equal(layout.cut('www.facebook.com.', 20), 'www.facebook.com.')
   const short = layout.cut('e1234.dscb.akamaiedge.example-cdn.net.', 20)
   assert.ok(short.length <= 20 && short.startsWith('e1234') && short.endsWith('cdn.net.') && short.includes('…'), short)
+})
+
+test('crowded time labels keep high, low and latest without touching; zero periods have no label', () => {
+  const data = rows(Array.from({ length: 24 }, (_, i) => i === 5 ? 12.9 : i === 17 ? 10.5 : i === 23 ? 10.6 : 12))
+  assert.deepEqual(layout.barLayout(data, 316, { type: 'timeBars', measure }).labelIndices, [5, 17, 23])
+  const quiet = rows(Array.from({ length: 24 }, (_, i) => i === 8 ? 50 : i === 9 ? 4 : 0))
+  assert.deepEqual(layout.barLayout(quiet, 316, { type: 'timeBars', measure }).labelIndices, [8, 9])
+  assert.deepEqual(layout.barLayout(rows([0, 0]), 390, { type: 'timeBars', measure }).labelIndices, [])
+  assert.equal(layout.compact(28032), '28K')
+  assert.equal(layout.exactNumber(28032), '28,032')
+  assert.equal(layout.exactNumber(0.04), '0.04')
+  assert.match(layout.describeChartPoints([{ name: 'Small', value: 0.04 }, { name: 'Large', value: 28032 }]), /Small 0\.04, Large 28,032/)
+})
+
+test('narrow dates shorten and clock hours use everyday words', () => {
+  assert.deepEqual(layout.axisNames(['Dec 5', 'Dec 6', 'Dec 7'], 120, measure).names, ['Dec 5', '6', '7'])
+  assert.deepEqual(layout.axisNames(['09:00 AM', '03:00 PM'], 390, measure).names, ['9 AM', '3 PM'])
+  assert.deepEqual(layout.axisNames(['Sunday Dec 5', 'Monday Dec 6'], 390, measure).names, ['Sunday Dec 5', 'Monday Dec 6'])
+})
+
+test('split widths keep tiny positive parts visible and never turn missing or negative data into zero', () => {
+  const widths = layout.splitWidths([990, 9, 1], 316)
+  assert.equal(widths.reduce((sum, width) => sum + width, 0), 310)
+  assert.ok(widths.every(width => width >= 10))
+  assert.deepEqual(layout.splitWidths([0, 0], 316), [0, 0])
+  assert.deepEqual(layout.splitWidths([100, 0], 316), [316, 0])
+  assert.throws(() => layout.splitWidths([100, -1], 316), /negative/)
+  assert.throws(() => layout.splitWidths([100, null], 316), /missing/)
+})
+
+test('up and down uses the same scale without changing the source counts', () => {
+  const input = [{ name: 'A', blocked: 100, allowed: 10 }, { name: 'B', blocked: 0, allowed: null }, { name: 'C' }]
+  const parts = [{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]
+  const result = layout.upDownRows(input, parts)
+  assert.equal(result[0].blocked, 100)
+  assert.equal(result[0].allowed, -10)
+  assert.equal(result[0].source.allowed, 10)
+  assert.equal(result[1].allowed, undefined)
+  assert.equal(result.length, 2)
+  assert.equal(input[0].allowed, 10)
+  assert.throws(() => layout.upDownRows(input, [parts[0]]), /two/)
+  const negative = layout.upDownRows([{ name: 'Change', blocked: 100, allowed: -10 }], parts)[0]
+  assert.equal(negative.positive, 110)
+  assert.equal(negative.negative, 0)
+  assert.equal(negative.source.allowed, -10)
+})
+
+test('line high, low and latest include real zero points', () => {
+  assert.deepEqual(layout.labelIndices(rows([0, 5, 0]), 390, measure, true, true, false), [0, 1, 2])
+})
+
+test('sideways tiny stacks share a minimum size and stay joined in either direction', () => {
+  const parts = [{ key: 'a' }, { key: 'b' }]
+  assert.deepEqual(layout.sidewaysSegments({ a: .0001, b: .0003 }, parts, 0, 100, 300), [{ left: 0, width: .75 }, { left: .75, width: 2.25 }])
+  assert.deepEqual(layout.sidewaysSegments({ a: -.0001, b: -.0003 }, parts, -100, 0, 300), [{ left: 299.25, width: .75 }, { left: 297, width: 2.25 }])
+  assert.deepEqual(layout.sidewaysSegments({ a: 0, b: undefined }, parts, 0, 1, 300), [null, null])
+})
+
+test('the 2px up/down gap shifts bars without shortening them or changing their shared scale', () => {
+  const up = layout.upDownBox({ y: 20, height: 180 }, 900)
+  const down = layout.upDownBox({ y: 220, height: -20 }, -100)
+  assert.equal(up.height / -down.height, 9)
+  assert.equal(down.y + down.height - (up.y + up.height), 2)
+  assert.equal(layout.upDownBox({ y: 200.02, height: -.02 }, -.1).height, -.02)
 })

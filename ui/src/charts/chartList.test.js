@@ -2,19 +2,31 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as charts from './chartList.js'
 
-test('the approved list owns all ten types, sizes, state roles and unknown-type errors', () => {
-  assert.deepEqual(Object.keys(charts.chartList), ['bars', 'stateBars', 'timeBars', 'area', 'line', 'stackedBars', 'ring', 'stateRing', 'number', 'table'])
+test('the approved list owns all twelve types, sizes, state roles and unknown-type errors', () => {
+  assert.deepEqual(Object.keys(charts.chartList), ['bars', 'stateBars', 'timeBars', 'area', 'line', 'stackedBars', 'upDownBars', 'splitBar', 'ring', 'stateRing', 'number', 'table'])
   for (const entry of Object.values(charts.chartList)) {
     assert.deepEqual(Object.keys(entry), ['name', 'use', 'data', 'size', 'colours', 'legend', 'numbers', 'empty'])
     for (const key of ['name', 'use', 'data', 'legend', 'numbers', 'empty']) assert.ok(entry[key].length > 0, key)
   }
-  assert.deepEqual(charts.chartSizes, { plot: 220, ring: 160, number: 160, row: 26, maxBar: 40, sidewaysBar: 16, minBar: 4, minSidewaysBar: 3 })
+  assert.deepEqual(charts.chartSizes, { plot: 260, ring: 200, number: 160, row: 55, maxBar: 120, sidewaysBar: 18, minBar: 4, minSidewaysBar: 3 })
   assert.equal(charts.chartList.bars.size, charts.chartSizes.plot)
-  assert.equal(charts.chartList.stateRing.size, charts.chartSizes.ring)
+  assert.equal(charts.chartList.stateRing.size, charts.chartSizes.plot)
   assert.equal(charts.chartList.number.size, charts.chartSizes.number)
   assert.deepEqual(charts.stateColours, { ok: 'var(--color-status-success-quiet)', warn: 'var(--color-status-warning)', crit: 'var(--color-status-error)', unknown: 'var(--color-chart-other)' })
   assert.throws(() => charts.chartType('pie'), /Unknown chart type: pie/)
   assert.throws(() => charts.chartType('toString'), /Unknown chart type/)
+})
+
+test('split states are solid, unknown is teal, other is grey, and the latest time bar keeps the saved colour', () => {
+  assert.equal(charts.rowColour({ state: 'ok' }, 'splitBar'), 'var(--color-status-success)')
+  assert.equal(charts.rowColour({ state: 'warn' }, 'splitBar'), 'var(--color-status-warning-fill)')
+  assert.equal(charts.rowColour({ state: 'unknown' }, 'splitBar'), 'var(--color-series-4)')
+  assert.equal(charts.rowColour({ state: 'other' }, 'splitBar'), charts.otherColour)
+  assert.equal(charts.chartList.stateRing.colours, charts.splitColours)
+  assert.equal(charts.timeColour(0, 7), 'var(--color-chart-time-quiet)')
+  assert.equal(charts.timeColour(6, 7), 'var(--color-series-1)')
+  assert.equal(charts.timeColour(6, 7, 3), 'var(--color-series-3)')
+  assert.match(charts.timeColour(0, 7, 3), /color-mix.*series-3/)
 })
 
 test('state colors ignore presentation data and keep Other neutral', () => {
