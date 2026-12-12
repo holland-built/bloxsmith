@@ -38,13 +38,15 @@ for (const [route, name] of PAGES) {
     await expect(about.locator('dd').nth(2)).toContainText(marker);
     await expect(about.locator('dd svg')).toHaveCount(1);
     await expect(about.locator('dd svg')).toHaveAttribute('aria-hidden', 'true');
-    // The block is introductory content, before any arrangeable panels.
-    expect(await about.evaluate((el) => {
+    // The block is introductory content, before any arrangeable panels. On
+    // Overview the big charts come straight after the briefing (the look picked
+    // on 2026-12-12), so there it opens the details below them.
+    expect(await about.evaluate((el, chartsFirst) => {
       const title = document.querySelector('main h1')!;
-      const firstPanel = document.querySelector('main [data-card-grid]');
+      const firstPanel = chartsFirst ? null : document.querySelector('main [data-card-grid]');
       return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
         && (!firstPanel || !!(el.compareDocumentPosition(firstPanel) & Node.DOCUMENT_POSITION_FOLLOWING));
-    })).toBe(true);
+    }, route === 'overview')).toBe(true);
 
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog');
