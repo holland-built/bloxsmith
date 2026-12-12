@@ -52,7 +52,7 @@ test('a panel header shows the ⓘ and one "…"; Move and Take off the page wai
   await expect(buttons.nth(0)).toHaveAccessibleName('About: License inventory');
   await expect(buttons.nth(1)).toHaveAccessibleName('Options: License inventory');
 
-  // One "…" per panel, on all three, and neither of the two buttons it holds
+  // One "…" per panel, on all eight, and neither of the two buttons it holds
   // is on screen anywhere.
   await expect(page.locator('[data-panel-menu-toggle]')).toHaveCount(PANELS);
   for (const sel of ['[data-layout-handle]', '[data-layout-hide]']) {

@@ -75,8 +75,9 @@ test('A13: Hide is a button, the words are whole, and the squares say they are d
   await expect(page.locator('[data-board-row="DNS"]')).toContainText('No open issues');
   await expect(page.locator('[data-board]')).not.toContainText('None open');
   await expect(fact(page, 'Changes')).toContainText(/in the last \d+ hours?/);
-  const head = page.locator('[data-board]').getByRole('columnheader', { name: 'Last 10 days' });
-  expect((await head.boundingBox())!.width).toBeGreaterThan(40);
+  const services = page.locator('[data-panel-id="overview-services"]');
+  await expect(services.getByText('Last 10 days', { exact: true })).toBeVisible();
+  await expect(services.getByText('Today', { exact: true })).toBeVisible();
 });
 
 test('A11: a dead inventory feed gives Open issues one message with Try again, and no dash counts', async ({ page }) => {

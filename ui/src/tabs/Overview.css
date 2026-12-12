@@ -98,7 +98,8 @@
 .ov-strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; min-width: 0 }
 .ov-day { height: 38px; min-width: 0; border-radius: 6px; display: block }
 .ov-day.ok { background: var(--color-ok) }
-.ov-day.warn { background: var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-crit) }
+/* Review carries a dark foot, so it differs from Needs action without colour. */
+.ov-day.warn { background: linear-gradient(to top, var(--color-status-warning-foot) 0 6px, transparent 6px) var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-crit) }
 .ov-day.none { background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
 
 .ov-dot { display: inline-block; width: 8px; height: 8px; @apply rounded-full; flex: none; background: var(--ov-muted) }

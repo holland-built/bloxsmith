@@ -388,7 +388,7 @@ function Tiles({ board, dns, health }) {
 // an outline ("no record"), never a green day. Today also takes the service's
 // own state, and is green only when the row is Healthy.
 // A day's severity in words, so a tile never relies on its colour alone.
-const DAY_WORD = { warn: 'Review, ', crit: 'Needs action, ', ok: 'OK, ', none: 'No data, ' }
+const DAY_WORD = { warn: 'Review, ', crit: 'Needs action, ', ok: 'OK, ', none: 'No record, ' }
 
 function Strip({ issues, state, v, days = 10 }) {
   const now = Date.now() / 1000
@@ -409,7 +409,7 @@ function Strip({ issues, state, v, days = 10 }) {
     <div className="ov-strip">
       {cells.map((c) => (
         <Tip key={c.start} className={`ov-day ${c.sev ?? 'none'}`}
-          tip={c.sev == null ? `${seenDay(c.start)}: no data` : `${DAY_WORD[c.sev] ?? ''}${seenDay(c.start)}: ${c.n ? `${c.n} open` : 'nothing open'}${c.today && state?.meta ? ` · ${state.meta}` : ''}`}>
+          tip={c.sev == null ? `${seenDay(c.start)}: nothing on record` : `${DAY_WORD[c.sev] ?? ''}${seenDay(c.start)}: ${c.n ? `${c.n} open` : 'nothing open'}${c.today && state?.meta ? ` · ${state.meta}` : ''}`}>
           <span className="sr-only">{DAY_WORD[c.sev ?? 'none']}{seenDay(c.start)}</span>
         </Tip>
       ))}
@@ -766,7 +766,8 @@ function OverviewHosts({ panelId, inventory }) {
       ) : hosts.length === 0 ? <Empty>{totals.hosts > 0 ? 'No hosts read yet' : 'No hosts found'}</Empty> : (
         <>
           <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[0].value)} of {n0(hosts.length)}</span><span>hosts are not online</span></div>
-          <Chart type="splitBar" label="Hosts" data={counts} unit="hosts" />
+          {/* A state nobody is in is left out: "Unknown 0%" would claim a measurement. */}
+          <Chart type="splitBar" label="Hosts" data={counts.filter(row => row.value > 0)} unit="hosts" />
           {partial && <p className="text-note text-muted mt-2">{n0(hosts.length)} of {n0(totals.hosts)} hosts read{hostsStatus === 'error' ? ' · partly read' : ''}</p>}
           {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
         </>
@@ -841,7 +842,7 @@ function ServiceHistory({ panelId, board, dns }) {
         ))}
         <div className="ov-service-row"><span /><div className="ov-service-dates"><span>{first.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>Today</span></div></div>
       </div>
-      <div className="ov-service-key">{[['crit', 'Needs action'], ['warn', 'Review'], ['ok', 'OK'], ['none', 'No data']].map(([state, word]) => <span key={state}><i className={`ov-day ${state}`} aria-hidden="true" />{word}</span>)}</div>
+      <div className="ov-service-key">{[['crit', 'Needs action'], ['warn', 'Review'], ['ok', 'OK'], ['none', 'No record']].map(([state, word]) => <span key={state}><i className={`ov-day ${state}`} aria-hidden="true" />{word}</span>)}</div>
     </Card>
   )
 }

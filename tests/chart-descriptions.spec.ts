@@ -80,8 +80,8 @@ const descriptionOf = async (page: Page, name: string) =>
 // whose description says every part, and a tip on each part you can see.
 for (const [tab, name, says] of [
   // "ok" counts as online (lib/statusBucket.js); it used to be drawn as Other.
-  ['infra', 'Host Status chart', 'Hosts: Not online 1, Review 1, Active 1, Unknown 0, Other 0.'],
-  ['overview', 'Hosts chart', 'Hosts: Not online 1, Review 1, Active 1, Unknown 0, Other 0.'],
+  ['infra', 'Host Status chart', 'Hosts: Not online 1, Review 1, Active 1.'],
+  ['overview', 'Hosts chart', 'Hosts: Not online 1, Review 1, Active 1.'],
   ['network', 'Utilization Distribution chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
   ['overview', 'Subnets chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
 ] as const) {

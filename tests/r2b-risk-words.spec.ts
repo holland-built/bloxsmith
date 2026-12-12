@@ -35,7 +35,7 @@ test('R2-C1: Block is offered on a row that was only logged, not on one already 
 test('R2-C2: each Blocked number says the time it covers', async ({ page }) => {
   await page.goto('/#security');
   await expect(panel(page, 'security-response-summary')).toContainText('Blocked, last hour');
-  await expect(panel(page, 'security-threat-feed-activity')).toContainText('Blocked, last 7 days');
+  await expect(panel(page, 'security-threat-feed-activity')).toContainText(/Last 7 days.*120 blocked/);
 });
 
 test('R2-C4 C15: Security says its labels in plain words', async ({ page }) => {

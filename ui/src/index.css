@@ -202,6 +202,7 @@
   --color-status-warning: var(--color-warn);
   --color-status-warning-fill: #FFCE2F;
   --color-status-warning-edge: var(--color-warn);
+  --color-status-warning-foot: #6B4A00;
   --color-chart-other: var(--color-other);
   --color-chart-no-data: var(--color-accent-muted);
   --color-chart-no-data-edge: var(--color-other);
@@ -297,6 +298,7 @@
   --color-status-warning: var(--color-warn);
   --color-status-warning-fill: #FFCE2F;
   --color-status-warning-edge: var(--color-warn);
+  --color-status-warning-foot: #6B4A00;
   --color-chart-other: var(--color-other);
   --color-chart-no-data: var(--color-accent-muted);
   --color-chart-no-data-edge: var(--color-other);

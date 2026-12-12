@@ -12,7 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 // change here means a chart now says a different number: never re-record it to
 // make this file pass. RECORD=1 exists only to add a new chart.
 // 2026-12-12, the big columns: names were reworded by hand ("9 AM", "Under 70%
-// full") and state bars list their empty states. Every number stayed, except
+// full") and the host states lead with Not online. Every number stayed, except
 // Camera's 0.04, which the old chart rounded to a false 0.
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 

@@ -178,7 +178,7 @@ test('a day tile with an open problem names its severity first', async ({ page }
   await open(page, 'overview', '.ov-day');
   const days = page.locator('.ov-day.crit, .ov-day.warn');
   expect(await days.count()).toBeGreaterThan(0);
-  for (const day of await days.all()) await expect(day).toHaveAccessibleDescription(/^(Warning|Critical)\b/);
+  for (const day of await days.all()) await expect(day).toHaveAccessibleDescription(/^(Review|Needs action)\b/);
 });
 
 test('status and severity colours read at 4.5:1 in both themes', async ({ page }) => {
@@ -230,13 +230,13 @@ test('Security: the events panel is by hour, with plain totals and no colour key
   await expect(card.locator('i.rounded-mark')).toHaveCount(0);
 });
 
-test('Security: Threat Feed Activity has its two-series legend above the chart', async ({ page }) => {
+test('Security: Threat Feed Activity prints its two totals, with their colours, above the chart', async ({ page }) => {
   await open(page, 'security');
   const card = page.locator('[data-panel-id="security-threat-feed-activity"]');
-  await expect(card.getByText('Blocked, last 7 days', { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(card.locator('.chart-legend i')).toHaveCount(2);
-  await expect(card.locator('.chart-legend')).toHaveText('BlockedAllowed');
-  const legend = await card.locator('.chart-legend').boundingBox();
+  await expect(card.getByText('Last 7 days', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(card.locator('.chart-totals i')).toHaveCount(2);
+  await expect(card.locator('.chart-totals')).toHaveText('120 blocked0 allowed');
+  const legend = await card.locator('.chart-totals').boundingBox();
   const chart = await card.locator('.recharts-surface').boundingBox();
   expect(legend!.y + legend!.height).toBeLessThanOrEqual(chart!.y);
 });

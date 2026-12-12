@@ -123,7 +123,8 @@ test('with the incidents and health feeds dead, no tile or row says Healthy and 
   await expect(tile(page, 'DNS')).toContainText('Not checked', { timeout: 20_000 });
   for (const name of ['DNS', 'DHCP', 'Security']) await expect(tile(page, name)).not.toContainText('Healthy');
   await expect(page.locator('[data-board]')).not.toContainText('Healthy');
-  await expect(page.locator('[data-board] .ov-day.ok')).toHaveCount(0);
+  await expect(page.locator('[data-panel-id="overview-services"] .ov-strip')).toHaveCount(5);
+  await expect(page.locator('.ov-strip .ov-day.ok')).toHaveCount(0);
 });
 
 test('a service whose health check answers unknown is not Healthy', async ({ page }) => {
@@ -139,7 +140,7 @@ test('a past day with no issue on record is an outline, never green', async ({ p
   await installBaselineWorld(page);
   await page.route('**/api/incidents*', (route) => json(route, { incidents: [] }));
   await page.goto('/#overview');
-  const days = row(page, 'DNS').locator('.ov-day');
+  const days = page.locator('[data-panel-id="overview-services"] .ov-service-row', { hasText: 'DNS' }).locator('.ov-day');
   await expect(days).toHaveCount(10, { timeout: 20_000 });
   for (let i = 0; i < 9; i++) await expect(days.nth(i)).toHaveClass(/\bnone\b/);
 });

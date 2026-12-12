@@ -59,18 +59,20 @@ for (const width of [961, 1100, 1320]) {
   });
 }
 
-test('Service details starts within the first screen at 2000x900', async ({ page }) => {
+// The big charts took the place under the briefing on 2026-12-12 (the owner
+// asked for an all-new Overview), so they are what the first screen must reach.
+test('the charts start within the first screen at 2000x900', async ({ page }) => {
   await page.setViewportSize({ width: 2000, height: 900 });
   await busyWorld(page);
-  const box = await page.getByRole('heading', { name: 'Service details' }).boundingBox();
+  const box = await page.getByRole('heading', { name: 'Charts', exact: true }).boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(900);
 });
 
-test('a long list still leaves Service details on the first screen at 2000x900', async ({ page }) => {
+test('a long list still leaves the charts on the first screen at 2000x900', async ({ page }) => {
   await page.setViewportSize({ width: 2000, height: 900 });
   await busyWorld(page, 6);
   await expect(page.locator('[data-problem]')).toHaveCount(14);
-  const box = await page.getByRole('heading', { name: 'Service details' }).boundingBox();
+  const box = await page.getByRole('heading', { name: 'Charts', exact: true }).boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(900);
 });
 

@@ -20,7 +20,10 @@ async function orangeFill(page: Page, root = result(page)) {
     return painted;
   });
   expect(color).toMatch(/^rgb/);
-  await expect(root.locator('.recharts-bar-rectangle path').first()).toHaveCSS('fill', color);
+  // Sideways bars are page elements, so their colour is a background.
+  const bar = root.locator('.recharts-bar-rectangle path, .chart-sideways-mark').first();
+  await expect(bar).toBeVisible();
+  await expect.poll(() => bar.evaluate(el => el.matches('path') ? getComputedStyle(el).fill : getComputedStyle(el).backgroundColor)).toBe(color);
 }
 test('Table shows chart rows and Sideways bar draws horizontal bars', async ({ page }) => {
   await page.goto('/#chart');
@@ -33,9 +36,8 @@ test('Table shows chart rows and Sideways bar draws horizontal bars', async ({ p
   await result(page).getByRole('button', { name: 'Sideways bar', exact: true }).click();
   await expect(table).toHaveCount(0);
   await expect(result(page).getByRole('button', { name: 'Sideways bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(result(page).locator('.recharts-bar-rectangle path').first()).toHaveAttribute('width', /[1-9]/);
-  const horizontal = await result(page).locator('.recharts-bar-rectangle path').first().evaluate(el => Number(el.getAttribute('width')) > Number(el.getAttribute('height')));
-  expect(horizontal).toBe(true);
+  const bar = (await result(page).locator('.chart-sideways-mark').first().boundingBox())!;
+  expect(bar.width).toBeGreaterThan(bar.height);
 });
 test('unavailable Line explains itself on hover and keyboard focus', async ({ page }) => {
   await page.goto('/#chart');
@@ -145,7 +147,7 @@ test('time charts distinguish Line and Area and keep each split series', async (
   await expect(result(page).locator('.recharts-area-area')).toHaveCount(2);
   await expect(result(page).getByRole('button', { name: 'Doughnut', exact: true })).toHaveAttribute('aria-disabled', 'true');
   await result(page).getByRole('button', { name: 'Sideways bar', exact: true }).click();
-  await expect(result(page).locator('.recharts-bar')).toHaveCount(2);
+  await expect(result(page).locator('.chart-sideways-row').first().locator('.chart-sideways-mark')).toHaveCount(2);
   await result(page).getByRole('button', { name: 'Table', exact: true }).click();
   await expect(result(page).getByRole('table').getByRole('row')).toHaveCount(5);
   await expect(result(page).getByRole('table')).toContainText('41');
@@ -186,7 +188,7 @@ test('the pressed button matches the drawing when a narrow card lays bars sidewa
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#chart');
     await page.reload();
-    const bar = result(page).locator('.recharts-bar-rectangle path').first();
+    const bar = result(page).locator('.recharts-bar-rectangle path, .chart-sideways-mark').first();
     await expect(bar).toBeVisible();
     await page.waitForTimeout(300);
     const lying = (await bar.boundingBox())!.width > (await bar.boundingBox())!.height;
@@ -202,7 +204,7 @@ test('with no bars on screen, the pressed button still follows the pick', async 
   await expect(result(page).getByRole('button', { name: 'Bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.route('**/api/chart?*', route => route.fulfill({ json: { status: 'ok', rows: [], query: {} } }));
   await pickOption(page.getByLabel('Split by'), { label: 'Domain' });
-  await expect(result(page).locator('.recharts-bar-rectangle')).toHaveCount(0);
+  await expect(result(page).locator('.recharts-bar-rectangle, .chart-sideways-mark')).toHaveCount(0);
   await result(page).getByRole('button', { name: 'Sideways bar', exact: true }).click();
   await expect(result(page).getByRole('button', { name: 'Sideways bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

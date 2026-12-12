@@ -321,7 +321,8 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
   const loaded = hosts.length
   const total = totalHosts ?? loaded
   const partial = totalHosts != null && totalHosts !== loaded
-  const chartData = hostBuckets(hosts)
+  // A state nobody is in is left out: "Unknown 0%" would claim a measurement.
+  const chartData = hostBuckets(hosts).filter(row => row.value > 0)
 
   return (
     <Card span={2} panelId={panelId} title="Host Status">

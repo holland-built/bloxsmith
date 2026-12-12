@@ -92,13 +92,15 @@ for (const theme of ['dark', 'light']) {
       expect(bg).toBe(await computed(page, 'backgroundColor', 'color-mix(in srgb, var(--color-warn) 6%, transparent)'));
     });
 
-    test('B13: healthy marks stay quiet and reach 3:1 on their surfaces', async ({ page }) => {
+    test('B13: healthy marks reach 3:1 on their surfaces, and table marks stay quiet', async ({ page }) => {
       await page.goto('/#network');
-      const bar = panel(page, 'network-utilization-distribution').locator('.recharts-bar-rectangle path').first();
+      const bar = panel(page, 'network-utilization-distribution').locator('.chart-split-part[data-state="ok"]');
       await expect(bar).toBeVisible({ timeout: 20_000 });
-      const barFill = await bar.evaluate((el) => getComputedStyle(el).fill);
-      const fullGreen = await computed(page, 'color', 'var(--color-ok)');
-      expect(barFill, 'healthy chart bars must be paler than full green').not.toBe(fullGreen);
+      // The big state bar is solid green (the picked look, 2026-12-12). The small
+      // marks inside tables stay quiet.
+      const barFill = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const quiet = await computed(page, 'backgroundColor', 'var(--color-status-success-quiet)');
+      expect(quiet).not.toBe(barFill);
       const barContrast = await contrastOnSurface(page, barFill);
       expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
       const tracks = [
@@ -111,16 +113,16 @@ for (const theme of ['dark', 'light']) {
           fill: getComputedStyle(el).backgroundColor,
           surface: getComputedStyle(el.parentElement!).backgroundColor,
         }));
-        expect(fill, `${name} must use the same quiet healthy mark`).toBe(barFill);
+        expect(fill, `${name} must use the same quiet healthy mark`).toBe(quiet);
         const ratio = await contrastOnSurface(page, fill, surface);
         expect(ratio, `${name} fill ${fill} on ${surface}`).toBeGreaterThanOrEqual(3);
         console.log(`${theme} ${name} healthy contrast: ${ratio.toFixed(4)}:1`);
       }
       await page.goto('/#infra');
-      const slice = panel(page, 'infra-host-status').locator('.recharts-pie-sector path').first();
+      const slice = panel(page, 'infra-host-status').locator('.chart-split-part[data-state="ok"]');
       await expect(slice).toBeVisible({ timeout: 20_000 });
-      const sliceFill = await slice.evaluate((el) => getComputedStyle(el).fill);
-      expect(sliceFill, 'healthy donut slices must match the quiet bars').toBe(barFill);
+      const sliceFill = await slice.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(sliceFill, 'healthy hosts must match healthy networks').toBe(barFill);
       const sliceContrast = await contrastOnSurface(page, sliceFill);
       expect(sliceContrast, `slice fill ${sliceFill}`).toBeGreaterThanOrEqual(3);
       console.log(`${theme} healthy contrast: chart ${barContrast.toFixed(4)}:1; donut ${sliceContrast.toFixed(4)}:1`);
