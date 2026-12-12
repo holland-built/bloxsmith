@@ -1,3 +1,4 @@
+import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
@@ -218,22 +219,8 @@ function subnetSize(network, total) {
 const barColor = (status) => status.label === 'Healthy' ? 'var(--color-status-success-quiet)' : status.color
 
 function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
-  const BANDS = [
-    { key: 'ok', label: `<${UTIL_WARN}%`, test: (u) => utilBand(u) === 'ok' },
-    { key: 'warn', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%`, test: (u) => utilBand(u) === 'warn' },
-    { key: 'crit', label: `≥${UTIL_CRIT}%`, test: (u) => utilBand(u) === 'crit' },
-  ]
-  // A subnet with no reported utilisation belongs in no band — counted as 0 it
-  // lands in "<70%" and inflates the healthy bar with subnets nobody measured.
-  // It is excluded from the bands and declared in the scope label.
-  const measured = subnets.filter((s) => num(s.util) !== null)
-  const unmeasured = subnets.length - measured.length
-  const counts = BANDS.map((b) => ({
-    name: b.label,
-    value: measured.filter((s) => b.test(num(s.util))).length,
-    state: b.key,
-  }))
-  const hasData = measured.length > 0
+  const { counts, measured, unmeasured } = subnetBands(subnets)
+  const hasData = measured > 0
   const estateTotal = Number.isFinite(totals?.subnets) ? totals.subnets : null
   const unmeasuredLabel = unmeasured > 0 ? ` · ${unmeasured.toLocaleString()} util unknown` : ''
   // "0 loaded" over a dead feed reads as an empty estate; the count is
@@ -248,7 +235,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
     <Card panelId={panelId} span={4} title="Utilization Distribution" right={<span className="text-note text-muted">{scopeLabel}</span>}>
       {!hasData ? (
         loading && subnets.length === 0 ? (
-          <ChartLoading type="stateBars" />
+          <ChartLoading type="splitBar" />
         ) : subnetsStatus === 'error' ? (
           <FeedUnavailable label="Couldn't load Utilization Distribution" reason={COULD_NOT_READ} />
         ) : subnets.length > 0 ? (
@@ -257,9 +244,7 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
           <Empty>No subnets found</Empty>
         )
       ) : (
-        /* Already said "<70% · 486 subnets" before ChartTip existed; that
-           tooltip now lives in charts/CategoryBars.jsx along with the bars. */
-        <Chart type="stateBars" label="Utilization Distribution" data={counts} unit="subnets" />
+        <Chart type="splitBar" label="Utilization Distribution" data={counts} unit="subnets" />
       )}
     </Card>
   )

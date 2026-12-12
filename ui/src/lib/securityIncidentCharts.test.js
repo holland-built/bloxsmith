@@ -1,3 +1,5 @@
+import { threatDays } from './trafficCharts.js'
+import { partTotal } from '../charts/chartLayout.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -16,7 +18,7 @@ function panel(file, name) {
   let now, cursor
   const memo = []
   const component = vm.runInNewContext(`${code}\n${name}`, {
-    ...sampleCount, unfinishedBucket, fmtShortDay,
+    ...sampleCount, unfinishedBucket, fmtShortDay, threatDays,
     Date: class extends Date { static now() { return now } },
     React: { Fragment: 'fragment' }, lazy: () => 'old-chart', Suspense: 'suspense',
     Chart: 'chart', ChartLoading: 'chart-loading', Skeleton: 'skeleton',
@@ -61,7 +63,7 @@ test('threat hours keep local hour labels and counts without an unfinished bar',
   const props = chart(render({ hub: { data: {} }, events }), 'timeBars', 'Threat events by hour')
   assert.equal(props.unit, 'events')
   assert.deepEqual(plain(props.data), Array.from({ length: 24 }, (_, hour) => ({
-    name: `${hour}:00`, value: hour === new Date(ms).getHours() ? 3 : 0,
+    name: new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' }), value: hour === new Date(ms).getHours() ? 3 : 0, ...(hour === new Date(ms).getHours() ? { latest: true } : {}),
   })))
 })
 
@@ -75,15 +77,17 @@ test('threat feed keeps totals and series order and marks only the running UTC d
     { day: '2026-12-11', action: 'log', requests: 700 },
   ] } }
   const tree = render({ threats })
-  const props = chart(tree, 'stackedBars', 'Threat feed activity')
+  const props = chart(tree, 'upDownBars', 'Threat feed activity')
   assert.deepEqual(plain(props.series), [{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }])
   assert.deepEqual(plain(props.data), [
     { name: '2026-12-12', blocked: 14, allowed: 3, unfinished: true },
     { name: '2026-12-11', blocked: 0, allowed: 5 },
   ])
   assert.equal(props.tickFormat('2026-12-12'), 'Dec 12')
-  assert.deepEqual(nodes(tree, 'span').filter(n => n.props.className === 'text-figure font-semibold').map(n => n.props.children[0]), ['14', '8'])
-  const nextDay = chart(render({ threats }, '2026-12-13T00:00:00Z'), 'stackedBars', 'Threat feed activity')
+  // The chart prints the two totals above its bars, from these same rows.
+  assert.deepEqual(['blocked', 'allowed'].map(key => partTotal(props.data, key)), [14, 8])
+  assert.equal(partTotal([...props.data, { blocked: null, allowed: null }], 'blocked'), null, 'a day with no reading makes the total unknown')
+  const nextDay = chart(render({ threats }, '2026-12-13T00:00:00Z'), 'upDownBars', 'Threat feed activity')
   assert.ok(nextDay.data.every(row => !Object.hasOwn(row, 'unfinished')), 'cached data must finish at UTC midnight')
 })
 
@@ -109,7 +113,7 @@ test('action volume keeps UTC days, counts and priorities and finishes at midnig
 
 for (const [file, name, type, loading, empty, failed, message] of [
   ['Security', 'SeverityHero', 'timeBars', { hub: { loading: true }, events: [] }, { hub: {}, events: [] }, { hub: { error: new Error('offline') }, events: [] }, 'No threat events found'],
-  ['Security', 'ThreatFeed', 'stackedBars', { threats: { loading: true } }, { threats: {} }, { threats: { error: new Error('offline') } }, 'No threat feed activity found'],
+  ['Security', 'ThreatFeed', 'upDownBars', { threats: { loading: true } }, { threats: {} }, { threats: { error: new Error('offline') } }, 'No threat feed activity found'],
   ['Incidents', 'ActionTrendStrip', 'timeBars', { rows: [], loading: true }, { rows: [] }, { rows: [], error: new Error('offline') }, 'No suggested actions to show over time'],
 ]) {
   test(`${name} uses the shared loading size and keeps empty and failed states`, () => {

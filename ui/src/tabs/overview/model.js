@@ -3,6 +3,8 @@
 // fetches. Nothing is estimated, and a feed that did not answer stays
 // "not checked" rather than becoming a 0 or a green mark.
 
+import { parseHour } from '../../lib/dates.js'
+import { reading } from '../../lib/dnsCompare.js'
 import { SEV_WORD } from '../../lib/severity.js'
 
 const DAY_S = 86400
@@ -168,11 +170,12 @@ export function dnsTrend(dns) {
   const failed = (!!dns.error && !dns.data) || dns.data?.status === 'error'
   if (dns.loading && !dns.data) return { state: 'loading' }
   if (failed) return { state: 'error' }
-  const rows = (dns.data?.rows ?? []).filter((r) => Number.isFinite(Number(r.avg_value)))
+  const rows = dns.data?.rows ?? []
   if (!rows.length) return { state: 'empty' }
-  const now = Number(rows.at(-1).avg_value)
-  const was = rows.length > 1 ? Number(rows[0].avg_value) : null
-  const hours = rows.length > 1 ? Math.round((new Date(rows.at(-1).hour) - new Date(rows[0].hour)) / 3600000) : null
+  const now = reading(rows.at(-1).avg_value)
+  if (now === null) return { state: 'error' }
+  const was = rows.length > 1 ? reading(rows[0].avg_value) : null
+  const hours = rows.length > 1 ? Math.round((parseHour(rows.at(-1).hour) - parseHour(rows[0].hour)) / 3600000) : null
   const pct = was > 0 && Number.isFinite(hours) && hours > 0 ? Math.round(((now - was) / was) * 100) : null
   return { state: 'ok', now, was, hours, pct }
 }

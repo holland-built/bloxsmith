@@ -354,6 +354,17 @@ const SEV_COLOUR_PROOFS = [
 // THE CLAIM TABLE.
 // ---------------------------------------------------------------------------
 const CLAIMS = [
+  { panel: 'overview-subnets', says: /The headline counts the subnets read that are 90% full or more/, file: OVERVIEW,
+    proofs: [{ re: /n0\(counts\[2\].value\)/, expect: 'the headline uses the highest fullness band' }, { re: /subnetBands\(subnets\)/, expect: 'the same shared bands as Network' }] },
+  { panel: 'overview-threat-lookups', says: /Blocked and allowed threat lookups each day over the last 7 days/, file: GO_CSP,
+    proofs: [{ re: /"PortunusAggThreat_ch\.timestamp",[\s\S]{0,40}?"dateRange": "last 7 days", "granularity": "day"/, expect: 'the threat endpoint reads seven daily buckets' }] },
+  { panel: 'overview-threat-lookups', says: /The two totals cover the days shown/, file: 'ui/src/charts/CategoryBars.jsx',
+    proofs: [{ re: /partTotal\(data, part\.sourceKey\)/, expect: 'each total adds the same days the chart draws' }] },
+  { panel: 'overview-dns-days', says: /DNS queries each day over the last 7 days, with their total above the columns/, file: 'go/internal/dashboard/analytics.go',
+    proofs: [{ re: /"dimension": "DnsActivityV1\.timestamp",[\s\S]{0,40}?"dateRange": "last 7 days", "granularity": "day"/, expect: 'the volume endpoint reads seven daily buckets' }] },
+  { panel: 'overview-services', says: /The last 10 days of open service issues, with the current service check included today/, file: OVERVIEW,
+    proofs: [{ re: /function Strip\(\{ issues, state, v, days = 10 \}\)/, expect: 'the strip covers ten days' }, { re: /if \(today\) sev = v.sev/, expect: 'today includes the current service state' }] },
+
   {
     panel: 'licence-use',
     says: /Tokens used in each pool, from the latest readings in the last 7 days\./,
@@ -518,13 +529,21 @@ const CLAIMS = [
   {
     panel: 'network-utilization-distribution',
     says: /Green is under 70% full, amber 70–89%, red 90% or more/,
+    file: 'ui/src/lib/inventoryCharts.js',
+    proofs: [
+      { re: /name: `Under \$\{UTIL_WARN\}% full`, value: 0, state: 'ok'/, expect: 'the under-70 band keeps its healthy state' },
+      { re: /name: `\$\{UTIL_WARN\} to \$\{UTIL_CRIT - 1\}% full`, value: 0, state: 'warn'/, expect: '70 to 89 keeps its review state' },
+      { re: /name: `\$\{UTIL_CRIT\}% full or more`, value: 0, state: 'crit'/, expect: '90 or more keeps its critical state' },
+      { re: /row.state === utilBand\(value\)/, expect: 'the shared thresholds decide the bucket' },
+    ],
+  },
+  {
+    panel: 'network-utilization-distribution',
+    says: /Green is under 70% full, amber 70–89%, red 90% or more/,
     file: NETWORK,
     proofs: [
-      { re: /key: 'ok', label: `<\$\{UTIL_WARN\}%`, test: \(u\) => utilBand\(u\) === 'ok'/, expect: "the quiet green bar is utilBand()'s 'ok' band, labelled from UTIL_WARN" },
-      { re: /key: 'warn', label: `\$\{UTIL_WARN\}–\$\{UTIL_CRIT - 1\}%`, test: \(u\) => utilBand\(u\) === 'warn'/, expect: "the amber bar is the 'warn' band, labelled 70–89%" },
-      { re: /key: 'crit', label: `≥\$\{UTIL_CRIT\}%`, test: \(u\) => utilBand\(u\) === 'crit'/, expect: "the red bar is the 'crit' band, labelled from UTIL_CRIT" },
-      { re: /state: b\.key/, expect: 'each bar carries its band state' },
-      { re: /<Chart type="stateBars"/, expect: 'the shared state chart draws these bars' },
+      { re: /subnetBands\(subnets\)/, expect: 'Network uses the shared counts' },
+      { re: /<Chart type="splitBar"/, expect: 'the approved split bar draws the counts' },
     ],
   },
   {
@@ -772,22 +791,20 @@ const CLAIMS = [
   },
   {
     panel: 'security-threat-feed-activity',
-    says: /the green part was blocked, the grey cap on top was let through/,
+    says: /blocked lookups above the baseline and allowed lookups below it/,
     file: SECURITY,
     proofs: [
-      // The step-2 brief freezes wording: the green/grey sentence above is a
-      // reported copy mismatch. These assertions pin the new series wiring.
-      { re: /<Chart\s+type="stackedBars"\s+label="Threat feed activity"/, expect: 'the threat feed uses the approved stacked bars' },
-      { re: /series=\{\[\{ key: 'blocked', name: 'Blocked' \}, \{ key: 'allowed', name: 'Allowed' \}\]\}/, expect: 'Blocked is first at the bottom; Allowed is second on top' },
+      { re: /<Chart\s+type="upDownBars"\s+label="Threat feed activity"/, expect: 'the threat feed uses the approved up and down bars' },
+      { re: /series=\{\[\{ key: 'blocked', name: 'Blocked' \}, \{ key: 'allowed', name: 'Allowed' \}\]\}/, expect: 'Blocked goes up first; Allowed goes down second' },
     ],
   },
   {
     panel: 'security-threat-feed-activity',
-    says: /the green part was blocked, the grey cap on top was let through/,
+    says: /blocked lookups above the baseline and allowed lookups below it/,
     file: CHART_LIST,
     proofs: [
       { re: /export const seriesColours = Object\.freeze\(Array\.from\(\{ length: 8 \}, \(_, i\) => `var\(--color-series-\$\{i \+ 1\}\)`\)\)/, expect: 'the palette starts with series 1, followed by series 2' },
-      { re: /stackedBars: entry\([^\n]*chartSizes\.plot, seriesColours,/, expect: 'stacked bars use that ordered palette' },
+      { re: /upDownBars: entry\([^\n]*chartSizes\.plot, seriesColours,/, expect: 'up and down bars use that ordered palette' },
     ],
   },
   {

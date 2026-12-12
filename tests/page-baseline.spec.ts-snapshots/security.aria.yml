@@ -74,13 +74,17 @@
   - 'button "About: Threat events by hour"': "About: ⓘ"
   - 'button "Options: Threat events by hour"'
   - text: /critical 1 high 2 medium 3 low 4 Info or no severity \d+/
-  - application "Threat events by hour chart": /0:\d+ 2:\d+ 4:\d+ 6:\d+ 8:\d+ \d+:\d+ \d+:\d+ \d+:\d+ \d+:\d+ \d+:\d+ \d+:\d+ \d+:\d+ 0 0 0 0 0 0 0 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0/
+  - application "Threat events by hour chart": /\d+ AM 3 AM 6 AM 9 AM \d+ PM 3 PM 6 PM 9 PM 1 1/
   - text: /Showing the newest 2 of \d+ events\./
   - heading "Threat feed activity" [level=2]
+  - text: Last 7 days
   - 'button "About: Threat feed activity"': "About: ⓘ"
   - 'button "Options: Threat feed activity"'
-  - text: /\d+ Blocked, last 7 days 0 Allowed, last 7 days Blocked Allowed/
-  - application "Threat feed activity chart": /Dec \d+ Dec \d+ \d+ 0/
+  - strong: /\d+/
+  - text: blocked
+  - strong: "0"
+  - text: allowed
+  - application "Threat feed activity chart": /Dec \d+ Dec \d+ \d+ 0 0 0/
   - heading "Threat insights" [level=2]
   - text: "1"
   - 'button "About: Threat insights"': "About: ⓘ"

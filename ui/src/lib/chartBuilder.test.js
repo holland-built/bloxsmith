@@ -12,6 +12,8 @@ import {
   chartData, fieldName, describePicks, chartUrl, sampleTable, chartLink, picksFromParams, toCsv, sideways, pickOne, filterFields,
 } from './chartBuilder.js'
 
+const localHour = value => new Date(`${value}Z`).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 const picks = (count, split, window, over, top = 0) => ({ count, split, window, over, top })
 
 test('the default picks are an allowed combination', () => {
@@ -178,8 +180,8 @@ test('over time becomes a line in time order, labelled the way people say it', (
     { 'DnsActivityV1.timestamp.hour': '2026-10-21T13:00:00.000', 'DnsActivityV1.total_query_count': '10' },
   ]
   assert.deepEqual(chartData(OPTIONS, picks('dns', 'none', 'today', 'hour'), rows, false), [
-    { name: '13:00', value: 10 },
-    { name: '14:00', value: 20 },
+    { name: localHour('2026-10-21T13:00:00.000'), value: 10 },
+    { name: localHour('2026-10-21T14:00:00.000'), value: 20 },
   ])
   const days = [{ 'HostMetricsV1.timestamp.day': '2026-10-20T00:00:00.000', 'HostMetricsV1.avg_value': '346.1' }]
   assert.deepEqual(chartData(OPTIONS, picks('qps', 'none', '7d', 'day'), days, false), [{ name: 'Oct 20', value: 346.1 }])
@@ -198,7 +200,7 @@ test('security by day stacks blocked over everything else, nothing dropped', () 
 })
 
 for (const [step, previous, current, end, names] of [
-  ['hour', '2026-12-12T10:00:00.000', '2026-12-12T11:00:00.000', '2026-12-12T12:00:00Z', ['10:00', '11:00']],
+  ['hour', '2026-12-12T10:00:00.000', '2026-12-12T11:00:00.000', '2026-12-12T12:00:00Z', [localHour('2026-12-12T10:00:00.000'), localHour('2026-12-12T11:00:00.000')]],
   ['day', '2026-12-11T00:00:00.000', '2026-12-12T00:00:00.000', '2026-12-13T00:00:00Z', ['Dec 11', 'Dec 12']],
   ['week', '2026-11-30T00:00:00.000', '2026-12-07T00:00:00.000', '2026-12-14T00:00:00Z', ['Nov 30', 'Dec 7']],
   ['month', '2026-11-01T00:00:00.000', '2026-12-01T00:00:00.000', '2027-01-01T00:00:00Z', ['Nov 1', 'Dec 1']],

@@ -11,6 +11,9 @@ import type { Locator, Page } from '@playwright/test';
 // data in tests/page-fixtures.ts and the rows below. It is the record, so a
 // change here means a chart now says a different number: never re-record it to
 // make this file pass. RECORD=1 exists only to add a new chart.
+// 2026-12-12, the big columns: names were reworded by hand ("9 AM", "Under 70%
+// full") and the host states lead with Not online. Every number stayed, except
+// Camera's 0.04, which the old chart rounded to a false 0.
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 
 const FILE = path.join(__dirname, 'chart-numbers.json');
@@ -21,6 +24,12 @@ const clean = (s: string) => s.replace(/\s+/g, ' ').replace(/ so far/g, '').trim
 
 /** What each point says when it is pointed at: the name and the number, in drawing order. */
 async function spoken(page: Page, root: Locator): Promise<string[]> {
+  await expect(root.locator('svg.recharts-surface[role="application"], .chart-split-item, .chart-sideways-row').first()).toBeVisible({ timeout: 20_000 });
+  // State bars and sideways bars are page text: what they print is what they say.
+  const parts = root.locator('.chart-split-item');
+  if (await parts.count()) return parts.evaluateAll((els) => els.map((el) => `${el.children[1].textContent} ${el.children[0].textContent}`));
+  const bars = root.locator('.chart-sideways-row');
+  if (await bars.count()) return (await bars.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(': ', ' ')))).map(clean);
   const svg = root.locator('svg.recharts-surface[role="application"]').first();
   await expect(svg).toBeVisible({ timeout: 20_000 });
   await svg.scrollIntoViewIfNeeded();
@@ -54,18 +63,7 @@ async function spoken(page: Page, root: Locator): Promise<string[]> {
     out.push(text);
     await page.keyboard.press('ArrowRight');
   }
-  if (out.length > 1) return out;
-  // Arrow keys do not walk sideways bars, so the pointer goes down the rows.
-  const box = (await svg.boundingBox())!;
-  const rows: string[] = [];
-  for (let y = box.y + 2; y < box.y + box.height; y += 6) {
-    await page.mouse.move(box.x + box.width * 0.6, y);
-    await page.waitForTimeout(50);
-    const text = clean((await tip.count()) ? await tip.innerText() : '');
-    if (text && text !== rows[rows.length - 1]) rows.push(text);
-  }
-  await page.mouse.move(0, 0);
-  return rows.length > out.length ? rows : out;
+  return out;
 }
 
 async function same(name: string, got: string[]) {

@@ -42,11 +42,9 @@ async function chartsInAccessibilityTree(page: Page) {
 
 // The charts the fixture world draws, page by page, by name.
 const PAGES: [string, string[]][] = [
-  ['overview', ['DNS query rate — 24 hours chart']],
+  ['overview', ['DNS queries, last 24 hours chart', 'Threat lookups chart', 'DNS queries by day chart']],
   ['dns', ['DNS Query Rate — 24h chart', 'Query Volume — 7d chart']],
-  ['network', ['Utilization Distribution chart']],
   ['security', ['Threat events by hour chart', 'Threat feed activity chart']],
-  ['infra', ['Host Status chart']],
   ['incidents', ['Action volume chart']],
 ];
 
@@ -78,12 +76,24 @@ for (const [tab, names] of PAGES) {
 const descriptionOf = async (page: Page, name: string) =>
   (await chartsOnPage(page)).find((c) => c.label === name)?.desc;
 
-test('a donut says each slice: the hosts by state', async ({ page }) => {
+// State bars are ordinary page text, not a Recharts drawing: a named group
+// whose description says every part, and a tip on each part you can see.
+for (const [tab, name, says] of [
   // "ok" counts as online (lib/statusBucket.js); it used to be drawn as Other.
-  await page.goto('/#infra');
-  await expect(page.locator(CHART)).toHaveCount(1, { timeout: 20_000 });
-  expect(await descriptionOf(page, 'Host Status chart')).toBe('Hosts: Active 1, Review 1, Not online 1.');
-});
+  ['infra', 'Host Status chart', 'Hosts: Not online 1, Review 1, Active 1.'],
+  ['overview', 'Hosts chart', 'Hosts: Not online 1, Review 1, Active 1.'],
+  ['network', 'Utilization Distribution chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
+  ['overview', 'Subnets chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
+] as const) {
+  test(`a state bar says each part: ${name} on "${tab}"`, async ({ page }) => {
+    await page.goto(`/#${tab}`);
+    const bar = page.getByRole('group', { name, exact: true });
+    await expect(bar).toHaveAttribute('aria-description', says, { timeout: 20_000 });
+    await expect(bar.locator('.chart-split-part')).toHaveCount(3);
+    await bar.locator('.chart-split-part').first().hover();
+    await expect(page.getByRole('tooltip').filter({ visible: true })).toContainText(/ 1 /);
+  });
+}
 
 test('a long run gives its ends, its lowest and its highest: a week of queries', async ({ page }) => {
   await page.goto('/#dns');

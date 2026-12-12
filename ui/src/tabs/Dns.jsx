@@ -1,3 +1,5 @@
+import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
+import { parseHour } from '../lib/dates.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
@@ -62,7 +64,7 @@ const SERVICES_LIMIT = 200
 
 const fmtQps = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1))
 const clock = (h) => {
-  const d = new Date(h)
+  const d = parseHour(h)
   return isNaN(d) ? String(h) : formatTime(d)
 }
 
@@ -251,9 +253,9 @@ export default function Dns() {
 function QpsHero({ panelId, qps }) {
   const rows = qps.data?.rows ?? []
   const status = qps.data?.status
-  const chartData = rows.map((r) => ({ name: clock(r.hour), value: Number(r.avg_value) || 0 }))
+  const chartData = dnsQueryRows(rows)
   // The big number is the latest reading as sent: a missing one is a dash,
-  // not the 0 the chart has to draw it as.
+  // never a fabricated zero in either the headline or chart.
   const current = rows.length ? reading(rows[rows.length - 1].avg_value) : null
   // Against the same time yesterday, never the first hour on the chart: that
   // set a quiet night against a busy afternoon. Grey either way: more DNS
@@ -268,7 +270,7 @@ function QpsHero({ panelId, qps }) {
       right={<span className="flex items-center gap-1.5 text-note text-muted">queries per second{qps.error && qps.data && !qps.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}
     >
       {qps.loading ? (
-        <ChartLoading type="area" />
+        <ChartLoading type="timeBars" />
       ) : (qps.error && !qps.data) || status === 'error' ? (
         <FeedUnavailable label="Couldn't load DNS Query Rate" reason={failReason(qps)} />
       ) : chartData.length === 0 ? (
@@ -293,7 +295,7 @@ function QpsHero({ panelId, qps }) {
               loud — the point labels are already clock times ("03:00 PM"),
               which fmtShortDay hands back untouched. */}
           <Chart
-            type="area"
+            type="timeBars"
             label="DNS Query Rate — 24h"
             data={chartData}
             unit="queries per second"
@@ -605,15 +607,12 @@ function QueryVolume7d({ panelId, analytics }) {
   // labelling seven days of traffic 0,1,2,3,4,5,6 on the axis AND in the hover.
   // `hour` stays in the chain because the qps feed does use that name and this
   // panel is the one that would inherit it if the two were ever merged.
-  const chartData = volume.map((r, i) => ({
-    name: r.timestamp ?? r.hour ?? i,
-    value: Number(r.total_query_count) || 0,
-  }))
+  const chartData = dnsVolumeRows(volume)
 
   return (
     <Card panelId={panelId} span={3} title="Query Volume — 7d">
       {analytics.loading ? (
-        <ChartLoading type="area" />
+        <ChartLoading type="timeBars" />
       ) : broken ? (
         // "no data" in the body with "feed unavailable" in small grey beside
         // the title was the wrong way round: the empty-looking half was the
@@ -624,7 +623,7 @@ function QueryVolume7d({ panelId, analytics }) {
            have to spell it — an ISO timestamp on the axis would just be a
            different kind of unreadable than the index it replaced. */
         <Chart
-          type="area"
+          type="timeBars"
           label="Query Volume — 7d"
           data={chartData}
           unit="queries"

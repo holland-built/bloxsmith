@@ -1,3 +1,4 @@
+import { threatDays } from '../lib/trafficCharts.js'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
@@ -13,7 +14,6 @@ import { authFetch } from '../lib/authFetch.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
-import { unfinishedBucket } from '../charts/unfinished.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { countedOf, isSample, knownTotal, sampleCountLabel, sampleScopeNote, shownNote, totalEventsTile } from '../lib/sampleCount.js'
@@ -160,16 +160,16 @@ function SeverityHero({ panelId, hub, events }) {
   const unavailable = hub.data?.availability === 'error' || (!!hub.error && !hub.data)
   const hourly = useMemo(() => {
     const buckets = new Array(24).fill(0)
-    let any = false
+    let newest = null
     for (const e of events) {
       const t = e.event_time
       if (t == null || t === '') continue
       let ms = typeof t === 'number' ? (t < 1e12 ? t * 1000 : t) : new Date(t).getTime()
       if (isNaN(ms)) continue
       buckets[new Date(ms).getHours()]++
-      any = true
+      if (newest === null || ms > newest) newest = ms
     }
-    return any ? buckets.map((v, h) => ({ hour: `${h}:00`, value: v })) : []
+    return newest !== null ? buckets.map((v, h) => ({ ...(h === new Date(newest).getHours() ? { latest: true } : {}), hour: new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }), value: v })) : []
   }, [events])
   const legend = SEV_ORDER.reduce((n, s) => n + (Number(counts[s]) || 0), 0)
   const covered = eventsCovered(hub.data)
@@ -218,7 +218,7 @@ function SeverityHero({ panelId, hub, events }) {
             <Chart
               type="timeBars"
               label="Threat events by hour"
-              data={hourly.map(({ hour, value }) => ({ name: hour, value }))}
+              data={hourly.map(({ hour, ...row }) => ({ name: hour, ...row }))}
               unit="events"
             />
           )}
@@ -804,47 +804,21 @@ function CtemPanel({ panelId, ctem }) {
 //
 // Day order is first-appearance, not sorted: the feed returns oldest-first and
 // re-sorting ISO strings would silently reorder any feed that doesn't.
-function pivotByDay(rows) {
-  const byDay = new Map()
-  for (const r of rows) {
-    const day = r.day ?? ''
-    if (!byDay.has(day)) byDay.set(day, { day, blocked: 0, allowed: 0 })
-    const bucket = byDay.get(day)
-    const n = Number(r.requests) || 0
-    const action = String(r.action || '').toLowerCase()
-    if (action === 'block') bucket.blocked += n
-    else if (action === 'allow') bucket.allowed += n
-  }
-  return [...byDay.values()]
-}
-
 function ThreatFeed({ panelId, threats }) {
   const rows = threats.data?.rows ?? NO_ROWS
   const status = threats.data?.status
-  const chartData = useMemo(() => pivotByDay(rows), [rows])
-  const now = Date.now()
-  const totals = chartData.reduce(
-    (m, d) => ({ block: m.block + d.blocked, allow: m.allow + d.allowed }),
-    { block: 0, allow: 0 },
-  )
+  const chartData = threatDays(rows, Date.now())
 
   return (
-    <Card panelId={panelId} span={3} title="Threat feed activity">
-      {threats.loading ? <ChartLoading type="stackedBars" /> : (threats.error && !threats.data) || status === 'error' ? (
+    <Card panelId={panelId} span={3} title="Threat feed activity" right={<span className="text-note text-muted">Last 7 days</span>}>
+      {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || status === 'error' ? (
         <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
-          <div className="flex gap-5 mb-2">
-            <div><span className="text-figure font-semibold">{totals.block.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted">Blocked, last 7 days</div></div>
-            <div><span className="text-figure font-semibold">{totals.allow.toLocaleString()}</span><div className="flex items-center gap-1.5 text-note text-muted">Allowed, last 7 days</div></div>
-          </div>
           <Chart
-            type="stackedBars"
+            type="upDownBars"
             label="Threat feed activity"
-            data={chartData.map(({ day, blocked, allowed }) => ({
-              name: day, blocked, allowed,
-              ...(unfinishedBucket(day, 'day', now) ? { unfinished: true } : {}),
-            }))}
+            data={chartData}
             series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]}
             tickFormat={fmtShortDay}
           />

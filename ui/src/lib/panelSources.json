@@ -2,7 +2,7 @@
   {
     "id": "dns-hero",
     "page": "Overview",
-    "name": "DNS Query Rate — 24h",
+    "name": "DNS queries, last 24 hours",
     "kind": "cube",
     "source": "Infoblox's DNS server metrics",
     "builder": "copy",
@@ -14,6 +14,65 @@
       "over": "hour",
       "top": 0
     }
+  },
+  {
+    "id": "overview-hosts",
+    "page": "Overview",
+    "name": "Hosts",
+    "kind": "rest",
+    "source": "the host list",
+    "builder": "no",
+    "why": "the hosts are counted by status in the app"
+  },
+  {
+    "id": "overview-subnets",
+    "page": "Overview",
+    "name": "Subnets",
+    "kind": "rest",
+    "source": "the subnet list",
+    "builder": "no",
+    "why": "how full each subnet is, and its colour band, is worked out in the app"
+  },
+  {
+    "id": "overview-threat-lookups",
+    "page": "Overview",
+    "name": "Threat lookups",
+    "kind": "cube",
+    "source": "Infoblox's security hit records",
+    "builder": "copy",
+    "why": "the blocked and allowed totals above the bars are worked out in the app",
+    "picks": {
+      "count": "threats",
+      "split": "action",
+      "window": "7d",
+      "over": "day",
+      "top": 0
+    }
+  },
+  {
+    "id": "overview-dns-days",
+    "page": "Overview",
+    "name": "DNS queries by day",
+    "kind": "cube",
+    "source": "Infoblox's DNS activity records",
+    "builder": "copy",
+    "why": "the seven-day total above the bars is worked out in the app",
+    "picks": {
+      "count": "dns",
+      "split": "none",
+      "window": "7d",
+      "over": "day",
+      "top": 0
+    }
+  },
+  {
+    "id": "overview-services",
+    "page": "Overview",
+    "name": "Services",
+    "kind": "rest",
+    "source": "the incident history and current service checks",
+    "builder": "no",
+    "why": "the service history is worked out in the app"
   },
   {
     "id": "license-inventory",

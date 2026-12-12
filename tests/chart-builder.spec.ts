@@ -169,7 +169,7 @@ test('names too long to sit under a bar lie sideways, each on a row of its own',
     }),
   );
   await page.goto('/#chart?count=dns&split=domain&window=7d&over=none&top=10');
-  await expect(page.locator('svg text').filter({ hasText: long })).toBeVisible();
+  await expect(page.locator('.chart-sideways-row').filter({ hasText: long })).toBeVisible();
 });
 
 test('every row Infoblox sent back can be saved as a CSV file', async ({ page }) => {

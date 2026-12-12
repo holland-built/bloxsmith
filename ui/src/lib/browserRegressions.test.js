@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { rowColour } from '../charts/chartList.js'
+import { hostBuckets, subnetBands } from './inventoryCharts.js'
+import { chartType, rowColour } from '../charts/chartList.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 const css = read('../index.css').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -29,22 +30,17 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
   for (const file of ['Network.jsx', 'Infra.jsx']) {
     test(`${theme}: ${file} healthy chart fill reaches 3:1 on the card`, () => {
       const source = read(`../tabs/${file}`)
-      if (file === 'Infra.jsx') {
-        assert.match(source, /Active: 'ok'/)
-        assert.match(source, /state: stateMap\[key\]/)
-        assert.match(source, /type="stateRing"/)
-        assert.equal(rowColour({ state: 'ok' }, 'stateRing'), 'var(--color-status-success-quiet)')
-      } else {
-        assert.match(source, /<Chart type="stateBars"/)
-        assert.match(source, /state: b\.key/)
-        assert.match(read('../charts/chartList.js'), /ok: 'var\(--color-status-success-quiet\)'/)
-      }
-      const quiet = tokens['--color-status-success-quiet'].match(/^color-mix\(in srgb, var\(--color-ok\) (\d+)%, transparent\)$/)
-      assert.ok(quiet, 'quiet healthy marks must derive from the healthy green token')
-      const alpha = Number(quiet[1]) / 100
-      assert.ok(alpha > 0 && alpha < 1, 'healthy marks must be paler than full green')
+      assert.match(source, /type="splitBar"/)
+      const counts = file === 'Infra.jsx' ? hostBuckets([{ status: 'active' }]) : subnetBands([{ util: 0 }]).counts
+      assert.equal(counts.find(row => row.state === 'ok').value, 1)
+      assert.match(source, file === 'Infra.jsx' ? /hostBuckets\(hosts\)/ : /subnetBands\(subnets\)/)
+      const role = chartType('splitBar').colours.ok
+      assert.equal(rowColour({ state: 'ok' }, 'splitBar'), role)
+      const fill = tokens[role.slice(4, -1)]
+      const quiet = fill.match(/^color-mix\(in srgb, var\(--color-ok\) (\d+)%, transparent\)$/)
+      const alpha = quiet ? Number(quiet[1]) / 100 : 1
       const card = rgb(tokens['--color-card'], tokens)
-      const measured = ratio(mix(rgb(tokens['--color-ok'], tokens), card, alpha), card)
+      const measured = ratio(quiet ? mix(rgb(tokens['--color-ok'], tokens), card, alpha) : rgb(fill, tokens), card)
       assert.ok(measured >= 3, `healthy fill: ${measured.toFixed(3)}:1`)
     })
   }

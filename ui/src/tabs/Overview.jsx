@@ -1,3 +1,9 @@
+import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
+import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
+import { reading as dnsReading } from '../lib/dnsCompare.js'
+import { fmtShortDay } from '../lib/chartFormat.js'
+import { sliceState } from '../lib/data.js'
+import { dataVia } from '../lib/via.js'
 import AboutPage from '../components/AboutPage.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -21,33 +27,13 @@ import { noun } from '../lib/plainWords.js'
 import { SEV_WORD } from '../lib/severity.js'
 import { useUpdate } from '../lib/updateState.js'
 
-// OVERVIEW IS A SERVICE BOARD, NOT A PANEL WALL (2026-11-09).
-//
-// It used to be the same shape as every other tab: six number tiles, a
-// collapsed "Needs a look", then eight equal panels. Two reviews (plans/ui-audit/
-// AUDIT.md) found that shape was why the app read as a generic dashboard, and
-// that the page never answered "what is broken, and since when". The owner
-// picked the service-board variant.
-//
-// So the page is now one row per service the operator owns — DNS, DHCP, IPAM,
-// hosts, security — with its open issues first, each issue's age, and the
-// measure beside the scope it was counted over. The subnet and host panels it
-// used to repeat live on Network and Infra. What stays arrangeable below the
-// board is the DNS chart, licences and any chart added from Build a chart, so
-// layoutKey="overview" and saved layouts keep working.
-//
-// Above the board sit five service tiles, and the chosen tile's detail (the
-// DNS chart, or a bar for the others). The owner picked that pairing on
-// 2026-11-09 from four looks built with the dashboard-design skill.
-//
-// The morning briefing (overview/Briefing.jsx) leads the page since 2026-11-21:
-// the owner picked it from three looks. Tiles, board and charts stay below it.
+// The picked Big columns layout leads with the charts after the briefing.
+// The service board, licences and saved charts keep their existing controls.
 
 // Draws its children once the box is within 400px of the screen, or once the
 // browser is idle after the first draw, whichever comes first, with ChartLoading
-// of the same height until then. The DNS chart below the board is the only thing
-// on Overview that needs the chart library (111 KB gzipped), and it sits under
-// the fold, so the library is no longer fetched and parsed ahead of the board.
+// of the same height until then. Chart loads its drawings lazily, so the
+// briefing can render before the chart library is ready.
 // It still loads on every visit, just after the page has drawn: a placeholder
 // that waited for a scroll would sit there saying "Loading…" about something
 // that is not loading, which is what readers and the page checks would hear.
@@ -70,7 +56,7 @@ function WhenNear({ h, children }) {
       else clearTimeout(idle)
     }
   }, [near])
-  return near ? children : <div ref={ref} style={{ height: h }}><ChartLoading type="area" /></div>
+  return near ? children : <div ref={ref} style={{ height: h }}><ChartLoading type="timeBars" /></div>
 }
 
 const DAY_S = 86400
@@ -96,23 +82,32 @@ export default function Overview() {
   // The whole last 24 hours counted on the server, not the newest 500 rows.
   const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   const board = useBoard(dns, health, licenses, audit)
+  const threats = useApi('/api/csp/threats', { poll: 30000 })
+  const analytics = useApi('/api/dns-analytics', { poll: 30000 })
 
   return (
     <div className="w-full px-6 py-5">
       <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
+      <section className="ov-charts" aria-labelledby="ov-charts-title">
+        <h2 id="ov-charts-title" className="text-copy font-semibold mt-8 mb-2">Charts</h2>
+        <CardGrid layoutKey="overview">
+          <DnsHero panelId="dns-hero" dns={dns} health={health} />
+          <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
+          <OverviewSubnets panelId="overview-subnets" inventory={board.inventory} />
+          <ThreatLookups panelId="overview-threat-lookups" threats={threats} />
+          <DnsDays panelId="overview-dns-days" analytics={analytics} />
+          <ServiceHistory panelId="overview-services" board={board} dns={dns} />
+          <LicenseInventory panelId="license-inventory" licenses={licenses} />
+          <LicenceUse panelId="licence-use" />
+          {savedCharts}
+        </CardGrid>
+      </section>
       <AboutPage page="Overview" />
       <h2 className="text-copy font-semibold mb-2">Service details</h2>
       <div className="ov-look">
         <Tiles board={board} dns={dns} health={health} />
-        <ServiceBoard board={board} dns={dns} />
+        <ServiceBoard board={board} />
       </div>
-      <h2 className="text-copy font-semibold mt-8 mb-2">Charts</h2>
-      <CardGrid layoutKey="overview">
-        <DnsHero panelId="dns-hero" dns={dns} health={health} />
-        <LicenseInventory panelId="license-inventory" licenses={licenses} />
-        <LicenceUse panelId="licence-use" />
-        {savedCharts}
-      </CardGrid>
     </div>
   )
 }
@@ -166,7 +161,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
 
   const rows = dns.data?.rows ?? []
   const dnsOk = !dns.loading && (!dns.error || !!dns.data) && dns.data?.status !== 'error'
-  const qps = dnsOk && rows.length ? Number(rows[rows.length - 1].avg_value) : null
+  const qps = dnsOk && rows.length ? dnsReading(rows[rows.length - 1].avg_value) : null
   const offline = sliceOk('hosts') ? hosts.filter((h) => statusBucket(h.status) === 'offline').length : null
   const activeLeases = sliceOk('leases') ? leases.filter((l) => l.state === 'active').length : null
   const crit = sliceOk('subnets') && typeof totals.subnetsCrit === 'number' ? totals.subnetsCrit : null
@@ -237,7 +232,10 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale }
+  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+    inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
+      hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
+  }
 }
 
 // ---------- the top of the page: tiles, the chosen tile's chart, the board ----------
@@ -391,7 +389,7 @@ function Tiles({ board, dns, health }) {
 // an outline ("no record"), never a green day. Today also takes the service's
 // own state, and is green only when the row is Healthy.
 // A day's severity in words, so a tile never relies on its colour alone.
-const DAY_WORD = { warn: 'Warning, ', crit: 'Critical, ' }
+const DAY_WORD = { warn: 'Review, ', crit: 'Needs action, ', ok: 'OK, ', none: 'No record, ' }
 
 function Strip({ issues, state, v, days = 10 }) {
   const now = Date.now() / 1000
@@ -412,8 +410,8 @@ function Strip({ issues, state, v, days = 10 }) {
     <div className="ov-strip">
       {cells.map((c) => (
         <Tip key={c.start} className={`ov-day ${c.sev ?? 'none'}`}
-          tip={c.sev == null ? `${seenDay(c.start)}: no record` : `${DAY_WORD[c.sev] ?? ''}${seenDay(c.start)}: ${c.n ? `${c.n} open` : 'nothing open'}${c.today && state?.meta ? ` · ${state.meta}` : ''}`}>
-          <span className="sr-only">{DAY_WORD[c.sev] ?? ''}{seenDay(c.start)}</span>
+          tip={c.sev == null ? `${seenDay(c.start)}: nothing on record` : `${DAY_WORD[c.sev] ?? ''}${seenDay(c.start)}: ${c.n ? `${c.n} open` : 'nothing open'}${c.today && state?.meta ? ` · ${state.meta}` : ''}`}>
+          <span className="sr-only">{DAY_WORD[c.sev ?? 'none']}{seenDay(c.start)}</span>
         </Tip>
       ))}
     </div>
@@ -478,9 +476,8 @@ function boardSummary(rows, checked) {
   return tail ? `${parts.join(' · ')} · ${tail}` : parts.join(' · ')
 }
 
-function ServiceBoard({ board, dns }) {
+function ServiceBoard({ board }) {
   const [hidden, setHidden] = useState(readHidden)
-  const T = Object.fromEntries(tiles(board, dns).map((t) => [t.name, t]))
   const toggle = () => {
     const next = !hidden
     setHidden(next)
@@ -501,20 +498,15 @@ function ServiceBoard({ board, dns }) {
       </div>
       <div id="ov-board-table" hidden={hidden} role="region" aria-label="Service board" tabIndex={0} className="ov-board-box">
         <table role="table" className="ov-board" data-board="">
-          {/* Only "Last 10 days" shows: without it the squares did not say
-              they were days (screen audit A13). */}
           <thead role="rowgroup" className="ov-board-head">
-            <tr role="row"><th role="columnheader" scope="col"><span className="sr-only">Service</span></th><th role="columnheader" scope="col"><span className="sr-only">Open issues</span></th><th role="columnheader" scope="col">Last 10 days</th></tr>
+            <tr role="row"><th role="columnheader" scope="col"><span className="sr-only">Service</span></th><th role="columnheader" scope="col"><span className="sr-only">Open issues</span></th></tr>
           </thead>
           <tbody role="rowgroup">
             {board.board.map((b) => {
-              const t = T[b.name]
-              const v = t ? t.v : verdict(b, board.issuesChecked[b.name])
               return (
                 <tr role="row" key={b.name} data-board-row={b.name}>
                   <th role="rowheader" scope="row"><a href={b.href}>{b.name}</a></th>
                   <td role="cell" className="ov-mid"><IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
-                  <td role="cell"><Strip issues={openProblems(b)} state={b.state} v={v} /></td>
                 </tr>
               )
             })}
@@ -707,16 +699,14 @@ function DnsHealthLine({ health, inCard = false }) {
 function DnsHero({ dns, health, panelId }) {
   const rows = dns.data?.rows ?? []
   const status = dns.data?.status
-  const chartData = rows.map((r) => {
-    let name = r.hour
-    const d = new Date(r.hour)
-    if (!isNaN(d)) name = formatTime(d)
-    return { name, value: Number(r.avg_value) || 0 }
-  })
+  const chartData = dnsQueryRows(rows)
   const current = chartData.at(-1)?.value
   const first = chartData[0]?.value
-  const delta = first ? ((current - first) / first) * 100 : null
+  const delta = first && current != null ? ((current - first) / first) * 100 : null
   const flat = delta != null && Math.abs(delta) < 0.05
+  const measured = chartData.filter(row => row.value !== null)
+  const high = measured.reduce((best, row) => !best || row.value > best.value ? row : best, null)
+  const low = measured.reduce((best, row) => !best || row.value < best.value ? row : best, null)
   // Say how far back the first point is, read from the rows themselves, not
   // "first hour". Muted either way: more DNS traffic is not good or bad news.
   const vs = vsWords(dnsTrend(dns).hours)
@@ -724,45 +714,136 @@ function DnsHero({ dns, health, panelId }) {
   return (
     <Card
       panelId={panelId}
-      span={4}
-      // The heading is a clickable <span> so it can deep-link to the DNS tab,
-      // and a React node is not a name — "Arrange this page" listed this panel
-      // as "dns-hero". The words are the heading's own, verbatim, so the row in
-      // the popup and the heading on screen are the same phrase to look for.
-      panelName="DNS query rate — 24 hours"
-      title={<span role="button" tabIndex={0} onClick={() => { location.hash = 'dns' }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'dns' } }} className="cursor-pointer hover:opacity-80 transition-opacity">DNS query rate — 24 hours</span>}
-      right={<span className="flex items-center gap-1.5 text-note text-muted">queries per second</span>}
+      span={6}
+      panelName="DNS queries, last 24 hours"
+      title={<span role="button" tabIndex={0} onClick={() => { location.hash = 'dns' }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'dns' } }} className="cursor-pointer hover:opacity-80 transition-opacity">DNS queries, last 24 hours</span>}
     >
       {dns.loading ? (
-        <ChartLoading type="area" />
+        <ChartLoading type="timeBars" />
       ) : (dns.error && !dns.data) || status === 'error' ? (
         <FeedUnavailable label="Couldn't load DNS query rate information" />
       ) : chartData.length === 0 ? (
         <Empty>No DNS query rate readings for this period</Empty>
       ) : (
         <>
-          <div className="flex items-center gap-4 my-2">
-            <span className="text-figure font-semibold tracking-tight">{current?.toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
-            {delta != null && (
-              <span className="text-note text-muted">
-                {flat ? '— flat' : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)}%`} {vs}
-              </span>
-            )}
+          <div className="ov-chart-row">
+            <span className="ov-chart-big">{current == null ? '—' : fmt(current, 1)}</span>
+            <span className="text-muted">queries a second now</span>
+            {high && <span>High {fmt(high.value, 1)} <span className="text-muted">at {high.name}</span></span>}
+            {low && <span>Low {fmt(low.value, 1)} <span className="text-muted">at {low.name}</span></span>}
+          </div>
+          <div className="text-note text-muted mb-2">
+            {delta != null && <span>{flat ? '— flat' : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)}%`} {vs}</span>}
+            {dns.error && dns.data && <span> · last check failed, showing data from before</span>}
+            {measured.length < chartData.length && <span> · some hourly readings are missing</span>}
           </div>
           <DnsHealthLine health={health} inCard />
           {/* The headline above this chart already rounds the same series to
               one decimal; the tooltip used to answer `value : 346.1144444444444`
               for the very same point. One decimal, and the unit spelled out. */}
-          <WhenNear h={chartType('area').size}>
+          <WhenNear h={chartType('timeBars').size}>
             <Chart
-              type="area"
-              label="DNS query rate — 24 hours"
+              type="timeBars"
+              label="DNS queries, last 24 hours"
               data={chartData}
               unit="queries per second"
             />
           </WhenNear>
         </>
       )}
+    </Card>
+  )
+}
+
+
+function OverviewHosts({ panelId, inventory }) {
+  const { hosts, totals, hostsStatus, loading, stale } = inventory
+  const counts = hostBuckets(hosts)
+  const partial = typeof totals.hosts !== 'number' || hosts.length < totals.hosts || hostsStatus === 'error'
+  return (
+    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={3} title="Hosts">
+      {loading ? <ChartLoading type="splitBar" /> : hostsStatus === 'error' && hosts.length === 0 ? (
+        <FeedUnavailable label="Couldn't load Host Status" />
+      ) : hosts.length === 0 ? <Empty>{totals.hosts > 0 ? 'No hosts read yet' : 'No hosts found'}</Empty> : (
+        <>
+          <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[0].value)} of {n0(hosts.length)}</span><span>hosts are not online</span></div>
+          {/* A state nobody is in is left out: "Unknown 0%" would claim a measurement. */}
+          <Chart type="splitBar" label="Hosts" data={counts.filter(row => row.value > 0)} unit="hosts" />
+          {partial && <p className="text-note text-muted mt-2">{n0(hosts.length)} of {n0(totals.hosts)} hosts read{hostsStatus === 'error' ? ' · partly read' : ''}</p>}
+          {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
+        </>
+      )}
+    </Card>
+  )
+}
+
+function OverviewSubnets({ panelId, inventory }) {
+  const { subnets, totals, subnetsStatus, loading, stale } = inventory
+  const { counts, measured, unmeasured } = subnetBands(subnets)
+  return (
+    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={3} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
+      {loading ? <ChartLoading type="splitBar" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
+        <FeedUnavailable label="Couldn't load Utilization Distribution" />
+      ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (
+        <>
+          <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[2].value)}</span><span>of the {n0(measured)} {unmeasured > 0 ? 'with a reading' : 'read'} are 90% full or more</span></div>
+          <Chart type="splitBar" label="Subnets" data={counts} unit="subnets" />
+          {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} subnets have no fullness reading</p>}
+          {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} subnets</p>}
+          {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
+        </>
+      )}
+    </Card>
+  )
+}
+
+function ThreatLookups({ panelId, threats }) {
+  const rows = threats.data?.rows ?? []
+  const data = threatDays(rows)
+  return (
+    <Card panelId={panelId} via={threats.via} span={2} title="Threat lookups" right={<span className="text-copy text-muted">Last 7 days</span>}>
+      {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || threats.data?.status === 'error' ? (
+        <FeedUnavailable label="Couldn't load Threat feed activity" />
+      ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
+        <>
+          <Chart type="upDownBars" label="Threat lookups" data={data} series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]} tickFormat={fmtShortDay} unit="lookups" />
+          {threats.error && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
+        </>
+      )}
+    </Card>
+  )
+}
+
+function DnsDays({ panelId, analytics }) {
+  const data = dnsVolumeRows(analytics.data?.volume ?? [])
+  return (
+    <Card panelId={panelId} via={analytics.via} span={2} title="DNS queries by day" right={<span className="text-copy text-muted">Last 7 days</span>}>
+      {analytics.loading ? <ChartLoading type="timeBars" /> : (analytics.error && !analytics.data) || analytics.data?.availability === 'error' ? (
+        <FeedUnavailable label="Couldn't load Query Volume" />
+      ) : data.length === 0 ? <Empty>No DNS query volumes for this period</Empty> : (
+        <>
+          <div className="ov-chart-row"><span>{trafficTotal(data) === null ? 'Total not available: a day has no reading' : <><b className="ov-chart-mid">{n0(trafficTotal(data))}</b> queries in 7 days</>}</span></div>
+          <Chart type="timeBars" label="DNS queries by day" data={data} tickFormat={fmtShortDay} unit="queries" />
+          {analytics.error && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
+        </>
+      )}
+    </Card>
+  )
+}
+
+function ServiceHistory({ panelId, board, dns }) {
+  const services = Object.fromEntries(tiles(board, dns).map(tile => [tile.name, tile]))
+  const first = new Date()
+  first.setDate(first.getDate() - 9)
+  return (
+    <Card panelId={panelId} span={2} title="Services" right={<span className="text-copy text-muted">Last 10 days</span>}>
+      <div className="ov-service-history">
+        {board.board.filter(row => row.name !== 'Other').map(row => (
+          <div className="ov-service-row" key={row.name}><span>{row.name}</span><Strip issues={openProblems(row)} state={row.state} v={services[row.name]?.v ?? verdict(row, board.issuesChecked[row.name])} /></div>
+        ))}
+        <div className="ov-service-row"><span /><div className="ov-service-dates"><span>{first.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>Today</span></div></div>
+      </div>
+      <div className="ov-service-key">{[['crit', 'Needs action'], ['warn', 'Review'], ['ok', 'OK'], ['none', 'No record']].map(([state, word]) => <span key={state}><i className={`ov-day ${state}`} aria-hidden="true" />{word}</span>)}</div>
     </Card>
   )
 }

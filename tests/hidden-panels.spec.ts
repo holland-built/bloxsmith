@@ -210,7 +210,7 @@ test.describe('blast radius', () => {
     await page.goto('/#overview');
 
     // The DNS chart is the sharp one: OWNS_NOTHING collapses its twin on #dns.
-    await expect(page.getByText('DNS query rate — 24 hours')).toBeVisible();
+    await expect(page.getByText('DNS queries, last 24 hours')).toBeVisible();
     await expect(page.getByText('License inventory')).toBeVisible();
     await expect(page.locator('[data-board-row="DNS"]')).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);

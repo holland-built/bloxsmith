@@ -78,7 +78,6 @@
 .ov-board { width: 100%; border-collapse: collapse }
 .ov-board th, .ov-board td { text-align: left; padding: 12px 18px; border-top: 1px solid var(--ov-line); font-weight: 400; vertical-align: middle }
 .ov-board tbody th { font-weight: 600; white-space: nowrap; width: 90px }
-.ov-board td:nth-of-type(2) { width: 190px }
 .ov-board .ov-mid { min-width: 0 }
 .ov-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
 .ov-issue { display: inline-flex; align-items: center; gap: 8px; max-width: 100% }
@@ -95,11 +94,12 @@
 .ov-issue:hover .ov-ask, .ov-issue:focus-within .ov-ask { opacity: 1 }
 @media (hover: none) { .ov-ask { opacity: 1 } }
 
-/* Status strip: full marks, a shorter warning, outlined when not on record. */
-.ov-strip { display: flex; gap: 3px; min-width: 150px }
-.ov-day { flex: 1; height: 22px; min-width: 7px; border-radius: var(--radius-mark); display: block }
-.ov-day.ok { background: var(--ov-ok) }
-.ov-day.warn { background: linear-gradient(var(--ov-warn) 0 0) bottom / 100% 60% no-repeat } .ov-day.crit { background: var(--ov-crit) }
+/* Service history: solid days, outlined when not on record. */
+.ov-strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; min-width: 0 }
+.ov-day { height: 38px; min-width: 0; border-radius: 6px; display: block }
+.ov-day.ok { background: var(--color-ok) }
+/* Review carries a dark foot, so it differs from Needs action without colour. */
+.ov-day.warn { background: linear-gradient(to top, var(--color-status-warning-foot) 0 6px, transparent 6px) var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-crit) }
 .ov-day.none { background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
 
 .ov-dot { display: inline-block; width: 8px; height: 8px; @apply rounded-full; flex: none; background: var(--ov-muted) }
@@ -110,14 +110,42 @@
 .ov-chip.warn { background: var(--pill-warn-bg); color: var(--pill-warn-fg) }
 .ov-chip.crit { background: var(--pill-crit-bg); color: var(--pill-crit-fg) }
 
-/* Narrow screens scroll the board sideways inside its own box. Wide screens
-   do not clip, so the tips on the top and bottom rows stay whole. */
+/* Keep the narrower, two-column service board inside its own box. */
 @media (max-width: 900px) {
   .ov-board-box { overflow-x: auto }
-  .ov-board { min-width: 760px }
+  .ov-board th, .ov-board td { padding: 12px 10px }
 }
 
 /* one tip system: hover, focus, or tap */
 .ov-tipwrap { position: relative; cursor: help }
 .ov-tip-sub { display: block; color: var(--color-muted); font-size: var(--text-note) }
 .ov-detail-foot { margin-top: 0; padding-top: 0 }
+
+/* The picked Big columns layout; CardGrid still owns saved order and sizes. */
+.ov-charts { --sp-grid-gap: 12px; margin-bottom: 32px }
+.ov-charts [data-card-grid] { --grid-tracks: 6; grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.ov-charts [data-panel-id] { padding: 18px 20px; border-radius: 12px; min-width: 0 }
+.ov-charts [data-panel-id][class~="xl:col-span-2"] { grid-column: span 2 / span 2 }
+.ov-charts [data-panel-id][class~="xl:col-span-3"] { grid-column: span 3 / span 3 }
+.ov-charts [data-panel-id][class~="xl:col-span-4"] { grid-column: span 4 / span 4 }
+.ov-charts [data-panel-id][class~="xl:col-span-5"] { grid-column: span 5 / span 5 }
+.ov-charts [data-panel-id][class~="xl:col-span-6"] { grid-column: span 6 / span 6 }
+/* These four headers carry short scope text, so keep it beside the title
+   on phones as in the mockup; Card's ordinary controls still own their room. */
+.ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="shrink-0"] { order: 0; flex: 0 1 auto; max-width: 100%; margin: 0; font-size: var(--text-copy) }
+.ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="flex-1"] { display: block }
+.ov-chart-row { display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: baseline; margin: 6px 0 14px }
+.ov-chart-row > span { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: baseline; min-width: 0 }
+.ov-chart-big { font-size: clamp(34px, 5vw, 60px); line-height: 1.05; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+.ov-chart-mid { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.ov-service-history { display: grid; gap: 10px; margin-top: 16px }
+.ov-service-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; font-weight: 500 }
+.ov-service-dates { display: flex; justify-content: space-between; font-size: 12px; color: var(--color-muted) }
+.ov-service-key { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px }
+.ov-service-key > span { display: inline-flex; gap: 8px; align-items: center }
+.ov-service-key .ov-day { width: 12px; height: 12px; border-radius: 3px }
+/* The menu takes about 250px, so three cards across need a window this wide. */
+@media (max-width: 1180px) {
+  .ov-charts [data-card-grid] { --grid-tracks: 2; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .ov-charts [data-panel-id][class] { grid-column: span 2 / span 2 }
+}

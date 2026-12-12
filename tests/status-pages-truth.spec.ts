@@ -75,8 +75,9 @@ test('A13: Hide is a button, the words are whole, and the squares say they are d
   await expect(page.locator('[data-board-row="DNS"]')).toContainText('No open issues');
   await expect(page.locator('[data-board]')).not.toContainText('None open');
   await expect(fact(page, 'Changes')).toContainText(/in the last \d+ hours?/);
-  const head = page.locator('[data-board]').getByRole('columnheader', { name: 'Last 10 days' });
-  expect((await head.boundingBox())!.width).toBeGreaterThan(40);
+  const services = page.locator('[data-panel-id="overview-services"]');
+  await expect(services.getByText('Last 10 days', { exact: true })).toBeVisible();
+  await expect(services.getByText('Today', { exact: true })).toBeVisible();
 });
 
 test('A11: a dead inventory feed gives Open issues one message with Try again, and no dash counts', async ({ page }) => {
@@ -209,7 +210,7 @@ test('A15: Daily and Overview titles are in sentence case, in plain words', asyn
   await expect(page.getByRole('link', { name: 'Open hosts' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('low ttl');
   await page.goto('/#overview');
-  for (const t of ['License inventory', 'DNS query rate — 24 hours']) {
+  for (const t of ['License inventory', 'DNS queries, last 24 hours']) {
     await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible(SLOW);
   }
 });

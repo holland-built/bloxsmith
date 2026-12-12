@@ -27,7 +27,7 @@
   - 'button /About: DNS Query Rate — \d+[hmsp]+/': "About: ⓘ"
   - 'button /Options: DNS Query Rate — \d+[hmsp]+/'
   - text: /\d+/
-  - application /DNS Query Rate — \d+[hmsp]+ chart/: /\d+:\d+ AM \d+:\d+ AM/
+  - application /DNS Query Rate — \d+[hmsp]+ chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
   - heading /DNS Answers — \d+[hmsp]+/ [level=2]
   - 'button /About: DNS Answers — \d+[hmsp]+/': "About: ⓘ"
   - 'button /Options: DNS Answers — \d+[hmsp]+/'
@@ -110,7 +110,7 @@
   - heading "Query Volume — 7d" [level=2]
   - 'button "About: Query Volume — 7d"': "About: ⓘ"
   - 'button "Options: Query Volume — 7d"'
-  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Jan 1/
+  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
   - heading "DNS Zones" [level=2]
   - button "Copy or move"
   - text: 2 zones

@@ -1,6 +1,7 @@
 - main "Charts page":
   - heading "Charts" [level=1]
   - switch "Show technical names"
+  - text: Show technical names
   - term: What it is for
   - definition: Make a chart from your Infoblox data.
   - term: When to use it
@@ -64,9 +65,31 @@
     - button "Chart other Infoblox data"
   - region /Top \d+ devices by DNS queries, last 7 days/:
     - heading /Top \d+ devices by DNS queries, last 7 days/ [level=2]
+    - text: Show as
+    - group "Show as":
+      - button "Bar" [pressed]
+      - button "Sideways bar"
+      - button "Line" [disabled]
+      - button "Area" [disabled]
+      - button "Doughnut"
+      - button "Table"
+    - paragraph
+    - text: Colour
+    - group "Colour":
+      - button "Blue" [pressed]
+      - button "Orange"
+      - button "Navy"
+      - button "Teal"
+      - button "Brown"
+      - button "Pink"
+      - button "Purple"
+      - button "Slate"
+    - paragraph: A doughnut or split chart starts its colours from the one you pick.
     - paragraph: Only 2 have anything to count, so this shows all 2.
     - application "Your chart": /baseline-ws-1 baseline-ws-2 \d+,\d+ \d+,\d+/
-    - button "Add to a page"
+    - button "Add to a page":
+      - text: ""
+      - status
   - region "How this chart was made":
     - heading "How this chart was made" [level=2]
     - paragraph: Sent to Infoblox's reporting service on your account. No AI was used.

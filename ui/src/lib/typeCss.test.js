@@ -18,6 +18,10 @@ const DISPLAY = new Set([
   'tabs/value/Value.css|clamp(48px, 7vw, 96px)',
   'tabs/value/Value.css|clamp(40px, 6vw, 64px)',
   'tabs/value/Value.css|54px',
+  // Picked Big columns mockup: headline, totals and the service date key.
+  'tabs/Overview.css|clamp(34px, 5vw, 60px)',
+  'tabs/Overview.css|30px',
+  'tabs/Overview.css|12px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

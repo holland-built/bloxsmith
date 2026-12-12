@@ -36,6 +36,108 @@
     - list:
       - listitem: Healthy services DNS
       - listitem: Licenses No licenses reported
+  - region "Charts":
+    - heading "Charts" [level=2]
+    - button "Arrange panels"
+    - heading /DNS queries, last \d+ hours/ [level=2]:
+      - button /DNS queries, last \d+ hours/
+    - 'button /About: DNS queries, last \d+ hours/': "About: ⓘ"
+    - 'button /Options: DNS queries, last \d+ hours/'
+    - text: /\d+ queries a second now High \d+ at \d+ AM Low \d+ at 9 AM ▲ \d+\.\d+% vs \d+[hmsp]+ ago Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours/
+    - application /DNS queries, last \d+ hours chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
+    - heading "Hosts" [level=2]
+    - 'button "About: Hosts"': "About: ⓘ"
+    - 'button "Options: Hosts"'
+    - text: 1 of 3 hosts are not online
+    - group "Hosts chart":
+      - strong: "1"
+      - text: /Not online \d+%/
+      - strong: "1"
+      - text: /Review \d+%/
+      - strong: "1"
+      - text: /Active \d+%/
+    - heading "Subnets" [level=2]
+    - text: 3 of 3 read
+    - 'button "About: Subnets"': "About: ⓘ"
+    - 'button "Options: Subnets"'
+    - text: /1 of the 3 read are \d+% full or more/
+    - group "Subnets chart":
+      - strong: "1"
+      - text: /Under \d+% full \d+%/
+      - strong: "1"
+      - text: /\d+ to \d+% full \d+%/
+      - strong: "1"
+      - text: /\d+% full or more \d+%/
+    - heading "Threat lookups" [level=2]
+    - text: Last 7 days
+    - 'button "About: Threat lookups"': "About: ⓘ"
+    - 'button "Options: Threat lookups"'
+    - strong: /\d+/
+    - text: blocked
+    - strong: "0"
+    - text: allowed
+    - application "Threat lookups chart": /Dec \d+ Dec \d+ \d+ 0 0 0/
+    - heading "DNS queries by day" [level=2]
+    - text: Last 7 days
+    - 'button "About: DNS queries by day"': "About: ⓘ"
+    - 'button "Options: DNS queries by day"'
+    - text: /\d+,\d+ queries in 7 days/
+    - application "DNS queries by day chart": /Dec \d+ \d+ \d+ \d+ \d+ \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
+    - heading "Services" [level=2]
+    - text: /Last \d+ days/
+    - 'button "About: Services"': "About: ⓘ"
+    - 'button "Options: Services"'
+    - text: /DNS No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ OK, Thu, Jan 1 DHCP No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 IPAM No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 Hosts No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Security No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Dec \d+ Today Needs action Review OK No record/
+    - heading "License inventory" [level=2]
+    - text: 0 licenses
+    - 'button "About: License inventory"': "About: ⓘ"
+    - 'button "Options: License inventory"'
+    - text: No licenses found
+    - heading "Licence use" [level=2]
+    - 'button "About: Licence use"': "About: ⓘ"
+    - 'button "Options: Licence use"'
+    - paragraph: tokens used, by pool
+    - region "Management":
+      - heading "Management" [level=3]
+      - paragraph:
+        - strong: /\d+,\d+/
+        - text: tokens used
+      - paragraph: purchased amount not available
+      - group: What uses these tokens
+    - region "Servers":
+      - heading "Servers" [level=3]
+      - group "Self-managed protocol servers":
+        - text: ""
+        - paragraph:
+          - strong: /\d+,\d+/
+          - text: tokens used
+      - group "Protocol servers as a service":
+        - text: ""
+        - paragraph:
+          - strong: /\d+,\d+/
+          - text: tokens used
+      - group "NIOS":
+        - text: ""
+        - paragraph:
+          - strong: /\d+/
+          - text: tokens used
+      - paragraph: purchased amount not available
+    - region "Reporting":
+      - heading "Reporting" [level=3]
+      - paragraph:
+        - strong: /\d+/
+        - text: tokens used
+      - paragraph: purchased amount not available
+    - region "Security":
+      - heading "Security" [level=3]
+      - paragraph:
+        - strong: "0"
+        - text: tokens used
+      - paragraph: purchased amount not available
+    - paragraph:
+      - text: as of
+      - time: /Jan 1, \d+, \d+:\d+ AM/
+      - text: (Management). Other pool dates are not supplied.
   - term: What it is for
   - definition: See what needs attention across your network.
   - term: When to use it
@@ -60,18 +162,16 @@
     - region "Service board":
       - table:
         - rowgroup:
-          - row /Service Open issues Last \d+ days/:
+          - row "Service Open issues":
             - columnheader "Service"
             - columnheader "Open issues"
-            - columnheader /Last \d+ days/
         - rowgroup:
-          - row /DNS No open issues Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Thu, Jan 1/:
+          - row "DNS No open issues":
             - rowheader "DNS":
               - link "DNS":
                 - /url: "#dns"
             - cell "No open issues"
-            - cell /Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Thu, Jan 1/
-          - 'row /DHCP DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask the AI: Which DHCP services are not running\? Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Warning, Thu, Jan 1/':
+          - 'row "DHCP DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask the AI: Which DHCP services are not running?"':
             - rowheader "DHCP":
               - link "DHCP":
                 - /url: "#network?focus=leases"
@@ -85,8 +185,7 @@
                   - 'link "Ask the AI: Which DHCP services are not running?"':
                     - /url: "#ai?q=Which%20DHCP%20services%20are%20not%20running%3F"
                     - text: Ask AI
-            - cell /Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Warning, Thu, Jan 1/
-          - 'row /IPAM 2 subnets close to full; 1 is \d+% full or more Open: 2 subnets close to full; 1 is \d+% full or more Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Warning, Thu, Jan 1/':
+          - 'row /IPAM 2 subnets close to full; 1 is \d+% full or more Open: 2 subnets close to full; 1 is \d+% full or more/':
             - rowheader "IPAM":
               - link "IPAM":
                 - /url: "#network?minUtil=90&links=1"
@@ -97,8 +196,7 @@
                   - 'link /Open: 2 subnets close to full; 1 is \d+% full or more/':
                     - /url: "#incidents"
                     - text: ""
-            - cell /Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Warning, Thu, Jan 1/
-          - 'row /Hosts 1 of 3 hosts is not online Open: 1 of 3 hosts is not online Ask the AI: Which hosts are not online\? Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Critical, Thu, Jan 1/':
+          - 'row "Hosts 1 of 3 hosts is not online Open: 1 of 3 hosts is not online Ask the AI: Which hosts are not online?"':
             - rowheader "Hosts":
               - link "Hosts":
                 - /url: "#infra?status=offline"
@@ -112,8 +210,7 @@
                   - 'link "Ask the AI: Which hosts are not online?"':
                     - /url: "#ai?q=Which%20hosts%20are%20not%20online%3F"
                     - text: Ask AI
-            - cell /Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Critical, Thu, Jan 1/
-          - 'row /Security 3 critical or high security events Open: 3 critical or high security events Ask the AI: Which domains are on threat feeds\? Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Critical, Thu, Jan 1/':
+          - 'row "Security 3 critical or high security events Open: 3 critical or high security events Ask the AI: Which domains are on threat feeds?"':
             - rowheader "Security":
               - link "Security":
                 - /url: "#security"
@@ -127,18 +224,3 @@
                   - 'link "Ask the AI: Which domains are on threat feeds?"':
                     - /url: "#ai?q=Which%20domains%20are%20on%20threat%20feeds%3F"
                     - text: Ask AI
-            - cell /Tue, Dec \d+ Wed, Dec \d+ Thu, Dec \d+ Fri, Dec \d+ Sat, Dec \d+ Sun, Dec \d+ Mon, Dec \d+ Tue, Dec \d+ Wed, Dec \d+ Critical, Thu, Jan 1/
-  - heading "Charts" [level=2]
-  - button "Arrange panels"
-  - heading /DNS query rate — \d+ hours/ [level=2]:
-    - button /DNS query rate — \d+ hours/
-  - text: queries per second
-  - 'button /About: DNS query rate — \d+ hours/': "About: ⓘ"
-  - 'button /Options: DNS query rate — \d+ hours/'
-  - text: /\d+ ▲ \d+\.\d+% vs \d+[hmsp]+ ago Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours/
-  - application /DNS query rate — \d+ hours chart/: /\d+:\d+ AM \d+:\d+ AM/
-  - heading "License inventory" [level=2]
-  - text: 0 licenses
-  - 'button "About: License inventory"': "About: ⓘ"
-  - 'button "Options: License inventory"'
-  - text: No licenses found

@@ -11,17 +11,20 @@ test.beforeEach(async ({ page }) => {
 });
 
 const CHARTS = [
-  { tab: 'network', panel: 'network-utilization-distribution', kind: 'bar' },
-  { tab: 'dns', panel: 'dns-query-volume-7d', kind: 'area' },
+  { tab: 'overview', panel: 'dns-hero', kind: 'bar' },
+  { tab: 'overview', panel: 'overview-threat-lookups', kind: 'bar' },
+  { tab: 'dns', panel: 'dns-query-volume-7d', kind: 'bar' },
   { tab: 'incidents', panel: 'incidents-action-volume', kind: 'bar' },
   { tab: 'security', panel: 'security-threat-feed-activity', kind: 'bar' },
-  { tab: 'dns', panel: 'dns-query-rate', kind: 'area' },
+  { tab: 'dns', panel: 'dns-query-rate', kind: 'bar' },
+  { tab: 'chart?count=dns&split=none&window=7d&over=day&show=area', panel: '', kind: 'area' },
 ] as const;
 
 for (const c of CHARTS) {
-  test(`${c.panel}: the hover ${c.kind === 'bar' ? 'box' : 'line'} uses the theme's grid colour, not recharts' grey`, async ({ page }) => {
+  test(`${c.panel || 'an area chart you build'}: the hover ${c.kind === 'bar' ? 'box' : 'line'} uses the theme's grid colour, not recharts' grey`, async ({ page }) => {
+    if (!c.panel) await page.route('**/api/chart?*', (r) => r.fulfill({ json: { status: 'ok', query: {}, rows: [5, 9, 12, 7].map((v, i) => ({ 'DnsActivityV1.timestamp.day': `2026-10-2${i}T00:00:00.000`, 'DnsActivityV1.total_query_count': String(v) })) } }));
     await page.goto(`/#${c.tab}`);
-    const card = page.locator(`[data-panel-id="${c.panel}"]`);
+    const card = page.locator(c.panel ? `[data-panel-id="${c.panel}"]` : '[data-chart-result]');
     const surface = card.locator('.recharts-surface').first();
     await expect(surface).toBeVisible({ timeout: 15_000 });
     // Wait for the chart to have drawn its bars or line, then point at the

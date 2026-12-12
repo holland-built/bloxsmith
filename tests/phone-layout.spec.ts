@@ -108,7 +108,7 @@ for (const width of PHONES) {
     await page.route('**/api/chart?*', (r) => r.fulfill(json({ status: 'ok', endpoint: '/api/cubejs/v1/query', query: {}, rows })));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#chart');
-    const labels = page.locator('[data-chart-result] .recharts-label-list text');
+    const labels = page.locator('[data-chart-result] :is(.recharts-label-list text, .chart-sideways-heading strong)');
     await expect(labels).toHaveCount(10, { timeout: 20_000 });
     const boxes = await labels.evaluateAll((els) => els.map((el) => {
       const r = el.getBoundingClientRect();

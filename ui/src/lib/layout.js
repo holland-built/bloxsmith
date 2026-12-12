@@ -485,7 +485,22 @@ export async function loadLayout(tabId, fetchImpl = tokenFetch) {
     const res = await fetchImpl(`/api/views/${encodeURIComponent(name)}`)
     // Still checked: the view can be deleted between the listing and this read.
     if (!res.ok) return null
-    return parseLoad(await res.json())
+    const loaded = parseLoad(await res.json())
+    if (tabId !== 'overview' || !loaded) return loaded
+    // Insert new panels beside the existing DNS panel, keeping every saved
+    // panel's relative position, width and hidden choice unchanged.
+    const added = ['overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services']
+    // With the DNS panel off the page there is no such place, so they go last
+    // like any other new panel.
+    let anchor = loaded.order.indexOf('dns-hero')
+    if (anchor < 0) return loaded
+    const order = [...loaded.order]
+    for (const id of added) {
+      const existing = order.indexOf(id)
+      if (existing >= 0) anchor = existing
+      else { order.splice(anchor + 1, 0, id); anchor++ }
+    }
+    return { ...loaded, order }
   } catch {
     return null
   }
