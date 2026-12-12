@@ -687,7 +687,7 @@ const shown = (m) => (m.state === 'error' ? 'Not checked' : m.text)
 function DnsHealthLine({ health, inCard = false }) {
   const muted = inCard ? 'text-muted' : 'ov-muted'
   return (
-    <div className={`${inCard ? 'mb-2' : 'ov-pad'} flex flex-wrap gap-x-6 gap-y-1 text-note`} data-dns-health="">
+    <div className={`${inCard ? 'mb-2 gap-x-3' : 'ov-pad gap-x-6'} flex flex-wrap gap-y-1 text-note`} data-dns-health="">
       {HEALTH_LINE.map(([key, label]) => (
         <span key={key}><span className={muted}>{label}</span> <b>{shown(healthMetric(health, key))}</b></span>
       ))}
@@ -714,7 +714,7 @@ function DnsHero({ dns, health, panelId }) {
   return (
     <Card
       panelId={panelId}
-      span={6}
+      span={2}
       panelName="DNS queries, last 24 hours"
       title={<span role="button" tabIndex={0} onClick={() => { location.hash = 'dns' }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'dns' } }} className="cursor-pointer hover:opacity-80 transition-opacity">DNS queries, last 24 hours</span>}
     >
@@ -761,7 +761,7 @@ function OverviewHosts({ panelId, inventory }) {
   const counts = hostBuckets(hosts)
   const partial = typeof totals.hosts !== 'number' || hosts.length < totals.hosts || hostsStatus === 'error'
   return (
-    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={3} title="Hosts">
+    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={2} title="Hosts">
       {loading ? <ChartLoading type="splitBar" /> : hostsStatus === 'error' && hosts.length === 0 ? (
         <FeedUnavailable label="Couldn't load Host Status" />
       ) : hosts.length === 0 ? <Empty>{totals.hosts > 0 ? 'No hosts read yet' : 'No hosts found'}</Empty> : (
@@ -781,7 +781,7 @@ function OverviewSubnets({ panelId, inventory }) {
   const { subnets, totals, subnetsStatus, loading, stale } = inventory
   const { counts, measured, unmeasured } = subnetBands(subnets)
   return (
-    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={3} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
+    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={2} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
       {loading ? <ChartLoading type="splitBar" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
         <FeedUnavailable label="Couldn't load Utilization Distribution" />
       ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (

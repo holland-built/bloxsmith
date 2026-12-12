@@ -44,8 +44,8 @@ test('Overview counts are exactly the shared home-page counts, including unknown
   const subnets = components.OverviewSubnets({inventory:data})
   assert.deepEqual(plain(nodes(hosts,'chart')[0].props.data), hostBuckets(data.hosts).filter(row => row.value > 0))
   assert.deepEqual(plain(nodes(subnets,'chart')[0].props.data), subnetBands(data.subnets).counts)
-  assert.equal(hosts.props.span,3)
-  assert.equal(subnets.props.span,3)
+  assert.equal(hosts.props.span,2)
+  assert.equal(subnets.props.span,2)
   assert.match(JSON.stringify(hosts), /hosts read/)
   assert.match(JSON.stringify(subnets), /subnets have no fullness reading/)
 })
@@ -66,7 +66,7 @@ for (const [name, props, pending, failed] of [
 test('DNS hero preserves missing readings and prints high and low from measured hours only', () => {
   const tree=components.DnsHero({dns:{data:{rows:[{hour:'2026-12-12T12:00:00.000',avg_value:0},{hour:'2026-12-12T13:00:00.000',avg_value:12.345},{hour:'2026-12-12T14:00:00.000',avg_value:null}]}},health:{}})
   const chart=nodes(tree,'chart')[0]
-  assert.equal(tree.props.span,6)
+  assert.equal(tree.props.span,2)
   assert.equal(chart.props.type,'timeBars')
   assert.deepEqual(plain(chart.props.data.map(row=>row.value)),[0,12.345,null])
   assert.match(JSON.stringify(tree), /some hourly readings are missing/)

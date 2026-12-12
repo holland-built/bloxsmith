@@ -82,7 +82,7 @@
     - 'button "About: DNS queries by day"': "About: ⓘ"
     - 'button "Options: DNS queries by day"'
     - text: /\d+,\d+ queries in 7 days/
-    - application "DNS queries by day chart": /Dec \d+ \d+ \d+ \d+ \d+ \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
+    - application "DNS queries by day chart": /Dec \d+ \d+ \d+ \d+ \d+ \d+ Jan 1 \d+,\d+ \d+,\d+/
     - heading "Services" [level=2]
     - text: /Last \d+ days/
     - 'button "About: Services"': "About: ⓘ"

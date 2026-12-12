@@ -24,15 +24,15 @@ export default function StatusDonut({ type, label, data = [], unit, firstColour 
     {negative ? <NoChartData height={spec.size} label={label} text="Parts include negative values" /> : <div style={{ width: spec.size, maxWidth: '100%', height: spec.size, position: 'relative', marginInline: 'auto' }}>
       <PieChart width={spec.size} height={spec.size} {...chartA11y(label, summary)}>
         {patterned && <defs>{rows.map((row, i) => <pattern key={i} id={`${id}-${i}`} width="10" height="10" patternUnits="userSpaceOnUse"><SeriesMark color={row.color} index={i} /></pattern>)}</defs>}
-        {sum === 0 && <circle cx={100} cy={100} r={78} fill="none" stroke="var(--color-chart-no-data)" strokeWidth={40} />}
-        <Pie data={rows} dataKey="value" cx="50%" cy="50%" innerRadius={58} outerRadius={98} startAngle={90} endAngle={-270} stroke="var(--color-card)" strokeWidth={rows.length > 1 ? 3 : 0} isAnimationActive={false}>
+        {sum === 0 && <circle cx={spec.size / 2} cy={spec.size / 2} r={spec.size * 0.39} fill="none" stroke="var(--color-chart-no-data)" strokeWidth={spec.size * 0.2} />}
+        <Pie data={rows} dataKey="value" cx="50%" cy="50%" innerRadius={spec.size * 0.29} outerRadius={spec.size * 0.49} startAngle={90} endAngle={-270} stroke="var(--color-card)" strokeWidth={rows.length > 1 ? 3 : 0} isAnimationActive={false}>
           {rows.map((row, i) => <Cell key={i} fill={patterned ? `url(#${id}-${i})` : row.color} />)}
         </Pie>
-        <Tooltip wrapperStyle={tipFit(spec.size)} content={<ChartTip name={unit} valueFormat={printed} labelFormat={(_label, payload) => payload?.[0]?.name ?? ''} />} position={{ y: 150 }} allowEscapeViewBox={{ x: false, y: true }} />
+        <Tooltip wrapperStyle={tipFit(spec.size)} content={<ChartTip name={unit} valueFormat={printed} labelFormat={(_label, payload) => payload?.[0]?.name ?? ''} />} position={{ y: spec.size * 0.75 }} allowEscapeViewBox={{ x: false, y: true }} />
       </PieChart>
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" aria-label={`${printed(sum)} ${unit ?? ''}`}>
         <strong className="chart-ring-number">{compact(sum)}</strong>
-        <span className="text-note text-muted text-center" style={{ maxWidth: 110, overflowWrap: 'anywhere' }}>{unit}</span>
+        <span className="text-note text-muted text-center" style={{ maxWidth: spec.size * 0.55, overflowWrap: 'anywhere' }}>{unit}</span>
       </div>
     </div>}
   </div>
