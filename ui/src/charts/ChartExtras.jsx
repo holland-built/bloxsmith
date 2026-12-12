@@ -1,5 +1,5 @@
 import { chartType } from './chartList.js'
-import { describeChartPoints, exactNumber, validRows } from './chartLayout.js'
+import { describeChartPoints, exactNumber, printed, validRows } from './chartLayout.js'
 import { chartA11y } from '../lib/chartSummary.js'
 
 // The same eight shapes repeat on the slice and its 10px legend square. Unlike
@@ -12,7 +12,7 @@ export function SeriesMark({ color, index }) {
 export function ChartLegend({ items, patterned = false, numbers = false }) {
   if (!numbers && items.length < 2) return null
   return <div className="chart-legend">{items.map((d, i) => <span key={d.name} style={numbers ? { maxWidth: '100%', alignItems: 'baseline' } : undefined}>
-    {patterned ? <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style={numbers ? { flex: 'none' } : undefined}><SeriesMark color={d.color} index={i} /></svg> : <i aria-hidden="true" style={{ background: d.color }} />}{numbers ? <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.name} <em className="not-italic text-muted tabular-nums">{exactNumber(d.value)}</em></span> : d.name}
+    {patterned ? <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style={numbers ? { flex: 'none' } : undefined}><SeriesMark color={d.color} index={i} /></svg> : <i aria-hidden="true" style={{ background: d.color }} />}{numbers ? <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.name} <em className="not-italic text-muted tabular-nums">{printed(d.value)}</em></span> : d.name}
   </span>)}</div>
 }
 
@@ -25,7 +25,7 @@ export function ChartNumber({ type, label, data, unit }) {
   const spec = chartType(type)
   if (!rows.length) return <NoChartData height={spec.size} label={label} text={spec.empty} />
   return <div role="img" aria-label={`${label} chart: ${unit}, ${exactNumber(rows[0].value)}`} className="flex flex-col items-center justify-center gap-1" style={{ minHeight: spec.size }}>
-    <strong className="chart-big-number">{exactNumber(rows[0].value)}</strong>
+    <strong className="chart-big-number">{printed(rows[0].value)}</strong>
     <span className="text-note text-muted text-center">{unit}</span>
   </div>
 }

@@ -1,5 +1,5 @@
 .chart-drawing { min-width: 0; }
-.chart-number-label { fill: var(--color-txt); --text-note: var(--chart-label-size); font-size: var(--text-note); font-weight: 600; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.chart-number-label { fill: var(--color-txt); --text-note: var(--chart-label-size); font-size: var(--text-note); font-weight: 600; font-family: var(--font-sans); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-card); stroke-width: 4px; stroke-linejoin: round; }
 .chart-axis-label { --text-note: var(--chart-label-size); font-size: var(--text-note); font-weight: 500; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .chart-totals { display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: var(--text-copy); }
 .chart-totals > span { display: inline-flex; align-items: baseline; gap: 8px; }

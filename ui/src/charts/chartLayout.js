@@ -9,6 +9,9 @@ export const labelFormat = values => {
   return decimals ? value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : compact
 }
 export const exactNumber = value => value.toLocaleString(undefined, { maximumSignificantDigits: 21 })
+// Printed on the card: whole numbers in full, readings at one decimal. The tip
+// and the screen-reader summary keep every digit.
+export const printed = value => Number.isInteger(value) ? exactNumber(value) : formatNumber(value)
 export const describeChartPoints = (rows, unit = '') => rows.length ? `${unit ? `${unit}: ` : ''}${rows.map(row => `${row.name} ${Number.isFinite(row.value) ? exactNumber(row.value) : 'No data'}${row.unfinished ? ' so far' : ''}`).join(', ')}.` : 'No data.'
 export const cut = (text, max) => text.length <= max ? text : text.slice(0, max - 1 - ((max - 1) >> 1)) + '…' + text.slice(-((max - 1) >> 1))
 

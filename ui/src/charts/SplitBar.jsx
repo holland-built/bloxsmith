@@ -1,7 +1,7 @@
 import Tip from '../components/Tip.jsx'
 import { NoChartData } from './ChartExtras.jsx'
 import { chartType, rowColour } from './chartList.js'
-import { describeChartPoints, exactNumber, splitWidths, statePercentages, validRows } from './chartLayout.js'
+import { describeChartPoints, exactNumber, printed, splitWidths, statePercentages, validRows } from './chartLayout.js'
 import { useChartWidth } from './useChartWidth.js'
 
 // State rings now use this same drawing. Normal text keeps the values readable
@@ -21,7 +21,7 @@ export default function SplitBar({ type, label, data = [], unit, total, totalLab
         {sum === 0 && <span className="chart-split-zero">0 {unit}</span>}
       </div>}
       <div className="chart-split-key">{rows.map((row, i) => <div key={i} className="chart-split-item" style={{ borderTopColor: rowColour(row, 'splitBar') }}>
-        <strong>{exactNumber(row.value)}</strong><span>{row.name}</span><span className="text-muted">{percentages[i] === null ? '—' : `${percentages[i]}%`}</span>
+        <strong>{printed(row.value)}</strong><span>{row.name}</span><span className="text-muted">{percentages[i] === null ? '—' : `${percentages[i]}%`}</span>
       </div>)}</div>
     </>}
   </div>

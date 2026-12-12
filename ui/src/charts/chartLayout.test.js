@@ -194,3 +194,9 @@ test('numbers along one chart share the same decimals', async () => {
   assert.equal(labelFormat([28000, 7.5])(28000), '28K')
   assert.equal(labelFormat([0.04, 2])(0.04), '0.04')
 })
+
+test('printed numbers keep whole counts in full and readings to one decimal', () => {
+  assert.equal(layout.printed(1234567), '1,234,567')
+  assert.equal(layout.printed(10.659607658505966), '10.7')
+  assert.equal(layout.printed(0.04), '0.04')
+})

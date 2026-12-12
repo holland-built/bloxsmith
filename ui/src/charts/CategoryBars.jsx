@@ -7,7 +7,7 @@ import Tip from '../components/Tip.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
-import { barLayout, barLabelPosition, describeChartPoints, exactNumber, labelFormat, labelIndices, minimumBar, partTotal, sidewaysSegments, stackBox, stackRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
+import { barLayout, barLabelPosition, describeChartPoints, exactNumber, printed, labelFormat, labelIndices, minimumBar, partTotal, sidewaysSegments, stackBox, stackRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
 
 // Recharts stays behind Chart's lazy import. Sideways bars use normal text so
 // a long name can wrap above its track without losing either end.
@@ -38,7 +38,7 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
       const name = tickFormat ? tickFormat(row.name) : row.name
       const tip = `${name}${row.unfinished ? ' so far' : ''}: ${parts.map(part => `${exactNumber(row[part.key] ?? 0)} ${part.name ?? unit ?? ''}`).filter((_, i) => Number.isFinite(row[parts[i].key])).join(', ')}`
       return <Tip key={index} as={href ? 'a' : 'div'} href={href} target={href ? '_blank' : undefined} rel={href ? 'noopener noreferrer' : undefined} className="chart-sideways-row" tip={tip} aria-label={tip}>
-        <div className="chart-sideways-heading"><span>{name}</span><strong>{exactNumber(row.value)}</strong></div>
+        <div className="chart-sideways-heading"><span>{name}</span><strong>{printed(row.value)}</strong></div>
         <div className="chart-sideways-track" aria-hidden="true">
           {low < 0 && <i className="chart-sideways-zero" style={{ left: `${origin}%` }} />}
           {parts.map((part, i) => {
@@ -57,7 +57,7 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
 function UpDownTotals({ data, parts, firstColour }) {
   return <div className="chart-totals">{parts.map((part, i) => {
     const total = partTotal(data, part.sourceKey)
-    return <span key={part.key}><i aria-hidden="true" style={{ background: seriesColour(i, firstColour) }} /><strong>{total === null ? '—' : exactNumber(total)}</strong> {part.name.toLowerCase()}</span>
+    return <span key={part.key}><i aria-hidden="true" style={{ background: seriesColour(i, firstColour) }} /><strong>{total === null ? '—' : printed(total)}</strong> {part.name.toLowerCase()}</span>
   })}</div>
 }
 
