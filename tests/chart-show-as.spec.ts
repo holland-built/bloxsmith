@@ -208,3 +208,12 @@ test('with no bars on screen, the pressed button still follows the pick', async 
   await result(page).getByRole('button', { name: 'Sideways bar', exact: true }).click();
   await expect(result(page).getByRole('button', { name: 'Sideways bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('days shown sideways are never folded away, because the newest come last', async ({ page }) => {
+  const rows = Array.from({ length: 14 }, (_, i) => ({ 'DnsActivityV1.timestamp.day': `2026-10-${10 + i}T00:00:00.000`, 'DnsActivityV1.total_query_count': String(100 + i) }));
+  await page.route('**/api/chart?*', route => route.fulfill({ json: { status: 'ok', rows, query: {} } }));
+  await page.goto('/#chart?count=dns&split=none&window=30d&over=day&show=sideways');
+  await expect(result(page).locator('.chart-sideways-row')).toHaveCount(14);
+  await expect(result(page).locator('.chart-sideways-row').last()).toContainText('113');
+  await expect(result(page).getByRole('button', { name: /Show all/ })).toHaveCount(0);
+});

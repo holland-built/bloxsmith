@@ -65,7 +65,7 @@ export function labelIndices(rows, width, measure, time = false, alwaysExtremes 
   const highest = valid.reduce((a, b) => values[a] >= values[b] ? a : b)
   const lowest = valid.reduce((a, b) => values[a] <= values[b] ? a : b)
   const chosen = []
-  for (const index of [...new Set([highest, ...(time ? [lowest] : []), valid.at(-1)])]) {
+  for (const index of [...new Set([highest, ...(time ? [lowest] : []), valid.find(index => rows[index].latest) ?? valid.at(-1)])]) {
     if (chosen.every(other => !touch(index, other))) chosen.push(index)
   }
   return chosen.sort((a, b) => a - b)

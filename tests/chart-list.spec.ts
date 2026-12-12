@@ -209,6 +209,11 @@ test('no data is separate from zero, negative values keep their signs, and missi
   }
   for (const id of ['splitBar', 'stateRing', 'ring']) await expect(box(page, `${id}-negative`)).toContainText('Parts include negative values');
   expect(await words(page, 'odd-typical')).toContain('-25');
+  // Over time, a period with no reading keeps its place and says so.
+  for (const id of ['timeBars', 'upDownBars']) {
+    await expect(box(page, `${id}-missing`).locator('[data-no-data]'), id).toHaveText('No data');
+    await expect(box(page, `${id}-zero`).locator('[data-no-data]'), id).toHaveCount(0);
+  }
   await expect(box(page, 'splitBar-missing').locator('.chart-split')).toHaveAttribute('aria-description', /Not reported No data/);
 });
 

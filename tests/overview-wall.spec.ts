@@ -64,7 +64,7 @@ test('each service row shows its state from the health feed, and a partial servi
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });
 
-test('Overview's panels are the six charts and the two licence lists', async ({ page }) => {
+test('the panels on Overview are the six charts and the two licence lists', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });

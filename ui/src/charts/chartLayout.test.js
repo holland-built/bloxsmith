@@ -222,3 +222,8 @@ test('labels on two halves of one scale are measured on that scale', () => {
   const measure = text => text.length * 7
   assert.equal(layout.labelIndices(allowed, 215, measure, false, false, false, 37000).length < 7, true)
 })
+
+test('crowded hours print the number of the marked latest hour, not of the last one', () => {
+  const day = Array.from({ length: 24 }, (_, i) => ({ value: i === 3 ? 90 : i === 8 ? 20 : i === 23 ? 30 : 0, ...(i === 8 && { latest: true }) }))
+  assert.ok(layout.labelIndices(day, 500, () => 100, true).includes(8))
+})
