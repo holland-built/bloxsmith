@@ -498,6 +498,8 @@ function SiteMode({ isAdmin, seed }) {
   const build = useStreamFlow('/api/provision/site/stream')
   const teardown = useStreamFlow('/api/teardown/site/stream', true)
   const torn = teardown.result?.result
+  // Set while the server says a run is still going after this page lost touch.
+  const [elsewhere, setElsewhere] = useState('')
   const siteTenant = useContext(WriteTarget).tenant
 
   function baseQs(dry) {
@@ -678,8 +680,9 @@ function SiteMode({ isAdmin, seed }) {
           >
             {teardown.status === 'previewed' && <Suspense><RealAccount tenant={siteTenant} /><TeardownItems log={teardown.log} /></Suspense>}
             <RunLine f={teardown} says="Deleting" />
+            {teardown.cut && teardown.live && <RegionalJob at="site" onGoing={setElsewhere} />}
             {teardown.live && !teardown.running && !teardown.refused && teardown.error && <Suspense>
-              <RunOutcome kind="remove" rows={{}} cut={teardown.cut} failed log={teardown.log} partials={teardown.partials} press="Tear down this site" /></Suspense>}
+              <RunOutcome kind="remove" rows={{}} cut={teardown.cut} failed log={teardown.log} partials={teardown.partials} going={!!elsewhere} press="Tear down this site" /></Suspense>}
           </PreviewApply>
         </div>
       </Card>
@@ -770,7 +773,7 @@ function SeedMode({ isAdmin }) {
   const about = () => aboutRun(picked, seedSpace, tenant)
   // One at a time: a run still going is never started again or torn down.
   const wait = (f) => f.running && `wait until the demo data for ${f.about} is ${f === seed ? 'made' : 'deleted'}`
-  const outcome = (f, kind) => f.live && !f.running && !f.refused && (f.status === 'applied' || f.cut) && <Suspense><RunOutcome kind={kind} rows={f.rows} cut={f.cut} log={f.log} partials={f.partials} press={kind === 'make' ? 'Make demo data' : 'Tear down demo'} /></Suspense>
+  const outcome = (f, kind) => f.live && !f.running && !f.refused && (f.status === 'applied' || f.cut) && <Suspense><RunOutcome kind={kind} rows={f.rows} cut={f.cut} log={f.log} partials={f.partials} going={!!elsewhere} press={kind === 'make' ? 'Make demo data' : 'Tear down demo'} /></Suspense>
 
   return (
     // Its own key, for the reason spelled out on the subnet grid above.
@@ -781,7 +784,7 @@ function SeedMode({ isAdmin }) {
           library. Preview the plan before writing real objects — this creates a lot of them.
         </div>
         <Suspense><RealAccount tenant={tenant} note="Regional sites creates and deletes real items in Infoblox." />
-          <RegionalJob here={here} mine={shown(seed) || shown(teardown)} onGoing={setElsewhere} /></Suspense>
+          <RegionalJob at="regional" here={here} mine={shown(seed) || shown(teardown)} onGoing={setElsewhere} /></Suspense>
         <div data-form-cols="" className="flex flex-col gap-3">
           {['amer', 'emea', 'apac', 'aws', 'azure', 'gcp'].map((r) => (
             <CheckRow

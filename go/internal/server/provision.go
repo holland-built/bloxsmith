@@ -572,6 +572,14 @@ func (d *Deps) provisionSiteStream(w http.ResponseWriter, r *http.Request) {
 		if d.refuseStream(r, qp, cfg.DryRun, "made", emit) {
 			return
 		}
+		if !cfg.DryRun {
+			kept, end, ok := d.startRegional(r, &regionalJob{Kind: "make", Site: cfg.Site, Space: ipSpaceName(qp["ip_space"])}, emit)
+			if !ok {
+				return
+			}
+			defer end()
+			emit = kept
+		}
 		// Read first, so a switch during the check is refused later.
 		account, _ := d.requestIdentity(r)
 		emit(map[string]any{"step": fmt.Sprintf("Provisioning site: %s", cfg.Site)})

@@ -282,7 +282,7 @@ test('7: a demo whose server is still being built or removed holds the next buil
 });
 
 test('7: after a reload the running regional job is shown, nothing starts beside it, and then its result', async ({ page }) => {
-  const job = { kind: 'make', regions: ['amer', 'emea'], started: '2026-01-01T09:00:00Z', ended: null as string | null, frames: [{ step: '[amer/hq.yaml] Creating subnet' }, { template: 'amer/hq.yaml', phase: 'succeeded' }] as object[] };
+  const job = { running: true, kind: 'make', regions: ['amer', 'emea'], started: '2026-01-01T09:00:00Z', ended: null as string | null, frames: [{ step: '[amer/hq.yaml] Creating subnet' }, { template: 'amer/hq.yaml', phase: 'succeeded' }] as object[] };
   const w = await demoWorld(page, { job });
   await page.route('**/api/provision/seed-demo/stream?*', (r) => r.fulfill(sse(seedPreview)));
   const said = page.locator('[data-regional-job]');
@@ -295,13 +295,17 @@ test('7: after a reload the running regional job is shown, nothing starts beside
     await expect(card.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
     await expect(card).toContainText('wait for this to finish');
   }
-  Object.assign(job, { ended: '2026-01-01T09:05:00Z', frames: [...job.frames, { template: 'emea/lab.yaml', error: 'Infoblox refused the network.', rollback: { outcome: 'incomplete', deleted: 1, attempted: 2, residual: [{ kind: 'subnet', label: '10.40.1.0/24', status: 500 }] } }, { done: true, succeeded: 1, failed: 1, skipped: 0, total: 2 }] });
+  Object.assign(job, { running: false, ended: '2026-01-01T09:05:00Z', frames: [...job.frames, { template: 'emea/lab.yaml', error: 'Infoblox refused the network.', rollback: { outcome: 'incomplete', deleted: 1, attempted: 2, residual: [{ kind: 'subnet', label: '10.40.1.0/24', status: 500 }] } }, { done: true, succeeded: 1, failed: 1, skipped: 0, total: 2 }] });
   for (const at of ['/#demo-data', '/#demos?show=runs']) {
     await page.goto('about:blank');
     await page.goto(at);
     await expect(said.locator('[data-outcome="succeeded"]')).toContainText('amer/hq.yaml');
     await expect(said.locator('[data-outcome="failed"]')).toContainText('10.40.1.0/24');
     await expect(said).toContainText('Before you try again, tear down emea/lab.yaml');
+    // Told in the past, and never as made when part of it was not.
+    await expect(said).toContainText("Tried to make regional sites for Americas, Europe, in the template's own IP space. It ended at");
+    // The buttons it names are on Regional sites.
+    await expect(said.getByRole('link', { name: 'Regional sites', exact: true })).toHaveCount(at === '/#demo-data' ? 0 : 1);
     expect(await faults(page, '[data-regional-job]'), at).toEqual([]);
   }
   w.job = null; // another account: the server says nothing about it
@@ -309,6 +313,42 @@ test('7: after a reload the running regional job is shown, nothing starts beside
   await expect(page.locator('main')).toContainText('No regional sites have been made or deleted on this account');
   await expect(said).toHaveCount(0);
   expect(w.changes).toEqual([]);
+});
+
+test('7: someone who cannot run the regional job is told only that one runs or has ended', async ({ page }) => {
+  const w = await demoWorld(page, { job: { running: true, hidden: true } });
+  const said = page.locator('[data-regional-job]');
+  await page.goto('/#demos?show=runs');
+  await expect(said).toHaveText('A regional job is running on this account. Only someone who can run it sees the details.');
+  await page.goto('/#demo-data');
+  await expect(said).toContainText('A regional job is running on this account.');
+  await expect(page.locator('[data-panel-id="provision-seed-request"]').getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
+  w.job = { running: false, hidden: true };
+  await page.reload();
+  await expect(said).toHaveText('The last regional job on this account has ended. Only someone who can run it sees the details.');
+});
+
+test('8: a cut regional run says nothing about trying again while the server is still running it', async ({ page }) => {
+  const w = await demoWorld(page);
+  const job = { running: true, kind: 'make', regions: ['amer'], started: '2026-01-01T09:00:00Z', ended: null as string | null, frames: [{ step: '[amer/hq.yaml] Creating subnet' }] };
+  await page.route('**/api/provision/seed-demo/stream?*', (r) => {
+    if (r.request().url().includes('dry=1')) return r.fulfill(sse(seedPreview));
+    w.job = job;
+    return r.fulfill(sse({ step: '[amer/hq.yaml] Creating subnet' }));
+  });
+  await page.goto('/#demo-data');
+  const card = seedCard(page);
+  await card.getByRole('button', { name: 'Preview', exact: true }).click();
+  await card.getByRole('button', { name: 'Make demo data', exact: true }).click();
+  await expect(page.locator('[data-regional-job="running"]')).toContainText('It is still running.');
+  await expect(card.locator('[data-run-outcome]')).toContainText('Nothing was confirmed before the connection closed');
+  await expect(card.locator('[data-run-again]')).toHaveCount(0);
+  Object.assign(job, { running: false, ended: '2026-01-01T09:05:00Z' });
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:token-changed')));
+  await expect(page.locator('[data-regional-job="ended"]')).toBeVisible();
+  // Said by the server's record and by what this page saw, the same way.
+  await expect(card.locator('[data-run-again]')).toContainText(Array(2).fill('Before you try again, tear down amer/hq.yaml'));
+  expect(w.changes).toHaveLength(1);
 });
 
 test('3: one network and one site from a template are not made after a switch of account', async ({ page }) => {

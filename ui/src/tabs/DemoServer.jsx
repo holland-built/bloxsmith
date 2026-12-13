@@ -144,8 +144,8 @@ export default function DemoServer() {
     if (removing?.phase !== 'confirm') return
     setRemoving({ change, phase: 'removing' })
     setRemoved(null)
-    const did = []
-    const end = await stream(`/api/teardown/demo/stream?dry=0&change=${encodeURIComponent(change)}${sameAccount({ account })}`, (j) => { if (j.event?.note && j.event.state !== 'fail') did.push(j.event.note) })
+    const did = [] // one note for each item; a note with a state is about the whole run
+    const end = await stream(`/api/teardown/demo/stream?dry=0&change=${encodeURIComponent(change)}${sameAccount({ account })}`, (j) => { if (j.event?.note && !j.event.state) did.push(j.event.note) })
     // A refusal sent nothing, so there is nothing to list.
     if (end.outcome === 'not-sent') { setRemoving({ change, phase: 'error', error: end.error }); return }
     // After a stop part way, ask the run's own record what it still holds.

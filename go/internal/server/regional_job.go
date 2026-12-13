@@ -7,14 +7,16 @@ import (
 	"sync"
 	"time"
 
+	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/provision"
 	"bloxsmith/internal/sse"
 )
 
-// regionalJob is one run that makes or deletes regional sites, or deletes one
-// site. It goes on after its page is closed, and a reload or a second tab has
+// regionalJob is one run that makes or deletes regional sites, or one site from
+// a template. It goes on after its page is closed, and a reload or a second tab has
 // none of the page's own memory of it, so the server keeps what it sent.
 type regionalJob struct {
+	Running bool              `json:"running"`
 	Kind    string            `json:"kind"`              // make or remove
 	Regions []string          `json:"regions,omitempty"` // empty for one site
 	Site    string            `json:"site,omitempty"`
@@ -43,6 +45,7 @@ func (d *Deps) startRegional(r *http.Request, job *regionalJob, emit sse.Emit) (
 		return emit, d.regionalMu.Unlock, true // no account to show it to
 	}
 	s := &d.regional
+	job.Running = true
 	job.Started, job.Frames = time.Now().UTC(), []json.RawMessage{}
 	s.mu.Lock()
 	if s.last == nil {
@@ -61,7 +64,7 @@ func (d *Deps) startRegional(r *http.Request, job *regionalJob, emit sse.Emit) (
 	end = func() {
 		now := time.Now().UTC()
 		s.mu.Lock()
-		job.Ended = &now
+		job.Running, job.Ended = false, &now
 		s.mu.Unlock()
 		d.regionalMu.Unlock()
 	}
@@ -77,13 +80,25 @@ func ipSpaceName(v any) string {
 }
 
 // regionalJobState is the running job, or else the last one, of the account in
-// use now. A job on any other account is not mentioned.
+// use now. A job on any other account is not mentioned. Only someone who may run
+// that job reads what it did, as on its own stream: a teardown's log names the
+// file on this computer that a restore needs (provision/decommission.go). Anyone
+// else is told that a job is running or has ended, and nothing more. Not
+// roleGate, which would write a refusal to the record at every look.
 func (d *Deps) regionalJobState(w http.ResponseWriter, r *http.Request) {
 	var job any
 	if account, unknown := d.requestIdentity(r); unknown == "" {
 		d.regional.mu.Lock()
 		if j := d.regional.last[account]; j != nil {
-			job = *j // a copy: frames already kept never change
+			need := "admin"
+			if j.Kind == "make" {
+				need = "operator"
+			}
+			if httpx.RoleAtLeast(d.Guard.ResolveRole(r), need) {
+				job = *j // a copy: frames already kept never change
+			} else {
+				job = map[string]any{"running": j.Running, "hidden": true}
+			}
 		}
 		d.regional.mu.Unlock()
 	}

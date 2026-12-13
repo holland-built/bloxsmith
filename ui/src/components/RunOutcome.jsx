@@ -4,7 +4,8 @@ import { deletedBefore, halfMade, keptItems, teardownItems, unconfirmedItems } f
 
 // What a run that changed things did: done, already there, kept, failed and no
 // answer, kept apart. It is shown after a real run only, and also when the
-// connection was cut, where it lists what had been confirmed by then.
+// connection was cut, where it lists what had been confirmed by then. going is
+// the server saying that run has not ended, so there is nothing to retry yet.
 const GROUPS = {
   make: [['succeeded', 'Made'], ['skipped', 'Already there, left as it was'], ['failed', 'Not finished'], ['unconfirmed', 'Result unknown']],
   remove: [['succeeded', 'Deleted, or already gone'], ['skipped', 'Left as it was'], ['unconfirmed', 'Result unknown'], ['failed', 'Not finished, so some of it may still be there']],
@@ -18,7 +19,7 @@ const AGAIN = {
   remove: (press) => `Press Preview, then ${press} again. It finds and deletes only what is still there.`,
 }
 
-export default function RunOutcome({ kind, rows, cut, failed = false, log = [], partials = [], press }) {
+export default function RunOutcome({ kind, rows, cut, failed = false, log = [], partials = [], press, going = false }) {
   const all = Object.entries(rows)
   const of = (r) => (r.error ? 'failed' : r.phase)
   const unfinished = cut || failed || all.some(([, r]) => ['failed', 'unconfirmed'].includes(of(r)))
@@ -41,7 +42,7 @@ export default function RunOutcome({ kind, rows, cut, failed = false, log = [], 
       <List mark="kept" title="Kept" items={kind === 'remove' ? keptItems(log) : []} />
       <List mark="open" title="Asked to delete, with no answer" items={open} />
       {cut && <p className="text-warn">{all.length || open.length ? 'Anything not listed here has no answer: it may or may not have been done.' : 'Nothing was confirmed before the connection closed, so Bloxsmith cannot say what was done.'}</p>}
-      {unfinished && <p data-run-again="">{AGAIN[kind](press, halfMade(rows, log, cut), cut)}</p>}
+      {unfinished && !going && <p data-run-again="">{AGAIN[kind](press, halfMade(rows, log, cut), cut)}</p>}
     </div>
   )
 }

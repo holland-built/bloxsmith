@@ -248,12 +248,14 @@ test('3: a demo server tear down that worked says what was really done, not what
   await demoWorld(page, { servers: [SERVER] });
   await page.route('**/api/teardown/demo/stream?*', (r) => r.fulfill(r.request().url().includes('dry=1')
     ? sse({ done: true, dry: true, account: ACCOUNT, removes: ['VM 120 (demo) with its disk and seed', 'Its Portal host, if it joined'] })
-    : sse({ event: { step: 'remove', note: 'VM 120 already gone' } }, { event: { step: 'remove', note: 'Portal host removed' } }, { done: true })));
+    : sse({ event: { step: 'remove', note: 'VM 120 already gone' } }, { event: { step: 'remove', note: 'Portal host removed' } }, { event: { step: 'remove', state: 'ok', note: 'Everything this run made is gone. The demo network is kept for the next run.' } }, { done: true })));
   await page.goto('/#demo');
   await page.getByRole('button', { name: 'Tear down', exact: true }).click();
   await expect(page.locator('main')).toContainText('Its Portal host, if it joined');
   await page.getByRole('button', { name: 'Remove these', exact: true }).click();
+  // The closing note is about the whole run, so it is not listed as an item.
   await expect(page.locator('[data-removed="gone"] li')).toHaveText(['VM 120 already gone', 'Portal host removed']);
+  await expect(page.locator('[data-removed="kept"]')).toContainText('the shared demo network');
 });
 
 const SERVER = { change: 'c-20260101-090000', tenant: ACCOUNT, status: 'built', ip: '10.99.0.4' };

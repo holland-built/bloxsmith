@@ -145,7 +145,7 @@ func TestRegionalSites_SameRequestsWithTheAccountNamed(t *testing.T) {
 
 // One regional job at a time, whichever way round; a preview is never held up.
 func TestRegionalSites_OneAtATime(t *testing.T) {
-	for _, name := range []string{"make regional sites", "delete regional sites", "tear down a site"} {
+	for _, name := range []string{"make regional sites", "delete regional sites", "tear down a site", "build one site"} {
 		s, p := demoStreams[name], demoStreamRun(t)
 		p.d.regionalMu.Lock()
 		if end := lastFrame(t, s.handler(p.d), s.path+"dry=0"); end["outcome"] != "not-sent" || !strings.Contains(anyStr(end["error"]), "already being made or deleted") {
@@ -235,11 +235,13 @@ func TestRegionalJob_KeptForItsOwnAccount(t *testing.T) {
 	jobNow := func(d *Deps) map[string]any {
 		t.Helper()
 		rr := httptest.NewRecorder()
-		d.regionalJobState(rr, httptest.NewRequest("GET", "/api/demo/regional-job", nil))
+		r := httptest.NewRequest("GET", "/api/demo/regional-job", nil)
+		r.RemoteAddr = "127.0.0.1:12345"
+		d.regionalJobState(rr, r)
 		job, _ := decodeBody(t, rr)["job"].(map[string]any)
 		return job
 	}
-	for name, want := range map[string]string{"make regional sites": "make", "delete regional sites": "remove", "tear down a site": "remove"} {
+	for name, want := range map[string]string{"make regional sites": "make", "delete regional sites": "remove", "tear down a site": "remove", "build one site": "make"} {
 		s, p := demoStreams[name], demoStreamRun(t)
 		if lastFrame(t, s.handler(p.d), s.path+"dry=1"); jobNow(p.d) != nil {
 			t.Errorf("%s: a preview was kept as a run", name)
@@ -262,7 +264,7 @@ func TestRegionalJob_KeptForItsOwnAccount(t *testing.T) {
 		if job["ended"] == nil || len(frames) == 0 || !reflect.DeepEqual(frames[len(frames)-1], any(end)) {
 			t.Errorf("%s: kept %v, the page was sent %v last", name, job, end)
 		}
-		if name == "tear down a site" && job["site"] != "amer-lab" {
+		if strings.HasSuffix(name, " site") && job["site"] != "amer-lab" {
 			t.Errorf("site = %v", job["site"])
 		}
 		p.d.Auth.SetOverride("Bearer switched")
@@ -289,6 +291,40 @@ func TestRegionalJob_FreedByAPanic(t *testing.T) {
 	for _, j := range p.d.regional.last {
 		if j.Ended == nil {
 			t.Error("still shown as running")
+		}
+	}
+}
+
+// What a job did, and the file a teardown wrote, are for someone who may run
+// that job. A viewer is told that one runs or has ended, and nothing more.
+func TestRegionalJob_AViewerGetsNoDetail(t *testing.T) {
+	const token = "made-up-dashboard-token"
+	for _, name := range []string{"make regional sites", "delete regional sites", "tear down a site", "build one site"} {
+		s, p := demoStreams[name], demoStreamRun(t)
+		lastFrame(t, s.handler(p.d), s.path+"dry=0")
+		p.d.Guard.Token = token
+		read := func(sent string) string {
+			r := httptest.NewRequest("GET", "/api/demo/regional-job", nil)
+			r.RemoteAddr = "127.0.0.1:12345"
+			if sent != "" {
+				r.Header.Set("X-Auth-Token", sent)
+			}
+			rr := httptest.NewRecorder()
+			p.d.regionalJobState(rr, r)
+			return strings.TrimSpace(rr.Body.String())
+		}
+		if got := read(""); got != `{"job":{"hidden":true,"running":false}}` {
+			t.Errorf("%s: a viewer was sent %.300s", name, got)
+		}
+		got := read(token)
+		if !strings.Contains(got, `"frames":[{`) || !strings.Contains(got, `"done":true`) {
+			t.Errorf("%s: an admin was sent %.300s", name, got)
+		}
+		if s.done == "removed" && !strings.Contains(got, "teardown-exports") {
+			t.Errorf("%s: an admin was not told which file a restore needs", name)
+		}
+		if log, _ := os.ReadFile(p.logPath); strings.Contains(string(log), "rbac_denied") {
+			t.Errorf("%s: a look was recorded as a refusal", name)
 		}
 	}
 }

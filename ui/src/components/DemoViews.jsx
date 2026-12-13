@@ -47,7 +47,7 @@ function Runs({ tenant }) {
     </section>
     <section className="demo-view-box" aria-labelledby="demo-regional-title">
       <h2 id="demo-regional-title">Last regional job</h2>
-      <Suspense fallback={<Empty>Loading…</Empty>}><RegionalJob none /></Suspense>
+      <Suspense fallback={<Empty>Loading…</Empty>}><RegionalJob at="runs" /></Suspense>
     </section>
     <section className="demo-view-box" aria-labelledby="demo-more-title">
       <h2 id="demo-more-title">Other things to check or remove</h2>

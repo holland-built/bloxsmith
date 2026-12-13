@@ -66,8 +66,21 @@ test("the server's copy of a run reads the same as one watched live", () => {
   // One site has no row of its own, so it gets one.
   assert.deepEqual(foldRun({ site: 'amer-lab', ended: 'now', frames: [{ done: true, result: {} }] }).rows, { 'amer-lab': { phase: 'succeeded' } })
   assert.deepEqual(foldRun({ site: 'amer-lab', ended: 'now', frames: [{ done: true, result: { unconfirmed_note: 'x' } }] }).rows, { 'amer-lab': { phase: 'unconfirmed' } })
-  assert.deepEqual(foldRun({ site: 'amer-lab', ended: 'now', frames: [{ error: 'no' }] }).rows, { 'amer-lab': { error: 'no' } })
+  assert.deepEqual(foldRun({ site: 'amer-lab', ended: 'now', frames: [{ error: 'no' }] }).rows, { 'amer-lab': { error: 'no', rollback: null } })
   assert.equal(applyFrame({ log: [], rows: {}, partials: [] }, { error: 'no', outcome: 'not-sent' }).refused, true)
   assert.equal(jobSays({ kind: 'make', regions: ['amer', 'aws'] }), "Making regional sites for Americas, AWS, in the template's own IP space")
   assert.equal(jobSays({ kind: 'remove', site: 'amer-lab', space: 'lab' }), 'Deleting the site amer-lab, in lab')
+  // One site that failed keeps what its cleanup left, so the retry names it.
+  assert.deepEqual(halfMade(foldRun({ site: 'amer-lab', ended: 'now', frames: [{ error: 'no', rollback: { outcome: 'incomplete' } }] }).rows), ['amer-lab'])
+  assert.deepEqual(foldRun({ site: 'amer-lab', ended: 'now', frames: [{ done: true, result: { skipped: true } }] }).rows, { 'amer-lab': { phase: 'skipped' } })
+})
+
+test('a finished job is told in the past, and never as done when it was not', () => {
+  const says = (kind, frames) => { const job = { kind, regions: ['amer'], space: 'lab', ended: 'now', frames }; return jobSays(job, foldRun(job)) }
+  const good = { template: 'a.yaml', phase: 'succeeded' }, done = { done: true }
+  assert.equal(says('make', [good, { template: 'b.yaml', phase: 'skipped' }, done]), 'Made regional sites for Americas, in lab')
+  assert.equal(says('remove', [good, done]), 'Deleted regional sites for Americas, in lab')
+  assert.equal(says('make', [good, { template: 'b.yaml', error: 'no' }, done]), 'Tried to make regional sites for Americas, in lab')
+  assert.equal(says('remove', [{ template: 'a.yaml', phase: 'unconfirmed' }, done]), 'Tried to delete regional sites for Americas, in lab')
+  assert.equal(says('make', [good]), 'Tried to make regional sites for Americas, in lab') // it stopped with no last word
 })
