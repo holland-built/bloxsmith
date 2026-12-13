@@ -485,8 +485,7 @@ function ChatCard({ panelId }) {
     wasBusy.current = busy
   }, [busy])
 
-  // Every question passes here: typed, a suggestion, or #ai?q= from the header
-  // box. Until the notice is understood for the provider host, it waits in the
+  // Every question passes here: typed or a suggestion. Until the notice is understood for the provider host, it waits in the
   // box instead of being sent.
   const submit = (qArg) => {
     const q = String(qArg != null ? qArg : input).trim()
@@ -658,10 +657,8 @@ function ChatCard({ panelId }) {
   }
 
   // A question from the header box or an "Ask why" link arrives as #ai?q=…
-  // and is asked straight away. The q is then taken off the address, so a
-  // reload or Back doesn't ask (and spend tokens) a second time.
-  const submitRef = useRef(submit)
-  submitRef.current = submit
+  // and waits in the box: only Ask or Enter sends it. The q is then taken off
+  // the address, so a reload or Back never puts an old question back.
   useEffect(() => {
     const take = () => {
       // Only this page's own links: a search from the header is leaving for
@@ -669,7 +666,9 @@ function ChatCard({ panelId }) {
       const q = /^#ai\?/.test(location.hash) ? questionFromHash(location.hash) : ''
       if (!q) return
       history.replaceState(null, '', location.pathname + location.search + '#ai')
-      submitRef.current(q)
+      setInput(q)
+      // After the page's own focus move, so Enter sends what the link brought.
+      requestAnimationFrame(() => inRef.current?.focus())
     }
     take()
     window.addEventListener('hashchange', take)

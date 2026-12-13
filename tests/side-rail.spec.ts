@@ -12,6 +12,9 @@ const PAGES: Record<string, string[]> = {
   Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
+// The groups whose name opens a page of its own, listing what is in them.
+const INDEXES = ['Investigate', 'Demos', 'Reports'];
+const LINKS = GROUPS.flatMap((name) => [...(INDEXES.includes(name) ? [name] : []), ...PAGES[name]]);
 const rail = (page: Page) => page.locator('.frame-rail');
 const nav = (page: Page) => page.locator('nav[data-job-rail]');
 const group = (page: Page, name: string) => nav(page).getByRole('button', { name: `${name} pages` });
@@ -50,7 +53,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     await page.goto('/#overview');
     await openGroups(page);
-    await expect(nav(page).getByRole('link')).toHaveText(Object.values(PAGES).flat());
+    await expect(nav(page).getByRole('link')).toHaveText(LINKS);
     await expect(nav(page).locator('.menu-subheading')).toHaveText(['Prepare a demo account', 'Samples only']);
     for (const link of await nav(page).getByRole('link').all()) {
       await link.scrollIntoViewIfNeeded();

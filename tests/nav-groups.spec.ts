@@ -44,6 +44,9 @@ const TAB_HEADINGS: [string, string][] = [
   ['editor', 'Create or edit an item'],
   ['demo-data', 'Regional sites'],
   ['automate?job=demo', 'Build a demo'],
+  ['investigate', 'Investigate'],
+  ['demos', 'Demos'],
+  ['reports', 'Reports'],
 ];
 
 const GROUP_LABELS = ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'];
@@ -57,11 +60,14 @@ const GROUP_TABS: Record<string, string[]> = {
   Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
+// The groups whose name opens a page of its own, listing what is in them.
+const INDEXES = ['Investigate', 'Demos', 'Reports'];
+const withIndex = (label: string) => [...(INDEXES.includes(label) ? [label] : []), ...GROUP_TABS[label]];
 const MENU_HREFS = [
-  '#overview', '#daily', '#ai', '#network', '#dns', '#assets', '#infra', '#security', '#incidents', '#protected-names',
+  '#overview', '#daily', '#ai', '#investigate', '#network', '#dns', '#assets', '#infra', '#security', '#incidents', '#protected-names',
   '#automate', '#automate?job=ip', '#automate?job=network&more=1', '#automate?job=edit', '#lists',
-  '#changes', '#audit', '#made', '#automate?job=demo', '#demo', '#demo-data', '#lab', '#protected-demo',
-  '#best-practices', '#value', '#drift', '#chart', '#visibility',
+  '#changes', '#audit', '#made', '#demos', '#automate?job=demo', '#demo', '#demo-data', '#lab', '#protected-demo',
+  '#reports', '#best-practices', '#value', '#drift', '#chart', '#visibility',
 ];
 
 const MENU = 'header button[data-menu]';
@@ -159,7 +165,7 @@ test('All pages lists every tab under its own group, and Escape returns focus', 
     // Prefix-matched: the current page's item also carries a check mark.
     await expect(
       page.locator(`header [role="menu"] [role="group"][aria-label="${label}"] a[role="menuitem"]`),
-    ).toHaveText(GROUP_TABS[label].map((t) => new RegExp(`^${esc(t)}`)));
+    ).toHaveText(withIndex(label).map((t) => new RegExp(`^${esc(t)}`)));
   }
   await page.keyboard.press('Escape');
   await expect(btn).toHaveAttribute('aria-expanded', 'false');
@@ -301,7 +307,7 @@ test('the menu keeps the six groups as real groups', async ({ page }) => {
   for (const label of GROUP_LABELS) {
     await expect(
       page.locator(`header [role="menu"] [role="group"][aria-label="${label}"] a[role="menuitem"]`),
-    ).toHaveCount(GROUP_TABS[label].length);
+    ).toHaveCount(withIndex(label).length);
   }
 });
 
@@ -363,7 +369,7 @@ test('the page menu reaches every visible page, and lists each once', async ({ p
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
   }
   const links = await nav.getByRole('link').allTextContents();
-  expect(links).toEqual(Object.values(GROUP_TABS).flat());
+  expect(links).toEqual(GROUP_LABELS.flatMap(withIndex));
   expect(new Set(links).size).toBe(links.length);
   await expect(nav.locator(':scope > a')).toHaveCount(0);
 });
@@ -409,7 +415,8 @@ test('the phone menu and the side menu use the same names and order', async ({ p
   await page.locator(MENU).click();
   const menu = page.locator('header [role="menu"]');
   const headings = await menu.locator('[role="group"] > div[aria-hidden="true"]').allTextContents();
-  expect(headings.map((h) => h.trim())).toEqual(GROUP_LABELS);
+  // The other three groups are headed by the link to their own page.
+  expect(headings.map((h) => h.trim())).toEqual(GROUP_LABELS.filter((label) => !INDEXES.includes(label)));
   const menuPages = (await menu.getByRole('menuitem').allTextContents()).map((t) => t.replace('✓', '').trim());
 
   await page.setViewportSize({ width: 1440, height: 900 });

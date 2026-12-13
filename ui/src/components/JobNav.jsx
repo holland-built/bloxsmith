@@ -13,6 +13,9 @@ const ICONS = {
   ask: 'M2.5 3h11v8H7l-3 2.5V11H2.5z',
   menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
   search: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.4-3.4',
+  network: 'M6 2h4v3.5H6zM8 5.5V8M3.5 10.5V8h9v2.5M1.5 10.5h4V14h-4zM10.5 10.5h4V14h-4z',
+  dns: 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM2 8h12M8 2c2.2 1.8 2.2 10.2 0 12M8 2c-2.2 1.8-2.2 10.2 0 12',
+  incident: 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM8 4.5V8l2.5 1.5',
   close: 'M3.5 3.5l9 9M12.5 3.5l-9 9',
   caret: 'M4 6l4 4 4-4',
 }
@@ -47,7 +50,7 @@ export function readOpen() {
 }
 
 export function JobRail({ tab, groups, tabs, logo }) {
-  const groupOf = (id) => groups.find((g) => g.tabIds.includes(id))?.id
+  const groupOf = (id) => groups.find((g) => g.id === id || g.tabIds.includes(id))?.id
   const [open, setOpen] = useState(() => {
     const saved = readOpen()
     if (groupOf(tab)) saved.add(groupOf(tab))
@@ -81,10 +84,15 @@ export function JobRail({ tab, groups, tabs, logo }) {
         <nav aria-label="Pages" data-job-rail="" className="frame-nav" style={{ padding: 12 }}>
           {groups.map((g) => (
             <div key={g.id} data-nav-group={g.id} className="menu-group">
+              {/* A group with a page of its own: the name opens that page, and the
+                  caret beside it still folds the group. */}
+              <div className="menu-group-row">
+              {g.href && <a href={g.href} aria-current={g.id === tab ? 'page' : undefined} className="menu-page menu-group-link">{g.label}</a>}
               <button type="button" className="menu-group-heading" aria-label={`${g.label} pages`}
                 aria-expanded={open.has(g.id)} aria-controls={`nav-${g.id}`} onClick={() => toggle(g.id)}>
-                <span>{g.label}</span><span className="menu-group-caret" aria-hidden="true"><NavIcon name="caret" /></span>
+                {!g.href && <span>{g.label}</span>}<span className="menu-group-caret" aria-hidden="true"><NavIcon name="caret" /></span>
               </button>
+              </div>
               {open.has(g.id) && (
                 <div id={`nav-${g.id}`} role="group" aria-label={g.label}>
                   {g.note && <p className="menu-group-note">{g.note}</p>}

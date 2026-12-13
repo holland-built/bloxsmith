@@ -59,9 +59,12 @@ for (const width of [390, 1440]) for (const [on, expected] of [['product', MENU]
     if (width === 390) await page.locator('header button[data-menu]').click();
     const groups = page.locator(width === 390 ? 'header [role="menu"] [role="group"]' : 'nav[aria-label="Pages"] [role="group"]');
     await expect(groups).toHaveCount(Object.keys(expected).length);
+    // On a phone the name of these groups is a link inside the group.
+    const index: Record<string, string> = { Investigate: 'investigate', Demos: 'demos', Reports: 'reports' };
+    const links = width === 390 ? Object.fromEntries(Object.entries(expected).map(([name, ids]) => [name, index[name] ? [index[name], ...ids] : ids])) : expected;
     const shown = await groups.evaluateAll((els) => Object.fromEntries(els.map((el) =>
       [el.getAttribute('aria-label'), [...el.querySelectorAll('a')].map((a) => a.getAttribute('href')!.slice(1))])));
-    expect(shown).toEqual(expected);
+    expect(shown).toEqual(links);
     if (on === 'demo') await expect(groups.locator('.menu-subheading')).toHaveText(['Prepare a demo account', 'Samples only']);
   });
 }

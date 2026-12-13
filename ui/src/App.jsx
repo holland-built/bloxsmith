@@ -34,6 +34,7 @@ const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
 const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
 const Lab = lazy(() => import('./tabs/Lab.jsx'))
 const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
+const PageIndex = lazy(() => import('./components/PageIndex.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
 import Palette, { OPEN_SEARCH } from './components/Palette.jsx'
@@ -52,7 +53,7 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 // to be opened.
 import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
-import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
+import { JOB_WORDS, PAGE_INDEXES, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
@@ -123,7 +124,6 @@ const TABS = [
 // The label is here only so the header's "Tab —" readout has something to say
 // on a hidden page; nothing iterates HIDDEN_PAGES to build a menu.
 const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }]
-const PAGES = [...TABS, ...HIDDEN_PAGES]
 
 function hashTab() {
   // '#automate?job=ip' deep-links: tab id is the part before '?'
@@ -161,6 +161,11 @@ const GROUPS = [
   { id: 'reports', label: 'Reports', tabIds: ['best-practices', 'health-report', 'value', 'drift', 'chart', 'visibility'] },
 ]
 
+// Investigate, Demos and Reports each have a page that lists what is in them
+// (components/PageIndex.jsx), at the group's own id and under its own name.
+const INDEX_PAGES = GROUPS.filter((g) => PAGE_INDEXES[g.id]).map((g) => ({ id: g.id, label: g.label, el: PageIndex }))
+const PAGES = [...TABS, ...HIDDEN_PAGES, ...INDEX_PAGES]
+
 // Dev-only completeness check. A tab missing from every group is unreachable
 // by mouse (its hash still works, so nothing throws and nothing looks broken —
 // which is exactly why this needs to shout at the developer who adds tab 15).
@@ -180,7 +185,7 @@ if (import.meta.env?.DEV) {
 // Cmd+K finds pages and jobs by today's name and by the names they used to have.
 const JOB_PICKS = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: JOB_WORDS[id] || '' }))
 
-const groupOf = (tabId) => GROUPS.find((g) => g.tabIds.includes(tabId))?.id ?? null
+const groupOf = (tabId) => GROUPS.find((g) => g.id === tabId || g.tabIds.includes(tabId))?.id ?? null
 
 // What fills <main> on a COLD first load, while the landing tab's chunk is
 // still downloading. It is not reachable on a tab switch: React keeps the
@@ -291,7 +296,7 @@ class TabErrorBoundary extends Component {
 const MenuPanel = ({ ref, groups, tab, onPick, anchor, onKeyDown }) => (
   <Menu ref={ref} label="All pages" anchor={anchor} onClose={onPick} onKeyDown={onKeyDown}
     className="absolute left-0 top-full mt-2 z-50"
-    groups={groups.map(group => ({ ...group, key: group.id,
+    groups={groups.map(group => ({ ...group, key: group.id, current: group.id === tab, onClick: onPick,
       items: navPages(group, TABS).map(t => ({ key: t.id, label: t.label, heading: t.heading,
         href: t.href || `#${t.id}`, current: t.id === tab, onClick: onPick })),
     }))}
@@ -394,8 +399,9 @@ export default function App() {
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
-  const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
+  const shownGroups = GROUPS.map((g) => ({ ...g, href: PAGE_INDEXES[g.id] && `#${g.id}`, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
+  const shownIndexes = INDEX_PAGES.filter((p) => allowed(p.id)).map((p) => ({ ...p, words: '' }))
   // With Product off, a plain address lands on the first page there is.
   const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
   useEffect(() => {
@@ -612,17 +618,23 @@ export default function App() {
                   <ConnStatus write={write} />
                 </div>
                 <div className="frame-search hidden md:block"><OneBox /></div>
+                {/* The header's box is hidden on a phone; this opens the same search. */}
+                <button
+                  type="button"
+                  className="frame-icon frame-phone-search"
+                  aria-label="Search"
+                  aria-keyshortcuts="Meta+K Control+K"
+                  onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
+                >
+                  <NavIcon name="search" />
+                </button>
+                {/* Opens the chat only: what is typed in Search stays there, and nothing is sent. */}
+                {allowed('ai') && (
+                  <a href="#ai" className="frame-ask" aria-current={tab === 'ai' ? 'page' : undefined}>
+                    <NavIcon name="ask" /><span>{TABS.find((t) => t.id === 'ai').label}</span>
+                  </a>
+                )}
                 <div className="frame-tools">
-                  {/* The header's box is hidden on a phone; this opens the same search. */}
-                  <button
-                    type="button"
-                    className="frame-icon frame-phone-search"
-                    aria-label="Search"
-                    aria-keyshortcuts="Meta+K Control+K"
-                    onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
-                  >
-                    <NavIcon name="search" />
-                  </button>
                   <UpdateButton />
                   <RefreshControl />
                   {/* Every tab's label is a "## " heading in docs/TABS.md. */}
@@ -654,7 +666,7 @@ export default function App() {
               <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {allowed(tab) || tab === 'health-report' ? <Active healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
+                    {allowed(tab) || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[TABS.find((t) => t.id === tab)?.gate || tab])} in Settings.</p>
                     )}
                   </Suspense>
@@ -662,7 +674,7 @@ export default function App() {
               </main>
             </div>
           </div>
-          <Palette tabs={shownTabs} jobs={shownJobs} onPick={(id) => { location.hash = id }} />
+          <Palette tabs={shownTabs} jobs={[...shownIndexes, ...shownJobs]} onPick={(id) => { location.hash = id }} />
         </div>
         {/* Said out loud on every tab change. Focus moving into <main> covers
             most screen readers on its own; this covers the ones that do not

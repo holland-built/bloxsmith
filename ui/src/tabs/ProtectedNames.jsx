@@ -46,7 +46,7 @@ function PrintReport({ report, demo, result }) {
 
 // Account changes remount production results so findings cannot cross accounts.
 export default function ProtectedNames() {
-  return location.hash.endsWith('-demo')
+  return location.hash.split('?')[0] === '#protected-demo'
     ? <ProtectedNamesDemo />
     : <ProtectedNamesProduction />
 }

@@ -18,6 +18,8 @@ export const PAGE_GROUPS = {
   // One page with jobs from two groups (jobOn below).
   automate: ['product', 'demo'],
   daily: ['health'], 'best-practices': ['health'], 'health-report': ['health'], visibility: ['health'], drift: ['health'], 'protected-names': ['health'],
+  // The index pages go when nothing on them is left.
+  investigate: ['product', 'health'], reports: ['product', 'health'], demos: ['demo'],
   demo: ['demo'], 'protected-demo': ['demo'], lab: ['demo'],
 }
 
