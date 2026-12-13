@@ -910,8 +910,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       await check(`${name} preview`);
       await shot(`preview-${name}`);
     }
-    // The note someone who used the app before sees.
-    await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); });
+    // The note someone who used the app before sees: that version saved the menu by itself.
+    await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); localStorage.setItem('bloxsmith.nav.open', '["overview"]'); });
     await page.goto('about:blank');
     await page.goto('/#investigate');
     await expect(offer(page)).toBeVisible();

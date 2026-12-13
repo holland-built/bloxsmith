@@ -454,10 +454,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     if (width < 768) await page.locator('header button[data-menu]').click();
     for (const name of ['Help for this page', 'Open Settings', 'Refresh now']) {
       const button = page.getByRole('button', { name, exact: true });
-      if (width < 768) await button.scrollIntoViewIfNeeded(); // The foot of a long list on a phone.
       await expect(button).toBeInViewport();
     }
-    if (width < 768) await headerAsk(page).scrollIntoViewIfNeeded();
     await expect(headerAsk(page)).toBeInViewport();
     await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Look only/);
   });

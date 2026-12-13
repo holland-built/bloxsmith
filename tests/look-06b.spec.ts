@@ -102,6 +102,7 @@ for (const theme of ['light', 'dark'] as const) for (const [width, height] of [.
       await page.goto(`/#${id}`);
       await view(page, name).click();
       await expect(page.locator('main h1').first()).toBeVisible();
+      if (width >= 768) await expect(rail(page).locator(name === 'Novice' ? '.novice-link' : '.menu-group').first()).toBeVisible();
       await expect(header(page).locator('[data-write]')).toHaveText('Look only');
       if (width >= 768) await expect(header(page).locator('[data-last-read]')).toContainText('Updated');
       expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -276,7 +277,8 @@ test.describe('touch', () => {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await menuButton(page).tap();
     await expect(menu(page)).toBeVisible();
-    expect(await short('.frame-menu-foot')).toEqual([]);
+    // Polled: the drawer is drawn a little small while it opens.
+    await expect.poll(() => short('.frame-menu-foot')).toEqual([]);
     // A tap on the page behind only puts the menu away.
     await page.touchscreen.tap(360, 500);
     await expect(menu(page)).toHaveCount(0);
@@ -513,10 +515,14 @@ for (const name of ['novice', 'advanced'] as const) test(`R2-3 and 5: ${name}: t
   const last = menu(page).getByRole('menuitem').last();
   await last.scrollIntoViewIfNeeded();
   await inView();
-  // The last choice in the list is clear of the foot once it is scrolled to.
-  await last.focus();
-  const [row, bottom] = [(await last.boundingBox())!, (await foot(page).boundingBox())!];
-  expect(row.y + row.height).toBeLessThanOrEqual(bottom.y + 1);
+  // Every row the keyboard reaches is clear of the foot.
+  await menu(page).getByRole('menuitem').first().focus();
+  const rows = await menu(page).getByRole('menuitem').count();
+  for (let i = 0; i < rows; i++) {
+    if (i) await page.keyboard.press('Tab');
+    const gap = await page.evaluate(() => document.querySelector('.frame-menu-foot')!.getBoundingClientRect().top - document.activeElement!.getBoundingClientRect().bottom);
+    expect(gap, `row ${i + 1}`).toBeGreaterThanOrEqual(-1);
+  }
   await settingsRow.focus();
   await page.keyboard.press('Tab');
   await expect(menu(page).getByRole('menuitem').first()).toBeFocused();
