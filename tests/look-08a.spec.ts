@@ -715,9 +715,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
     const look = async (step: number, last: string) => {
       const box = wizard(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-      const frame = (await box.locator('.wizard-split').boundingBox())!;
-      const back = (await button(footer(box), step === 5 ? 'Start another' : 'Back').boundingBox())!;
-      const next = (await footer(box).getByRole(step === 5 ? 'link' : 'button', { name: last, exact: true }).boundingBox())!;
+      // All three in one look: a phone's box still grows while the review draws.
+      const parts = [box.locator('.wizard-split'), button(footer(box), step === 5 ? 'Start another' : 'Back'),
+        footer(box).getByRole(step === 5 ? 'link' : 'button', { name: last, exact: true })];
+      const [frame, back, next] = await page.evaluate((els) => els.map((el) => { const { x, y, width, height } = el!.getBoundingClientRect(); return { x, y, width, height }; }),
+        await Promise.all(parts.map((part) => part.elementHandle())));
       // Measured inside the box, because the page itself may be scrolled. A
       // phone's box grows with a long step, so there it is from the box's foot.
       const from = width === 390 ? frame.y + frame.height : frame.y;
