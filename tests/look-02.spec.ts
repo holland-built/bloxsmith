@@ -17,18 +17,19 @@ const BLOCKS = [{ id: 'ipam/address_block/b1', label: '10.241.0.0/16' }, { id: '
 const RUNS = { tenant: HERE, runs: [{ id: 'j1', title: 'Network branch-one', created: '2026-12-07T12:00:00Z', tenant: HERE, status: 'built',
   objects: [{ kind: 'subnet', id: 's/1', label: '10.251.0.0/24', state: 'created' }] }] };
 
-type World = { finds: string[]; checks: any[]; deletes: any[]; alive: Set<string>; hold: Record<string, Promise<void>>; holdFind: Promise<void> | null };
+type World = { finds: string[]; checks: any[]; deletes: any[]; alive: Set<string>; hold: Record<string, Promise<void>>; holdFind: Promise<void> | null; target: Record<string, unknown> };
 
 async function world(page: Page, { groups = { product: true, health: true, demo: true }, writable = true, runs = RUNS as unknown } = {}): Promise<World> {
-  const w: World = { finds: [], checks: [], deletes: [], alive: new Set([PRINTER, CAMERA, SPACE, ...BLOCKS].map((x) => x.id)), hold: {}, holdFind: null };
+  const w: World = { finds: [], checks: [], deletes: [], alive: new Set([PRINTER, CAMERA, SPACE, ...BLOCKS].map((x) => x.id)), hold: {}, holdFind: null,
+    target: { known: true, tenant: HERE, label: 'Example', writable } };
   await installBaselineWorld(page);
   await page.route('**/api/vault/status*', (r) => r.fulfill(json({ exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups })));
-  await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'Example', writable })));
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill(json(w.target)));
   await page.route('**/api/desk/runs*', (r) => r.fulfill(json(runs)));
   await page.route('**/api/made/find*', async (r) => {
     const url = new URL(r.request().url());
     w.finds.push(url.search);
-    const results = url.searchParams.get('kind') === 'ip_space' ? [SPACE] : [PRINTER, CAMERA];
+    const results = url.searchParams.get('kind') === 'ip_space' ? [SPACE].filter((x) => w.alive.has(x.id)) : url.searchParams.get('q') === 'none' ? [] : [PRINTER, CAMERA];
     if (w.holdFind) await w.holdFind;
     await r.fulfill(json({ ok: true, results })).catch(() => {});
   });
@@ -43,6 +44,7 @@ async function world(page: Page, { groups = { product: true, health: true, demo:
       return r.fulfill(json({ ok: true, dry_run: true, confirm: `code-${b.id}`, ...said })).catch(() => {});
     }
     w.deletes.push(b);
+    if (said.gone) return r.fulfill(json({ ...said, ok: true, already_gone: true }));
     w.alive.delete(b.id);
     // The real server names the item it deleted (go/internal/server/made.go).
     return r.fulfill(json({ ...said, ok: true }));
@@ -232,6 +234,106 @@ test('deleting one thing inside keeps its container listed until the container i
   await space.getByRole('button', { name: 'Delete it' }).click();
   await expect(space).toHaveCount(0);
   expect(w.deletes.map((d) => d.id)).toEqual([...BLOCKS.map((b) => b.id), SPACE.id]);
+});
+
+test('another Infoblox account under the same connection clears the finder and reads the permission again', async ({ page }) => {
+  const w = await world(page);
+  await page.goto('/#made?other=1');
+  await find(page);
+  const printer = row(page, PRINTER.id);
+  await printer.getByRole('button', { name: /^Delete/ }).click();
+  await expect(printer.getByRole('button', { name: 'Delete it' })).toBeEnabled();
+  w.target = { ...w.target, tenant: 'tenant-a/second', label: 'Example two', writable: false };
+  // Coming back to this browser tab reads the write target again.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('[data-found]')).toHaveCount(0);
+  await expect(page.locator('[data-read-only-note]')).toContainText('Example two is read-only.');
+  await find(page);
+  await printer.getByRole('button', { name: /^Delete/ }).click();
+  await expect(printer.getByRole('button', { name: 'Delete it' })).toBeDisabled();
+  // Another saved connection: the event alone must bring its permission too.
+  w.target = { ...w.target, tenant: 'tenant-b/-', label: 'Example three', writable: true };
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(page.locator('[data-read-only-note]')).toHaveCount(0);
+  await find(page);
+  await printer.getByRole('button', { name: /^Delete/ }).click();
+  await expect(printer.getByRole('button', { name: 'Delete it' })).toBeEnabled();
+  expect(w.deletes).toEqual([]);
+});
+
+test('only one check is open among the things inside a container', async ({ page }) => {
+  const w = await world(page);
+  let release = () => {};
+  w.hold[BLOCKS[0].id] = new Promise((r) => { release = r; });
+  await page.goto('/#made?other=1');
+  await pickOption(page.getByRole('combobox', { name: 'What' }), 'ip_space');
+  await find(page, 'lab');
+  await row(page, SPACE.id).getByRole('button', { name: /^Delete/ }).click();
+  const [one, two] = BLOCKS.map((b) => row(page, b.id));
+  await one.getByRole('button', { name: /^Delete/ }).click();
+  await expect.poll(() => w.checks.length).toBe(2);
+  await two.getByRole('button', { name: /^Delete/ }).click();
+  await expect(two.getByRole('button', { name: 'Delete it' })).toBeVisible();
+  const late = page.waitForResponse((r) => r.url().includes('/api/made/delete') && r.request().postDataJSON().id === BLOCKS[0].id);
+  release();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(page.getByRole('button', { name: 'Delete it' })).toHaveCount(1);
+  // An open one closes too when the other is picked.
+  await one.getByRole('button', { name: /^Delete/ }).click();
+  await expect(one.getByRole('button', { name: 'Delete it' })).toBeVisible();
+  await expect(two.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
+  expect(w.deletes).toEqual([]);
+});
+
+for (const way of ['Refresh the list', 'Close']) {
+  test(`after Delete what is inside, ${way} takes the deleted container off the list`, async ({ page }) => {
+    const w = await world(page);
+    await page.goto('/#made?other=1');
+    await pickOption(page.getByRole('combobox', { name: 'What' }), 'ip_space');
+    await find(page, 'lab');
+    const space = row(page, SPACE.id);
+    await space.getByRole('button', { name: /^Delete/ }).click();
+    await space.getByRole('button', { name: 'Delete what is inside, then this IP space' }).click();
+    await space.getByRole('button', { name: 'Delete 3 items' }).click();
+    await expect(space).toContainText('Done: 3 deleted');
+    await space.getByRole('button', { name: way }).click();
+    await expect(space).toHaveCount(0);
+    expect(w.deletes.map((d) => d.id)).toEqual([...BLOCKS.map((b) => b.id), SPACE.id]);
+    expect(w.finds).toEqual(['?kind=ip_space&q=lab', '?kind=ip_space&q=lab']);
+  });
+}
+
+test('an item someone else deleted after the check is said to be already gone', async ({ page }) => {
+  const w = await world(page);
+  await page.goto('/#made?other=1');
+  await find(page);
+  const printer = row(page, PRINTER.id);
+  await printer.getByRole('button', { name: /^Delete/ }).click();
+  await expect(printer.getByRole('button', { name: 'Delete it' })).toBeVisible();
+  w.alive.delete(PRINTER.id);
+  await printer.getByRole('button', { name: 'Delete it' }).click();
+  await expect(finder(page).getByRole('status')).toHaveText('printer.example.com was already gone. 1 item listed. Up to 25 matches are shown.');
+  await expect(printer).toHaveCount(0);
+});
+
+test('a screen reader hears the count, an empty result and what blocks a delete', async ({ page }) => {
+  await world(page);
+  await page.goto('/#made?other=1');
+  // The live places exist before their words arrive, or nothing is read out.
+  const status = finder(page).getByRole('status');
+  await expect(status).toHaveText('');
+  await find(page);
+  await expect(status).toHaveText('2 items listed. Up to 25 matches are shown.');
+  await page.getByRole('textbox', { name: 'Name or address' }).fill('none');
+  await page.getByRole('button', { name: 'Find item' }).click();
+  await expect(status).toHaveText('Nothing found. Up to 25 matches are shown.');
+  await pickOption(page.getByRole('combobox', { name: 'What' }), 'ip_space');
+  await find(page, 'lab');
+  const live = row(page, SPACE.id).locator('> [aria-live="polite"]');
+  await expect(live).toHaveText('');
+  await row(page, SPACE.id).getByRole('button', { name: /^Delete/ }).click();
+  await expect(live).toHaveText('This IP space still holds address blocks.');
 });
 
 test('on a look-only account the check runs and only the final Delete is off', async ({ page }) => {
