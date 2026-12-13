@@ -77,6 +77,48 @@ test('an unrelated refresh does not make the event reading look newer', async ({
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
 });
 
+// The server answers HTTP 200 with availability "error" when Infoblox refuses the events.
+const EVENTS_ERROR = { availability: 'error', counts: {}, events: [], returned: 0, truncated: false, complete: false, reason: 'Threat event information is unavailable' };
+const securityDay = (page: Page) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText('Security', { exact: true }) }).locator('.ov-day').last();
+const readTime = async (page: Page) => (await reading(page).textContent())!.match(/\d{1,2}:\d{2} [AP]M/)![0];
+
+test('a refresh answered 200 with an error keeps the last good events, but not for another account', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-13T10:05:00Z') });
+  await installFixtures(page, 'overview');
+  let failing = false, failed = 0;
+  await page.route('**/api/hub/security*', r => { if (!failing) return r.fallback(); failed++; return json(r, EVENTS_ERROR); });
+  await page.goto('/#overview');
+  await expect(reading(page)).toContainText('Events last read at', SLOW);
+  await page.clock.runFor(16_000);
+  const at = await readTime(page);
+  failing = true;
+  for (let i = 0; i < 10; i++) await page.clock.runFor(30_000);
+  await expect.poll(() => failed).toBeGreaterThan(0);
+  await expect(reading(page)).toHaveText(`Security service status unknown. Events last read at ${at}. The last check for events failed.`, SLOW);
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
+  await expect(securityDay(page)).toHaveClass(/\bcrit\b/);
+  await expect(page.locator('.br-unread')).toHaveCount(0);
+  // Another tab switched accounts: these events belong to the account before.
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(page.locator('.br-unread')).toContainText('Security could not be read');
+  await expect(page.locator('[data-problem="security"]')).toHaveCount(0);
+  await expect(reading(page)).toHaveText('Security service status unknown.');
+});
+
+test('the reading time moves on after a successful read with an identical reply', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-13T10:05:00Z') });
+  await installFixtures(page, 'overview');
+  let reads = 0;
+  await page.route('**/api/hub/security*', r => { reads++; return r.fallback(); });
+  await page.goto('/#overview');
+  await expect(reading(page)).toContainText('Events last read at', SLOW);
+  const at = await readTime(page), before = reads;
+  for (let i = 0; i < 20; i++) await page.clock.runFor(30_000);
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect.poll(async () => { await page.clock.runFor(16_000); return readTime(page); }).not.toBe(at);
+  await expect(reading(page)).not.toContainText('failed');
+});
+
 test('a failed event read says Security could not be read, and Try again recovers it', async ({ page }) => {
   await installBaselineWorld(page);
   let fail = true;
@@ -89,6 +131,68 @@ test('a failed event read says Security could not be read, and Try again recover
   await row.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events', SLOW);
   await expect(row).toHaveCount(0);
+});
+
+async function twoAccounts(page: Page) {
+  await installFixtures(page, 'health-report');
+  const state = { account: 'A', late: [] as Route[] };
+  await page.route('**/api/vault/write-target', r => json(r, { known: true, tenant: `account-${state.account}/-`, label: `Account ${state.account}`, writable: false, health_report: true }));
+  // The page reads the account again when its tab comes back to the front.
+  const switchTo = async (account: string) => { state.account = account; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
+  return { state, switchTo };
+}
+const named = (zone: string) => ({ ...REPORT, summary: { ...REPORT.summary, sentence: `Verdict for ${zone}.` } });
+
+test('a report read for one account never shows or prints under another', async ({ page }) => {
+  const { state, switchTo } = await twoAccounts(page);
+  await page.route('**/api/health-report', r => state.account === 'A' ? json(r, named('account A')) : void state.late.push(r));
+  await page.goto('/#health-report');
+  await expect(report(page)).toContainText('Verdict for account A.', SLOW);
+  // Every state the page passes through, not only where it ends up.
+  await page.evaluate(() => {
+    const seen: string[] = []; (window as any).mixed = seen;
+    const look = () => {
+      const el = document.querySelector('[data-health-report]') as HTMLElement | null;
+      if (!el?.textContent?.includes('Account B')) return;
+      if (el.textContent.includes('Verdict for account A')) seen.push('report');
+      if (!(el.querySelector('.hr-primary') as HTMLButtonElement).disabled) seen.push('print');
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  await switchTo('B');
+  await expect(report(page)).toContainText('Account B');
+  await expect(report(page).getByRole('button', { name: 'Print report' })).toBeDisabled();
+  expect(await page.evaluate(() => (window as any).mixed)).toEqual([]);
+  await expect.poll(() => state.late.length).toBe(1);
+  await json(state.late[0], named('account B'));
+  await expect(report(page)).toContainText('Verdict for account B.');
+});
+
+test('a late report or map from the account before is ignored', async ({ page }) => {
+  const { state, switchTo } = await twoAccounts(page);
+  let hold = false; const maps: Route[] = [];
+  await page.route('**/api/health-report', r => hold && state.account === 'A' ? void state.late.push(r) : json(r, named(`account ${state.account}`)));
+  await page.route('**/api/topology?format=drawio', r => void maps.push(r));
+  await page.goto('/#health-report');
+  await expect(report(page)).toContainText('Verdict for account A.', SLOW);
+  let downloads = 0; page.on('download', () => downloads++);
+  await report(page).getByRole('button', { name: 'Download network map (.drawio)' }).click();
+  await expect.poll(() => maps.length).toBe(1);
+  await switchTo('B');
+  await expect(report(page)).toContainText('Verdict for account B.');
+  await maps[0].fulfill({ contentType: 'application/xml', body: '<mxfile/>' });
+  await expect(report(page).getByRole('button', { name: 'Download network map (.drawio)' })).toBeEnabled();
+  await page.waitForTimeout(500);
+  expect(downloads).toBe(0);
+  hold = true;
+  await switchTo('A');
+  await expect.poll(() => state.late.length).toBe(1);
+  await switchTo('B');
+  await expect(report(page)).toContainText('Verdict for account B.');
+  await json(state.late[0], named('account A')).catch(() => {}); // the page may have cancelled it
+  await page.waitForTimeout(300);
+  await expect(report(page)).toContainText('Verdict for account B.');
+  await expect(report(page)).not.toContainText('Verdict for account A.');
 });
 
 for (const mode of ['light', 'dark']) {
@@ -169,6 +273,8 @@ for (const mode of ['light', 'dark']) {
     for (let i = 0; i < 80 && !(await control.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
     expect(await control.evaluate(el => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' || s.boxShadow !== 'none'; })).toBe(true);
+    const requests: string[] = [];
+    page.on('request', r => { if (/health-report|topology/.test(r.url()) || r.method() !== 'GET') requests.push(`${r.method()} ${r.url()}`); });
     await page.keyboard.press('Enter');
     await expect(fold).toHaveAttribute('open', '');
     await expect(fold.locator('li')).toHaveText(Array.from({ length: 50 }, (_, i) => `zone-${i + 1}.example · One name server`));
@@ -177,5 +283,12 @@ for (const mode of ['light', 'dark']) {
     await page.keyboard.press('Space');
     await expect(fold).not.toHaveAttribute('open');
     await expect(control).toBeFocused();
+    expect(requests).toEqual([]);
+    // Passed is the next stop, and opens the same way.
+    const passed = report(page).locator('.hr-passed');
+    await page.keyboard.press('Tab');
+    await expect(passed.locator('summary')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(passed.getByText('Members have names and addresses')).toBeVisible();
   });
 }

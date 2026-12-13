@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
@@ -132,26 +132,30 @@ function Passed({ checks }) {
 
 export default function HealthReport({ healthReport: setting, onOpenSettings }) {
   const groups = useGroups()
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
+  // What was read, kept with the account it was read for. Another browser tab can
+  // switch accounts, and one account's report must never show under another's name.
+  const [read, setRead] = useState(null)
+  const account = setting?.tenant
+  const accountRef = useRef(account)
+  accountRef.current = account
+  const { result = null, error = '' } = read?.account === account ? read : {}
   const [attempt, setAttempt] = useState(0)
   const [mapBusy, setMapBusy] = useState(false)
   const [mapError, setMapError] = useState('')
   const enabled = !!setting?.enabled && groups.health
   useEffect(() => {
-    setResult(null)
-    setError('')
+    setRead(null)
     setMapError('')
     if (!enabled) return
     let live = true
     const controller = new AbortController()
     authFetch('/api/health-report', { signal: controller.signal, cache: 'no-store' }).then(r => {
       if (!live) return
-      if (!r.ok || reportState(r.data) === 'error') setError(r.data?.reason || r.data?.error || `The report could not be read${r.status ? ` (HTTP ${r.status})` : ''}.`)
-      else setResult(r.data)
+      if (!r.ok || reportState(r.data) === 'error') setRead({ account, error: r.data?.reason || r.data?.error || `The report could not be read${r.status ? ` (HTTP ${r.status})` : ''}.` })
+      else setRead({ account, result: r.data })
     })
     return () => { live = false; controller.abort() }
-  }, [enabled, setting?.tenant, attempt])
+  }, [enabled, account, attempt])
 
   const loading = setting?.loading || (enabled && !result && !error)
   const off = !loading && !setting?.error && !enabled
@@ -170,7 +174,9 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
         const body = await response.json().catch(() => ({}))
         throw new Error(body.reason || body.error || `The network map could not be read (HTTP ${response.status}).`)
       }
-      const url = URL.createObjectURL(await response.blob())
+      const map = await response.blob()
+      if (accountRef.current !== account) return
+      const url = URL.createObjectURL(map)
       const link = document.createElement('a')
       link.href = url
       link.download = 'network-map.drawio'
@@ -178,7 +184,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
       link.click()
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (e) { setMapError(e.message || 'The network map could not be read.') }
+    } catch (e) { if (accountRef.current === account) setMapError(e.message || 'The network map could not be read.') }
     finally { setMapBusy(false) }
   }
   return <article className="health-report" data-health-report="" aria-busy={loading}>

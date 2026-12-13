@@ -54,7 +54,7 @@ function KeyNumbers({ board, services, dns, threats }) {
 // Under the list, not in it: neither line is a problem found, only what could
 // not be read and when the threat events were.
 function SecurityReading({ services, security }) {
-  const words = securityWords({ services, security })
+  const words = securityWords({ services, security: { readAt: security?.readAtRef?.current, stale: security?.stale } })
   return <>
     {security?.failed && <div className="br-unread" role="status">
       <Mark sev="none" /><span>Security could not be read</span>

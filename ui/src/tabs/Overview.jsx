@@ -112,6 +112,23 @@ export default function Overview() {
 
 // ---------- the board's data ----------
 
+// The threat events to show. The server answers 200 with availability "error"
+// when Infoblox refuses them, and that keeps the last good reading, as a failed
+// request does. A good reading never outlives its account.
+function useLastGood(feed) {
+  const good = useRef(null)
+  const [dropped, setDropped] = useState(null)
+  if (feed.data?.availability === 'ok') good.current = feed.data
+  else if (feed.data?.availability !== 'error') good.current = null
+  useEffect(() => {
+    const drop = () => setDropped(good.current)
+    window.addEventListener('bx:tenant-changed', drop)
+    return () => window.removeEventListener('bx:tenant-changed', drop)
+  }, [])
+  if (feed.data?.availability === 'ok') return feed.data
+  return good.current === dropped ? null : good.current
+}
+
 function useBoard(dns, dnsHealth, licenses, audit) {
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
@@ -133,8 +150,9 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const subnets = data.data?.subnets ?? []
   const leases = data.data?.leases ?? []
 
-  const secOk = !sec.loading && (!sec.error || !!sec.data) && sec.data?.availability === 'ok'
-  const secCounts = secOk ? { critical: sec.data.counts?.critical ?? 0, high: sec.data.counts?.high ?? 0, note: sec.data.truncated ? `in the latest ${n0(countedOf(sec.data))} events` : sec.data.complete === true ? 'last hour' : '' } : null
+  const events = useLastGood(sec)
+  const secOk = !sec.loading && !!events
+  const secCounts = secOk ? { critical: events.counts?.critical ?? 0, high: events.counts?.high ?? 0, note: events.truncated ? `in the latest ${n0(countedOf(events))} events` : events.complete === true ? 'last hour' : '' } : null
   const incOk = !inc.loading && (!inc.error || !!inc.data) && Array.isArray(inc.data?.incidents)
   const incidents = incOk ? inc.data.incidents : []
   const firstSeen = Object.fromEntries(incidents.map((i) => [i.key || i.category, i.first_detected_at]))
@@ -163,8 +181,8 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const offline = sliceOk('hosts') ? hosts.filter((h) => statusBucket(h.status) === 'offline').length : null
   const activeLeases = sliceOk('leases') ? leases.filter((l) => l.state === 'active').length : null
   const crit = sliceOk('subnets') && typeof totals.subnetsCrit === 'number' ? totals.subnetsCrit : null
-  const secBad = secOk ? (sec.data.counts?.critical ?? 0) + (sec.data.counts?.high ?? 0) : null
-  const since = secOk ? sampleSince(sec.data) : null
+  const secBad = secOk ? (events.counts?.critical ?? 0) + (events.counts?.high ?? 0) : null
+  const since = secOk ? sampleSince(events) : null
 
   // Each measure carries the scope it was counted over, and a feed that failed
   // says so instead of showing a number or a dash that reads as zero.
@@ -187,9 +205,9 @@ function useBoard(dns, dnsHealth, licenses, audit) {
     { name: 'Hosts', href: '#infra?status=offline', state: null, partial: hostsShort, n: offline, of: sliceOk('hosts') ? hosts.length : null,
       measure: m(offline !== null, data.loading, `${n0(offline)} of ${n0(hosts.length)} not online`),
       scope: offline !== null ? (typeof totals.hosts === 'number' && hosts.length >= totals.hosts ? 'all hosts' : `${n0(hosts.length)} loaded of ${n0(totals.hosts)}`) : '' },
-    { name: 'Security', href: '#security', state: svcState('Security'), partial: notFull(svcState('Security')) || (secOk && sec.data.truncated === true), n: secBad,
+    { name: 'Security', href: '#security', state: svcState('Security'), partial: notFull(svcState('Security')) || (secOk && events.truncated === true), n: secBad,
       measure: m(secOk, sec.loading, `${n0(secBad)} critical or high events`),
-      scope: secOk && sec.data.truncated ? `in the latest ${n0(countedOf(sec.data))} events${since ? `, since ${since}` : ''}` : secOk ? (sec.data.complete === true ? 'last hour' : 'whole window') : '' },
+      scope: secOk && events.truncated ? `in the latest ${n0(countedOf(events))} events${since ? `, since ${since}` : ''}` : secOk ? (events.complete === true ? 'last hour' : 'whole window') : '' },
   ].map((b) => ({ ...b, issues: issuesFor(b.name) }))
   const other = issuesFor('Other')
   if (other.length) board.push({ name: 'Other', href: '#incidents', state: null, measure: '', scope: '', issues: other })
@@ -198,8 +216,8 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // render caused by another feed must not make old inventory look fresh.
   const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
   // The same for the threat events, which can be read while the Security service check is not.
-  const eventsReadAt = useMemo(() => (sec.data?.availability === 'ok' ? new Date() : null), [sec.data])
-  const security = { readAt: eventsReadAt, failed: !sec.loading && !secOk, stale: !!sec.error && secOk, retry: () => sec.refetch() }
+  // A live time, because an identical reply draws nothing new but was still a read.
+  const security = { readAtRef: secOk ? sec.readAtRef : null, failed: !sec.loading && !secOk, stale: secOk && (!!sec.error || events !== sec.data), retry: () => sec.refetch() }
   const coverage = [
     data.loading && !data.data && 'Checking inventory…',
     feedDown && 'The inventory could not be read',
@@ -222,7 +240,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // A clear Security row over a truncated sample is only clear for that sample.
   // Likewise a clear Hosts row over part of the hosts is only clear for those.
   const noneLabel = {
-    Security: secOk && sec.data.truncated ? `none in the latest ${n0(countedOf(sec.data))} events` : null,
+    Security: secOk && events.truncated ? `none in the latest ${n0(countedOf(events))} events` : null,
     Hosts: hostsPartial ? `none among the ${n0(hosts.length)} loaded` : null,
   }
   // Whether the briefing may say no issue is new: every source answered, in
@@ -233,7 +251,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, security, allRead, reading, stale, inventoryStale,
+  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, security, allRead, reading, stale: stale || security.stale, inventoryStale,
     // Every read the service states and issues are worked out from.
     via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,
