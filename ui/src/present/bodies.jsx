@@ -1,13 +1,14 @@
 import {
   failedLookups, findNetwork, freeAddresses, notFound, number, offlineServers, requestCount, usedPercent,
 } from '../lib/samples.js'
+import { rowAt } from './tour.js'
 import { Capacity, Fact, Fold, Meter, Split, Tag } from './parts.jsx'
 
 // What each stop shows. Every one gets the sample set as `data` and the picked row as `view`
 // ({ pick, open, onPick, onClose }).
 
 const checked = (data) => `${data.dateShort}, ${data.checkedAt}`
-const pickOf = (rows, view) => rows[view.pick] ?? rows[0]
+const pickOf = (rows, view) => rows[rowAt(rows, view.pick)]
 
 /** One Overview problem, worked out from the rows it points at. */
 function describe(data, p) {

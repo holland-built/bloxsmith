@@ -1,7 +1,7 @@
 import { Networks, Overview, Servers } from './bodies.jsx'
 
 /** The presentation, in order. To add a stop: one entry here, its Body, its
- *  rows in lib/samples.js and its check in checkSamples(). The menu, the count,
+ *  rows in lib/samples.js, and its place in PLAN and CHECKS there. The menu, the count,
  *  the progress lines and readiness all follow this list.
  *  nav: the menu item it belongs to. from/to: planned seconds.
  *  opens: a phone starts on the picked row's detail. */

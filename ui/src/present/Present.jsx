@@ -6,6 +6,7 @@ import { clock, move, restore, usedTime } from './tour.js'
 
 const SAVED = 'bloxsmith.present'
 const NOTES = 'bloxsmith.present.notes'
+const THEME = 'bloxsmith.present.theme'
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']
 const MENU = [
   { id: 'overview', title: 'Overview', hint: 'Find urgent problems' },
@@ -18,16 +19,22 @@ const read = (store, key) => { try { return window[store].getItem(key) } catch {
 const write = (store, key, value) => { try { window[store].setItem(key, value) } catch { /* no memory */ } }
 const planned = ({ from, to }) => `${clock(from * 1000)}–${clock(to * 1000)}`
 
-function ThemeButton() {
-  const [dark, setDark] = useState(() => document.documentElement.getAttribute('data-theme') === 'dark')
-  const label = dark ? 'Light mode' : 'Dark mode'
+/** Light or dark for this tab. It starts as the live app has it (the script in
+ *  present.html has already set that) and is kept apart from the app's setting,
+ *  so a demo never changes how the live app looks. */
+function useDark() {
+  const [dark, setDark] = useState(() => (read('sessionStorage', THEME) ?? document.documentElement.getAttribute('data-theme')) === 'dark')
+  useLayoutEffect(() => { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light') }, [dark])
   const flip = () => {
-    const next = dark ? 'light' : 'dark'
-    document.documentElement.setAttribute('data-theme', next)
-    write('localStorage', 'theme', next)
+    write('sessionStorage', THEME, dark ? 'light' : 'dark')
     setDark(!dark)
   }
-  return <button type="button" className="pv-icon" title={label} aria-label={label} onClick={flip}><Icon name={dark ? 'sun' : 'moon'} /></button>
+  return [dark, flip]
+}
+
+function ThemeButton({ dark, onFlip, className }) {
+  const label = dark ? 'Light mode' : 'Dark mode'
+  return <button type="button" className={`pv-icon ${className}`} title={label} aria-label={label} onClick={onFlip}><Icon name={dark ? 'sun' : 'moon'} /></button>
 }
 
 function Clock({ tour }) {
@@ -86,6 +93,7 @@ function Trouble({ title, problems }) {
 class StopGuard extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { this.props.onFail() }
   render() {
     return this.state.failed
       ? <Trouble title="This sample could not be shown" problems={['Go to another stop, or end the presentation.']} />
@@ -95,18 +103,17 @@ class StopGuard extends Component {
 
 function Readiness({ tour, checks, act }) {
   const good = checks.filter((c) => c.ok).length
-  const ready = good === STOPS.length
-  const minutes = Math.ceil(STOPS.at(-1).to / 60)
+  const ready = good === checks.length
+  const minutes = Math.ceil((STOPS.at(-1)?.to ?? 0) / 60)
   const ended = tour.screen === 'ended'
-  const finished = tour.stop === STOPS.length - 1
   const resumes = tour.begun && !ended
-  const problems = checks.flatMap((c, i) => c.problems.map((p) => `${STOPS[i].title}: ${p}`))
+  const problems = checks.flatMap((c) => c.problems.map((p) => `${c.title}: ${p}`))
   return (
     <div className="pv-ready">
-      <h2>{ended ? (finished ? 'Presentation complete' : 'Presentation ended') : `A ${minutes}-minute customer demo`}</h2>
+      <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `A ${minutes}-minute customer demo`}</h2>
       <p>{WORDS[STOPS.length]} stops · Sample data only · No changes to your network</p>
       {ended && <p>Ended at stop {tour.stop + 1} of {STOPS.length} · {clock(tour.used)} used</p>}
-      <div className="pv-box"><Tag tone={ready ? 'ok' : 'crit'}>{good} of {STOPS.length} samples ready</Tag> Dallas · {samples.dateLong}</div>
+      <div className="pv-box"><Tag tone={ready ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag> Dallas · {samples.dateLong}</div>
       {!ready && <Trouble title="Some samples are broken, so Start is off" problems={problems} />}
       <div className="pv-tools">
         {resumes && <button type="button" className="pv-primary" disabled={!ready} onClick={() => act('resume')}><Icon name="play" />Resume · Stop {tour.stop + 1}</button>}
@@ -118,7 +125,7 @@ function Readiness({ tour, checks, act }) {
         {STOPS.map((s, i) => (
           <button key={s.id} type="button" className="pv-row" disabled={!ready} onClick={() => act('go', { stop: i })}>
             <span className="pv-fill">{i + 1}. {s.title}</span>
-            <small>{ready ? planned(s) : checks[i].ok ? 'Ready' : 'Not ready'}</small>
+            <small>{ready ? planned(s) : checks.find((c) => c.id === s.id).ok ? 'Ready' : 'Not ready'}</small>
           </button>
         ))}
       </div>
@@ -126,7 +133,7 @@ function Readiness({ tour, checks, act }) {
   )
 }
 
-function PresenterBar({ tour, act, label, bar }) {
+function PresenterBar({ tour, ok, act, label, bar }) {
   const [notes, setNotes] = useState(() => read('localStorage', NOTES) !== 'hidden')
   const stop = STOPS[tour.stop]
   const onToggle = (e) => {
@@ -145,8 +152,8 @@ function PresenterBar({ tour, act, label, bar }) {
           <button type="button" onClick={() => act('back')}>Back</button>
           <button type="button" onClick={() => act('pause')}>{tour.paused ? 'Resume' : 'Pause'}</button>
           <button type="button" onClick={() => act('leave')}>Leave</button>
-          <button type="button" onClick={() => act('end')}>End</button>
-          <button type="button" className="pv-next" onClick={() => act('next')}>{tour.stop === STOPS.length - 1 ? 'Finish' : 'Next'}</button>
+          <button type="button" onClick={() => act('end', { ok })}>End</button>
+          <button type="button" className="pv-next" onClick={() => act('next', { ok })}>{tour.stop === STOPS.length - 1 ? 'Finish' : 'Next'}</button>
         </div>
       </div>
       <details open={notes} onToggle={onToggle}><summary>What to say</summary><p>“{stop.say}”</p></details>
@@ -158,6 +165,7 @@ function PresenterBar({ tour, act, label, bar }) {
 export default function Present() {
   const [tour, setTour] = useState(() => restore(read('sessionStorage', SAVED), STOPS))
   const [menu, setMenu] = useState(false)
+  const [dark, flip] = useDark()
   const checks = useMemo(() => checkSamples(STOPS.map((s) => s.id)), [])
   const header = useRef(null)
   const bar = useRef(null)
@@ -174,7 +182,7 @@ export default function Present() {
   const presenting = tour.screen === 'stop'
   const stop = STOPS[tour.stop]
   const ready = checks.every((c) => c.ok)
-  const check = checks[tour.stop]
+  const check = checks.find((c) => c.id === stop?.id)
   const heading = presenting ? stop.title : 'Present a demo'
 
   // A new screen starts at the top. Focus moves only when the button that was
@@ -209,10 +217,13 @@ export default function Present() {
       <aside><Menu {...menuProps} /></aside>
       {menu && <MenuSheet {...menuProps} onClose={() => setMenu(false)} />}
       <header ref={header}>
+        {/* The theme button is drawn twice and shown once: in this top row on a
+            small screen, after the other links on a wide one. That keeps the
+            Tab order the same as the order on screen. */}
         <div className="pv-top">
-          <button type="button" className="pv-icon" aria-label="Menu" title="Menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
           <span className="pv-mark"><Icon name="logo" /></span>
-          <ThemeButton />
+          <button type="button" className="pv-icon" aria-label="Menu" title="Menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
+          <ThemeButton dark={dark} onFlip={flip} className="pv-theme" />
         </div>
         <div className="pv-context">
           <a href="/"><Icon name="network" />My real network</a>
@@ -220,15 +231,16 @@ export default function Present() {
           <span className="pv-tag pv-warn"><Icon name="lock" />Samples · Look only</span>
           <span className="pv-date">{samples.dateShort}<span className="pv-wide"> · {samples.checkedAt}</span></span>
         </div>
+        <ThemeButton dark={dark} onFlip={flip} className="pv-theme-wide" />
       </header>
       <main>
-        {presenting && <PresenterBar tour={tour} act={act} label={label} bar={bar} />}
+        {presenting && <PresenterBar tour={tour} ok={check.ok} act={act} label={label} bar={bar} />}
         <p role="status" className="pv-said">{presenting ? `Stop ${tour.stop + 1} of ${STOPS.length}, ${stop.title}` : ''}</p>
         <h1 tabIndex={-1} ref={title}>{heading}</h1>
         {!presenting && <Readiness tour={tour} checks={checks} act={act} />}
         {presenting && !check.ok && <Trouble title="This sample could not be checked" problems={check.problems} />}
         {presenting && check.ok && (
-          <StopGuard key={stop.id}>
+          <StopGuard key={stop.id} onFail={() => act('fail')}>
             <stop.Body data={samples} view={{ pick: tour.pick, open: tour.open, onPick: (row) => act('pick', { row }), onClose: () => act('close') }} />
           </StopGuard>
         )}

@@ -85,6 +85,11 @@ const STORY = {
   failed: 1290, notFound: 1200, blocked: 12, logged: 8, serious: 3,
 }
 
+// The stops a complete presentation has, in order. Readiness counts against this
+// list and not against whatever the page happens to hold, so a lost stop shows.
+// Adding a stop means adding it here too.
+const PLAN = [['overview', 'Overview'], ['network', 'Networks and DHCP'], ['servers', 'Servers and services']]
+
 const sum = (rows, pick) => rows.reduce((total, r) => total + pick(r), 0)
 export const number = (n) => n.toLocaleString('en-US')
 export const findNetwork = (data, id) => data.networks.find((n) => n.id === id)
@@ -98,24 +103,28 @@ export const notFound = (data) => data.dnsReasons.find((r) => r.reason === 'Name
 export const requestCount = (data, key, value) => data.requests.filter((r) => r[key] === value).length
 
 const whole = (n) => Number.isInteger(n) && n >= 0
+const unique = (rows) => new Set(rows.map((r) => r.id)).size === rows.length
 const is = (problems, ok, text) => { if (!ok) problems.push(text) }
 
 function checkNetworks(data, out) {
   is(out, data.networks.length > 0, 'There are no networks')
-  is(out, new Set(data.networks.map((n) => n.id)).size === data.networks.length, 'Two networks share one id')
+  is(out, unique(data.networks), 'Two networks share one id')
   for (const n of data.networks) {
     is(out, /^10\.\d{1,3}\.0\.0\/24$/.test(n.address) && n.size === 254, `${n.address} is not a network of 254 addresses`)
+    is(out, n.site, `${n.address} has no office`)
     is(out, whole(n.used) && n.used <= n.size, `${n.address} shows ${n.used} of ${n.size} addresses used`)
   }
   data.networks.slice(1).forEach((n, i) =>
     is(out, n.used <= data.networks[i].used, `${n.address} is out of order, fullest first`))
+  const { activeLeases } = data.activity
+  is(out, whole(activeLeases) && activeLeases <= sum(data.networks, (n) => n.used), `${number(activeLeases ?? NaN)} active leases do not fit the addresses in use`)
   const n = findNetwork(data, data.outage.networkId)
   is(out, n?.address === STORY.network && n.used === STORY.used && n.size === STORY.size && freeAddresses(n) === STORY.free,
     `${STORY.network} does not show ${STORY.used} of ${STORY.size} used and ${STORY.free} free`)
 }
 
 function checkServers(data, out) {
-  is(out, new Set(data.servers.map((s) => s.id)).size === data.servers.length, 'Two servers share one name')
+  is(out, unique(data.servers), 'Two servers share one name')
   for (const s of data.servers) {
     const home = findNetwork(data, s.networkId)
     is(out, home, `${s.id} points at a network that is not there`)
@@ -124,17 +133,25 @@ function checkServers(data, out) {
       is(out, s.ip.startsWith(home.address.replace('0/24', '')) && last >= 1 && last <= home.size, `${s.id} has an address outside ${home.address}`)
     }
     is(out, ['online', 'offline', 'review'].includes(s.status), `${s.id} has no known status`)
+    is(out, s.lastResponse && s.dns && s.dhcp, `${s.id} is missing a reading`)
   }
+  is(out, data.outage.at, 'The outage has no time')
   is(out, offlineServers(data).length === STORY.offline, `${offlineServers(data).length} servers are offline, not ${STORY.offline}`)
   is(out, offlineServers(data, data.outage.networkId).length === STORY.offline, `The ${STORY.offline} offline servers are not all on ${STORY.network}`)
 }
 
 function checkOverview(data, out) {
   is(out, data.problems.length === STORY.problems, `There are ${data.problems.length} problems, not ${STORY.problems}`)
+  is(out, unique(data.problems), 'Two problems share one id')
   for (const p of data.problems) {
-    if (p.networkId) is(out, findNetwork(data, p.networkId), `The problem ${p.id} points at a network that is not there`)
-    if (p.zoneId) is(out, data.zones.some((z) => z.id === p.zoneId), `The problem ${p.id} points at a zone that is not there`)
+    is(out, ['network', 'servers', 'security', 'dns', 'zone'].includes(p.kind), `The problem ${p.id} is of no known kind`)
+    if (p.kind === 'network' || p.kind === 'servers') is(out, findNetwork(data, p.networkId), `The problem ${p.id} points at a network that is not there`)
+    if (p.kind === 'servers') is(out, p.networkId === data.outage.networkId, `The problem ${p.id} is not about ${STORY.network}`)
+    if (p.kind === 'zone') is(out, data.zones.some((z) => z.id === p.zoneId), `The problem ${p.id} points at a zone that is not there`)
   }
+  for (const z of data.zones) is(out, whole(z.keepMinutes), `${z.id} does not say how long answers are kept`)
+  is(out, data.requests.every((r) => ['critical', 'high', 'medium', 'low', 'info'].includes(r.risk) && ['blocked', 'logged'].includes(r.action)),
+    'A security request has no known risk or result')
   is(out, data.dnsReasons.every((r) => whole(r.count)) && failedLookups(data) === STORY.failed,
     `The failed lookup reasons add up to ${number(failedLookups(data))}, not ${number(STORY.failed)}`)
   is(out, notFound(data) === STORY.notFound, `Name not found is not ${number(STORY.notFound)}`)
@@ -144,8 +161,11 @@ function checkOverview(data, out) {
     `Security shows ${blocked} blocked and ${logged} logged, not ${STORY.blocked} and ${STORY.logged}`)
   is(out, requestCount(data, 'risk', 'critical') + requestCount(data, 'risk', 'high') === STORY.serious,
     `There are not ${STORY.serious} critical or high security events`)
-  is(out, ['changes', 'changesByPeople', 'activeLeases', 'dnsPerSecond', 'dhcpServices', 'dhcpOnline'].every((k) => whole(data.activity[k])),
+  const a = data.activity
+  is(out, ['changes', 'changesByPeople', 'activeLeases', 'dnsPerSecond', 'dhcpServices', 'dhcpOnline'].every((k) => whole(a[k])),
     'A count under Also today is missing')
+  is(out, !(a.changesByPeople > a.changes), `${number(a.changesByPeople ?? NaN)} of ${number(a.changes ?? NaN)} changes are by people`)
+  is(out, !(a.dhcpOnline > a.dhcpServices), `${a.dhcpOnline} of ${a.dhcpServices} DHCP services online`)
 }
 
 // Overview also shows the networks and the servers, so a fault in either one
@@ -156,17 +176,21 @@ const CHECKS = {
   servers: [checkServers],
 }
 
-/** One answer per stop: { id, ok, problems }. Never throws, never guesses. */
+/** One answer per planned stop, plus one for any stop nobody planned:
+ *  { id, title, ok, problems }. Never throws, never guesses. */
 export function checkSamples(stopIds, data = samples) {
-  return stopIds.map((id) => {
+  const extra = stopIds.filter((id) => !PLAN.some(([planned]) => planned === id)).map((id) => [id, id])
+  return [...PLAN, ...extra].map(([id, title], i) => {
     const problems = []
     if (!CHECKS[id]) problems.push('There are no samples for this stop')
+    else if (!stopIds.includes(id)) problems.push('This stop is missing')
+    else if (stopIds[i] !== id) problems.push('This stop is out of order')
     try {
-      is(problems, /^\d{4}-\d\d-\d\d$/.test(data.date) && data.dateShort && data.dateLong, 'The samples have no date')
+      is(problems, /^\d{4}-\d\d-\d\d$/.test(data.date) && data.dateShort && data.dateLong && data.checkedAt && data.space, 'The samples have no date, time or IP space')
       for (const check of CHECKS[id] ?? []) check(data, problems)
     } catch {
       problems.push('Some of its readings are missing')
     }
-    return { id, ok: problems.length === 0, problems }
+    return { id, title, ok: problems.length === 0, problems }
   })
 }

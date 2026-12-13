@@ -9,7 +9,7 @@ const broken = (change) => { const copy = structuredClone(samples); change(copy)
 const failed = (change, ids = ALL) => checkSamples(ids, broken(change)).filter((c) => !c.ok)
 
 test('the samples tell the story the presenter reads out', () => {
-  assert.deepEqual(checkSamples(ALL), ALL.map((id) => ({ id, ok: true, problems: [] })))
+  assert.deepEqual(checkSamples(ALL).map(({ id, ok, problems }) => ({ id, ok, problems })), ALL.map((id) => ({ id, ok: true, problems: [] })))
   const dallas = findNetwork(samples, samples.outage.networkId)
   assert.deepEqual([dallas.address, dallas.used, dallas.size, freeAddresses(dallas), usedPercent(dallas)], ['10.30.0.0/24', 249, 254, 5, 98])
   assert.equal(samples.problems.length, 6)
@@ -31,6 +31,21 @@ for (const [what, change, stops, says] of [
   ['five problems', (d) => { d.problems.pop() }, ['overview'], /5 problems, not 6/],
   ['a problem about nothing', (d) => { d.problems[4].networkId = 'net-gone' }, ['overview'], /seattle-filling points at a network/],
   ['no servers at all', (d) => { delete d.servers }, ['overview', 'servers'], /readings are missing/],
+  ['an issue with no network', (d) => { delete d.problems[0].networkId }, ['overview'], /dallas-full points at a network that is not there/],
+  ['an offline issue with no network', (d) => { delete d.problems[1].networkId }, ['overview'], /servers-offline points at a network/],
+  ['an offline issue about another office', (d) => { d.problems[1].networkId = 'net-austin' }, ['overview'], /servers-offline is not about 10\.30\.0\.0\/24/],
+  ['an issue with no zone', (d) => { delete d.problems[5].zoneId }, ['overview'], /zone-review points at a zone/],
+  ['an issue nobody can draw', (d) => { d.problems[3].kind = 'weather' }, ['overview'], /dns-failed is of no known kind/],
+  ['two issues with one id', (d) => { d.problems[4].id = 'dallas-full' }, ['overview'], /Two problems share one id/],
+  ['a zone without its time', (d) => { delete d.zones[0].keepMinutes }, ['overview'], /other\.example does not say/],
+  ['more services online than exist', (d) => { d.activity.dhcpOnline = 3 }, ['overview'], /3 of 2 DHCP services online/],
+  ['more changes by people than changes', (d) => { d.activity.changesByPeople = 9999 }, ['overview'], /9,999 of 3,412 changes/],
+  ['more leases than addresses in use', (d) => { d.activity.activeLeases = 99999 }, ['overview', 'network'], /99,999 active leases/],
+  ['a security request with no known result', (d) => { d.requests[0].action = 'lost' }, ['overview'], /no known risk or result/],
+  ['a network without its office', (d) => { delete d.networks[5].site }, ['overview', 'network'], /10\.70\.0\.0\/24 has no office/],
+  ['a server without its last response', (d) => { delete d.servers[6].lastResponse }, ['overview', 'servers'], /baseline-host-g is missing a reading/],
+  ['an outage without a time', (d) => { delete d.outage.at }, ['overview', 'servers'], /outage has no time/],
+  ['no check time', (d) => { delete d.checkedAt }, ALL, /no date/],
   ['no date', (d) => { d.date = '' }, ALL, /no date/],
 ]) {
   test(`names ${what}, and only the stops it spoils`, () => {
@@ -40,6 +55,11 @@ for (const [what, change, stops, says] of [
   })
 }
 
-test('a stop without samples is not ready', () => {
-  assert.deepEqual(failed(() => {}, ['overview', 'dns']), [{ id: 'dns', ok: false, problems: ['There are no samples for this stop'] }])
+test('the list of stops is fixed: a missing, moved or extra stop is not ready', () => {
+  const bad = (ids) => checkSamples(ids).filter((c) => !c.ok).map((c) => [c.title, c.problems])
+  assert.deepEqual(bad(['overview', 'network']), [['Servers and services', ['This stop is missing']]])
+  assert.deepEqual(checkSamples(['overview', 'network']).length, 3)
+  assert.deepEqual(bad([]).length, 3)
+  assert.deepEqual(bad(['network', 'overview', 'servers']), [['Overview', ['This stop is out of order']], ['Networks and DHCP', ['This stop is out of order']]])
+  assert.deepEqual(bad([...ALL, 'dns']), [['dns', ['There are no samples for this stop']]])
 })

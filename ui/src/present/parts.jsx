@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { rowAt } from './tour.js'
 import { freeAddresses, usedPercent } from '../lib/samples.js'
 
 // Display pieces only: no data reading and nothing that sends anything. The
@@ -37,7 +38,8 @@ export const Fold = ({ title, children }) => <details className="pv-fold"><summa
 
 /** A list on the left and the picked row's detail on the right. On a phone the
  *  detail is its own page, with Back to list. */
-export function Split({ heading, rows, pick, open, onPick, onClose, foot, children }) {
+export function Split({ heading, rows, pick: wanted, open, onPick, onClose, foot, children }) {
+  const pick = rowAt(rows, wanted)
   const list = useRef(null)
   const back = useRef(null)
   const moved = useRef(false)

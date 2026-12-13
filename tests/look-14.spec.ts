@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, FIXED_NOW } from './page-fixtures';
@@ -6,7 +8,32 @@ import { installBaselineWorld, FIXED_NOW } from './page-fixtures';
 // send a request. Nothing here fakes an answer for that page, because a fake
 // would hide the request it answered.
 const PAGE = '/present.html';
-const OWN_FILES = /^\/(present\.html|favicon\.svg|assets\/[\w.-]+)$/;
+const DIST = path.join(__dirname, '..', 'ui', 'dist');
+const SENDS = /\b(fetch|EventSource|XMLHttpRequest|WebSocket|sendBeacon)\b/g;
+
+/** Every file a built page can load: what its HTML names, then what those files
+ *  name in turn, lazy chunks and fonts included. */
+function builtFiles(html: string) {
+  const files = new Map<string, string>();
+  const queue = [html];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (files.has(file)) continue;
+    const text = /\.(html|js|css)$/.test(file);
+    const body = fs.readFileSync(path.join(DIST, file), text ? 'utf8' : 'latin1');
+    files.set(file, text ? body : '');
+    if (!text) continue;
+    const names = /\.html$/.test(file) ? /(?:src|href)="\/([^"]+\.\w+)"/g
+      : /\.css$/.test(file) ? /url\(["']?\/([^"')]+)["']?\)/g
+        : /["'`](?:\.\/|\/?assets\/)([\w.-]+\.(?:js|css|woff2|svg))["'`]/g;
+    for (const [, name] of body.matchAll(names)) queue.push(/\.js$/.test(file) ? `assets/${name}` : name);
+  }
+  return files;
+}
+const OWN = builtFiles('present.html');
+/** Which of the five ways to send a request a set of files names. */
+const sendsIn = (files: Map<string, string>) =>
+  [...files].flatMap(([name, body]) => [...new Set(body.match(SENDS) ?? [])].map((word) => `${name} names ${word}`));
 
 /** Every request the page tries, split into its own static files and the rest. */
 function watch(page: Page) {
@@ -16,7 +43,7 @@ function watch(page: Page) {
     const url = new URL(r.url());
     if (url.protocol === 'data:') return;
     origins.add(url.origin);
-    if (r.method() !== 'GET' || !OWN_FILES.test(url.pathname)) other.push(`${r.method()} ${r.url()}`);
+    if (r.method() !== 'GET' || !OWN.has(url.pathname.slice(1))) other.push(`${r.method()} ${r.url()}`);
   });
   page.on('websocket', (ws) => other.push(`WS ${ws.url()}`));
   return { other, origins };
@@ -95,26 +122,32 @@ test('the browser refuses a request, a stream and a form sent from the page', as
   expect(reached).toEqual([]);
 });
 
-test('the built page holds no live address, and the live app does not load the samples', async ({ page, request }) => {
-  const html = await (await request.get(PAGE)).text();
-  const index = await (await request.get('/')).text();
+test('the watcher reports a live app file, even from the same folder', async ({ page }) => {
+  const { other } = watch(page);
+  await page.goto(PAGE);
+  expect(other).toEqual([]);
+  const live = [...builtFiles('index.html').keys()].find((f) => /^assets\/index-.*\.css$/.test(f))!;
+  await page.evaluate((href) => new Promise((done) => {
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: done });
+    document.head.append(link);
+  }), `/${live}`);
+  expect(other).toEqual([expect.stringContaining(live)]);
+});
+
+test('the built page cannot send a request, and the live app does not load the samples', async ({ page, request }) => {
+  // The files on disk are the ones being served.
+  expect(await (await request.get(PAGE)).text()).toBe(OWN.get('present.html'));
   const inline = (s: string) => [...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  expect(inline(html)).toEqual(inline(index));
-  const queue = [...html.matchAll(/\/assets\/[\w.-]+\.js/g)].map((m) => m[0]);
-  expect(queue.length).toBeGreaterThan(0);
-  const files = new Map<string, string>();
-  while (queue.length) {
-    const file = queue.pop()!;
-    if (files.has(file)) continue;
-    const res = await request.get(file);
-    expect(res.ok(), file).toBe(true);
-    const body = await res.text();
-    files.set(file, body);
-    for (const m of body.matchAll(/["'`]\.\/([\w.-]+\.js)["'`]/g)) queue.push(`/assets/${m[1]}`);
-  }
-  const all = [...files.values()].join('\n');
+  expect(inline(OWN.get('present.html')!)).toEqual(inline(fs.readFileSync(path.join(DIST, 'index.html'), 'utf8')));
+  // Exactly these, by name: a live file joining the page fails here.
+  const stems = [...OWN.keys()].map((f) => f.replace(/^assets\//, '').replace(/-[\w-]{8}(\.\w+)$/, '$1')).sort();
+  expect(stems).toEqual(['Inter-latin.woff2', 'Inter-other.woff2', 'favicon.svg', 'present.css', 'present.html', 'present.js', 'rolldown-runtime.js', 'vendor-react.js']);
+  const all = [...OWN.values()].join('\n');
   expect(all).toContain('This branch has five addresses left');
   expect(all).not.toContain('/api/');
+  // The same search finds the live app's requests, so it would find one here.
+  expect(sendsIn(builtFiles('index.html')).length).toBeGreaterThan(0);
+  expect(sendsIn(OWN)).toEqual([]);
 
   await installBaselineWorld(page);
   const scripts: Promise<string>[] = [];
@@ -207,6 +240,8 @@ test('a broken sample is named and Start stays off', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   await press(page, 'End');
   await expect(page.getByText('Ended at stop 3 of 3 · 0:05 used')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
+  await expect(page.getByText('Presentation complete')).toHaveCount(0);
 });
 
 test('the three stops agree with each other', async ({ page }) => {
@@ -351,6 +386,64 @@ test('on a phone a row opens a full page, and Back returns to that row', async (
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
 });
+
+test('a saved row that is gone falls back to the first row, focus included', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PAGE);
+  await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 2, used: 0, since: null, paused: true, pick: 999, open: true })));
+  await page.reload();
+  await expect(detail(page).getByRole('heading')).toHaveText('baseline-host-a');
+  await page.getByRole('button', { name: 'Back to list' }).click();
+  await expect(row(page, /baseline-host-a/)).toBeFocused();
+  await expect(row(page, /baseline-host-a/)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the light or dark choice stays in this tab and never changes the live app', async ({ page, context }) => {
+  const shown = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  const saved = (p: Page) => p.evaluate(() => localStorage.getItem('theme'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(PAGE);
+  expect(await shown(page)).toBe('light');
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  expect(await shown(page)).toBe('dark');
+  expect(await saved(page)).toBeNull();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible();
+  expect(await shown(page)).toBe('dark');
+
+  // Another tab starts from the live app's own choice.
+  const fresh = await context.newPage();
+  await fresh.emulateMedia({ colorScheme: 'light' });
+  await fresh.goto(PAGE);
+  expect(await shown(fresh)).toBe('light');
+  await fresh.evaluate(() => localStorage.setItem('theme', 'dark'));
+  await fresh.reload();
+  expect(await shown(fresh)).toBe('dark');
+  await fresh.getByRole('button', { name: 'Light mode' }).click();
+  expect(await shown(fresh)).toBe('light');
+  expect(await saved(fresh)).toBe('dark');
+});
+
+for (const width of [1440, 1000, 390]) {
+  test(`Tab follows the header as it is drawn, at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(PAGE);
+    const stops: { name: string; top: number; left: number }[] = [];
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      const at = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const box = el.getBoundingClientRect();
+        return { inHeader: !!el.closest('header'), name: el.getAttribute('aria-label') ?? el.innerText.trim(), top: Math.round((box.top + box.height / 2) / 20), left: box.left };
+      });
+      if (at.inHeader) stops.push(at);
+      else if (stops.length) break;
+    }
+    const names = stops.map((s) => s.name);
+    expect(names).toEqual(width > 940 ? ['My real network', 'Dark mode'] : ['Menu', 'Dark mode', 'My real network']);
+    expect(names).toEqual([...stops].sort((a, b) => a.top - b.top || a.left - b.left).map((s) => s.name));
+  });
+}
 
 // 720x450 is a 1440x900 window at 200% zoom.
 for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 568]]) {

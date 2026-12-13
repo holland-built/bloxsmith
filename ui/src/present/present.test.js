@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FRESH, clock, move, restore, usedTime } from './tour.js'
+import * as tour from './tour.js'
 
+const { FRESH, clock, move, restore, usedTime } = tour
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LIVE = ['App.jsx', 'main.jsx', 'lib/api.js', 'lib/authFetch.js']
 const SENDS = /\b(fetch|EventSource|XMLHttpRequest|WebSocket|sendBeacon)\b/g
@@ -89,4 +90,24 @@ test('saved state comes back, and nonsense starts fresh', () => {
   for (const bad of [null, '', '{', '[]', '{"screen":"stop","stop":9,"used":0,"since":null}', '{"screen":"stop","stop":1,"used":"soon","since":null}', '{"screen":"live","stop":0,"used":0,"since":null}']) {
     assert.deepEqual(restore(bad, STOPS), FRESH, String(bad))
   }
+})
+
+test('only a good last stop counts as complete', () => {
+  const last = run(FRESH, ['start', 0], ['go', 1, { stop: 2 }])
+  assert.equal(run(last, ['next', 2, { ok: true }]).complete, true)
+  assert.equal(run(last, ['end', 2, { ok: true }]).complete, true)
+  for (const type of ['next', 'end']) {
+    assert.equal(run(last, [type, 2, { ok: false }]).complete, false, `${type} on a stop whose samples are broken`)
+    assert.equal(run(last, ['fail', 2], [type, 3, { ok: true }]).complete, false, `${type} on a stop that could not be drawn`)
+  }
+  assert.equal(run(last, ['back', 2], ['end', 3, { ok: true }]).complete, false, 'End before the last stop')
+  // A failure belongs to its own stop, and the answer survives a reload.
+  const ended = run(last, ['fail', 2], ['back', 3], ['next', 4], ['next', 5, { ok: true }])
+  assert.equal(ended.complete, true)
+  assert.equal(restore(JSON.stringify(ended), STOPS).complete, true)
+  assert.equal(run(ended, ['start', 9]).complete, false)
+})
+
+test('a picked row that is not there becomes the first row', () => {
+  assert.deepEqual([tour.rowAt(['a', 'b'], 1), tour.rowAt(['a', 'b'], 999), tour.rowAt(['a', 'b'], -1), tour.rowAt(['a', 'b'], undefined)], [1, 0, 0, 0])
 })

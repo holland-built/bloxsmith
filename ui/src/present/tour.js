@@ -2,14 +2,17 @@
 // without a browser. Time runs only on a stop that is not paused: `used` holds
 // what is already counted and `since` is when the clock last started.
 
-export const FRESH = { screen: 'ready', stop: 0, used: 0, since: null, paused: false, begun: false, pick: 0, open: false }
+export const FRESH = { screen: 'ready', stop: 0, used: 0, since: null, paused: false, begun: false, pick: 0, open: false, failed: false, complete: false }
+
+/** The picked row, or the first one when the saved pick is not in the list. */
+export const rowAt = (rows, pick) => (pick in rows ? pick : 0)
 
 export const usedTime = (s, now) => s.used + (s.since === null ? 0 : Math.max(0, now - s.since))
 export const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 const halt = (s, now) => ({ ...s, used: usedTime(s, now), since: null })
 /** Arriving at a stop: the first row is picked; `opens` says if a phone starts on its detail. */
-const at = (s, stop, stops) => ({ ...s, screen: 'stop', stop, pick: 0, open: !!stops[stop].opens })
+const at = (s, stop, stops) => ({ ...s, screen: 'stop', stop, pick: 0, open: !!stops[stop].opens, failed: false })
 
 export function move(s, action, stops) {
   const { now } = action
@@ -20,10 +23,15 @@ export function move(s, action, stops) {
       if (!s.begun) return move(s, { ...action, type: 'start' }, stops)
       return at(s.screen === 'stop' ? s : { ...s, paused: false, since: now }, action.stop, stops)
     case 'pause': return s.paused ? { ...s, paused: false, since: now } : { ...halt(s, now), paused: true }
-    case 'next': return s.stop + 1 < stops.length ? at(s, s.stop + 1, stops) : move(s, { type: 'end', now }, stops)
+    case 'next': return s.stop + 1 < stops.length ? at(s, s.stop + 1, stops) : move(s, { ...action, type: 'end' }, stops)
     case 'back': return s.stop > 0 ? at(s, s.stop - 1, stops) : move(s, { type: 'leave', now }, stops)
     case 'leave': return { ...halt(s, now), screen: 'ready', paused: true }
-    case 'end': return { ...halt(s, now), screen: 'ended', paused: true, begun: false }
+    case 'fail': return { ...s, failed: true }
+    // Complete means the last stop was reached and shown. `ok` says its samples passed.
+    case 'end': return {
+      ...halt(s, now), screen: 'ended', paused: true, begun: false,
+      complete: s.stop === stops.length - 1 && action.ok === true && !s.failed,
+    }
     case 'pick': return { ...s, pick: action.row, open: true }
     case 'close': return { ...s, open: false }
     default: return s
@@ -41,6 +49,6 @@ export function restore(text, stops) {
   return {
     screen: s.screen, stop: s.stop, used: s.used, since: running ? s.since : null, paused: !running,
     begun: s.screen === 'stop' || (s.screen === 'ready' && !!s.begun),
-    pick: Number.isInteger(s.pick) && s.pick >= 0 ? s.pick : 0, open: !!s.open,
+    pick: Number.isInteger(s.pick) && s.pick >= 0 ? s.pick : 0, open: !!s.open, failed: false, complete: s.screen === 'ended' && s.complete === true,
   }
 }

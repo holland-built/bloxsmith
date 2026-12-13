@@ -149,10 +149,10 @@ aside :focus-visible, .pv-sheet :focus-visible, .pv-bar :focus-visible { outline
 /* The header */
 header, main { margin-left: var(--pv-rail); }
 header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; min-height: 68px; padding: 0 var(--pv-gap); background: var(--color-background-body); border-bottom: 1px solid var(--color-border); }
-.pv-top { display: flex; align-items: center; gap: 3px; order: 2; margin-left: 14px; }
-.pv-top .pv-icon:last-child { margin-left: auto; }
-.pv-top .pv-icon:first-child, .pv-mark { display: none; }
-.pv-mark { color: var(--color-link); }
+.pv-top { display: none; align-items: center; gap: 3px; }
+.pv-theme { margin-left: auto; }
+.pv-theme-wide { margin-left: 14px; }
+.pv-mark { padding-right: 2px; color: var(--color-link); }
 .pv-mark svg { width: 23px; height: 23px; }
 .pv-context { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; min-height: 45px; font-size: var(--text-label); }
 .pv-context a, .pv-chosen { display: inline-flex; align-items: center; gap: 8px; min-height: 45px; padding: 3px 0; font-weight: 550; text-decoration: none; }
@@ -263,9 +263,8 @@ summary::-webkit-details-marker { display: none; }
   :root { --pv-rail: 0px; }
   aside { display: none; }
   header { display: block; }
-  .pv-top { min-height: 55px; margin: 0; }
-  .pv-top .pv-icon:first-child, .pv-mark { display: inline-flex; }
-  .pv-mark { order: -1; padding-right: 2px; }
+  .pv-top { display: flex; min-height: 55px; }
+  .pv-theme-wide { display: none; }
   .pv-context { border-top: 1px solid var(--color-border); }
   .pv-presenting header { background: var(--color-background-body); }
   .pv-presenting .pv-context { margin: 0 -10px; padding: 0 10px; background: var(--color-accent-muted); }
