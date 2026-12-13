@@ -25,6 +25,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -53,10 +54,17 @@ func newReqLog() *reqLog {
 	if path == "" {
 		return nil
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		os.Stderr.WriteString("[reqlog] DISABLED: cannot open " + path + ": " + err.Error() + "\n")
 		return nil
+	}
+	// The mode above applies only to a file this call creates. A log left by an
+	// older version is 0644 and may hold tokens, so it is tightened as well.
+	if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm() != 0o600 {
+		if err := f.Chmod(0o600); err != nil {
+			os.Stderr.WriteString("[reqlog] could not make " + path + " readable by its owner only: " + err.Error() + "\n")
+		}
 	}
 	rl := &reqLog{f: f, pid: os.Getpid(), boot: time.Now().UTC().Format(time.RFC3339Nano)}
 	rl.write(map[string]any{"ev": "process-start"})
@@ -75,6 +83,50 @@ func (rl *reqLog) write(rec map[string]any) {
 	defer rl.mu.Unlock()
 	rl.f.Write(append(b, '\n'))
 	rl.f.Sync() // a restart must not lose buffered records
+}
+
+// maskTokens hides the dashboard token in a raw query string: httpx.Guard accepts
+// DASHBOARD_TOKEN as ?token=, so the query as it arrived holds the credential.
+//
+// It works on the raw text, not on url.ParseQuery's result, because the log should
+// show what the client sent and ParseQuery drops malformed parameters. Any
+// parameter that mentions "token=" once decoded is replaced whole, name included,
+// which also covers odd spellings and a token inside an encoded link. That hides
+// things like page_token too, which a diagnostic log can do without.
+func maskTokens(raw string) string {
+	var out strings.Builder
+	for raw != "" {
+		param, sep := raw, ""
+		if i := strings.IndexAny(raw, "&;"); i >= 0 {
+			param, sep = raw[:i], raw[i:i+1]
+		}
+		raw = raw[len(param)+len(sep):]
+		if mentionsToken(param) {
+			param = "token=***"
+		}
+		out.WriteString(param + sep)
+	}
+	return out.String()
+}
+
+func mentionsToken(param string) bool {
+	// A few rounds, because a link inside a link is encoded more than once.
+	for round := range 5 {
+		if strings.Contains(strings.ToLower(param), "token=") {
+			return true
+		}
+		decoded, err := url.QueryUnescape(param)
+		if err != nil {
+			// Malformed as sent: it cannot be shown to be harmless. After a first
+			// clean decode it is only a literal % in a value, such as 100%25.
+			return round == 0
+		}
+		if decoded == param {
+			return false
+		}
+		param = decoded
+	}
+	return true
 }
 
 // statusRecorder captures the status code the handler actually wrote (and
@@ -123,7 +175,7 @@ func (rl *reqLog) wrap(next http.Handler) http.Handler {
 		start := time.Now()
 		rl.write(map[string]any{
 			"ev": "req-start", "id": id,
-			"route": r.URL.Path, "query": r.URL.RawQuery, "method": r.Method,
+			"route": r.URL.Path, "query": maskTokens(r.URL.RawQuery), "method": r.Method,
 		})
 		rec := &statusRecorder{ResponseWriter: w, status: 0}
 		// A panic must still produce an end record; the handler chain's own
