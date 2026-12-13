@@ -54,7 +54,7 @@ const press = (page: Page, name: string) => bar(page).getByRole('button', { name
 const start = async (page: Page) => {
   await page.goto(PAGE);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(bar(page)).toContainText('Stop 1 of 3');
+  await expect(bar(page)).toContainText('Stop 1 of 7');
 };
 const row = (page: Page, name: string | RegExp) => page.locator('.pv-list').getByRole('button', { name });
 const detail = (page: Page) => page.locator('.pv-detail');
@@ -75,11 +75,23 @@ test('the whole presentation asks for nothing but its own files', async ({ page,
   await row(page, /10\.40\.0\.0\/24/).click();
   await press(page, 'Next');
   await row(page, /baseline-host-b/).click();
+  await press(page, 'Next');
+  await row(page, /old-printer/).click();
+  await press(page, 'Next');
+  await row(page, /watch\.baseline/).click();
+  await press(page, 'Next');
+  await expect(bar(page)).toContainText('Stop 6 of 7');
   await page.clock.runFor('30:00');
   await page.reload();
-  await expect(bar(page)).toContainText('Stop 3 of 3');
+  await expect(bar(page)).toContainText('Stop 6 of 7');
+  await press(page, 'Next');
+  await page.getByText('Each day', { exact: true }).click();
+  await page.getByRole('button', { name: 'Print report' }).click();
   await page.clock.runFor('30:00');
-  await press(page, 'End');
+  await page.reload();
+  await expect(bar(page)).toContainText('Stop 7 of 7');
+  await page.clock.runFor('30:00');
+  await press(page, 'Finish');
   expect(other).toEqual([]);
   expect(origins.size).toBe(1);
 });
@@ -200,25 +212,33 @@ test('only working controls, and the samples label, on every screen', async ({ p
   };
   await same();
   const menu = page.getByRole('navigation', { name: 'Main menu' });
-  await expect(menu.getByRole('button')).toHaveCount(3);
+  await expect(menu.getByRole('button')).toHaveCount(4);
   await menu.getByRole('button', { name: /Investigate/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
   await same();
   await menu.getByRole('button', { name: /Demos/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
   await page.getByRole('button', { name: /Resume/ }).click();
-  await expect(bar(page)).toContainText('Stop 2 of 3');
+  await expect(bar(page)).toContainText('Stop 2 of 7');
+  // No stop has a way to a live page, or anything to fill in and send.
+  for (let n = 2; n <= 7; n++) {
+    await expect(bar(page)).toContainText(`Stop ${n} of 7`);
+    await same();
+    await expect(page.getByRole('link')).toHaveCount(1);
+    await expect(page.locator('form, input, select, textarea')).toHaveCount(0);
+    if (n < 7) await press(page, 'Next');
+  }
 });
 
 test('a broken sample is named and Start stays off', async ({ page }) => {
   await page.goto(PAGE);
-  await expect(page.getByText('3 of 3 samples ready')).toBeVisible();
-  // One server now belongs to a network that does not exist.
+  await expect(page.getByText('7 of 7 samples ready')).toBeVisible();
+  // One server now belongs to a network that does not exist, and the month is one over.
   let broke = 0;
   await page.route('**/assets/*.js', async (route) => {
     const res = await route.fetch();
     const body = await res.text();
-    const bad = body.replace(/networkId:(["'`])net-dallas\1/, 'networkId:"net-gone"');
+    const bad = body.replace(/networkId:(["'`])net-dallas\1/, 'networkId:"net-gone"').replace('1240,1500', '1241,1500');
     if (bad !== body) broke++;
     await route.fulfill({ response: res, body: bad });
   });
@@ -227,24 +247,25 @@ test('a broken sample is named and Start stays off', async ({ page }) => {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await page.reload();
   expect(broke).toBeGreaterThan(0);
-  await expect(page.getByText(/^[0-2] of 3 samples ready$/)).toBeVisible();
+  await expect(page.getByText(/^[0-6] of 7 samples ready$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText(/baseline-host-a.*network/);
+  await expect(page.getByRole('alert')).toContainText('48,211 blocked lookups, not 48,210');
   await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('button')).toHaveCount(1);
 
   // Broken part-way through: the stop says so, shows no numbers, and can be ended.
-  await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 2, used: 5000, since: null, paused: true })));
+  await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 6, used: 5000, since: null, paused: true })));
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be checked');
-  await expect(page.locator('.pv-list')).toHaveCount(0);
+  await expect(page.locator('.pv-frame')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   await press(page, 'End');
-  await expect(page.getByText('Ended at stop 3 of 3 · 0:05 used')).toBeVisible();
+  await expect(page.getByText('Ended at stop 7 of 7 · 0:05 used')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
   await expect(page.getByText('Presentation complete')).toHaveCount(0);
 });
 
-test('the three stops agree with each other', async ({ page }) => {
+test('the seven stops agree with each other', async ({ page }) => {
   await start(page);
   await expect(page.locator('.pv-list .pv-row')).toHaveCount(6);
   await expect(detail(page)).toContainText('249 of 254 used');
@@ -272,13 +293,186 @@ test('the three stops agree with each other', async ({ page }) => {
   await row(page, /baseline-host-c/).click();
   await expect(detail(page)).toContainText('10.30.0.7');
   await expect(detail(page)).toContainText('No response');
+
+  // The same totals Overview gave, then the names and requests behind them.
+  await press(page, 'Next');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DNS');
+  await expect(page.locator('.pv-list')).toContainText('1,290 failed · 1,200 said “Name not found”');
+  await expect(detail(page)).toContainText('1,290 failed lookups');
+  const counts = await page.locator('.pv-list .pv-count').allInnerTexts();
+  expect(counts).toHaveLength(10);
+  expect(counts.reduce((sum, n) => sum + Number(n.replace(',', '')), 0)).toBe(1290);
+  await row(page, /old-printer/).click();
+  await expect(detail(page)).toContainText('old-printer.baseline.example');
+  await expect(detail(page)).toContainText('250 failures. No reason reported for this name.');
+
+  await press(page, 'Next');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Security events');
+  await expect(page.locator('.pv-list')).toContainText('12 blocked · 8 logged · 3 critical or high');
+  await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Blocked' })).toHaveCount(12);
+  await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Logged' })).toHaveCount(8);
+  await expect(page.locator('.pv-list .pv-row').filter({ hasText: /Critical|High/ })).toHaveCount(3);
+  await expect(detail(page)).toContainText('The request was stopped before the website could open.');
+  await row(page, /watch\.baseline/).click();
+  await expect(detail(page)).toContainText('The request was recorded and allowed through.');
+  await expect(detail(page)).toContainText('Jan 1, 2026 · 8:00 AM');
+  await press(page, 'Next');
+  await expect(page.locator('main')).toContainText('10.170.0.0/24');
+  await press(page, 'Next');
+  await expect(page.locator('main')).toContainText('December 2–31, 2025');
+  await expect(page.getByRole('heading', { name: '48,210' })).toBeVisible();
+
   // The last stop has no Next to a stop that does not exist: the button finishes.
   await expect(bar(page).getByRole('button', { name: 'Next' })).toHaveCount(0);
   await expect(bar(page).getByRole('button', { name: 'Finish' })).toBeVisible();
+  for (const title of ['Build a site', 'Security events', 'DNS', 'Servers and services']) {
+    await press(page, 'Back');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  }
   await press(page, 'Back');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
   await press(page, 'Back');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+});
+
+const TIMES = ['0:00–1:00', '1:00–2:30', '2:30–3:45', '3:45–5:15', '5:15–6:45', '6:45–8:45', '8:45–10:00'];
+
+test('eight actions: open the page, Start and six Next presses reach the printable result', async ({ page }) => {
+  let actions = 0;
+  const act = async (what: Promise<unknown>) => { await what; actions++; };
+  await act(page.goto(PAGE));
+  await expect(page.getByRole('heading', { name: 'A 10-minute customer demo' })).toBeVisible();
+  await expect(page.getByText('Seven stops · Sample data only · No changes to your network')).toBeVisible();
+  expect(await page.locator('.pv-below .pv-row small').allInnerTexts()).toEqual(TIMES);
+  await act(page.getByRole('button', { name: 'Start', exact: true }).click());
+  for (const [i, time] of TIMES.entries()) {
+    await expect(bar(page)).toContainText(`Stop ${i + 1} of 7 · ${time}`);
+    if (i < 6) await act(press(page, 'Next'));
+  }
+  expect(actions).toBe(8);
+  await page.evaluate(() => { window.print = () => { document.title = 'printed'; }; });
+  await page.getByRole('button', { name: 'Print report' }).click();
+  await expect(page).toHaveTitle('printed');
+  await press(page, 'Finish');
+  await expect(page.getByRole('heading', { name: 'Presentation complete' })).toBeVisible();
+  await expect(page.getByText(/^Ended at stop 7 of 7/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();
+});
+
+test('the preview shows question, preview, result and undo in order, and has nothing to press', async ({ page }) => {
+  await start(page);
+  for (let n = 1; n < 6; n++) await press(page, 'Next');
+  const main = page.locator('main');
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Question', 'Preview', 'Result', 'How to undo']);
+  await expect(main).toContainText('Sample preview only');
+  await expect(main).toContainText('Nothing is sent and nothing is made.');
+  await expect(main).toContainText('Not run in this demo.');
+  await expect(main).toContainText('No existing networks will change.');
+  for (const text of ['Baseline Space', 'Branch office', 'Lakeside', '10.170.0.0/24', '10.170.0.20 – 10.170.0.220', '10.170.1.0/24', '10.170.1.20 – 10.170.1.220', 'lakeside.baseline.example', 'Undo and history']) {
+    await expect(main).toContainText(text);
+  }
+  await expect(page.locator('.pv-steps').locator('button, a, input')).toHaveCount(0);
+});
+
+test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', async ({ page }) => {
+  await page.clock.install({ time: FIXED_NOW });
+  await page.clock.pauseAt(FIXED_NOW.getTime() + 60_000);
+  await start(page);
+  const notes = bar(page).locator('details p');
+  const used = page.getByTestId('time-used');
+  await page.getByText('What to say').click();
+  await expect(notes).toBeHidden();
+  for (let n = 1; n < 4; n++) await press(page, 'Next');
+  const titles = ['DNS', 'Security events', 'Build a site', 'Monthly results'];
+  for (const [i, title] of titles.entries()) {
+    const at = `Stop ${i + 4} of 7`;
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1).toHaveText(title);
+    await expect(notes).toBeHidden();
+    // Far past the planned time: it counts, and stays where it is.
+    await page.clock.runFor('10:00');
+    await expect(bar(page)).toContainText(at);
+    const time = `${(i + 1) * 10}:00 used`;
+    await expect(used).toHaveText(time);
+    await press(page, 'Pause');
+    await page.clock.runFor('05:00');
+    await page.reload();
+    await expect(h1).toHaveText(title);
+    await expect(bar(page)).toContainText(at);
+    await expect(used).toHaveText(time);
+    await expect(notes).toBeHidden();
+    await press(page, 'Leave');
+    await page.clock.runFor('05:00');
+    await page.getByRole('button', { name: `Resume · Stop ${i + 4}` }).click();
+    await expect(h1).toHaveText(title);
+    await expect(used).toHaveText(time);
+    await press(page, 'Back');
+    await expect(bar(page)).toContainText(`Stop ${i + 3} of 7`);
+    await press(page, 'Next');
+    await expect(h1).toHaveText(title);
+    if (i < 3) await press(page, 'Next');
+  }
+  await press(page, 'End');
+  await expect(page.getByText('Ended at stop 7 of 7 · 40:00 used')).toBeVisible();
+  // End part-way, on each of the other new stops.
+  for (const n of [4, 5, 6]) {
+    await page.locator('.pv-below .pv-row').nth(n - 1).click();
+    await expect(notes).toBeHidden();
+    await press(page, 'End');
+    await expect(page.getByText(`Ended at stop ${n} of 7 · 0:00 used`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
+  }
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`printing the last stop gives every figure, on white paper, from ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await start(page);
+    for (let n = 1; n < 7; n++) await press(page, 'Next');
+    const main = page.locator('main');
+    await expect(main.getByText('Sample data only.')).toBeHidden();
+    await expect(main.getByText('Dec 17', { exact: true })).toBeHidden();
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: 718, height: 1000 });
+    await expect(main.getByText('Sample data only. These are made-up figures')).toBeVisible();
+    await expect(main.getByText('December 2–31, 2025')).toBeVisible();
+    await expect(main.getByRole('heading', { name: '48,210' })).toBeVisible();
+    const facts = await main.locator('.pv-fact').evaluateAll((els) => (els as HTMLElement[])
+      .filter((el) => el.checkVisibility({ contentVisibilityAuto: true }) && el.getBoundingClientRect().height > 0)
+      .map((el) => [...el.children].map((c) => c.textContent)));
+    const days = facts.filter(([label]) => /^Dec \d+$/.test(label!));
+    expect(days).toHaveLength(30);
+    expect(days.reduce((sum, [, n]) => sum + Number(n!.replace(',', '')), 0)).toBe(48210);
+    expect(facts.filter(([label]) => label!.startsWith('baseline-host-'))).toHaveLength(12);
+    expect(facts.filter(([label]) => !/^(Dec \d+|baseline-host-\w)$/.test(label!))).toEqual([
+      ['DNS queries', '324 million'], ['Answered from cache', '63%'], ['Average server uptime', '99.9%'], ['DHCP addresses assigned', '3,400'],
+      ['Jobs completed', '45'], ['Items created', '126'], ['Devices updated', '71'], ['Estimated time saved', '7.5 hours'],
+    ]);
+    for (const gone of [page.locator('header'), page.locator('aside'), bar(page), page.getByRole('button', { name: 'Print report' })]) await expect(gone).toBeHidden();
+    const look = await page.evaluate(() => ({
+      ink: getComputedStyle(document.querySelector('h1')!).color, paper: getComputedStyle(document.body).backgroundColor,
+      wide: document.documentElement.scrollWidth - innerWidth,
+    }));
+    expect(look.paper).toBe('rgb(255, 255, 255)');
+    expect(look.ink.match(/\d+/g)!.map(Number).every((v) => v < 60)).toBe(true);
+    expect(look.wide).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the month chart says each day, by keyboard and by pointer', async ({ page }) => {
+  await start(page);
+  for (let n = 1; n < 7; n++) await press(page, 'Next');
+  const says = page.locator('output');
+  const chart = page.getByRole('group', { name: 'Lookups blocked each day' });
+  await expect(chart.getByRole('button')).toHaveCount(30);
+  await expect(says).toHaveText('Dec 2 · 1,240');
+  await chart.getByRole('button', { name: 'Dec 2 · 1,240' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(says).toHaveText('Dec 3 · 1,500');
+  await page.keyboard.press('End');
+  await expect(says).toHaveText('Dec 31 · 1,708');
+  await chart.getByRole('button', { name: 'Dec 15 · 1,930' }).hover();
+  await expect(says).toHaveText('Dec 15 · 1,930');
 });
 
 test('time counts only while running, never moves on, and survives a reload', async ({ page, context }) => {
@@ -290,7 +484,7 @@ test('time counts only while running, never moves on, and survives a reload', as
   const used = page.getByTestId('time-used');
   await page.clock.runFor('01:10');
   await expect(used).toHaveText('1:10 used');
-  await expect(bar(page)).toContainText('Stop 1 of 3');
+  await expect(bar(page)).toContainText('Stop 1 of 7');
   const places = () => bar(page).getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   const before = await places();
   await press(page, 'Next');
@@ -302,13 +496,13 @@ test('time counts only while running, never moves on, and survives a reload', as
   await expect(page.getByText('This branch has five addresses left')).toBeHidden();
 
   await page.reload();
-  await expect(bar(page)).toContainText('Stop 2 of 3');
+  await expect(bar(page)).toContainText('Stop 2 of 7');
   await expect(used).toHaveText('1:10 used');
   await expect(bar(page).getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(page.getByText('This branch has five addresses left')).toBeHidden();
   await page.goto('/favicon.svg');
   await page.goBack();
-  await expect(bar(page)).toContainText('Stop 2 of 3');
+  await expect(bar(page)).toContainText('Stop 2 of 7');
   await expect(bar(page).getByRole('button', { name: 'Resume' })).toBeVisible();
 
   await press(page, 'Resume');
@@ -317,7 +511,7 @@ test('time counts only while running, never moves on, and survives a reload', as
   await page.clock.runFor('00:05');
   await expect(used).toHaveText('1:15 used');
   await press(page, 'End');
-  await expect(page.getByText('Ended at stop 3 of 3 · 1:15 used')).toBeVisible();
+  await expect(page.getByText('Ended at stop 3 of 7 · 1:15 used')).toBeVisible();
   await expect(page.getByText('Samples · Look only')).toBeVisible();
 
   const fresh = await context.newPage();
@@ -345,10 +539,10 @@ test('the keyboard alone gets from Start to stop 3, into a server and back', asy
   await page.goto(PAGE);
   await tabTo(/^Start$/);
   await page.keyboard.press('Enter');
-  await expect(bar(page)).toContainText('Stop 1 of 3');
+  await expect(bar(page)).toContainText('Stop 1 of 7');
   await tabTo(/^Next$/);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 3.*Networks and DHCP/);
+  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 7.*Networks and DHCP/);
   expect((await focused()).text).toBe('Next');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers and services');
@@ -476,16 +670,25 @@ for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450],
       };
       await check('readiness');
       await page.getByRole('button', { name: 'Start', exact: true }).click();
-      for (const n of [1, 2, 3]) {
-        await expect(bar(page)).toContainText(`Stop ${n} of 3`);
+      for (let n = 1; n <= 7; n++) {
+        await expect(bar(page)).toContainText(`Stop ${n} of 7`);
         await check(`stop ${n}`);
-        if (n < 3) await press(page, 'Next');
+        const list = page.getByRole('button', { name: 'Back to list' });
+        if (await list.isVisible()) {
+          await list.click();
+          await check(`stop ${n}, the list`);
+        }
+        if (n === 3) {
+          const last = row(page, /baseline-host-l/);
+          await last.scrollIntoViewIfNeeded();
+          await last.click();
+          await expect(detail(page)).toContainText('10.130.0.');
+          await check('server detail');
+        }
+        if (n < 7) await press(page, 'Next');
       }
-      const last = row(page, /baseline-host-l/);
-      await last.scrollIntoViewIfNeeded();
-      await last.click();
-      await expect(detail(page)).toContainText('10.130.0.');
-      await check('server detail');
+      for (const fold of ['Each day', 'Each server']) await page.getByText(fold, { exact: true }).click();
+      await check('stop 7, all open');
     });
   }
 }

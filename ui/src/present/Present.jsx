@@ -237,6 +237,7 @@ export default function Present() {
         {presenting && <PresenterBar tour={tour} ok={check.ok} act={act} label={label} bar={bar} />}
         <p role="status" className="pv-said">{presenting ? `Stop ${tour.stop + 1} of ${STOPS.length}, ${stop.title}` : ''}</p>
         <h1 tabIndex={-1} ref={title}>{heading}</h1>
+        <p className="pv-paper">Sample data only. These are made-up figures, not readings from a real network.</p>
         {!presenting && <Readiness tour={tour} checks={checks} act={act} />}
         {presenting && !check.ok && <Trouble title="This sample could not be checked" problems={check.problems} />}
         {presenting && check.ok && (

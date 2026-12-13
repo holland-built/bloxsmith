@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { rowAt } from './tour.js'
-import { freeAddresses, usedPercent } from '../lib/samples.js'
+import { freeAddresses, number, usedPercent } from '../lib/samples.js'
 
 // Display pieces only: no data reading and nothing that sends anything. The
 // app's own kit.jsx and ui.jsx cannot be used here, because they bring the live
@@ -113,6 +113,33 @@ export function Capacity({ network: n, space, checked }) {
       <Fact label="Network use">{percent}% full</Fact>
       <Fact label="IP space">{space}</Fact>
       <Fact label="Last checked">{checked}</Fact>
+    </>
+  )
+}
+
+/** One column a day. Pointing at a day, tapping it or moving to it with the
+ *  arrow keys says its count in the line below. */
+export function DayChart({ label, days, values }) {
+  const [at, setAt] = useState(0)
+  const columns = useRef(null)
+  const most = Math.max(...values)
+  const onKeyDown = (e) => {
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: days.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    columns.current.children[Math.min(days.length - 1, Math.max(0, to))].focus()
+  }
+  return (
+    <>
+      <div className="pv-chart" role="group" aria-label={label} ref={columns} onKeyDown={onKeyDown}>
+        {days.map((day, i) => (
+          <button
+            key={day} type="button" tabIndex={i === at ? 0 : -1} aria-label={`${day} · ${number(values[i])}`}
+            className={i === at ? 'pv-at' : undefined} onFocus={() => setAt(i)} onPointerEnter={() => setAt(i)} onClick={() => setAt(i)}
+          ><i style={{ height: `${(values[i] * 90) / most}%` }} /></button>
+        ))}
+      </div>
+      <div className="pv-ends"><small>{days[0]}</small><output>{days[at]} · {number(values[at])}</output><small>{days.at(-1)}</small></div>
     </>
   )
 }

@@ -1,8 +1,9 @@
 import {
-  failedLookups, findNetwork, freeAddresses, notFound, number, offlineServers, requestCount, usedPercent,
+  averageUptime, blockedInMonth, capital, failedLookups, findNetwork, freeAddresses, hoursSaved, monthDays, notFound, number,
+  offlineServers, requestCount, usedPercent,
 } from '../lib/samples.js'
 import { rowAt } from './tour.js'
-import { Capacity, Fact, Fold, Meter, Split, Tag } from './parts.jsx'
+import { Capacity, DayChart, Fact, Fold, Meter, Split, Tag } from './parts.jsx'
 
 // What each stop shows. Every one gets the sample set as `data` and the picked row as `view`
 // ({ pick, open, onPick, onClose }).
@@ -29,21 +30,26 @@ function describe(data, p) {
   return { title: 'One zone needs review', hint: `${p.zoneId} · Frequent checks`, value: 1, icon: 'dns' }
 }
 
+/** Why lookups failed, for every name together. Overview and DNS both show it. */
+function Reasons({ data }) {
+  const total = failedLookups(data)
+  return (
+    <>
+      <Tag>{data.dateShort}</Tag>
+      <h2>{number(total)} failed lookups</h2>
+      <p>Reasons for all names</p>
+      {data.dnsReasons.map((r) => <Bar key={r.reason} label={r.reason} value={r.count} of={total} />)}
+    </>
+  )
+}
+
+const Bar = ({ label, value, of }) => (
+  <div className="pv-reason"><Fact label={label}>{number(value)}</Fact><Meter value={(value * 100) / of} /></div>
+)
+
 function ProblemDetail({ data, problem, row }) {
   if (problem.kind === 'network') return <Capacity network={findNetwork(data, problem.networkId)} space={data.space} checked={checked(data)} />
-  if (problem.kind === 'dns') {
-    const total = failedLookups(data)
-    return (
-      <>
-        <Tag>{data.dateShort}</Tag>
-        <h2>{number(total)} failed lookups</h2>
-        <p>Reasons for all names</p>
-        {data.dnsReasons.map((r) => (
-          <div className="pv-reason" key={r.reason}><Fact label={r.reason}>{number(r.count)}</Fact><Meter value={(r.count * 100) / total} /></div>
-        ))}
-      </>
-    )
-  }
+  if (problem.kind === 'dns') return <Reasons data={data} />
   return (
     <>
       <Tag tone={problem.urgent ? 'crit' : 'warn'}>{problem.urgent ? 'Urgent' : 'Review'}</Tag>
@@ -155,5 +161,141 @@ export function Servers({ data, view }) {
       <Fact label="DNS">{s.dns}</Fact>
       <Fact label="DHCP">{s.dhcp}</Fact>
     </Split>
+  )
+}
+
+export function FailedLookups({ data, view }) {
+  const { dnsNames } = data
+  const name = pickOf(dnsNames, view)
+  const rows = dnsNames.map((n) => ({ id: n.id, title: n.id, hint: 'Failed lookups', phoneHint: 'Failed lookups', value: <strong>{number(n.count)}</strong> }))
+  return (
+    <Split
+      {...view} rows={rows}
+      heading={(
+        <div className="pv-head">
+          <h2>Failed lookups</h2><small>{rows.length} of {rows.length}</small>
+          <span className="pv-line">{number(failedLookups(data))} failed · {number(notFound(data))} said “Name not found”</span>
+          <small className="pv-line">Reasons cover all names. Each name has a count only.</small>
+        </div>
+      )}
+    >
+      <Reasons data={data} />
+      <div className="pv-box"><b>{name.id}</b><p>{number(name.count)} failures. No reason reported for this name.</p></div>
+    </Split>
+  )
+}
+
+export function SecurityEvents({ data, view }) {
+  const { requests } = data
+  const [blocked, logged] = ['blocked', 'logged'].map((action) => requestCount(data, 'action', action))
+  const serious = requestCount(data, 'risk', 'critical') + requestCount(data, 'risk', 'high')
+  const badge = (r) => <Tag tone={r.action === 'blocked' ? 'ok' : 'warn'}>{capital(r.action)}</Tag>
+  const r = pickOf(requests, view)
+  const rows = requests.map((o) => ({ id: o.id, title: o.id, hint: `${o.at} · ${capital(o.risk)}`, phoneHint: `${capital(o.risk)} risk`, value: badge(o) }))
+  return (
+    <Split
+      {...view} rows={rows}
+      heading={(
+        <div className="pv-head">
+          <h2>Latest requests</h2><small>{rows.length} of {rows.length}</small>
+          <span className="pv-line">{blocked} blocked · {logged} logged · {serious} critical or high</span>
+          <small className="pv-line">Blocked requests were stopped. Logged requests went through.</small>
+        </div>
+      )}
+    >
+      {badge(r)}
+      <h2>{r.id}</h2>
+      <p>{r.action === 'blocked' ? 'The request was stopped before the website could open.' : 'The request was recorded and allowed through.'}</p>
+      <Fact label="When">{data.dateShort} · {r.at}</Fact>
+      <Fact label="Risk">{capital(r.risk)}</Fact>
+      <Fact label="Policy">{data.policy}</Fact>
+      <Fact label="Device">{r.serverId}</Fact>
+    </Split>
+  )
+}
+
+/** The four steps of the real job, in the real order. There is nothing to press,
+ *  because this page can make nothing: the result is what a real run would say. */
+export function SitePreview({ data }) {
+  const { site, space } = data
+  const count = site.networks.length
+  return (
+    <div className="pv-ready">
+      <Tag>Sample preview only</Tag> Nothing is sent and nothing is made.
+      <ol className="pv-steps">
+        <li>
+          <h2>Question</h2>
+          <p>What should the new site be?</p>
+          <Fact label="IP space">{space}</Fact>
+          <Fact label="Site template">{site.template}</Fact>
+          <Fact label="Site name">{site.name}</Fact>
+        </li>
+        <li>
+          <h2>Preview</h2>
+          <p className="pv-hint">{site.name} · {site.template} · {space}</p>
+          {site.networks.map((n) => (
+            <div key={n.id}>
+              <Fact label={`${n.name} network`}>{n.address}</Fact>
+              <Fact label="DHCP addresses">{n.first} – {n.last}</Fact>
+            </div>
+          ))}
+          <Fact label="DNS name">{site.dnsName}</Fact>
+          <p>No existing networks will change.</p>
+        </li>
+        <li>
+          <h2>Result</h2>
+          <p>Not run in this demo. On a real network, with changes allowed, the job would finish with:</p>
+          <Fact label="Networks">{count}</Fact>
+          <Fact label="DHCP ranges">{count}</Fact>
+          <Fact label="DNS zones">1</Fact>
+        </li>
+        <li>
+          <h2>How to undo</h2>
+          <p>In the real app, open Undo and history, find {site.name} and choose Delete. It shows what will be removed, and removes nothing until you confirm.</p>
+        </li>
+      </ol>
+    </div>
+  )
+}
+
+const WORK = [['jobs', 'Jobs completed'], ['items', 'Items created'], ['devices', 'Devices updated']]
+const millions = (n) => `${number(n / 1e6)} million`
+
+export function Results({ data }) {
+  const { month } = data
+  const days = monthDays(data)
+  const most = Math.max(...WORK.map(([key]) => month.work[key]))
+  return (
+    <>
+      <div className="pv-title">
+        <Tag>{month.label}</Tag>
+        <button type="button" className="pv-outline" onClick={() => window.print()}>Print report</button>
+      </div>
+      <section className="pv-frame">
+        <h2 className="pv-total">{number(blockedInMonth(data))}</h2>
+        <p>Lookups blocked over {days.length} days</p>
+        <DayChart label="Lookups blocked each day" days={days} values={month.blocked} />
+        <Fold title="Each day">
+          <div className="pv-days">{days.map((day, i) => <Fact key={day} label={day}>{number(month.blocked[i])}</Fact>)}</div>
+        </Fold>
+      </section>
+      <div className="pv-pair">
+        <section className="pv-frame">
+          <h2>Platform performance</h2>
+          <Fact label="DNS queries">{millions(month.queries)}</Fact>
+          <Fact label="Answered from cache">{Math.round((month.fromCache * 100) / month.queries)}%</Fact>
+          <Fact label="Average server uptime">{averageUptime(data).toFixed(1)}%</Fact>
+          <Fact label="DHCP addresses assigned">{number(month.dhcpAssigned)}</Fact>
+          <Fold title="Each server">
+            {month.uptime.map((u) => <Fact key={u.serverId} label={u.serverId}>{u.percent}%</Fact>)}
+          </Fold>
+        </section>
+        <section className="pv-frame">
+          <h2>Bloxsmith activity</h2>
+          {WORK.map(([key, label]) => <Bar key={key} label={label} value={month.work[key]} of={most} />)}
+          <Fact label="Estimated time saved">{hoursSaved(data)} hours</Fact>
+        </section>
+      </div>
+    </>
   )
 }

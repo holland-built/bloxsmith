@@ -58,13 +58,48 @@ export const samples = {
   ],
   zones: [{ id: 'other.example', keepMinutes: 5 }],
 
-  // Each request's risk and what happened to it.
+  // Failures per name. Infoblox gives a count here and no reason, so the names
+  // and the reasons are two lists with one total.
+  dnsNames: [
+    ['missing', 900], ['old-printer', 250], ['payroll', 45], ['archive', 30], ['mail', 20],
+    ['kiosk', 16], ['lab', 12], ['mobile', 9], ['guest', 5], ['files', 3],
+  ].map(([name, count]) => ({ id: `${name}.baseline.example`, count })),
+
+  // Each request, newest first: the website, its risk, what happened to it, and
+  // the server that asked. A server that went offline asks for nothing after that.
   requests: [
-    ['high', 'blocked'], ['medium', 'logged'], ['critical', 'blocked'], ['high', 'logged'], ['medium', 'blocked'],
-    ['medium', 'blocked'], ['low', 'blocked'], ['low', 'logged'], ['low', 'blocked'], ['low', 'logged'],
-    ['info', 'blocked'], ['info', 'blocked'], ['info', 'blocked'], ['info', 'logged'], ['info', 'blocked'],
-    ['info', 'logged'], ['info', 'blocked'], ['info', 'logged'], ['info', 'blocked'], ['info', 'logged'],
-  ].map(([risk, action]) => ({ risk, action })),
+    ['bad', 'high', 'blocked', '10:00 AM', 'd'], ['watch', 'medium', 'logged', '8:00 AM', 'b'], ['store', 'critical', 'blocked', '7:50 AM', 'c'],
+    ['account', 'high', 'logged', '7:30 AM', 'a'], ['pay', 'medium', 'blocked', '7:10 AM', 'e'], ['downloads', 'medium', 'blocked', '6:50 AM', 'f'],
+    ['links', 'low', 'blocked', '6:30 AM', 'g'], ['mirror', 'low', 'logged', '6:10 AM', 'h'], ['partner', 'low', 'blocked', '5:50 AM', 'i'],
+    ['office', 'low', 'logged', '5:30 AM', 'j'], ['offers', 'info', 'blocked', '5:10 AM', 'k'], ['guest', 'info', 'blocked', '4:50 AM', 'l'],
+    ['portal', 'info', 'blocked', '4:30 AM', 'a'], ['agent', 'info', 'logged', '4:10 AM', 'b'], ['share', 'info', 'blocked', '3:50 AM', 'c'],
+    ['phone', 'info', 'logged', '3:30 AM', 'd'], ['alerts', 'info', 'blocked', '3:10 AM', 'e'], ['bank', 'info', 'logged', '2:50 AM', 'f'],
+    ['public', 'info', 'blocked', '2:30 AM', 'g'], ['files', 'info', 'logged', '2:10 AM', 'h'],
+  ].map(([name, risk, action, at, host]) => ({ id: `${name}.baseline.example`, risk, action, at, serverId: `baseline-host-${host}` })),
+  policy: 'All offices',
+
+  // The branch the preview stop plans. It is never made, here or anywhere.
+  site: {
+    name: 'Lakeside', template: 'Branch office', dnsName: 'lakeside.baseline.example',
+    networks: [
+      { id: 'office', name: 'Office', address: '10.170.0.0/24', first: '10.170.0.20', last: '10.170.0.220' },
+      { id: 'guests', name: 'Guests', address: '10.170.1.0/24', first: '10.170.1.20', last: '10.170.1.220' },
+    ],
+  },
+
+  // The 30 days before the samples' own date. queries is the same 125 a second
+  // Overview shows, kept up for the whole month.
+  month: {
+    first: '2025-12-02', last: '2025-12-31', label: 'December 2–31, 2025',
+    blocked: [
+      1240, 1500, 1386, 1590, 1484, 1220, 1480, 1366, 1570, 1464, 1580, 1840, 1726, 1930, 1824,
+      1488, 1748, 1634, 1838, 1732, 1450, 1710, 1596, 1800, 1694, 1464, 1724, 1610, 1814, 1708,
+    ],
+    queries: 324000000, fromCache: 204120000, dhcpAssigned: 3400,
+    uptime: [99.9, 100, 99.9, 99.7, 100, 99.8, 99.9, 100, 99.9, 99.8, 100, 99.9]
+      .map((percent, i) => ({ serverId: `baseline-host-${'abcdefghijkl'[i]}`, percent })),
+    work: { jobs: 45, items: 126, devices: 71, minutesPerJob: 10 },
+  },
 
   activity: { changes: 3412, changesByPeople: 41, activeLeases: 124, dnsPerSecond: 125, dhcpServices: 2, dhcpOnline: 1 },
 
@@ -83,12 +118,16 @@ export const samples = {
 const STORY = {
   problems: 6, network: '10.30.0.0/24', used: 249, size: 254, free: 5, offline: 3,
   failed: 1290, notFound: 1200, blocked: 12, logged: 8, serious: 3,
+  site: 'Lakeside', siteNetworks: 2, blockedInMonth: 48210, days: 30, dnsPerSecond: 125,
 }
 
 // The stops a complete presentation has, in order. Readiness counts against this
 // list and not against whatever the page happens to hold, so a lost stop shows.
 // Adding a stop means adding it here too.
-const PLAN = [['overview', 'Overview'], ['network', 'Networks and DHCP'], ['servers', 'Servers and services']]
+const PLAN = [
+  ['overview', 'Overview'], ['network', 'Networks and DHCP'], ['servers', 'Servers and services'],
+  ['dns', 'DNS'], ['security', 'Security events'], ['site', 'Build a site'], ['results', 'Monthly results'],
+]
 
 const sum = (rows, pick) => rows.reduce((total, r) => total + pick(r), 0)
 export const number = (n) => n.toLocaleString('en-US')
@@ -101,9 +140,23 @@ export const offlineServers = (data, networkId) =>
 export const failedLookups = (data) => sum(data.dnsReasons, (r) => r.count)
 export const notFound = (data) => data.dnsReasons.find((r) => r.reason === 'Name not found').count
 export const requestCount = (data, key, value) => data.requests.filter((r) => r[key] === value).length
+export const capital = (word) => word[0].toUpperCase() + word.slice(1)
+export const blockedInMonth = (data) => sum(data.month.blocked, (n) => n)
+export const averageUptime = (data) => sum(data.month.uptime, (u) => u.percent) / data.month.uptime.length
+/** The app's own sum: 10 minutes a job, to one decimal (lib/valueWork.js). */
+export const hoursSaved = ({ month: { work } }) => Math.round((work.jobs * work.minutesPerJob) / 6) / 10
+/** The month's days as "Dec 2", one for each blocked count. */
+export const monthDays = ({ month }) => month.blocked.map((_, i) =>
+  new Date(Date.parse(month.first) + i * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))
 
 const whole = (n) => Number.isInteger(n) && n >= 0
 const unique = (rows) => new Set(rows.map((r) => r.id)).size === rows.length
+/** "9:17 AM" as minutes after midnight, or NaN. */
+const minuteOf = (text) => {
+  const [, h, m, half] = /^(\d{1,2}):(\d\d) (AM|PM)$/.exec(text) ?? []
+  return (h % 12) * 60 + Number(m) + (half === 'PM' ? 720 : 0)
+}
+const inOrder = (rows, pick) => rows.every((r, i) => i === 0 || pick(rows[i - 1]) <= pick(r))
 const is = (problems, ok, text) => { if (!ok) problems.push(text) }
 
 function checkNetworks(data, out) {
@@ -140,6 +193,77 @@ function checkServers(data, out) {
   is(out, offlineServers(data, data.outage.networkId).length === STORY.offline, `The ${STORY.offline} offline servers are not all on ${STORY.network}`)
 }
 
+function checkReasons(data, out) {
+  is(out, data.dnsReasons.every((r) => whole(r.count)) && failedLookups(data) === STORY.failed,
+    `The failed lookup reasons add up to ${number(failedLookups(data))}, not ${number(STORY.failed)}`)
+  is(out, notFound(data) === STORY.notFound, `Name not found is not ${number(STORY.notFound)}`)
+}
+
+function checkNames(data, out) {
+  const total = sum(data.dnsNames, (n) => n.count)
+  is(out, unique(data.dnsNames), 'Two failed names are the same')
+  is(out, data.dnsNames.every((n) => whole(n.count)) && total === failedLookups(data),
+    `The failed names add up to ${number(total)}, and the reasons to ${number(failedLookups(data))}`)
+  is(out, inOrder(data.dnsNames, (n) => -n.count), 'The failed names are out of order, most failures first')
+}
+
+function checkRequests(data, out) {
+  is(out, data.requests.every((r) => ['critical', 'high', 'medium', 'low', 'info'].includes(r.risk) && ['blocked', 'logged'].includes(r.action)),
+    'A security request has no known risk or result')
+  const blocked = requestCount(data, 'action', 'blocked')
+  const logged = requestCount(data, 'action', 'logged')
+  is(out, blocked === STORY.blocked && logged === STORY.logged && blocked + logged === data.requests.length,
+    `Security shows ${blocked} blocked and ${logged} logged, not ${STORY.blocked} and ${STORY.logged}`)
+  is(out, requestCount(data, 'risk', 'critical') + requestCount(data, 'risk', 'high') === STORY.serious,
+    `There are not ${STORY.serious} critical or high security events`)
+}
+
+function checkRequestDetails(data, out) {
+  is(out, unique(data.requests), 'Two security requests are for one website')
+  is(out, data.policy, 'The security requests have no policy')
+  for (const r of data.requests) {
+    const server = data.servers.find((s) => s.id === r.serverId)
+    is(out, server, `${r.id} was asked for by a server that is not there`)
+    is(out, minuteOf(r.at) <= minuteOf(data.checkedAt), `${r.id} has no time before ${data.checkedAt}`)
+    if (server) is(out, server.status !== 'offline' || minuteOf(r.at) <= minuteOf(server.lastResponse), `${r.id} was asked for by ${server.id} after it went offline`)
+  }
+  is(out, inOrder(data.requests, (r) => -minuteOf(r.at)), 'The security requests are out of order, newest first')
+  // The presenter says one was stopped and another recorded: the first two rows.
+  is(out, data.requests[0]?.action === 'blocked' && data.requests[1]?.action === 'logged', 'The two newest requests are not one blocked and one logged')
+}
+
+function checkSite(data, out) {
+  const { site } = data
+  is(out, site.name === STORY.site && site.template, `The planned site is not ${STORY.site} with a template`)
+  is(out, site.dnsName === `${site.name.toLowerCase()}.baseline.example`, `${site.dnsName} is not the DNS name for ${site.name}`)
+  is(out, site.networks.length === STORY.siteNetworks, `${site.name} has ${site.networks.length} networks, not ${STORY.siteNetworks}`)
+  is(out, unique(site.networks) && new Set(site.networks.map((n) => n.address)).size === site.networks.length, `Two ${site.name} networks are the same`)
+  for (const n of site.networks) {
+    is(out, n.name && /^10\.\d{1,3}\.\d{1,3}\.0\/24$/.test(n.address), `${n.address} is not a network of 254 addresses`)
+    is(out, !data.networks.some((o) => o.address === n.address), `${n.address} is already in use`)
+    const [first, last] = [n.first, n.last].map((ip) => (ip.startsWith(n.address.replace('0/24', '')) ? Number(ip.split('.')[3]) : NaN))
+    is(out, first >= 1 && first < last && last <= 254, `The DHCP addresses ${n.first} to ${n.last} are not inside ${n.address}`)
+  }
+}
+
+function checkResults(data, out) {
+  const { month } = data
+  const { work } = month
+  const seconds = month.blocked.length * 86400
+  is(out, month.label && month.blocked.length === STORY.days && Date.parse(month.first) + (STORY.days - 1) * 86400000 === Date.parse(month.last),
+    `The month does not have ${STORY.days} days`)
+  is(out, Date.parse(month.last) < Date.parse(data.date), 'The month is not over yet')
+  is(out, month.blocked.every(whole) && blockedInMonth(data) === STORY.blockedInMonth,
+    `The days add up to ${number(blockedInMonth(data))} blocked lookups, not ${number(STORY.blockedInMonth)}`)
+  is(out, data.activity.dnsPerSecond === STORY.dnsPerSecond && month.queries === STORY.dnsPerSecond * seconds,
+    `${number(month.queries ?? NaN)} DNS queries in the month is not ${data.activity.dnsPerSecond} a second`)
+  is(out, whole(month.fromCache) && month.fromCache <= month.queries, 'More answers came from cache than there were queries')
+  is(out, whole(month.dhcpAssigned) && month.dhcpAssigned >= data.activity.activeLeases, 'Fewer DHCP addresses were assigned than are active')
+  is(out, month.uptime.length === data.servers.length && data.servers.every((s) => month.uptime.some((u) => u.serverId === s.id)), 'The uptime does not cover every server')
+  is(out, month.uptime.every((u) => u.percent >= 0 && u.percent <= 100), 'A server uptime is not a percentage')
+  is(out, ['jobs', 'items', 'devices', 'minutesPerJob'].every((k) => whole(work[k])), 'A count of Bloxsmith’s work is missing')
+}
+
 function checkOverview(data, out) {
   is(out, data.problems.length === STORY.problems, `There are ${data.problems.length} problems, not ${STORY.problems}`)
   is(out, unique(data.problems), 'Two problems share one id')
@@ -150,17 +274,6 @@ function checkOverview(data, out) {
     if (p.kind === 'zone') is(out, data.zones.some((z) => z.id === p.zoneId), `The problem ${p.id} points at a zone that is not there`)
   }
   for (const z of data.zones) is(out, whole(z.keepMinutes), `${z.id} does not say how long answers are kept`)
-  is(out, data.requests.every((r) => ['critical', 'high', 'medium', 'low', 'info'].includes(r.risk) && ['blocked', 'logged'].includes(r.action)),
-    'A security request has no known risk or result')
-  is(out, data.dnsReasons.every((r) => whole(r.count)) && failedLookups(data) === STORY.failed,
-    `The failed lookup reasons add up to ${number(failedLookups(data))}, not ${number(STORY.failed)}`)
-  is(out, notFound(data) === STORY.notFound, `Name not found is not ${number(STORY.notFound)}`)
-  const blocked = requestCount(data, 'action', 'blocked')
-  const logged = requestCount(data, 'action', 'logged')
-  is(out, blocked === STORY.blocked && logged === STORY.logged && blocked + logged === data.requests.length,
-    `Security shows ${blocked} blocked and ${logged} logged, not ${STORY.blocked} and ${STORY.logged}`)
-  is(out, requestCount(data, 'risk', 'critical') + requestCount(data, 'risk', 'high') === STORY.serious,
-    `There are not ${STORY.serious} critical or high security events`)
   const a = data.activity
   is(out, ['changes', 'changesByPeople', 'activeLeases', 'dnsPerSecond', 'dhcpServices', 'dhcpOnline'].every((k) => whole(a[k])),
     'A count under Also today is missing')
@@ -168,12 +281,16 @@ function checkOverview(data, out) {
   is(out, !(a.dhcpOnline > a.dhcpServices), `${a.dhcpOnline} of ${a.dhcpServices} DHCP services online`)
 }
 
-// Overview also shows the networks and the servers, so a fault in either one
-// spoils it too.
+// Overview sums up the networks, the servers, the failed lookups and the
+// security requests, so a fault in any of those spoils it too.
 const CHECKS = {
-  overview: [checkOverview, checkNetworks, checkServers],
+  overview: [checkOverview, checkNetworks, checkServers, checkReasons, checkRequests],
   network: [checkNetworks],
   servers: [checkServers],
+  dns: [checkReasons, checkNames],
+  security: [checkRequests, checkRequestDetails],
+  site: [checkSite],
+  results: [checkResults],
 }
 
 /** One answer per planned stop, plus one for any stop nobody planned:
