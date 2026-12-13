@@ -299,6 +299,19 @@ test('after a switch no row of the old account can open a review while the new l
   expect(w.writes).toEqual([]);
 });
 
+test('an open Action detail closes for good when the account changes', async ({ page }) => {
+  const w = await world(page);
+  await page.goto('/#incidents');
+  await queue(page).getByRole('button', { name: OPEN.title }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  w.target = B;
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(row(page, OPEN)).toBeVisible();
+  await closed(page);
+  await expect(row(page, OPEN).getByRole('button', { name: 'Resolve', exact: true })).toBeEnabled();
+  await closed(page);
+});
+
 test('after a switch the review and the request carry the new account\'s own change reference', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('bx:changeRef:sample-a/-', 'CHG-FOR-A');

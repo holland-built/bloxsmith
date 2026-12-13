@@ -108,7 +108,10 @@ export default function Incidents() {
   const [category, setCategory] = useState('')
   // A severity tile filters Triage the way a category chip does.
   const [severity, setSeverity] = useState('')
-  const [openActionId, setOpenActionId] = useState(null)
+  // Kept with its account, so a switch closes it: the same id there is another action.
+  const [openAction, setOpenAction] = useState(null)
+  const openActionId = openAction && account.current && openAction.tenant === account.tenant ? openAction.id : null
+  const setOpenActionId = (id) => setOpenAction(id == null ? null : { id, tenant: account.tenant })
 
   const categories = incApi.data?.incidents ?? []
   const signals = Array.isArray(incApi.data?.signals) ? incApi.data.signals : []
