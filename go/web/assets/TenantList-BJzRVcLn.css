@@ -1,0 +1,1 @@
+.frame-tenant-list{width:max-content;min-width:190px;max-width:min(420px,100vw - 88px);max-height:calc(100dvh - 140px);position:absolute;top:100%;left:0;overflow-y:auto}@media (width<=767px){.frame-tenant-list{width:auto;min-width:0;max-width:none;left:8px;right:8px}}
