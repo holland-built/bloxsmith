@@ -1,0 +1,351 @@
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import TextInput from './ax/TextInput.jsx'
+import Select from './ax/Select.jsx'
+import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from './ui.jsx'
+import { MACHINE_TEXT } from '../lib/machineText.js'
+import { countLine, cutMiddle, FIRST_ROWS, filterChoices, matchingRows, MORE_ROWS } from '../lib/evidenceRows.js'
+import './EvidenceList.css'
+
+// A list you can search, beside the detail of one row. On a phone the list is
+// the page and the detail opens as a full page with Back.
+//
+// The caller gives facts; this owns finding, sorting, the 25-row steps, which
+// row is picked, and coming back to it. A row is:
+//   id      what it is called in `stateKey` memory; must not repeat
+//   title   the name, and the detail's heading
+//   note    one line under it (an office name), left out when there is none
+//   where   what tells two rows with the same name apart (an IP space); given
+//           only when the list needs it, and then shown on a phone too
+//   number  the one number, already in words: "5 free"
+//   status  { word, tone } tone: crit | warn | ok | neutral
+//   extra   a small node shown between the name and the number, wide screens only
+//   group   what the filter filters by; the filter hides when no row has one
+//   find    more words the find box looks in
+//   sort    { [key]: number | string | null }, one per entry in `sorts`
+//   href    set when the row leaves the page instead of opening a detail
+//
+// Nothing here asks the server for anything: finding, sorting and Show 25 more
+// work on the rows given. `onLoadMore` is the caller's own next read.
+
+// What each list looked like when it was left, for as long as the page stays
+// open. Coming back with the browser's Back puts it all back.
+const remembered = new Map()
+// What was picked or typed for one Infoblox account is not the next one's.
+if (typeof window !== 'undefined') window.addEventListener('bx:tenant-changed', () => remembered.clear())
+const PHONE = '(max-width: 740px)'
+const isPhone = () => window.matchMedia(PHONE).matches
+// Marks this step in the browser's history, so only Back (never a fresh visit)
+// moves the focus and the page.
+// The row's id goes with it, because a reload forgets everything else.
+const mark = (more) => window.history.replaceState({ ...window.history.state, ...more }, '')
+const marked = (stateKey) => (stateKey && window.history.state?.evidence === stateKey ? window.history.state : null)
+const openedRow = (stateKey) => { const at = marked(stateKey); return at?.evidenceOpen ? at.evidenceRow ?? null : null }
+const under = (row) => [row.note, row.where].filter(Boolean).join(' · ')
+
+function Name({ text, width }) {
+  const ref = useRef(null)
+  const [shown, setShown] = useState(text)
+  // Two lines, then the middle goes. Measured, because only the browser knows
+  // where a name wraps.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const twoLines = parseFloat(getComputedStyle(el).lineHeight) * 2
+    const fits = (t) => { el.textContent = t; return el.scrollHeight <= twoLines + 1 }
+    let best = text
+    if (!fits(text)) {
+      let [low, high] = [2, text.length - 1]
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2)
+        if (fits(cutMiddle(text, mid))) low = mid
+        else high = mid - 1
+      }
+      best = cutMiddle(text, low)
+    }
+    el.textContent = best
+    setShown(best)
+  }, [text, width])
+  const cut = shown !== text
+  return (
+    <>
+      <b ref={ref} className="ev-name" aria-hidden={cut || undefined}>{shown}</b>
+      {cut && <span className="sr-only">{text}</span>}
+      {cut && <span className="ev-full" aria-hidden="true">{text}</span>}
+    </>
+  )
+}
+
+export function StatusTag({ status }) {
+  return status ? <span className="ev-tag" data-tone={status.tone}>{status.word}</span> : null
+}
+
+function Row({ row, picked, width, onPick }) {
+  const inside = (
+    <>
+      <span className="ev-row-name">
+        <Name text={row.title} width={width} />
+        {under(row) && <small className="ev-note">{under(row)}</small>}
+        {row.status && <small className="ev-state" data-tone={row.status.tone}>{[row.status.word, row.where].filter(Boolean).join(' · ')}</small>}
+      </span>
+      {row.extra && <span className="ev-extra">{row.extra}</span>}
+      {row.number && <strong className="ev-number">{row.number}</strong>}
+      <svg className="ev-go" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </>
+  )
+  if (row.href) return <a className="ev-row" data-ev-row={row.id} href={row.href}>{inside}</a>
+  // A click the keyboard made has no press count.
+  return <button type="button" className="ev-row" data-ev-row={row.id} aria-current={picked || undefined} onClick={(e) => onPick(row, e.detail === 0)}>{inside}</button>
+}
+
+export default function EvidenceList({
+  label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
+  stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2,
+}) {
+  const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
+  const [find, setFind] = useState(was?.find ?? '')
+  const [group, setGroup] = useState(was?.group ?? '')
+  const [sort, setSort] = useState(was?.sort ?? firstSort)
+  const [shown, setShown] = useState(was?.shown ?? FIRST_ROWS)
+  const [pickedId, setPickedId] = useState(() => was?.pickedId ?? marked(stateKey)?.evidenceRow ?? null)
+  // On a phone the detail takes the page only once a row is opened, and only
+  // for that row: if it is gone, the list is the page.
+  const [openId, setOpenId] = useState(() => openedRow(stateKey))
+  const open = openId !== null && rows.some((r) => r.id === openId)
+  // Where the focus goes next. A new object each time, so asking twice for the
+  // same place moves it twice.
+  const [move, setMove] = useState(null)
+  const [width, setWidth] = useState(0)
+  const [said, setSaid] = useState('')
+  const listRef = useRef(null)
+  const detailRef = useRef(null)
+  // The address this list is on, to tell Back from a link that leaves.
+  const address = useRef(window.location.href)
+  const newRows = useRef(null)
+  const ids = useId()
+  const H = `h${headingLevel}`
+  const D = `h${Math.min(6, headingLevel + (renderDetail ? 0 : 1))}`
+
+  const matching = useMemo(() => matchingRows(rows, { find, group, sort }), [rows, find, group, sort])
+  const groups = useMemo(() => filterChoices(rows), [rows])
+  const visible = matching.slice(0, shown)
+  // The picked row stays picked while a search hides it; the first row is
+  // picked until somebody picks another.
+  const picked = renderDetail ? rows.find((r) => r.id === (open ? openId : pickedId)) ?? matching[0] ?? null : null
+
+  useEffect(() => {
+    if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort, shown, pickedId })
+  }, [stateKey, find, group, sort, shown, pickedId])
+
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return undefined
+    const watch = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+
+  const rowEl = (id) => [...(listRef.current?.querySelectorAll('[data-ev-row]') ?? [])].find((el) => el.dataset.evRow === String(id))
+  // The row asked for; when it is not on screen, the find box, or whatever the list still has.
+  const focusList = (id, options) => {
+    const el = rowEl(id) ?? ['input[type="search"]', 'select', '[data-ev-row]', 'button'].map((s) => listRef.current?.querySelector(s)).find(Boolean)
+    el?.focus(options)
+  }
+  // Brings a row past the last one shown back on screen, as after a reload.
+  const reveal = (id) => {
+    const i = matching.findIndex((r) => r.id === id)
+    if (i >= shown) setShown(Math.ceil((i + 1) / MORE_ROWS) * MORE_ROWS)
+  }
+
+  // Back from another page: the same place in the page, on the same row.
+  const ready = rows.length > 0
+  const returned = useRef(false)
+  useEffect(() => {
+    if (!ready || returned.current) return
+    returned.current = true
+    if (!was || !marked(stateKey)) return
+    // After the app's own move of focus to the new page.
+    const id = setTimeout(() => {
+      if (open && isPhone()) detailRef.current?.focus({ preventScroll: true })
+      else {
+        window.scrollTo(0, was.y ?? 0)
+        focusList(was.pickedId, { preventScroll: true })
+      }
+    }, 0)
+    return () => clearTimeout(id)
+    // Once, when the rows first arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, stateKey, was])
+
+  // The row an open detail was about is no longer in the list: the list is the
+  // page again, and stays it if the row comes back later.
+  const gone = ready && openId !== null && !open
+  useEffect(() => {
+    if (!gone) return
+    if (openedRow(stateKey) !== null) mark({ evidenceOpen: false })
+    setOpenId(null)
+    if (document.activeElement === document.body && isPhone()) setMove({ to: 'row' })
+  }, [gone, stateKey])
+
+  // The browser's Back closes an open phone detail before it leaves the page.
+  // A link to another page fires the same event, before that page is drawn:
+  // this list is then on its way out and must not show itself again.
+  useEffect(() => {
+    const onPop = () => {
+      if (window.location.href !== address.current) return
+      const now = openedRow(stateKey)
+      if (now !== null) setPickedId(now)
+      else if (open) { reveal(openId); setMove({ to: 'row' }) }
+      setOpenId(now)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  })
+
+  useEffect(() => {
+    if (!move) return
+    if (move.to === 'detail') {
+      if (isPhone()) window.scrollTo(0, 0)
+      detailRef.current?.focus({ preventScroll: !isPhone() })
+    } else if (move.to === 'row') {
+      const y = remembered.get(stateKey)?.y
+      if (y != null && isPhone()) window.scrollTo(0, y)
+      focusList(picked?.id, { preventScroll: y != null && isPhone() })
+    } else if (move.to === 'new') focusList(visible.find((r) => !move.had.has(r.id))?.id)
+    else focusList(null)
+    // Only when a move is asked for, with what is on screen then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [move])
+
+  // The last Load more takes its button away, and the focus with it.
+  useEffect(() => {
+    if (loadingMore || !newRows.current) return
+    const had = newRows.current
+    newRows.current = null
+    if (!more && document.activeElement === document.body) setMove({ to: 'new', had })
+  }, [loadingMore, more])
+
+  const keepPlace = (id) => {
+    if (!stateKey) return
+    remembered.set(stateKey, { ...remembered.get(stateKey), y: window.scrollY, pickedId: id })
+    mark({ evidence: stateKey, evidenceRow: id })
+  }
+  const onPick = (row, byKeyboard) => {
+    keepPlace(row.id)
+    setPickedId(row.id)
+    setSaid(`Showing ${row.title}`)
+    if (isPhone()) {
+      // Its own step in the history, so the phone's Back returns to the list.
+      window.history.pushState({ ...window.history.state, evidence: stateKey, evidenceOpen: true, evidenceRow: row.id }, '')
+      address.current = window.location.href
+      setOpenId(row.id)
+      setMove({ to: 'detail' })
+    } else if (byKeyboard) setMove({ to: 'detail' })
+  }
+  const back = () => {
+    if (open && window.history.state?.evidenceOpen) { window.history.back(); return }
+    reveal(picked?.id)
+    setOpenId(null)
+    setSaid('Back to the list')
+    setMove({ to: 'row' })
+  }
+  const showMore = () => {
+    // The button goes when there is nothing left to show; the first new row takes the focus.
+    if (matching.length <= shown + MORE_ROWS) setMove({ to: 'new', had: new Set(visible.map((r) => r.id)) })
+    setShown((s) => s + MORE_ROWS)
+  }
+  const loadMore = () => {
+    if (loadingMore) return
+    newRows.current = new Set(rows.map((r) => r.id))
+    onLoadMore()
+  }
+  // A link out of the list or its detail: remember the place for the way back.
+  // An open phone detail keeps the list's own place, taken when it opened.
+  const onLinkClick = (e) => {
+    const link = e.target.closest('a[href]')
+    if (!link || !stateKey || open) return
+    keepPlace(link.dataset.evRow ?? picked?.id ?? null)
+  }
+
+  const change = (set) => (value) => { set(value); setShown(FIRST_ROWS) }
+  const sortBy = sorts.find((s) => s.key === sort?.key)
+  const way = sortBy ? (sort.dir === 'desc' ? sortBy.desc : sortBy.asc) : ''
+  const count = countLine({ shown: visible.length, matching: matching.length, loaded: rows.length, total, more })
+  const searchable = rows.length > FIRST_ROWS || more || !!find || !!group
+
+  return (
+    <div className="ev" data-evidence={stateKey || ''} data-open={open || undefined} data-solo={!renderDetail || undefined}>
+      <section className="ev-list" ref={listRef} aria-labelledby={`${ids}-h`} onClickCapture={onLinkClick}>
+        <div className="ev-head">
+          <div className="ev-title">
+            <H id={`${ids}-h`}>{label}</H>
+            {ready && <span className="ev-count" data-ev-count="">{count}</span>}
+          </div>
+          {summary && <p className="ev-summary">{summary}</p>}
+          {stale && <p className="ev-summary" role="status" data-ev-stale="">{stale}</p>}
+          {ready && (searchable || sorts.length > 1) && (
+            <div className="ev-tools">
+              {searchable && <TextInput {...MACHINE_TEXT} type="search" aria-label={findLabel} placeholder={findLabel} value={find} onChange={(e) => change(setFind)(e.target.value)} className={`${FIELD_CLS} ev-find`} />}
+              {sorts.length > 1 && (
+                <Select aria-label="Sort by" className={FIELD_CLS} value={sort ? `${sort.key}:${sort.dir}` : ''} onChange={(e) => { const [key, dir] = e.target.value.split(':'); change(setSort)({ key, dir }) }}>
+                  {!sort && <option value="">Sort by</option>}
+                  {sorts.flatMap((s) => (s.first === 'desc' ? ['desc', 'asc'] : ['asc', 'desc']).map((dir) => <option key={`${s.key}:${dir}`} value={`${s.key}:${dir}`}>{s.label}: {s[dir]}</option>))}
+                </Select>
+              )}
+              {groups.length > 0 && (
+                <Select aria-label={groupLabel} className={FIELD_CLS} value={group} onChange={(e) => change(setGroup)(e.target.value)}>
+                  <option value="">{groupLabel}</option>
+                  {groups.map((g) => <option key={g} value={g}>{g}</option>)}
+                </Select>
+              )}
+            </div>
+          )}
+        </div>
+        {loading && !ready ? <div className="ev-pad" role="status" aria-label={`Checking ${label}`}><Skeleton h={160} /></div>
+          : failed && !ready ? <FeedUnavailable label={`Couldn't read ${label}`} reason={failed} onRetry={onRetry} />
+          : !ready ? <Empty>{emptyText}</Empty>
+          : matching.length === 0 ? (
+            <Empty>
+              <span>No match in the {rows.length.toLocaleString('en-US')} loaded. <button type="button" className="text-link underline underline-offset-2" onClick={() => { change(setFind)(''); setGroup(''); setMove({ to: 'find' }) }}>Clear</button></span>
+            </Empty>
+          ) : (
+            <ul className="ev-rows">
+              {visible.map((row) => <li key={row.id}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} /></li>)}
+            </ul>
+          )}
+        {matching.length > shown && (
+          <button type="button" className="ev-more" onClick={showMore}>Show 25 more</button>
+        )}
+        {more && onLoadMore && (
+          <div className="ev-load">
+            <span>{total === null ? 'There are more that are not loaded yet.' : `${rows.length.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} are loaded.`} Find and sort use only what is loaded.</span>
+            <button type="button" className="text-link underline underline-offset-2" aria-disabled={loadingMore || undefined} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load more'}</button>
+            {moreError && <span role="status" className="ev-warn">{moreError}</span>}
+          </div>
+        )}
+        <span role="status" className="sr-only" data-ev-said="">{ready ? `${count}${way ? `, sorted by ${sortBy.label}, ${way}` : ''}. ${said}` : ''}</span>
+      </section>
+      {renderDetail && (
+        <section className="ev-detail" aria-label={picked ? `${picked.title} details` : 'Details'} onClickCapture={onLinkClick}
+          onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !isPhone()) back() }}>
+          {picked ? (
+            <>
+              <button type="button" className="ev-back" onClick={back}>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                Back to the list
+              </button>
+              <div className="ev-detail-head">
+                <div>
+                  <D ref={detailRef} tabIndex={-1} className="ev-detail-title">{picked.title}</D>
+                  {under(picked) && <p className="ev-note">{under(picked)}</p>}
+                </div>
+                <StatusTag status={picked.status} />
+              </div>
+              {renderDetail(picked)}
+              {detailNote}
+            </>
+          ) : <Empty>Pick a row to see its details.</Empty>}
+        </section>
+      )}
+    </div>
+  )
+}

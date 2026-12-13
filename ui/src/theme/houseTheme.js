@@ -2,7 +2,7 @@ import { defineTheme } from '@astryxdesign/core/theme'
 import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 
 // The picked new look, 2026-12-13: the colours of mockups/new-look/direction-1.html,
-// with Inter. Chart colours are unchanged. Tuples are [light, dark].
+// with Inter. A measured series is the mockup's green. Tuples are [light, dark].
 // Rebuild with: npm run build:theme (also runs before the app build).
 export const houseTheme = defineTheme({
   name: 'bloxsmith-house',
@@ -47,7 +47,7 @@ export const houseTheme = defineTheme({
     '--color-on-success': ['#FFFFFF', '#101815'],
     '--color-on-error': ['#FFFFFF', '#101815'],
     '--color-on-warning': ['#FFFFFF', '#101815'],
-    '--color-series-1': ['#0071E3', '#2997FF'],
+    '--color-series-1': ['#168550', '#5FED83'],
     '--color-series-2': ['#C2570C', '#F0883E'],
     '--color-series-3': ['#12305F', '#D9E8FF'],
     '--color-series-4': ['#0A7E8C', '#1E8A96'],
@@ -58,11 +58,11 @@ export const houseTheme = defineTheme({
     '--color-chart-other': ['#86868B', '#62666D'],
     '--color-chart-no-data': ['#E8E8ED', '#1C1D21'],
     '--color-chart-no-data-edge': ['#86868B', '#62666D'],
-    '--color-sequential-1': ['#DCEBFB', '#12283F'],
-    '--color-sequential-2': ['#A9CEF5', '#17406E'],
-    '--color-sequential-3': ['#62A5EC', '#1C5FA8'],
-    '--color-sequential-4': ['#0071E3', '#2997FF'],
-    '--color-sequential-5': ['#00458F', '#A9D4FF'],
+    '--color-sequential-1': ['#DDF2E7', '#12301F'],
+    '--color-sequential-2': ['#A5D8BE', '#1B5233'],
+    '--color-sequential-3': ['#4FA57A', '#2B7A4B'],
+    '--color-sequential-4': ['#168550', '#5FED83'],
+    '--color-sequential-5': ['#08462B', '#C4F9D2'],
     '--color-diverging-1': ['#8A3C06', '#FFC79A'],
     '--color-diverging-2': ['#C2570C', '#F0883E'],
     '--color-diverging-3': ['#EBB088', '#8A4E22'],

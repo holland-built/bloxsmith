@@ -76,7 +76,7 @@
     - paragraph
     - text: Colour
     - group "Colour":
-      - button "Blue" [pressed]
+      - button "Green" [pressed]
       - button "Orange"
       - button "Navy"
       - button "Teal"

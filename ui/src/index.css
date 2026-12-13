@@ -60,7 +60,7 @@
 /* The picked new look (2026-12-13): a white or deep green-black page, green
    actions and a dark side menu, with the existing Astryx corner scale.
    Existing token names remain aliases so components keep their roles.
-   Chart colours are declared here; their wiring is the next conversion step. */
+   A measured series is the same green as the page's marks. */
 @theme {
   --container-ledger: 1118px;
   --color-background-body: #101815;
@@ -106,7 +106,7 @@
   --color-tick: var(--color-text-secondary);
   --color-link: #81EFAF;
   /* A measured series and a healthy state remain separate roles. */
-  --color-series: #2997FF;
+  --color-series: #5FED83;
   --color-purple: #1E8A96;
   --color-ok: #64AF4C;
   --color-warn: #FFCB82;
@@ -201,8 +201,8 @@
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
   --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
-  --color-series-1: #2997FF;
-  --color-chart-time-quiet: #1C5FA8;
+  --color-series-1: #5FED83;
+  --color-chart-time-quiet: #2B7A4B;
   --chart-label-size: 12px;
   --chart-number-size: 26px;
   --chart-ring-number-size: 20px;
@@ -223,14 +223,16 @@
   --color-status-warning-edge: #FFCE2F;
   --color-status-warning-foot: #6B4A00;
   --color-chart-other: var(--color-other);
+  /* Addresses in use on a network that is filling up (70% and over). */
+  --color-address-used: #E67749;
   --color-chart-no-data: #1C1D21;
   --color-chart-no-data-edge: var(--color-other);
   /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
-  --color-sequential-1: #12283F;
-  --color-sequential-2: #17406E;
-  --color-sequential-3: #1C5FA8;
-  --color-sequential-4: #2997FF;
-  --color-sequential-5: #A9D4FF;
+  --color-sequential-1: #12301F;
+  --color-sequential-2: #1B5233;
+  --color-sequential-3: #2B7A4B;
+  --color-sequential-4: #5FED83;
+  --color-sequential-5: #C4F9D2;
   --color-diverging-1: #FFC79A;
   --color-diverging-2: #F0883E;
   --color-diverging-3: #8A4E22;
@@ -290,7 +292,7 @@
   --color-accent-mark: #168550;
   --color-field-border: #73867D;
   --color-link: #08643A;
-  --color-series: #0071E3;
+  --color-series: #168550;
   --color-purple: #0A7E8C;
   --color-ok: #198100;
   --color-warn: #854309;
@@ -306,8 +308,8 @@
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / .12);
 
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
-  --color-series-1: #0071E3;
-  --color-chart-time-quiet: #62A5EC;
+  --color-series-1: #168550;
+  --color-chart-time-quiet: #4FA57A;
   --color-series-2: #C2570C;
   --color-series-3: #12305F;
   --color-series-4: #0A7E8C;
@@ -322,14 +324,15 @@
   --color-status-warning-edge: #8A6A00;
   --color-status-warning-foot: #6B4A00;
   --color-chart-other: var(--color-other);
+  --color-address-used: #E27244;
   --color-chart-no-data: #E8E8ED;
   --color-chart-no-data-edge: var(--color-other);
   /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
-  --color-sequential-1: #DCEBFB;
-  --color-sequential-2: #A9CEF5;
-  --color-sequential-3: #62A5EC;
-  --color-sequential-4: #0071E3;
-  --color-sequential-5: #00458F;
+  --color-sequential-1: #DDF2E7;
+  --color-sequential-2: #A5D8BE;
+  --color-sequential-3: #4FA57A;
+  --color-sequential-4: #168550;
+  --color-sequential-5: #08462B;
   --color-diverging-1: #8A3C06;
   --color-diverging-2: #C2570C;
   --color-diverging-3: #EBB088;

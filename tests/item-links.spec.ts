@@ -35,7 +35,7 @@ test('a network name opens the network page, read by its id', async ({ page }) =
   const item = page.locator('[data-item-page="network"]');
   await expect(item.locator('[data-item-details]')).toContainText('baseline-net-c');
   await expect(item.locator('[data-item-details]')).toContainText('Baseline Space');
-  await expect(item.locator('[data-item-details]')).toContainText('98% used');
+  await expect(item.locator('[data-item-details]')).toContainText('98% full');
   await expect(item.getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', '#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0');
   await expect(item.getByRole('button', { name: 'Copy' })).toBeVisible();
   expect(seen.some((u) => u.pathname === '/api/item/network' && u.searchParams.get('id') === 'ipam/subnet/baseline-3')).toBe(true);
@@ -87,7 +87,7 @@ test('an address opens its search page with what IPAM holds for it', async ({ pa
   await expect(page.locator('[data-item-actions]').getByRole('button', { name: 'Copy' })).toBeVisible();
 });
 
-test('a site name opens the site page listing its networks, each a link', async ({ page }) => {
+test('a site name opens the site page listing its networks, each with its link', async ({ page }) => {
   await page.goto('/#network');
   const link = page.locator('a[data-item-link="site"]', { hasText: 'baseline-site' }).first();
   await expect(link).toBeVisible();
@@ -95,7 +95,12 @@ test('a site name opens the site page listing its networks, each a link', async 
 
   await expect(page).toHaveURL(/#dossier\?kind=site&q=baseline-site/);
   const nets = page.locator('[data-item-page="site"] [data-item-networks]');
-  await expect(nets.locator('a[data-item-link="network"]')).toHaveText(['10.10.0.0/24', '10.20.0.0/24']);
+  await expect(nets.locator('[data-ev-row] .ev-name')).toHaveText(['10.10.0.0/24', '10.20.0.0/24']);
+  // Each one opens beside the list, with the link to its own page.
+  for (const [cidr, id] of [['10.20.0.0/24', 'baseline-2'], ['10.10.0.0/24', 'baseline-1']]) {
+    await nets.getByRole('button', { name: cidr }).click();
+    await expect(nets.getByRole('link', { name: 'Open network' })).toHaveAttribute('href', new RegExp(`kind=network&q=${cidr.replace('/', '%2F')}.*id=ipam%2Fsubnet%2F${id}$`));
+  }
 });
 
 test('an old #dossier?q= link with a network opens the network page', async ({ page }) => {
@@ -123,13 +128,12 @@ test('a site with more networks than one page says so and loads the rest', async
   const offsets = await pagedItem(page, 'site');
   await page.goto('/#dossier?kind=site&q=big-site');
   const item = page.locator('[data-item-page="site"]');
-  await expect(item.locator('[data-item-details]')).toContainText('2 of 3');
-  await expect(item.locator('[data-item-networks] a[data-item-link="network"]')).toHaveCount(2);
-  await item.getByRole('button', { name: 'Show more' }).click();
-  await expect(item.locator('[data-item-networks] a[data-item-link="network"]')).toHaveText(['10.9.1.0/24', '10.9.2.0/24', '10.9.3.0/24']);
-  await expect(item.locator('[data-item-details]')).toContainText('3');
-  await expect(item.locator('[data-item-details]')).not.toContainText('of 3');
-  await expect(item.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  await expect(item.locator('[data-ev-count]')).toHaveText('2 of 2 loaded, 3 in all');
+  await expect(item.locator('[data-item-networks] [data-ev-row]')).toHaveCount(2);
+  await item.getByRole('button', { name: 'Load more' }).click();
+  await expect(item.locator('[data-item-networks] [data-ev-row] .ev-name')).toHaveText(['10.9.1.0/24', '10.9.2.0/24', '10.9.3.0/24']);
+  await expect(item.locator('[data-ev-count]')).toHaveText('3 of 3');
+  await expect(item.getByRole('button', { name: 'Load more' })).toHaveCount(0);
   expect(offsets).toEqual(['', '2']);
 });
 
@@ -137,9 +141,9 @@ test('the chooser says it is cut off and loads the rest', async ({ page }) => {
   await pagedItem(page, 'network');
   await page.goto('/#dossier?kind=network&q=10.9.0.0/16');
   const chooser = page.locator('[data-item-chooser]');
-  await expect(chooser).toContainText('(2 of 3)');
+  await expect(chooser.locator('[data-ev-count]')).toHaveText('2 of 2 loaded, 3 in all');
   await expect(chooser.getByRole('link')).toHaveCount(2);
-  await chooser.getByRole('button', { name: 'Show more' }).click();
+  await chooser.getByRole('button', { name: 'Load more' }).click();
   await expect(chooser.getByRole('link')).toHaveCount(3);
-  await expect(chooser.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  await expect(chooser.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });

@@ -5,7 +5,7 @@
 //
 // Until 2026-10-03 one token, --color-accent, was the button fill, the chart
 // line and the mark for "healthy". That worked while the accent was a
-// near-white. The picked look makes buttons green, charts stay blue, and a healthy
+// near-white. The picked look makes buttons and measured charts green, and a healthy
 // state is a yellower green that always has its word or icon beside it:
 //
 //   --color-accent   the fill of what you click
@@ -75,13 +75,13 @@ const HOUSE = {
 const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'link', 'ok', 'crit', 'warn']
 const CHART_PALETTE = {
   dark: {
-    series: ['#2997ff', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
-    sequential: ['#12283f', '#17406e', '#1c5fa8', '#2997ff', '#a9d4ff'],
+    series: ['#5fed83', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
+    sequential: ['#12301f', '#1b5233', '#2b7a4b', '#5fed83', '#c4f9d2'],
     diverging: ['#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff'],
   },
   light: {
-    series: ['#0071e3', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f'],
-    sequential: ['#dcebfb', '#a9cef5', '#62a5ec', '#0071e3', '#00458f'],
+    series: ['#168550', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f'],
+    sequential: ['#ddf2e7', '#a5d8be', '#4fa57a', '#168550', '#08462b'],
     diverging: ['#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f'],
   },
 }
@@ -119,10 +119,10 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
       [['link'], 'link'], [['status-success'], 'ok'],
       [['sev-high'], 'crit'],
     ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
-    // The charts keep the colours they had before the new look, so these are pinned apart from it.
+    // State and neutral chart colours, and the two charts add for the latest period and full networks.
     const chart = name === 'dark'
-      ? { other: '#62666d', 'chart-other': '#62666d', 'chart-no-data': '#1c1d21', 'chart-no-data-edge': '#62666d', 'status-error': '#ff705d', 'status-warning': '#ffce2f', 'status-warning-edge': '#ffce2f' }
-      : { other: '#86868b', 'chart-other': '#86868b', 'chart-no-data': '#e8e8ed', 'chart-no-data-edge': '#86868b', 'status-error': '#c9303a', 'status-warning': '#8a6a00', 'status-warning-edge': '#8a6a00' }
+      ? { other: '#62666d', 'chart-time-quiet': '#2b7a4b', 'address-used': '#e67749', 'chart-other': '#62666d', 'chart-no-data': '#1c1d21', 'chart-no-data-edge': '#62666d', 'status-error': '#ff705d', 'status-warning': '#ffce2f', 'status-warning-edge': '#ffce2f' }
+      : { other: '#86868b', 'chart-time-quiet': '#4fa57a', 'address-used': '#e27244', 'chart-other': '#86868b', 'chart-no-data': '#e8e8ed', 'chart-no-data-edge': '#86868b', 'status-error': '#c9303a', 'status-warning': '#8a6a00', 'status-warning-edge': '#8a6a00' }
     for (const [token, hex] of Object.entries(chart)) assert.equal(value(block, `--color-${token}`), hex, token)
     assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
     assert.equal(value(block, '--color-purple'), CHART_PALETTE[name].series[3])
@@ -141,7 +141,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
   })
 
   test(`${name}: series and status marks clear 3:1; tooltip text clears 4.5:1`, () => {
-    const marks = [...Array.from({ length: 8 }, (_, i) => `series-${i + 1}`), 'status-success', 'status-error', 'status-warning', 'chart-other']
+    const marks = [...Array.from({ length: 8 }, (_, i) => `series-${i + 1}`), 'status-success', 'status-error', 'status-warning', 'chart-other', 'chart-time-quiet', 'address-used']
     for (const fg of marks) for (const bg of ['bg', 'card']) {
       assert.ok(contrast(value(block, `--color-${fg}`), value(block, `--color-${bg}`)) >= 3, `${fg} on ${bg}`)
     }

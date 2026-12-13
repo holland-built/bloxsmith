@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{i as t}from"./vendor-react-Bss6qGM2.js";import{Gn as n,Hn as r}from"./index-8MWOndLm.js";var i=e(t(),1);function a(){let e=n();return{box:e.on?(0,i.createElement)(r,{value:e.ref,onChange:e.change}):null,blocked:e.on&&!e.valid}}export{a as t};

@@ -20,10 +20,10 @@ export const ITEM_WORDS = {
   address: 'Address',
 }
 
-// The kinds a name opens a right-click menu on (components/ItemMenu.jsx). A
-// site keeps its plain link. Here rather than in itemActions.js so ItemLink,
+// The kinds a name opens a right-click menu on (components/ItemMenu.jsx).
+// Here rather than in itemActions.js so ItemLink,
 // on every page, does not carry the whole action list the lazy menu loads.
-export const MENU_KINDS = ['space', 'block', 'network', 'address', 'zone']
+export const MENU_KINDS = ['space', 'block', 'network', 'address', 'zone', 'site']
 
 const clean = (v) => (v == null ? '' : String(v).trim())
 
