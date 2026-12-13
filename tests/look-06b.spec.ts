@@ -718,10 +718,13 @@ test('R3-4: on a phone on its side the foot of the drawer scrolls with the list'
   // Every row the keyboard reaches is wholly on screen, and so is the foot's last.
   const rows = menu(page).getByRole('menuitem');
   await expect.poll(() => rows.count()).toBeGreaterThan(25);
+  // Wait for the Astryx menu to take over and finish opening: it starts a little small,
+  // and a row reached before then stops a few pixels short.
+  await expect(page.locator('.drawer .astryx-popover')).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   await rows.first().focus();
   for (let i = 0; i < await rows.count(); i++) {
     if (i) await page.keyboard.press('Tab');
-    // Polled: the drawer is drawn a little small while it opens.
     await expect.poll(() => page.evaluate(() => { const b = document.activeElement!.getBoundingClientRect(); return b.height > 20 && b.top >= -1 && b.bottom <= innerHeight + 1; }), { message: `row ${i + 1} is wholly on screen` }).toBe(true);
   }
   const last = foot(page).getByRole('button', { name: 'Open Settings' });
