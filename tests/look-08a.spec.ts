@@ -439,7 +439,7 @@ const BOUND: Record<string, { url: string; reply: (b: Body) => object; open: (pa
     await nextStep(box, 3, 'Which policy');
     await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
     return box;
-  }, at: [4, 'Check'], apply: /^(Make 1 change|Add to policy)/ },
+  }, at: [4, 'Check'], apply: /^Make th(is|ese) / },
 };
 for (const [id, job] of Object.entries(BOUND)) {
   test(`1, 2: ${id}: an account switched in another tab before this page notices is never changed under the old name`, async ({ page }) => {
@@ -480,6 +480,30 @@ for (const [id, job] of Object.entries(BOUND)) {
     expect(posts.map((p) => p.dry)).toEqual([true, true]);
   });
 }
+
+test('1, 2: Edit DNS record and its Delete send the account they were checked on, and say so when it has moved', async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: true }, { writable: true });
+  const row = { id: 'dns/record/look', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '10.30.0.9', comment: '' };
+  const posts = await boundTo(page, '**/api/dns/records', server.account, (b) => b.dry ? { ok: true, dry_run: true, would_update: { comment: 'new' } } : { ok: true });
+  await page.route('**/api/dns/records?*', (r) => r.fulfill({ json: { records: [row] } }));
+  const deletes = await boundTo(page, '**/api/made/delete', server.account, (b) => b.dry ? { ok: true, dry_run: true, made: true, label: 'www', confirm: 'checked-code' } : { ok: true });
+  await page.goto('/#automate?job=records');
+  await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
+  const records = page.getByRole('region', { name: 'Records', exact: true });
+  await records.getByRole('button', { name: 'Edit', exact: true }).click();
+  await records.getByLabel('Comment', { exact: true }).fill('new');
+  await records.getByRole('button', { name: 'Preview', exact: true }).click();
+  const apply = records.getByRole('button', { name: 'Make this change', exact: true });
+  await expect(apply).toBeEnabled();
+  server.quiet();
+  await apply.click();
+  await expect(records.getByRole('alert')).toHaveText(MOVED);
+  expect(posts.map((p) => [p.dry, p.account])).toEqual([[true, undefined], [false, ACCOUNT]]);
+  await records.getByRole('button', { name: 'Delete', exact: true }).click();
+  await records.getByRole('button', { name: 'Confirm delete', exact: true }).click();
+  await expect.poll(() => deletes.map((p) => [p.dry, p.account, p.confirm])).toEqual([[true, undefined, undefined], [false, OTHER.tenant, 'checked-code']]);
+});
 
 // Step 5: the Novice / Advanced switch changes the menu and nothing in a job.
 const view = (page: Page, name: 'Novice' | 'Advanced') => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
@@ -710,7 +734,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
         for (const to of ['Advanced', 'Novice'] as const) {
           await view(page, to).evaluate((el: HTMLElement) => el.click());
           await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
-          await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-${to.toLowerCase()}-app.png`, fullPage: true });
+          await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}${to === 'Novice' ? '' : '-advanced'}-app.png`, fullPage: true });
         }
       }
     };
