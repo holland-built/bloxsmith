@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { retryFailedFeeds, useFeedRecovery } from '../../lib/api.js'
 import Tip from '../../components/Tip.jsx'
 import Chart from '../../components/Chart.jsx'
-import { changeSummary, changeWords, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, rankProblems } from './model.js'
+import { changeSummary, changeWords, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, rankProblems, securityWords } from './model.js'
 import './Briefing.css'
 import { PageTitle } from '../../components/kit.jsx'
 
@@ -49,6 +49,20 @@ function KeyNumbers({ board, services, dns, threats }) {
       {item.data.length > 0 && <div className="ov-key-drawing" aria-hidden="true"><Chart type={item.type} label={item.label} data={item.data} /></div>}
     </Tip>)}
   </section>
+}
+
+// Under the list, not in it: neither line is a problem found, only what could
+// not be read and when the threat events were.
+function SecurityReading({ services, security }) {
+  const words = securityWords({ services, security: { readAt: security?.readAtRef?.current, stale: security?.stale } })
+  const retry = <button type="button" className="br-down-retry" onClick={security?.retry}>Try again</button>
+  return <>
+    {security?.failed && <div className="br-unread" role="status">
+      <Mark sev="none" /><span>Security could not be read</span>
+      {retry}
+    </div>}
+    {words && <div className="br-reading"><p data-security-reading="">{words}</p>{security?.stale && retry}</div>}
+  </>
 }
 
 function licenseWords(l) {
@@ -117,6 +131,7 @@ export default function Briefing({ board, services, dns, threats, licenses, audi
                 ))}
               </ol>
             ) : <p className="br-empty" data-empty-list="">{emptyListWords(services, verdict)}</p>}
+            <SecurityReading services={services} security={board.security} />
           </section>
           <section aria-labelledby="br-also">
             <h2 id="br-also">Also today</h2>

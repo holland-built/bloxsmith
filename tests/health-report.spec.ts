@@ -40,7 +40,13 @@ test('ready follows Best practices in the existing status menu, with problems hi
   const ids = await nav.locator('a').evaluateAll(links => links.map(a => a.getAttribute('href')));
   expect(ids.indexOf('#health-report')).toBe(ids.indexOf('#best-practices') + 1);
   await expect(report(page).locator('.hr-problem').first()).toContainText('The Grid has no standby');
-  await expect(report(page).locator('.hr-problem').nth(1).locator('li')).toHaveCount(50);
+  // A long list starts folded under its count, then shows the same first 50.
+  const long = report(page).locator('.hr-problem').nth(1).locator('.hr-affected');
+  await expect(long.locator('summary')).toHaveText('63 affected (open to see them)');
+  await expect(long.locator('li').first()).not.toBeVisible();
+  await long.locator('summary').click();
+  await expect(long.locator('li')).toHaveCount(50);
+  await expect(long.locator('li').last()).toBeVisible();
   await expect(report(page)).toContainText('and 13 more');
   await expect(report(page)).toContainText(HEALTH_REPORT.summary.sentence);
   await expect(report(page).locator('.hr-tiles > li')).toHaveCount(5);
@@ -136,6 +142,9 @@ for (const theme of ['light', 'dark']) {
     await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');
     expect(await report(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(report(page).locator('.hr-passed-print')).toBeVisible();
+    await expect(report(page).locator('.hr-affected')).not.toBeVisible();
+    await expect(report(page).locator('.hr-affected-print li')).toHaveCount(63);
+    await expect(report(page).locator('.hr-affected-print li').last()).toBeVisible();
     await expect(report(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(report(page).locator('.hr-card').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
