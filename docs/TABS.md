@@ -4,7 +4,7 @@
 
 The menu has six groups. Overview holds the current picture, Morning review and Ask AI. Investigate holds the pages for finding out what is wrong. Make a change holds the jobs that change Infoblox. History shows what changed and lets you undo a job. Demos holds everything for preparing and practising a demo. Reports holds checks, results and charts. Click the arrow beside a group to open or close it. Click the name Investigate, Demos or Reports to open a page that lists what is in that group, with one line about each page. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
 
-Ask AI is beside Search at the top of every page. It opens the chat and sends nothing.
+Ask AI is beside Search at the top of every page. It opens the chat and sends nothing. Type the name of a page or job in Search and press Enter to open it; older names such as Provision and Editor work too.
 
 Settings stays on the button at the top right. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
 
@@ -409,7 +409,7 @@ What it can change: Changes your Infoblox. Questions only read; job forms can ma
 2. Press Enter to send it, or Shift+Enter for a new line.
 3. Open How I got this to check the readings behind the answer.
 
-A question you type in Search, or open from an Ask AI link, waits in the box. Nothing is sent until you press Ask or Enter.
+A question you type in Search, or open from an Ask AI link, waits in the box. Nothing is sent until you press Ask or Enter. It is still there after a reload or Back. If the account changed since you opened it, Ask AI asks you to ask again instead of sending it.
 
 Stop ends the current question. New chat clears the conversation. A follow-up can use the last three questions and answers. Each Infoblox account has its own conversation.
 

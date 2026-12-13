@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { oneBoxTarget } from '../lib/oneBox.js'
-import { searchRows } from '../lib/searchRows.js'
+import { searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -17,7 +16,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 // The event the top bar's Search button sends to open this, the same as Cmd+K.
 export const OPEN_SEARCH = 'bloxsmith:open-search'
 
-export default function Palette({ tabs, jobs = [], onPick }) {
+export default function Palette({ tabs, jobs = [], opens, onPick }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState(0)
@@ -52,22 +51,7 @@ export default function Palette({ tabs, jobs = [], onPick }) {
     }
   }, [])
 
-  const target = oneBoxTarget(q)
-  const hits = useMemo(() => {
-    const raw = q.trim()
-    const rows = searchRows(tabs, jobs, raw)
-    const to = oneBoxTarget(raw)
-    if (!to?.hash) return rows
-    return [
-      ...rows,
-      {
-        id: 'search-everything',
-        label: to.hash.startsWith('dossier?') ? `Search everything for ${raw}` : raw,
-        note: to.says,
-        hash: to.hash,
-      },
-    ]
-  }, [tabs, jobs, q])
+  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens), [tabs, jobs, q, opens])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -117,7 +101,7 @@ export default function Palette({ tabs, jobs = [], onPick }) {
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
-          {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{target?.says ?? 'no match'}</div>}
+          {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
           {hits.map((t, i) => (
             <button
               key={t.id}

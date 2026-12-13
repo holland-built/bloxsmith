@@ -42,7 +42,7 @@
    letter a line (seen at 768px, where it ran down the whole screen). The phone
    layout below lays this out differently (display: contents). */
 .frame-where { flex: 1; min-width: 10rem; display: flex; align-items: center; gap: 8px; }
-.frame-phone-logo { display: none; }
+.frame-lead, .frame-phone-logo { display: none; }
 .frame-logo { flex: none; display: inline-grid; place-items: center; cursor: pointer; border-radius: var(--radius-control); }
 .frame-search { flex: 0 1 380px; min-width: 0; }
 .frame-tools { flex: none; display: flex; align-items: center; gap: 4px; }
@@ -132,8 +132,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 @media (min-width: 768px) and (max-width: 1100px) {
   .frame-top { flex-wrap: wrap; }
   /* Search and Ask AI take the second row together. */
-  .frame-search { order: 3; flex: 1 0 calc(100% - 100px); }
-  .frame-ask { order: 3; }
+  .frame-search { flex: 1 0 calc(100% - 100px); }
   .frame-tools { flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
 }
 
@@ -146,11 +145,9 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-top { padding: 6px 12px; gap: 6px; flex-wrap: wrap; }
   /* The account line goes under the icons, on a line of its own, so the name and
      "Changes allowed" read across the screen instead of in four short lines
-     squeezed beside the icons. display: contents lets the logo, menu and
-     account line take part in the header's own rows. */
-  .frame-where { display: contents; }
-  .frame-where > :has(> .frame-conn) { order: 2; flex-basis: 100%; min-width: 0; }
-  .frame-phone-search, .frame-ask, .frame-tools { order: 1; }
+     squeezed beside the icons. HeaderOrder.jsx puts it last. */
+  .frame-lead { flex: none; display: flex; align-items: center; gap: 6px; }
+  .frame-where { flex-basis: 100%; min-width: 0; }
   .frame-phone-search { margin-inline-start: auto; }
   .frame-ask { justify-content: center; width: 36px; padding: 0; color: var(--color-muted); }
   .frame-ask svg { display: block; }

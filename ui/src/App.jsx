@@ -57,6 +57,7 @@ import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
+import HeaderOrder from './components/HeaderOrder.jsx'
 import OneBox from './components/OneBox.jsx'
 import { JobRail, NavIcon } from './components/JobNav.jsx'
 import { navPages } from './lib/navPages.js'
@@ -293,8 +294,8 @@ class TabErrorBoundary extends Component {
 }
 
 // The footer remains outside role=menu: refresh is a separate control.
-const MenuPanel = ({ ref, groups, tab, onPick, anchor, onKeyDown }) => (
-  <Menu ref={ref} label="All pages" anchor={anchor} onClose={onPick} onKeyDown={onKeyDown}
+const MenuPanel = ({ ref, groups, tab, onPick, onClose, anchor, onKeyDown }) => (
+  <Menu ref={ref} label="All pages" anchor={anchor} onClose={onClose} onKeyDown={onKeyDown}
     className="absolute left-0 top-full mt-2 z-50"
     groups={groups.map(group => ({ ...group, key: group.id, current: group.id === tab, onClick: onPick,
       items: navPages(group, TABS).map(t => ({ key: t.id, label: t.label, heading: t.heading,
@@ -401,12 +402,18 @@ export default function App() {
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
   const shownGroups = GROUPS.map((g) => ({ ...g, href: INDEX_IDS.includes(g.id) && `#${g.id}`, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
+  // Whether an address the search would open is switched on.
+  const opens = (hash) => {
+    const [id, query] = hash.split('?')
+    return id === 'automate' ? jobOn(switches, new URLSearchParams(query).get('job')) : allowed(id)
+  }
   const shownIndexes = INDEX_PAGES.filter((p) => allowed(p.id)).map((p) => ({ ...p, words: '' }))
   // With Product off, a plain address lands on the first page there is.
   const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
   useEffect(() => {
     if (landing && !location.hash) location.replace(`#${landing}`)
   }, [landing])
+  const searchable = [...shownIndexes, ...shownJobs]
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
 
   // Exactly one group menu is open at a time: `openGroup` holds its id, or
@@ -590,7 +597,8 @@ export default function App() {
             <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} />
             <div className="frame-col">
               <header className="frame-top">
-                <div className="frame-where">
+                <HeaderOrder>
+                <div key="lead" className="frame-lead">
                   <span className="frame-phone-logo">{logo}</span>
                   {/* The "All pages" menu, on a phone only: from md up every page
                       is in the side rail. */}
@@ -611,15 +619,19 @@ export default function App() {
                       </button>
                       {openGroup === 'menu' && (
                         <MenuPanel ref={menuRef} groups={shownGroups} tab={navTab} anchor={btnRefs.current.menu}
-                          onPick={() => setOpenGroup(null)} onKeyDown={onMenuKey} />
+                          onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
+                          // The chosen row goes with the menu. Choosing the page already open
+                          // changes no tab, so nothing else would give focus a place to land.
+                          onPick={() => { setOpenGroup(null); mainRef.current?.focus() }} />
                       )}
                     </div>
                   </nav>
-                  <ConnStatus write={write} />
                 </div>
-                <div className="frame-search hidden md:block"><OneBox /></div>
+                <div key="account" className="frame-where"><ConnStatus write={write} /></div>
+                <div key="search" className="frame-search hidden md:block"><OneBox tabs={shownTabs} jobs={searchable} opens={opens} /></div>
                 {/* The header's box is hidden on a phone; this opens the same search. */}
                 <button
+                  key="find"
                   type="button"
                   className="frame-icon frame-phone-search"
                   aria-label="Search"
@@ -630,11 +642,11 @@ export default function App() {
                 </button>
                 {/* Opens the chat only: what is typed in Search stays there, and nothing is sent. */}
                 {allowed('ai') && (
-                  <a href="#ai" className="frame-ask" aria-current={tab === 'ai' ? 'page' : undefined}>
+                  <a key="ask" href="#ai" className="frame-ask" aria-current={tab === 'ai' ? 'page' : undefined}>
                     <NavIcon name="ask" /><span>{PAGE_NAMES.ai}</span>
                   </a>
                 )}
-                <div className="frame-tools">
+                <div key="tools" className="frame-tools">
                   <UpdateButton />
                   <RefreshControl />
                   {/* Every tab's label is a "## " heading in docs/TABS.md. */}
@@ -659,6 +671,7 @@ export default function App() {
                     </svg>
                   </button>
                 </div>
+                </HeaderOrder>
               </header>
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
@@ -674,7 +687,7 @@ export default function App() {
               </main>
             </div>
           </div>
-          <Palette tabs={shownTabs} jobs={[...shownIndexes, ...shownJobs]} onPick={(id) => { location.hash = id }} />
+          <Palette tabs={shownTabs} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
         </div>
         {/* Said out loud on every tab change. Focus moving into <main> covers
             most screen readers on its own; this covers the ones that do not

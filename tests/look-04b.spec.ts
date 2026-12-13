@@ -206,7 +206,8 @@ test('4: turning a switch off empties the open index, the menu, Search and Ask A
   await page.keyboard.press('ControlOrMeta+k');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await palette.locator('input').fill('investigate');
-  await expect(palette.getByRole('option')).toHaveCount(1); // only "Ask the AI"
+  await expect(palette.getByRole('option')).toHaveCount(0); // the page and Ask AI are both off
+  await expect(palette).toContainText('No match');
   await palette.locator('input').fill('demos');
   await expect(palette.getByRole('option').first()).toHaveText('Demos');
 });
@@ -298,18 +299,23 @@ for (const [name, go] of ROUTES) test(`3: a question from ${name} waits in the b
   await expect(chat(page)).toBeFocused();
   await expect(send(page)).toBeEnabled();
   await page.waitForTimeout(500);
-  for (let i = 0; i < 2; i++) { await page.reload(); await expect(chat(page)).toBeVisible(); await page.waitForTimeout(300); }
+  for (let i = 0; i < 2; i++) { await page.reload(); await expect(chat(page), 'the question is still there after a reload').toHaveValue(Q); await page.waitForTimeout(300); }
   await page.evaluate(() => { location.hash = '#audit'; });
   await expect(page.locator('main h1')).toHaveText('Activity');
   await page.goBack();
-  await expect(chat(page)).toBeVisible();
+  await expect(chat(page), 'and after Back').toHaveValue(Q);
   await page.waitForTimeout(300);
   expect(sent, 'nothing goes out before Ask').toEqual([]);
-  await page.evaluate((q) => { location.hash = `#ai?q=${encodeURIComponent(q)}`; }, Q);
-  await expect(chat(page)).toHaveValue(Q);
+  await expect(chat(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('log')).toContainText('Two.');
   expect(sent).toEqual([{ question: Q, context: '', account: 'baseline-tenant/-' }]);
+  // Once asked it is no longer a draft.
+  await expect(chat(page)).toHaveValue('');
+  await page.reload();
+  await expect(page.getByRole('log')).toContainText('Two.');
+  await expect(chat(page)).toHaveValue('');
+  expect(sent).toHaveLength(1);
 });
 
 test('3: a drafted question is not sent after the account changes', async ({ page }) => {
@@ -458,5 +464,199 @@ test('10: the new pages are found in quick search, first', async ({ page }) => {
     await expect(palette.getByRole('option').first()).toHaveText(INDEX[id][0]);
     await page.keyboard.press('Enter');
     await expect(page.locator('main h1')).toHaveText(INDEX[id][0]);
+  }
+});
+
+// The eight findings of the step 4b review. "R" is the finding's number.
+
+// The account answers are held, each with the account in use when it was asked
+// for, until let go; a switch is answered at once.
+async function slowAccount(page: Page) {
+  const w = await world(page);
+  let letGo = () => {};
+  const held = new Promise<void>((ok) => { letGo = ok; });
+  await page.route('**/api/vault/write-target', async (r) => {
+    const tenant = w.now.tenant;
+    if (tenant === 'baseline-tenant') await held;
+    await json(r, { known: true, tenant: `${tenant}/-`, label: tenant, writable: false, health_report: true });
+  });
+  return { ...w, letGo };
+}
+
+test('R1: a Build carries the account its preview was made for, and a refusal asks for a new preview', async ({ page }) => {
+  await world(page, { writable: true });
+  const bodies: { dry: boolean; account?: string }[] = [];
+  const refusal = 'This was previewed on another Infoblox account, so nothing was made. Press Preview again to check it on this one.';
+  await page.route('**/api/desk/runs*', (r) => json(r, { tenant: 'baseline-tenant/-', runs: [] }));
+  await page.route('**/api/desk/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '' }] }));
+  await page.route('**/api/desk/run', (r) => {
+    const body = r.request().postDataJSON();
+    bodies.push(body);
+    return body.dry ? json(r, { ok: true, dry_run: true, account: 'baseline-tenant/-', subnets: [] })
+      : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, error: refusal }) });
+  });
+  const job = await startJob(page, 'demo');
+  await pickOption(job.getByRole('combobox', { name: 'IP space', exact: true }), 'ipam/ip_space/a');
+  await nextStep(wizard(page), 3, 'Details');
+  await job.getByRole('textbox', { name: 'Customer or call name' }).fill('acme-bank');
+  await nextStep(wizard(page), 4, 'Check what will be made');
+  await job.getByRole('button', { name: 'Build it', exact: true }).click();
+  await expect(job).toContainText(refusal);
+  await expect(job.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  expect(bodies.map((b) => [b.dry, b.account])).toEqual([[true, undefined], [false, 'baseline-tenant/-']]);
+});
+
+test('R2: a question opened on one account is not sent to the next while the first check is still out', async ({ page }) => {
+  const { now, letGo } = await slowAccount(page);
+  const sent = await asks(page);
+  await page.goto(`/#ai?q=${encodeURIComponent(Q)}`);
+  await expect(chat(page)).toHaveValue(Q);
+  await expect(send(page)).toBeEnabled();
+  now.tenant = 'second';
+  await send(page).click();
+  await page.waitForTimeout(500);
+  expect(sent, 'Ask waits for the first check').toEqual([]);
+  letGo();
+  await expect(page.getByRole('log')).toContainText('The account changed, so that question was not asked.');
+  expect(sent).toEqual([]);
+});
+
+test('R2: on the same account Ask waits for the first check, then sends once', async ({ page }) => {
+  const { letGo } = await slowAccount(page);
+  const sent = await asks(page);
+  await page.goto(`/#ai?q=${encodeURIComponent(Q)}`);
+  await expect(send(page)).toBeEnabled();
+  await send(page).click();
+  await page.waitForTimeout(300);
+  expect(sent).toEqual([]);
+  letGo();
+  await expect(page.getByRole('log')).toContainText('Two.');
+  expect(sent.map((s) => s.account)).toEqual(['baseline-tenant/-']);
+});
+
+test('R2: a draft reloaded on another account is not sent there', async ({ page }) => {
+  const { now } = await world(page);
+  const sent = await asks(page);
+  await page.goto(`/#ai?q=${encodeURIComponent(Q)}`);
+  await expect(chat(page)).toHaveValue(Q);
+  await expect.poll(() => page.evaluate(() => history.state?.aiDraft?.account)).toBe('baseline-tenant/-');
+  now.tenant = 'second';
+  await page.reload();
+  await expect(chat(page)).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  await expect(chat(page)).toHaveValue('');
+});
+
+test('R3: a held Enter opens the draft and never sends it', async ({ page }) => {
+  await world(page);
+  const sent = await asks(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview');
+  await page.locator('[data-onebox]').fill(Q);
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await expect(chat(page)).toBeFocused();
+  for (let i = 0; i < 5; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(40); }
+  await page.waitForTimeout(300);
+  expect(sent).toEqual([]);
+  await expect(chat(page)).toHaveValue(Q);
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('log')).toContainText('Two.');
+  expect(sent).toHaveLength(1);
+});
+
+const OFF_ROUTES = [Q, 'chart of DNS queries', 'give me an address in Dublin', '10.80.0.5', 'printer-02'];
+test('R4: with Product off neither search offers a page, a job, a look up or the AI', async ({ page }) => {
+  await world(page, { groups: { product: false } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#reports');
+  const box = page.locator('[data-onebox]');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  for (const typed of OFF_ROUTES) {
+    await box.fill(typed);
+    await expect(page.getByRole('search')).toContainText('No match');
+    await expect(page.getByRole('search')).not.toContainText('Enter:');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/#reports$/);
+    await page.keyboard.press('ControlOrMeta+k');
+    await palette.locator('input').fill(typed);
+    await expect(palette.getByRole('option')).toHaveCount(0);
+    await expect(palette).toContainText('No match');
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+  }
+});
+
+for (const [typed, says, url] of [
+  ['Reports', 'Reports', /#reports$/], ['Investigate', 'Investigate', /#investigate$/],
+  ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
+] as const) test(`R5: the header box opens "${typed}" by name, as quick search does`, async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview');
+  const box = page.locator('[data-onebox]');
+  await box.fill(typed);
+  await expect(page.getByRole('search')).toContainText(`Enter: ${says}`);
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await palette.locator('input').fill(typed);
+  await expect(palette.getByRole('option').first()).toContainText(says);
+  await page.keyboard.press('Escape');
+  await box.press('Enter');
+  await expect(page).toHaveURL(url);
+});
+
+for (const width of [1440, 1000, 390]) test(`R7: ${width}px: Tab visits the header in the order it reads`, async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto('/#reports');
+  await expect(page.locator('header button.frame-conn')).toBeVisible();
+  await page.locator('.frame-skip').focus();
+  const stops: { name: string; x: number; y: number }[] = [];
+  for (let i = 0; i < 90; i++) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const b = el.getBoundingClientRect();
+      return { header: !!el.closest('header.frame-top'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: b.y + b.height / 2 };
+    });
+    if (at.main) break;
+    if (at.header) stops.push({ name: at.name, x: at.x, y: at.y });
+  }
+  expect(stops.length, JSON.stringify(stops)).toBeGreaterThanOrEqual(6);
+  for (let i = 1; i < stops.length; i++) {
+    const [a, b] = [stops[i - 1], stops[i]];
+    expect(Math.abs(a.y - b.y) < 12 ? b.x > a.x : b.y > a.y, `${a.name} then ${b.name}: ${JSON.stringify(stops)}`).toBe(true);
+  }
+});
+
+test('R7: resizing the window keeps the cursor and the text in Search', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#reports');
+  const box = page.locator('[data-onebox]');
+  await box.fill('printer');
+  for (const width of [1000, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await frames(page);
+    await expect(box).toBeFocused();
+    await expect(box).toHaveValue('printer');
+  }
+});
+
+test('R8: choosing the page you are on in the phone menu puts focus on the page', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [hash, name] of [['reports', 'Reports'], ['network', 'Networks and DHCP']]) {
+    await page.goto(`/#${hash}`);
+    await page.getByRole('button', { name: 'All pages' }).click();
+    const item = page.getByRole('menuitem', { name, exact: true });
+    await item.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(page.locator('main')).toBeFocused();
   }
 });
