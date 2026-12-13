@@ -110,7 +110,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 /* Refresh: the timer and the button read as one control. */
 .frame-refresh { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .frame-refresh select {
-  width: auto; padding: 0 2px; color: var(--color-txt); font-size: var(--text-hint); cursor: pointer;
+  width: auto; height: 30px; padding: 0 2px; border-color: var(--color-field-border); color: var(--color-txt); font-size: var(--text-hint); cursor: pointer;
 }
 .frame-refresh-off { font-size: var(--text-hint); color: var(--color-warn); white-space: nowrap; margin-inline-end: 4px; }
 .frame-refresh[data-off] button { color: var(--color-warn); }
@@ -130,7 +130,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-foot { flex: none; margin: 0 var(--rail-side); padding: 8px 0 14px; border-top: 1px solid var(--color-rail-line); }
 /* Help, Settings and, on a phone, Ask AI: one look at the foot of both menus. */
 .frame-foot > button, .frame-foot-row {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 8px 10px; border-radius: var(--radius-control);
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-control);
   color: var(--color-rail-text); font-size: var(--text-copy); font-weight: 600; text-align: start; text-decoration: none; cursor: pointer;
 }
 .frame-foot > button svg { width: 18px; height: 18px; }

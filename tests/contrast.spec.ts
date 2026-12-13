@@ -172,7 +172,8 @@ type Sample = {
 
 // Overview's top half has its own grey (Overview.css, 2026-11-10): .ov-muted,
 // the unit after each number, and the grey state words. Scanned like the rest.
-const QUIET_TEXT = '.text-dim, .text-muted, thead th, .ov-muted, .ov-look small, .ov-verdict, .ov-delta, .ov-chip, .chg-dim, .chg-span, .chg-colhead, .chg-legend, .chg-do';
+// The header's permission words had the quiet colour; they are still graded.
+const QUIET_TEXT = '.text-dim, .text-muted, [data-write], thead th, .ov-muted, .ov-look small, .ov-verdict, .ov-delta, .ov-chip, .chg-dim, .chg-span, .chg-colhead, .chg-legend, .chg-do';
 
 // Every panel on these four screens renders `Skeleton` (ui.jsx) while its own
 // fetch is in flight, so the number of skeletons still on the page is the app

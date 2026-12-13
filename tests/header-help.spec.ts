@@ -32,12 +32,15 @@ const SETTINGS = { name: 'Settings', exact: true };
 const TERMS = [
   'All pages',
   'Search or ask',
-  'Novice · Advanced',
+  'Ask AI',
   'Update v…',
+  'Novice · Advanced',
+  'Sun · Monitor · Moon',
+  'Settings',
+  'My real network · Demos and practice',
   'The account name',
   'Refresh',
-  'Settings',
-  'Sun · Monitor · Moon',
+  'Help',
   'The two row icons',
 ];
 

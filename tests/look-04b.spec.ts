@@ -452,7 +452,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       expect(await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
     }
     if (width < 768) await page.locator('header button[data-menu]').click();
-    for (const name of ['Help for this page', 'Open Settings', 'Refresh now']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport();
+    for (const name of ['Help for this page', 'Open Settings', 'Refresh now']) {
+      const button = page.getByRole('button', { name, exact: true });
+      if (width < 768) await button.scrollIntoViewIfNeeded(); // The foot of a long list on a phone.
+      await expect(button).toBeInViewport();
+    }
     await expect(headerAsk(page)).toBeInViewport();
     await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Look only/);
   });
@@ -465,6 +469,7 @@ test.describe('touch', () => {
     await page.goto('/#reports');
     await page.locator('header button[data-menu]').tap();
     for (const target of [page.getByRole('button', { name: 'Search', exact: true }), headerAsk(page)]) {
+      await expect(target).toBeVisible();
       const box = (await target.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36);
     }

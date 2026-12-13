@@ -38,4 +38,5 @@
 .drawer-refresh { justify-content: space-between; margin-bottom: 6px; padding: 10px; border-block: 1px solid var(--color-rail-line); }
 .drawer-refresh :is(.frame-refresh-off, .frame-updated-day) { display: none; }
 .drawer-refresh .frame-refresh :is(button, select) { color: var(--color-rail-text); background: var(--color-rail); }
+.drawer-refresh .frame-refresh select { border-color: var(--color-rail-muted); }
 :root[data-theme='light'] .drawer-brand img { background: var(--color-bg); }
