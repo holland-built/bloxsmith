@@ -570,23 +570,119 @@ async function serveNetworks(page: Page, now: () => { subnets: Net[]; failed?: b
   });
 }
 
+// Two networks to a page, as many pages as given; `asked` is the offsets read.
+async function unusedPages(page: Page, now: () => Net[]) {
+  const offsets: number[] = [];
+  await page.route('**/api/ipam/subnets/unused**', (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('offset')) / 50 * 2;
+    offsets.push(from / 2);
+    return r.fulfill(json({ more: now().length > from + 2, subnets: now().slice(from, from + 2) }));
+  });
+  return offsets;
+}
+const UNUSED = ['10.200.0.0', '10.201.0.0', '10.202.0.0', '10.203.0.0'].map((a, i) => net(`u${i + 1}`, a, 2));
+const turn = (page: Page, name: 'Next' | 'Previous') => panel(page).getByRole('button', { name, exact: true }).click();
+const hash = (page: Page) => new URL(page.url()).hash;
+
 test('S1: the next page of unused networks shows its first network, not a row left on the page before', async ({ page }) => {
   await world(page, SIXTEEN);
-  await page.route('**/api/ipam/subnets/unused**', (r) => {
-    const from = Number(new URL(r.request().url()).searchParams.get('offset'));
-    return r.fulfill(json({ more: from === 0, subnets: from === 0 ? [net('u1', '10.200.0.0', 2), net('u2', '10.201.0.0', 2)] : [net('u3', '10.202.0.0', 2), net('u4', '10.203.0.0', 2)] }));
-  });
+  await unusedPages(page, () => UNUSED);
   await open(page, '#network?unused=1');
   await rows(page).nth(1).click();
   await expect(page).toHaveURL(/row=ipam%2Fsubnet%2Fu2/);
-  await panel(page).getByRole('button', { name: 'Next', exact: true }).click();
+  await turn(page, 'Next');
   await expect(rows(page).locator('.ev-name')).toHaveText(['10.202.0.0/24', '10.203.0.0/24']);
   await expect(detail(page).getByRole('heading')).toHaveText('10.202.0.0/24');
-  expect(new URL(page.url()).hash).toBe('#network?unused=1');
+  expect(hash(page)).toBe('#network?unused=1&page=2');
   await rows(page).nth(1).click();
-  await panel(page).getByRole('button', { name: 'Previous', exact: true }).click();
+  await turn(page, 'Previous');
   await expect(detail(page).getByRole('heading')).toHaveText('10.200.0.0/24');
-  expect(new URL(page.url()).hash).toBe('#network?unused=1');
+  expect(hash(page)).toBe('#network?unused=1');
+});
+
+test('T1: Back and a reload return to the row on page 2 of the unused networks', async ({ page }) => {
+  await world(page, [...SIXTEEN, ...UNUSED]);
+  await unusedPages(page, () => UNUSED);
+  await open(page, '#network?unused=1');
+  await turn(page, 'Next');
+  await expect(first(page)).toHaveText('10.202.0.0/24');
+  await rows(page).nth(1).click();
+  const same = async () => {
+    await expect(rows(page).locator('.ev-name')).toHaveText(['10.202.0.0/24', '10.203.0.0/24'], { timeout: 20_000 });
+    await expect(detail(page).getByRole('heading')).toHaveText('10.203.0.0/24');
+    await expect(panel(page)).toContainText('Page 2');
+  };
+  await same();
+  await detail(page).getByRole('link', { name: 'Open network' }).click();
+  await expect(page.locator('[data-item-page="network"]')).toBeVisible();
+  await page.goBack();
+  await same();
+  await page.reload();
+  await same();
+  // Another panel's own address keeps the page; unticking and ticking starts over.
+  await pickOption(page.locator('[data-panel-id="network-cloud-plan"]').getByLabel('Planned IP space'), { index: 1 });
+  await expect(page).toHaveURL(/plan=/);
+  await expect(page).toHaveURL(/page=2/);
+  await same();
+  const box = panel(page).getByLabel(/^Show unused networks/);
+  await box.click();
+  await expect(rows(page)).toHaveCount(20);
+  expect(hash(page)).not.toContain('page=');
+  await box.click();
+  await expect(first(page)).toHaveText('10.200.0.0/24');
+  expect(hash(page)).not.toContain('page=');
+});
+
+test('T3: going back a page with nothing picked leaves the focus off a row the details do not show', async ({ page }) => {
+  await world(page, SIXTEEN);
+  await unusedPages(page, () => UNUSED);
+  await open(page, '#network?unused=1');
+  await rows(page).nth(1).click();
+  await turn(page, 'Next');
+  await expect(first(page)).toHaveText('10.202.0.0/24');
+  await turn(page, 'Previous');
+  await expect(first(page)).toHaveText('10.200.0.0/24');
+  await page.waitForTimeout(300);
+  await expect(detail(page).getByRole('heading')).toHaveText('10.200.0.0/24');
+  await expect(rows(page).nth(1)).not.toBeFocused();
+});
+
+test('T4: another Infoblox account starts on page 1 of its unused networks, and a page past the end says so', async ({ page }) => {
+  let now = UNUSED;
+  await world(page, SIXTEEN);
+  const offsets = await unusedPages(page, () => now);
+  await open(page, '#network?unused=1');
+  await turn(page, 'Next');
+  await expect(first(page)).toHaveText('10.202.0.0/24');
+  now = [net('z1', '172.16.1.0', 2)];
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(rows(page).locator('.ev-name')).toHaveText(['172.16.1.0/24']);
+  await expect(panel(page)).toContainText('Page 1');
+  expect(hash(page)).toBe('#network?unused=1');
+  expect(offsets).toEqual([0, 1, 0]);
+  await page.goto('about:blank');
+  await page.goto('/#network?unused=1&page=3');
+  await expect(panel(page)).toContainText('No more on this page', { timeout: 20_000 });
+  await expect(panel(page)).not.toContainText('No unused networks found');
+  await expect(panel(page).getByRole('button', { name: 'Previous', exact: true })).toBeEnabled();
+});
+
+test('T5: the search text and the site of the old Infoblox account go when the new networks arrive', async ({ page }) => {
+  let now = SIXTEEN;
+  await world(page, SIXTEEN);
+  await page.clock.install({ time: FIXED_NOW });
+  await serveNetworks(page, () => ({ subnets: now }));
+  await open(page, '#network?subnet=10.30');
+  await pickOption(panel(page).getByLabel('All sites'), 'Dallas');
+  await expect(rows(page)).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(find(page)).toHaveValue('10.30');
+  expect(hash(page)).toBe('#network');
+  now = [net('z1', '172.16.1.0', 200, { site: 'Oslo' }), net('z2', '172.16.2.0', 230, { site: 'Rome' })];
+  await page.clock.runFor(31_000);
+  await expect(rows(page).locator('.ev-name')).toHaveText(['172.16.2.0/24', '172.16.1.0/24']);
+  await expect(find(page)).toHaveValue('');
+  expect(hash(page)).toBe('#network');
 });
 
 for (const clicked of [false, true]) test(`S2: another Infoblox account starts at its own first network, the old one ${clicked ? 'picked' : 'shown first'}`, async ({ page }) => {
@@ -630,23 +726,41 @@ test('S2: a search that leaves the same first network still holds it through a r
   await expect(detail(page).getByRole('heading')).toHaveText('10.30.0.0/24');
 });
 
-test('S4: one failed read of the networks loses neither the search, the sort nor the open network', async ({ page }) => {
+for (const link of [false, true]) test(`S4: one failed read of the networks loses nothing, and its return moves neither the page nor the focus, the network ${link ? 'from a link' : 'clicked'}`, async ({ page }) => {
   let failed = false;
+  await page.setViewportSize({ width: 1280, height: 600 });
   await world(page, SIXTEEN);
   await page.clock.install({ time: FIXED_NOW });
   await serveNetworks(page, () => ({ subnets: SIXTEEN, failed }));
-  await open(page);
-  await pickOption(panel(page).getByLabel('Sort by'), { label: 'Free addresses: most first' });
-  await find(page).fill('0.0');
-  await rows(page).filter({ hasText: '10.80.0.0' }).click();
+  await open(page, link ? '#network?subnet=0.0&sort=free%3Adesc&row=ipam%2Fsubnet%2Fo80' : '#network');
+  if (!link) {
+    await pickOption(panel(page).getByLabel('Sort by'), { label: 'Free addresses: most first' });
+    await find(page).fill('0.0');
+    await rows(page).filter({ hasText: '10.80.0.0' }).click();
+  }
+  await expect(detail(page).getByRole('heading')).toHaveText('10.80.0.0/24');
   const order = await rows(page).locator('.ev-name').allTextContents();
   expect(order[0]).toBe('10.10.0.0/24');
+  await page.clock.runFor(1_000);
   failed = true;
   await page.clock.runFor(31_000);
   await expect(panel(page)).toContainText("Couldn't load Subnets");
+  // Somebody is typing in the lease search, with the list off the top.
+  const lease = page.getByLabel('Search address, hostname, MAC');
+  await lease.fill('host');
+  await page.evaluate(() => { scrollTo(0, document.body.scrollHeight); });
+  const top = () => lease.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  await page.waitForTimeout(300);
+  const was = await top();
   failed = false;
   await page.clock.runFor(31_000);
   await expect(rows(page)).toHaveCount(16);
+  await page.clock.runFor(1_000);
+  await page.waitForTimeout(300);
+  await expect(lease).toBeFocused();
+  await page.keyboard.type('-b');
+  await expect(lease).toHaveValue('host-b');
+  expect(Math.abs(await top() - was), 'the search box stays where it was').toBeLessThanOrEqual(2);
   await expect(find(page)).toHaveValue('0.0');
   expect(await rows(page).locator('.ev-name').allTextContents()).toEqual(order);
   await expect(detail(page).getByRole('heading')).toHaveText('10.80.0.0/24');

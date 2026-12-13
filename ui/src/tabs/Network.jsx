@@ -76,16 +76,28 @@ function unusedNote(page, total) {
 
 
 // Switching between Novice and Advanced adds and takes away what is above the
-// list. This keeps the row being looked at where it is on the screen, which not
-// every browser does by itself. At the top of the page, the top stays in view.
+// list, and a failed read takes the list away until the next good one. This
+// keeps what is being looked at where it is on the screen, which not every
+// browser does by itself. At the top of the page, the top stays in view.
+const onScreen = (el) => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < window.innerHeight }
+// After a view switch: the open row, or the first one on screen.
+function rowInView() {
+  const on = [...document.querySelectorAll('.net-list [data-ev-row]')].filter(onScreen)
+  return on.find((r) => r.hasAttribute('aria-current')) ?? on[0]
+}
+// When the list goes or comes back: what has the focus, or when the list starts
+// above the screen, the first panel after it.
+function besideList() {
+  const list = document.querySelector('.net-list')
+  const focused = document.activeElement
+  if (focused && focused !== document.body && !list?.contains(focused) && onScreen(focused)) return focused
+  return list && list.getBoundingClientRect().top < 0 ? [...document.querySelectorAll('[data-panel-id]')].find((el) => !list.contains(el) && onScreen(el)) : null
+}
 class KeepPlace extends Component {
   getSnapshotBeforeUpdate(was) {
-    if (was.view === this.props.view || window.scrollY === 0) return null
-    const on = [...document.querySelectorAll('.net-list [data-ev-row]')].filter((el) => {
-      const box = el.getBoundingClientRect()
-      return box.bottom > 0 && box.top < window.innerHeight
-    })
-    const el = on.find((r) => r.hasAttribute('aria-current')) ?? on[0]
+    const { view, listed } = this.props
+    if (window.scrollY === 0) return null
+    const el = was.view !== view ? rowInView() : was.listed !== listed ? besideList() : null
     return el ? { el, top: el.getBoundingClientRect().top } : null
   }
 
@@ -107,13 +119,19 @@ export default function Network() {
   // Read once per page load, no poll: it reads every address block and every
   // top-level subnet (about 7 s on an 11,000-subnet tenant), hence the slow budget.
   const overlaps = useApi('/api/ipam/overlaps', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const hp = useHashParams()
+  const asked = useHashParams()
+  // Which page of the unused networks, counted from 0. The address starts it and
+  // each new address sets it; turning the page is written back to the address.
+  const unusedPaging = useState(() => pageAsked(asked))
+  const [unusedPage, setUnusedPage] = unusedPaging
+  const [pagedFor, setPagedFor] = useState(asked)
+  if (pagedFor !== asked) { setPagedFor(asked); setUnusedPage(pageAsked(asked)) }
+  const hp = useMemo(() => ({ ...asked, page: asked.unused === '1' && unusedPage > 0 ? String(unusedPage + 1) : undefined }), [asked, unusedPage])
   const advanced = useView() === 'advanced'
   const plan = useCloudPlan(hp.plan || '')
   // Kept here, so switching between Novice and Advanced keeps them.
   const leaseFind = useState(hp.lease || '')
   const leaseState = useState('')
-  const unusedPaging = useState(0)
   const openOverlap = useState(null)
   const cloudFilter = useState({})
   // One shared read of /api/service-inventory per page load — see Security.jsx.
@@ -141,11 +159,11 @@ export default function Network() {
   const subnetsRef = useRef(null)
   // Once for each address, when the list above has its rows: before that, they
   // would push the panel away again.
-  const asked = [hp.focus, hp.lease, hp.overlaps, hp.plan].join('|')
+  const places = [hp.focus, hp.lease, hp.overlaps, hp.plan].join('|')
   const wentTo = useRef(null)
   useEffect(() => {
-    if (data.loading || wentTo.current === asked) return
-    wentTo.current = asked
+    if (data.loading || wentTo.current === places) return
+    wentTo.current = places
     const panel = (id) => document.querySelector(`[data-panel-id="${id}"]`)
     // An address that only names a lease, a space or a plan goes to its panel
     // when that is off the screen; picking a plan in the panel moves nothing.
@@ -154,7 +172,7 @@ export default function Network() {
     const el = hp.focus === 'leases' ? leasesRef.current : hp.focus === 'subnets' ? subnetsRef.current
       : hp.focus === 'overlaps' ? panel('network-overlaps') : box && (box.top >= window.innerHeight || box.bottom <= 0) ? named : null
     el?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [data.loading, asked, hp.focus, hp.lease, hp.overlaps, hp.plan])
+  }, [data.loading, places, hp.focus, hp.lease, hp.overlaps, hp.plan])
 
   const items = headlines(subnets, totals, subnetsStatus, dhcp)
   const list = (
@@ -170,7 +188,7 @@ export default function Network() {
   const requests = <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />
 
   return (
-    <KeepPlace view={advanced}>
+    <KeepPlace view={advanced} listed={subnets.length > 0}>
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head net-h1">
@@ -719,12 +737,16 @@ function DhcpRequests({ panelId, requests }) {
 
 const isPercent = (n) => Number.isFinite(n) && n >= 0 && n <= 100
 const addressParams = () => Object.fromEntries(new URLSearchParams(window.location.hash.split('?')[1] ?? ''))
-// Takes the open row out of the address, with no new step in the history: it is
-// not on the next page of unused networks, nor in another Infoblox account.
-function forgetRow() {
-  const { row, ...rest } = addressParams()
-  if (!row || !/^#network(\?|$)/.test(window.location.hash)) return
-  window.history.replaceState({ ...window.history.state, evidenceRow: undefined }, '', `#network?${new URLSearchParams(rest)}`.replace(/\?$/, ''))
+// `page=2` is the second page of unused networks; anything else is the first.
+const pageAsked = (params) => (params.unused === '1' && /^[1-9]\d{0,5}$/.test(params.page ?? '') ? Number(params.page) - 1 : 0)
+// Changes the address with no new step in the history, and takes the open row
+// out: it is not on another page of unused networks, nor in another Infoblox
+// account. What the list had marked in this step goes too, so nothing moves the
+// focus back to that row.
+function forgetRow(change) {
+  if (!/^#network(\?|$)/.test(window.location.hash)) return
+  const rest = Object.entries({ ...addressParams(), ...change, row: undefined }).filter(([, v]) => v !== undefined)
+  window.history.replaceState({ ...window.history.state, evidence: undefined, evidenceRow: undefined, evidenceOpen: undefined }, '', `#network?${new URLSearchParams(rest)}`.replace(/\?$/, ''))
 }
 const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
 
@@ -799,11 +821,14 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   // its label is the tenant-wide one (_totals.subnetsUnused).
   const unused = hp.unused === '1'
   const [unusedPage, setUnusedPage] = unusedPaging
-  const turnPage = (by) => { forgetRow(); setUnusedPage((p) => p + by) }
+  const turnPage = (to) => { forgetRow({ page: to > 0 ? String(to + 1) : undefined }); setUnusedPage(to) }
+  // Another Infoblox account starts with nothing of the last one: not its row,
+  // its search or its site, and on the first page.
   useEffect(() => {
-    window.addEventListener('bx:tenant-changed', forgetRow)
-    return () => window.removeEventListener('bx:tenant-changed', forgetRow)
-  }, [])
+    const changed = () => { forgetRow({ subnet: undefined, site: undefined, page: undefined }); setUnusedPage(0) }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [setUnusedPage])
   useEffect(() => { if (!unused) setUnusedPage(0) }, [unused, setUnusedPage])
   const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${unusedPage * UNUSED_PAGE}&limit=${UNUSED_PAGE}` : null)
   const unusedTotal = Number.isFinite(totals?.subnetsUnused) ? totals.subnetsUnused : null
@@ -861,6 +886,12 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   // typed and picked since.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const start = useMemo(() => listStart(addressParams()), [place, advanced, listed])
+  // Only an arrival brings the open row back on screen: the first list of this
+  // visit, or an address that names another row. A list that comes back after a
+  // failed read moves neither the page nor the focus.
+  const arrivedAt = useRef(null)
+  const arriving = arrivedAt.current !== (hp.row ?? '')
+  useEffect(() => { if (listed) arrivedAt.current = hp.row ?? '' }, [listed, hp.row])
   const address = useCallback((state) => `#network?${new URLSearchParams(listParams(hp, state))}`.replace(/\?$/, ''), [hp])
 
   const at = (unused ? unusedApi.readAtRef : readAtRef).current
@@ -885,7 +916,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
       <span className="net-switches">
         <label title="Networks where nothing but the first and last address is taken">
           <input type="checkbox" className="ax-choice" checked={unused}
-            onChange={(e) => setHashParams('network', { ...hp, row: undefined, site: undefined, sort: undefined, subnet: undefined, unused: e.target.checked ? '1' : undefined })} />
+            onChange={(e) => setHashParams('network', { ...hp, row: undefined, site: undefined, sort: undefined, subnet: undefined, page: undefined, unused: e.target.checked ? '1' : undefined })} />
           Show unused networks{unusedTotal == null ? '' : ` (${unusedTotal.toLocaleString()})`}
         </label>
         {!unused && <label title="Networks of 8 addresses or fewer">
@@ -902,7 +933,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
     <Skeleton />
   ) : base.length === 0 ? (
     listFailed && !unused ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
-      : <Empty>{unused ? 'No unused networks found' : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
+      : <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found') : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
   ) : rows.length === 0 ? (
     landing && listFailed ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
       : <Empty>{landing && !listComplete ? 'none in the subnets loaded' : 'no subnets match'}</Empty>
@@ -929,6 +960,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
           sorts={sortable ? sortsFor(rows) : []}
           firstSort={unused ? null : FULLEST}
           start={start}
+          arriving={arriving}
           address={address}
           groupLabel="All sites"
           alwaysFind={advanced}
@@ -942,10 +974,10 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
       {unused && (
         <div className="net-pages">
           <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={unusedPage === 0} onClick={() => turnPage(-1)}>Previous</button>
+            disabled={unusedPage === 0} onClick={() => turnPage(unusedPage - 1)}>Previous</button>
           <span className="text-muted">Page {unusedPage + 1}</span>
           <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={!unusedApi.data?.more} onClick={() => turnPage(1)}>Next</button>
+            disabled={!unusedApi.data?.more} onClick={() => turnPage(unusedPage + 1)}>Next</button>
         </div>
       )}
     </Card>

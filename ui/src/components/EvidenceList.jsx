@@ -41,6 +41,8 @@ import './EvidenceList.css'
 //   start    { find, group, sort, pickedId } read from the address; the address
 //            then says how the list opens, not what was remembered
 //   address  (those four) => the "#page?…" that says them, kept in the address bar
+// arriving={false} says the list was already on screen in this visit: it then
+// takes neither the page nor the focus back to its row.
 // alwaysFind keeps the find box on a list short enough to read without it.
 // goneText is said in the detail when the row being shown leaves the list, so
 // the detail never turns into another row by itself.
@@ -126,7 +128,7 @@ function Row({ row, picked, width, onPick }) {
 
 export default function EvidenceList({
   label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
-  stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2, start, address: addressFor, alwaysFind = false, hold = false, onShown, goneText,
+  stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2, start, arriving = true, address: addressFor, alwaysFind = false, hold = false, onShown, goneText,
   heading, aside, notices, footer,
 }) {
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
@@ -184,7 +186,7 @@ export default function EvidenceList({
   // go then, or it would say that a network of the old account has left the list.
   const [oldIds, setOldIds] = useState(null)
   const rowIds = () => rows.map((r) => r.id).join('\n')
-  if (oldIds !== null && oldIds !== rowIds()) { setOldIds(null); setPickedId(null); setHeldId(null) }
+  if (oldIds !== null && oldIds !== rowIds()) { setOldIds(null); setPickedId(null); setHeldId(null); setFind(''); setGroup('') }
   useEffect(() => {
     const changed = () => {
       if (goneText) setOldIds(rowIds())
@@ -230,6 +232,10 @@ export default function EvidenceList({
   useEffect(() => {
     if (!ready || returned.current) return
     returned.current = true
+    if (!arriving) {
+      if (start?.pickedId) reveal(start.pickedId)
+      return
+    }
     if (!was || !marked(stateKey)) {
       // A reload or a shared link: the row it names, back on screen.
       if (!start?.pickedId || open) return
