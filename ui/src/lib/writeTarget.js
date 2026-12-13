@@ -2,12 +2,24 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { authFetch } from './authFetch.js'
 import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
 
+// Reads now, again when Settings or Provision changes the permission, and from
+// nothing when the account itself changes.
+function follow(load, moved) {
+  const on = [['bx:write-target', load], ['bx:tenant-changed', moved]]
+  load()
+  on.forEach((e) => window.addEventListener(...e))
+  return () => on.forEach((e) => window.removeEventListener(...e))
+}
+
 // Whether the active tenant takes changes. The server refuses every write to a
 // read-only tenant (go/internal/server/writelock.go), so a page that shows a
 // write button asks this first and says why the button is off, rather than
 // letting a click fail. Unknown is not read-only: the server decides then.
+// `read` says how far that answer is ('checking', 'known' or 'failed'), for a
+// page that names the account beside Apply and so has to be sure of it.
+const UNREAD = { readOnly: false, name: '', read: 'checking' }
 export function useReadOnly() {
-  const [state, setState] = useState({ readOnly: false, name: '' })
+  const [state, setState] = useState(UNREAD)
   useEffect(() => {
     let live = true
     let seq = 0
@@ -17,12 +29,14 @@ export function useReadOnly() {
       const mine = ++seq
       const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
       const d = r.ok ? r.data : null
-      if (live && mine === seq) setState({ readOnly: !!(d && d.known && d.writable === false), name: d?.label || d?.tenant || 'This tenant' })
+      if (live && mine === seq) setState({ readOnly: !!(d && d.known && d.writable === false), name: d?.label || d?.tenant || 'This tenant',
+        id: d?.tenant, writable: !!(d?.known && d.writable), read: d ? 'known' : 'failed', reload: load })
     }
-    load()
-    // Provision's "Switch to read-write" fires this when the permission changes.
-    window.addEventListener('bx:write-target', load)
-    return () => { live = false; window.removeEventListener('bx:write-target', load) }
+    // Another browser tab moved to another account: what was read is about the
+    // old one, so it goes before the new answer is even asked for.
+    const moved = () => { setState(UNREAD); load() }
+    const stop = follow(load, moved)
+    return () => { live = false; stop() }
   }, [])
   return state
 }
@@ -44,9 +58,10 @@ export function useChangeRef() {
       setRefTenant(d?.tenant || '')
       setOn(!!(d && d.known && d.require_ref))
     }
-    load()
-    window.addEventListener('bx:write-target', load)
-    return () => { live = false; window.removeEventListener('bx:write-target', load) }
+    // A reference typed for one account is never sent with a change to another.
+    const moved = () => { setRefTenant(''); load() }
+    const stop = follow(load, moved)
+    return () => { live = false; stop() }
   }, [])
   return { on, ref, change: setRef, valid: validRef(ref) }
 }

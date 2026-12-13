@@ -30,18 +30,23 @@ const STEP_NAMES = { 'What do you want to do': 'Job', 'Check what will be made':
 export const stepName = ({ title, short }) => short || (Object.hasOwn(STEP_NAMES, title ?? '') ? STEP_NAMES[title] : title)
 // Which one control stands at the right of the footer. 'apply' is drawn by the
 // preview itself; 'none' leaves the place empty (nothing to apply).
-export function wizardAction({ step, total, isWrite, flow, finish }) {
+// `read` is how far the account beside Apply is known: until it is, there is
+// nothing to apply to ('unread' offers to ask again).
+export function wizardAction({ step, total, isWrite, flow, finish, read }) {
   if (isWrite && flow && flow.status !== 'applied') {
     if (flow.status === 'busy') return 'busy'
     if (flow.status === 'idle' || flow.stale) return 'preview'
+    if (read === 'checking') return 'busy'
+    if (read === 'failed') return 'unread'
     return flow.readOnly ? 'off' : 'apply'
   }
   if (step < total) return isWrite ? 'none' : 'next'
   return finish ? 'finish' : 'none'
 }
-// Changes were off when this review was made and are allowed now.
-export function needsFreshPreview(wasReadOnly, flow) {
-  return !!wasReadOnly && !!flow && !flow.readOnly && ['previewed', 'busy'].includes(flow.status)
+// Whether a review belongs to another account or an older permission: the
+// account changed, or changes were off when it was made and are allowed now.
+export function needsFreshPreview(was, now, status) {
+  return !!was && ['previewed', 'busy'].includes(status) && (was.id !== now.id || (was.readOnly && !now.readOnly))
 }
 export function resumeStep(requested, needs, max = needs.length, completed = false) {
   const n = Number(requested)

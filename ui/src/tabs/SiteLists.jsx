@@ -11,7 +11,7 @@ import AboutPage from '../components/AboutPage.jsx'
 // you have, and the list goes into a policy with whichever action you pick, at
 // the place in the policy's order you pick. The server previews first and
 // applies only what it previewed; see go/internal/dashboard/lists.go.
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
@@ -406,7 +406,19 @@ function TopCompare({ tops, cmp, use, onUse }) {
   )
 }
 
-export default function SiteLists() {
+// Another account is in use (switched in another tab): the lists, policies and
+// preview here belong to the old one, so the page starts afresh, as Automate does.
+export default function SiteListsPage() {
+  const [visit, setVisit] = useState(0)
+  useEffect(() => {
+    const fresh = () => { setHashParams('lists', { step: 1 }); setVisit((n) => n + 1) }
+    window.addEventListener('bx:tenant-changed', fresh)
+    return () => window.removeEventListener('bx:tenant-changed', fresh)
+  }, [])
+  return <SiteLists key={visit} />
+}
+
+function SiteLists() {
   const ro = useReadOnly()
   const targets = useApi('/api/lists/targets')
   const lists = targets.data?.lists ?? []

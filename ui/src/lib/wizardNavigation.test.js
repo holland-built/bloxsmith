@@ -383,7 +383,7 @@ function automatePage(hp, extra = {}) {
     useGroups: () => ({ product: true, health: true, demo: true }), jobOn: () => true,
     useHashParams: () => hp, useApi: () => ({ data: { active: 'account-a', runs: [] }, refetch() {} }),
     PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'access', COLORS: {}, URLSearchParams,
-    window: { location: {}, addEventListener: (name, fn) => { events[name] = fn }, removeEventListener() {} },
+    Event, window: { location: {}, addEventListener: (name, fn) => { events[name] = fn }, removeEventListener() {}, dispatchEvent() {} },
     document: { getElementById: () => null },
     setHashParams: (_route, params) => { Object.keys(hp).forEach(k => delete hp[k]); Object.assign(hp, params) },
     ...extra,

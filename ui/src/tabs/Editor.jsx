@@ -296,7 +296,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
 
 // start is what Automate's address asked for (type, id, q and any field). It
 // changes in place only for a DHCP range; anything else is a fresh form.
-export default function Editor({ start: params = {}, ro = false }) {
+export default function Editor({ start: params = {}, ro = false, tenant }) {
   const initialType = EDITOR_TYPES.some((t) => t.key === params.type) ? params.type : 'dns_zone'
 
   const [type, setType] = useState(initialType)
@@ -618,7 +618,7 @@ export default function Editor({ start: params = {}, ro = false }) {
   const findNeeds = editorFindNeeds({ type, editId, creating, fields })
   const deleteOnly = !!editId && type === 'address_block'
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
-  return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit"
+  return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
     flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
       hideChangeRef: delArmed,

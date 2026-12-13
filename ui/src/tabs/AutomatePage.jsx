@@ -177,6 +177,12 @@ export default function AutomatePage() {
   const [savedState, setState] = useState(() => follow({ account, job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
   const state = scopeWizardAccount(savedState, account)
   if (state !== savedState) setState(state)
+  // The made list can name a new account before the switch itself is noticed.
+  const named = useRef(account)
+  useEffect(() => {
+    if (account && named.current && named.current !== account) window.dispatchEvent(new Event('bx:write-target'))
+    if (account) named.current = account
+  }, [account])
   const { job, slots } = state
   const hpKey = JSON.stringify(hp)
   useEffect(() => { setState((s) => follow(s, JSON.parse(hpKey))) }, [hpKey])
@@ -274,7 +280,7 @@ export default function AutomatePage() {
         <div className="min-w-0">
           {Object.entries(slots).filter(([id, slot]) => !QUICK.has(id) || slot.given.more || !jobOn(switches, id)).map(([id, slot]) => {
             const Form = FORMS[id]
-            const props = { start: slot.answers, ro: ro.readOnly, onBuilt: runsApi.refetch }
+            const props = { start: slot.answers, ro: ro.readOnly, tenant: ro, onBuilt: runsApi.refetch }
             return (
               <section key={id} data-automate-job={id} hidden={!!quickForm || id !== job} aria-labelledby={`automate-job-${id}`}>
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there.
