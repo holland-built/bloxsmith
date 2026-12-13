@@ -44,7 +44,8 @@ const SIZE_MAX = 29
 
 // Preview and Build for one job. Preview posts dry:true and records nothing;
 // Build posts the same input with dry:false. Changing any answer clears the
-// preview, so a Build always matches what was last shown.
+// preview, so a Build always matches what was last shown. The Build carries the
+// account its preview was made for, and the server refuses it on any other.
 function useDeskFlow(job, onBuilt) {
   const [status, setStatus] = useState('idle')
   const [preview, setPreview] = useState(null)
@@ -62,12 +63,12 @@ function useDeskFlow(job, onBuilt) {
     setMessage(null)
   }, [])
 
-  async function post(input, dry) {
+  async function post(input, dry, account) {
     const mine = ++gen.current
     setStatus('busy')
     setError(null)
     setMessage(null)
-    const r = await authFetch('/api/desk/run', { method: 'POST', body: JSON.stringify({ job, input, dry }) })
+    const r = await authFetch('/api/desk/run', { method: 'POST', body: JSON.stringify({ job, input, dry, account }) })
     const j = r.data || {}
     if (mine !== gen.current && dry) return null
     if (!r.ok || j.ok === false || (j.error && !j.run) || (!dry && r.data == null)) {
@@ -92,7 +93,7 @@ function useDeskFlow(job, onBuilt) {
       setStatus('previewed')
     },
     async runBuild(input, doneMsg) {
-      const j = await post(input, false)
+      const j = await post(input, false, preview?.account)
       if (!j) return
       setPreview(null)
       setVia(j._via ?? null)
