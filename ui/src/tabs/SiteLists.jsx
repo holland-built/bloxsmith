@@ -566,7 +566,7 @@ export default function SiteLists() {
       <PageTitle className="mb-1">Block or allow websites</PageTitle>
       <AboutPage page="Block or allow websites" />
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
-      <Wizard id="site-lists" title="Add websites to a policy" route="lists"
+      <Wizard id="site-lists" title="Add websites to a policy" route="lists" tenant={ro}
         applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.readOnly,
           renderPreview: (apply) => flow.previewReply && flow.status === 'previewed'
             ? <PlanView plan={flow.previewReply} threatProps={threatProps} apply={apply} /> : null,

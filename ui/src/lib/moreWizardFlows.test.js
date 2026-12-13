@@ -10,12 +10,13 @@ import { focusPageHeading } from './focusTrap.js'
 import { editorLines, changesLabel, tickedCount } from './writeLines.js'
 import { compareTop, neverAdd, parseCsv, parsePasted } from './siteList.js'
 import * as siteList from './siteList.js'
+import { JOB_TITLES } from './automateJobs.js'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...rules, focusPageHeading, MAX_SITES: siteList.MAX_SITES,
+    ...rules, focusPageHeading, JOB_TITLES, MAX_SITES: siteList.MAX_SITES,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
     Select: 'select', Button: 'button',
@@ -270,8 +271,10 @@ test('the last Build step offers Back until the build succeeds', () => {
   const page = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, props)
   const back = () => nodes(page.current, n => n.type === 'button' && n.props.children.includes('Back'))
   assert.equal(back().length, 1)
+  assert.equal(back()[0].props.disabled, false)
   page.render({ ...props, flow: { status: 'applied' } })
-  assert.equal(back().length, 0)
+  // The button keeps its place (look step 8a) but can no longer be pressed.
+  assert.deepEqual(back().map(b => b.props.disabled), [true])
 })
 
 test('a kept Editor wizard ignores another job’s steps and previews only when reopened', () => {

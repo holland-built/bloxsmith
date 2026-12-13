@@ -1,35 +1,91 @@
-.wizard { width:100%; max-width:560px; min-width:0; margin-inline:auto; padding:24px; background:var(--color-card); color:var(--color-txt); border:1px solid var(--color-card-border); border-radius:var(--radius-surface); box-sizing:border-box; overflow-wrap:anywhere; }
-.wizard-count { display:flex; flex-wrap:wrap; gap:8px; font-size:var(--text-copy); color:var(--color-muted); }
-.wizard-count strong { color:var(--color-txt); font-weight:650; }
-.wizard-bar { display:grid; gap:4px; margin:8px 0 20px; padding:0; list-style:none; }
-.wizard-bar li { min-width:0; }
-.wizard-bar button { display:block; width:100%; height:20px; position:relative; border-radius:var(--radius-mark); }
-.wizard-bar button::after { content:''; position:absolute; inset:8px 0; background:var(--color-chart-other); border-radius:var(--radius-mark); }
-.wizard-bar button[data-done="true"]::after { background:var(--color-accent-mark); }
+/* One layout for every step-by-step job (look step 8a): the steps at the left
+   of a wide box and along the top of a narrow one, the question beside or under
+   them, and Back and the next button in a footer that never moves. The box
+   measures itself, because a job also opens inside a panel and over the page. */
+.wizard { width:100%; min-width:0; container-type:inline-size; color:var(--color-txt); overflow-wrap:anywhere; --wizard-height:clamp(410px, calc(100dvh - 300px), 740px); }
+/* The demo settings on one page use the same card without steps. */
+.wizard:not([data-wizard]), .wizard-split { background:var(--color-card); border:1px solid var(--color-card-border); border-radius:var(--radius-surface); box-sizing:border-box; }
+.wizard:not([data-wizard]) { padding:24px; }
+.wizard-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.32fr); overflow:hidden; }
+.wizard-side { min-width:0; border-right:1px solid var(--color-card-border); }
+.wizard-about { padding:18px 19px; }
+.wizard-name { font-size:var(--text-title); line-height:1.25; font-weight:650; }
+.wizard-fact { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-top:14px; font-size:var(--text-copy); }
+.wizard-fact span { color:var(--color-muted); }
+.wizard-fact strong { font-weight:600; }
+.wizard-bar { margin:0; padding:0; list-style:none; }
+.wizard-bar li { min-width:0; border-top:1px solid var(--color-card-border); }
+.wizard-bar li:last-child { border-bottom:1px solid var(--color-card-border); }
+.wizard-bar button { display:flex; align-items:center; gap:13px; width:100%; min-height:69px; padding:8px 19px; text-align:left; font-size:var(--text-copy); color:var(--color-muted); }
+.wizard-bar button:not(:disabled) { color:var(--color-txt); }
 .wizard-bar button:disabled { cursor:default; }
-.wizard-body > h2 { font-size:var(--text-title); line-height:1.25; font-weight:650; margin:0 0 6px; }
+.wizard-bar [aria-current=step] button { background:var(--color-accent-muted); color:var(--color-txt); font-weight:600; box-shadow:inset 3px 0 0 var(--color-accent-mark); }
+@media (hover: hover) { .wizard-bar button:not(:disabled):hover { background:var(--color-bg); } }
+.wizard-num { flex:none; display:grid; place-items:center; width:35px; height:35px; box-sizing:border-box; border:1px solid var(--color-chart-other); border-radius:50%; background:var(--color-card); color:var(--color-txt); font-variant-numeric:tabular-nums; }
+.wizard-bar [aria-current=step] .wizard-num { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-on-accent); }
+.wizard-step-name { min-width:0; }
+
+.wizard-main { min-width:0; height:var(--wizard-height); display:flex; flex-direction:column; padding:28px 28px 26px; box-sizing:border-box; }
+.wizard-question { flex:1; min-height:0; overflow:auto; overscroll-behavior:auto; padding:2px 3px 14px; }
+.wizard-count { display:inline-block; padding:3px 8px; border-radius:var(--radius-mark); background:var(--color-accent-muted); font-size:var(--text-hint); font-weight:600; color:var(--color-txt); }
+.wizard-count strong { font-weight:600; }
+.wizard-body > h2 { font-size:var(--text-title); line-height:1.25; font-weight:650; margin:12px 0 0; }
 .wizard-body { min-width:0; display:flex; flex-direction:column; gap:16px; }
+.wizard-body > .wizard-account { margin-top:-12px; }
 .wizard-body p, .wizard-reason { color:var(--color-muted); }
 .wizard-body input:not([type=radio]):not([type=checkbox]), .wizard-body select { max-width:100%; min-width:0; border-radius:var(--radius-control); }
 .wizard-body label { min-width:0; }
-.wizard-nav { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:24px; }
-.wizard-next { display:flex; flex-wrap:wrap; gap:12px; }
-.wizard-primary, .wizard-back { min-height:40px; padding:9px 16px; border-radius:var(--radius-control); font-size:var(--text-copy); }
-.wizard-primary { background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
-@media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } }
+.wizard-extra { margin-top:16px; }
+
+.wizard-nav { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 6px; padding-top:18px; border-top:1px solid var(--color-card-border); }
+.wizard-next { display:flex; flex-wrap:wrap; gap:12px; margin-left:auto; }
+.wizard-next:empty, .wizard-apply:empty { display:none; }
+/* The preview's Apply stands in the same line as Back. What has to be read or
+   filled in first (the reason, the reference, MCP or API) takes the lines above. */
+.wizard-apply { display:contents; }
+.wizard-nav .wizard-apply > button { margin-left:auto; height:auto; min-width:82px; min-height:40px; }
+.wizard-reason, .wizard-apply > :not(button) { order:-1; flex:1 0 100%; min-width:0; margin:0; font-size:var(--text-copy); }
+.wizard-primary, .wizard-back { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:9px 16px; box-sizing:border-box; border:1px solid transparent; border-radius:var(--radius-control); font-size:var(--text-copy); }
+.wizard-primary { min-width:82px; background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
+@media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } .wizard-back:not(:disabled):hover { background:var(--color-accent-muted); } }
 .wizard-primary:not(:disabled):active { background:var(--color-accent-pressed); }
-.wizard-primary:disabled { background:var(--color-field); color:var(--color-muted); cursor:not-allowed; }
-.wizard-back { color:var(--color-txt); }
+.wizard-primary:disabled { background:var(--color-field); border-color:var(--color-card-border); color:var(--color-muted); cursor:not-allowed; }
+.wizard-back { border-color:var(--color-field-border); color:var(--color-txt); }
+.wizard-back:disabled { border-color:var(--color-card-border); color:var(--color-muted); cursor:not-allowed; }
+
 .wizard-choices { display:grid; gap:10px; min-width:0; }
 .wizard-choice { display:flex; align-items:flex-start; gap:12px; padding:12px; border:1px solid var(--color-card-border); border-radius:var(--radius-control); text-align:left; }
 .wizard-choice:has(input:checked), .wizard-choice[aria-checked=true] { background:var(--color-pick-bg); border-color:var(--color-accent-mark); }
 .wizard-choice input { margin-top:4px; }
 .wizard-access, .wizard-preview { margin-top:16px; display:grid; gap:12px; }
-.wizard-reason { margin-top:12px; font-size:var(--text-copy); }
 .wizard :focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
-@media (max-width:440px) { .wizard { padding:24px; } .wizard-nav { gap:8px; } }
+.wizard-bar button:focus-visible, .wizard-question:focus-visible { outline-offset:-2px; }
 
+@container (max-width:839px) {
+  .wizard-split { display:block; }
+  .wizard-side { border:0; padding:20px 21px 0; }
+  .wizard-about { display:none; }
+  .wizard-bar { display:flex; gap:8px; }
+  .wizard-bar li, .wizard-bar li:last-child { flex:1; border:0; }
+  .wizard-bar button { height:100%; min-height:73px; flex-direction:column; justify-content:flex-start; gap:5px; padding:6px; border-radius:var(--radius-control); background:var(--color-bg); text-align:center; font-size:var(--text-hint); }
+  .wizard-bar [aria-current=step] button { box-shadow:none; }
+  .wizard-main { padding:14px 18px 18px; }
+}
+@container (max-width:559px) {
+  .wizard-side { padding:16px 18px 0; }
+  .wizard-bar { gap:4px; }
+  .wizard-bar button { min-height:44px; padding:4px; justify-content:center; }
+  .wizard-num { width:30px; height:30px; }
+  .wizard-step-name { display:none; }
+  .wizard-main { padding:14px 15px 15px; }
+  .wizard-nav { padding-top:12px; }
+}
+/* At 200% zoom the window is short, so the box grows and the page scrolls. */
+@media (max-height:600px) {
+  .wizard-main { height:auto; min-height:var(--wizard-height); }
+  .wizard-question { overflow:visible; }
+}
 @media (pointer: coarse) {
-  .wizard-primary, .wizard-back { min-height:44px; }
+  .wizard-primary, .wizard-back, .wizard-nav .wizard-apply > button { min-height:44px; }
   .wizard a, [data-panel-id="automate-recent"] a { display:inline-flex; align-items:center; min-height:44px; }
 }

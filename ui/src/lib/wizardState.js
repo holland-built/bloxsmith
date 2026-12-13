@@ -24,6 +24,30 @@ export function scopeWizardAccount(state, account) {
 export function stepItems(total, step) {
   return Array.from({ length: total }, (_, i) => ({ number: i + 1, current: i + 1 === step, clickable: i + 1 < step }))
 }
+// The short name beside a step's number. The question keeps its full heading.
+const STEP_NAMES = {
+  'What do you want to do': 'Job', 'Check what will be made': 'Preview', Built: 'Result',
+  'What kind of thing': 'Type', 'Find it by name': 'Item', 'Change it': 'Change', Check: 'Preview', Done: 'Result',
+  'Where the sites come from': 'Websites', 'Which list': 'List', 'Which policy': 'Policy',
+  'Your Proxmox host': 'Host', 'The demo network': 'Network', 'Image, sign-up code and size': 'Server',
+  'Choose a passphrase': 'Passphrase', 'Paste your Infoblox key': 'Infoblox key', 'Look only, or allow changes': 'Permission',
+}
+export const stepName = (title) => (Object.hasOwn(STEP_NAMES, title ?? '') ? STEP_NAMES[title] : title)
+// Which one control stands at the right of the footer. 'apply' is drawn by the
+// preview itself; 'none' leaves the place empty (nothing to apply).
+export function wizardAction({ step, total, isWrite, flow, finish }) {
+  if (isWrite && flow && flow.status !== 'applied') {
+    if (flow.status === 'busy') return 'busy'
+    if (flow.status === 'idle' || flow.stale) return 'preview'
+    return flow.readOnly ? 'off' : 'apply'
+  }
+  if (step < total) return isWrite ? 'none' : 'next'
+  return finish ? 'finish' : 'none'
+}
+// Changes were off when this review was made and are allowed now.
+export function needsFreshPreview(wasReadOnly, flow) {
+  return !!wasReadOnly && !!flow && !flow.readOnly && ['previewed', 'busy'].includes(flow.status)
+}
 export function resumeStep(requested, needs, max = needs.length, completed = false) {
   const n = Number(requested)
   if (completed) return n === needs.length ? needs.length : 1

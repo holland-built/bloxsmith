@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction } from './wizardState.js'
+import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction, stepName, wizardAction, needsFreshPreview } from './wizardState.js'
 
 test('only named safe answers are saved; secrets and previews never survive', () => {
   const store = new Map()
@@ -54,4 +54,29 @@ test('step from the address follows each change and rejects invalid steps', () =
   assert.equal(wizardStep('5', steps, 5, 'applied'), 5)
   assert.equal(wizardStep('4', [{ body: 'choose' }, {}, {}, {}, {}]), 1)
   assert.equal(wizardStep('4', [{ body: 'choose' }, { body: 'where', needs: ['pick a space'] }, { body: 'details' }]), 2)
+})
+test('each step has a short name, and an unknown title keeps its own words', () => {
+  assert.deepEqual(['What do you want to do', 'Where', 'Details', 'Check what will be made', 'Built'].map(stepName), ['Job', 'Where', 'Details', 'Preview', 'Result'])
+  for (const title of ['Zone', 'constructor', undefined]) assert.equal(stepName(title), title)
+})
+test('the footer offers exactly one next thing, and never Apply for an old or look-only review', () => {
+  const at = (step, flow, isWrite = false, finish = true) => wizardAction({ step, total: 5, isWrite, flow, finish })
+  assert.equal(at(1), 'next')
+  assert.equal(at(5), 'finish')
+  assert.equal(at(5, undefined, false, false), 'none')
+  assert.equal(at(4, { status: 'busy' }, true), 'busy')
+  assert.equal(at(4, { status: 'idle' }, true), 'preview')
+  assert.equal(at(4, { status: 'previewed', stale: true }, true), 'preview')
+  assert.equal(at(4, { status: 'previewed', stale: true, readOnly: true }, true), 'preview', 'a look-only account may still check again')
+  assert.equal(at(4, { status: 'previewed', readOnly: true }, true), 'off')
+  assert.equal(at(4, { status: 'previewed' }, true), 'apply')
+  assert.equal(at(4, { status: 'applied' }, true), 'none')
+})
+test('a review made while changes were off needs a fresh one once they are allowed', () => {
+  assert.equal(needsFreshPreview(true, { status: 'previewed', readOnly: false }), true)
+  assert.equal(needsFreshPreview(true, { status: 'busy', readOnly: false }), true, 'a late look-only reply is dropped too')
+  assert.equal(needsFreshPreview(true, { status: 'previewed', readOnly: true }), false)
+  assert.equal(needsFreshPreview(false, { status: 'previewed', readOnly: false }), false)
+  assert.equal(needsFreshPreview(true, { status: 'applied', readOnly: false }), false)
+  assert.equal(needsFreshPreview(true, undefined), false)
 })

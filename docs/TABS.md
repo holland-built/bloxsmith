@@ -451,9 +451,9 @@ If a change reaches the server without a valid number, the server refuses it and
 4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing Get the address, Create or Build it.
 5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
 
-The steps bar sits above one column of questions. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
+Numbered steps stand beside the question on a wide screen and above it on a narrow one. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
 
-Preview works on a read-only account. Allow changes appears at the check step; it names the account before you confirm. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
+Preview works on a read-only account. The last button then reads "Preview only, changes are off". Allow changes appears at the check step; it names the account before you confirm, and you preview again before applying. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
 
 Other things you can do, on the first step, opens Describe a job, Return an IP or Edit DNS record. Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
 

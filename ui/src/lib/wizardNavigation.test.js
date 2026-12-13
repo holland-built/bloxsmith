@@ -198,15 +198,15 @@ test('B: the rendered step never points at a placeholder with no body', () => {
   const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => ({ step: '4' }) }, {
     id: 'test', title: 'Test', steps: [{ title: 'Pick', body: 'choices' }, { title: 'Where', body: 'fields' }, { title: 'Details' }, { title: 'Built' }],
   })
-  assert.equal(page.current.props.children[0].props.children[0].props.children[0], 2)
+  assert.equal(stepShown(page), 2)
 })
 
 test('B: the address step resumes after the saved network finishes loading', () => {
   const props = { id: 'test', title: 'Test', steps: [{ body: 'choose' }, { body: 'where', needs: ['pick a network'] }, { body: 'details' }] }
   const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => ({ step: '3' }) }, props)
-  assert.equal(page.current.props.children[0].props.children[0].props.children[0], 2)
+  assert.equal(stepShown(page), 2)
   page.render({ ...props, steps: [{ body: 'choose' }, { body: 'where' }, { body: 'details' }] })
-  assert.equal(page.current.props.children[0].props.children[0].props.children[0], 3)
+  assert.equal(stepShown(page), 3)
 })
 
 for (const url of ['/api/selfservice/allocate', '/api/dns/records']) {
@@ -243,7 +243,7 @@ for (const url of ['/api/selfservice/allocate', '/api/dns/records']) {
     page.render(props())
     page.render(props())
     assert.deepEqual(requests.map(r => r.body.dry), [true, false, true])
-    assert.equal(page.current.props.children[0].props.children[0].props.children[0], 4)
+    assert.equal(stepShown(page), 4)
   })
 }
 
@@ -266,6 +266,37 @@ test('a reset ignores a slow old preview, including its failure, while the next 
     await new Promise(resolve => setImmediate(resolve)); flow.render()
     assert.equal(flow.current.status, 'previewed')
     assert.equal(flow.current.preview.name, 'new')
+  }
+})
+
+// Look step 8a. One flow stands for every job; the browser checks the page.
+const writeSteps = [{ title: 'Pick', body: 'choose' }, { title: 'Where', body: 'where' }, { title: 'Details', body: 'details' }, { title: 'Check', body: 'check', write: true }, { title: 'Built', body: 'built' }]
+const footer = (page) => nodes(nodes(page.current, n => n.props.className === 'wizard-nav')[0], n => n.type === 'button')
+test('8a: allowing changes throws away the look-only review, and only that moment does', () => {
+  let resets = 0
+  const flow = (status, readOnly) => ({ status, readOnly, reset: () => resets++, onPreview() {} })
+  const props = (status, readOnly) => ({ id: 'test', title: 'Test', steps: writeSteps, flow: flow(status, readOnly) })
+  const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => ({ step: '4' }) }, props('previewed', true))
+  const off = footer(page).at(-1)
+  assert.equal(off.props.children[0], 'Preview only, changes are off')
+  assert.equal(off.props.disabled, true)
+  assert.equal(resets, 0)
+  page.render(props('previewed', false))
+  assert.equal(resets, 1, 'Apply must follow a check made after changes were allowed')
+  page.render(props('idle', false))
+  assert.equal(footer(page).at(-1).props.children[0], 'Preview')
+  page.render(props('previewed', false))
+  assert.equal(resets, 1, 'the fresh review is kept')
+  page.render(props('previewed', true))
+  assert.equal(resets, 1)
+})
+test('8a: Back is always in the footer and is off on the first step', () => {
+  let hp = { step: '1' }
+  const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => hp }, { id: 'test', title: 'Test', steps: writeSteps, flow: { status: 'idle', onPreview() {} } })
+  for (const [step, disabled] of [['1', true], ['2', false], ['3', false], ['4', false]]) {
+    hp = { step }; page.render()
+    assert.equal(footer(page)[0].props.children[0], 'Back', step)
+    assert.equal(footer(page)[0].props.disabled, disabled, step)
   }
 })
 
@@ -338,6 +369,7 @@ test('the wizard key stays stable when the runs account arrives before or after 
   assert.equal(key(undefined, undefined), key(undefined, { tenant: 'runs-account' }), 'runs alone must not mount a form for an account that vault status may replace')
 })
 
+const stepShown = (page) => nodes(nodes(page.current, n => n.props.className === 'wizard-count')[0], n => n.type === 'strong')[0].props.children[0]
 function nodes(node, predicate) {
   if (Array.isArray(node)) return node.flatMap(n => nodes(n, predicate))
   if (!node?.props) return []

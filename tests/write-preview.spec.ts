@@ -74,12 +74,12 @@ test('Reserve an IP lists every write, reads plainly, and has no raw JSON', asyn
 test('Reserve an IP: unticking the DNS name removes it from the request, and the checked list counts the changes', async ({ page }) => {
   const { panel, preview, sent } = await openAddress(page);
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
-  await expect(preview.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
   // The preview asked with the DNS name, so its line could be offered.
   expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'voip-desk-7', type: 'A' } });
   await preview.getByRole('checkbox', { name: /^Add DNS name/ }).uncheck();
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(1);
-  await preview.getByRole('button', { name: 'Get the address' }).click();
+  await panel.getByRole('button', { name: 'Get the address' }).click();
   await expectStep(panel, 5, 'Built');
   await expect(page.getByText(`Done. 10.250.1.1 is reserved for the device ${MAC}.`)).toBeVisible();
   const made = sent.at(-1)!;
@@ -96,21 +96,21 @@ test('Reserve an IP: ticking the reverse record adds it to the request, by keybo
   await page.keyboard.press('Space');
   await expect(ptr).toBeChecked();
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(3);
-  await preview.getByRole('button', { name: 'Get the address' }).click();
+  await panel.getByRole('button', { name: 'Get the address' }).click();
   await expectStep(panel, 5, 'Built');
   await expect(page.getByText(/^Done\. 10\.250\.1\.1 is reserved/)).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'voip-desk-7', create_ptr: true } });
 });
 
 test('Reserve an IP: with no reverse zone the PTR line says so and cannot be ticked', async ({ page }) => {
-  const { preview } = await openAddress(page, 'none');
+  const { panel, preview } = await openAddress(page, 'none');
   const ptr = preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ });
   await expect(ptr).toBeDisabled();
   await expect(ptr).not.toBeChecked();
   await expect(preview.locator('[data-write-line="ptr"] [data-line-off]')).toHaveText(
     'No reverse zone covers 10.250.1.1 yet, so this cannot be made. To offer it, add the reverse zone 1.250.10.in-addr.arpa under Create or edit an item, then preview again.');
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
-  await expect(preview.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
 });
 
 test('Add a DNS record: the reverse record line adds create_ptr only when ticked', async ({ page }) => {
@@ -136,7 +136,7 @@ test('Add a DNS record: the reverse record line adds create_ptr only when ticked
   await expect(preview.locator('[data-checked-against]')).toHaveText(/No identical record exists in demo\.test\./);
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(1);
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\) for 10\.250\.1\.10/ }).check();
-  await preview.getByRole('button', { name: 'Create' }).click();
+  await panel.getByRole('button', { name: 'Create' }).click();
   await expectStep(panel, 5, 'Built');
   await expect(panel.getByText('Done. www.demo.test now points to 10.250.1.10, and its reverse record is made.')).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, name_in_zone: 'www', create_ptr: true });

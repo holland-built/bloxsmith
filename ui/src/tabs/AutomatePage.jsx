@@ -218,13 +218,13 @@ export default function AutomatePage() {
   let quickForm = null
   if (quick && jobOn(switches, job)) quickForm = (
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
-        {demo && <div className="max-w-[560px] mx-auto"><Suspense fallback={null}><DemoExamples key={job} job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
+        {demo && <div><Suspense fallback={null}><DemoExamples key={job} job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
         {!account ? vaultApi.error || runsApi.error
           ? <p role="alert">Could not check this account. <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={() => { vaultApi.refetch(); runsApi.refetch() }}>Retry</button></p>
           : Wait
           : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
             job={job} start={slots[job]?.answers || {}} account={account}
-            ro={ro.readOnly} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
+            ro={ro.readOnly} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
       </section>
   )
 
