@@ -113,7 +113,7 @@ test('on a wide screen the caption sits beside its field; on a phone it sits abo
 // Create or edit an item on Automate (the Editor until 2026-12-01) sits in the
 // job column beside the job list, one column: captions above their fields, as
 // in the picked mockup, and the preview under the form.
-test('Editor on a wide screen keeps its fields in the picked 560px wizard', async ({ page }) => {
+test('Editor on a wide screen fills the page, with its steps beside its fields', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#editor');
   await newEditorItem(page);
@@ -122,7 +122,9 @@ test('Editor on a wide screen keeps its fields in the picked 560px wizard', asyn
   const ctl = await row.locator('input').boundingBox();
   expect(ctl!.y).toBeGreaterThan(cap!.y + cap!.height - 1);
   const form = await wizard(page).boundingBox();
-  expect(form!.width).toBeCloseTo(560, 0);
+  expect(form!.width).toBeGreaterThan(1080);
+  const steps = await wizard(page).getByRole('list', { name: 'Steps' }).boundingBox();
+  expect(steps!.x + steps!.width).toBeLessThan(ctl!.x);
   await expect(wizard(page).locator('.wizard-count strong')).toHaveText('3 of 5');
   await expect(page.locator('[data-editor-result]')).toHaveCount(0);
 });

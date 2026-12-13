@@ -43,6 +43,6 @@ test('Do a job: choices use 10px corners inside one 12px wizard card', async ({ 
   await page.goto('/#automate');
   const box = page.locator('[data-wizard]');
   await expect(box.getByRole('radio')).toHaveCount(5);
-  expect(await box.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('12px');
+  expect(await box.locator('.wizard-split').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('12px');
   for (const r of await box.locator('.wizard-choice').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopLeftRadius))) expect(r).toBe('10px');
 });

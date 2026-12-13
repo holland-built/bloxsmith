@@ -155,7 +155,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
       </ol>
     </div>
     <div className="wizard-main">
-      <div className="wizard-question" tabIndex={0} role="region" aria-labelledby={`${id}-title`}>
+      <div className="wizard-question" tabIndex={0} role="region" aria-label={`Step ${step}: ${current.title}`}>
         <div className="wizard-count">Step <strong>{step} of {steps.length}</strong></div>
         <div ref={panel} className="wizard-body"><ColumnHeading id={`${id}-title`}>{current.title}</ColumnHeading>
           {account && <p className="wizard-account">{account}{tenant.readOnly ? ' · Look only' : ''}</p>}
