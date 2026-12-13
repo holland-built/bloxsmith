@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
-import type { Page } from '@playwright/test';
+import { HEALTH_REPORT, installBaselineWorld } from './page-fixtures';
+import type { Locator, Page, Route } from '@playwright/test';
 
 // The picked new look's colours, read back from the running app: the page, the
 // dark side menu, the one green button, focus, and every word on the main pages.
@@ -51,6 +51,87 @@ window.__look = (() => {
   const pair = (colour, el) => ratio(over(rgba(colour), behind(el)), behind(el));
   return { words, pair };
 })();`;
+
+const json = (route: Route, body: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+
+// The app's own filled green buttons, each opened the way a person reaches it.
+const FILLED: Record<string, (page: Page, theme: Theme) => Promise<Locator>> = {
+  'Restore it': async (page, theme) => {
+    const tenant = 'look-test/-';
+    await page.route('**/api/views**', (r) => json(r, { views: [] }));
+    await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant, writable: true, require_ref: false }));
+    await page.route('**/api/desk/runs', (r) => json(r, { tenant, runs: [{ id: 'gone', source: 'delete', tenant, status: 'built', created: '2026-12-09T14:02:00Z',
+      objects: [{ kind: 'dns_record', id: 'dns/record/old', label: 'app1.example.com', state: 'removed', has_copy: true }] }] }));
+    await page.route('**/api/made/restore', (r) => json(r, { ok: true, dry_run: true, confirm: 'code', label: 'app1.example.com', not_restored: [],
+      would_create: { type: 'A', rdata: { address: '10.1.2.3' }, ttl: 300, zone: 'dns/auth_zone/example.com' } }));
+    await open(page, theme, 'made');
+    await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Deleted', exact: true }).click();
+    await page.getByRole('button', { name: 'Restore app1.example.com', exact: true }).click();
+    return page.getByRole('dialog').getByRole('button', { name: 'Restore it', exact: true });
+  },
+  'Print report': async (page, theme) => {
+    await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: true }));
+    await page.route('**/api/health-report', (r) => json(r, HEALTH_REPORT));
+    await open(page, theme, 'health-report');
+    return page.locator('[data-health-report]').getByRole('button', { name: 'Print report', exact: true });
+  },
+  'asset Search': async (page, theme) => { await open(page, theme, 'assets'); return page.locator('[data-asset-search]'); },
+  'Overview first action': async (page, theme) => { await open(page, theme, 'overview'); return page.locator('a.br-btn'); },
+  'Value print': async (page, theme) => { await open(page, theme, 'value'); return page.locator('.vl-print'); },
+  'Astryx Add to a page': async (page, theme) => { await open(page, theme, 'chart'); return page.locator('.astryx-button', { hasText: 'Add to a page' }); },
+  'stand-in Add to a page': async (page, theme) => {
+    await page.route(/\/assets\/Button-[^/]+\.js/, (r) => r.abort());
+    await open(page, theme, 'chart');
+    return page.locator('.ax-button-plain', { hasText: 'Add to a page' });
+  },
+};
+
+for (const theme of THEMES) for (const [name, reach] of Object.entries(FILLED)) {
+  test(`${theme}: ${name} has a clear keyboard ring and the shared hover and pressed greens`, async ({ page }) => {
+    await installBaselineWorld(page);
+    const button = await reach(page, theme);
+    await expect(button).toBeVisible();
+    await expect(button).toBeEnabled();
+    await page.evaluate(MEASURE);
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('background-color', FILL);
+    await page.keyboard.press('Tab');
+    await button.focus();
+    // Each ring drawn, against every colour it touches: the fill when it sits
+    // inside the button, the page when it sits outside, both when on the edge.
+    const rings = await button.evaluate((el) => {
+      const { pair } = (window as any).__look;
+      const css = getComputedStyle(el); const out: { ring: string; ratio: number }[] = [];
+      const seen = (c: string) => pair(c, el) > 1.001 || pair(c, el.parentElement) > 1.001;
+      for (const part of css.boxShadow.split(/,(?![^(]*\))/)) {
+        const colour = part.match(/[a-z]+\([^)]*\)/)?.[0];
+        if (part.includes('inset') && colour && seen(colour)) out.push({ ring: part.trim(), ratio: pair(colour, el) });
+      }
+      const offset = parseFloat(css.outlineOffset); const width = parseFloat(css.outlineWidth);
+      if (css.outlineStyle !== 'none' && width > 0) {
+        const touches = [offset < 0 && pair(css.outlineColor, el), offset + width > 0 && pair(css.outlineColor, el.parentElement), offset === 0 && pair(css.outlineColor, el)].filter((v) => v !== false) as number[];
+        out.push({ ring: `outline ${css.outlineStyle} ${width} ${offset} ${css.outlineColor}`, ratio: Math.min(...touches) });
+      }
+      return out;
+    });
+    expect(rings.length).toBeGreaterThan(0);
+    expect(rings.filter((r) => r.ratio < 3)).toEqual([]);
+
+    const overlay = () => button.evaluate((el) => {
+      // Any see-through layer Astryx lays over the fill has to be clear.
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      return (getComputedStyle(el).backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/g) ?? []).filter((c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return ctx.getImageData(0, 0, 1, 1).data[3] > 0; });
+    });
+    await button.hover();
+    await expect(button).toHaveCSS('background-color', 'rgb(5, 73, 44)');
+    expect(await overlay()).toEqual([]);
+    await page.mouse.down();
+    await expect(button).toHaveCSS('background-color', 'rgb(4, 58, 35)');
+    expect(await overlay()).toEqual([]);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  });
+}
 
 for (const theme of THEMES) {
   const look = LOOK[theme];
@@ -119,8 +200,8 @@ for (const theme of THEMES) {
     expect(colours[1][2]).toBe(FILL);
     await page.keyboard.press('Tab');
     await page.locator('#focus-proof').focus();
-    // The ring sits inside the green button, so it has to be the button's own word colour.
-    expect(await page.locator('#focus-proof').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('rgb(255, 255, 255) 0px 0px 0px 2px inset');
+    // The ring sits inside the green button, so it is the button's own word colour.
+    await expect(page.locator('#focus-proof')).toHaveCSS('outline', 'rgb(255, 255, 255) solid 2px');
     const field = page.locator('.wizard input:visible, .wizard select:visible, .wizard button:visible').first();
     await field.focus();
     const ring = await field.evaluate((el) => (window as any).__look.pair(getComputedStyle(el).outlineColor, el.parentElement!));
