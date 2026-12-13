@@ -644,6 +644,33 @@ test('13: choosing the page already open in the Novice phone menu puts focus on 
   }
 });
 
+test('13: the Novice phone menu marks the choice you are inside, and looks the same before and after its final part loads', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const look = async (stand: number) => {
+    await page.goto('about:blank');
+    await page.goto('/#network');
+    await menuButton(page).click();
+    await expect(page.locator('[data-novice-menu] .ax-menu-fallback')).toHaveCount(stand);
+    await expect(menu(page)).toBeVisible();
+    const here = menu(page).locator('[aria-current]');
+    await expect(here).toHaveCount(1);
+    await expect(here).toHaveAttribute('aria-current', 'true');
+    await expect(here).toHaveAccessibleName('Investigate');
+    return page.evaluate(() => {
+      const host = document.querySelector('[data-novice-menu]')!;
+      const rows = [...host.querySelectorAll('[role="menuitem"]')];
+      const words = (text: string) => { const el = [...host.querySelectorAll('span, small')].filter((n) => n.textContent === text).at(-1)!; const s = getComputedStyle(el); return [s.fontWeight, s.fontSize, s.color]; };
+      return { width: host.querySelector('.ax-menu-surface, [popover]')!.getBoundingClientRect().width, rows: rows.map((r) => Math.round(r.getBoundingClientRect().width)), hint: words('Check names and IPs'), tint: getComputedStyle(rows[1]).backgroundColor, cut: rows.some((r) => [...r.querySelectorAll('span')].some((n) => n.scrollWidth - n.clientWidth > 1 && getComputedStyle(n).display !== 'inline')) };
+    });
+  };
+  const loaded = await look(0);
+  expect(loaded.cut).toBe(false);
+  expect(loaded.hint[0]).toBe('400');
+  await page.route(/MenuControl/, (r) => r.abort());
+  expect(await look(1)).toEqual(loaded);
+});
+
 // ---------- fit ----------
 
 const lowContrast = (page: Page) => page.evaluate(() => {

@@ -302,7 +302,7 @@ class TabErrorBoundary extends Component {
 // the rest at the end, and every page in Advanced.
 const menuGroups = ({ groups, tabs, tab, view, onPick, onAllPages }) => view === 'novice'
   ? [{ key: 'novice', items: [
-      ...noviceMenu(groups, tabs).map((e) => ({ key: e.id, label: e.label, 'aria-label': e.label, description: e.hint, href: e.href, current: e.pageId === tab, onClick: onPick })),
+      ...noviceMenu(groups, tabs).map((e) => ({ key: e.id, label: e.label, 'aria-label': e.label, description: e.hint, href: e.href, current: e.pageId === tab || (e.here(tab) && 'true'), onClick: onPick })),
       { key: 'all-pages', label: ALL_PAGES, onClick: onAllPages, hasCloseOnSelect: false },
     ] }]
   : groups.map(group => ({ ...group, key: group.id, current: group.id === tab, onClick: onPick,

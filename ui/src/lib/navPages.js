@@ -27,6 +27,8 @@ export function noviceMenu(groups, tabs) {
     const first = tabs.find((t) => t.id === g.tabIds[0])
     const [icon, hint] = NOVICE[g.id]
     return { id: g.id, icon, hint, pageId: g.href ? g.id : first.id,
+      // Whether a page is inside this choice. Ask AI has its own place in the header.
+      here: (tab) => tab !== 'ai' && (tab === g.id || g.tabIds.includes(tab)),
       label: g.id === 'overview' ? first.label : g.label,
       href: g.href || first.href || `#${first.id}` }
   })

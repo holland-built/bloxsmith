@@ -27,11 +27,11 @@ export const NavIcon = ({ name, size = 16 }) => (
 
 // Novice: five choices and the way to everything else. The choice you are
 // inside of is marked even when the page is one further in.
-function NoviceRail({ tab, groups, tabs, groupOf, onAllPages }) {
+function NoviceRail({ tab, groups, tabs, onAllPages }) {
   return <>
     {noviceMenu(groups, tabs).map((e) => (
       <a key={e.id} href={e.href} className="novice-link" aria-label={e.label} aria-describedby={`novice-${e.id}`}
-        aria-current={e.pageId === tab ? 'page' : groupOf(tab) === e.id && tab !== 'ai' ? 'true' : undefined}>
+        aria-current={e.pageId === tab ? 'page' : e.here(tab) ? 'true' : undefined}>
         <NavIcon name={e.icon} size={18} />
         <span><strong>{e.label}</strong><small id={`novice-${e.id}`}>{e.hint}</small></span>
       </a>
@@ -98,7 +98,7 @@ export function JobRail({ tab, groups, tabs, logo, view, onAllPages }) {
           <strong className="frame-rail-name">Bloxsmith</strong>
         </div>
         <nav aria-label="Pages" data-job-rail="" className="frame-nav" style={{ padding: 12 }}>
-          {view === 'novice' ? <NoviceRail tab={tab} groups={groups} tabs={tabs} groupOf={groupOf} onAllPages={onAllPages} /> : groups.map((g) => (
+          {view === 'novice' ? <NoviceRail tab={tab} groups={groups} tabs={tabs} onAllPages={onAllPages} /> : groups.map((g) => (
             <div key={g.id} data-nav-group={g.id} className="menu-group">
               {/* A group with a page of its own: the name opens that page, and the
                   caret beside it still folds the group. */}

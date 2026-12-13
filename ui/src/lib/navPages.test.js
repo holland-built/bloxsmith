@@ -24,3 +24,9 @@ test('a choice never leads to a page that is switched off', () => {
   assert.deepEqual(noviceMenu(on, tabs).map((e) => [e.label, e.href]), [['Morning review', '#daily'], ['Investigate', '#investigate']])
   assert.deepEqual(noviceMenu([], tabs), [])
 })
+
+test('a choice is marked for every page inside it, and Ask AI belongs to none', () => {
+  const on = [{ ...groups[0], tabIds: ['overview', 'daily', 'ai'] }, ...groups.slice(1)]
+  const here = (tab) => noviceMenu(on, tabs).filter((e) => e.here(tab)).map((e) => e.id)
+  assert.deepEqual([here('daily'), here('dns'), here('investigate'), here('ai'), here('value')], [['overview'], ['investigate'], ['investigate'], [], []])
+})
