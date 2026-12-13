@@ -737,6 +737,12 @@ function SiteMode({ isAdmin, seed }) {
               <span className="text-muted">DHCP ranges: </span>{(torn.dhcp_ranges_deleted || []).length} ·{' '}
               <span className="text-muted">Hosts: </span>{(torn.hosts_deleted || []).length} deleted
             </div>
+            {(torn.reverse_zones_deleted || []).map((z) => (
+              <div key={z.id}><span className="text-muted">Reverse zone: </span>{z.fqdn} (deleted)</div>
+            ))}
+            {(torn.reverse_zones_kept || []).map((z) => (
+              <div key={z.id}><span className="text-muted">Reverse zone: </span><ItemLink kind="zone" value={z.fqdn} /> (kept: {z.reason})</div>
+            ))}
             {torn.unconfirmed_note && <div style={{ color: COLORS.warn }}>{torn.unconfirmed_note}</div>}
             {teardown.status === 'previewed' && <div style={{ color: COLORS.warn }}>Preview — nothing was deleted.</div>}
           </div>

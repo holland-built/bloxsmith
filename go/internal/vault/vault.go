@@ -148,6 +148,10 @@ type Vault struct {
 	llmEffort   string
 	key         *fernet.Key // derived Fernet key
 	salt        string      // std-b64 salt (as stored)
+	// diskSalt is the salt the file had when this Vault last read or wrote it, ""
+	// when it has done neither. Separate from salt because Init and Rotate change
+	// salt before they save. See checkDiskUnchanged.
+	diskSalt string
 	// ver is the vault-file version v.key was derived under, and therefore the
 	// only correct value for the next save()'s envelope. It travels WITH the key
 	// — every site that assigns one assigns the other in the same statement, and
@@ -422,7 +426,7 @@ func (v *Vault) Init(passphrase string) error {
 	v.groq, v.axur, v.demo, v.llmBase, v.llmModel, v.llmEffort = "", "", "", "", "", ""
 	v.kentikEmail, v.kentikToken = "", ""
 	v.key, v.ver = key, currentVaultVersion
-	v.salt = base64.StdEncoding.EncodeToString(salt)
+	v.salt, v.diskSalt = base64.StdEncoding.EncodeToString(salt), ""
 	if err := v.save(); err != nil {
 		// Nothing was written, so no vault exists. Do not stay unlocked
 		// holding a key for one.
@@ -503,7 +507,7 @@ func (v *Vault) Unlock(passphrase string) error {
 	v.requireRef = p.RequireRef
 	v.healthReport = p.HealthReport
 	v.key, v.ver = key, env.V
-	v.salt = env.Salt
+	v.salt, v.diskSalt = env.Salt, env.Salt
 	// (3) The unlock has already succeeded. Whatever the upgrade does or fails
 	// to do, this function returns nil from here on.
 	if env.V < currentVaultVersion {
@@ -551,6 +555,42 @@ func (v *Vault) migrateLocked(passphrase string, salt []byte) error {
 	return nil
 }
 
+// ErrChangedOnDisk means another process re-sealed the vault file after this
+// Vault opened it, so nothing was saved.
+var ErrChangedOnDisk = errors.New("the vault changed on disk, unlock it again: " +
+	"nothing was saved. Lock the vault, then unlock it with its current passphrase")
+
+// checkDiskUnchanged refuses a save that would replace a file sealed under a salt
+// this Vault has never seen (caller holds v.mu).
+//
+// The case it exists for: a running server has the vault open, and
+// `vault-passphrase rotate` re-seals the file under a new passphrase. The server
+// still holds the old key and salt, so its next save put the old passphrase back,
+// and the one the operator had just retired opened every tenant key again.
+//
+// A missing file is fine: that is a first save. A file that is there but cannot
+// be read or parsed is refused, because it may be another process's vault.
+//
+// This narrows the gap to the time one save takes; it does not lock the file
+// against other processes. That is why rotate also refuses while a server is up.
+func (v *Vault) checkDiskUnchanged() error {
+	b, err := os.ReadFile(v.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("nothing was saved: could not check the vault file on disk first: %w", err)
+	}
+	var env fileEnvelope
+	if err := json.Unmarshal(b, &env); err != nil {
+		return fmt.Errorf("nothing was saved: the vault file on disk is not readable as a vault: %w", err)
+	}
+	if env.Salt != v.diskSalt {
+		return ErrChangedOnDisk
+	}
+	return nil
+}
+
 // save writes the encrypted vault atomically with 0600 perms (server.py:2772
 // _vault_save: Fernet-encrypt payload, tmp+rename, chmod 600).
 func (v *Vault) save() error {
@@ -566,6 +606,9 @@ func (v *Vault) save() error {
 	if _, ok := kdfByVersion[v.ver]; !ok {
 		return fmt.Errorf("refusing to write vault file version %d: this build has no key-derivation "+
 			"parameters for it, so the file it produced could never be unlocked", v.ver)
+	}
+	if err := v.checkDiskUnchanged(); err != nil {
+		return err
 	}
 	p := payload{
 		Tenants:      v.tenants,
@@ -604,6 +647,7 @@ func (v *Vault) save() error {
 	if err := os.Rename(tmp, v.path); err != nil {
 		return err
 	}
+	v.diskSalt = v.salt
 	_ = os.Chmod(v.path, 0o600)
 	// The rename is only durable once the directory entry is. Without this a power
 	// cut right after a save can leave the old file, or none.
@@ -764,7 +808,7 @@ func (v *Vault) Reset() error {
 	// would be the one thing about the deleted vault that survived into the next
 	// one. Init sets both again from scratch.
 	v.llmBase, v.llmModel, v.llmEffort = "", "", ""
-	v.salt = ""
+	v.salt, v.diskSalt = "", ""
 	v.ver = 0
 	return removeErr
 }

@@ -32,6 +32,7 @@ import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
+import { leaseNoMatch, leasesHeadline, leasesShown, readNote } from '../lib/cappedLists.js'
 import Select from '../components/ax/Select.jsx'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
@@ -199,7 +200,7 @@ function headlines(subnets, totals, subnetsStatus, dhcp) {
       tip: `Subnets ${UTIL_CRIT}% full or more, tiny networks of 8 addresses or fewer included.${loadedWord}` },
     { panelId: 'network-utilization-distribution', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%${scope}`, value: fmt(mid), tone: alarmTone(mid, 'warn'),
       tip: `Subnets ${UTIL_WARN}% to ${UTIL_CRIT - 1}% full, tiny networks of 8 addresses or fewer included.${loadedWord}` },
-    { panelId: 'network-dhcp-leases', label: 'Leases', value: fmt(leasesOk ? leases : null), tip: 'Leases on record from DHCP, in every state.' },
+    { panelId: 'network-dhcp-leases', label: 'Leases', ...leasesHeadline(dhcp.data, leasesOk ? leases : null) },
   ]
 }
 
@@ -474,6 +475,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
   // CSPDHCPLeases returns status:"error" at HTTP 200 on an upstream failure —
   // the fetch itself never errors, so `dhcp.error` alone never catches this.
   const status = dhcp.data?.status
+  const leasesNote = readNote(dhcp.data, 'leases')
   const [q, setQ] = useState(hp.lease || '')
   const [state, setState] = useState('')
 
@@ -537,7 +539,7 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
         <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
           {/* Last on a phone, beside the state picker, not alone left of the
               search box (B15). A failed or unfinished read has no count (B2). */}
-          <span className="text-note text-muted max-md:order-last">{dhcp.loading || (dhcp.error && !dhcp.data) || status === 'error' ? '—' : `${filtered.length.toLocaleString()} of ${rows.length.toLocaleString()}${dhcp.error ? ' · last check failed, showing data from before' : ''}`}</span>
+          <span className="text-note text-muted max-md:order-last">{dhcp.loading || (dhcp.error && !dhcp.data) || status === 'error' ? '—' : `${leasesShown(dhcp.data, filtered.length, rows.length)}${dhcp.error ? ' · last check failed, showing data from before' : ''}`}</span>
           <TextInput {...MACHINE_TEXT}
             aria-label="Search address, hostname, MAC"
             placeholder="Address, name or hardware"
@@ -566,10 +568,15 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
       ) : rows.length === 0 ? (
         <Empty>No DHCP leases found</Empty>
       ) : tableRows.length === 0 ? (
-        <Empty>no leases match</Empty>
+        <Empty>{leaseNoMatch(dhcp.data)}</Empty>
       ) : (
         <div className="mt-2.5">
           <DataTable rows={tableRows} columns={columns} maxHeight={420} rowCap={150} stickyHeader emptyText="no leases match" />
+          {leasesNote && (
+            <p data-leases-partial="" className="mt-1 text-note text-dim">
+              {leasesNote} A search covers only those, so a lease may be missing from this list.
+            </p>
+          )}
         </div>
       )}
     </Card>

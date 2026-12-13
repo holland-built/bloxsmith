@@ -564,6 +564,23 @@ const CLAIMS = [
     ],
   },
   {
+    panel: 'network-dhcp-leases',
+    says: /Past 5,000 leases only the first 5,000 are read and searched/,
+    file: GO_CSP,
+    proofs: [
+      { re: /leaseListLimit\s+= 5000/, expect: 'the one read of the lease list keeps 5,000 rows' },
+      { re: /cutRowsResp\(normDHCPLeases\(raw\), more, leaseListLimit\)/, expect: 'a list cut there is marked truncated, with the limit' },
+    ],
+  },
+  {
+    panel: 'network-dhcp-leases',
+    says: /and the panel says so/,
+    file: NETWORK,
+    proofs: [
+      { re: /\{leasesNote && \(\n\s+<p data-leases-partial=""/, expect: 'the line under the table is drawn exactly when the list was cut' },
+    ],
+  },
+  {
     panel: 'network-ipam-spaces',
     says: /amber from 70% full, red from 90%/,
     file: UTIL_BANDS,

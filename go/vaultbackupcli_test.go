@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -444,4 +445,223 @@ func archiveBody(t *testing.T, archive string) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+// A --force run that fails must leave the archive it was going to replace
+// exactly as it was. It used to truncate that file before reading a single byte
+// of state and then delete it on the way out, so one unreadable file in the state
+// dir cost the operator their last good backup.
+//
+// Run with the destination both outside and INSIDE the state dir, because inside
+// is the case where the old archive and the temporary file are also candidates
+// for being archived themselves.
+func TestVaultBackupFailedForceKeepsTheOldArchive(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read a 0000 file, so the failure this needs cannot be staged")
+	}
+	for _, inside := range []bool{false, true} {
+		src := fakeStateDir(t)
+		destDir := t.TempDir()
+		if inside {
+			destDir = src
+		}
+		archive := filepath.Join(destDir, "backup.tar.gz")
+		if code := runVaultBackupCLI([]string{archive, "--state-dir", src}); code != 0 {
+			t.Fatalf("inside=%v: first backup exit %d, want 0", inside, code)
+		}
+		good, err := os.ReadFile(archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := dirNames(t, destDir)
+
+		// Sorts last, so the archive is well under way when the read fails.
+		blocked := filepath.Join(src, "zz-unreadable")
+		if err := os.WriteFile(blocked, []byte("x"), 0o000); err != nil {
+			t.Fatal(err)
+		}
+		if inside {
+			before = append(before, "zz-unreadable")
+		}
+
+		if code := runVaultBackupCLI([]string{archive, "--state-dir", src, "--force"}); code != 1 {
+			t.Fatalf("inside=%v: failing --force run exit %d, want 1", inside, code)
+		}
+		after, err := os.ReadFile(archive)
+		if err != nil {
+			t.Fatalf("inside=%v: the last good backup is gone: %v", inside, err)
+		}
+		if !bytes.Equal(after, good) {
+			t.Errorf("inside=%v: the last good backup was changed by a failed run", inside)
+		}
+		if got := dirNames(t, destDir); !slices.Equal(got, before) {
+			t.Errorf("inside=%v: files left behind: got %v, want %v", inside, got, before)
+		}
+	}
+}
+
+// The other half: a --force run that works replaces the old archive, tightens
+// its mode, and neither the old archive nor the temporary file ends up inside.
+func TestVaultBackupForceReplacesWithAnArchiveThatOpens(t *testing.T) {
+	src := fakeStateDir(t)
+	want := snapshot(t, src)
+	archive := filepath.Join(src, "backup.tar.gz")
+	if err := os.WriteFile(archive, []byte("an older backup"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := runVaultBackupCLI([]string{archive, "--state-dir", src, "--force"}); code != 0 {
+		t.Fatalf("vault-backup --force exit %d, want 0", code)
+	}
+	fi, err := os.Stat(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fi.Mode().Perm(); got != 0o600 {
+		t.Errorf("replaced archive mode %04o, want 0600", got)
+	}
+
+	dst := filepath.Join(t.TempDir(), "restored")
+	if code := runVaultRestoreCLI([]string{archive, "--confirm", "restore", "--state-dir", dst}); code != 0 {
+		t.Fatalf("vault-restore exit %d, want 0", code)
+	}
+	got := snapshot(t, dst)
+	if len(got) != len(want) {
+		t.Fatalf("restored %v, want %v", keys(got), keys(want))
+	}
+	for name := range want {
+		if !bytes.Equal(got[name], want[name]) {
+			t.Errorf("%s differs after the round trip", name)
+		}
+	}
+}
+
+// The archive is renamed into place, and a rename replaces whatever has that
+// name. A link must keep pointing at the real file, and something that is not a
+// file at all (/dev/null, a directory) must be refused rather than replaced.
+func TestVaultBackupForceOnALinkAndOnADirectory(t *testing.T) {
+	src, dir := fakeStateDir(t), t.TempDir()
+	real := filepath.Join(dir, "real.tar.gz")
+	link := filepath.Join(dir, "latest.tar.gz")
+	if err := os.WriteFile(real, []byte("an older backup"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks are not available here: %v", err)
+	}
+	if code := runVaultBackupCLI([]string{link, "--state-dir", src, "--force"}); code != 0 {
+		t.Fatalf("vault-backup --force through a link exit %d, want 0", code)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link was replaced by a file")
+	}
+	if len(archiveNames(t, real)) == 0 {
+		t.Error("the file the link points at was not replaced by a readable archive")
+	}
+
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code := runVaultBackupCLI([]string{sub, "--state-dir", src, "--force"}); code != 1 {
+		t.Errorf("vault-backup --force onto a directory exit %d, want 1", code)
+	}
+	if fi, err := os.Stat(sub); err != nil || !fi.IsDir() {
+		t.Error("the directory is gone")
+	}
+}
+
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// The finished archive's name lives in its folder. If that cannot be flushed the
+// archive must stay, and the backup must not be reported as failed.
+func TestVaultBackupKeepsTheArchiveWhenItsFolderCannotBeFlushed(t *testing.T) {
+	old := syncFolder
+	t.Cleanup(func() { syncFolder = old })
+	dest := filepath.Join(t.TempDir(), "backup.tar.gz")
+	flushed := ""
+	syncFolder = func(dir string) error { flushed = dir; return os.ErrPermission }
+
+	if _, _, _, err := writeStateArchive(fakeStateDir(t), dest); err != nil {
+		t.Fatalf("a finished archive was reported as failed: %v", err)
+	}
+	if flushed != filepath.Dir(dest) {
+		t.Errorf("flushed %q, want the archive's folder %q", flushed, filepath.Dir(dest))
+	}
+	if _, err := os.Stat(dest); err != nil {
+		t.Errorf("the finished archive is gone: %v", err)
+	}
+}
+
+// Each of these used to replace a good archive, or the vault, and report success.
+func TestVaultBackupForceRefusesWhatWouldLoseData(t *testing.T) {
+	oldBackup := func(t *testing.T) string {
+		p := filepath.Join(t.TempDir(), "backup.tar.gz")
+		if err := os.WriteFile(p, []byte("the last good backup"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	t.Run("an empty state directory", func(t *testing.T) {
+		dest := oldBackup(t)
+		if code := runVaultBackupCLI([]string{dest, "--state-dir", t.TempDir(), "--force"}); code == 0 {
+			t.Error("exit 0 for a backup of nothing")
+		}
+		if b, _ := os.ReadFile(dest); string(b) != "the last good backup" {
+			t.Errorf("the old backup was replaced: %q", b)
+		}
+	})
+
+	t.Run("a state directory that lost its vault", func(t *testing.T) {
+		src, dest := fakeStateDir(t), oldBackup(t)
+		if err := os.Remove(filepath.Join(src, "vault.json")); err != nil {
+			t.Fatal(err)
+		}
+		if code := runVaultBackupCLI([]string{dest, "--state-dir", src, "--force"}); code == 0 {
+			t.Error("exit 0 for a backup without the vault over an older one")
+		}
+		if b, _ := os.ReadFile(dest); string(b) != "the last good backup" {
+			t.Errorf("the old backup was replaced: %q", b)
+		}
+		if code := runVaultBackupCLI([]string{filepath.Join(t.TempDir(), "new.tar.gz"), "--state-dir", src}); code != 0 {
+			t.Errorf("exit %d for a new file, want 0", code)
+		}
+	})
+
+	t.Run("the vault itself", func(t *testing.T) {
+		src := fakeStateDir(t)
+		want := snapshot(t, src)
+		if code := runVaultBackupCLI([]string{filepath.Join(src, "vault.json"), "--state-dir", src, "--force"}); code == 0 {
+			t.Error("exit 0 for a backup over the vault")
+		}
+		if got := snapshot(t, src); !bytes.Equal(got["vault.json"], want["vault.json"]) || len(got) != len(want) {
+			t.Error("the vault was changed")
+		}
+	})
+
+	t.Run("a linked state directory is followed", func(t *testing.T) {
+		src, dest := fakeStateDir(t), oldBackup(t)
+		link := filepath.Join(t.TempDir(), "state")
+		if err := os.Symlink(src, link); err != nil {
+			t.Skipf("symlinks are not available here: %v", err)
+		}
+		if code := runVaultBackupCLI([]string{dest, "--state-dir", link, "--force"}); code != 0 {
+			t.Fatalf("exit %d, want 0", code)
+		}
+		if names := archiveNames(t, dest); !slices.Contains(names, "vault.json") {
+			t.Errorf("the vault is not in the archive: %v", names)
+		}
+	})
 }

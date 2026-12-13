@@ -120,7 +120,7 @@ export const PANEL_HELP = {
     look: 'Not planned is a cloud subnet your plan lacks. Not built is a planned subnet no cloud has. Check marks a planned range found in several places. A failed read compares nothing.',
   },
   'network-dhcp-leases': {
-    what: 'Every address DHCP has leased out, the machine holding it, its hardware address, and when the lease runs out.',
+    what: 'Every address DHCP has leased out, who holds it and when the lease ends. Past 5,000 leases only the first 5,000 are read and searched, and the panel says so.',
     look: 'Search by address, name or MAC, or narrow to one lease state; the leases ending furthest away come first. Hidden when no DHCP service is detected.',
   },
   'network-dhcp-requests': {

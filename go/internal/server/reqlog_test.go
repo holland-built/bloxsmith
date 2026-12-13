@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -135,5 +136,77 @@ func TestReqLogAppendsAcrossOpens(t *testing.T) {
 	after := readRecs(t, path)
 	if len(after) != before+1 {
 		t.Fatalf("reopen truncated or lost records: before=%d after=%d", before, len(after))
+	}
+}
+
+// DASHBOARD_TOKEN is accepted as ?token=, so a query logged as it arrived puts
+// the dashboard's credential in a file. However it is spelled, its value must
+// not be there, and the other parameters must be.
+func TestReqLogMasksTheDashboardToken(t *testing.T) {
+	const secret = "s3cr3t-dashboard-value"
+	for _, q := range []string{
+		"token=" + secret,
+		"a=1&token=" + secret + "&b=2",
+		"token=first&TOKEN=" + secret + "&Token=" + secret,
+		"to%6ben=" + secret,
+		"%2574oken=" + secret,
+		"token%3D" + secret,
+		"next=%2Fapi%3Fx%3D1%26token%3D" + secret,
+		"a=1;token=" + secret,
+		"token=abc;" + secret,
+		"token=" + secret + "%zz",
+		"%zztoken=" + secret,
+		"token=" + secret + "=" + secret,
+	} {
+		path := filepath.Join(t.TempDir(), "req.jsonl")
+		t.Setenv(reqLogEnv, path)
+		h := newReqLog().wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		req := httptest.NewRequest("GET", "/api/data", nil)
+		req.URL.RawQuery = q // set directly: some of these are malformed on purpose
+		h.ServeHTTP(httptest.NewRecorder(), req)
+
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), secret) {
+			t.Errorf("query %q: the token value is in the log", q)
+		}
+		if strings.HasPrefix(q, "a=1&") {
+			if got := readRecs(t, path)[1]["query"]; got != "a=1&token=***&b=2" {
+				t.Errorf("logged query = %v, want the other parameters kept", got)
+			}
+		}
+	}
+}
+
+// Ordinary queries are logged exactly as sent, or the log stops being useful.
+func TestReqLogLeavesOtherQueriesAlone(t *testing.T) {
+	for _, q := range []string{"", "x=1", "full=100%25&name=a%20b", "q=token", "a=1&&b=2;c=3&"} {
+		if got := maskTokens(q); got != q {
+			t.Errorf("maskTokens(%q) = %q, want it unchanged", q, got)
+		}
+	}
+}
+
+// A log from before this fix can hold tokens in a world-readable file, so an
+// existing file is tightened too.
+func TestReqLogFileIsOwnerOnly(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		path := filepath.Join(t.TempDir(), "req.jsonl")
+		if existing {
+			if err := os.WriteFile(path, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Setenv(reqLogEnv, path)
+		newReqLog()
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fi.Mode().Perm(); got != 0o600 {
+			t.Errorf("existing=%v: request log mode %04o, want 0600", existing, got)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -58,9 +59,13 @@ func realSiteExport(t *testing.T) string {
 		case strings.HasSuffix(p, "/ipam/subnet"):
 			_, _ = w.Write([]byte(`{"results":[
 			  {"id":"ipam/subnet/sn-1","address":"10.20.0.0","cidr":24,"name":"ams-general","comment":"general purpose"},
-			  {"id":"ipam/subnet/sn-2","address":"10.20.1.0","cidr":24,"name":"ams-voice"}]}`))
+			  {"id":"ipam/subnet/sn-2","address":"10.20.1.0","cidr":24,"name":"ams-voice"}],"page":{"total_size":"2"}}`))
 		case strings.HasSuffix(p, "/dns/auth_zone"):
-			_, _ = w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z-1","fqdn":"site-ams.example.com.","primary_type":"cloud"}]}`))
+			// Each zone has its own id, as in Infoblox: a teardown plans a zone once
+			// per id, so one id for all three would read as a single zone.
+			_, rest, _ := strings.Cut(r.URL.Query().Get("_filter"), `fqdn=="`)
+			fqdn, _, _ := strings.Cut(rest, `"`)
+			_, _ = fmt.Fprintf(w, `{"results":[{"id":"dns/auth_zone/%s","fqdn":"%s","primary_type":"cloud"}]}`, fqdn, fqdn)
 		case strings.HasSuffix(p, "/ipam/range"):
 			_, _ = w.Write([]byte(`{"results":[{"id":"ipam/range/r-1","start":"10.20.0.100","end":"10.20.0.200","name":"ams-pool"}]}`))
 		case strings.HasSuffix(p, "/ipam/host"):
