@@ -67,7 +67,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(before.bg, 'the menu column is painted in the menu colour').toBe(before.railFill);
     expect(before.bg, 'the menu is dark in both themes').toBe('rgb(11, 25, 21)');
     expect(before.borderRight, 'the menu column keeps its right-hand border line').toBeGreaterThanOrEqual(1);
-    expect(before.width, 'the side menu keeps the picked 256px width').toBe(256);
+    expect(before.width, 'the side menu keeps the picked 232px width').toBe(232);
     // The bug: this box was one screen tall, so it stopped ~950px down a 2100px page.
     expect(before.bottom, `menu column stops at ${before.bottom}px on a ${docH}px page`).toBeGreaterThanOrEqual(docH - 1);
 

@@ -231,9 +231,9 @@ test('at 390px the theme switch is not on the bar and still works from Settings'
 
   await expect(page.locator('header').getByRole('radio', { name: 'Light theme' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
-  const lightInSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Light theme' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Appearance', exact: true }).click();
+  const lightInSheet = page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('radio', { name: 'Light theme' });
   await expect(lightInSheet).toBeVisible();
   await lightInSheet.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -318,10 +318,10 @@ test('the settings sheet is a real modal dialog: focus, trap, Escape, return', a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?cb=sheet-390#overview');
 
-  const trigger = page.getByRole('button', { name: 'Settings' });
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
   await trigger.click();
 
-  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toHaveCount(1);
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
 

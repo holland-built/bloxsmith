@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
-import { tokenFetch } from '../lib/authFetch.js'
 import { setGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
+import { formatDay, formatTime } from '../lib/dates.js'
 import Select from './ax/Select.jsx'
+import { NavIcon } from './JobNav.jsx'
+import ControlBoundary from './ax/ControlBoundary.jsx'
+
+// Only someone with two accounts ever opens it, so it loads when it is opened.
+const TenantList = lazy(() => import('./TenantList.jsx'))
 
 // Long enough that repeated presses cannot keep emptying the server's cache
 // while the slowest reads (3.5-7.5s cold) are still coming back.
@@ -21,6 +26,24 @@ const setRefreshPaused = (value) => {
 const onPauseChange = (listen) => {
   pauseListeners.add(listen)
   return () => pauseListeners.delete(listen)
+}
+
+// When the account's data last arrived, for the header and the phone menu. A
+// failed read leaves the last good time alone.
+let lastRead = null
+const readListeners = new Set()
+const noteRead = (at) => {
+  if (at === lastRead) return
+  lastRead = at
+  readListeners.forEach((listen) => listen())
+}
+const onRead = (listen) => {
+  readListeners.add(listen)
+  return () => readListeners.delete(listen)
+}
+export function LastRead() {
+  const at = useSyncExternalStore(onRead, () => lastRead)
+  return <span className="frame-updated" data-last-read="">{at ? <><span className="frame-updated-day">{formatDay(at)} · </span>Updated {formatTime(at)}</> : 'Not read yet'}</span>
 }
 
 /** How often the screen reloads by itself, and a button to reload it now. */
@@ -73,10 +96,6 @@ export default function ConnStatus({ write }) {
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
   const chipRef = useRef(null)
-  const listRef = useRef(null)
-  const [switching, setSwitching] = useState(false)
-  const [switchErr, setSwitchErr] = useState('')
-  const lastFetchRef = useRef(null)
   const [, forceTick] = useState(0)
 
   // Adopts only within 2s, which in practice means only VaultGate's read: the
@@ -106,7 +125,7 @@ export default function ConnStatus({ write }) {
   // from the tick before. On every other page nobody else asks and it fetches as
   // it always did, which also keeps the server's full aggregate warm for the
   // pages above.
-  const { data: rows, error: dataError, loading: dataLoading } = useApi('/api/data', { poll: 60000, adoptIfFresherThan: 45000, live: true })
+  const { data: rows, error: dataError, loading: dataLoading, readAtRef } = useApi('/api/data', { poll: 60000, adoptIfFresherThan: 45000, live: true })
 
   useEffect(() => {
     const onLocked = () => setLocked(true)
@@ -154,17 +173,11 @@ export default function ConnStatus({ write }) {
   const failedFeeds = (dataError || (feedsDegraded && !hasData && !marked.length) ? FEED_KEYS : marked)
     .filter((k) => pageFeeds.includes(k))
 
-  useEffect(() => {
-    if (hasData) lastFetchRef.current = Date.now()
-  }, [hasData])
-
-  // Focus goes into the list when it opens, onto the tenant in use. A listbox
-  // promises arrow keys, and they only mean something once focus is inside it.
-  useEffect(() => {
-    if (!open) return
-    const list = listRef.current
-    ;(list?.querySelector('[aria-selected="true"]') || list?.querySelector('[role="option"]'))?.focus()
-  }, [open])
+  // Every answer that carried something counts, an empty account's too.
+  // The time is the read's own: an answer the same as the last one changes no
+  // rows, so the 5s tick below is what brings a new time to the screen.
+  const arrived = !dataError && rows && (hasData || !feedsDegraded)
+  useEffect(() => { if (arrived) noteRead(readAtRef.current) })
 
   // Tick every 5s so the tooltip's "Xs ago" stays fresh.
   useEffect(() => {
@@ -211,9 +224,7 @@ export default function ConnStatus({ write }) {
   const knownName = status?.tenants?.find((t) => t.id === status?.active)?.label || ''
 
   const tenantName = knownName || status?.active || 'tenant'
-  const secsAgo = lastFetchRef.current
-    ? Math.round((Date.now() - lastFetchRef.current) / 1000)
-    : null
+  const secsAgo = lastRead ? Math.round((Date.now() - lastRead) / 1000) : null
   const title = `${tenantName} · last data fetch ${secsAgo === null ? 'never' : `${secsAgo}s ago`}`
 
   // The build version used to be spelled out here as `· v{version}`, which on a
@@ -228,36 +239,13 @@ export default function ConnStatus({ write }) {
   // vault has nothing to switch between.
   const canSwitch = !isLocked && tenants.length > 1
 
-  const switchTenant = async (id) => {
-    if (id === activeTenant || switching) return
-    setSwitching(true)
-    const r = await tokenFetch('/api/vault/active', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    })
-    const d = await r.json().catch(() => ({}))
-    if (d.ok) {
-      // RELOAD, deliberately. The server rotates its cache on a tenant switch
-      // (main.go's authReset), so nothing stale is served — but every panel in
-      // the browser keeps the PREVIOUS tenant's rows on screen until its own
-      // poll comes round, which is 15s on some tabs and 60s on others. The
-      // settings sheet's own tenant switch has always had this gap. A reader
-      // watching numbers that belong to the account they just left cannot tell
-      // that from a broken dashboard.
-      window.location.reload()
-      return
-    }
-    setSwitching(false)
-    setSwitchErr(d.error || 'Could not switch tenant.')
-  }
-
   // What a write would do, in words. Nothing is said until there is an answer,
   // and a failed read or `known: false` is "Can't tell" — never the last good
   // verdict, and never read-only. A locked or offline tenant says so in its state
   // word already and gets no permission words at all.
   let writeWords = ''
-  let writeTone = 'text-muted'
+  let writeTone = ''
+  let writeIcon = ''
   if (statusOk && !isLocked) {
     const writeTarget = write.data
     if (write.checking) {
@@ -273,10 +261,10 @@ export default function ConnStatus({ write }) {
       // a false statement. Settings names the account.
       const switched = typeof writeTarget.tenant === 'string' && !writeTarget.tenant.endsWith('/-')
       const elsewhere = switched ? ' in another account' : ''
-      writeWords = (writeTarget.writable ? 'Changes allowed' : 'Read-only') + elsewhere
+      writeWords = (writeTarget.writable ? 'Changes allowed' : 'Look only') + elsewhere
+      writeIcon = writeTarget.writable ? 'check' : 'lock'
       // A permission is not a status (DESIGN.md), so neither verdict takes
       // the warning colour; only "Can't tell", above, is a problem.
-      writeTone = 'text-muted'
     }
   }
 
@@ -309,23 +297,25 @@ export default function ConnStatus({ write }) {
             {stateWord}
           </span>
         )}
-        {writeWords && (
-          <span data-write className={writeTone}>{writeWords}</span>
-        )}
       </span>
       {/* A chip that opens a tenant list says so; one tenant is not a choice. */}
       {canSwitch && (
-        <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-dim">
-          <path d="M4 6l4 4 4-4" />
-        </svg>
+        <NavIcon name="caret" size={12} />
       )}
     </>
   )
   const chipCls = 'frame-conn'
+  // What a change would do stands on its own at the other end of the row, so a
+  // long account name cannot push it out of sight. It wraps, and is never cut.
+  const permission = writeWords && (
+    <span data-permission={writeIcon === 'check' ? 'allowed' : ''} className={`frame-permission ${writeTone}`}>
+      {writeIcon && <NavIcon name={writeIcon} size={14} />}<span data-write="">{writeWords}</span>
+    </span>
+  )
 
   if (!canSwitch) {
     return (
-      <span className="flex items-center min-w-0" title={`${title}${writeWords ? ` · ${writeWords}` : ''}`}>
+      <span className="frame-where" title={`${title}${writeWords ? ` · ${writeWords}` : ''}`}>
         {/* The browser's own popover: a tap opens it, Escape or a tap away closes it. */}
         <button type="button" popoverTarget="conn-details" className={chipCls}>
           {body}
@@ -333,39 +323,23 @@ export default function ConnStatus({ write }) {
         <div id="conn-details" popover="auto" onBeforeToggle={(e) => setOpen(e.newState === 'open')}>
           {open && [shownName, stateWord, writeWords].filter(Boolean).join(' · ')}
         </div>
+        {permission}
       </span>
     )
   }
 
-  // Escape closes the list and puts focus back on the chip that opened it;
-  // stopped so it does not also reach App.jsx's document-level Escape, which
-  // belongs to the nav menus. Up, Down, Home and End move between tenants.
-  //
-  // Tab closes it too, and is NOT prevented: focus is put back on the chip
-  // first, so the browser's own Tab then moves on from the chip in whichever
-  // direction was pressed. The list is one stop in the page's tab order, not
-  // one per tenant.
+  // The list takes the keys once it has focus; until its file is here the chip
+  // still closes it.
   const onMenuKey = (e) => {
-    if (!open) return
-    if (e.key === 'Escape' || e.key === 'Tab') {
-      if (e.key === 'Escape') e.stopPropagation()
-      setOpen(false)
-      chipRef.current?.focus()
-      return
-    }
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (!step && e.key !== 'Home' && e.key !== 'End') return
-    const options = [...listRef.current.querySelectorAll('[role="option"]:not([disabled])')]
-    if (!options.length) return
-    e.preventDefault()
-    const at = options.indexOf(document.activeElement)
-    const next =
-      e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : Math.max(0, Math.min(options.length - 1, at + step))
-    options[next].focus()
+    if (!open || (e.key !== 'Escape' && e.key !== 'Tab')) return
+    if (e.key === 'Escape') e.stopPropagation()
+    setOpen(false)
+    chipRef.current?.focus()
   }
 
   return (
-    <span className="frame-tenant flex items-center min-w-0" onKeyDown={onMenuKey}>
+    <span className="frame-where">
+    <span className="frame-tenant" onKeyDown={onMenuKey}>
       <button
         ref={chipRef}
         type="button"
@@ -373,44 +347,17 @@ export default function ConnStatus({ write }) {
         title={`${title}${writeWords ? ` · ${writeWords}` : ''} — click to switch tenant`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => { setSwitchErr(''); setOpen((o) => !o) }}
+        onClick={() => setOpen((o) => !o)}
       >
         {body}
       </button>
       {open && (
-        <>
-          {/* Click-away, behind the menu. A menu that only closes by reselecting
-              is a trap on a narrow screen. */}
-          <button type="button" aria-label="Close tenant menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
-          <div ref={listRef} role="listbox" aria-label="Switch tenant" className="frame-tenant-list mt-1.5 z-50 rounded-surface border border-border bg-card shadow-[var(--shadow-overlay)] py-1">
-            {tenants.map((t) => {
-              const isActive = t.id === activeTenant
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="option"
-                  aria-selected={isActive}
-                  disabled={switching}
-                  className={
-                    'w-full text-left px-2.5 py-1.5 flex items-center gap-2 disabled:opacity-60 ' +
-                    (isActive ? 'text-link font-medium bg-fill-quiet/50' : 'text-field-txt hover:bg-fill-row-hover')
-                  }
-                  onClick={() => switchTenant(t.id)}
-                >
-                  {/* The mark, not just the colour: the current row has to be
-                      identifiable without relying on seeing a hue. */}
-                  <span className="w-2.5 shrink-0 text-center">{isActive ? '✓' : ''}</span>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{t.label}</span>
-                </button>
-              )
-            })}
-            {switchErr && (
-              <div role="alert" className="px-2.5 py-1.5 text-note" style={{ color: 'var(--color-crit)' }}>{switchErr}</div>
-            )}
-          </div>
-        </>
+        <ControlBoundary fallback={<span role="status" className="absolute top-full left-0 z-50 rounded-surface border border-border bg-card px-2.5 py-1.5">Loading accounts… Settings can switch them too.</span>}>
+          <TenantList tenants={tenants} active={activeTenant} onClose={() => setOpen(false)} />
+        </ControlBoundary>
       )}
+    </span>
+    {permission}
     </span>
   )
 }

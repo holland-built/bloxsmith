@@ -40,7 +40,7 @@ import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
 import Palette, { OPEN_SEARCH } from './components/Palette.jsx'
 import UpdateButton from './components/UpdateButton.jsx'
 import { updateReady, useUpdate } from './lib/updateState.js'
-import ConnStatus, { RefreshControl } from './components/ConnStatus.jsx'
+import ConnStatus, { LastRead, RefreshControl } from './components/ConnStatus.jsx'
 import VaultGate from './components/VaultGate.jsx'
 // The Settings sheet is fetched when it is first opened. It is 19 KB that no
 // first paint needs, and with it in the entry file #provision went over the
@@ -68,6 +68,7 @@ import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
 import { PRESENT } from './lib/presentLink.js'
 import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
+const DocsPanel = lazy(() => import('./components/DocsPanel.jsx'))
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
@@ -78,6 +79,7 @@ import { JobRail, NavIcon } from './components/JobNav.jsx'
 import { navPages } from './lib/navPages.js'
 import { setView, useOffer, useView } from './lib/view.js'
 import ViewSwitch from './components/ViewSwitch.jsx'
+import PurposeSwitch from './components/PurposeSwitch.jsx'
 import ControlBoundary from './components/ax/ControlBoundary.jsx'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
@@ -338,6 +340,7 @@ export default function App() {
   const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
+  const [showPhoneHelp, setShowPhoneHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
   // The setup checklist: VaultGate sends bx:open-setup once, right after the
   // first key is saved; Settings opens it after that.
@@ -456,6 +459,21 @@ export default function App() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
   const settingsBtnRef = useRef(null)
+  // Help closes before focus can land, so this waits for it to be gone.
+  const phoneHelpWasOpen = useRef(false)
+  useEffect(() => {
+    if (phoneHelpWasOpen.current && !showPhoneHelp) setTimeout(() => btnRefs.current.menu?.focus())
+    phoneHelpWasOpen.current = showPhoneHelp
+  }, [showPhoneHelp])
+  // Settings opens from the header and from the foot of the side menu, and gives
+  // focus back to the one that was used while it is still on screen.
+  const settingsFrom = useRef(null)
+  const openSettings = (e) => { settingsFrom.current = e.currentTarget; setShowAccounts(true) }
+  const focusSettings = () => {
+    const from = settingsFrom.current
+    settingsFrom.current = null
+    ;(from?.getClientRects().length ? from : settingsBtnRef.current)?.focus()
+  }
   // A job is a destination of its own: Build a site has no menu line, but it
   // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
@@ -565,7 +583,7 @@ export default function App() {
     if (showAccounts) sheetWasOpen.current = true
     else if (sheetWasOpen.current) {
       sheetWasOpen.current = false
-      settingsBtnRef.current?.focus()
+      focusSettings()
     }
   }, [showAccounts])
 
@@ -581,7 +599,7 @@ export default function App() {
     if (showHeaderHelp) helpWasOpen.current = true
     else if (helpWasOpen.current) {
       helpWasOpen.current = false
-      settingsBtnRef.current?.focus()
+      focusSettings()
     }
   }, [showHeaderHelp])
 
@@ -618,9 +636,14 @@ export default function App() {
           <div className="frame-root">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} />
+            <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} foot={<>
+              {/* Every tab's label is a "## " heading in docs/TABS.md. */}
+              {groupOf(tab) && <PageHelp key={tab} anchor={activeLabel} />}
+              <button type="button" className="frame-foot-row" aria-label="Open Settings" aria-haspopup="dialog" aria-expanded={!!showAccounts} onClick={openSettings}><NavIcon name="settings" size={18} />Settings</button>
+            </>} />
             <div className="frame-col">
               <header ref={followHeader} className="frame-top">
+                <div className="frame-bar">
                 <HeaderOrder>
                 <div key="lead" className="frame-lead">
                   <span className="frame-phone-logo">{logo}</span>
@@ -644,6 +667,9 @@ export default function App() {
                       {openGroup === 'menu' && (
                         <SettingsBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
                           <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} allTabs={TABS} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
+                            brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
+                            onHelp={groupOf(tab) ? () => { setOpenGroup(null); setShowPhoneHelp(true) } : undefined}
+                            onSettings={() => { setOpenGroup(null); setShowAccounts(true) }}
                             onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
                             // The chosen row goes with the menu. Choosing the page already open
                             // changes no tab, so nothing else would give focus a place to land.
@@ -653,8 +679,7 @@ export default function App() {
                     </div>
                   </nav>
                 </div>
-                <div key="account" className="frame-where"><ConnStatus write={write} /></div>
-                <div key="search" className="frame-search hidden md:block"><OneBox tabs={shownTabs} jobs={searchable} opens={opens} /></div>
+                <div key="search" className="frame-search"><NavIcon name="search" /><OneBox tabs={shownTabs} jobs={searchable} opens={opens} /></div>
                 {/* The header's box is hidden on a phone; this opens the same search. */}
                 <button
                   key="find"
@@ -669,36 +694,34 @@ export default function App() {
                 {/* Opens the chat only: what is typed in Search stays there, and nothing is sent. */}
                 {allowed('ai') && (
                   <a key="ask" href="#ai" className="frame-ask" aria-current={tab === 'ai' ? 'page' : undefined}>
-                    <NavIcon name="ask" /><span>{PAGE_NAMES.ai}</span>
+                    {PAGE_NAMES.ai}
                   </a>
                 )}
                 <ViewSwitch key="view" />
-                <div key="tools" className="frame-tools">
-                  <UpdateButton />
-                  <RefreshControl />
-                  {/* Every tab's label is a "## " heading in docs/TABS.md. */}
-                  {groupOf(tab) && <PageHelp key={tab} anchor={activeLabel} />}
-                  <ThemeToggle />
+                <UpdateButton key="updates" />
+                <ThemeToggle key="theme" />
                   <button
+                    key="settings"
                     ref={settingsBtnRef}
                     type="button"
-                    onClick={() => setShowAccounts(true)}
+                    onClick={openSettings}
                     title={settingsNote ? `Settings — ${settingsNote.toLowerCase()}` : 'Settings'}
                     aria-label="Settings"
                     aria-description={settingsNote || undefined}
                     aria-haspopup="dialog"
-                    aria-expanded={showAccounts}
+                    aria-expanded={!!showAccounts}
                     className="frame-icon"
                   >
                     {settingsNote && <span aria-hidden="true" className="frame-dot" />}
-                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                      <path d="M2 5h7M13 5h1M2 11h1M7 11h7" />
-                      <circle cx="11" cy="5" r="1.6" />
-                      <circle cx="5" cy="11" r="1.6" />
-                    </svg>
+                    <NavIcon name="settings" />
                   </button>
-                </div>
                 </HeaderOrder>
+                </div>
+                <div className="frame-context">
+                  <PurposeSwitch />
+                  <ConnStatus write={write} />
+                  <div className="frame-read"><LastRead /><RefreshControl /></div>
+                </div>
               </header>
               {offer && <ControlBoundary fallback={null}><ViewOffer /></ControlBoundary>}
               {/* Novice has one History choice, so its pages are named here.
@@ -755,6 +778,8 @@ export default function App() {
             the same reason: inert content is not exposed at all, so a dialog
             rendered inside it would be unreachable by the pointer, the Tab key
             and a screen reader alike. */}
+        {/* Help from the phone menu, which has closed by now: focus goes back to its button. */}
+        {showPhoneHelp && <Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={() => setShowPhoneHelp(false)} /></Suspense>}
         {showHeaderHelp && <Suspense fallback={<p role="status">Loading Help…</p>}><HeaderHelp onClose={() => setShowHeaderHelp(false)} /></Suspense>}
         {showSetup && (
           <Suspense fallback={null}>

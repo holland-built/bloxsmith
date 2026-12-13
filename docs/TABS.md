@@ -8,7 +8,7 @@ The menu has six groups. Overview holds the current picture, Morning review and 
 
 Ask AI is beside Search at the top of every page. It opens the chat and sends nothing. Type the name of a page or job in Search and press Enter to open it; older names such as Provision and Editor work too.
 
-Settings stays on the button at the top right. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
+Settings stays on the button at the top, and at the foot of the menu. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
 
 Security events and Incidents are in Investigate, but their write buttons can change Infoblox. Their about blocks say Changes your Infoblox. Reading either page changes nothing.
 

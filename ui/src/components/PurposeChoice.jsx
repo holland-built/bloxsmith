@@ -1,17 +1,18 @@
 import { lazy, Suspense } from 'react'
-import { setPurpose, usePurpose } from '../lib/purpose.js'
+import { PURPOSE_NAMES, setPurpose, usePurpose } from '../lib/purpose.js'
 import { useGroups } from '../lib/groups.js'
 import './ax/choices.css'
 
 // "What is this Bloxsmith for?" (mockup demo.html, D 1: say what changes, two
 // large choices side by side). The same question in Finish setting up and in
-// Settings; both change the one saved answer (lib/purpose.js).
+// Settings, and the header's PurposeSwitch.jsx; all change the one saved answer
+// (lib/purpose.js).
 
 const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 
 const CHOICES = [
-  ['demo', 'Demos and practice', 'Adds a demo space named after you, and examples on every Make a change job. Examples only change that demo space.'],
-  ['network', 'My real network', 'No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.'],
+  ['demo', PURPOSE_NAMES.demo, 'Adds a demo space named after you, and examples on every Make a change job. Examples only change that demo space.'],
+  ['network', PURPOSE_NAMES.network, 'No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.'],
 ]
 
 export default function PurposeChoice({ idPrefix, removable = false, headingLevel = 3 }) {

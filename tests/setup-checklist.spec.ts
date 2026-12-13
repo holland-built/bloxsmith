@@ -61,7 +61,7 @@ test('3. Settings > Connections reopens it, showing ready site templates', async
   await world(page);
   await page.route('**/api/templates', (r) => json(r, [{ type: 'site', valid: true, name: 'test-site' }]));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Setup checklist' }).click();
   await expect(checklist(page)).toBeVisible({ timeout: 20_000 });

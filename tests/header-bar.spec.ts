@@ -63,7 +63,7 @@ test('All pages is plain sentence-case text, not mono capitals', async ({ page }
 });
 
 for (const [name, target, words] of [
-  ['read-only', writeTarget(), 'Read-only'],
+  ['read-only', writeTarget(), 'Look only'],
   ['changes allowed', writeTarget({ writable: true }), 'Changes allowed'],
   ["can't tell when the answer says it does not know", writeTarget({ known: false }), "Can't tell"],
 ] as const) {
@@ -142,7 +142,7 @@ test('granting or revoking in Settings changes the chip without waiting for a po
     return json(route, { ok: true });
   });
   await page.goto('/#overview');
-  await expect(chip(page)).toHaveText('Read-only');
+  await expect(chip(page)).toHaveText('Look only');
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Write access', exact: true }).click();
@@ -151,7 +151,7 @@ test('granting or revoking in Settings changes the chip without waiting for a po
   await expect(chip(page)).toHaveText('Changes allowed');
 
   await page.getByRole('button', { name: 'Make read-only' }).click();
-  await expect(chip(page)).toHaveText('Read-only');
+  await expect(chip(page)).toHaveText('Look only');
 });
 
 // THE NAME STAYS WHEN THE ESTATE DOES NOT. The chip used to put "feed error" or
@@ -180,7 +180,7 @@ test('an empty estate keeps the tenant name, and says no data beside it', async 
   await page.goto('/#overview');
   await expect(pill(page)).toContainText(TENANT);
   await expect(pill(page)).toContainText('empty');
-  await expect(pill(page)).toContainText('Read-only');
+  await expect(pill(page)).toContainText('Look only');
   await expect(pill(page)).not.toContainText("didn't load");
 });
 
@@ -223,7 +223,7 @@ test('the old verdict is not shown while a grant or revoke is being re-read', as
   // the wait, and a retry would pass in the instant after it ends.
   await page.waitForTimeout(300);
   await expect(page.locator('header').getByText('Changes allowed')).toHaveCount(0);
-  await expect(chip(page)).toHaveText('Read-only');
+  await expect(chip(page)).toHaveText('Look only');
 });
 
 test('an older answer cannot land after a newer one', async ({ page }) => {
@@ -243,11 +243,11 @@ test('an older answer cannot land after a newer one', async ({ page }) => {
   // event fired before that would find nobody there and prove nothing.
   await expect.poll(() => calls).toBe(1);
   await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
-  await expect(chip(page)).toHaveText('Read-only');
+  await expect(chip(page)).toHaveText('Look only');
 
   // Let the slow, older answer arrive. It must not put the old verdict back.
   await page.waitForTimeout(1800);
-  await expect(chip(page)).toHaveText('Read-only');
+  await expect(chip(page)).toHaveText('Look only');
 });
 
 test('switching to read-write from the Provision page updates the chip', async ({ page }) => {
@@ -258,7 +258,7 @@ test('switching to read-write from the Provision page updates the chip', async (
     return json(route, { ok: true });
   });
   await page.goto('/#provision');
-  await expect(chip(page)).toHaveText('Read-only');
+  await expect(chip(page)).toHaveText('Look only');
 
   await page.getByRole('button', { name: 'Switch to read-write' }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();

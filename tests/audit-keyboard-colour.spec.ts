@@ -50,14 +50,18 @@ test.describe('side menu', () => {
     test.describe(name, () => {
       test.use(use);
 
-      test('Shift+Tab from the page top reaches the last link of an open group, and Tab returns', async ({ page }) => {
+      test('Shift+Tab from the page top reaches the foot of the menu, then the last link of an open group, and Tab returns', async ({ page }) => {
         await open(page, 'overview');
         const last = page.locator('.frame-rail .menu-page').last();
         await expect(last).toHaveCount(1);
         await page.locator('.frame-top').locator('a:visible,button:visible,input:visible').first().focus();
+        for (const name of ['Open Settings', 'Help for this page']) {
+          await page.keyboard.press('Shift+Tab');
+          await expect(page.locator('.frame-rail').getByRole('button', { name, exact: true })).toBeFocused();
+        }
         await page.keyboard.press('Shift+Tab');
         await expect(last).toBeFocused();
-        await page.keyboard.press('Tab');
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
         expect(await focusedIs(page, '.frame-top *')).toBe(true);
       });
     });

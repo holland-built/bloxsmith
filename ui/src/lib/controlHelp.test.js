@@ -31,12 +31,15 @@ const ALLOWED_KEYS = new Set(['label', 'what'])
 const EXPECTED = [
   'all-pages',
   'search-box',
-  'view',
+  'ask-ai',
   'updates',
+  'view',
+  'theme',
+  'settings',
+  'purpose',
   'connection-status',
   'refresh',
-  'settings',
-  'theme',
+  'help',
   'density',
 ]
 

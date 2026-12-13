@@ -34,14 +34,14 @@ test.beforeEach(async ({ page }) => {
 test('hovering changes neither the menu width nor the open groups', async ({ page }) => {
   await page.goto('/#overview');
   await expect(rail(page)).toBeVisible();
-  expect(await railWidth(page)).toBe(256);
+  expect(await railWidth(page)).toBe(232);
   const left = await pageLeft(page);
   for (const name of GROUPS) {
     const before = await group(page, name).getAttribute('aria-expanded');
     await group(page, name).hover();
     await page.waitForTimeout(400);
     await expect(group(page, name)).toHaveAttribute('aria-expanded', before!);
-    expect(await railWidth(page)).toBe(256);
+    expect(await railWidth(page)).toBe(232);
     expect(await pageLeft(page)).toBe(left);
   }
   await expect(page.locator('.frame-panel')).toHaveCount(0);
@@ -215,7 +215,7 @@ test('reduced motion: folding a group does not animate the menu width', async ({
   await group(page, 'Demos').click();
   const duration = await rail(page).evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(duration.split(',').every((value) => parseFloat(value) === 0)).toBe(true);
-  expect(await railWidth(page)).toBe(256);
+  expect(await railWidth(page)).toBe(232);
 });
 
 for (const width of [768, 961, 1200, 1440, 2000]) {
@@ -225,6 +225,8 @@ for (const width of [768, 961, 1200, 1440, 2000]) {
     await openGroups(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     expect(await pageLeft(page)).toBe(await railWidth(page));
+    // Slimmer on a narrow computer, and never anything in between.
+    expect(await railWidth(page)).toBe(width <= 1160 ? 195 : 232);
   });
 }
 

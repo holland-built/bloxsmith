@@ -541,7 +541,7 @@ test('12: account, refresh, theme and spacing keep working in both views, and a 
   const chip = header.getByRole('button', { name: /Baseline Tenant/ });
   for (const [i, name] of (['Advanced', 'Novice'] as const).entries()) {
     await pick(page, name).click();
-    await expect(header.locator('[data-write]')).toHaveText('Read-only');
+    await expect(header.locator('[data-write]')).toHaveText('Look only');
     await expect(header.locator('[data-state]')).toContainText("didn't load");
     await chip.click();
     const list = header.locator('.frame-tenant-list');

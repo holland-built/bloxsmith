@@ -262,13 +262,13 @@ async function asks(page: Page) {
   return sent;
 }
 
-for (const width of [1440, 1000, 390]) test(`3: ${width}px: Ask AI sits beside Search and opens the chat without sending what Search holds`, async ({ page }) => {
+for (const width of [1440, 1000]) test(`3: ${width}px: Ask AI sits beside Search and opens the chat without sending what Search holds`, async ({ page }) => {
   await world(page);
   const sent = await asks(page);
   await page.setViewportSize({ width, height: 844 });
   await page.goto('/#overview');
-  const search = width === 390 ? page.getByRole('button', { name: 'Search', exact: true }) : page.locator('[data-onebox]');
-  if (width !== 390) await search.fill(Q);
+  const search = page.locator('[data-onebox]');
+  await search.fill(Q);
   const [s, a] = [(await search.boundingBox())!, (await headerAsk(page).boundingBox())!];
   expect(a.x - (s.x + s.width), 'just right of Search').toBeGreaterThanOrEqual(0);
   expect(a.x - (s.x + s.width)).toBeLessThanOrEqual(24);
@@ -280,7 +280,26 @@ for (const width of [1440, 1000, 390]) test(`3: ${width}px: Ask AI sits beside S
   await expect(page).toHaveURL(/#ai$/);
   await expect(headerAsk(page)).toHaveAttribute('aria-current', 'page');
   await expect(chat(page)).toHaveValue('');
-  if (width !== 390) await expect(search).toHaveValue(Q);
+  await expect(search).toHaveValue(Q);
+  await page.waitForTimeout(400);
+  expect(sent).toEqual([]);
+});
+
+// The phone header has no room for it, so it is at the foot of the menu.
+test('3: 390px: Ask AI is at the foot of the menu and opens the chat without sending', async ({ page }) => {
+  await world(page);
+  const sent = await asks(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#overview');
+  await page.locator('header button[data-menu]').click();
+  await headerAsk(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#ai$/);
+  await expect(page.locator('header [role="menu"]')).toHaveCount(0);
+  await expect(page.locator('main')).toBeFocused();
+  await expect(chat(page)).toHaveValue('');
+  await page.locator('header button[data-menu]').click();
+  await expect(headerAsk(page)).toHaveAttribute('aria-current', 'page');
   await page.waitForTimeout(400);
   expect(sent).toEqual([]);
 });
@@ -432,9 +451,10 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       await expect(first).toBeFocused();
       expect(await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
     }
-    for (const name of ['Help for this page', 'Settings', 'Refresh now']) await expect(page.getByRole('banner').getByRole('button', { name }).first()).toBeInViewport();
+    if (width < 768) await page.locator('header button[data-menu]').click();
+    for (const name of ['Help for this page', 'Open Settings', 'Refresh now']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport();
     await expect(headerAsk(page)).toBeInViewport();
-    await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Read-only/);
+    await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Look only/);
   });
 }
 
@@ -443,14 +463,17 @@ test.describe('touch', () => {
   test('13: Search and Ask AI can be tapped on a phone, and each is a full-size target', async ({ page }) => {
     await world(page);
     await page.goto('/#reports');
+    await page.locator('header button[data-menu]').tap();
     for (const target of [page.getByRole('button', { name: 'Search', exact: true }), headerAsk(page)]) {
       const box = (await target.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36);
     }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Search', exact: true }).tap();
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
     await page.keyboard.press('Escape');
+    await page.locator('header button[data-menu]').tap();
     await headerAsk(page).tap();
     await expect(page.locator('main h1')).toHaveText('Ask AI');
   });

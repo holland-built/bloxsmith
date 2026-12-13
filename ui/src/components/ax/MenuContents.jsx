@@ -10,9 +10,9 @@ export default function MenuContents({ groups, Item }) {
   </Fragment>)
   return groups.map(group => group.label ? <div key={group.key} role="group" aria-label={group.label}>
     {group.href
-      ? <Item label={group.label} href={group.href} onClick={group.onClick} data-value={group.key} aria-current={group.current ? 'page' : undefined}
+      ? <Item icon={group.icon} label={group.label} href={group.href} onClick={group.onClick} data-value={group.key} aria-current={group.current ? 'page' : undefined}
           className="ax-menu-row ax-menu-group" endContent={group.current ? <span aria-hidden="true">✓</span> : undefined} />
-      : <div aria-hidden="true" className="px-2.5 pt-2 pb-1 text-note text-dim">{group.label}</div>}
+      : <div aria-hidden="true" className="px-2.5 pt-2 pb-1 text-note text-dim">{group.icon}{group.label}</div>}
     {group.note && <p aria-hidden="true" className="menu-group-note">{group.note}</p>}
     {rows(group.items)}
   </div> : <Fragment key={group.key}>{rows(group.items)}</Fragment>)

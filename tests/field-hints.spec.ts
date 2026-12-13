@@ -87,7 +87,7 @@ test('adding the first connection: the key box asks a password manager to stay o
 
 test('in Settings, the add and change key boxes, the integration key and the dashboard token all ask a password manager to stay out', async ({ page }) => {
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
   // Present in the page whether or not their section is showing.
   await staysOut(page.locator('#tm-axur-key'));

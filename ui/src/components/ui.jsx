@@ -1,4 +1,5 @@
 import { lazy, Suspense, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
+import { NavIcon } from './JobNav.jsx'
 import { createPortal } from 'react-dom'
 import { useFontsLoaded } from '../lib/fonts.js'
 import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, useViaScope, ViaScope } from '../lib/api.js'
@@ -3026,11 +3027,7 @@ export function PageHelp({ anchor }) {
         aria-label="Help for this page"
         className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-control text-copy text-txt hover:bg-fill-row-hover"
       >
-        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.5" />
-          <path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.75c-.5.2-.8.6-.8 1.1v.4" strokeLinecap="round" />
-          <circle cx="8" cy="11.6" r=".5" fill="currentColor" stroke="none" />
-        </svg>
+        <NavIcon name="help" />
         <span className="hidden sm:inline">Help</span>
       </button>
       {open && createPortal(

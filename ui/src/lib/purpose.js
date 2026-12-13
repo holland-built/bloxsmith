@@ -13,6 +13,7 @@ import { useGroups } from './groups.js'
 
 const STORAGE_KEY = 'purpose'
 export const PURPOSES = ['network', 'demo']
+export const PURPOSE_NAMES = { network: 'My real network', demo: 'Demos and practice' }
 export const DEFAULT_PURPOSE = 'network'
 
 export function normalizePurpose(raw) {

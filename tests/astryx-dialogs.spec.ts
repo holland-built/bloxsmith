@@ -45,6 +45,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await expect(help).toBeVisible();
     await shot('help');
     await page.keyboard.press('Escape');
+    if (width === 390) await page.getByRole('button', { name: 'All pages', exact: true }).click();
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const docs = page.getByRole('dialog', { name: 'Help: Overview' });
     await expect(docs).toBeVisible();
