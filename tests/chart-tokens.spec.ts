@@ -134,8 +134,8 @@ for (const theme of ['light', 'dark'] as const) {
       const td = status.closest('td')!;
       return { text: cs.color, bg: getComputedStyle(td).backgroundColor };
     });
-    expect(selectedText.bg).toBe(theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
-    expect(selectedText.text).toBe(theme === 'light' ? 'rgb(191, 46, 55)' : 'rgb(255, 112, 93)');
+    expect(selectedText.bg).toBe(theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    expect(selectedText.text).toBe(theme === 'light' ? 'rgb(175, 40, 31)' : 'rgb(255, 155, 146)');
   });
 }
 

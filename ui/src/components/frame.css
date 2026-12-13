@@ -6,7 +6,7 @@
   --frame-rail: 84px;
   --frame-rail-open: 232px;
   --frame-tint: var(--color-accent-muted);
-  --frame-hover: var(--color-accent-muted);
+  --frame-hover: var(--color-fill-row-hover);
 }
 
 .frame-root { min-height: 100dvh; display: flex; }
@@ -30,10 +30,10 @@
 .frame-menu-btn[aria-expanded='true'] { background: var(--frame-tint); color: var(--color-txt); }
 .frame-dot {
   position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: var(--radius-mark);
-  background: var(--color-accent); border: 2px solid var(--color-bg); box-sizing: content-box;
+  background: var(--color-accent-mark); border: 2px solid var(--color-bg); box-sizing: content-box;
 }
 :is(.frame-icon, .frame-menu-btn, .frame-logo, .frame-tools button, .frame-tools select):focus-visible {
-  outline: 2px solid var(--color-accent); outline-offset: 1px;
+  outline: 2px solid var(--color-accent-mark); outline-offset: 1px;
 }
 
 /* ---------- top row ---------- */
@@ -84,7 +84,9 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 /* It changes size only when the caret is pressed, and then the page moves over. */
 .frame-rail {
   flex: none; width: var(--frame-rail); position: relative; z-index: 20;
-  background: var(--color-card); border-inline-end: 1px solid var(--color-card-border);
+  background: var(--color-rail); border-inline-end: 1px solid var(--color-rail); color: var(--color-on-rail);
+  --color-txt: var(--color-rail-text); --color-muted: var(--color-rail-muted); --color-border: var(--color-rail-line);
+  --color-accent-mark: var(--color-rail-mark);
 }
 .frame-rail[data-full] { width: var(--frame-rail-open); }
 .frame-rail-inner { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
@@ -161,6 +163,16 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .menu-page[aria-current='page'] { background: var(--color-accent-muted); font-weight: 600; }
 .menu-group-caret { display: inline-flex; rotate: -90deg; }
 .menu-group-heading[aria-expanded='true'] .menu-group-caret { rotate: 0deg; }
-.menu-group-heading:focus-visible, .menu-page:focus-visible { outline: 2px solid var(--color-txt); outline-offset: -2px; }
-@media (hover: hover) { .menu-group-heading:hover, .menu-page:not([aria-current='page']):hover { background: var(--color-bg); } }
+.menu-group-heading:focus-visible, .menu-page:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: -2px; }
+@media (hover: hover) { .menu-group-heading:hover, .menu-page:not([aria-current='page']):hover { background: var(--color-fill-row-hover); } }
 @media (pointer: coarse) { .menu-group-heading, .menu-page { min-height: 44px; } }
+
+/* The side menu is dark in both themes: the mockup's green row, white words and
+   a bright square for the page you are on. The phone's All pages list is a
+   pop-up over the page, so it keeps the page's own colours. */
+.frame-rail .menu-page[aria-current='page'] { position: relative; background: var(--color-rail-active); color: var(--color-on-rail); }
+.frame-rail .menu-page[aria-current='page']::after { content: ''; position: absolute; inset-inline-end: 10px; top: calc(50% - 4px); width: 8px; height: 8px; background: var(--color-rail-mark); }
+@media (hover: hover) { .frame-rail :is(.menu-group-heading, .menu-page):hover { background: var(--color-rail-active); color: var(--color-on-rail); } }
+@media (forced-colors: active) { .frame-rail .menu-page[aria-current='page']::after { background: Highlight; } }
+/* A customer logo drawn for a white page stays on white in the light theme. */
+:root[data-theme='light'] .frame-rail .frame-logo img { background: var(--color-bg); }

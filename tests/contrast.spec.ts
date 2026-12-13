@@ -377,16 +377,16 @@ test('dark theme: all eleven house root tokens resolve to hex', async ({ page })
   await open(page, 'dark', '#overview');
   await expect(page.locator('html')).toHaveAttribute('data-astryx-theme', 'bloxsmith-house');
   const expected = {
-    '--color-background-body': '#08090a',
-    '--color-background-card': '#141516',
-    '--color-text-primary': '#f7f8f8',
-    '--color-text-secondary': '#8a8f98',
-    '--color-border': '#23252a',
-    '--color-accent': '#0071e3',
-    '--color-accent-hover': '#006ad6',
-    '--color-accent-pressed': '#005fc2',
-    '--color-accent-muted': '#1c1d21',
-    '--color-link': '#2997ff',
+    '--color-background-body': '#101815',
+    '--color-background-card': '#101815',
+    '--color-text-primary': '#f3faf6',
+    '--color-text-secondary': '#b4c5bd',
+    '--color-border': '#34473d',
+    '--color-accent': '#09663e',
+    '--color-accent-hover': '#05492c',
+    '--color-accent-pressed': '#043a23',
+    '--color-accent-muted': '#123b2c',
+    '--color-link': '#81efaf',
     '--color-on-accent': '#ffffff',
   };
   const actual = await page.evaluate(names => {
@@ -402,8 +402,8 @@ for (const theme of ['dark', 'light'] as const) {
     await open(page, theme, '#overview');
     const tokens = ['--color-bg', '--color-card', '--color-txt', '--color-muted', '--color-border', '--color-accent', '--color-on-accent', '--color-accent-muted', '--color-field-border'];
     const expected = theme === 'light'
-      ? ['#ffffff', '#f5f5f7', '#1d1d1f', '#66666b', '#d2d2d7', '#0071e3', '#ffffff', '#e8e8ed', '#86868b']
-      : ['#08090a', '#141516', '#f7f8f8', '#8a8f98', '#23252a', '#0071e3', '#ffffff', '#1c1d21', '#62666d'];
+      ? ['#ffffff', '#ffffff', '#14221e', '#52645d', '#d8e1dd', '#09663e', '#ffffff', '#e9f8f0', '#73867d']
+      : ['#101815', '#101815', '#f3faf6', '#b4c5bd', '#34473d', '#09663e', '#ffffff', '#123b2c', '#6f867b'];
     const actual = await page.evaluate((names) => {
       const style = getComputedStyle(document.documentElement);
       return names.map((name) => style.getPropertyValue(name).trim().toLowerCase().replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3'));

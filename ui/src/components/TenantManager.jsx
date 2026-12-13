@@ -19,7 +19,7 @@ import Button from './ax/Button.jsx'
 
 const inCls =
   `${FIELD_CLS} w-full`
-const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-bg'
+const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-fill-row-hover'
 
 // The seven sections of the drawer, in the order they are listed.
 const SECTIONS = [
@@ -481,7 +481,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 onClick={() => setSection(s.id)}
                 className={
                   'shrink-0 h-8 px-3 rounded-control text-copy text-left whitespace-nowrap ' +
-                  (section === s.id ? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-bg hover:text-txt')
+                  (section === s.id ? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-row-hover hover:text-txt')
                 }
               >
                 {s.label}

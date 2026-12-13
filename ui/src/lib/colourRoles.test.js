@@ -5,10 +5,11 @@
 //
 // Until 2026-10-03 one token, --color-accent, was the button fill, the chart
 // line and the mark for "healthy". That worked while the accent was a
-// near-white. The Apple-Linear palette now shares a blue hue between buttons and series,
-// while keeping separate tokens; green means healthy only:
+// near-white. The picked look makes buttons green, charts stay blue, and a healthy
+// state is a yellower green that always has its word or icon beside it:
 //
-//   --color-accent   what you click or focus
+//   --color-accent   the fill of what you click
+//   --color-accent-mark  a focus ring or a picked edge
 //   --color-series   a measured series: a chart line, a bar that is not a state
 //   --color-ok       a state: healthy, valid, allowed
 //
@@ -68,8 +69,8 @@ function contrast(fg, bg) {
 }
 
 const HOUSE = {
-  dark: ['#08090a', '#141516', '#f7f8f8', '#8a8f98', '#23252a', '#0071e3', '#ffffff', '#1c1d21', '#62666d', '#2997ff', '#64af4c', '#ff705d', '#ffce2f'],
-  light: ['#ffffff', '#f5f5f7', '#1d1d1f', '#66666b', '#d2d2d7', '#0071e3', '#ffffff', '#e8e8ed', '#86868b', '#0066cc', '#198100', '#c9303a', '#8a6a00'],
+  dark: ['#101815', '#101815', '#f3faf6', '#b4c5bd', '#34473d', '#09663e', '#ffffff', '#123b2c', '#6f867b', '#81efaf', '#64af4c', '#ff9b92', '#ffcb82'],
+  light: ['#ffffff', '#ffffff', '#14221e', '#52645d', '#d8e1dd', '#09663e', '#ffffff', '#e9f8f0', '#73867d', '#08643a', '#198100', '#af281f', '#854309'],
 }
 const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'link', 'ok', 'crit', 'warn']
 const CHART_PALETTE = {
@@ -95,7 +96,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
   })
 
   test(`${name}: primary button states use the house colours and readable white text`, () => {
-    for (const [state, hex] of [['hover', '#006ad6'], ['pressed', '#005fc2']]) {
+    for (const [state, hex] of [['hover', '#05492c'], ['pressed', '#043a23']]) {
       assert.equal(value(block, `--color-accent-${state}`), hex)
       assert.ok(contrast(value(block, '--color-on-accent'), value(block, `--color-accent-${state}`)) >= 4.5)
     }
@@ -105,29 +106,34 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     assert.match(css, /\.bg-accent\.text-on-accent:not\(:disabled\):not\(\[class\*="hover:"\]\):hover\s*\{ background-color: var\(--color-accent-hover\)/)
   })
 
-  test(`${name}: every converted alias and chart role matches Apple-Linear`, () => {
+  test(`${name}: every converted alias and chart role matches the picked look`, () => {
     const expected = Object.fromEntries(HOUSE_NAMES.map((token, i) => [token, HOUSE[name][i]]))
     for (const [tokens, source] of [
       [['card-border', 'line', 'line-2', 'grid', 'chart-grid', 'chart-axis'], 'border'],
-      [['border-hover', 'other', 'chart-other', 'chart-no-data-edge'], 'field-border'],
+      [['border-hover'], 'field-border'],
       [['field'], 'background-body'],
       [['txt', 'field-txt', 'chart-tooltip-text'], 'text-primary'],
       [['muted', 'dim', 'tick', 'chart-tick', 'chart-tooltip-muted', 'other-text'], 'text-secondary'],
-      [['pick-bg', 'chart-no-data'], 'accent-muted'],
+      [['pick-bg'], 'accent-muted'],
       [['link'], 'link'], [['status-success'], 'ok'],
-      [['sev-high', 'status-error'], 'crit'], [['status-warning', 'status-warning-edge'], 'warn'],
+      [['sev-high'], 'crit'],
     ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
+    // The charts keep the colours they had before the new look, so these are pinned apart from it.
+    const chart = name === 'dark'
+      ? { other: '#62666d', 'chart-other': '#62666d', 'chart-no-data': '#1c1d21', 'chart-no-data-edge': '#62666d', 'status-error': '#ff705d', 'status-warning': '#ffce2f', 'status-warning-edge': '#ffce2f' }
+      : { other: '#86868b', 'chart-other': '#86868b', 'chart-no-data': '#e8e8ed', 'chart-no-data-edge': '#86868b', 'status-error': '#c9303a', 'status-warning': '#8a6a00', 'status-warning-edge': '#8a6a00' }
+    for (const [token, hex] of Object.entries(chart)) assert.equal(value(block, `--color-${token}`), hex, token)
     assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
     assert.equal(value(block, '--color-purple'), CHART_PALETTE[name].series[3])
-    assert.equal(value(block, '--color-purple-text'), name === 'dark' ? '#20929e' : '#097480')
-    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#1c1d21' : '#f2f2f7')
+    assert.equal(value(block, '--color-purple-text'), name === 'dark' ? '#4fb3be' : '#097480')
+    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#18231e' : '#f5f8f7')
     for (const family of ['series', 'sequential', 'diverging']) {
       CHART_PALETTE[name][family].forEach((hex, i) => assert.equal(value(block, `--color-${family}-${i + 1}`), hex))
     }
     assert.equal(value(block, '--color-status-warning-fill'), '#ffce2f')
     assert.equal(value(block, '--color-chart-tooltip'), name === 'dark' ? '#1c1d21' : '#ffffff')
     assert.equal(value(block, '--color-chart-tooltip-border'), name === 'dark' ? '#62666d' : '#d2d2d7')
-    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#08090a' : '#ffffff')
+    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#101815' : '#ffffff')
     assert.equal(value(block, '--color-pick-ring'), 'transparent')
     assert.equal(value(block, '--shadow-surface'), 'none')
     assert.equal(value(block, '--shadow-chart-tooltip'), value(block, '--shadow-overlay'))
@@ -177,17 +183,39 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     assert.equal(value(block, track), value(block, '--color-chart-other'))
     assert.ok(contrast(value(block, track), value(block, '--color-card')) >= 3)
     assert.equal(value(block, selected), value(block, '--color-accent-muted'))
-    assert.equal(value(block, hover), value(block, '--color-bg'))
+    assert.equal(value(block, hover), value(block, '--color-fill-row-hover'))
     for (const token of [track, selected, hover]) assert.notEqual(value(block, token), value(block, '--color-card'))
     assert.notEqual(value(block, selected), value(block, hover))
   })
 
   test(`${name}: fields and focus rings remain visible`, () => {
     for (const bg of ['bg', 'card', 'field']) {
-      for (const fg of ['field-border', 'accent']) {
+      for (const fg of ['field-border', 'accent-mark']) {
         assert.ok(contrast(value(block, `--color-${fg}`), value(block, `--color-${bg}`)) >= 3, `${fg} on ${bg}`)
       }
     }
+  })
+}
+
+for (const [name, block] of [['dark', dark], ['light', light]]) {
+  test(`${name}: the side menu is the same readable dark rail`, () => {
+    const rail = { rail: '#0b1915', 'rail-text': '#d3e1db', 'rail-muted': '#afc4ba', 'rail-line': '#31443a', 'rail-active': '#1a3027', 'on-rail': '#ffffff', 'rail-mark': '#5fed83' }
+    for (const [token, hex] of Object.entries(rail)) assert.equal(value(block, `--color-${token}`), hex, token)
+    for (const bg of ['rail', 'rail-active']) {
+      for (const fg of ['rail-text', 'rail-muted', 'on-rail']) assert.ok(contrast(rail[fg], rail[bg]) >= 4.5, `${fg} on ${bg}`)
+      assert.ok(contrast(rail['rail-mark'], rail[bg]) >= 3, `mark on ${bg}`)
+    }
+    const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
+    assert.match(frame, /\.frame-rail \.menu-page\[aria-current='page'\] \{[^}]*background: var\(--color-rail-active\); color: var\(--color-on-rail\)/)
+  })
+
+  // Astryx draws from its own copy of the palette. One set of colours, two files.
+  test(`${name}: the Astryx theme and index.css name the same colours`, async () => {
+    const source = fs.readFileSync(path.join(SRC, 'theme/houseTheme.js'), 'utf8')
+    const theme = Object.fromEntries([...source.matchAll(/'(--color-[\w-]+)': \['([^']+)', '([^']+)'\]/g)].map(([, t, l, d]) => [t, (name === 'dark' ? d : l).toLowerCase()]))
+    const shared = Object.keys(theme).filter((token) => value(block, token))
+    assert.ok(shared.length >= 40, `compared ${shared.length}`)
+    for (const token of shared) assert.equal(value(block, token), theme[token], token)
   })
 }
 
@@ -312,7 +340,7 @@ test('"healthy" is drawn in the ok colour, not the button colour', () => {
   assert.match(ui, /label:\s*'Healthy',\s*color:\s*'var\(--color-ok\)'/, 'utilStatus draws Healthy in something other than --color-ok')
 })
 
-// THE BUTTON BLUE IS NOT A TEXT COLOUR.
+// THE BUTTON GREEN IS NOT A TEXT COLOUR.
 //
 // --color-accent is a fill: white sits on it at 4.60. As letters on the page it
 // measured 4.1:1 in dark and 4.2:1 in light (Security's Block action and its
@@ -378,7 +406,7 @@ test('border greys are never used as fills and mark greys are never used as text
 
 test('Settings Appearance keeps the selected-row fill separate from hover fills', () => {
   const settings = fs.readFileSync(path.join(SRC, 'components/TenantManager.jsx'), 'utf8')
-  assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-bg hover:text-txt'/)
+  assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-row-hover hover:text-txt'/)
 })
 
 test('chart furniture and tooltips use their named chart roles', () => {

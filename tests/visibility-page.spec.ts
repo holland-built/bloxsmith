@@ -245,7 +245,7 @@ for (const theme of ['light', 'dark']) test(`house surfaces and tooltip text in 
   await expect(first).toHaveCSS('box-shadow', 'none');
   await expect(first).toHaveCSS('border-radius', '12px');
   await first.click();
-  await expect(first).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+  await expect(first).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
   const how = page.locator('.vis-links').first().locator('.ov-tipwrap').nth(1);
   await page.keyboard.press('Tab');
   await how.focus();

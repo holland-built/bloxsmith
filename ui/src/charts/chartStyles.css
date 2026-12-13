@@ -16,12 +16,12 @@
 .chart-sideways-zero { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--color-chart-tick); }
 .chart-state-rows .chart-sideways-rows { gap: 8px; }
 .chart-state-rows .chart-sideways-heading { display: grid; grid-template-columns: minmax(0, 1fr) max-content 36px; gap: 12px; margin-bottom: 3px; }
-.chart-state-rows .chart-sideways-track { height: 10px; border-radius: 4px; background: var(--color-accent-muted); }
+.chart-state-rows .chart-sideways-track { height: 10px; border-radius: 4px; background: var(--color-chart-no-data); }
 .chart-state-rows .chart-sideways-mark { left: 0; height: 100%; border-radius: 4px; }
 .chart-state-percent { color: var(--color-muted); text-align: right; font-variant-numeric: tabular-nums; }
 .chart-state-rows .chart-sideways-mark[data-state="warn"], .chart-share-fill[data-state="warn"] { border: 1px solid var(--color-status-warning-edge); }
 .chart-share { height: 30px; display: flex; align-items: center; }
-.chart-share-track { width: 100%; height: 6px; overflow: hidden; border-radius: 3px; background: var(--color-accent-muted); box-shadow: inset 0 0 0 1px var(--color-border); }
+.chart-share-track { width: 100%; height: 6px; overflow: hidden; border-radius: 3px; background: var(--color-chart-no-data); box-shadow: inset 0 0 0 1px var(--color-border); }
 .chart-share-fill { display: block; height: 100%; }
 .chart-trend { position: relative; height: 30px; margin-inline: 4px; color: var(--color-series-1); }
 .chart-trend svg { display: block; width: 100%; height: 100%; }
@@ -40,7 +40,7 @@
 .chart-big-number { --text-figure: var(--chart-number-size); font-size: var(--text-figure); line-height: 1.05; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
 .chart-ring-number { --text-figure: var(--chart-ring-number-size); font-size: var(--text-figure); line-height: 1.05; letter-spacing: -.02em; font-weight: 600; font-variant-numeric: tabular-nums; max-width: 62px; overflow-wrap: anywhere; text-align: center; }
 @media (hover: hover) {
-  .chart-show-all:hover { background: var(--color-accent-muted); }
+  .chart-show-all:hover { background: var(--color-fill-row-hover); }
 }
 @media print {
   .chart-drawing, .chart-sideways { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

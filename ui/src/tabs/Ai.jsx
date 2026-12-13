@@ -711,7 +711,7 @@ function ChatCard({ panelId }) {
         ref={askRef}
         type="button"
         className="shrink-0 min-w-16 px-4.5 py-2 border border-transparent bg-clip-border rounded-control text-copy font-medium text-on-accent disabled:opacity-40"
-        style={{ background: busy ? COLORS.crit : COLORS.accent, color: busy ? 'var(--color-on-crit)' : 'var(--color-on-accent)' }}
+        style={{ background: busy ? COLORS.crit : COLORS.accentFill, color: busy ? 'var(--color-on-crit)' : 'var(--color-on-accent)' }}
         // The second press of a double-click on Ask must not stop it.
         onClick={(e) => { if (!busy) submit(); else if (e.detail < 2) stop() }}
         disabled={!busy && (!input.trim() || !accepted(egress))}

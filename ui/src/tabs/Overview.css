@@ -3,10 +3,10 @@
    selection, numbers with their words in tips. Both themes
    follow the shared app tokens. Meaning colours match the app's ok, warn and crit. */
 .ov-look {
-  --ov-card: var(--color-card); --ov-soft: var(--color-accent-muted);
+  --ov-card: var(--color-card); --ov-soft: var(--color-fill-quiet);
   --ov-ink: var(--color-txt); --ov-ink2: var(--color-muted); --ov-muted: var(--color-muted);
   --ov-line: var(--color-border); --ov-line2: var(--color-border);
-  --ov-accent: var(--color-accent); --ov-ok: var(--color-ok); --ov-warn: var(--color-warn); --ov-crit: var(--color-crit);
+  --ov-accent: var(--color-accent-mark); --ov-ok: var(--color-ok); --ov-warn: var(--color-warn); --ov-crit: var(--color-crit);
   display: flex; flex-direction: column; gap: 16px;
   color: var(--ov-ink); font-variant-numeric: tabular-nums;
 }
@@ -30,7 +30,7 @@
    accent tint is the one the briefing's item buttons use. */
 /* A quiet filled secondary button. */
 .ov-btn { border: 1px solid var(--color-border); min-height: 28px; padding: 0 12px; border-radius: var(--radius-control); font: inherit; font-size: var(--text-copy); color: var(--color-field-txt); background: var(--color-card); cursor: pointer }
-.ov-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px }
+.ov-btn:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px }
 @media (hover: hover) { .ov-btn:hover { border-color: var(--color-border-hover) } }
 @media (pointer: coarse) { .ov-btn { min-height: 44px } }
 
@@ -119,7 +119,7 @@
 .ov-day { height: 16px; min-width: 0; border-radius: 5px; display: block }
 .ov-day.ok { background: var(--color-ok) }
 /* Review carries a dark foot, so it differs from Needs action without colour. */
-.ov-day.warn { background: linear-gradient(to top, var(--color-status-warning-foot) 0 6px, transparent 6px) var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-crit) }
+.ov-day.warn { background: linear-gradient(to top, var(--color-status-warning-foot) 0 6px, transparent 6px) var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-status-error) }
 .ov-day.none { background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
 
 .ov-dot { display: inline-block; width: 8px; height: 8px; @apply rounded-full; flex: none; background: var(--ov-muted) }

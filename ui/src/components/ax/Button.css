@@ -1,4 +1,4 @@
-/* Secondary keeps Astryx's own grey fill with no border: the picked preview (B1). */
+/* Secondary keeps Astryx's own quiet fill with no border: the picked preview (B1). */
 
 /* Labels stay at the panel's body size, also on phones where the house theme
    raises the base size; a 16px Try again beside 14px text looked out of place. */
@@ -14,7 +14,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-element, 10px);
   font-weight: 500;
-  background-color: var(--color-accent-muted);
+  background-color: var(--color-neutral);
   color: var(--color-text-primary);
 }
 .ax-button-plain[data-variant="primary"] {

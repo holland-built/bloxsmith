@@ -57,24 +57,32 @@
   unicode-range: U+0100-0130, U+0132-0148, U+014A-0151, U+0154-01C3, U+01C5-0254, U+0256-027B, U+027E-0284, U+0286-0290, U+0292-02A4, U+02A6-02BA, U+02BD-02C5, U+02C7-02D9, U+02DB, U+02DD-0303, U+0306-0307, U+0309-030A, U+030C, U+030F, U+0313, U+0315, U+031B, U+0323, U+0326-0328, U+032C, U+0337-0338, U+0342-0343, U+0346-036F, U+0374-0376, U+037A-037F, U+0384-038A, U+038C, U+038E-0393, U+0395-03A1, U+03A3-03D7, U+03DC-03DD, U+03F0-03F6, U+03F9-03FA, U+03FC-0479, U+0480-049D, U+04A0-04FF, U+052F, U+0E3F, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-1DF5, U+1DFC-1E9B, U+1E9D-1F15, U+1F18-1F1D, U+1F20-1F45, U+1F48-1F4D, U+1F50-1F57, U+1F59, U+1F5B, U+1F5D, U+1F5F-1F7D, U+1F80-1FB4, U+1FB6-1FC4, U+1FC6-1FD3, U+1FD6-1FDB, U+1FDD-1FEF, U+1FF2-1FF4, U+1FF6-1FFE, U+2070-2071, U+2074-208E, U+2090-209C, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20C0, U+20DB-20DE, U+20E8, U+20F0, U+2100-2101, U+2103, U+2105-2106, U+2109, U+2113, U+2116-2117, U+211E-2121, U+2126, U+212A-212B, U+212E, U+2132, U+213B, U+214D, U+2150-217F, U+2183-2186, U+2189, U+2202, U+2205-2206, U+220F, U+2211, U+221A, U+221E, U+222B, U+2236, U+2295-2298, U+2303-2305, U+2325-2327, U+232B, U+2380, U+2387, U+238B, U+23CE-23CF, U+2423, U+2460-2468, U+24B6-24CF, U+24EA, U+2600, U+2605-2606, U+263C, U+2661, U+2665, U+266A-266B, U+26A0, U+2717, U+2756, U+2764, U+2780-2788, U+27EF, U+27F5-27FA, U+2913, U+2A38, U+2B06, U+2B12-2B13, U+2B1C, U+2B24, U+2C7C, U+2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF, U+A92E, U+E000, U+E002-E05E, U+E06A-E0BD, U+E0C8-E0CC, U+E0DC-E0E6, U+E0F3-E0F5, U+E106, U+E109-E10A, U+E10C-E10F, U+E111-E113, U+E117-E118, U+E121-E122, U+E124, U+E12A-E15E, U+E163, U+E1C3, U+E1D2-E1DF, U+E1E1-E2DC, U+EE01-EE07, U+EE09-EE0A, U+EE0C-EE12, U+EE14, U+EE17, U+EE1D-EE45, U+EE47-EE84, U+EE87-EED6, U+EED8-EEE1, U+F6C3, U+1F12F-1F149, U+1F16A-1F16B, U+1F850, U+1F852;
 }
 
-/* Apple light, Linear dark, with the existing Astryx corner scale.
+/* The picked new look (2026-12-13): a white or deep green-black page, green
+   actions and a dark side menu, with the existing Astryx corner scale.
    Existing token names remain aliases so components keep their roles.
    Chart colours are declared here; their wiring is the next conversion step. */
 @theme {
   --container-ledger: 1118px;
-  --color-background-body: #08090A;
-  --color-background-card: #141516;
-  --color-text-primary: #F7F8F8;
-  --color-text-secondary: #8A8F98;
-  --color-border: #23252A;
-  --color-accent: #0071E3;
-  --color-accent-hover: #006AD6;
-  --color-accent-pressed: #005FC2;
-  /* The restore preview uses the same blue action as the rest of the app. */
-  --color-action-solid: #0071E3;
-  --color-on-action: #FFFFFF;
-  --color-accent-muted: #1C1D21;
+  --color-background-body: #101815;
+  --color-background-card: #101815;
+  --color-text-primary: #F3FAF6;
+  --color-text-secondary: #B4C5BD;
+  --color-border: #34473D;
+  --color-accent: #09663E;
+  --color-accent-hover: #05492C;
+  --color-accent-pressed: #043A23;
+  /* The restore preview uses the same green action as the rest of the app. */
+  --color-action-solid: var(--color-accent);
+  --color-on-action: var(--color-on-accent);
+  --color-accent-muted: #123B2C;
   --color-pick-bg: var(--color-accent-muted);
+  /* The mark that says "this one": focus rings, picked edges, drop lines. The
+     button fill is the same green in both themes and too dark for a thin line
+     on the dark page, so border, ring and outline utilities take the mark. */
+  --color-accent-mark: #5FED83;
+  --border-color-accent: var(--color-accent-mark);
+  --ring-color-accent: var(--color-accent-mark);
+  --outline-color-accent: var(--color-accent-mark);
 
   --color-bg: var(--color-background-body);
   --color-card: var(--color-background-card);
@@ -82,38 +90,38 @@
   --color-line: var(--color-border);
   --color-line-2: var(--color-border);
   /* Text-bearing fills are separate from decorative border greys. */
-  --color-fill-quiet: #1C1D21;
-  --color-fill-row-hover: #1C1D21;
-  --color-fill-hover: #23252A;
-  --color-other-text: #8A8F98;
+  --color-fill-quiet: #18231E;
+  --color-fill-row-hover: #18231E;
+  --color-fill-hover: #34473D;
+  --color-other-text: #B4C5BD;
   --color-field: var(--color-background-body);
   --color-border-hover: var(--color-field-border);
   /* Fields need a stronger edge than the decorative card border. */
-  --color-field-border: #62666D;
+  --color-field-border: #6F867B;
   --color-txt: var(--color-text-primary);
   --color-field-txt: var(--color-text-primary);
   --color-muted: var(--color-text-secondary);
   --color-dim: var(--color-text-secondary);
   --color-grid: var(--color-border);
   --color-tick: var(--color-text-secondary);
-  --color-link: #2997FF;
+  --color-link: #81EFAF;
   /* A measured series and a healthy state remain separate roles. */
   --color-series: #2997FF;
   --color-purple: #1E8A96;
   --color-ok: #64AF4C;
-  --color-warn: #FFCE2F;
-  --color-crit: #FF705D;
+  --color-warn: #FFCB82;
+  --color-crit: #FF9B92;
   --color-other: #62666D;
-  --color-sev-high: #FF705D;
+  --color-sev-high: #FF9B92;
   /* Astryx: small marks, controls, and cards/menus. Dashboard pills stay pills. */
   --radius-surface: 12px;
   --radius-control: 10px;
   --radius-mark: 6px;
 
   --color-on-accent: #FFFFFF;
-  --color-on-crit: #08090A;
-  --color-on-ok: #08090A;
-  --color-on-warn: #08090A;
+  --color-on-crit: #101815;
+  --color-on-ok: #101815;
+  --color-on-warn: #101815;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
   /* ---------- type: three sizes, and weight carries the rest ----------
@@ -165,22 +173,30 @@
 /* Keep app root reads as hex: the generated Astryx theme layer overrides
    Tailwind's @theme defaults on html[data-astryx-theme]. */
 :root {
-  --color-background-body: #08090A;
-  --color-background-card: #141516;
-  --color-text-primary: #F7F8F8;
-  --color-text-secondary: #8A8F98;
-  --color-border: #23252A;
-  --color-accent: #0071E3;
-  --color-accent-hover: #006AD6;
-  --color-accent-pressed: #005FC2;
-  --color-accent-muted: #1C1D21;
-  --color-link: #2997FF;
+  --color-background-body: #101815;
+  --color-background-card: #101815;
+  --color-text-primary: #F3FAF6;
+  --color-text-secondary: #B4C5BD;
+  --color-border: #34473D;
+  --color-accent: #09663E;
+  --color-accent-hover: #05492C;
+  --color-accent-pressed: #043A23;
+  --color-accent-muted: #123B2C;
+  --color-link: #81EFAF;
   --color-on-accent: #FFFFFF;
 }
 
 :root {
+  /* The side menu is the same dark rail in both themes, so it has its own set. */
+  --color-rail: #0B1915;
+  --color-rail-text: #D3E1DB;
+  --color-rail-muted: #AFC4BA;
+  --color-rail-line: #31443A;
+  --color-rail-active: #1A3027;
+  --color-on-rail: #FFFFFF;
+  --color-rail-mark: #5FED83;
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
-  --color-purple-text: #20929E;
+  --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
   --color-series-1: #2997FF;
   --color-chart-time-quiet: #1C5FA8;
@@ -198,13 +214,13 @@
   --color-status-success: var(--color-ok);
   /* Quiet healthy marks still clear 3:1 on cards and bar tracks. */
   --color-status-success-quiet: color-mix(in srgb, var(--color-ok) 76%, transparent);
-  --color-status-error: var(--color-crit);
-  --color-status-warning: var(--color-warn);
+  --color-status-error: #FF705D;
+  --color-status-warning: #FFCE2F;
   --color-status-warning-fill: #FFCE2F;
-  --color-status-warning-edge: var(--color-warn);
+  --color-status-warning-edge: #FFCE2F;
   --color-status-warning-foot: #6B4A00;
   --color-chart-other: var(--color-other);
-  --color-chart-no-data: var(--color-accent-muted);
+  --color-chart-no-data: #1C1D21;
   --color-chart-no-data-edge: var(--color-other);
   /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
   --color-sequential-1: #12283F;
@@ -228,58 +244,61 @@
   --color-chart-tooltip-muted: var(--color-text-secondary);
   --shadow-chart-tooltip: var(--shadow-overlay);
 
-  --pill-crit-bg: var(--color-background-body);
+  --pill-crit-bg: #48221F;
   --pill-crit-fg: var(--color-crit);
-  --pill-warn-bg: var(--color-background-body);
+  --pill-warn-bg: #402C14;
   --pill-warn-fg: var(--color-warn);
   --pill-ok-bg: #1e3324;
   --pill-ok-fg: var(--color-ok);
-  --pill-neutral-bg: var(--color-accent-muted);
+  --pill-neutral-bg: var(--color-fill-quiet);
   --pill-neutral-fg: var(--color-text-secondary);
   --shadow-surface: none;
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / .35);
   --color-pick-ring: transparent;
   --color-scrim: rgb(0 0 0 / .4);
   --color-ok-on-pick: #64AF4C;
-  --color-crit-on-pick: #FF705D;
-  --color-warn-on-pick: #FFCE2F;
+  --color-crit-on-pick: #FF9B92;
+  --color-warn-on-pick: #FFCB82;
 }
 
 :root[data-theme="light"] {
   --color-ok-on-pick: #177900;
-  --color-crit-on-pick: #BF2E37;
-  --color-warn-on-pick: #806200;
+  --color-crit-on-pick: #AF281F;
+  --color-warn-on-pick: #854309;
   /* Measured quiet fill: all house status text clears 4.5:1 here. */
-  --color-fill-quiet: #F2F2F7;
-  --color-fill-row-hover: #E8E8ED;
-  --color-fill-hover: #D2D2D7;
+  --color-fill-quiet: #F5F8F7;
+  --color-fill-row-hover: #F5F8F7;
+  --color-fill-hover: #D8E1DD;
   --color-purple-text: #097480;
   --color-other: #86868B;
-  --color-other-text: #66666B;
-  --color-sev-high: #C9303A;
+  --color-other-text: #52645D;
+  --color-sev-high: #AF281F;
   --pill-neutral-bg: var(--color-fill-quiet);
   --pill-neutral-fg: var(--color-text-secondary);
   --color-background-body: #FFFFFF;
-  --color-background-card: #F5F5F7;
-  --color-text-primary: #1D1D1F;
-  --color-text-secondary: #66666B;
-  --color-border: #D2D2D7;
-  --color-accent: #0071E3;
-  --color-accent-hover: #006AD6;
-  --color-accent-pressed: #005FC2;
-  --color-accent-muted: #E8E8ED;
-  --color-field-border: #86868B;
-  --color-link: #0066CC;
+  --color-background-card: #FFFFFF;
+  --color-text-primary: #14221E;
+  --color-text-secondary: #52645D;
+  --color-border: #D8E1DD;
+  --color-accent: #09663E;
+  --color-accent-hover: #05492C;
+  --color-accent-pressed: #043A23;
+  --color-accent-muted: #E9F8F0;
+  --color-accent-mark: #168550;
+  --color-field-border: #73867D;
+  --color-link: #08643A;
   --color-series: #0071E3;
   --color-purple: #0A7E8C;
   --color-ok: #198100;
-  --color-warn: #8A6A00;
-  --color-crit: #C9303A;
+  --color-warn: #854309;
+  --color-crit: #AF281F;
   --color-on-accent: #FFFFFF;
   --color-on-ok: #FFFFFF;
   --color-on-crit: #FFFFFF;
   --color-on-warn: #FFFFFF;
   --pill-ok-bg: #f1f8ee;
+  --pill-crit-bg: #FFEDEA;
+  --pill-warn-bg: #FFF1D9;
   --shadow-surface: none;
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / .12);
 
@@ -294,13 +313,13 @@
   --color-series-7: #8250DF;
   --color-series-8: #5B6B7F;
   --color-status-success: var(--color-ok);
-  --color-status-error: var(--color-crit);
-  --color-status-warning: var(--color-warn);
+  --color-status-error: #C9303A;
+  --color-status-warning: #8A6A00;
   --color-status-warning-fill: #FFCE2F;
-  --color-status-warning-edge: var(--color-warn);
+  --color-status-warning-edge: #8A6A00;
   --color-status-warning-foot: #6B4A00;
   --color-chart-other: var(--color-other);
-  --color-chart-no-data: var(--color-accent-muted);
+  --color-chart-no-data: #E8E8ED;
   --color-chart-no-data-edge: var(--color-other);
   /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
   --color-sequential-1: #DCEBFB;
@@ -838,7 +857,7 @@ a.text-link,
    !important only where a call site sets the colour inline.
 
    A button group that picks one thing is a row of pills, and the picked one is
-   a quiet grey fill. Overview's tiles (.ov-kpi) keep their
+   a pale green fill. Overview's tiles (.ov-kpi) keep their
    own pick. Text stays --color-txt, so 4.5:1 holds on the tint. */
 /* 22px, not 999px: a one-line button (up to 44px tall) is still a full pill,
    and anything taller (a two-line choice, a row that wraps) gets rounded
@@ -868,7 +887,7 @@ main .pick-on {
   outline-offset: 2px;
 }
 [data-chart-appearance] button:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-accent-mark);
   outline-offset: 4px;
 }
 /* A ticked row: the same tint, with the ring down its left edge. */
@@ -973,4 +992,7 @@ main tr:has(input[type="checkbox"]:checked) > td,
     .bg-accent.text-on-accent:not(:disabled):not([class*="hover:"]):hover { background-color: var(--color-accent-hover) }
   }
   .bg-accent.text-on-accent:not(:disabled):not([class*="hover:"]):active { background-color: var(--color-accent-pressed) }
+  /* The mark colour cannot be seen on the green button itself. */
+  .bg-accent.border-accent { border-color: var(--color-accent) }
+  .bg-accent.text-on-accent:focus-visible { --tw-ring-color: var(--color-on-accent) }
 }
