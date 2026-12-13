@@ -46,8 +46,10 @@ test.describe('phone header', () => {
       await page.getByRole('button', { name: 'All pages', exact: true }).click();
       const items = page.getByRole('menu', { name: 'All pages' }).getByRole('menuitem');
       await expect(items.first()).toBeVisible({ timeout: 20_000 });
-      const widths = await items.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-      expect(Math.min(...widths), `icon widths ${widths}`).toBeGreaterThanOrEqual(44);
+      // The menu's plain stand-in is swapped for the real one as that loads (ax/Menu.jsx).
+      // A row measured in that moment is already off the page and says 0.
+      await expect.poll(() => items.evaluateAll((els) => Math.min(...els.map((e) => Math.round(e.getBoundingClientRect().width)))),
+        { message: 'narrowest All pages target' }).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     });
   }
