@@ -131,12 +131,13 @@ func TestWriteGuard_RealUIEventSource_Allowed(t *testing.T) {
 	}
 }
 
-// All five GET-verb mutating streams behave identically.
+// All seven GET-verb mutating streams behave identically.
 func TestWriteGuard_AllSSEStreams_ExploitRejectedUIAllowed(t *testing.T) {
 	streams := []string{
 		"/api/provision/stream", "/api/provision/site/stream",
 		"/api/provision/seed-demo/stream", "/api/teardown/site/stream",
 		"/api/teardown/seed-demo/stream",
+		"/api/provision/demo/stream", "/api/teardown/demo/stream",
 	}
 	for _, p := range streams {
 		g := testGuard()
@@ -530,6 +531,30 @@ func TestStartupNote(t *testing.T) {
 		got := c.g.StartupNote()
 		if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, c.want) {
 			t.Errorf("%s: note = %q, want substring %q", c.name, got, c.want)
+		}
+	}
+}
+
+// The Demo server's streams build and destroy a VM, its address and its DNS, so
+// they need the same proof as the site streams, and the same audit entry.
+func TestWriteGuard_DemoStreamsRefusedWithoutProofAndAudited(t *testing.T) {
+	for _, p := range []string{"/api/provision/demo/stream", "/api/teardown/demo/stream"} {
+		g := testGuard()
+		var audited []string
+		g.Audit = func(event, _, _, path string) { audited = append(audited, event+" "+path) }
+
+		w := httptest.NewRecorder()
+		if !g.WriteGuard(w, req("GET", p+"?dry=0", nil)) || w.Code != http.StatusForbidden {
+			t.Errorf("%s: a loopback GET with no Origin, Referer or Sec-Fetch-Site got %d, want 403", p, w.Code)
+		}
+		if len(audited) != 0 {
+			t.Errorf("%s: a refused request was audited as authorized: %v", p, audited)
+		}
+		if !guarded(g, req("GET", p+"?dry=0", map[string]string{"Sec-Fetch-Site": "same-origin"})) {
+			t.Errorf("%s: the dashboard's own EventSource was rejected", p)
+		}
+		if len(audited) != 1 || audited[0] != "write-authorized "+p {
+			t.Errorf("%s: audit entries = %v, want one write-authorized", p, audited)
 		}
 	}
 }

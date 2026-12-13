@@ -194,11 +194,16 @@ type reverseZonePlan struct {
 }
 
 // planReverseZones is the read half of the reverse-zone step: for each
-// subnet, look up whether its reverse zone exists. Depends on subnets, which
-// is itself a read (findSubnets), so this still runs entirely within the
-// PLAN phase — it does not depend on any delete.
-func (d *SiteDecommissioner) planReverseZones(subnets []any) ([]reverseZonePlan, error) {
-	var planned []reverseZonePlan
+// subnet, look up whether its reverse zone exists, and whether a network
+// outside this site still needs it (reverseZoneInUse, reverse_zone_use.go).
+// Each zone is decided once, however many of the site's subnets share it.
+// Depends on subnets, which is itself a read (findSubnets), so this still runs
+// entirely within the PLAN phase — it does not depend on any delete.
+//
+// kept is the zones that exist and stay, each with the reason, for the result.
+func (d *SiteDecommissioner) planReverseZones(subnets []any) (planned []reverseZonePlan, kept []any, err error) {
+	kept = []any{}
+	decided := map[string]bool{}
 	for _, s := range subnets {
 		sm := asMap(s)
 		cidr, ok := intCoerce(sm["cidr"])
@@ -211,23 +216,33 @@ func (d *SiteDecommissioner) planReverseZones(subnets []any) ([]reverseZonePlan,
 		}
 		fq, err := cspq(fqdn)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		vw, err := cspq(d.viewID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		existing, err := d.e.Rest.GetStrict("/api/ddi/v1/dns/auth_zone", map[string]string{
 			"_filter": fmt.Sprintf(`fqdn=="%s" and view=="%s"`, fq, vw)})
 		if err != nil {
-			return nil, perrWrap(err, "failed to read reverse DNS zone %s: %s", fqdn, upstreamPublic(err))
+			return nil, nil, perrWrap(err, "failed to read reverse DNS zone %s: %s", fqdn, upstreamPublic(err))
 		}
 		if len(existing) == 0 {
 			continue
 		}
-		planned = append(planned, reverseZonePlan{fqdn: fqdn, zoneID: pyStr(asMap(existing[0])["id"]), body: asMap(existing[0])})
+		zoneID := pyStr(asMap(existing[0])["id"])
+		if decided[zoneID] {
+			continue
+		}
+		decided[zoneID] = true
+		if reason := d.reverseZoneInUse(pyStr(sm["address"]), cidr, subnets); reason != "" {
+			d.emit(M{"step": fmt.Sprintf("%sKeeping reverse DNS zone: %s  %s", dryPrefix(d.cfg.DryRun), fqdn, reason)})
+			kept = append(kept, M{"id": zoneID, "fqdn": fqdn, "reason": reason})
+			continue
+		}
+		planned = append(planned, reverseZonePlan{fqdn: fqdn, zoneID: zoneID, body: asMap(existing[0])})
 	}
-	return planned, nil
+	return planned, kept, nil
 }
 
 // planHosts is the read half of the host step: read EVERY host and filter
@@ -504,7 +519,7 @@ func (d *SiteDecommissioner) Decommission() (M, error) {
 	result := M{"site": d.cfg.Site, "ip_space": d.cfg.IPSpace, "dry_run": d.cfg.DryRun,
 		"dns_zone_fqdn": d.cfg.DNSZone(), "dns_zone_deleted": false,
 		"dhcp_ranges_deleted": []any{}, "reverse_zones_deleted": []any{},
-		"subnets_deleted": []any{}, "hosts_deleted": []any{}}
+		"reverse_zones_kept": []any{}, "subnets_deleted": []any{}, "hosts_deleted": []any{}}
 
 	// --- PLAN: every read needed to decide what to delete happens before any
 	// delete runs. All seven reads (space, view, subnets, forward zone,
@@ -532,10 +547,11 @@ func (d *SiteDecommissioner) Decommission() (M, error) {
 	if err != nil {
 		return nil, err
 	}
-	reverseZones, err := d.planReverseZones(subnets)
+	reverseZones, reverseKept, err := d.planReverseZones(subnets)
 	if err != nil {
 		return nil, err
 	}
+	result["reverse_zones_kept"] = reverseKept
 	hosts, err := d.planHosts()
 	if err != nil {
 		return nil, err

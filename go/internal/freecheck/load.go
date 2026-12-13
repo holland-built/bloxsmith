@@ -157,6 +157,17 @@ func Cached(c *rest.Client, scope Scope) (*Snapshot, error) {
 	return snap.Clone(), nil
 }
 
+// NetworksOver is the filter for every network that overlaps lo to hi: those
+// starting inside it, plus each one that could contain lo.
+func NetworksOver(lo, hi netip.Addr) string {
+	f := fmt.Sprintf(`(address>="%s" and address<="%s")`, lo, hi)
+	for b := 0; b <= lo.BitLen(); b++ {
+		p, _ := lo.Prefix(b)
+		f += fmt.Sprintf(` or (address=="%s" and cidr==%d)`, p.Addr(), b)
+	}
+	return f
+}
+
 // Around is Load for Apply: a fresh read of only what can clash with the
 // addresses lo to hi, so Apply does not wait for the whole tenant. Networks
 // are those starting inside lo..hi plus every network that could contain lo
@@ -170,17 +181,12 @@ func Around(c *rest.Client, scope Scope, lo, hi netip.Addr) (*Snapshot, error) {
 		return Load(c, scope)
 	}
 	inSpan := fmt.Sprintf(`address>="%s" and address<="%s"`, lo, hi)
-	nets := "(" + inSpan + ")"
-	for b := 0; b <= lo.BitLen(); b++ {
-		p, _ := lo.Prefix(b)
-		nets += fmt.Sprintf(` or (address=="%s" and cidr==%d)`, p.Addr(), b)
-	}
 	scoped := []list{listSpaces}
 	for _, l := range lists(scope)[1:] {
 		f := inSpan
 		switch l.path {
 		case listBlocks.path, listSubnets.path:
-			f = nets
+			f = NetworksOver(lo, hi)
 		case listRanges.path:
 			f = fmt.Sprintf(`start<="%s" and end>="%s"`, hi, lo)
 		}

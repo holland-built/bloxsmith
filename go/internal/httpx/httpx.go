@@ -34,6 +34,8 @@ func DefaultMutatingPaths() map[string]bool {
 		"/api/provision/seed-demo/stream": true,
 		"/api/teardown/site/stream":       true,
 		"/api/teardown/seed-demo/stream":  true,
+		"/api/provision/demo/stream":      true,
+		"/api/teardown/demo/stream":       true,
 		"/api/selfservice/allocate":       true,
 		"/api/dns/records":                true,
 		"/api/provision/block":            true,
@@ -225,7 +227,7 @@ func (g *Guard) SameOrigin(r *http.Request) bool {
 }
 
 // WriteOKStrict is the CSRF gate for a state-changing request that arrives on a
-// SAFE VERB — the five SSE provision/teardown streams, which the UI must drive
+// SAFE VERB — the seven SSE provision/teardown streams, which the UI must drive
 // with EventSource (a GET). It is WriteOK minus the loopback fallback.
 //
 // The fallback is the vulnerability: a hostile page the operator visits can fire
@@ -327,7 +329,7 @@ func (g *Guard) WriteGuard(w http.ResponseWriter, r *http.Request) bool {
 	path := strings.SplitN(r.URL.Path, "?", 2)[0]
 	mutating := g.IsMutating(path)
 	if mutating || unsafeAPIWrite(r.Method, path) {
-		// A mutating route reached on a safe verb (the five SSE streams) gets
+		// A mutating route reached on a safe verb (the seven SSE streams) gets
 		// the strict fetch-metadata gate — the loopback fallback is forgeable
 		// by any page the operator visits. See WriteOKStrict.
 		ok := false
