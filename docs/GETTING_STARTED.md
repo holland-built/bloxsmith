@@ -16,6 +16,13 @@ On a new installation, create a vault passphrase and save your Infoblox API key 
 
 Not checked means Bloxsmith could not establish the answer. It does not mean the service is healthy. Updated shows when the readings arrived.
 
+## Pick how much the menu shows
+
+1. Find Novice and Advanced at the top.
+2. Choose Novice for five plain choices, or Advanced for every page.
+
+Switching keeps your page and your answers. In Novice, All pages, reports and settings at the end of the menu opens the full menu. Where this guide names a page inside a group, such as Overview > Overview, it means the Advanced menu.
+
 ## Try one Preview
 
 1. Open Make a change > Reserve an IP.

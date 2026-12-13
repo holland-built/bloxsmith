@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import Menu from './components/ax/Menu.jsx'
 // Every tab is fetched on demand. Before this, all 15 were static imports and
 // the app shipped as one ~903 KB file, so opening #provision — a tab with no
@@ -62,7 +63,9 @@ import { useHashParams } from './lib/hash.js'
 import HeaderOrder from './components/HeaderOrder.jsx'
 import OneBox from './components/OneBox.jsx'
 import { JobRail, NavIcon } from './components/JobNav.jsx'
-import { navPages } from './lib/navPages.js'
+import { ALL_PAGES, navPages, noviceMenu } from './lib/navPages.js'
+import { setView, useView } from './lib/view.js'
+import ViewSwitch, { ViewOffer } from './components/ViewSwitch.jsx'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg } from './components/BrandLogo.jsx'
@@ -295,19 +298,35 @@ class TabErrorBoundary extends Component {
   }
 }
 
-// The footer remains outside role=menu: refresh is a separate control.
-const MenuPanel = ({ ref, groups, tab, onPick, onClose, anchor, onKeyDown }) => (
-  <Menu ref={ref} label="All pages" anchor={anchor} onClose={onClose} onKeyDown={onKeyDown}
-    className="absolute left-0 top-full mt-2 z-50"
-    groups={groups.map(group => ({ ...group, key: group.id, current: group.id === tab, onClick: onPick,
+// The same two menus as the side rail: five choices in Novice, with the way to
+// the rest at the end, and every page in Advanced.
+const menuGroups = ({ groups, tabs, tab, view, onPick, onAllPages }) => view === 'novice'
+  ? [{ key: 'novice', items: [
+      ...noviceMenu(groups, tabs).map((e) => ({ key: e.id, label: e.label, 'aria-label': e.label, description: e.hint, href: e.href, current: e.pageId === tab, onClick: onPick })),
+      { key: 'all-pages', label: ALL_PAGES, onClick: onAllPages, hasCloseOnSelect: false },
+    ] }]
+  : groups.map(group => ({ ...group, key: group.id, current: group.id === tab, onClick: onPick,
       items: navPages(group, TABS).map(t => ({ key: t.id, label: t.label, heading: t.heading,
         href: t.href || `#${t.id}`, current: t.id === tab, onClick: onPick })),
-    }))}
+    }))
+
+// The footer remains outside role=menu: refresh is a separate control.
+const MenuPanel = ({ ref, anchor, onClose, onKeyDown, ...menu }) => (
+  <Menu ref={ref} label="All pages" anchor={anchor} onClose={onClose} onKeyDown={onKeyDown}
+    className="absolute left-0 top-full mt-2 z-50"
+    data-novice-menu={menu.view === 'novice' ? '' : undefined}
+    groups={menuGroups(menu)}
     footer={<div className="frame-menu-foot"><span>Automatic refresh</span><RefreshControl /></div>} />
 )
 
+// A browser that blocks saved settings still opens the app, without a logo.
+const savedDomain = () => {
+  try { return localStorage.getItem('orgDomain') || '' } catch { return '' }
+}
+
 export default function App() {
   const [tab, setTab] = useState(hashTab)
+  const view = useView()
   const params = useHashParams()
   const navTab = tab === 'automate'
     ? ({ ip: 'selfservice', network: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
@@ -335,7 +354,7 @@ export default function App() {
     window.addEventListener('bx:open-setup', open)
     return () => window.removeEventListener('bx:open-setup', open)
   }, [])
-  const [brandDomain, setBrandDomain] = useState(() => localStorage.getItem('orgDomain') || '')
+  const [brandDomain, setBrandDomain] = useState(savedDomain)
   const [logoBust, setLogoBust] = useState(0)
   const { info: updateInfo, phase: updatePhase } = useUpdate()
   const updateIsReady = updateReady(updateInfo)
@@ -410,6 +429,7 @@ export default function App() {
     return id === 'automate' ? jobOn(switches, new URLSearchParams(query).get('job')) : allowed(id)
   }
   const shownIndexes = INDEX_PAGES.filter((p) => allowed(p.id)).map((p) => ({ ...p, words: '' }))
+  const historyPages = navPages(GROUPS.find((g) => g.id === 'history'), shownTabs)
   // With Product off, a plain address lands on the first page there is.
   const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
   useEffect(() => {
@@ -488,13 +508,26 @@ export default function App() {
   // focus enters the menu on open, arrows move inside it — are what makes the
   // role true. Escape and outside-click are handled above; this deliberately
   // does not grow a second copy of them.
-  const menuItems = () => [...(menuRef.current?.querySelectorAll('a[role="menuitem"]') ?? [])]
+  const menuItems = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])]
 
   useEffect(() => {
     if (!openGroup) return
     // The panel renders in this same commit, so by here it exists.
+    // `view` too: All pages swaps the five choices for the full list in place.
     menuRef.current?.querySelector('a[role="menuitem"]')?.focus()
-  }, [openGroup])
+  }, [openGroup, view])
+
+  // "All pages, reports and settings · Advanced": the full menu in one press,
+  // with the keyboard at its first page. The rail has it from 768px up, the All
+  // pages menu below that.
+  const showAllPages = () => {
+    const phone = !window.matchMedia('(min-width: 768px)').matches
+    flushSync(() => {
+      setView('advanced')
+      if (phone) setOpenGroup('menu')
+    })
+    if (!phone) document.querySelector('[data-job-rail] a')?.focus()
+  }
 
   const onMenuKey = (e) => {
     const items = menuItems()
@@ -596,7 +629,7 @@ export default function App() {
           <div className="frame-root">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} />
+            <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} />
             <div className="frame-col">
               <header className="frame-top">
                 <HeaderOrder>
@@ -620,7 +653,7 @@ export default function App() {
                         <span className="sr-only">All pages</span>
                       </button>
                       {openGroup === 'menu' && (
-                        <MenuPanel ref={menuRef} groups={shownGroups} tab={navTab} anchor={btnRefs.current.menu}
+                        <MenuPanel ref={menuRef} groups={shownGroups} tabs={shownTabs} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
                           onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
                           // The chosen row goes with the menu. Choosing the page already open
                           // changes no tab, so nothing else would give focus a place to land.
@@ -648,6 +681,7 @@ export default function App() {
                     <NavIcon name="ask" /><span>{PAGE_NAMES.ai}</span>
                   </a>
                 )}
+                <ViewSwitch key="view" />
                 <div key="tools" className="frame-tools">
                   <UpdateButton />
                   <RefreshControl />
@@ -675,13 +709,21 @@ export default function App() {
                 </div>
                 </HeaderOrder>
               </header>
+              <ViewOffer />
+              {/* Novice has one History choice, so its pages are named here.
+                  Advanced names them in the menu. */}
+              {view === 'novice' && historyPages.some((t) => t.id === tab) && (
+                <nav aria-label="History pages" className="frame-tabs">
+                  {historyPages.map((t) => <a key={t.id} href={`#${t.id}`} aria-current={t.id === tab ? 'page' : undefined}>{t.label}</a>)}
+                </nav>
+              )}
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}
               <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {allowed(tab) || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
+                    {allowed(tab) || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} onAllPages={view === 'novice' ? showAllPages : undefined} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[TABS.find((t) => t.id === tab)?.gate || tab])} in Settings.</p>
                     )}
                   </Suspense>
@@ -734,7 +776,7 @@ export default function App() {
               <BrandEdit
                 onClose={() => setShowBrand(false)}
                 onSaved={() => {
-                  setBrandDomain(localStorage.getItem('orgDomain') || '')
+                  setBrandDomain(savedDomain())
                   setLogoBust(Date.now())
                 }}
               />

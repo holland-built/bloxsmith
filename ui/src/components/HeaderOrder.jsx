@@ -7,9 +7,9 @@ import { Children, useEffect, useLayoutEffect, useRef, useState } from 'react'
 const PHONE = '(max-width: 767px)'
 const MIDDLE = '(min-width: 768px) and (max-width: 1100px)'
 const ORDER = {
-  phone: ['lead', 'search', 'find', 'ask', 'tools', 'account'],
-  middle: ['lead', 'account', 'tools', 'search', 'find', 'ask'],
-  wide: ['lead', 'account', 'search', 'find', 'ask', 'tools'],
+  phone: ['lead', 'search', 'find', 'ask', 'tools', 'account', 'view'],
+  middle: ['lead', 'account', 'view', 'tools', 'search', 'find', 'ask'],
+  wide: ['lead', 'account', 'search', 'find', 'ask', 'view', 'tools'],
 }
 const widthNow = () => window.matchMedia(PHONE).matches ? 'phone' : window.matchMedia(MIDDLE).matches ? 'middle' : 'wide'
 

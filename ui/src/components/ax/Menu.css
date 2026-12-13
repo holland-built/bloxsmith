@@ -30,6 +30,10 @@
 .ax-menu-host .ax-menu-row[aria-current='page']:focus { background: var(--color-pick-bg); }
 .ax-menu-host[data-item-menu] .ax-menu-row:focus { background: var(--color-fill-row-hover); }
 .ax-menu-host .ax-menu-row:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+/* Novice rows carry a second line, and the last one wraps. */
+.ax-menu-host[data-novice-menu] .ax-menu-row { height: auto; min-height: 52px; padding-block: 7px; font-weight: 600; --text-supporting-size: var(--text-label); --_item-description-color: var(--color-muted); }
+.ax-menu-host[data-novice-menu] .ax-menu-row small { display: block; font-size: var(--text-label); font-weight: 400; color: var(--color-muted); }
+.ax-menu-host[data-novice-menu] .ax-menu-row[data-value='all-pages'] { margin-top: 6px; color: var(--color-link); --_item-label-color: var(--color-link); }
 /* Hover matches each menu's old look: All pages tints with the pick colour
    (the current page keeps its tint), the item menu greys like a table row. */
 @media (hover: hover) {

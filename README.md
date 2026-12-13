@@ -47,7 +47,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ## What people use it for
 
-Every page is in the menu down the left side, in six groups you can open and close. Pages that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**.
+The menu down the left side starts in **Novice** with five choices. Choose **Advanced** at the top for every page, in six groups you can open and close. Pages that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**.
 
 | You want to | Open | Then |
 |---|---|---|

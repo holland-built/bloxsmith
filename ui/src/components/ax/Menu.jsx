@@ -5,10 +5,10 @@ import './Menu.css'
 
 const AstryxMenu = lazy(() => import('./MenuControl.jsx'))
 
-function PlainItem({ label, href, endContent, hasCloseOnSelect: _hasCloseOnSelect, ...props }) {
+function PlainItem({ label, description, href, endContent, hasCloseOnSelect: _hasCloseOnSelect, ...props }) {
   const Tag = href ? 'a' : 'button'
   return <Tag {...props} href={href} type={href ? undefined : 'button'} role="menuitem">
-    <span>{label}</span>{endContent}
+    <span>{label}{description && <small>{description}</small>}</span>{endContent}
   </Tag>
 }
 

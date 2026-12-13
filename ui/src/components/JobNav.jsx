@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { navPages } from '../lib/navPages.js'
+import { ALL_PAGES, navPages, noviceMenu } from '../lib/navPages.js'
 
 const ICONS = {
   overview: 'M2.5 2.5h4.5v5h-4.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4h-4.5z',
@@ -13,6 +13,8 @@ const ICONS = {
   ask: 'M2.5 3h11v8H7l-3 2.5V11H2.5z',
   menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
   search: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.4-3.4',
+  plus: 'M8 3v10M3 8h10',
+  history: 'M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2v3h3M8 5v3l2 1.5',
   close: 'M3.5 3.5l9 9M12.5 3.5l-9 9',
   caret: 'M4 6l4 4 4-4',
 }
@@ -22,6 +24,21 @@ export const NavIcon = ({ name, size = 16 }) => (
     <path d={ICONS[name]} />
   </svg>
 )
+
+// Novice: five choices and the way to everything else. The choice you are
+// inside of is marked even when the page is one further in.
+function NoviceRail({ tab, groups, tabs, groupOf, onAllPages }) {
+  return <>
+    {noviceMenu(groups, tabs).map((e) => (
+      <a key={e.id} href={e.href} className="novice-link" aria-label={e.label} aria-describedby={`novice-${e.id}`}
+        aria-current={e.pageId === tab ? 'page' : groupOf(tab) === e.id && tab !== 'ai' ? 'true' : undefined}>
+        <NavIcon name={e.icon} size={18} />
+        <span><strong>{e.label}</strong><small id={`novice-${e.id}`}>{e.hint}</small></span>
+      </a>
+    ))}
+    <button type="button" className="novice-all" data-all-pages="" onClick={onAllPages}><NavIcon name="menu" size={18} /><span>{ALL_PAGES}</span></button>
+  </>
+}
 
 // The menu had three groups until 2026-12-13. A group someone left open then
 // opens the groups its pages moved to; a name nobody knows is ignored. A group
@@ -46,7 +63,9 @@ export function readOpen() {
   }
 }
 
-export function JobRail({ tab, groups, tabs, logo }) {
+// One menu in both views, so the groups someone left open are still open when
+// they come back to Advanced.
+export function JobRail({ tab, groups, tabs, logo, view, onAllPages }) {
   const groupOf = (id) => groups.find((g) => g.id === id || g.tabIds.includes(id))?.id
   const [open, setOpen] = useState(() => {
     const saved = readOpen()
@@ -79,7 +98,7 @@ export function JobRail({ tab, groups, tabs, logo }) {
           <strong className="frame-rail-name">Bloxsmith</strong>
         </div>
         <nav aria-label="Pages" data-job-rail="" className="frame-nav" style={{ padding: 12 }}>
-          {groups.map((g) => (
+          {view === 'novice' ? <NoviceRail tab={tab} groups={groups} tabs={tabs} groupOf={groupOf} onAllPages={onAllPages} /> : groups.map((g) => (
             <div key={g.id} data-nav-group={g.id} className="menu-group">
               {/* A group with a page of its own: the name opens that page, and the
                   caret beside it still folds the group. */}

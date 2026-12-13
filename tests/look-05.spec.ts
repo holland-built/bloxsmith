@@ -1,0 +1,697 @@
+import fs from 'node:fs';
+import type { Locator, Page, Route } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+import { pickOption } from './pick-option';
+import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
+
+// Step 5 of the new look: one Novice / Advanced switch, always in view. It
+// changes the menu and nothing else. The number on each test is its check in
+// checks-5.md.
+
+// This browser as a first visit finds it. Tests that want a saved view say so.
+test.use({ view: null });
+
+const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const nav = (page: Page) => page.locator('nav[data-job-rail]');
+const view = (page: Page) => page.getByRole('banner').getByRole('group', { name: 'View', exact: true });
+const pick = (page: Page, name: 'Novice' | 'Advanced') => view(page).getByRole('button', { name, exact: true });
+const allPages = (scope: Page | Locator) => scope.getByRole('button', { name: 'All pages, reports and settings · Advanced' });
+const offer = (page: Page) => page.locator('[data-view-offer]');
+const menuButton = (page: Page) => page.locator('header button[data-menu]');
+const menu = (page: Page) => page.locator('header [role="menu"]');
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const save = (page: Page, saved: Record<string, string>) => page.addInitScript((s) => {
+  for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+}, saved);
+async function expectView(page: Page, name: 'Novice' | 'Advanced') {
+  await expect(pick(page, name)).toHaveAttribute('aria-pressed', 'true');
+  await expect(pick(page, name === 'Novice' ? 'Advanced' : 'Novice')).toHaveAttribute('aria-pressed', 'false');
+}
+
+const FIVE: [string, string][] = [['Overview', '#overview'], ['Investigate', '#investigate'], ['Make a change', '#automate'], ['History', '#changes'], ['Demos', '#demos']];
+const GROUPS = ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'];
+
+type World = { groups?: Record<string, boolean>; report?: boolean; known?: boolean; writable?: boolean; require_ref?: boolean };
+const ACCOUNT = 'baseline-tenant';
+async function world(page: Page, w: World = {}) {
+  const session = await installBaselineWorld(page);
+  const now = { tenant: ACCOUNT, report: w.report ?? true, known: w.known ?? true, writable: w.writable ?? true };
+  const permissions: unknown[] = [];
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: now.tenant, llmSendsTo: 'api.groq.com',
+    tenants: [{ id: ACCOUNT, label: 'Baseline Tenant' }, { id: 'second', label: 'Second account' }], groups: { product: true, health: true, demo: true, ...w.groups } }));
+  await page.route('**/api/vault/write-target', (r) => json(r, now.known
+    ? { known: true, tenant: `${now.tenant}/-`, label: 'Baseline Tenant', writable: now.writable, health_report: now.report, require_ref: !!w.require_ref }
+    : { known: false, reason: 'Could not read the account.' }));
+  await page.route('**/api/vault/tenant-writable', (r) => { permissions.push(r.request().postDataJSON()); return json(r, { ok: true }); });
+  return { session, now, permissions };
+}
+
+const SPACE = 'ipam/ip_space/look5';
+const SUBNET = 'ipam/subnet/look5';
+type Sent = { method: string; path: string; ref: string | null; body: { dry: boolean; name: string } };
+// The guided printer job against made-up networks. `hold` keeps a dry run waiting.
+async function jobWorld(page: Page, w: World = {}) {
+  const base = await world(page, w);
+  const sent: Sent[] = [];
+  const held: (() => void)[] = [];
+  const gate = { hold: false, fail: null as unknown };
+  await page.route('**/api/desk/runs*', (r) => json(r, { tenant: `${base.now.tenant}/-`, runs: [] }));
+  await page.route('**/api/desk/spaces*', (r) => json(r, { spaces: [{ id: SPACE, name: 'Look space', yours: false }] }));
+  await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: SPACE, name: 'Look space' }] }));
+  await page.route('**/api/ipam/blocks*', (r) => json(r, { blocks: [] }));
+  await page.route('**/api/ipam/subnets*', (r) => json(r, { subnets: [{ id: SUBNET, address: '10.30.1.0', cidr: 24 }] }));
+  await page.route('**/api/dns/zones*', (r) => json(r, { zones: [] }));
+  await page.route('**/api/selfservice/allocate', async (r) => {
+    const q = r.request();
+    const body = q.postDataJSON();
+    sent.push({ method: q.method(), path: new URL(q.url()).pathname + new URL(q.url()).search, ref: q.headers()['x-change-ref'] ?? null, body });
+    if (body.dry && gate.hold) await new Promise<void>((go) => held.push(go));
+    if (!body.dry && gate.fail) return json(r, gate.fail);
+    return json(r, body.dry ? { ok: true, dry_run: true, addresses: [{ address: '10.30.1.7' }] } : { ok: true, addresses: [{ address: '10.30.1.7' }] });
+  });
+  return { ...base, sent, held, gate };
+}
+const nameBox = (box: Locator) => box.getByRole('textbox', { name: 'Name (optional)', exact: true });
+const apply = (box: Locator) => box.getByRole('button', { name: 'Get the address', exact: true });
+async function printer(page: Page) {
+  const box = await startJob(page, 'ip');
+  await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+  await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
+  await nextStep(box, 3, 'Details');
+  await nameBox(box).fill('printer-07');
+  await box.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
+  await box.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:07');
+  return box;
+}
+const twice = async (page: Page) => { await pick(page, 'Advanced').click(); await expectView(page, 'Advanced'); await pick(page, 'Novice').click(); await expectView(page, 'Novice'); };
+
+// ---------- jobs ----------
+
+test('2: the printer job sends the same two requests whether or not the view was switched on the way', async ({ page }) => {
+  const { sent } = await jobWorld(page);
+  const run = async (switching: boolean) => {
+    const box = await printer(page);
+    if (switching) await twice(page);
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+    if (switching) await twice(page);
+    expect(sent.map((s) => s.body.dry)).toEqual([true]);
+    await apply(box).click();
+    await expectStep(box, 5, 'Built');
+    await expect(box.getByRole('status')).toContainText('10.30.1.7');
+    if (switching) await twice(page);
+    await expect(box.getByRole('status')).toContainText('10.30.1.7');
+    return sent.splice(0);
+  };
+  await save(page, { 'bloxsmith.view': 'novice' });
+  const plain = await run(false);
+  expect(await run(true)).toEqual(plain);
+  const path = '/api/selfservice/allocate';
+  expect(plain).toEqual([
+    { method: 'POST', path, ref: null, body: { dry: true, subnet_id: SUBNET, count: 1, name: 'printer-07', dhcp: { mac: 'aa:bb:cc:dd:ee:07' } } },
+    { method: 'POST', path, ref: null, body: { dry: false, subnet_id: SUBNET, count: 1, name: 'printer-07', dhcp: { mac: 'aa:bb:cc:dd:ee:07', address: '10.30.1.7' } } },
+  ]);
+});
+
+test('3: switching twice at Details and while Preview is on its way keeps the form, focus, step, address and scroll, and sends nothing', async ({ page }) => {
+  const { sent, held, gate } = await jobWorld(page);
+  const box = await printer(page);
+  const field = nameBox(box);
+  await field.evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same box'; });
+  await field.focus();
+  await page.evaluate(() => scrollTo(0, 40));
+  const where = () => page.evaluate(() => [location.hash, scrollY, history.length]);
+  const before = await where();
+  await twice(page);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('printer-07');
+  expect(await field.evaluate((el) => (el as HTMLElement & { mark?: string }).mark)).toBe('same box');
+  await expectStep(box, 3, 'Details');
+  expect(await where()).toEqual(before);
+  expect(sent).toEqual([]);
+  // The Preview is slow: switch while it is out, then let it land.
+  gate.hold = true;
+  await nextStep(box, 4, 'Check what will be made');
+  await expect.poll(() => sent.length).toBe(1);
+  await twice(page);
+  held.splice(0).forEach((go) => go());
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  await twice(page);
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  await expect(apply(box)).toBeEnabled();
+  await page.waitForTimeout(300);
+  expect(sent.map((s) => s.body.dry)).toEqual([true]);
+});
+
+test('3: after an answer changes, the late Preview of the old one can never be applied', async ({ page }) => {
+  const { sent, held, gate } = await jobWorld(page);
+  const box = await printer(page);
+  gate.hold = true;
+  await box.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await twice(page);
+  await page.goBack();
+  await expectStep(box, 3, 'Details');
+  await nameBox(box).fill('printer-08');
+  await twice(page);
+  gate.hold = false;
+  held.splice(0).forEach((go) => go());
+  await page.waitForTimeout(300);
+  await expect(apply(box)).toHaveCount(0);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(apply(box)).toBeEnabled();
+  expect(sent.map((s) => [s.body.dry, s.body.name])).toEqual([[true, 'printer-07'], [true, 'printer-08']]);
+});
+
+test('4: a reload after switching brings back the same answers, and another account gets none of them', async ({ page }) => {
+  const { now, sent } = await jobWorld(page);
+  const box = await printer(page);
+  const draft = (account: string) => page.evaluate((a) => localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(a)}:job-ip`), account);
+  await expect.poll(() => draft(`${ACCOUNT}/-`)).toContain('printer-07');
+  const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== 'bloxsmith.view').toSorted()));
+  const before = await saved();
+  await pick(page, 'Advanced').click();
+  expect(await saved(), 'the switch saves the view and nothing else').toBe(before);
+  await page.reload();
+  await expectView(page, 'Advanced');
+  await expectStep(box, 3, 'Details');
+  await expect(nameBox(box)).toHaveValue('printer-07');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(apply(box)).toBeEnabled();
+  expect(sent).toHaveLength(1);
+  now.tenant = 'second';
+  await page.reload();
+  await expectView(page, 'Advanced');
+  await expectStep(wizard(page), 2, 'Where');
+  await expect(wizard(page).locator('[data-write-preview]')).toHaveCount(0);
+  expect(await draft('second/-') ?? '').not.toContain('printer-07');
+  now.tenant = ACCOUNT;
+  await page.goto('about:blank');
+  await page.goto('/#automate?job=ip&step=3');
+  await expect(nameBox(wizard(page))).toHaveValue('printer-07');
+});
+
+for (const [name, w] of [['changes allowed', {}], ['look only', { writable: false }], ['unknown', { known: false }]] as const) {
+  test(`1: with ${name}, both views give the same Apply, and neither switching nor cancelling grants anything`, async ({ page }) => {
+    const { sent, permissions } = await jobWorld(page, w);
+    const box = await printer(page);
+    await nextStep(box, 4, 'Check what will be made');
+    await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+    const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Get the address' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('header [data-write]').innerText() });
+    const novice = await state();
+    expect(novice.on).toBe(name === 'changes allowed' ? 1 : 0);
+    await pick(page, 'Advanced').click();
+    await expectView(page, 'Advanced');
+    expect(await state()).toEqual(novice);
+    if (name === 'look only') {
+      await box.getByRole('switch', { name: 'Allow changes' }).click();
+      await expect(box.getByRole('button', { name: 'Yes, allow changes' })).toBeVisible();
+      await pick(page, 'Novice').click();
+      await expect(box.getByRole('button', { name: 'Yes, allow changes' })).toBeVisible();
+      await box.getByRole('button', { name: 'Cancel', exact: true }).click();
+      expect((await state()).on).toBe(0);
+    }
+    expect(permissions).toEqual([]);
+    expect(sent.map((s) => s.body.dry)).toEqual([true]);
+  });
+}
+
+test('1: a change reference is asked for in both views, survives the switch and travels with the change', async ({ page }) => {
+  const { sent } = await jobWorld(page, { require_ref: true });
+  const box = await printer(page);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  const ref = box.getByLabel('Change reference');
+  await expect(apply(box)).toBeDisabled();
+  await twice(page);
+  await expect(apply(box)).toBeDisabled();
+  await ref.fill('CHG 0012');
+  await pick(page, 'Advanced').click();
+  await expect(ref).toHaveValue('CHG 0012');
+  await expect(apply(box)).toBeDisabled();
+  await ref.fill('CHG0012345');
+  await pick(page, 'Novice').click();
+  await expect(ref).toHaveValue('CHG0012345');
+  await apply(box).click();
+  await expectStep(box, 5, 'Built');
+  expect(sent.map((s) => [s.body.dry, s.ref])).toEqual([[true, null], [false, 'CHG0012345']]);
+});
+
+for (const [name, answer, words] of [
+  ['a refusal', { ok: false, error: 'This device already has the address 10.30.1.4. Nothing was changed.' }, 'already has the address 10.30.1.4'],
+  ['a half-finished job', { ok: true, addresses: [{ address: '10.30.1.7' }], warning: 'The name could not be set' }, 'The name could not be set'],
+] as const) {
+  test(`5: ${name} reads the same after switching, and is not sent again`, async ({ page }) => {
+    const { sent, gate } = await jobWorld(page);
+    gate.fail = answer;
+    const box = await printer(page);
+    await nextStep(box, 4, 'Check what will be made');
+    await apply(box).click();
+    await expect(box).toContainText(words);
+    const text = await box.innerText();
+    await twice(page);
+    expect(await box.innerText()).toBe(text);
+    await page.waitForTimeout(300);
+    expect(sent.map((s) => s.body.dry)).toEqual([true, false]);
+  });
+}
+
+// ---------- menus ----------
+
+test('9: Novice has exactly five choices, and one press opens the full menu', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expectView(page, 'Novice');
+  await expect(nav(page).getByRole('link')).toHaveCount(5);
+  for (const [i, [name, href]] of FIVE.entries()) {
+    const link = nav(page).getByRole('link').nth(i);
+    await expect(link).toHaveAccessibleName(name);
+    await expect(link).toHaveAttribute('href', href);
+    await expect(link).toHaveAccessibleDescription(/\w+ \w+/);
+  }
+  for (const [name, href] of FIVE) {
+    await nav(page).getByRole('link', { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(nav(page).locator('[aria-current]')).toHaveAccessibleName(name);
+    await expect(page.locator('main')).toBeFocused();
+  }
+  // One further in: the choice it belongs to stays marked.
+  await page.goto('/#dns');
+  await expect(nav(page).locator('[aria-current]')).toHaveAccessibleName('Investigate');
+  await allPages(nav(page)).click();
+  await expectView(page, 'Advanced');
+  await expect(page).toHaveURL(/#dns$/);
+  await expect(nav(page).locator('a').first()).toBeFocused();
+  for (const name of GROUPS) await expect(nav(page).getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
+  const hrefs = await nav(page).getByRole('link').evaluateAll((els) => els.map((a) => a.getAttribute('href')));
+  expect(new Set(hrefs).size).toBe(hrefs.length);
+  expect(hrefs).toHaveLength(32); // 29 pages and the three index pages
+});
+
+test('9: History in Novice reaches its three pages, and Undo still leads to Delete another item', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  await nav(page).getByRole('link', { name: 'History', exact: true }).click();
+  const tabs = page.getByRole('navigation', { name: 'History pages' });
+  await expect(tabs.getByRole('link')).toHaveText(['Changes by item', 'Activity', 'Undo a job']);
+  for (const [name, id] of [['Activity', 'audit'], ['Undo a job', 'made'], ['Changes by item', 'changes']]) {
+    await tabs.getByRole('link', { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    await expect(page.locator('main h1')).toHaveText(name);
+    await expect(tabs.locator('[aria-current="page"]')).toHaveText(name);
+    await expect(nav(page).locator('[aria-current]')).toHaveAccessibleName('History');
+  }
+  await pick(page, 'Advanced').click();
+  await expect(tabs).toHaveCount(0); // the menu names them there
+  await pick(page, 'Novice').click();
+  await tabs.getByRole('link', { name: 'Undo a job', exact: true }).click();
+  await expect(page.locator('main a[href="#made?other=1"]').first()).toBeVisible();
+  await page.goto('/#made?other=1');
+  await expect(page).toHaveURL(/#made\?other=1$/);
+  await expect(page.locator('main')).toContainText('Delete another item');
+});
+
+for (const id of ['investigate', 'demos', 'reports']) test(`9: ${id} ends with the way to every page, in Novice only`, async ({ page }) => {
+  await world(page);
+  await page.goto(`/#${id}`);
+  await allPages(page.locator('main')).click();
+  await expectView(page, 'Advanced');
+  await expect(nav(page).locator('a').first()).toBeFocused();
+  await expect(allPages(page)).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`#${id}$`));
+});
+
+const ON: Record<string, [string, string][]> = {
+  product: [['Overview', '#overview'], ['Investigate', '#investigate'], ['Make a change', '#automate'], ['History', '#changes']],
+  health: [['Morning review', '#daily'], ['Investigate', '#investigate']],
+  demo: [['Make a change', '#automate'], ['Demos', '#demos']],
+};
+for (const width of [390, 1440]) for (const [on, expected] of Object.entries(ON)) {
+  test(`6: ${width}px with only ${on} on, Novice offers just what is on, and a switched-off page says why`, async ({ page }) => {
+    const reads: string[] = [];
+    page.on('request', (r) => { if (/\/api\/(network|audit|demo|lab|topology|health-report)/.test(r.url())) reads.push(r.url()); });
+    await world(page, { groups: { product: on === 'product', health: on === 'health', demo: on === 'demo' } });
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('main h1').first()).toBeVisible();
+    await expect(page.locator('main [data-group-off]')).toHaveCount(0);
+    if (width === 390) await menuButton(page).click();
+    const links = width === 390 ? menu(page).locator('a[role="menuitem"]') : nav(page).getByRole('link');
+    await expect(links).toHaveCount(expected.length);
+    expect(await links.evaluateAll((els) => els.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]))).toEqual(expected);
+    await page.goto('about:blank');
+    reads.length = 0;
+    const off = on === 'product' ? 'demo' : 'audit';
+    for (const name of ['Novice', 'Advanced'] as const) {
+      await page.goto(`/#${off}`);
+      await pick(page, name).click();
+      await expect(page.locator('main [data-group-off]')).toContainText(`Turn on ${on === 'product' ? 'Demo' : 'Product'} in Settings`);
+      await expect(page.getByRole('navigation', { name: 'History pages' })).toHaveCount(0);
+    }
+    expect(reads).toEqual([]);
+  });
+}
+
+test('6: the Grid health report stays behind its own account setting in both views', async ({ page }) => {
+  await world(page, { report: false });
+  await page.goto('/#reports');
+  await expect(page.locator('main [data-page-index] a[href="#health-report"]')).toHaveCount(0);
+  await page.goto('/#health-report');
+  for (const name of ['Novice', 'Advanced'] as const) {
+    await pick(page, name).click();
+    await expect(page.locator('[data-health-report]')).toContainText('Turn on “Show the Grid health report”');
+    await expect(page.locator('nav a[href="#health-report"]')).toHaveCount(0);
+  }
+});
+
+const OLD: [string, string, string][] = [
+  ['#home', '#home', 'Overview'], ['#no-such-page', '#no-such-page', 'Overview'], ['#daily', '#daily', 'Morning review'],
+  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks and DHCP'], ['#value', '#value', 'Monthly results'],
+  ['#selfservice', '#automate?job=ip', 'Reserve an IP'], ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record'],
+  ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record'], ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP'],
+  ['#provision', '#automate?job=network&more=1', 'Create a network'], ['#editor', '#automate?job=edit', 'Create or edit an item'],
+  ['#demo-ready', '#automate?job=demo', 'Build a demo'], ['#dossier?q=host.example', '#dossier?q=host.example', 'Search result'], ['#ai', '#ai', 'Ask AI'],
+];
+for (const [address, settles, name] of OLD) test(`8: in Novice ${address} opens ${name}, cold and by Back`, async ({ page }) => {
+  await world(page);
+  await page.goto(`/${address}`);
+  await expectView(page, 'Novice');
+  await expect(page).toHaveTitle(`${name} — Bloxsmith`);
+  expect(await page.evaluate(() => location.hash)).toBe(settles);
+  await page.goto('about:blank');
+  await page.goto('/#incidents');
+  await expect(page).toHaveTitle('Incidents — Bloxsmith');
+  await page.evaluate((h) => { location.hash = h; }, address);
+  await expect(page).toHaveTitle(`${name} — Bloxsmith`);
+  await twice(page);
+  await page.goBack();
+  await expect(page).toHaveTitle('Incidents — Bloxsmith');
+});
+
+test('8: an old link cannot skip to a result', async ({ page }) => {
+  const { sent } = await jobWorld(page);
+  await page.goto('/#automate?job=ip&step=5');
+  await expect(wizard(page).locator('.wizard-count strong')).not.toHaveText('5 of 5');
+  await twice(page);
+  await expect(wizard(page).locator('.wizard-count strong')).not.toHaveText('5 of 5');
+  expect(sent).toEqual([]);
+});
+
+// ---------- an expert page stays open ----------
+
+for (const address of ['#network?minUtil=90&links=1', '#value', '#overview', '#automate?job=ip&more=1']) {
+  test(`10: ${address} stays exactly as it is through Advanced, Novice, Advanced`, async ({ page }) => {
+    const { session } = await world(page);
+    await save(page, { 'bloxsmith.view': 'advanced' });
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await page.goto(`/${address}`);
+    await expect(page.locator('main h1').first()).toBeVisible();
+    await page.waitForTimeout(1200); // let the page's own reads finish
+    await page.locator('main h1').first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
+    await page.evaluate(() => scrollTo(0, 180));
+    const state = () => page.evaluate(() => ({ hash: location.hash, y: scrollY, at: Math.round(document.querySelector('main h1')!.getBoundingClientRect().top),
+      mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark, panels: [...document.querySelectorAll('[data-panel-id]')].map((p) => p.getAttribute('data-panel-id')),
+      text: (document.querySelector('main') as HTMLElement).innerText }));
+    const before = await state();
+    const calls: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
+    await pick(page, 'Novice').click();
+    await expect(nav(page).getByRole('link')).toHaveCount(5);
+    expect(await state()).toEqual(before);
+    await pick(page, 'Advanced').click();
+    await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
+    expect(await state()).toEqual(before);
+    expect(calls, 'switching reads nothing').toEqual([]);
+    expect(session.unmatched()).toEqual([]);
+  });
+}
+
+// ---------- what is remembered ----------
+
+test('11: a first visit is Novice and stays Novice, with no note', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  await expectView(page, 'Novice');
+  await expect(offer(page)).toHaveCount(0);
+  await page.reload();
+  await expectView(page, 'Novice');
+  await expect(offer(page)).toHaveCount(0);
+});
+
+for (const [key, value] of [['bloxsmith.nav.open', '["overview"]'], ['density', 'compact'], ['theme', 'dark'], ['purpose', 'network']]) {
+  test(`11: someone with ${key} already saved starts Advanced and sees the note once`, async ({ page }) => {
+    await world(page);
+    await save(page, { [key]: value });
+    await page.goto('/#overview');
+    await expectView(page, 'Advanced');
+    await expect(offer(page).getByRole('button', { name: 'Try the simpler view' })).toBeVisible();
+    await page.reload();
+    await expectView(page, 'Advanced');
+    await expect(offer(page)).toHaveCount(0);
+    expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(key === 'bloxsmith.nav.open' ? '["overview"]' : value);
+  });
+}
+
+for (const [button, name] of [['Try the simpler view', 'Novice'], ['Keep Advanced', 'Advanced']] as const) {
+  test(`11: "${button}" answers the note, moves focus to the switch and is remembered`, async ({ page }) => {
+    await world(page);
+    await save(page, { theme: 'light' });
+    await page.goto('/#value');
+    await offer(page).getByRole('button', { name: button }).click();
+    await expect(offer(page)).toHaveCount(0);
+    await expectView(page, name);
+    await expect(pick(page, name)).toBeFocused();
+    await expect(page).toHaveURL(/#value$/);
+    await page.reload();
+    await expectView(page, name);
+    await expect(offer(page)).toHaveCount(0);
+  });
+}
+
+test('11: a value nobody knows is Novice', async ({ page }) => {
+  await world(page);
+  await save(page, { 'bloxsmith.view': 'expert', theme: 'dark' });
+  await page.goto('/#overview');
+  await expectView(page, 'Novice');
+  await expect(offer(page)).toHaveCount(0);
+});
+
+test('11: with saved settings blocked the app opens and the switch works for the visit', async ({ page }) => {
+  await world(page);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    for (const name of ['getItem', 'setItem', 'removeItem'] as const) Storage.prototype[name] = () => { throw new Error('storage blocked'); };
+  });
+  await page.goto('/#overview');
+  await expectView(page, 'Novice');
+  await pick(page, 'Advanced').click();
+  await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
+  await nav(page).getByRole('link', { name: 'Monthly results', exact: true }).click();
+  await expect(page.locator('main h1')).toHaveText('Monthly results');
+  await expectView(page, 'Advanced');
+  expect(errors).toEqual([]);
+});
+
+test('11: folded groups are as they were after a spell in Novice and a reload, and a page opens its own', async ({ page }) => {
+  await world(page);
+  await save(page, { 'bloxsmith.view': 'advanced', 'bloxsmith.nav.open': '["demo","unknown"]' });
+  await page.goto('/#overview');
+  const open = async () => { const on: string[] = []; for (const g of GROUPS) if (await nav(page).getByRole('button', { name: `${g} pages` }).getAttribute('aria-expanded') === 'true') on.push(g); return on; };
+  expect(await open()).toEqual(['Overview', 'Demos']);
+  await pick(page, 'Novice').click();
+  await page.reload();
+  await nav(page).getByRole('link', { name: 'History', exact: true }).click();
+  await pick(page, 'Advanced').click();
+  expect(await open()).toEqual(['Overview', 'History', 'Demos']);
+});
+
+// ---------- the rest of the header ----------
+
+test('12: account, refresh, theme and spacing keep working in both views, and a failed read stays in view', async ({ page }) => {
+  await world(page, { writable: false });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.route('**/api/data*', (r) => json(r, { subnets: [], leases: [], hosts: [], zones: [], dnsViews: [], secPolicies: [], feeds: [], auditLogs: [], _totals: { degraded: true }, _meta: { subnets: 'error', hosts: 'error', leases: 'error' } }));
+  await page.goto('/#network');
+  const header = page.getByRole('banner');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const refresh = header.getByRole('combobox', { name: 'Automatic refresh' });
+  const choices = await refresh.locator('option').allInnerTexts();
+  expect(choices).toHaveLength(5);
+  const chip = header.getByRole('button', { name: /Baseline Tenant/ });
+  for (const [i, name] of (['Advanced', 'Novice'] as const).entries()) {
+    await pick(page, name).click();
+    await expect(header.locator('[data-write]')).toHaveText('Read-only');
+    await expect(header.locator('[data-state]')).toContainText("didn't load");
+    await chip.click();
+    const list = header.locator('.frame-tenant-list');
+    await expect(list).toContainText('Second account');
+    const focused = () => page.evaluate(() => document.activeElement?.textContent ?? '');
+    await page.keyboard.press('End');
+    expect(await focused()).toContain('Second account');
+    await page.keyboard.press('Home');
+    expect(await focused()).toContain('Baseline Tenant');
+    await page.keyboard.press('ArrowDown');
+    expect(await focused()).toContain('Second account');
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+    await expect(chip).toBeFocused();
+    await refresh.selectOption({ index: 2 + i });
+    const value = await refresh.inputValue();
+    await page.reload();
+    await expectView(page, name);
+    await expect(refresh).toHaveValue(value);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await header.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Settings' });
+  await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'Compact density' }).click();
+  await sheet.getByRole('radio', { name: 'Dark theme' }).click();
+  await page.keyboard.press('Escape');
+  await pick(page, 'Advanced').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+});
+
+test('13: the switch works from the keyboard, says which view is on and shows its focus', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  await page.getByRole('banner').getByRole('link', { name: 'Ask AI', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(pick(page, 'Novice')).toBeFocused();
+  expect(await pick(page, 'Novice').evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expectView(page, 'Advanced');
+  await expect(pick(page, 'Advanced')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Space');
+  await expectView(page, 'Novice');
+  await expect(pick(page, 'Novice')).toBeFocused();
+  // The menu: five links, then the way to the rest. Nothing hidden takes a Tab.
+  await nav(page).locator('a').first().focus();
+  for (const [name] of FIVE.slice(1)) { await page.keyboard.press('Tab'); await expect(nav(page).getByRole('link', { name, exact: true })).toBeFocused(); }
+  await page.keyboard.press('Tab');
+  await expect(allPages(nav(page))).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expectView(page, 'Advanced');
+  await expect(nav(page).locator('a').first()).toBeFocused();
+});
+
+test('13: the phone menu has the five choices, its keys, refresh, and opens every page in place', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#overview');
+  await menuButton(page).click();
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href') ?? document.activeElement?.textContent);
+  await expect.poll(focused).toBe('#overview');
+  for (const [, href] of FIVE.slice(1)) { await page.keyboard.press('ArrowDown'); expect(await focused()).toBe(href); }
+  await page.keyboard.press('End');
+  expect(await focused()).toContain('All pages, reports and settings · Advanced');
+  await page.keyboard.press('Home');
+  expect(await focused()).toBe('#overview');
+  await page.keyboard.press('ArrowUp');
+  expect(await focused()).toContain('All pages, reports');
+  await expect(page.locator('.frame-menu-foot').getByRole('combobox', { name: 'Automatic refresh' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menuButton(page)).toBeFocused();
+  await menuButton(page).click();
+  await expect.poll(focused).toBe('#overview');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expectView(page, 'Advanced');
+  await expect(menu(page).locator('[role="group"]')).toHaveCount(6);
+  await expect.poll(focused).toBe('#overview');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main h1')).toHaveText('Coverage gaps');
+  await expect(page.locator('[data-tab-live]')).toHaveText('Coverage gaps page');
+  await expect(page.locator('main')).toBeFocused();
+});
+
+// ---------- fit ----------
+
+const lowContrast = (page: Page) => page.evaluate(() => {
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+  const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
+  return [...document.querySelectorAll('.frame-view button, .novice-link strong, .novice-link small, .novice-all span, .frame-tabs a, .frame-offer p, .frame-offer button, .page-index-all span')].filter((n) => n.getClientRects().length).map((node) => {
+    let back: Element | null = node;
+    while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
+    const [lo, hi] = [lum(getComputedStyle(node).color), lum(back ? getComputedStyle(back).backgroundColor : '#fff')].sort((a, b) => a - b);
+    return { text: node.textContent, ratio: (hi + 0.05) / (lo + 0.05), cut: node.scrollWidth - node.clientWidth > 1 };
+  }).filter((x) => x.ratio < 4.5 || x.cut);
+});
+
+// Pictures for the side-by-side with the mockup, taken only when asked for.
+const SHOTS = process.env.LOOK05_SHOTS;
+for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 640]] as const) {
+  test(`14: the switch and both menus fit and read at ${width}x${height} in ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await jobWorld(page);
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
+    await page.setViewportSize({ width, height }); // 720 by 450 is 1440 by 900 at 200% zoom
+    const shot = async (name: string) => { if (SHOTS && ['1440', '1000', '390'].includes(String(width))) fs.writeFileSync(`${SHOTS}/${name}-${width}-${theme}.png`, await page.screenshot()); };
+    const check = async (what: string) => {
+      expect(await sideways(page), what).toBeLessThanOrEqual(0);
+      expect(await lowContrast(page), what).toEqual([]);
+      await expect(pick(page, 'Novice'), what).toBeInViewport({ ratio: 1 });
+      await expect(pick(page, 'Advanced'), what).toBeInViewport({ ratio: 1 });
+      // Nothing in the header sits on the switch.
+      const hit = await view(page).evaluate((el) => [...el.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }));
+      expect(hit, what).toBe(true);
+    };
+    for (const name of ['novice', 'advanced'] as const) {
+      for (const id of ['investigate', 'reports', 'changes', 'network']) {
+        await page.goto(`/#${id}`);
+        await page.locator(`[data-view="${name}"]`).click();
+        await expect(page.locator('main h1').first()).toBeVisible();
+        await check(`${name} ${id}`);
+        await shot(`${id}-${name}`);
+      }
+      if (width < 768) {
+        await menuButton(page).click();
+        await expect(menu(page)).toBeVisible();
+        await check(`${name} menu`);
+        await shot(`menu-${name}`);
+        await page.keyboard.press('Escape');
+      }
+    }
+    const box = await printer(page);
+    await nextStep(box, 4, 'Check what will be made');
+    for (const name of ['advanced', 'novice'] as const) {
+      await page.locator(`[data-view="${name}"]`).click();
+      await check(`${name} preview`);
+      await shot(`preview-${name}`);
+    }
+    // The note someone who used the app before sees.
+    await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); });
+    await page.goto('about:blank');
+    await page.goto('/#investigate');
+    await expect(offer(page)).toBeVisible();
+    await check('note');
+    await shot('note-advanced');
+  });
+}
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('14: on a phone the switch is tapped, stays in the wizard and is a full-size target', async ({ page }) => {
+    const { sent } = await jobWorld(page);
+    const box = await printer(page);
+    for (const name of ['Advanced', 'Novice'] as const) {
+      const size = (await pick(page, name).boundingBox())!;
+      expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+      await pick(page, name).tap();
+      await expectView(page, name);
+      await expectStep(box, 3, 'Details');
+      await expect(nameBox(box)).toHaveValue('printer-07');
+    }
+    expect(sent).toEqual([]);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});

@@ -226,8 +226,12 @@ async function attachDiagnostics(
 
 export const EGRESS_OK_KEY = 'bx:ai-egress-ok';
 
-export const test = base.extend({
-  page: async ({ page, baseURL }, use, testInfo) => {
+// Most specs use the full menu, so a page starts in Advanced unless the test (or
+// `test.use({ view: ... })`) says otherwise. null leaves this browser as a first
+// visit would find it; that and Novice are tests/look-05.spec.ts's job.
+export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
+  view: ['advanced', { option: true }],
+  page: async ({ page, baseURL, view }, use, testInfo) => {
     const t0 = Date.now();
     const windowStartIso = new Date(t0 - 1000).toISOString();
     const diag = installDiagnostics(page, t0);
@@ -237,6 +241,9 @@ export const test = base.extend({
     await page.addInitScript((key) => {
       try { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(['api.groq.com'])); } catch { /* no storage */ }
     }, EGRESS_OK_KEY);
+    if (view) await page.addInitScript((v) => {
+      try { if (localStorage.getItem('bloxsmith.view') === null) localStorage.setItem('bloxsmith.view', v); } catch { /* no storage */ }
+    }, view);
     const originalGoto = page.goto.bind(page);
     page.goto = (async (url: Parameters<Page['goto']>[0], options?: Parameters<Page['goto']>[1]) => {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

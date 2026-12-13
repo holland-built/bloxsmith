@@ -198,6 +198,8 @@
   /* "Present a demo" on Overview, and its play sign: the same in both themes. */
   --color-demo: #103D2B;
   --color-demo-mark: #83FFAA;
+  --color-rail-link: #86F4AC;
+  --color-rail-hint: #C0DACD;
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
   --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */

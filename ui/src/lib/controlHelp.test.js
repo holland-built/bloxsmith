@@ -31,6 +31,7 @@ const ALLOWED_KEYS = new Set(['label', 'what'])
 const EXPECTED = [
   'all-pages',
   'search-box',
+  'view',
   'updates',
   'connection-status',
   'refresh',
