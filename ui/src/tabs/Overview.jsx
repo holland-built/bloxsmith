@@ -3,7 +3,7 @@ import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/tr
 import { reading as dnsReading } from '../lib/dnsCompare.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { sliceState } from '../lib/data.js'
-import { dataVia } from '../lib/via.js'
+import { dataVia, mergeVia } from '../lib/via.js'
 import AboutPage from '../components/AboutPage.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -230,7 +230,9 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+  // Every read the service states and issues are worked out from.
+  const via = mergeVia([health.via, inc.via, sec.via, dataVia(data.via, 'hosts', 'subnets')])
+  return { board, via, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
     healthStale: !!health.error && !!health.data && !health.loading,
     inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
@@ -739,7 +741,7 @@ function ServiceHistory({ panelId, board }) {
   const first = new Date()
   first.setDate(first.getDate() - 9)
   return (
-    <Card panelId={panelId} span={2} title="Services" right={<span className="text-copy text-muted">Last 10 days</span>}>
+    <Card panelId={panelId} via={board.via} span={2} title="Services" right={<span className="text-copy text-muted">Last 10 days</span>}>
       <div className="ov-service-history">
         {board.board.filter(row => row.name !== 'Other').map(row => (
           <div className="ov-service-row" key={row.name}><span>{row.name}</span><Strip issues={openProblems(row)} state={row.state} v={services[row.name]?.v ?? verdict(row, board.issuesChecked[row.name])} /></div>
