@@ -251,5 +251,5 @@ for (const theme of ['light', 'dark']) test(`house surfaces and tooltip text in 
   await how.focus();
   const tip = page.getByRole('tooltip').filter({ hasText: 'Portal:' });
   await expect(tip).toBeVisible();
-  await expect(tip.locator('.vis-muted')).toHaveCSS('color', theme === 'light' ? 'rgb(102, 102, 107)' : 'rgb(138, 143, 152)');
+  await expect(tip.locator('.vis-muted')).toHaveCSS('color', theme === 'light' ? 'rgb(82, 100, 93)' : 'rgb(180, 197, 189)');
 });

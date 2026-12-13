@@ -143,7 +143,7 @@ for (const theme of ['light', 'dark']) {
           const host = tick.locator('xpath=ancestor::span[contains(@class,"ax-asset-checkbox")][1]');
           const mark = host.locator('.astryx-checkbox-indicator, .ax-asset-checkbox-mark');
           // Wait for the press/hover transition to finish before measuring.
-          await expect(mark).toHaveCSS('background-color', checked ? 'rgb(9, 102, 62)' : theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)');
+          await expect(mark).toHaveCSS('background-color', checked ? (theme === 'light' ? 'rgb(22, 133, 80)' : 'rgb(95, 237, 131)') : theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)');
           const pair = await host.evaluate(host => {
             const mark = host.querySelector('.astryx-checkbox-indicator, .ax-asset-checkbox-mark')!;
             const css = getComputedStyle(mark);
