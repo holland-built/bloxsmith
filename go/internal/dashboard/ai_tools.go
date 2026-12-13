@@ -236,7 +236,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		zonesD, more := cutToLimit(zonesD, authZoneListLimit)
 		var zones any = cappedPayload(normZones(zonesD, vm), aiSampleCap, "DNS zones")
 		if more {
-			zones = partialList(normZones(zonesD, vm), authZoneListLimit, "DNS zones")
+			zones = partialList(normZones(zonesD, vm), authZoneListLimit, "DNS zones", false)
 		}
 		return jstr(map[string]any{
 			"views": cappedPayload(normViews(viewsD), aiSampleCap, "DNS views"),
@@ -267,7 +267,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 			noun = "DHCP leases under " + sub
 		}
 		if more {
-			return jstr(partialList(data, leaseListLimit, noun))
+			return jstr(partialList(data, leaseListLimit, noun, aiStr(args["subnet"]) != ""))
 		}
 		if len(data) == 0 {
 			return "No lease data."
@@ -653,11 +653,16 @@ func partialHosts(matched []map[string]any, status string, checked, total int) a
 }
 
 // partialList is the answer for a list that was cut at its row limit. Like
-// partialHosts it has no total_count, which the model takes as exact.
-func partialList(matched []map[string]any, limit int, noun string) any {
+// partialHosts it has no total_count, which the model takes as exact. With a
+// filter, only more rows are known to exist, not more matches.
+func partialList(matched []map[string]any, limit int, noun string, filtered bool) any {
 	sample := capMaps(matched, aiSampleCap)
-	summary := fmt.Sprintf("%d %s among the first %d read; more exist and were not read, so the total is not known.",
-		len(matched), countedNoun(len(matched), noun), limit)
+	rest := "more exist and were not read, so the total is not known."
+	if filtered {
+		rest = "other rows were not read, and whether any of them match is not known."
+	}
+	summary := fmt.Sprintf("%d %s among the first %d read; %s",
+		len(matched), countedNoun(len(matched), noun), limit, rest)
 	if len(sample) < len(matched) {
 		summary += fmt.Sprintf(" The %d below are a sample, not the full list.", len(sample))
 	}

@@ -99,7 +99,12 @@ func TestAIToolsDoNotCallACutListTheTotal(t *testing.T) {
 		{"get_dns", "DNS zones", nil},
 	} {
 		out := ask(12000, tc.tool, tc.args)
-		if !strings.Contains(out, "among the first 5000 read; more exist") {
+		want := "among the first 5000 read; more exist"
+		if tc.args != nil {
+			// Only more leases are known to exist, not more under this subnet.
+			want = "among the first 5000 read; other rows were not read, and whether any of them match is not known"
+		}
+		if !strings.Contains(out, want) {
 			t.Errorf("%s: a cut list is not declared: %.400s", tc.noun, out)
 		}
 		if strings.Contains(out, tc.noun+" exist in total") {
@@ -110,7 +115,7 @@ func TestAIToolsDoNotCallACutListTheTotal(t *testing.T) {
 		}
 	}
 	// No match in the part that was read is not "no lease data".
-	if out := ask(12000, "get_dhcp_leases", map[string]any{"subnet": "192.168."}); !strings.Contains(out, "0 DHCP leases under 192.168. among the first 5000 read; more exist") {
+	if out := ask(12000, "get_dhcp_leases", map[string]any{"subnet": "192.168."}); !strings.Contains(out, "0 DHCP leases under 192.168. among the first 5000 read; other rows were not read") {
 		t.Errorf("a miss in a cut list reads as absence: %.400s", out)
 	}
 }
