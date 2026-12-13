@@ -10,6 +10,7 @@ import { reading } from '../../lib/dnsCompare.js'
 import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
 import { fullWord, networkUse } from '../../lib/networkUse.js'
+import { hostStatusWord } from '../../lib/plainWords.js'
 import { SEV_WORD } from '../../lib/severity.js'
 import { statusBucket } from '../../lib/statusBucket.js'
 import { dnsQueryRows, threatDays } from '../../lib/trafficCharts.js'
@@ -352,8 +353,11 @@ export function listHeading(verdict, problems, services) {
   const base = { tone: verdict.tone, word: verdict.word, detail: verdict.line }
   if (!problems.length || (verdict.tone !== 'crit' && verdict.tone !== 'warn')) return base
   const names = new Set(services.map((s) => s.name))
+  // A network on a line of its own is already in the line that counts them.
+  const counts = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
+  const total = problems.some(counts) ? problems.filter((r) => !r.network).length : problems.length
   const hit = new Set(problems.map((r) => r.service).filter((n) => names.has(n))).size
-  const items = `${problems.length} ${problems.length === 1 ? 'item' : 'items'}`
+  const items = `${total} ${total === 1 ? 'item' : 'items'}`
   return { ...base, detail: hit ? `${items} across ${hit} of ${services.length} services` : items }
 }
 
@@ -404,17 +408,28 @@ function measuredNetworks(subnets) {
 /** The fullest network with a reading, or null when none has one. */
 export const fullestNetwork = (subnets) => measuredNetworks(subnets)[0]?.n ?? null
 
+// Infoblox counts a network from its exact share, and counts the tiny link
+// networks too, while the rows round and leave those out.
+const countedFull = (subnets) => subnets.filter((n) => {
+  const { known, used, total, pct } = usageOf(n)
+  return (known ? (used / total) * 100 : pct) >= 90
+})
+
+/** Whether any network would get a line of its own as nearly full. */
+export const anyNearlyFull = (subnets) => measuredNetworks(listed(subnets))[0]?.use.state === 'crit'
+
 /**
  * The ranked list with each nearly full network on a line of its own. They rank
  * with the subnet problems, and as severe as the worst of them, so the list and
  * the IPAM tile never grade the same thing twice. The "N subnets are 90% full"
- * line goes only when every network it counts has its own.
+ * line goes only when the networks it counts are exactly ones listed here.
+ * `keep` is the row being read: it stays listed while it is still nearly full.
  */
-export function withNetworks(problems, board) {
+export function withNetworks(problems, board, keep = null) {
   const ipam = problems.filter((r) => r.service === 'IPAM' && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))
   const full = measuredNetworks(board.inventory?.subnets ?? []).filter(({ use }) => use.state === 'crit')
   if (!full.length) return problems
-  const shown = full.slice(0, MAX_NETWORKS)
+  const shown = full.filter(({ n }, i) => i < MAX_NETWORKS || `network:${n.id}` === keep)
   const sev = worst([{ sev: 'warn' }, ...ipam])
   const repeated = new Set(shown.map(({ n }) => cidrOf(n)).filter((c, i, all) => all.indexOf(c) !== i))
   const rows = shown.map(({ n }) => ({
@@ -423,7 +438,9 @@ export function withNetworks(problems, board) {
     where: repeated.has(cidrOf(n)) ? n.name || null : null,
   }))
   const crit = board.inventory?.totals?.subnetsCrit
-  const rest = problems.filter((r) => r.key !== 'subnet-full' || !(full.length <= MAX_NETWORKS && full.length === crit))
+  const counted = countedFull(board.inventory.subnets)
+  const allListed = counted.length === crit && counted.every((n) => shown.some((s) => s.n === n))
+  const rest = problems.filter((r) => r.key !== 'subnet-full' || !allListed)
   const at = rest.findIndex((r) => (SEV_RANK[r.sev] - SEV_RANK[sev] || KIND_RANK(r.entity === 'subnet' ? 'subnet' : r.key) - KIND_RANK('subnet')) >= 0)
   return at < 0 ? [...rest, ...rows] : [...rest.slice(0, at), ...rows, ...rest.slice(at)]
 }
@@ -509,14 +526,30 @@ export const isRefused = ({ feed, reason }) => isNoPermission(feed.error) || [40
  * fresh, every service is healthy and nothing is open. A missing slice, a list
  * cut short or a count nobody sent each leave it unproven.
  */
-export function allClear({ verdict, problems, board }) {
+export function allClear({ verdict, problems, board, expired = 0 }) {
   const { sources = [], inventory = {}, data } = board
   const t = data?._totals ?? {}
   return verdict.tone === 'ok' && problems.length === 0 && sources.length > 0 && sources.every((s) => s.state === 'ok') &&
     ['hosts', 'subnets', 'leases'].every((name) => sliceState(data, name).status !== 'error') &&
-    Number.isFinite(t.hosts) && listed(inventory.hosts).length >= t.hosts &&
-    Number.isFinite(t.subnets) && t.subnetsCrit === 0 && t.degraded !== true
+    Number.isFinite(t.hosts) && listed(inventory.hosts).length >= t.hosts && unsureHosts(inventory.hosts).length === 0 &&
+    Number.isFinite(t.subnets) && t.subnetsCrit === 0 && t.degraded !== true && t.stale !== true && !expired
 }
+
+/** Hosts that are neither online nor offline: degraded, waiting, or in no state anybody knows. */
+export const unsureHosts = (hosts) => listed(hosts).filter((h) => !['active', 'offline'].includes(statusBucket(h.status)))
+
+const HOSTS_NAMED = 3
+/** "2 hosts are not confirmed as working: branch-a (Review), branch-b (Unknown).", or ''. */
+export function unsureHostWords(hosts) {
+  const all = unsureHosts(hosts)
+  if (!all.length) return ''
+  const word = (s) => hostStatusWord(s) ?? (String(s ?? '').trim().replace(/^./, (c) => c.toUpperCase()) || 'Unknown')
+  const more = all.length - HOSTS_NAMED
+  return `${number(all.length)} ${all.length === 1 ? 'host is' : 'hosts are'} not confirmed as working: ${all.slice(0, HOSTS_NAMED).map((h) => `${h.name || h.ip || 'No name'} (${word(h.status)})`).join(', ')}${more > 0 ? ` and ${number(more)} more` : ''}.`
+}
+
+/** The services whose check is missing or short, whatever else is wrong with them. */
+export const uncheckedServices = (services) => services.filter((s) => s.v.word !== 'Checking' && (s.v.sev === 'none' || s.b?.partial)).map((s) => s.name)
 
 /** When the oldest of these readings was made: all was well as of then, not later. */
 export function checkedAt(sources) {
@@ -524,11 +557,16 @@ export function checkedAt(sources) {
   return times.length && times.length === sources.length ? new Date(Math.min(...times)) : null
 }
 
-/** The verdict, taken back to unconfirmed when a reading behind it is missing. */
-export function provenVerdict(verdict, { calm, sources = [] }) {
+/**
+ * The verdict, taken back to unconfirmed when a reading behind it is missing or
+ * a host is in no known good state, and never healthy over a listed problem.
+ */
+export function provenVerdict(verdict, { calm, sources = [], problems = [], hosts = [] }) {
   if (verdict.tone !== 'ok' || calm) return verdict
+  const sev = worst(problems)
+  if (sev === 'crit' || sev === 'warn') return { ...verdict, tone: sev, word: sev === 'warn' ? 'Review recommended' : SEV_WORD[sev], line: '' }
   if (sources.some((s) => s.state === 'loading')) return { ...verdict, tone: 'none', word: 'Checking', line: 'Some readings are still on their way' }
-  if (sources.every((s) => s.state === 'ok')) return verdict
+  if (sources.every((s) => s.state === 'ok')) return unsureHosts(hosts).length ? { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some hosts are not confirmed as working' } : verdict
   return { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some readings could not be checked' }
 }
 

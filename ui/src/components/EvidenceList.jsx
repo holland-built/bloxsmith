@@ -30,6 +30,10 @@ import './EvidenceList.css'
 // `label`), `aside` (said in place of the count while every row is shown),
 // `notices` (above the rows) and `footer` (under them).
 //
+// `hold` says the readings have settled: from then on the row being shown stays
+// shown when new readings move it, even if nobody clicked it. `onShown(id)`
+// tells the caller which row that is, so it can keep the row in its list.
+//
 // Nothing here asks the server for anything: finding, sorting and Show 25 more
 // work on the rows given. `onLoadMore` is the caller's own next read.
 
@@ -107,7 +111,7 @@ function Row({ row, picked, width, onPick }) {
 export default function EvidenceList({
   label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
   stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2,
-  heading, aside, notices, footer,
+  heading, aside, notices, footer, hold = false, onShown,
 }) {
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
   const [find, setFind] = useState(was?.find ?? '')
@@ -119,6 +123,8 @@ export default function EvidenceList({
   // for that row: if it is gone, the list is the page.
   const [openId, setOpenId] = useState(() => openedRow(stateKey))
   const open = openId !== null && rows.some((r) => r.id === openId)
+  // The row nobody picked but somebody may be reading.
+  const [heldId, setHeldId] = useState(null)
   // Where the focus goes next. A new object each time, so asking twice for the
   // same place moves it twice.
   const [move, setMove] = useState(null)
@@ -138,7 +144,11 @@ export default function EvidenceList({
   const visible = matching.slice(0, shown)
   // The picked row stays picked while a search hides it; the first row is
   // picked until somebody picks another.
-  const picked = renderDetail ? rows.find((r) => r.id === (open ? openId : pickedId)) ?? matching[0] ?? null : null
+  const picked = renderDetail ? rows.find((r) => r.id === (open ? openId : pickedId)) ?? rows.find((r) => r.id === heldId) ?? matching[0] ?? null : null
+  const pickedRowId = picked?.id ?? null
+  useEffect(() => { if (hold) setHeldId(pickedRowId) }, [hold, pickedRowId])
+  const keptId = pickedId ?? heldId
+  useEffect(() => { onShown?.(keptId) }, [onShown, keptId])
 
   useEffect(() => {
     if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort, shown, pickedId })
@@ -274,7 +284,7 @@ export default function EvidenceList({
     keepPlace(link.dataset.evRow ?? picked?.id ?? null)
   }
 
-  const change = (set) => (value) => { set(value); setShown(FIRST_ROWS) }
+  const change = (set) => (value) => { set(value); setShown(FIRST_ROWS); setHeldId(null) }
   const sortBy = sorts.find((s) => s.key === sort?.key)
   const way = sortBy ? (sort.dir === 'desc' ? sortBy.desc : sortBy.asc) : ''
   const count = countLine({ shown: visible.length, matching: matching.length, loaded: rows.length, total, more })

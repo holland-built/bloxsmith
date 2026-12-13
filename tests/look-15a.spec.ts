@@ -206,6 +206,9 @@ const UNPROVEN: [string, (page: Page) => Promise<unknown>][] = [
   ['the list changes failed', (p) => p.route('**/api/lists/proposals', (r) => json(r, { error: 'boom' }, 400))],
   ['the events are a sample', (p) => p.route('**/api/hub/security*', (r) => json(r, { ...QUIET, complete: false, truncated: true }))],
   ['a service was not fully checked', (p) => p.route('**/api/hub/health*', (r) => json(r, [UP[0], UP[1], { ...UP[2], status: 'unknown', availability: 'partial' }]))],
+  ['the server sent an earlier copy', (p) => { const d = calmData(); d._totals.stale = true; return p.route('**/api/data', (r) => json(r, d)); }],
+  ['a host is degraded', (p) => { const d = calmData(); d.hosts[1].status = 'degraded'; return p.route('**/api/data', (r) => json(r, d)); }],
+  ['a host is in no known state', (p) => { const d = calmData(); d.hosts[1].status = 'unknown'; return p.route('**/api/data', (r) => json(r, d)); }],
   ['the share of failed lookups was not read', (p) => p.route('**/api/csp/dns-health', (r) => json(r, { error: 'boom' }, 400))],
 ];
 for (const [what, change] of UNPROVEN) {
@@ -455,3 +458,202 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark'] as const)
     await shot('failed');
   });
 }
+
+// ---------- round 2 ----------
+
+const dataIs = (page: Page, change: (d: any) => void) => { const d = calmData(); change(d); return page.route('**/api/data', (r) => json(r, d)); };
+const under = (page: Page, name: string) => list(page).locator(`[data-${name}]`);
+
+test('an earlier copy from the server says so, and is never given the time of this reply', async ({ page }) => {
+  await calm(page);
+  await dataIs(page, (d) => { d._totals.stale = true; });
+  await open(page);
+  await expect(failed(page, 'inventory')).toContainText('Inventory could not be refreshed');
+  await expect(failed(page, 'inventory')).toContainText('these numbers may be old');
+  await expect(failed(page, 'inventory')).not.toContainText('Last read');
+});
+
+test('a host that is neither online nor offline is named', async ({ page }) => {
+  await calm(page);
+  await dataIs(page, (d) => { d.hosts[1].status = 'degraded'; d.hosts[2].status = 'pending'; });
+  await open(page);
+  await expect(under(page, 'unsure-hosts')).toContainText('2 hosts are not confirmed as working: baseline-host-b (Review), baseline-host-c (Pending).');
+  await expect(heading(page)).toHaveText('Status unconfirmed');
+  await page.locator('#br-also button[aria-expanded="false"]').click({ timeout: 1000 }).catch(() => {});
+  await expect(page.locator('.br-fact', { hasText: 'Healthy services' })).not.toContainText('Hosts');
+});
+
+test('a nearly full network and a full link network: the count line stays', async ({ page }) => {
+  await calm(page);
+  await dataIs(page, (d) => {
+    d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 };
+    d.subnets.push({ ...d.subnets[0], id: 'ipam/subnet/link', addr: '10.99.0.0', cidr: 30, total: 4, used: 4, util: 100 });
+    Object.assign(d._totals, { subnets: 3, subnetsCrit: 1, subnetsWarn: 1 });
+  });
+  await open(page);
+  await expect(row(page, 'subnet-full')).toContainText('1 subnet is 90% full or more');
+  await row(page, 'subnet-full').click();
+  await expect(heading(page)).toHaveText('Review recommended');
+});
+
+test('no healthy heading over a network drawn as 90% full that the count leaves out', async ({ page }) => {
+  await calm(page);
+  await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
+  await open(page);
+  await expect(list(page).locator('[data-problem^="network:"]')).toContainText('90%');
+  await expect(heading(page)).toHaveText('Review recommended');
+  await expect(list(page).locator('.br-line')).toHaveText('1 item across 1 of 5 services');
+});
+
+test.describe('what was not checked, in Novice', () => {
+  test.use({ view: 'novice' });
+  test('with the inventory and the events unread, three services are named outside the folds', async ({ page }) => {
+    await calm(page);
+    await page.route('**/api/hub/security*', (r) => json(r, { error: 'boom' }, 400));
+    await page.route('**/api/data', (r) => json(r, { error: 'boom' }, 400));
+    await open(page);
+    await expect(heading(page)).toHaveText('Status unconfirmed');
+    await expect(list(page).locator('.br-line')).toHaveText('3 of 5 services could not be fully checked');
+    await expect(under(page, 'unchecked')).toHaveText('Not fully checked: IPAM, Hosts, Security.');
+    await expect(page.locator('[data-board-summary]')).toContainText('not checked');
+    await expect(page.locator('[data-board-summary]')).not.toContainText('no open issues');
+  });
+
+  test('a service not checked is named beside a problem elsewhere, and the closed line says so', async ({ page }) => {
+    await calm(page);
+    await dataIs(page, (d) => { d.hosts[2].status = 'offline'; });
+    await page.route('**/api/hub/health*', (r) => json(r, [UP[0], { ...UP[1], status: 'unknown', availability: 'partial' }, UP[2]]));
+    await open(page);
+    await expect(row(page, 'hosts-offline')).toBeVisible();
+    await expect(under(page, 'unchecked')).toHaveText('Not fully checked: DHCP.');
+    await expect(page.locator('[data-board-summary]')).toContainText('some items not checked');
+  });
+
+  test('a service check that did not answer is not "no open issues" on the closed line', async ({ page }) => {
+    await calm(page);
+    await page.route('**/api/hub/health*', (r) => json(r, [UP[0], { ...UP[1], status: 'unknown', availability: 'partial' }, UP[2]]));
+    await open(page);
+    await expect(page.locator('[data-board-summary]')).toHaveText('none found yet, some items not checked');
+  });
+});
+
+test('the all-clear names what was checked, and says when a reading had nothing in it', async ({ page }) => {
+  await calm(page);
+  await page.route('**/api/csp/dns-health', (r) => json(r, { status: 'ok', window: 'last 24 hours', metrics: Object.fromEntries(['answer_time', 'success', 'servfail', 'nxdomain'].map((k) => [k, { metric: 'm', unit: 'percent', status: 'empty', value: null, hosts: [] }])) }));
+  await open(page);
+  await expect(heading(page)).toHaveText(/^Nothing needs action/);
+  await expect(list(page)).not.toContainText('Everything was checked');
+  await expect(under(page, 'checked')).toHaveText('Checked: Inventory, Security, Service health, Incidents, Website list changes, DNS answers. DNS answers: no readings.');
+});
+
+test('expired licenses show outside the fold and stop the all-clear', async ({ page }) => {
+  await calm(page);
+  await page.route('**/api/csp/license-alerts', (r) => json(r, { status: 'ok', licenses: [{ name: 'DDI', expiry: '2025-11-01T00:00:00Z' }, { name: 'TD', expiry: '2027-11-01T00:00:00Z' }] }));
+  await open(page);
+  await expect(under(page, 'expired-licenses')).toHaveText('1 license has expired.');
+  await expect(list(page)).not.toContainText('Nothing needs action');
+});
+
+for (const [how, status, body] of [['403', 403, { error: 'Forbidden' }], ['200 with a refusal', 200, { availability: 'error', reason: 'HTTP 403: 403 Forbidden', counts: {}, events: [] }]] as const) {
+  test(`events refused after a good read say why, with their own reading time and no retry (${how})`, async ({ page }) => {
+    await installBaselineWorld(page);
+    await page.clock.install({ time: FIXED_NOW });
+    await open(page);
+    await expect(row(page, 'security')).toBeVisible();
+    await page.route('**/api/hub/security*', (r) => json(r, body, status));
+    await page.clock.runFor(31_000);
+    const line = failed(page, 'security');
+    await expect(line).toContainText('Security could not be refreshed', SLOW);
+    await expect(line).toContainText("You don't have permission to see this.");
+    await expect(line).toContainText(/Events last read at \d{1,2}:\d{2} [AP]M\./);
+    await expect(list(page).getByRole('button', { name: /^Try again/ })).toHaveCount(0);
+    await expect(row(page, 'security')).toBeVisible();
+  });
+}
+
+// Six nearly full networks, the fullest first, in the order asked for.
+const sixFull = (order: number[]) => (d: any) => {
+  d.subnets = order.map((n, i) => ({ ...d.subnets[1], id: `ipam/subnet/six-${n}`, addr: `10.60.${n}.0`, name: `six-${n}`, used: 250 - i, util: Math.round((250 - i) / 2.54) }));
+  Object.assign(d._totals, { subnets: 6, subnetsCrit: 6, subnetsWarn: 6 });
+};
+async function refreshed(page: Page, change: (d: any) => void) {
+  await dataIs(page, change);
+  const read = page.waitForResponse('**/api/data');
+  await page.clock.runFor(31_000);
+  await read;
+}
+
+test('the details stay on the row being read when a refresh moves it, though nobody clicked', async ({ page }) => {
+  await calm(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await dataIs(page, sixFull([1, 2, 3, 4, 5, 6]));
+  await open(page);
+  await page.waitForLoadState('networkidle');
+  await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('10.60.1.0/24');
+  await refreshed(page, sixFull([2, 3, 1, 4, 5, 6]));
+  await expect(list(page).locator('.ev-name').first()).toHaveText('10.60.2.0/24', SLOW);
+  await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('10.60.1.0/24');
+});
+
+test('a picked network stays listed as the sixth while it is 90% full, and goes when it is not', async ({ page }) => {
+  await calm(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await dataIs(page, sixFull([1, 2, 3, 4, 5, 6]));
+  await open(page);
+  await row(page, 'network:ipam/subnet/six-2').click();
+  await refreshed(page, sixFull([1, 3, 4, 5, 6, 2]));
+  await expect(list(page).locator('[data-problem^="network:"]')).toHaveCount(6, SLOW);
+  await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('10.60.2.0/24');
+  await refreshed(page, (d) => { sixFull([1, 3, 4, 5, 6, 2])(d); Object.assign(d.subnets[5], { used: 100, util: 39 }); d._totals.subnetsCrit = 5; });
+  await expect(row(page, 'network:ipam/subnet/six-2')).toHaveCount(0, SLOW);
+});
+
+test('Try again keeps the keyboard where it is, and its result is said', async ({ page }) => {
+  await installBaselineWorld(page);
+  let ok = false; let held = false;
+  let release = () => {};
+  await page.route('**/api/data', async (r) => {
+    if (held) await new Promise<void>((done) => { release = done; });
+    return ok ? json(r, dataPayload()) : json(r, { error: 'no' }, 400);
+  });
+  await open(page);
+  const button = failed(page, 'inventory').getByRole('button');
+  const said = list(page).locator('[data-retry-said]');
+  held = true;
+  for (const works of [false, true]) {
+    ok = works;
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveText('Trying again…');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    release();
+    await expect(said).toHaveText(works ? 'Inventory was read.' : 'Inventory still could not be read.');
+    if (!works) await expect(button).toBeFocused();
+  }
+  await expect(failed(page, 'inventory')).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement!.closest('[data-evidence="overview"]') !== null)).toBe(true);
+});
+
+test('an account that may only look sees the evidence, opens the jobs and the pages, and nothing is sent', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/vault/write-target', (r) => json(r, { known: true, tenant: 'baseline/-', label: 'Baseline', writable: false }));
+  await page.route('**/api/lists/proposals', (r) => json(r, { ok: true, proposals: [{ list_id: 7, list_name: 'top-sites', proposal: { add: ['a.example'], drop: [] } }] }));
+  const writes: string[] = [];
+  page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/') && r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`); });
+  await open(page);
+  await row(page, NETWORK).click();
+  await expect(detail(page).locator('.item-left')).toHaveText('5 addresses left');
+  await detail(page).getByRole('link', { name: /^Open network/ }).click();
+  await expect(page).toHaveURL(/#dossier\?/);
+  await page.goBack();
+  await row(page, 'security-sitelist-7').click();
+  await expect(facts(page)).toContainText('To add1');
+  await detail(page).getByRole('link', { name: /^Review list/ }).click();
+  await expect(page).not.toHaveURL(/#overview$/);
+  await page.goto('/#overview');
+  await page.getByRole('navigation', { name: 'Start a job' }).getByRole('link', { name: 'Reserve an IP' }).click();
+  await expect(page).toHaveURL(/#automate\?job=ip/);
+  await page.waitForLoadState('networkidle');
+  expect(writes).toEqual([]);
+});

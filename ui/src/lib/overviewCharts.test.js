@@ -37,7 +37,7 @@ test('Overview puts the briefing with its service details before the six charts,
   const board = source.slice(source.indexOf('function ServiceBoard'), source.indexOf('function appVersionLabel'))
   assert.doesNotMatch(board, /<Strip/)
   assert.match(board, /<IssueList/)
-  assert.match(body, /<Briefing[^\n]*details=\{<ServiceBoard board=\{board\} \/>\} \/>/)
+  assert.match(body, /<Briefing[^\n]*details=\{<ServiceBoard board=\{board\} services=\{tiles\(board\)\} \/>\} \/>/)
   assert.match(board, /<button[^\n]*aria-expanded=\{!hidden\}[^\n]*Service details/)
 })
 

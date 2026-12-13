@@ -91,17 +91,23 @@ export function Evidence({ r, board }) {
   )
 }
 
-/** One reading that failed: what is missing, why, the last good one, and one retry of that reading alone. */
-export function FailedSource({ source }) {
+/**
+ * One reading that failed: what is missing, why, the last good one, and one
+ * retry of that reading alone. `aged` replaces the last-read words; `onRetried`
+ * hears when the retry has its answer. The button stays where it is while the
+ * retry runs, so the keyboard does not lose its place.
+ */
+export function FailedSource({ source, aged, onRetried }) {
   const [busy, setBusy] = useState(false)
-  const { feed, state, title, without, kept, partial } = source
+  const { feed, state, title, without, kept, partial, older } = source
+  const trying = busy || feed.retrying
   const refused = isRefused(source)
   const why = refused ? plainReason(feed.error ?? 'HTTP 403: 403 Forbidden') : plainReason(feed.error ?? source.reason ?? '')
   const at = feed.readAtRef?.current
   const retry = () => {
-    if (busy) return
+    if (trying) return
     setBusy(true)
-    Promise.resolve(feed.refetch()).finally(() => setBusy(false))
+    Promise.resolve(feed.refetch()).finally(() => { setBusy(false); onRetried?.(source) })
   }
   return (
     <div className={state === 'failed' ? 'br-unread br-down' : 'br-unread'} role="status" data-failed-source={source.id} data-state={state}>
@@ -110,10 +116,10 @@ export function FailedSource({ source }) {
         {why && <span data-failure-reason=""> {why}{/[.!?]$/.test(why) ? '' : '.'}</span>}
         {state === 'failed' && <span> {without}</span>}
         {state === 'partial' && <span> Not read: {partial.join(', ')}.</span>}
-        {state === 'stale' && at && <span> Last read {whenRead(at).replace('Today', 'today')}{kept ? `: ${kept}` : ''}.</span>}
+        {older && <span> This is an earlier copy, so these numbers may be old.</span>}
+        {state === 'stale' && aged ? <> {aged}</> : state === 'stale' && at && !older && <span> Last read {whenRead(at).replace('Today', 'today')}{kept ? `: ${kept}` : ''}.</span>}
       </p>
-      {!refused && (busy || feed.retrying ? <span className="br-down-wait">Trying again…</span>
-        : <button type="button" className="br-down-retry" onClick={retry} aria-label={`Try again: ${title}`}>Try again</button>)}
+      {!refused && <button type="button" className="br-down-retry" onClick={retry} aria-disabled={trying || undefined} aria-label={`${trying ? 'Trying again…' : 'Try again'}: ${title}`}>{trying ? 'Trying again…' : 'Try again'}</button>}
     </div>
   )
 }

@@ -11,7 +11,7 @@ assert.deepEqual(errors, [])
 const draw = vm.runInNewContext(`${code}\nBriefing`, { ...model, React: { Fragment: 'fragment' }, Tip: 'tip', Chart: 'chart', PageTitle: 'h1', OverviewActions: 'actions',
   EvidenceList: 'evidence-list', Evidence: 'evidence', FailedSource: 'failed-source', Sign: 'sign', FoldMark: 'fold-mark',
   PAGE_NAMES: { daily: 'Morning review' }, useView: () => 'advanced', formatTime: String, formatWhen: String,
-  useMemo: fn => fn(), useEffect() {}, useState: init => [typeof init === 'function' ? init() : init, () => {}],
+  useMemo: fn => fn(), useEffect() {}, useRef: current => ({ current }), useState: init => [typeof init === 'function' ? init() : init, () => {}],
   element: (type, props, ...children) => typeof type === 'function' ? type({ ...props, children }) : ({ type, props: { ...props, children } }),
 })
 const nodes = (tree, test) => Array.isArray(tree) ? tree.flatMap(item => nodes(item, test)) : !tree?.props ? [] : [...(test(tree) ? [tree] : []), ...nodes(tree.props.children, test)]

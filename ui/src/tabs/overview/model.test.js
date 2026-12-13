@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as model from './model.js'
 import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, problemNumber, problemRow, provenVerdict, rankProblems, securityWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
@@ -467,8 +468,8 @@ test('what a reading came back as, in one word', () => {
 })
 
 const clearBoard = () => ({
-  data: { hosts: [{}], subnets: [], leases: [], _meta: { hosts: 'ok', subnets: 'empty', leases: 'empty' }, _totals: { hosts: 1, subnets: 0, subnetsCrit: 0, degraded: false } },
-  inventory: { hosts: [{}] }, sources: [{ state: 'ok' }, { state: 'ok' }],
+  data: { hosts: [{ status: 'online' }], subnets: [], leases: [], _meta: { hosts: 'ok', subnets: 'empty', leases: 'empty' }, _totals: { hosts: 1, subnets: 0, subnetsCrit: 0, degraded: false } },
+  inventory: { hosts: [{ status: 'online' }] }, sources: [{ state: 'ok' }, { state: 'ok' }],
 })
 test('all is clear only when everything was read, in full, with nothing open', () => {
   const ok = { tone: 'ok' }
@@ -501,4 +502,64 @@ test('a healthy verdict is taken back while any reading behind it is missing', (
   assert.equal(provenVerdict(ok, { calm: false, sources: [{ state: 'loading' }, { state: 'ok' }] }).word, 'Checking')
   const bad = { tone: 'crit', word: 'Needs action' }
   assert.equal(provenVerdict(bad, { calm: false, sources: [{ state: 'failed' }] }), bad)
+})
+
+// ---------- round 2 ----------
+const FULL_LINE = { key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '1 subnet is 90% full or more', href: '#network' }
+const nearly = net(1, 60, { cidr: 26, total: 67, util: 90 }) // 89.6%, drawn as 90%
+const tiny = net(2, 4, { cidr: 30, total: 4, util: 100 })
+
+test('a full link network keeps the count line, though as many networks are listed as counted', () => {
+  assert.deepEqual(withNetworks([FULL_LINE], boardOf([nearly, tiny], [], { subnetsCrit: 1 })).map(r => r.key).sort(), ['network:1', 'subnet-full'])
+  // The exact case: the one counted is the one listed, and the line goes.
+  assert.deepEqual(withNetworks([FULL_LINE], boardOf([net(3, 249), net(4, 20)])).map(r => r.key), ['network:3'])
+})
+
+test('never a healthy heading over a network listed as nearly full', () => {
+  const services = ['DNS', 'DHCP', 'IPAM', 'Hosts', 'Security'].map(name => ({ name, v: { word: 'Healthy', sev: 'ok' } }))
+  const problems = withNetworks([], boardOf([nearly], [], { subnetsCrit: 0 }))
+  const heading = listHeading(provenVerdict(pageVerdict(services), { calm: false, sources: [{ state: 'ok' }], problems }), problems, services)
+  assert.deepEqual([heading.tone, heading.word, heading.detail], ['warn', 'Review recommended', '1 item across 1 of 5 services'])
+})
+
+test('a degraded, waiting or unknown host, an earlier copy and an expired license each stop the all-clear', () => {
+  const ok = { tone: 'ok', word: 'All services healthy' }
+  const clear = (change, more = {}) => { const board = clearBoard(); change(board); return allClear({ verdict: ok, problems: [], board, ...more }) }
+  for (const status of ['degraded', 'pending', 'unknown', '', undefined, 'brand-new-word']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), false, String(status))
+  for (const status of ['online', 'ok', 'active']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), true, status)
+  assert.equal(clear(b => { b.data._totals.stale = true }), false)
+  assert.equal(clear(() => {}, { expired: 1 }), false)
+  assert.equal(provenVerdict(ok, { calm: false, sources: [{ state: 'ok' }], hosts: [{ status: 'degraded' }] }).word, 'Status unconfirmed')
+})
+
+test('hosts in no good state are named, three at most', () => {
+  const host = (name, status) => ({ name, status })
+  assert.equal(model.unsureHostWords([host('a', 'online'), host('b', 'offline')]), '')
+  assert.equal(model.unsureHostWords([host('a', 'degraded')]), '1 host is not confirmed as working: a (Review).')
+  assert.equal(model.unsureHostWords([host('a', 'degraded'), host('b', 'pending'), host('c', ''), host('d', 'unknown')]),
+    '4 hosts are not confirmed as working: a (Review), b (Pending), c (Unknown) and 1 more.')
+})
+
+test('a network on its own line is not counted again beside the line that counts it', () => {
+  const services = ['IPAM', 'Hosts'].map(name => ({ name }))
+  const verdict = { tone: 'warn', word: 'Review recommended', line: '' }
+  const networks = withNetworks([], boardOf([net(1, 249), net(2, 240)]))
+  assert.equal(listHeading(verdict, [...networks, FULL_LINE], services).detail, '1 item across 1 of 2 services')
+  assert.equal(listHeading(verdict, [...networks, { key: 'capacity', entity: 'subnet', service: 'IPAM', sev: 'warn' }], services).detail, '1 item across 1 of 2 services')
+  // No such line: the networks are the items.
+  assert.equal(listHeading(verdict, networks, services).detail, '2 items across 1 of 2 services')
+})
+
+test('the network being read stays listed as the sixth, until it is no longer nearly full', () => {
+  const six = Array.from({ length: 6 }, (_, i) => net(i + 1, 249 - i))
+  const keys = (subnets, keep) => withNetworks([], boardOf(subnets), keep).map(r => r.key)
+  assert.equal(keys(six).length, 5)
+  assert.deepEqual(keys(six, 'network:6').at(-1), 'network:6')
+  six[5] = net(6, 200)
+  assert.equal(keys(six, 'network:6').includes('network:6'), false)
+})
+
+test('a service not checked is named even when something else is wrong', () => {
+  const s = (name, sev, word, partial) => ({ name, v: { sev, word }, b: { partial } })
+  assert.deepEqual(model.uncheckedServices([s('DNS', 'ok', 'Healthy'), s('DHCP', 'crit', 'Needs action'), s('IPAM', 'none', 'Not checked'), s('Hosts', 'none', 'Checking'), s('Security', 'crit', 'Needs action', true)]), ['IPAM', 'Security'])
 })

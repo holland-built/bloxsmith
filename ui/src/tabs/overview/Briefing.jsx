@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Tip from '../../components/Tip.jsx'
 import Chart from '../../components/Chart.jsx'
-import { allClear, changeSummary, checkedAt, fullestNetwork, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords } from './model.js'
+import { allClear, changeSummary, checkedAt, fullestNetwork, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
 import './Briefing.css'
 import { Evidence, FailedSource, FoldMark, Sign } from './Evidence.jsx'
 import EvidenceList from '../../components/EvidenceList.jsx'
@@ -54,13 +54,16 @@ function KeyNumbers({ board, services, dns, threats }) {
   </section>
 }
 
-// When the events were read and whether the service check could be. Neither is a
-// problem found, so it sits under the list, except while the events need asking
-// for again: then it is the line for that reading, above the rows.
-function SecurityReading({ services, security }) {
-  const words = securityWords({ services, security: { readAt: security?.readAtRef?.current, stale: security?.stale } })
-  if (!words) return null
-  return <div className="br-reading"><p data-security-reading="">{words}</p>{security?.stale && <button type="button" className="br-down-retry" onClick={security.retry}>Try again</button>}</div>
+// When the events were read and whether the service check could be. Not a problem
+// found, so it sits under the list, except when the events could not be refreshed:
+// then it is part of that reading's own line, above the rows.
+function securityReading({ services, security }) {
+  return securityWords({ services, security: { readAt: security?.readAtRef?.current, stale: security?.stale } })
+}
+
+/** One quiet fact under the list. */
+function Under({ children, ...attrs }) {
+  return <div className="br-reading"><p {...attrs}>{children}</p></div>
 }
 
 function licenseWords(l) {
@@ -78,12 +81,14 @@ function licenseWords(l) {
 const STATE_KEY = 'overview'
 
 // What needs action, worst first, beside what is known about the picked line.
-function NeedsAction({ board, services, problems, nowMs }) {
-  const ranked = withNetworks(problems, board)
+function NeedsAction({ board, services, problems, license, nowMs }) {
+  // The row being read, so a network that slips to sixth does not leave with it.
+  const [shownId, setShownId] = useState(null)
+  const ranked = withNetworks(problems, board, shownId)
   const raw = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)
   const sources = board.sources ?? []
-  const calm = allClear({ verdict: raw, problems: ranked, board })
-  const verdict = provenVerdict(raw, { calm, sources })
+  const calm = allClear({ verdict: raw, problems: ranked, board, expired: license.expired })
+  const verdict = provenVerdict(raw, { calm, sources, problems: ranked, hosts: board.inventory?.hosts })
   const heading = listHeading(verdict, ranked, services)
   const at = calm ? checkedAt(sources) : null
   const { subnets = [], totals = {} } = board.inventory ?? {}
@@ -92,9 +97,26 @@ function NeedsAction({ board, services, problems, nowMs }) {
     const row = problemRow(r)
     return { ...row, lead: <Sign service={r.service} sev={r.sev} />, extra: r.isNew ? <em className="br-new">New</em> : row.extra }
   })
-  // A stale event reading has its own line (SecurityReading).
-  const failed = sources.filter((s) => s.state === 'failed' || (s.state === 'stale' && s.id !== 'security') || (s.state === 'partial' && Array.isArray(s.partial)))
-  const reading = <SecurityReading services={services} security={board.security} />
+  const failed = sources.filter((s) => s.state === 'failed' || s.state === 'stale' || (s.state === 'partial' && Array.isArray(s.partial)))
+  const settled = !board.reading && sources.every((s) => s.state !== 'loading')
+  // Said out loud, because a line that goes away says nothing by itself.
+  const [retried, setRetried] = useState(null)
+  const [said, setSaid] = useState('')
+  const saidRef = useRef(null)
+  const stillFailed = retried && failed.some((s) => s.id === retried.id)
+  useEffect(() => {
+    if (!retried) return
+    setSaid(stillFailed ? `${retried.title} still could not be read.` : `${retried.title} was read.`)
+    if (stillFailed) return
+    // Answered: a failure later on is not this retry's.
+    setRetried(null)
+    // The line took the button away, and the keyboard's place with it.
+    if (document.activeElement === document.body) saidRef.current?.closest('.ev')?.querySelector('[data-failed-source] button, [data-ev-row]')?.focus()
+  }, [retried, stillFailed])
+  const eventWords = securityReading({ services, security: board.security })
+  const unchecked = uncheckedServices(services)
+  const unsure = unsureHostWords(board.inventory?.hosts)
+  const silent = sources.filter((s) => s.none).map((s) => s.title)
   return (
     <EvidenceList
       stateKey={STATE_KEY}
@@ -102,15 +124,26 @@ function NeedsAction({ board, services, problems, nowMs }) {
       heading={calm
         ? <span id="br-look" data-verdict="">Nothing needs action{at && ` · checked ${at.toDateString() === new Date(nowMs).toDateString() ? formatTime(at) : formatWhen(at)}`}</span>
         : <span id="br-look" className={`br-verdict ${heading.tone}`}><span data-verdict="">{heading.word}</span> <span className="br-line">{heading.detail}</span></span>}
-      aside={calm ? 'Everything was checked' : 'Most urgent first'}
+      aside={calm ? `${sources.length} readings checked` : 'Most urgent first'}
       rows={rows}
       loading={verdict.word === 'Checking'}
       groupLabel="All services"
       findLabel="Find a problem"
-      emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : emptyListWords(services, verdict)}</span>}
+      emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : license.expired > 0 && verdict.tone === 'ok' ? 'No service has an open problem.' : emptyListWords(services, verdict)}</span>}
       renderDetail={rows.length ? ({ raw: r }) => <Evidence key={r.key} r={r} board={board} /> : undefined}
-      notices={<>{failed.map((s) => <FailedSource key={s.id} source={s} />)}{board.security?.stale && reading}</>}
-      footer={board.security?.stale ? null : reading}
+      notices={failed.map((s) => <FailedSource key={s.id} source={s} aged={s.id === 'security' && eventWords ? <span data-security-reading="">{eventWords}</span> : null}
+        onRetried={({ id, title }) => setRetried({ id, title })} />)}
+      hold={settled}
+      onShown={setShownId}
+      footer={<>
+        <span role="status" className="sr-only" data-retry-said="" ref={saidRef}>{said}</span>
+        {eventWords && !board.security?.stale && <Under data-security-reading="">{eventWords}</Under>}
+        {/* The line above already says it when Security is the only one. */}
+        {unchecked.length > 0 && !(eventWords && unchecked.join() === 'Security') && <Under data-unchecked="">Not fully checked: {unchecked.join(', ')}.</Under>}
+        {unsure && <Under data-unsure-hosts="">{unsure} <a href="#infra">View hosts</a></Under>}
+        {license.expired > 0 && <Under data-expired-licenses=""><Mark sev="warn" /> {license.expired} {license.expired === 1 ? 'license has' : 'licenses have'} expired.</Under>}
+        {calm && <Under data-checked="">Checked: {sources.map((s) => s.title).join(', ')}.{silent.length > 0 && ` ${silent.join(', ')}: no readings.`}</Under>}
+      </>}
     />
   )
 }
@@ -124,7 +157,8 @@ export default function Briefing({ board, services, dns, threats, licenses, audi
   const problems = rankProblems(board, nowMs / 1000)
   const changes = changeSummary(audit)
   const license = licenseSummary(licenses, nowMs)
-  const fine = services.filter((s) => s.v.sev === 'ok')
+  const unsure = unsureHosts(board.inventory?.hosts).length > 0
+  const fine = services.filter((s) => s.v.sev === 'ok' && !(s.name === 'Hosts' && unsure))
   const unchecked = services.filter((s) => s.v.sev === 'none' && s.v.word !== 'Checking')
   const licenseFine = license.state === 'ok' && !license.stale && !license.expired && !license.soon && !license.undated
   const leases = board.board.find(row => row.name === 'DHCP')
@@ -138,7 +172,7 @@ export default function Briefing({ board, services, dns, threats, licenses, audi
         <a className="br-morning" href="#daily"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v5l4 2" /></svg>{PAGE_NAMES.daily}</a>
       </header>
       <OverviewActions />
-      <NeedsAction board={board} services={services} problems={problems} nowMs={nowMs} />
+      <NeedsAction board={board} services={services} problems={problems} license={license} nowMs={nowMs} />
       <div className="br-below">
         <section className="br-fold" aria-labelledby="br-also">
           <h2 id="br-also"><button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="br-also-facts">Also today<FoldMark /></button></h2>

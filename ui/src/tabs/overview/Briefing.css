@@ -19,7 +19,7 @@
 .br-down-retry { flex: none; padding: 4px 10px; border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); font-size: var(--text-hint); cursor: pointer }
 .br-down-retry:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px }
 @media (pointer: coarse) { .br-down-retry { min-height: 44px } }
-.br-down-wait { flex: none; font-size: var(--text-hint); color: var(--color-dim) }
+.br-down-retry[aria-disabled] { border-color: transparent; background: none; color: var(--color-dim); cursor: default }
 
 .br a.br-btn, .br a.br-morning { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; white-space: nowrap; transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out }
 /* The picked problem's one action uses the shared primary button pair. */
