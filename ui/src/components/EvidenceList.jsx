@@ -23,6 +23,12 @@ import './EvidenceList.css'
 //   find    more words the find box looks in
 //   sort    { [key]: number | string | null }, one per entry in `sorts`
 //   href    set when the row leaves the page instead of opening a detail
+//   lead    a small drawing before the name
+//   attrs   attributes for the row's list item, such as a data- mark
+//
+// Around the rows the caller may also give `heading` (drawn in place of
+// `label`), `aside` (said in place of the count while every row is shown),
+// `notices` (above the rows) and `footer` (under them).
 //
 // Nothing here asks the server for anything: finding, sorting and Show 25 more
 // work on the rows given. `onLoadMore` is the caller's own next read.
@@ -82,6 +88,7 @@ export function StatusTag({ status }) {
 function Row({ row, picked, width, onPick }) {
   const inside = (
     <>
+      {row.lead}
       <span className="ev-row-name">
         <Name text={row.title} width={width} />
         {under(row) && <small className="ev-note">{under(row)}</small>}
@@ -92,7 +99,7 @@ function Row({ row, picked, width, onPick }) {
       <svg className="ev-go" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </>
   )
-  if (row.href) return <a className="ev-row" data-ev-row={row.id} href={row.href}>{inside}</a>
+  if (row.href) return <a className="ev-row" data-ev-row={row.id} aria-current={picked || undefined} href={row.href}>{inside}</a>
   // A click the keyboard made has no press count.
   return <button type="button" className="ev-row" data-ev-row={row.id} aria-current={picked || undefined} onClick={(e) => onPick(row, e.detail === 0)}>{inside}</button>
 }
@@ -100,6 +107,7 @@ function Row({ row, picked, width, onPick }) {
 export default function EvidenceList({
   label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
   stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2,
+  heading, aside, notices, footer,
 }) {
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
   const [find, setFind] = useState(was?.find ?? '')
@@ -277,8 +285,8 @@ export default function EvidenceList({
       <section className="ev-list" ref={listRef} aria-labelledby={`${ids}-h`} onClickCapture={onLinkClick}>
         <div className="ev-head">
           <div className="ev-title">
-            <H id={`${ids}-h`}>{label}</H>
-            {ready && <span className="ev-count" data-ev-count="">{count}</span>}
+            <H id={`${ids}-h`}>{heading ?? label}</H>
+            {ready && (aside && !searchable ? <span className="ev-count">{aside}</span> : <span className="ev-count" data-ev-count="">{count}</span>)}
           </div>
           {summary && <p className="ev-summary">{summary}</p>}
           {stale && <p className="ev-summary" role="status" data-ev-stale="">{stale}</p>}
@@ -300,6 +308,7 @@ export default function EvidenceList({
             </div>
           )}
         </div>
+        {notices}
         {loading && !ready ? <div className="ev-pad" role="status" aria-label={`Checking ${label}`}><Skeleton h={160} /></div>
           : failed && !ready ? <FeedUnavailable label={`Couldn't read ${label}`} reason={failed} onRetry={onRetry} />
           : !ready ? <Empty>{emptyText}</Empty>
@@ -309,7 +318,7 @@ export default function EvidenceList({
             </Empty>
           ) : (
             <ul className="ev-rows">
-              {visible.map((row) => <li key={row.id}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} /></li>)}
+              {visible.map((row) => <li key={row.id} {...row.attrs}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} /></li>)}
             </ul>
           )}
         {matching.length > shown && (
@@ -322,6 +331,7 @@ export default function EvidenceList({
             {moreError && <span role="status" className="ev-warn">{moreError}</span>}
           </div>
         )}
+        {footer}
         <span role="status" className="sr-only" data-ev-said="">{ready ? `${count}${way ? `, sorted by ${sortBy.label}, ${way}` : ''}. ${said}` : ''}</span>
       </section>
       {renderDetail && (

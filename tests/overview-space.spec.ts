@@ -34,7 +34,7 @@ const firstScreenReach = (page: Page) => page.evaluate(() => {
   const wrap = document.querySelector('.ov-look.br')!.parentElement!;
   const pad = parseFloat(getComputedStyle(wrap).paddingRight);
   const available = wrap.getBoundingClientRect().right - pad;
-  const items = [...document.querySelectorAll('[data-problem], .br-fact')];
+  const items = [...document.querySelectorAll('[data-problem], .ev-detail, .br-fact')];
   const seen = items.map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.top < innerHeight);
   return { available, reach: Math.max(...seen.map((b) => b.right)) };
 });
@@ -49,42 +49,40 @@ for (const width of [961, 1100, 1320, 1440, 2000]) {
 }
 
 for (const width of [961, 1100, 1320]) {
-  test(`attention list and summaries sit side by side at ${width}px`, async ({ page }) => {
+  test(`attention list and the picked line's evidence sit side by side at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await busyWorld(page);
     const look = await page.locator('section:has(#br-look)').boundingBox();
-    const since = await page.getByRole('region', { name: 'Also today' }).boundingBox();
+    const since = await page.locator('.ev-detail').boundingBox();
     expect(since!.x).toBeGreaterThanOrEqual(look!.x + look!.width);
     expect(Math.abs(since!.y - look!.y)).toBeLessThanOrEqual(1);
   });
 }
 
-// The big charts took the place under the briefing on 2026-12-12 (the owner
-// asked for an all-new Overview), so they are what the first screen must reach.
-// Since 2026-12-13 (look step 6b) the header has a second row and the title is
-// 33px, so the Charts heading ends at 938px.
-test('the charts start right under the first screen at 2000x900', async ({ page }) => {
-  await page.setViewportSize({ width: 2000, height: 900 });
-  await busyWorld(page);
-  const box = await page.getByRole('heading', { name: 'Charts', exact: true }).boundingBox();
-  expect(box!.y + box!.height).toBeLessThanOrEqual(939);
-});
-
-test('a long list still leaves the charts on the first screen at 2000x900', async ({ page }) => {
-  await page.setViewportSize({ width: 2000, height: 900 });
-  await busyWorld(page, 6);
-  await expect(page.locator('[data-problem]')).toHaveCount(14);
-  const box = await page.getByRole('heading', { name: 'Charts', exact: true }).boundingBox();
-  expect(box!.y + box!.height).toBeLessThanOrEqual(900);
-});
+// New look, step 15a (2026-12-13): the list and its evidence lead, with the day,
+// the services, the key numbers and the charts under them. So the first screen
+// holds the job buttons, the worst problems and the whole of the picked one.
+for (const extra of [0, 6]) {
+  test(`the worst problems and the picked one's action are on the first screen at 1440x900, with ${9 + extra} open`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await busyWorld(page, extra);
+    await expect(page.locator('[data-problem]')).toHaveCount(9 + extra);
+    for (const at of [page.locator('[data-problem]').nth(3), page.locator('.ev-detail .br-btn')]) {
+      const box = await at.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+    }
+    const tops = await Promise.all(['.ev', '#br-also', '#ov-board', '.ov-keys', '#ov-charts-title'].map(async (s) => (await page.locator(s).first().boundingBox())!.y));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  });
+}
 
 test('reading and Tab order follow the screen: attention list first', async ({ page }) => {
   await page.setViewportSize({ width: 2000, height: 900 });
   await busyWorld(page);
-  const order = await page.locator('.br-read h2').allTextContents();
+  const order = await page.locator('.br h2').allTextContents();
   expect(order[0]).toContain('items across');
-  expect(order).toHaveLength(2);
-  expect(order[1]).toBe('Also today');
+  expect(order[1]).toBe(await page.locator('[data-problem] .ev-name').first().innerText());
+  expect(order.slice(2)).toEqual(['Also today', 'Service details']);
 });
 
 test('the page does not scroll sideways at the width where the wide layout starts', async ({ page }) => {

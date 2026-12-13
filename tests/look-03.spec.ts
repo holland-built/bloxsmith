@@ -52,7 +52,8 @@ test('real threat counts stand beside "Security service status unknown" and thei
   await expect(page.locator('[data-verdict]')).toHaveText('Needs action');
   const events = page.locator('[data-problem="security"]');
   await expect(events).toContainText('3 critical or high security events');
-  await expect(events.getByRole('link', { name: /^View events/ })).toHaveAttribute('href', '#security?severity=high');
+  await events.getByRole('button').click();
+  await expect(page.locator('.ev-detail').getByRole('link', { name: /^View events/ })).toHaveAttribute('href', '#security?severity=high');
   const day = page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText('Security', { exact: true }) }).locator('.ov-day').last();
   await expect(day).toHaveClass(/\bcrit\b/);
 });

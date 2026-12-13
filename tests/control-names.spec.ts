@@ -397,7 +397,8 @@ test('the contrast reader measures a tinted button as painted, and still catches
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.evaluate(installContrastReader);
-  const viewHosts = page.locator('.br-list a', { hasText: 'View hosts' });
+  await page.locator('[data-problem="hosts-offline"] button').click({ timeout: 20_000 });
+  const viewHosts = page.locator('.ev-detail a', { hasText: 'View hosts' });
   await expect(viewHosts).toBeVisible({ timeout: 20_000 });
 
   const read = await viewHosts.evaluate((real) => {

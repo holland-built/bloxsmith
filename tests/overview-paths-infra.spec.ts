@@ -41,7 +41,8 @@ for (const width of [1440, 390]) {
         await installBaselineWorld(page);
         await health(page, HEALTH);
         await page.goto('/#overview');
-        await page.getByRole('link', { name: new RegExp(`^View services: ${svc} services`) }).first().click();
+        await page.locator(`[data-problem="svc-${svc}"] button`).click();
+        await page.getByRole('link', { name: new RegExp(`^View services: ${svc} services`) }).click();
 
         await expect(page).toHaveURL(new RegExp(`#infra\\?service=${svc}&status=down$`));
         const list = page.locator(`[data-services-down="${svc}"]`);
@@ -73,7 +74,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('each attention row on Overview goes to its own address in one click', async ({ page }) => {
+test('each attention row on Overview shows one action, which goes to its own address', async ({ page }) => {
   await installBaselineWorld(page);
   await health(page, HEALTH);
   const incident = (category: string, message: string, severity: string) => ({ key: category, category, count: 5, severity, message });
@@ -85,19 +86,23 @@ test('each attention row on Overview goes to its own address in one click', asyn
     ],
     signals: [],
   }) }));
-  const rows: [RegExp, string][] = [
-    [/^View services: DHCP services/, '#infra?service=DHCP&status=down'],
-    [/^View services: DNS services/, '#infra?service=DNS&status=down'],
-    [/^View services: Security services/, '#infra?service=Security&status=down'],
-    [/^View hosts: /, '#infra?status=offline'],
-    [/^View subnets: /, '#network?minUtil=70&links=1'],
-    [/^View events: /, '#security?severity=high'],
-    [/^View DNS: 5 zones have DNS timing/, '#dns?issues=1'],
-    [/^View DNS: 5 DNS zones not signed/, '#dns?issues=dnssec'],
+  const rows: [string, RegExp, string][] = [
+    ['svc-DHCP', /^View services: DHCP services/, '#infra?service=DHCP&status=down'],
+    ['svc-DNS', /^View services: DNS services/, '#infra?service=DNS&status=down'],
+    ['svc-Security', /^View services: Security services/, '#infra?service=Security&status=down'],
+    ['hosts-offline', /^View hosts: /, '#infra?status=offline'],
+    ['subnet-utilization', /^View subnets: /, '#network?minUtil=70&links=1'],
+    ['security', /^View events: /, '#security?severity=high'],
+    ['dns-ttl-anomaly', /^View DNS: 5 zones have DNS timing/, '#dns?issues=1'],
+    ['dnssec-unsigned', /^View DNS: 5 DNS zones not signed/, '#dns?issues=dnssec'],
   ];
-  for (const [name, address] of rows) {
+  for (const [key, name, address] of rows) {
     await page.goto('/#overview');
-    await page.getByRole('region', { name: /items across/ }).getByRole('link', { name }).click();
+    await page.getByRole('region', { name: /items across/ }).locator(`[data-problem="${key}"] button`).click();
+    const action = page.locator('.ev-detail .br-btn');
+    await expect(action).toHaveCount(1);
+    await expect(action).toHaveAccessibleName(name);
+    await action.click();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);
   }
 });

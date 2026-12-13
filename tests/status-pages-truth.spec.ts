@@ -45,8 +45,10 @@ test('A4: a subnet incident offers View subnets, and the strip labels what it co
   await installBaselineWorld(page);
   await page.goto('/#overview');
   const item = page.locator('[data-problem="capacity/subnet"]');
-  await expect(item.getByRole('link')).toHaveText('View subnets', SLOW);
-  await expect(item.getByRole('link')).toHaveAttribute('href', '#network?minUtil=70&links=1');
+  await item.getByRole('button').click(SLOW);
+  const action = page.locator('.ev-detail .br-btn');
+  await expect(action).toHaveText('View subnets');
+  await expect(action).toHaveAttribute('href', '#network?minUtil=70&links=1');
   await expect(subnets(page)).toContainText('Subnets 90% full');
   await expect(subnets(page)).not.toContainText('≥');
 });
@@ -62,7 +64,7 @@ test('A14: with the feeds down, New issues says Not checked', async ({ page }) =
 test('A13: Hide is a button, the words are whole, and the squares say they are days', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  const hide = page.getByRole('button', { name: 'Hide' });
+  const hide = page.getByRole('button', { name: 'Service details', exact: true, expanded: true });
   await expect(hide).toHaveCSS('text-decoration-line', 'none', SLOW);
   await expect(page.locator('[data-board-row="DNS"]')).toContainText('No open issues');
   await expect(page.locator('[data-board]')).not.toContainText('None open');

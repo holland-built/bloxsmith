@@ -187,14 +187,14 @@ test('a failed site-list read stops "None" being claimed', async ({ page }) => {
   await expect(fact(page, 'New issues').locator('> span:last-child')).toHaveText('Not yet available. Some sources could not be read.');
 });
 
-// On a phone each issue's action was a full button on a line of its own under
-// the issue. Now it is a plain link on the issue's line. Sizes are layout sizes
-// (offsetHeight), which a press animation's scale cannot shrink.
+// On a phone the whole line is the button; it opens the issue as a page of its
+// own, with the action there. Sizes are layout sizes (offsetHeight), which a
+// press animation's scale cannot shrink.
 const LONG = 'Windows Wireless guest network in the Frankfurt head office building at 80% utilization';
 for (const w of [390, 320]) {
   test.describe(`touch at ${w}px`, () => {
     test.use({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
-    test('an issue and its action share a line, long issues wrap, and the link opens its issue', async ({ page }) => {
+    test('each issue is one line to tap, long issues wrap, and its page leads to the issue', async ({ page }) => {
       await healthyWorld(page, []);
       await page.route('**/api/incidents', (r) => json(r, {
         incidents: [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY), { ...incident('subnet-utilization', 'warn', nowS - 3 * DAY), count: 1 }],
@@ -210,28 +210,25 @@ for (const w of [390, 320]) {
       await expect(row('subnet-utilization')).toContainText('Frankfurt');
       for (const key of ['hosts-offline', 'dns-ttl-anomaly', 'subnet-utilization']) {
         const m = await row(key).evaluate((li) => {
-          const title = li.querySelector<HTMLElement>('.br-title')!;
-          const link = li.querySelector<HTMLElement>('a')!;
-          const [t, l] = [title.getBoundingClientRect(), link.getBoundingClientRect()];
-          const s = getComputedStyle(link);
+          const title = li.querySelector<HTMLElement>('.ev-name')!;
+          const button = li.querySelector<HTMLElement>('button')!;
+          const r = button.getBoundingClientRect();
           return {
-            beside: l.left >= t.right && l.right <= innerWidth,
-            offCentre: Math.abs((t.top + t.bottom) / 2 - (l.top + l.bottom) / 2),
-            lines: Math.round((title.offsetHeight - 2 * parseFloat(getComputedStyle(title).paddingTop)) / parseFloat(getComputedStyle(title).lineHeight)),
-            h: link.offsetHeight, w: link.offsetWidth,
-            look: [s.borderTopWidth, s.backgroundColor, s.textDecorationLine],
+            inside: r.left >= 0 && r.right <= innerWidth,
+            lines: Math.round(title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight)),
+            h: button.offsetHeight, w: button.offsetWidth, rowW: (li as HTMLElement).offsetWidth,
           };
         });
-        expect(m.beside, `${key}: the link is beside its issue`).toBe(true);
-        expect(m.offCentre, key).toBeLessThanOrEqual(2);
+        expect(m.inside, `${key}: the line is on the screen`).toBe(true);
         expect(m.h, key).toBeGreaterThanOrEqual(44);
-        expect(m.w, key).toBeGreaterThanOrEqual(44);
-        expect(m.look, key).toEqual(['0px', 'rgba(0, 0, 0, 0)', 'underline']);
+        expect(m.w, `${key}: the whole line is the button`).toBe(m.rowW);
         if (key === 'hosts-offline' && w === 390) expect(m.lines, 'a short issue is one line').toBe(1);
         if (key === 'subnet-utilization') expect(m.lines, 'a long issue wraps').toBeGreaterThan(1);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-      const link = row('subnet-utilization').getByRole('link');
+      await row('subnet-utilization').getByRole('button').tap();
+      const link = page.locator('.ev-detail .br-btn');
+      expect(await link.evaluate((e: HTMLElement) => e.offsetHeight)).toBeGreaterThanOrEqual(44);
       await expect(link).toHaveAccessibleName(/Frankfurt/);
       const href = (await link.getAttribute('href'))!;
       await link.tap();

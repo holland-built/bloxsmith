@@ -135,7 +135,7 @@ test('the counts and warning marks agree with the Needs action list', async ({ p
   await expect(key(page, 'services')).toContainText('Critical');
   for (const [id, problem, text, tone, word] of [
     ['hosts', 'hosts-offline', '1 of 3 hosts is not online', 'crit', 'Critical'],
-    ['subnets', 'subnet-full', '1 subnet is 90% full or more', 'warn', 'Warning'],
+    ['subnets', 'network:ipam/subnet/baseline-3', '98%', 'warn', 'Warning'],
   ]) {
     await expect(key(page, id)).toContainText(/1\s*of 3/);
     await expect(key(page, id)).toContainText('33%');
