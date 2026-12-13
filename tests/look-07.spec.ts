@@ -1,0 +1,395 @@
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+import { nextStep, wizard } from './wizard-helpers';
+import type { Page } from '@playwright/test';
+
+// The shared list beside one detail (components/EvidenceList.jsx) and the
+// picture of which addresses are used, as first used on a site's page and a
+// network's page (components/ItemPage.jsx). Every answer is made up here.
+// Counting, finding and sorting are also pinned without a browser in
+// ui/src/lib/evidenceRows.test.js and networkUse.test.js.
+
+type Net = { id: string; address: string; cidr: number; name?: string; space: string; space_name: string; utilization?: unknown };
+const SPACE = 'ipam/ip_space/baseline-1';
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+const net = (id: string, address: string, utilization: unknown, more: Partial<Net> = {}): Net =>
+  ({ id: `ipam/subnet/${id}`, address, cidr: 24, name: `net-${id}`, space: SPACE, space_name: 'Baseline Space', utilization, ...more });
+const DALLAS = net('baseline-3', '10.30.0.0', { total: '254', used: '249', free: '5', utilization: 98 }, { name: 'Dallas' });
+
+async function answer(page: Page, kind: string, reply: (u: URL) => unknown) {
+  const asked: URL[] = [];
+  await page.route(`**/api/item/${kind}?**`, (route) => {
+    const u = new URL(route.request().url());
+    asked.push(u);
+    return route.fulfill(json(reply(u)));
+  });
+  return asked;
+}
+const ok = (rows: Net[], more = {}) => ({ availability: 'ok', rows, total: rows.length, limit: 50, offset: 0, ...more });
+
+// 300 networks. Number 200 is the only one called Reykjavik; 7 has no reading; 9 is measured empty.
+const MANY = Array.from({ length: 300 }, (_, i) => net(`m${i}`, `10.${100 + Math.floor(i / 250)}.${i % 250}.0`,
+  i === 7 ? {} : { total: 254, used: i === 9 ? 0 : 250 - Math.floor(i / 2) }, { name: i === 200 ? 'Reykjavik' : `office-${i}` }));
+
+const site = (page: Page) => page.locator('[data-item-page="site"]');
+const rows = (page: Page) => site(page).locator('[data-ev-row]');
+const count = (page: Page) => site(page).locator('[data-ev-count]');
+const detail = (page: Page) => site(page).getByRole('region', { name: / details$/ });
+const find = (page: Page) => site(page).getByRole('searchbox', { name: 'Find a network' });
+const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+let writes: string[] = [];
+test.beforeEach(async ({ page }) => {
+  writes = [];
+  await installBaselineWorld(page);
+  page.on('request', (r) => { if (r.url().includes('/api/') && r.method() !== 'GET') writes.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+});
+
+async function openSite(page: Page, list: Net[] = MANY) {
+  const asked = await answer(page, 'site', () => ok(list));
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await expect(rows(page).first()).toBeVisible();
+  return asked;
+}
+
+test('249 of 254 shows 98%, five left and one square for each address, at most 120px high', async ({ page }) => {
+  await answer(page, 'network', () => ok([DALLAS]));
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/baseline-3');
+  const item = page.locator('[data-item-page="network"]');
+  await expect(item.getByRole('heading', { level: 1 })).toHaveText('10.30.0.0/24');
+  await expect(item.locator('.ev-tag')).toHaveText('Nearly full');
+  await expect(item.locator('[data-addresses="known"]')).toContainText('5 addresses left');
+  await expect(item.locator('[data-item-details]')).toContainText('98% full');
+  const squares = item.locator('.chart-address-squares');
+  await expect(squares.locator('i')).toHaveCount(254);
+  await expect(squares.locator('i[data-free]')).toHaveCount(5);
+  expect((await squares.boundingBox())!.height).toBeLessThanOrEqual(120);
+  await expect(item).toContainText('249 of 254 used');
+  // A square is an amount: none of them claims to be one address.
+  expect(await squares.locator('i[title], i[aria-label]').count()).toBe(0);
+});
+
+test('255 addresses draw the share bar; unknown counts draw neither and never read as zero', async ({ page }) => {
+  let use: unknown;
+  await answer(page, 'network', () => ok([{ ...DALLAS, utilization: use }]));
+  const item = page.locator('[data-item-page="network"]');
+  const open = async (u: unknown, n: number) => {
+    use = u;
+    await page.goto(`/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/case-${n}`);
+    await expect(item.locator('[data-addresses]')).toBeVisible();
+  };
+  await open({ total: 255, used: 200 }, 1);
+  await expect(item.locator('.chart-share-track')).toBeVisible();
+  await expect(item.locator('.chart-address-squares')).toHaveCount(0);
+  await expect(item).toContainText('200 of 255 used');
+  const bad = [{ utilization: 98 }, { total: 254 }, { total: 254, used: 300 }, { total: 254, used: 249, free: 99 }, {}];
+  for (const [i, u] of bad.entries()) {
+    await open(u, i + 2);
+    await expect(item.locator('[data-addresses="unknown"]'), JSON.stringify(u)).toContainText('How many addresses are left: not known.');
+    await expect(item.locator('.chart-address-squares, .chart-share-track')).toHaveCount(0);
+    await expect(item).not.toContainText('addresses left');
+  }
+  await open({ total: 254, used: 0 }, 9);
+  await expect(item.locator('[data-addresses="known"]')).toContainText('254 addresses left');
+  await expect(item.locator('[data-item-details]')).toContainText('0% full');
+});
+
+test('300 networks: 25 of 300, find past row 150, sort over all of them, then 25 more, with no new reads', async ({ page }) => {
+  await openSite(page);
+  await expect(count(page)).toHaveText('25 of 300');
+  await expect(rows(page)).toHaveCount(25);
+  const asked: string[] = [];
+  page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/item')) asked.push(r.url()); });
+
+  await find(page).fill('reykjavik');
+  await expect(rows(page).locator('.ev-name')).toHaveText(['10.100.200.0/24']);
+  await expect(count(page)).toHaveText('1 of 1 that match');
+  await find(page).fill('10.101.49.');
+  await expect(rows(page).locator('.ev-name')).toHaveText(['10.101.49.0/24']);
+  await find(page).fill('nothing like this');
+  await expect(site(page)).toContainText('No match in the 300 loaded.');
+  await site(page).getByRole('button', { name: 'Clear' }).click();
+  await expect(count(page)).toHaveText('25 of 300');
+
+  // The last network of all is first when the order is turned round; the empty one beats it, and the unread one is last.
+  const sort = site(page).getByRole('combobox', { name: 'Sort by' });
+  await sort.selectOption('use:asc');
+  await expect(rows(page).locator('.ev-name').nth(0)).toHaveText('10.100.9.0/24');
+  await expect(site(page).locator('[data-ev-said]')).toContainText('sorted by Network use, emptiest first');
+  await find(page).fill('office-7');
+  await expect(rows(page).locator('.ev-name').last()).toHaveText('10.100.7.0/24');
+  await expect(rows(page).locator('.ev-number').last()).toHaveText('Not known');
+  await sort.selectOption('use:desc');
+  await expect(rows(page).locator('.ev-name').last()).toHaveText('10.100.7.0/24');
+  await find(page).fill('');
+
+  await site(page).getByRole('button', { name: 'Show 25 more' }).click();
+  await expect(rows(page)).toHaveCount(50);
+  await expect(count(page)).toHaveText('50 of 300');
+  expect(asked).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test('the keyboard opens row 43, and both ways back return to it with the list as it was', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  await site(page).getByRole('combobox', { name: 'Sort by' }).selectOption('network:desc');
+  await find(page).fill('office');
+  await site(page).getByRole('button', { name: 'Show 25 more' }).click();
+  await rows(page).nth(41).focus();
+  await page.keyboard.press('Tab');
+  const row = rows(page).nth(42);
+  await expect(row).toBeFocused();
+  const name = (await row.locator('.ev-name').textContent())!;
+  await page.keyboard.press('Enter');
+  const heading = detail(page).getByRole('heading', { name });
+  await expect(heading).toBeFocused();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(site(page).locator('[data-ev-said]')).toContainText(`Showing ${name}`);
+
+  const asLeft = async () => {
+    await expect(rows(page)).toHaveCount(50);
+    await expect(find(page)).toHaveValue('office');
+    await expect(site(page).getByRole('combobox', { name: 'Sort by' })).toHaveValue('network:desc');
+    await expect(rows(page).nth(42).locator('.ev-name')).toHaveText(name);
+    await expect(rows(page).nth(42)).toBeFocused();
+    await expect(rows(page).nth(42)).toBeInViewport();
+  };
+  await page.keyboard.press('Shift+Tab');
+  const back = detail(page).getByRole('button', { name: 'Back to the list' });
+  await expect(back).toBeFocused();
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  await page.keyboard.press('Enter');
+  await asLeft();
+  expect(await rows(page).nth(42).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+
+  await page.keyboard.press('Enter');
+  await expect(heading).toBeFocused();
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(500);
+  await detail(page).getByRole('link', { name: 'Open network' }).press('Enter');
+  await expect(page.locator('[data-item-page="network"]')).toBeVisible();
+  await page.goBack();
+  await asLeft();
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThanOrEqual(4);
+});
+
+test('on a phone the detail is a full page, and Back and the browser\'s Back return to the row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSite(page);
+  await expect(detail(page)).toBeHidden();
+  await expect(site(page).getByRole('combobox', { name: 'Sort by' })).toBeVisible();
+  const row = rows(page).nth(12);
+  await expect(row.locator('.ev-state')).toBeVisible();
+  await expect(row.locator('.ev-number')).toContainText('free');
+  await noSideways(page);
+  for (const way of ['button', 'browser']) {
+    await row.click();
+    await expect(row).toBeHidden();
+    await expect(detail(page).getByRole('heading', { level: 2 })).toBeFocused();
+    await expect(detail(page).locator('.chart-address-squares i')).toHaveCount(254);
+    await noSideways(page);
+    if (way === 'button') await detail(page).getByRole('button', { name: 'Back to the list' }).click();
+    else await page.goBack();
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport();
+    await expect(page).toHaveURL(/kind=site&q=big-site/);
+  }
+});
+
+test('the same network in two IP spaces asks which one before showing any count', async ({ page }) => {
+  const twins = [net('a', '10.30.0.0', { total: 254, used: 249 }), net('b', '10.30.0.0', { total: 254, used: 10 }, { space: 'ipam/ip_space/lab', space_name: 'Lab' })];
+  const asked = await answer(page, 'network', (u) => ok(u.searchParams.get('id') ? twins.filter((t) => t.id === u.searchParams.get('id')) : twins));
+  await page.goto('/#dossier?q=10.30.0.0/24');
+  const item = page.locator('[data-item-page="network"]');
+  await expect(item.locator('[data-item-chooser]').getByRole('link')).toHaveCount(2);
+  await expect(item.locator('[data-addresses], [data-item-actions]')).toHaveCount(0);
+  await item.getByRole('link', { name: /in Lab/ }).click();
+  await expect(item.locator('[data-addresses="known"]')).toContainText('244 addresses left');
+  await expect(item.locator('[data-item-details]')).toContainText('Lab');
+  expect(asked.map((u) => [u.searchParams.get('q'), u.searchParams.get('space'), u.searchParams.get('id')])).toEqual([
+    ['10.30.0.0/24', null, null], ['10.30.0.0/24', 'Lab', 'ipam/subnet/b']]);
+  await page.goBack();
+  await expect(item.getByRole('link', { name: /in Lab/ })).toBeFocused();
+});
+
+test('checking, empty, refused and failed each say so, and a failed refresh keeps the last numbers with their age', async ({ page }) => {
+  const item = page.locator('[data-item-page="network"]');
+  let reply: unknown = { availability: 'error', reason: 'Infoblox did not answer. Try again in a moment.', rows: [] };
+  let hold: Promise<void> | null = null;
+  await page.route('**/api/item/network?**', async (route) => { await hold; await route.fulfill(json(reply)); });
+
+  let release = () => {};
+  hold = new Promise((r) => { release = r; });
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/baseline-3');
+  await expect(item.getByRole('status', { name: 'Checking 10.30.0.0/24' })).toBeVisible();
+  release(); hold = null;
+  await expect(item).toContainText('Infoblox did not answer');
+  await expect(item.locator('[data-addresses]')).toHaveCount(0);
+
+  reply = ok([DALLAS]);
+  await item.getByRole('button', { name: /try again|retry/i }).click();
+  await expect(item.locator('[data-addresses="known"]')).toContainText('5 addresses left');
+
+  reply = { availability: 'error', reason: 'Infoblox did not answer. Try again in a moment.', rows: [] };
+  await page.getByRole('button', { name: 'Refresh now' }).first().click();
+  await expect(item.locator('[data-item-stale]')).toContainText(/Couldn't refresh\. These numbers are from today, \d/);
+  await expect(item.locator('[data-addresses="known"]')).toContainText('5 addresses left');
+
+  reply = { availability: 'error', reason: 'the tenant API rejected these credentials — sign in again and retry', rows: [] };
+  await page.goto('/#dossier?kind=network&q=10.31.0.0/24');
+  await expect(item.locator('[data-failure-reason]')).toContainText('rejected these credentials');
+  reply = ok([]);
+  await page.goto('/#dossier?kind=network&q=10.32.0.0/24');
+  await expect(item).toContainText('No network called 10.32.0.0/24 was found in Infoblox.');
+});
+
+test('a late answer for another network never replaces the one on screen', async ({ page }) => {
+  let release = () => {};
+  const slow = new Promise<void>((r) => { release = r; });
+  await page.route('**/api/item/network?**', async (route) => {
+    const late = new URL(route.request().url()).searchParams.get('q') === '10.30.0.0/24';
+    if (late) await slow;
+    await route.fulfill(json(ok([late ? DALLAS : net('b', '10.40.0.0', { total: 254, used: 54 })]))).catch(() => {});
+  });
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24');
+  await page.evaluate(() => { location.hash = '#dossier?kind=network&q=10.40.0.0/24'; });
+  const item = page.locator('[data-item-page="network"]');
+  await expect(item.locator('[data-addresses="known"]')).toContainText('200 addresses left');
+  release();
+  await page.waitForTimeout(300);
+  await expect(item.getByRole('heading', { level: 1 })).toHaveText('10.40.0.0/24');
+  await expect(item.locator('[data-addresses="known"]')).toContainText('200 addresses left');
+});
+
+test('a list cut short says how many are loaded; a failed next page keeps the rows, and the next try asks from the right place', async ({ page }) => {
+  let fail = true;
+  const asked = await answer(page, 'site', (u) => {
+    const off = Number(u.searchParams.get('offset') || 0);
+    if (off && fail) { fail = false; return { availability: 'error', reason: 'Infoblox did not answer. Try again in a moment.' }; }
+    return { availability: 'ok', rows: MANY.slice(off, off + 50), total: 120, limit: 50, offset: off };
+  });
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await expect(count(page)).toHaveText('25 of 50 loaded, 120 in all');
+  await expect(site(page)).toContainText('50 of 120 are loaded. Find and sort use only what is loaded.');
+  await site(page).getByRole('button', { name: 'Load more' }).click();
+  await expect(site(page)).toContainText('Infoblox did not answer');
+  await expect(rows(page)).toHaveCount(25);
+  await site(page).getByRole('button', { name: 'Load more' }).click();
+  await expect(count(page)).toHaveText('25 of 100 loaded, 120 in all');
+  expect(asked.map((u) => u.searchParams.get('offset'))).toEqual([null, '50', '50']);
+});
+
+for (const writable of [true, false]) test(`looking sends no change, and Reserve opens the same job, on ${writable ? 'a writable' : 'a look-only'} account`, async ({ page }) => {
+  if (!writable) await page.route('**/api/vault/write-target*', (route) => route.fulfill(json({ known: true, tenant: 'lab/-', label: 'Lab', writable: false })));
+  await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets: [{ id: DALLAS.id, address: '10.30.0.0', cidr: 24, name: 'Dallas', utilization: { free: 5 } }] })));
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/selfservice/allocate', (r) => {
+    posts.push(r.request().postDataJSON());
+    return r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.30.0.250' }] }));
+  });
+  await openSite(page, [DALLAS, net('b', '10.40.0.0', { total: 254, used: 225 })]);
+  await rows(page).nth(1).click();
+  await rows(page).nth(0).click();
+  await expect(detail(page)).toContainText('98% full');
+  await expect(detail(page)).toContainText('5 addresses left');
+  expect(writes).toEqual([]);
+  await expect(detail(page).getByRole('link', { name: 'Open network' })).toBeVisible();
+  await expect(detail(page).getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', '#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0');
+  await detail(page).getByRole('link', { name: 'Reserve an IP', exact: true }).click();
+  await expect(page).toHaveURL(/#automate\?job=ip&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
+  expect(writes).toEqual([]);
+  await nextStep(wizard(page), 2, 'Where');
+  await nextStep(wizard(page), 3, 'Details');
+  await nextStep(wizard(page), 4, 'Check what will be made');
+  await expect.poll(() => posts.length).toBeGreaterThan(0);
+  expect(posts[0]).toMatchObject({ dry: true, subnet_id: 'ipam/subnet/baseline-3' });
+  expect(posts.filter((p) => p.dry !== true)).toEqual([]);
+});
+
+test('a site name has its own menu, by pointer and by keyboard: Open and Copy', async ({ page }) => {
+  await page.goto('/#network');
+  const link = page.locator('a[data-item-link="site"]', { hasText: 'baseline-site' }).first();
+  await link.click({ button: 'right' });
+  const items = page.getByRole('menu').getByRole('menuitem');
+  await expect(items).toHaveText(['Open', 'Copy']);
+  await page.keyboard.press('Escape');
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Shift+F10');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#dossier\?kind=site&q=baseline-site/);
+});
+
+const LONG = 'fd00:aaaa:bbbb:cccc:dddd:eeee:ffff:'.repeat(5) + 'the-end';
+for (const width of [1440, 1000, 390]) test(`long names at ${width}: two lines, the middle cut, all of it on focus, and the numbers stay in line`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await openSite(page, [net('long', LONG, { total: 254, used: 250 }), DALLAS, net('b', '10.40.0.0', { total: 254, used: 25 })]);
+  const long = rows(page).filter({ hasText: 'the-end' });
+  const name = long.locator('.ev-name');
+  await expect(name).toHaveText(/^fd00.*….*the-end\/24$/);
+  expect(await name.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThanOrEqual(2.05);
+  await expect(long).toHaveAccessibleName(new RegExp(`${LONG}/24`));
+  await long.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(long.locator('.ev-full')).toBeVisible();
+  await expect(long.locator('.ev-full')).toHaveText(`${LONG}/24`);
+  const ends = await rows(page).locator('.ev-number').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+  expect(new Set(ends).size).toBe(1);
+  await noSideways(page);
+  await long.click();
+  await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText(`${LONG}/24`);
+  await noSideways(page);
+});
+
+// Words against what is really painted behind them.
+const CONTRAST = `(() => {
+  const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const lum = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const behind = (el) => { for (let n = el; n; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c[3] === 1) return c; } return [255, 255, 255, 1]; };
+  return [...document.querySelectorAll('[data-item-page] *')].filter((el) => !el.closest('.sr-only, svg') && el.getBoundingClientRect().width > 2 && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((el) => {
+    const [lo, hi] = [lum(rgba(getComputedStyle(el).color)), lum(behind(el))].sort((a, b) => a - b);
+    return { text: el.textContent.trim().slice(0, 30), ratio: (hi + 0.05) / (lo + 0.05) };
+  });
+})()`;
+const SIX = [DALLAS, ...[['10.40.0.0', 225, 'Seattle'], ['10.20.0.0', 215, 'Boston'], ['10.50.0.0', 204, 'Austin'], ['10.80.0.0', 175, 'Chicago'], ['10.10.0.0', 25, 'Phoenix']]
+  .map(([address, used, name]) => net(String(name), String(address), { total: 254, used }, { name: String(name) }))];
+
+for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 720, 390]) test(`${theme} at ${width}: the list, its detail and a network's page fit and stay readable`, async ({ page }) => {
+  // 720 is a 1440 screen at 200% zoom.
+  await page.setViewportSize({ width, height: width === 390 ? 844 : width === 720 ? 450 : 900 });
+  await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+  const shot = async (name: string) => { if (process.env.LOOK07_SHOTS) await page.screenshot({ path: `${process.env.LOOK07_SHOTS}/${name}-${width}-${theme}.png`, fullPage: true }); };
+  await answer(page, 'network', () => ok([DALLAS]));
+  await openSite(page, SIX);
+  const check = async () => {
+    await noSideways(page);
+    const words = (await page.evaluate(CONTRAST)) as { text: string; ratio: number }[];
+    expect(words.length).toBeGreaterThan(5);
+    expect(words.filter((w) => w.ratio < 4.5)).toEqual([]);
+  };
+  await check();
+  if (width > 740) {
+    const list = (await site(page).locator('.ev-list').boundingBox())!;
+    const side = (await detail(page).boundingBox())!;
+    expect(side.x).toBeGreaterThanOrEqual(list.x + list.width - 1);
+    expect(list.width).toBeGreaterThan(side.width);
+    await expect(detail(page).locator('.chart-address-squares')).toBeVisible();
+  }
+  await shot('site');
+  if (width <= 740) {
+    await rows(page).first().click();
+    await expect(detail(page).locator('.chart-address-squares')).toBeVisible();
+    await check();
+    await shot('site-detail');
+  }
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/baseline-3');
+  await expect(page.locator('[data-item-page="network"] .chart-address-squares')).toBeVisible();
+  await check();
+  await shot('network');
+});

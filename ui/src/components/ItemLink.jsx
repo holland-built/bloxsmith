@@ -11,7 +11,7 @@ const LONG_PRESS_MS = 550
 // cells: the click is kept to the link, so a row that opens something else on
 // click does not also do that. A blank value ("—") is shown as plain text.
 //
-// A network, address block, IP space, address or DNS zone also has a menu of
+// A network, address block, IP space, address, DNS zone or site also has a menu of
 // what you can do with it (ItemMenu): right-click, Shift+F10 or the Menu key,
 // or a long press on a touch screen. Shift+right-click keeps the browser's own
 // menu, for "open in new tab" and the like.

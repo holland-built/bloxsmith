@@ -220,8 +220,8 @@ function ChartAppearance({ opts, picks, rows, cube, lying, onChange }) {
   const auto = chartKind(picks)
   const selected = shownAs(picks, chartData(opts, picks, rows, cube, Date.now()), lying)
   const names = effective === 'dark'
-    ? ['Blue', 'Orange', 'Pale blue', 'Teal', 'Peach', 'Indigo', 'Pink', 'Turquoise']
-    : ['Blue', 'Orange', 'Navy', 'Teal', 'Brown', 'Pink', 'Purple', 'Slate']
+    ? ['Green', 'Orange', 'Pale blue', 'Teal', 'Peach', 'Indigo', 'Pink', 'Turquoise']
+    : ['Green', 'Orange', 'Navy', 'Teal', 'Brown', 'Pink', 'Purple', 'Slate']
   return (
     <div data-chart-appearance="" className="mb-4 flex flex-col gap-2">
       <div className="text-copy font-medium" id={`${reasonId}-label`}>Show as</div>

@@ -67,6 +67,28 @@ test('plots are 104 high, rings 110, and loading holds the approved space', asyn
   for (const id of ['splitBar', 'stateRing']) expect((await box(page, `${id}-typical`).locator('.chart-split-track').boundingBox())!.height, id).toBe(28);
 });
 
+test('addresses: one square each up to 254 and at most 120 high, the share bar above that, nothing when the count cannot be right', async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await open(page, 'light', width);
+    const typical = box(page, 'addressUse-typical');
+    await expect(typical.locator('.chart-address-squares i')).toHaveCount(254);
+    await expect(typical.locator('.chart-address-squares i[data-free]')).toHaveCount(5);
+    expect((await typical.locator('.chart-address-squares').boundingBox())!.height).toBeLessThanOrEqual(120);
+    // Every square is inside the picture, not cut off by its height.
+    expect(await typical.locator('.chart-address-squares').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    await expect(typical.locator('.chart-address-key')).toContainText('249 of 254 used');
+    expect((await box(page, 'addressUse-loading').locator('> :last-child').boundingBox())!.height).toBe(120);
+  }
+  await expect(box(page, 'addressUse-typical').getByRole('img')).toHaveAttribute('aria-description', '10.30.0.0/24: 249 of 254 used, 5 free.');
+  await expect(box(page, 'addressUse-typical').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(226, 114, 68)');
+  await expect(box(page, 'addressUse-many').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(22, 133, 80)');
+  await expect(box(page, 'addressUse-long').locator('.chart-address-squares')).toHaveCount(0);
+  await expect(box(page, 'addressUse-long').locator('.chart-share-track')).toBeVisible();
+  await expect(box(page, 'addressUse-long')).toContainText('300 of 510 used');
+  await expect(box(page, 'addressUse-zero').locator('.chart-address-squares i[data-free]')).toHaveCount(6);
+  for (const id of ['none', 'negative']) await expect(box(page, `addressUse-${id}`).locator('.chart-addresses, .chart-share')).toHaveCount(0);
+});
+
 test('labels show all that fit, or the high, low and latest time values', async ({ page }) => {
   await open(page, 'light', 390);
   expect(await words(page, 'bars-typical')).toEqual(expect.arrayContaining(['4,210', '3,120', '1,980', '760', '212']));
@@ -183,14 +205,14 @@ for (const theme of ['light', 'dark']) test(`${theme}: state rings use the split
   }
 });
 
-test('time uses quiet blue except for the latest, including saved colours', async ({ page }) => {
+test('time uses quiet green except for the latest, including saved colours', async ({ page }) => {
   await open(page, 'dark', 1440);
-  await expect(bars(page, 'timeBars-typical').first()).toHaveCSS('fill', 'rgb(28, 95, 168)');
-  await expect(bars(page, 'timeBars-typical').last()).toHaveCSS('fill', 'rgb(41, 151, 255)');
-  await expect(bars(page, 'timeBars-quiet').nth(8)).toHaveCSS('fill', 'rgb(28, 95, 168)');
-  await expect(bars(page, 'timeBars-quiet').nth(9)).toHaveCSS('fill', 'rgb(41, 151, 255)');
+  await expect(bars(page, 'timeBars-typical').first()).toHaveCSS('fill', 'rgb(43, 122, 75)');
+  await expect(bars(page, 'timeBars-typical').last()).toHaveCSS('fill', 'rgb(95, 237, 131)');
+  await expect(bars(page, 'timeBars-quiet').nth(8)).toHaveCSS('fill', 'rgb(43, 122, 75)');
+  await expect(bars(page, 'timeBars-quiet').nth(9)).toHaveCSS('fill', 'rgb(95, 237, 131)');
   await expect(bars(page, 'timeBars-saved').last()).toHaveCSS('fill', 'rgb(217, 232, 255)');
-  expect(await bars(page, 'timeBars-saved').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(28, 95, 168)');
+  expect(await bars(page, 'timeBars-saved').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(43, 122, 75)');
 });
 
 test('lines are 4px and mark high, low and latest; the single number uses the large figure size', async ({ page }) => {

@@ -81,6 +81,6 @@ test('a site keeps Open and Copy; nothing named gets nothing', () => {
   assert.deepEqual(itemActions({ kind: 'network', q: '—' }), [])
 })
 
-test('the menu opens on the five kinds the brief names', () => {
-  assert.deepEqual([...MENU_KINDS].sort(), ['address', 'block', 'network', 'space', 'zone'])
+test('the menu opens on every kind of name, a site included', () => {
+  assert.deepEqual([...MENU_KINDS].sort(), ['address', 'block', 'network', 'site', 'space', 'zone'])
 })

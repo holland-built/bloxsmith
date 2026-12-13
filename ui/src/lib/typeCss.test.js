@@ -29,6 +29,10 @@ const DISPLAY = new Set([
   'present/present.css|18px',
   'present/present.css|16px',
   'present/present.css|15px',
+  // Picked new look, the shared list and item pages: addresses left, a row's number and its name.
+  'components/EvidenceList.css|42px',
+  'components/EvidenceList.css|16px',
+  'components/EvidenceList.css|15px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

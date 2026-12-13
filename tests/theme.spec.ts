@@ -114,12 +114,12 @@ for (const theme of ['dark', 'light'] as const) {
           .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')));
     }, names);
     expect(actual).toEqual(theme === 'dark' ? [
-      '#2997ff', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5',
-      '#12283f', '#17406e', '#1c5fa8', '#2997ff', '#a9d4ff',
+      '#5fed83', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5',
+      '#12301f', '#1b5233', '#2b7a4b', '#5fed83', '#c4f9d2',
       '#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff',
     ] : [
-      '#0071e3', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f',
-      '#dcebfb', '#a9cef5', '#62a5ec', '#0071e3', '#00458f',
+      '#168550', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f',
+      '#ddf2e7', '#a5d8be', '#4fa57a', '#168550', '#08462b',
       '#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f',
     ]);
     await page.evaluate(() => document.fonts.ready);
