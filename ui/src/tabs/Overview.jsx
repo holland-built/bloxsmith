@@ -232,7 +232,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
   return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
     // Every read the service states and issues are worked out from.
-    via: mergeVia([health.via, inc.via, sec.via, dataVia(data.via, 'hosts', 'subnets')]),
+    via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,
     inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
