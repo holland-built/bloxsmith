@@ -683,6 +683,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await nextStep(box, 4, 'Check what will be made');
     for (const name of ['advanced', 'novice'] as const) {
       await page.locator(`[data-view="${name}"]`).click();
+      await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+      await expect(apply(box)).toBeVisible();
       await check(`${name} preview`);
       await shot(`preview-${name}`);
     }
