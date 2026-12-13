@@ -21,7 +21,7 @@
 .hr-verdict { margin-top: 14px; font-size: var(--text-copy); font-weight: 500 }
 .hr-grid { margin-top: 12px }.hr-grid-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0 12px }
 .hr-fact { margin-top: 16px }.hr-fact h3 { margin-bottom: 8px }
-.hr-table { max-width: 100%; overflow-x: auto; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface) }
+.hr-table { max-width: 100%; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface) }
 .hr-table table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: inherit }
 .hr-table th, .hr-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-card-border) }
 .hr-table th { color: var(--color-muted); font-weight: 500 }.hr-table tr:last-child td { border-bottom: 0 }
@@ -29,7 +29,8 @@
 .hr-problem dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; margin-top: 10px }
 .hr-problem dt { color: var(--color-muted) }.hr-problem dd { margin: 0 }.health-report ul:not(.hr-tiles) { padding-left: 20px; list-style: disc }
 .hr-passed { padding: 0 14px }
-.hr-passed summary { cursor: pointer; min-height: 44px; align-content: center }.hr-passed ul { margin-top: 12px }.hr-passed-print { display: none }
+.hr-passed summary, .hr-affected summary { cursor: pointer; min-height: 44px; align-content: center }/* The 44px control lines its text up with the Affected label. */
+.hr-affected { margin-block: -11px }.hr-affected[open] { margin-bottom: 0 }.hr-affected[open] .hr-fold-hint { display: none }.hr-affected-print { display: none }.hr-passed ul { margin-top: 12px }.hr-passed-print { display: none }
 .hr-limits ul:not(.hr-appendix) { padding: 0; list-style: none; margin-top: 12px }.hr-limits li { margin-top: 8px }.hr-limits ul:not(.hr-appendix) li { display: flex; gap: 10px; align-items: baseline }
 .hr-tag { flex: none; color: var(--color-muted); border: 1px solid var(--color-border); border-radius: var(--radius-mark); padding: 1px 6px }
 .hr-appendix { margin-top: 16px; color: var(--color-muted) }
@@ -37,14 +38,37 @@
   .health-report { padding: 16px }.hr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .hr-grid-summary { grid-template-columns: minmax(0, 1fr) }.hr-actions, .hr-actions .hr-button { width: 100% }.hr-problem dl { grid-template-columns: minmax(0, 1fr) }.hr-problem dt { margin-top: 4px }
 }
+/* Screen only, so a report printed from a phone keeps the paper layout. */
+@media screen {
+  .health-report { container: health-report / inline-size }
+  /* Names and places give way first, so a version or an address stays in one piece. */
+  .hr-table th, .hr-members td:is([data-label="Role"], [data-label="Status"], [data-label="Version"], [data-label="Address"]) { overflow-wrap: break-word }
+  @container health-report (width < 640px) {
+    .hr-table table { min-width: 0 }
+    .hr-stack, .hr-stack tbody { display: block }
+    .hr-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+    .hr-stack tr { display: grid; gap: 4px; padding: 12px; border-bottom: 1px solid var(--color-card-border) }.hr-stack tr:last-child { border-bottom: 0 }
+    .hr-stack td { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 0; border: 0 }
+    /* Drawn only: the column header already gives a screen reader this name. */
+    .hr-stack td::before { content: attr(data-label); content: attr(data-label) / ""; color: var(--color-muted) }
+    /* A member's name and its own status share the first line. */
+    .hr-members tr { grid-template-columns: minmax(0, 1fr) fit-content(50%); column-gap: 12px }
+    .hr-members td { grid-column: 1 / -1 }
+    .hr-members td:is([data-label="Name"], [data-label="Status"]) { display: block; grid-row: 1 }
+    .hr-members td:is([data-label="Name"], [data-label="Status"])::before { content: none }
+    .hr-members td[data-label="Name"] { grid-column: 1; font-weight: 600 }.hr-members td[data-label="Status"] { grid-column: 2 }
+  }
+}
 @page health-report { size: letter; margin: 0.5in }
 @media print {
   html:has(.health-report), html:has(.health-report) #root > [data-astryx-theme] { color-scheme: light !important }
   body:has(.health-report) *:not(:has(.health-report)):not(.health-report):not(.health-report *) { display: none !important }
   html:has(.health-report), body:has(.health-report), body:has(.health-report) *:has(.health-report) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #FFFFFF !important; transform: none !important; animation: none !important }
   .health-report { page: health-report; padding: 0; background: #FFFFFF; color: #1D1D1F; --color-card: #FFFFFF; --color-txt: #1D1D1F; --color-muted: #66666B; --color-card-border: #86868B; --color-border: #86868B; --color-crit: #C9303A; --color-warn: #8A6A00; --color-ok: #198100; --color-link: #0066CC; print-color-adjust: exact; -webkit-print-color-adjust: exact }
-  .hr-actions, .hr-passed { display: none !important }.hr-passed-print { display: block }
+  .hr-actions, .hr-passed, .hr-affected { display: none !important }.hr-passed-print, .hr-affected-print { display: block }
+  /* A long list runs on to the next page instead of leaving a blank one. */
+  .hr-problem:has(.hr-affected-print) { break-inside: auto }.hr-problem h3 { break-after: avoid }.health-report li { break-inside: avoid }
   .hr-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)) }.hr-tiles > :last-child { grid-column: auto }
-  .hr-grid-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) }.hr-table { overflow: visible }.hr-table table { min-width: 0; table-layout: fixed }.hr-table th, .hr-table td { padding: 6px }
+  .hr-grid-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) }.hr-table table { min-width: 0; table-layout: fixed }.hr-table th, .hr-table td { padding: 6px }
   .health-report tr, .hr-card { break-inside: avoid }
 }

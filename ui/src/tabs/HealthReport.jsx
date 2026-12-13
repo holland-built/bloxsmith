@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
@@ -17,19 +17,54 @@ function Mark({ status }) {
 const text = value => typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 const locationName = value => text(value) || text(value?.name) || text(value?.display_name) || 'Not reported'
 
-function Problem({ check }) {
+// Short lists stay open; a longer one starts folded so it cannot bury the next problem.
+const SHORT_LIST = 10
+function Affected({ check }) {
   const { shown, more } = problemItems(check)
+  const total = shown.length + more
+  const list = items => <ul>{items.map((item, i) => <li key={i}>{text(item.name) || '(no name)'}{item.detail && <span className="hr-muted"> · {text(item.detail)}</span>}</li>)}</ul>
+  if (total <= SHORT_LIST) return list(shown)
+  return <>
+    <details className="hr-affected"><summary className={FOCUS_RING}>{total.toLocaleString('en-US')} affected<span className="hr-fold-hint"> (open to see them)</span></summary>
+      {list(shown)}{more > 0 && <p className="hr-muted">and {more} more</p>}
+    </details>
+    {/* Paper cannot be opened, so it gets every name the report returned. */}
+    <div className="hr-affected-print"><p>{total.toLocaleString('en-US')} affected</p>{list(check.items)}</div>
+  </>
+}
+
+function Problem({ check }) {
   return <article className="hr-card hr-problem">
     <h3><Mark status={check.severity} /> {check.title}</h3>
     <dl>
       <dt>What we found</dt><dd>{check.title}{check.note && <p className="hr-muted">{check.note}</p>}</dd>
       <dt>Why it matters</dt><dd>{check.why}</dd>
-      <dt>Affected</dt><dd><ul>{shown.map((item, i) => <li key={i}>{text(item.name) || '(no name)'}{item.detail && <span className="hr-muted"> · {text(item.detail)}</span>}</li>)}</ul>
-        {more > 0 && <p className="hr-muted">and {more} more</p>}
-      </dd>
+      <dt>Affected</dt><dd><Affected check={check} /></dd>
     </dl>
   </article>
 }
+
+// On a narrow report a wide table becomes one block per row, each value beside
+// its column name. The roles keep it a table for a screen reader once CSS
+// changes how the rows are drawn.
+function ReportTable({ label, columns, data, className = '' }) {
+  return <div className="hr-table">
+    <table role="table" aria-label={label} className={`${columns.length > 4 ? 'hr-stack ' : ''}${className}`}>
+      <thead role="rowgroup"><tr role="row">{columns.map(([name]) => <th role="columnheader" scope="col" key={name}>{name}</th>)}</tr></thead>
+      <tbody role="rowgroup">{data.map((row, i) => <tr role="row" key={i}>{columns.map(([name, value]) => <td role="cell" data-label={name} key={name}><span>{value(row) || 'Not reported'}</span></td>)}</tr>)}</tbody>
+    </table>
+  </div>
+}
+
+function MemberStatus({ status }) {
+  if (status === 'online' || status === 'active') return <span className="hr-ok">✓ Online</span>
+  if (!status || status === 'unknown') return <Mark status="unknown" />
+  return <span className="hr-warn">▲ {status}</span>
+}
+const MEMBER_COLUMNS = [
+  ['Name', m => m.name], ['Role', m => m.role], ['Status', m => <MemberStatus status={m.status} />],
+  ['Version', m => m.version], ['Address', m => m.ip_address], ['Location', m => locationName(m.location)],
+]
 
 function Grid({ grid, members }) {
   const rows = gridMembers(grid, members?.status === 'ok' ? members.data : [])
@@ -40,15 +75,7 @@ function Grid({ grid, members }) {
       <div className="hr-card"><p className="hr-muted">High availability</p><Mark status="unknown" /><p className="hr-muted">The Portal does not say whether a standby is ready.</p></div>
       <div className="hr-card"><p className="hr-muted">Members seen</p><strong>{grid.members ?? 'Not reported'}</strong></div>
     </div>
-    {members?.status !== 'ok' ? <p>{sectionReason(members)}</p> : <div className={`hr-table ${FOCUS_RING}`} tabIndex={0} role="region" aria-label={`${grid.name} members, scroll sideways for more columns`}>
-      <table><thead><tr>{['Name', 'Role', 'Status', 'Version', 'Address', 'Location'].map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
-        <tbody>{rows.map((member, i) => <tr key={member.id || i}>
-          <td>{member.name || 'Not reported'}</td><td>{member.role || 'Not reported'}</td>
-          <td>{member.status === 'online' || member.status === 'active' ? <span className="hr-ok">✓ Online</span> : !member.status || member.status === 'unknown' ? <Mark status="unknown" /> : <span className="hr-warn">▲ {member.status}</span>}</td>
-          <td>{member.version || 'Not reported'}</td><td>{member.ip_address || 'Not reported'}</td><td>{locationName(member.location)}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>}
+    {members?.status !== 'ok' ? <p>{sectionReason(members)}</p> : <ReportTable label={`${grid.name} members`} columns={MEMBER_COLUMNS} data={rows} className="hr-members" />}
   </section>
 }
 
@@ -58,11 +85,7 @@ function FactTable({ name, section, columns, data }) {
   return <section className="hr-fact" aria-label={name}>
     <h3>{name}</h3>
     {section?.status !== 'ok' ? <p>{sectionReason(section)}</p> : data.length === 0 ? <p>No rows returned.</p> :
-      <div className={`hr-table ${FOCUS_RING}`} tabIndex={0} role="region" aria-label={`${name}, scroll sideways for more columns`}>
-        <table><thead><tr>{columns.map(([label]) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-          <tbody>{data.map((row, i) => <tr key={i}>{columns.map(([label, value]) => <td key={label}>{text(value(row)) || 'Not reported'}</td>)}</tr>)}</tbody>
-        </table>
-      </div>}
+      <ReportTable label={name} columns={columns.map(([label, value]) => [label, row => text(value(row))])} data={data} />}
   </section>
 }
 function MoreFacts({ report }) {
@@ -109,26 +132,30 @@ function Passed({ checks }) {
 
 export default function HealthReport({ healthReport: setting, onOpenSettings }) {
   const groups = useGroups()
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
+  // What was read, kept with the account it was read for. Another browser tab can
+  // switch accounts, and one account's report must never show under another's name.
+  const [read, setRead] = useState(null)
+  const account = setting?.tenant
+  const accountRef = useRef(account)
+  accountRef.current = account
+  const { result = null, error = '' } = read?.account === account ? read : {}
   const [attempt, setAttempt] = useState(0)
   const [mapBusy, setMapBusy] = useState(false)
   const [mapError, setMapError] = useState('')
   const enabled = !!setting?.enabled && groups.health
   useEffect(() => {
-    setResult(null)
-    setError('')
+    setRead(null)
     setMapError('')
     if (!enabled) return
     let live = true
     const controller = new AbortController()
     authFetch('/api/health-report', { signal: controller.signal, cache: 'no-store' }).then(r => {
       if (!live) return
-      if (!r.ok || reportState(r.data) === 'error') setError(r.data?.reason || r.data?.error || `The report could not be read${r.status ? ` (HTTP ${r.status})` : ''}.`)
-      else setResult(r.data)
+      if (!r.ok || reportState(r.data) === 'error') setRead({ account, error: r.data?.reason || r.data?.error || `The report could not be read${r.status ? ` (HTTP ${r.status})` : ''}.` })
+      else setRead({ account, result: r.data })
     })
     return () => { live = false; controller.abort() }
-  }, [enabled, setting?.tenant, attempt])
+  }, [enabled, account, attempt])
 
   const loading = setting?.loading || (enabled && !result && !error)
   const off = !loading && !setting?.error && !enabled
@@ -147,7 +174,9 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
         const body = await response.json().catch(() => ({}))
         throw new Error(body.reason || body.error || `The network map could not be read (HTTP ${response.status}).`)
       }
-      const url = URL.createObjectURL(await response.blob())
+      const map = await response.blob()
+      if (accountRef.current !== account) return
+      const url = URL.createObjectURL(map)
       const link = document.createElement('a')
       link.href = url
       link.download = 'network-map.drawio'
@@ -155,7 +184,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
       link.click()
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (e) { setMapError(e.message || 'The network map could not be read.') }
+    } catch (e) { if (accountRef.current === account) setMapError(e.message || 'The network map could not be read.') }
     finally { setMapBusy(false) }
   }
   return <article className="health-report" data-health-report="" aria-busy={loading}>

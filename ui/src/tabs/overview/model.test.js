@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canTellNew, changeSummary, changeWords, dnsTrend, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, rankProblems, upCount, vsWords } from './model.js'
+import { canTellNew, changeSummary, changeWords, dnsTrend, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, rankProblems, securityWords, upCount, vsWords } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -50,6 +50,31 @@ test('key services name unread and partial checks, distinguish loading, and leav
   const allUp = keyServices().map(s => ({ ...s, v: { sev: 'ok' }, b: { ...s.b, state: { ...s.b.state, status: 'ok', meta: '10/10 online' } } }))
   const zero = key('services', { services: allUp })
   assert.deepEqual([zero.value, zero.line, zero.sev], [0, '0%', 'none'])
+})
+
+test('an unread Security service check is a status unknown, apart from the other checks', () => {
+  const services = keyServices()
+  services[2].b.state = { status: 'unknown', meta: 'only part of the list arrived', availability: 'partial' }
+  const out = key('services', { services })
+  assert.deepEqual([out.value, out.unit, out.line, out.warning], [11, 'of 44', '25% · Security service status unknown', true])
+  assert.match(out.tip, /Security service status unknown\./)
+  services[1].b.state = { failed: true }
+  assert.equal(key('services', { services }).line, '12% · DHCP not checked · Security service status unknown')
+})
+
+test('Security names its unread service check and its event reading separately', () => {
+  const services = keyServices()
+  const now = new Date(2026, 11, 13, 12, 0)
+  const readAt = new Date(2026, 11, 13, 10, 5)
+  assert.equal(securityWords({ services, security: { readAt }, now }), '')
+  services[2].b.state = { loading: true }
+  assert.equal(securityWords({ services, security: { readAt }, now }), '')
+  services[2].b.state = { failed: true }
+  assert.match(securityWords({ services, security: { readAt }, now }), /^Security service status unknown\. Events last read at 10:05\sAM\.$/)
+  assert.equal(securityWords({ services, security: { readAt: null }, now }), 'Security service status unknown.')
+  // A reading from another day carries its date.
+  assert.match(securityWords({ services, security: { readAt: new Date(2026, 11, 12, 22, 5) }, now }), /Events last read at Dec 12, 2026/)
+  assert.match(securityWords({ services: keyServices(), security: { readAt, stale: true }, now }), /^Events last read at 10:05\sAM\. The last check for events failed\.$/)
 })
 
 test('key hosts use the loaded list: 337 of 551 is 61%, and failures are not zero', () => {

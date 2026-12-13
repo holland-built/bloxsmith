@@ -58,7 +58,8 @@ test('each service row shows its state from the health feed, and a partial servi
   await page.goto('/#overview');
   await expect(today(page, 'DHCP')).toHaveClass(/\bwarn\b/, { timeout: 20_000 });
   await expect(today(page, 'DHCP')).toHaveAccessibleDescription(/1 stopped · 1\/2 up/);
-  await expect(key(page, 'services')).toContainText('Security not checked');
+  await expect(key(page, 'services')).toContainText('Security service status unknown');
+  await expect(page.locator('main')).not.toContainText('Security not checked');
   // The coverage line is the Updated pill's tip, which describes the pill.
   await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/services: partial list \(500-row limit\)/);
   // An incident about subnets is on the IPAM row, matching the subnet cell.
