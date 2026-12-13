@@ -758,6 +758,9 @@ func (d *Deps) teardownSiteStream(w http.ResponseWriter, r *http.Request) {
 
 // --- GET /api/teardown/seed-demo/stream (server.py:5663) ---------------------
 
+const demoPreviewZoneNote = "This preview checks one site at a time. A reverse DNS zone that only demo sites share shows as kept here, " +
+	"and the real run deletes it with the last site that uses it."
+
 func (d *Deps) teardownSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 	qp := queryM(r)
 	dry := provision.TruthyDry(qp["dry"])
@@ -771,6 +774,12 @@ func (d *Deps) teardownSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		run := d.newSeedRun(r, emit, dry)
+		if dry {
+			// Each site is previewed with every other demo site still standing, so a
+			// zone two of them share is reported as kept by both. In the real run
+			// the last one finds it unused and deletes it.
+			emit(map[string]any{"step": demoPreviewZoneNote})
+		}
 
 		run.sites(regions,
 			"region %s could not be read, so its site templates were never found — none of its sites were torn down, so any that exist are still there",

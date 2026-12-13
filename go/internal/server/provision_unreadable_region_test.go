@@ -183,3 +183,20 @@ func TestProvisionSeedDemoStream_UnreadableTemplatesDirDoesNotSayNotInstalled(t 
 		t.Fatalf("error = %q, must not send the operator to re-download a build they already have", msg)
 	}
 }
+
+// A dry run tears nothing down, so every demo site is previewed with the others
+// still standing, and a zone two of them share shows as kept by both. The real
+// run deletes it with the last one. The preview has to say so.
+func TestTeardownSeedDemoPreviewSaysSharedZonesGoWithTheLastSite(t *testing.T) {
+	d := seedDepsWithUnreadableRegion(t)
+	rr := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/api/teardown/seed-demo/stream?dry=1&regions=emea", nil)
+	r.RemoteAddr = "127.0.0.1:12345"
+	d.teardownSeedDemoStream(rr, r)
+	for _, f := range parseSSEFrames(t, rr.Body.String()) {
+		if f["step"] == demoPreviewZoneNote {
+			return
+		}
+	}
+	t.Fatalf("the preview does not say how shared reverse zones end; body=%s", rr.Body.String())
+}

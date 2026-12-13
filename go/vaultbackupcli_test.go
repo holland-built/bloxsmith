@@ -624,6 +624,22 @@ func TestVaultBackupForceRefusesWhatWouldLoseData(t *testing.T) {
 		}
 	})
 
+	t.Run("a state directory that lost its vault", func(t *testing.T) {
+		src, dest := fakeStateDir(t), oldBackup(t)
+		if err := os.Remove(filepath.Join(src, "vault.json")); err != nil {
+			t.Fatal(err)
+		}
+		if code := runVaultBackupCLI([]string{dest, "--state-dir", src, "--force"}); code == 0 {
+			t.Error("exit 0 for a backup without the vault over an older one")
+		}
+		if b, _ := os.ReadFile(dest); string(b) != "the last good backup" {
+			t.Errorf("the old backup was replaced: %q", b)
+		}
+		if code := runVaultBackupCLI([]string{filepath.Join(t.TempDir(), "new.tar.gz"), "--state-dir", src}); code != 0 {
+			t.Errorf("exit %d for a new file, want 0", code)
+		}
+	})
+
 	t.Run("the vault itself", func(t *testing.T) {
 		src := fakeStateDir(t)
 		want := snapshot(t, src)

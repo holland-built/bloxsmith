@@ -337,7 +337,7 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 
-	skippedEnv := false
+	skippedEnv, vaultArchived := false, false
 	walkErr := filepath.WalkDir(stateDir, func(p string, de fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -411,10 +411,17 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 		}
 		files++
 		total += n
+		vaultArchived = vaultArchived || rel == "vault.json"
 		return nil
 	})
 	if walkErr != nil {
 		return 0, 0, nil, fmt.Errorf("could not read %s: %w", stateDir, walkErr)
+	}
+	// Replacing a backup that holds the vault with one that does not loses the
+	// only copy of the tenant keys when the state folder was mounted fresh.
+	if destInfo != nil && !vaultArchived {
+		return 0, 0, nil, fmt.Errorf("%s holds no vault.json, so this would replace an existing backup with one that has no vault in it — "+
+			"check the state directory, or write to a new file", stateDir)
 	}
 	if files == 0 {
 		return 0, 0, nil, fmt.Errorf("%s holds nothing to back up — check it is the right state directory", stateDir)
