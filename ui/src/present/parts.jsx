@@ -34,7 +34,7 @@ export const Icon = ({ name }) => (
 export const Tag = ({ tone = 'ok', children }) => <span className={`pv-tag pv-${tone}`}>{children}</span>
 export const Fact = ({ label, children }) => <div className="pv-fact"><span>{label}</span><b>{children}</b></div>
 export const Meter = ({ value }) => <div className="pv-meter"><i style={{ width: `${value}%` }} /></div>
-export const Fold = ({ title, children }) => <details className="pv-fold"><summary>{title}</summary><div>{children}</div></details>
+export const Fold = ({ title, open, children }) => <details className="pv-fold" open={open}><summary>{title}</summary><div>{children}</div></details>
 
 /** A list on the left and the picked row's detail on the right. On a phone the
  *  detail is its own page, with Back to list. */

@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect, type APIRequestContext, type Page } from './fixtures';
+import { test, expect, type APIRequestContext, type Page } from './real-views';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
 // Opening an existing chart in Build a chart, saving changes to a saved one,
@@ -8,9 +8,8 @@ import { installFixtures, ALL_PAGES } from './page-fixtures';
 // Saved views are real state (page-fixtures.ts passes /api/views through to
 // the temp store scripts/e2e.sh sets up). This file borrows `__layout_dns`
 // from layout-drag.spec.ts, the way layout-save-feedback.spec.ts borrows
-// `__layout_security`: deleted before and after every test, and
-// playwright.config.ts runs one worker so the two files never interleave. It
-// owns every __chart_ view while it runs.
+// `__layout_security`: deleted before and after every test. It owns every
+// __chart_ view while it runs: real-views.ts makes the chart files take turns.
 
 const LAYOUT = '__layout_dns';
 const VOLUME = 'dns-query-volume-7d';

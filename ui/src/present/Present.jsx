@@ -1,10 +1,11 @@
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { checkSamples, samples } from '../lib/samples.js'
-import { Icon, Tag } from './parts.jsx'
+import { Fact, Fold, Icon, Tag } from './parts.jsx'
 import { STOPS } from './stops.js'
-import { clock, move, restore, usedTime } from './tour.js'
+import { clock, move, reopen, restore, skipAway, usedTime } from './tour.js'
 
 const SAVED = 'bloxsmith.present'
+const SEEN = 'bloxsmith.present.seen'
 const NOTES = 'bloxsmith.present.notes'
 const THEME = 'bloxsmith.present.theme'
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']
@@ -101,6 +102,9 @@ class StopGuard extends Component {
   }
 }
 
+// The address the Demos page's "Check readiness" opens.
+const CHECKING = window.location.hash === '#readiness'
+
 function Readiness({ tour, checks, act }) {
   const good = checks.filter((c) => c.ok).length
   const ready = good === checks.length
@@ -121,6 +125,9 @@ function Readiness({ tour, checks, act }) {
           {!resumes && <Icon name="play" />}{resumes ? 'Start again' : ended ? 'Replay' : 'Start'}
         </button>
       </div>
+      {CHECKING && ready && (
+        <div className="pv-below"><Fold title="Sample checks" open>{checks.map((c) => <Fact key={c.id} label={c.title}><Tag>Ready</Tag></Fact>)}</Fold></div>
+      )}
       <div className="pv-below">
         {STOPS.map((s, i) => (
           <button key={s.id} type="button" className="pv-row" disabled={!ready} onClick={() => act('go', { stop: i })}>
@@ -163,7 +170,8 @@ function PresenterBar({ tour, ok, act, label, bar }) {
 }
 
 export default function Present() {
-  const [tour, setTour] = useState(() => restore(read('sessionStorage', SAVED), STOPS))
+  const [tour, setTour] = useState(() => reopen(restore(read('sessionStorage', SAVED), STOPS),
+    performance.getEntriesByType('navigation')[0]?.type ?? 'reload', Number(read('sessionStorage', SEEN)), Date.now(), STOPS))
   const [menu, setMenu] = useState(false)
   const [dark, flip] = useDark()
   const checks = useMemo(() => checkSamples(STOPS.map((s) => s.id)), [])
@@ -178,6 +186,15 @@ export default function Present() {
     setTour((t) => move(t, action, STOPS))
   }
   useEffect(() => { write('sessionStorage', SAVED, JSON.stringify(tour)) }, [tour])
+  // Time spent back in the app is not presenting time. A browser may keep this
+  // page ready and show it again without loading it: that is `persisted`.
+  useEffect(() => {
+    const left = () => write('sessionStorage', SEEN, String(Date.now()))
+    const shown = (e) => { if (e.persisted) setTour((t) => skipAway(t, Number(read('sessionStorage', SEEN)), Date.now())) }
+    window.addEventListener('pagehide', left)
+    window.addEventListener('pageshow', shown)
+    return () => { window.removeEventListener('pagehide', left); window.removeEventListener('pageshow', shown) }
+  }, [])
 
   const presenting = tour.screen === 'stop'
   const stop = STOPS[tour.stop]

@@ -65,6 +65,7 @@ for (const theme of ['light', 'dark']) {
         await nextStep(form, 4, 'Check what will be made');
         const apply = form.getByRole('button', { name: 'Get the address', exact: true });
         await expect(apply).toBeVisible();
+        await expect(apply).toHaveClass(/astryx-button/); // not its plain stand-in
         controls.push(await apply.evaluate((el) => ({ astryx: el.classList.contains('astryx-button'), size: el.getAttribute('data-size'), height: el.getBoundingClientRect().height, minHeight: getComputedStyle(el).minHeight, coarse: matchMedia('(pointer: coarse)').matches })));
 
         const shell = new Set(['/api/brand', '/api/update/check', '/api/vault/status', '/api/views', '/api/vault/write-target']);
@@ -73,6 +74,7 @@ for (const theme of ['light', 'dark']) {
         const feed = page.locator('[data-feed-unavailable]').filter({ has: page.getByRole('button', { name: 'Try again', exact: true }) }).first();
         await expect(feed).toBeVisible();
         const retry = feed.getByRole('button', { name: 'Try again', exact: true });
+        await expect(retry).toHaveClass(/astryx-button/); // not its plain stand-in
         controls.push(await retry.evaluate((el) => ({ astryx: el.classList.contains('astryx-button'), size: el.getAttribute('data-size'), height: el.getBoundingClientRect().height, minHeight: getComputedStyle(el).minHeight, coarse: matchMedia('(pointer: coarse)').matches })));
 
         await page.goto('/#automate?job=ip&more=1');
@@ -80,6 +82,7 @@ for (const theme of ['light', 'dark']) {
         await expect(error).toBeVisible();
         const errorRetry = error.getByRole('button', { name: 'Try again', exact: true });
         await expect(errorRetry).toBeVisible();
+        await expect(errorRetry).toHaveClass(/astryx-button/); // not its plain stand-in
         controls.push(await errorRetry.evaluate((el) => ({ astryx: el.classList.contains('astryx-button'), size: el.getAttribute('data-size'), height: el.getBoundingClientRect().height, minHeight: getComputedStyle(el).minHeight, coarse: matchMedia('(pointer: coarse)').matches })));
         for (const control of controls) {
           expect(control.coarse).toBe(phone);

@@ -16,6 +16,16 @@ const Sign = ({ name }) => PATHS[name] ? (
 
 const SIGNS = { network: 'network', dns: 'dns', assets: 'search', infra: 'inventory', security: 'risk', incidents: 'incident', 'protected-names': 'dns' }
 
+const Row = ({ href, sign, name, line }) => (
+  <li>
+    <a href={href}>
+      {sign && <span className="page-index-sign"><Sign name={sign} /></span>}
+      <span className="page-index-text"><strong>{name}</strong><span>{line}</span></span>
+      <span className="page-index-next"><NavIcon name="caret" size={14} /></span>
+    </a>
+  </li>
+)
+
 // Investigate, Demos and Reports: one link to each page in the group, with the
 // question or job it answers. It reads nothing from the server. `pages` is the
 // App's list of pages that are switched on, so a page that is off is not here.
@@ -32,15 +42,9 @@ export default function PageIndex({ page, pages, title }) {
             <h2 id={`index-${c.pages[0].id}`}>{c.heading}</h2>
             {c.real && <p className="page-index-real"><strong>Real changes.</strong> These jobs create and delete real items in the connected account. Use a separate demo account, never a customer’s.</p>}
             <ul>
-              {c.pages.map((p) => (
-                <li key={p.id}>
-                  <a href={p.href || `#${p.id}`}>
-                    {SIGNS[p.id] && <span className="page-index-sign"><Sign name={SIGNS[p.id]} /></span>}
-                    <span className="page-index-text"><strong>{PAGE_NAMES[p.id]}</strong><span>{PAGE_LINES[p.id]}</span></span>
-                    <span className="page-index-next"><NavIcon name="caret" size={14} /></span>
-                  </a>
-                </li>
-              ))}
+              {c.links?.slice(0, 1).map((l) => <Row key={l.id} href={l.url} name={l.label} line={l.line} />)}
+              {c.pages.map((p) => <Row key={p.id} href={p.href || `#${p.id}`} sign={SIGNS[p.id]} name={PAGE_NAMES[p.id]} line={PAGE_LINES[p.id]} />)}
+              {c.links?.slice(1).map((l) => <Row key={l.id} href={l.url} name={l.label} line={l.line} />)}
             </ul>
           </section>
         ))}

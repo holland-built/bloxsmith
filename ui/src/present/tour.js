@@ -38,6 +38,20 @@ export function move(s, action, stops) {
   }
 }
 
+/** Time between `seen`, when the page was last on screen, and `now` is not presenting time. */
+export const skipAway = (s, seen, now) => (s.since === null || !(seen >= s.since && seen <= now) ? s : { ...s, since: s.since + now - seen })
+
+/**
+ * The saved presentation as the page opens. A reload goes on as if nothing
+ * happened. Coming back with the browser's Back keeps the stop. Opening the demo
+ * again from a link shows its first page, with Resume. `seen` is when it was left.
+ */
+export function reopen(s, how, seen, now, stops) {
+  if (how === 'reload') return s
+  const back = skipAway(s, seen, now)
+  return how === 'navigate' && s.screen === 'stop' ? move(back, { type: 'leave', now }, stops) : back
+}
+
 /** Saved state back into a state that makes sense, or a fresh one. */
 export function restore(text, stops) {
   let s
