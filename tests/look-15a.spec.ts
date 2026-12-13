@@ -478,6 +478,7 @@ test('a host that is neither online nor offline is named', async ({ page }) => {
   await dataIs(page, (d) => { d.hosts[1].status = 'degraded'; d.hosts[2].status = 'pending'; });
   await open(page);
   await expect(under(page, 'unsure-hosts')).toContainText('2 hosts are not confirmed as working: baseline-host-b (Review), baseline-host-c (Pending).');
+  await expect(under(page, 'unsure-hosts').getByRole('link', { name: 'View hosts' })).toHaveCSS('text-decoration-line', 'underline');
   await expect(heading(page)).toHaveText('Status unconfirmed');
   await page.locator('#br-also button[aria-expanded="false"]').click({ timeout: 1000 }).catch(() => {});
   await expect(page.locator('.br-fact', { hasText: 'Healthy services' })).not.toContainText('Hosts');

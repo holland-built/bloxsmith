@@ -140,7 +140,7 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
         {eventWords && !board.security?.stale && <Under data-security-reading="">{eventWords}</Under>}
         {/* The line above already says it when Security is the only one. */}
         {unchecked.length > 0 && !(eventWords && unchecked.join() === 'Security') && <Under data-unchecked="">Not fully checked: {unchecked.join(', ')}.</Under>}
-        {unsure && <Under data-unsure-hosts="">{unsure} <a className="text-link underline underline-offset-2" href="#infra">View hosts</a></Under>}
+        {unsure && <Under data-unsure-hosts="">{unsure} <a href="#infra">View hosts</a></Under>}
         {license.expired > 0 && <Under data-expired-licenses=""><Mark sev="warn" /> {license.expired} {license.expired === 1 ? 'license has' : 'licenses have'} expired.</Under>}
         {calm && <Under data-checked="">Checked: {sources.map((s) => s.title).join(', ')}.{silent.length > 0 && ` ${silent.join(', ')}: no readings.`}</Under>}
       </>}
