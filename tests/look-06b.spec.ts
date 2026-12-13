@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { startJob } from './wizard-helpers';
 
 // Step 6b of the new look: the frame around every page. Two header rows, the
@@ -312,6 +312,7 @@ test('8: Tab goes Skip, the menu, its foot, then the header, and a page change s
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.locator('[data-onebox]')).toBeFocused();
+  await openMenuGroup(page, 'Investigate');
   await rail(page).getByRole('link', { name: 'DNS', exact: true }).click();
   await expect(page.locator('main')).toBeFocused();
   await expect(page.locator('[data-tab-live]')).toHaveText('DNS page');
@@ -452,4 +453,126 @@ test('3: the account list that cannot load says where else to switch, and Escape
   await page.keyboard.press('Escape');
   await expect(header(page).getByText('Settings can switch them too.')).toHaveCount(0);
   await expect(chip).toBeFocused();
+});
+
+// ---------- review round 2 ----------
+
+test('R2-1: a second account switch waits for the first, and a late refusal is still said', async ({ page }) => {
+  await world(page, { two: true });
+  let sent = 0;
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/api/vault/active', async (r) => { sent += 1; await held; return json(r, { ok: false, error: 'That account was refused.' }); });
+  await page.goto('/#network');
+  const chip = header(page).getByRole('button', { name: /Baseline Tenant/ });
+  const second = page.getByRole('listbox', { name: 'Switch tenant' }).getByRole('option', { name: 'Second account' });
+  await chip.click();
+  await second.click();
+  await expect.poll(() => sent).toBe(1);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(700, 600); // The list is put away while the answer is out.
+  await expect(second).toHaveCount(0);
+  await chip.click();
+  await expect(second).toBeDisabled();
+  await page.mouse.click(700, 600);
+  await expect(second).toHaveCount(0);
+  answer();
+  await expect(header(page).getByRole('alert')).toHaveText('That account was refused.');
+  expect(sent).toBe(1);
+  await chip.click();
+  await expect(second).toBeEnabled();
+  await expect(header(page).getByRole('alert')).toHaveCount(0);
+});
+
+const openDrawer = async (page: Page, view: 'novice' | 'advanced' = 'advanced') => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#network');
+  await header(page).locator(`[data-view="${view}"]`).click();
+  await menuButton(page).click();
+  await expect(menu(page)).toHaveClass(/astryx-dropdown-menu/);
+};
+
+test('R2-2: phone Help closes when the page changes, and focus goes to the new page', async ({ page }) => {
+  await world(page);
+  await openDrawer(page);
+  await foot(page).getByRole('button', { name: 'Help for this page' }).click();
+  await expect(page.getByRole('dialog', { name: 'Help: Networks and DHCP' })).toBeVisible();
+  await page.evaluate(() => { location.hash = '#dns'; });
+  await expect(page.locator('main h1')).toHaveText('DNS');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.waitForTimeout(300); // Long enough for a late focus on the menu button to land.
+  await expect(page.locator('main')).toBeFocused();
+});
+
+for (const name of ['novice', 'advanced'] as const) test(`R2-3 and 5: ${name}: the foot of the drawer is in view without scrolling, and Tab stays inside`, async ({ page }) => {
+  await world(page);
+  await openDrawer(page, name);
+  const settingsRow = foot(page).getByRole('button', { name: 'Open Settings' });
+  const inView = async () => { for (const part of await foot(page).locator('a, button, select').all()) await expect(part).toBeInViewport({ ratio: 1 }); };
+  await inView();
+  const last = menu(page).getByRole('menuitem').last();
+  await last.scrollIntoViewIfNeeded();
+  await inView();
+  // The last choice in the list is clear of the foot once it is scrolled to.
+  await last.focus();
+  const [row, bottom] = [(await last.boundingBox())!, (await foot(page).boundingBox())!];
+  expect(row.y + row.height).toBeLessThanOrEqual(bottom.y + 1);
+  await settingsRow.focus();
+  await page.keyboard.press('Tab');
+  await expect(menu(page).getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(settingsRow).toBeFocused();
+  expect((await foot(page).evaluate((el) => getComputedStyle(el).position))).toBe('sticky');
+});
+
+test('R2-5: with automatic refresh off, the foot of the drawer says so in readable words', async ({ page }) => {
+  await world(page);
+  await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+  await openDrawer(page);
+  await foot(page).getByRole('combobox', { name: 'Automatic refresh' }).selectOption({ label: 'Off' });
+  await expect(foot(page).getByText('Automatic refresh is off')).toBeInViewport({ ratio: 1 });
+  for (const part of await foot(page).locator('[data-last-read], select, button, a').all()) { const b = (await part.boundingBox())!; expect(b.x >= 0 && b.x + b.width <= 300).toBe(true); }
+  expect((await lowContrast(page)).bad).toEqual([]);
+});
+
+test('R2-6: phone Help that cannot load says so and leaves the page in place', async ({ page }) => {
+  await world(page);
+  await page.route('**/assets/DocsPanel-*.js', (r) => r.abort('failed'));
+  await openDrawer(page);
+  await foot(page).getByRole('button', { name: 'Help for this page' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Help could not load.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload the page' })).toBeVisible();
+  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(menuButton(page)).toBeFocused();
+});
+
+test('R2-7: the controls guide says the real account and its permission still apply in Demos and practice', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  await header(page).getByRole('button', { name: 'Settings', exact: true }).click();
+  await settings(page).getByRole('button', { name: 'Appearance', exact: true }).click();
+  await settings(page).getByRole('button', { name: 'What these controls do' }).click();
+  await expect(page.getByRole('dialog', { name: 'What these controls do' })).toContainText('Shows practice examples. You are still on the account named beside it, and its permission still applies. Set up a demo space in Settings.');
+});
+
+test('R2-8: a first visit opens only the group you are in', async ({ page }) => {
+  await world(page);
+  await page.goto('/#network');
+  await expect(rail(page).getByRole('button', { name: 'Investigate pages' })).toHaveAttribute('aria-expanded', 'true');
+  for (const name of ['Overview', 'Make a change', 'History', 'Demos', 'Reports']) await expect(rail(page).getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('R2-9: Settings in the drawer has the update dot the header button has', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/update/check*', (r) => json(r, { url: '', selfUpdate: true, checkDisabled: false, available: true, current: 'v3.80.8', latest: 'v3.81.0' }));
+  await openDrawer(page);
+  const note = await header(page).getByRole('button', { name: 'Settings', exact: true }).getAttribute('aria-description');
+  expect(note).toBeTruthy();
+  const row = foot(page).getByRole('button', { name: 'Open Settings' });
+  await expect(row).toHaveAttribute('aria-description', note!);
+  const dot = (await row.locator('.frame-dot').boundingBox())!;
+  const icon = (await row.locator('svg').boundingBox())!;
+  expect(dot.x + dot.width / 2).toBeGreaterThan(icon.x + icon.width / 2);
+  expect(dot.x).toBeLessThan(icon.x + icon.width);
 });

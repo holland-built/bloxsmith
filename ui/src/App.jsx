@@ -459,12 +459,14 @@ export default function App() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
   const settingsBtnRef = useRef(null)
-  // Help closes before focus can land, so this waits for it to be gone.
-  const phoneHelpWasOpen = useRef(false)
-  useEffect(() => {
-    if (phoneHelpWasOpen.current && !showPhoneHelp) setTimeout(() => btnRefs.current.menu?.focus())
-    phoneHelpWasOpen.current = showPhoneHelp
-  }, [showPhoneHelp])
+  // Help from the phone menu is about one page, so a new page puts it away and
+  // keeps the focus that goes with it. Closing it by hand gives focus back to the
+  // menu button, once Help is gone.
+  useEffect(() => setShowPhoneHelp(false), [tab])
+  const closePhoneHelp = () => {
+    setShowPhoneHelp(false)
+    setTimeout(() => btnRefs.current.menu?.focus())
+  }
   // Settings opens from the header and from the foot of the side menu, and gives
   // focus back to the one that was used while it is still on screen.
   const settingsFrom = useRef(null)
@@ -669,7 +671,7 @@ export default function App() {
                           <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} allTabs={TABS} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
                             brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
                             onHelp={groupOf(tab) ? () => { setOpenGroup(null); setShowPhoneHelp(true) } : undefined}
-                            onSettings={() => { setOpenGroup(null); setShowAccounts(true) }}
+                            onSettings={() => { setOpenGroup(null); setShowAccounts(true) }} settingsNote={settingsNote}
                             onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
                             // The chosen row goes with the menu. Choosing the page already open
                             // changes no tab, so nothing else would give focus a place to land.
@@ -778,8 +780,8 @@ export default function App() {
             the same reason: inert content is not exposed at all, so a dialog
             rendered inside it would be unreachable by the pointer, the Tab key
             and a screen reader alike. */}
-        {/* Help from the phone menu, which has closed by now: focus goes back to its button. */}
-        {showPhoneHelp && <Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={() => setShowPhoneHelp(false)} /></Suspense>}
+        {/* Help from the phone menu, which has closed by now. */}
+        {showPhoneHelp && <SettingsBoundary what="Help" onClose={closePhoneHelp}><Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={closePhoneHelp} /></Suspense></SettingsBoundary>}
         {showHeaderHelp && <Suspense fallback={<p role="status">Loading Help…</p>}><HeaderHelp onClose={() => setShowHeaderHelp(false)} /></Suspense>}
         {showSetup && (
           <Suspense fallback={null}>

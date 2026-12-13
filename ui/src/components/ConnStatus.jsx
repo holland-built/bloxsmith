@@ -1,4 +1,5 @@
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { tokenFetch } from '../lib/authFetch.js'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
 import { setGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
@@ -96,6 +97,10 @@ export default function ConnStatus({ write }) {
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
   const chipRef = useRef(null)
+  // Kept here, not in the list: closing the list must not allow a second switch
+  // while the first is still being answered, or lose its refusal.
+  const [switching, setSwitching] = useState(false)
+  const [switchErr, setSwitchErr] = useState('')
   const [, forceTick] = useState(0)
 
   // Adopts only within 2s, which in practice means only VaultGate's read: the
@@ -239,6 +244,29 @@ export default function ConnStatus({ write }) {
   // vault has nothing to switch between.
   const canSwitch = !isLocked && tenants.length > 1
 
+  const switchTenant = async (id) => {
+    if (id === activeTenant || switching) return
+    setSwitching(true)
+    setSwitchErr('')
+    const d = await tokenFetch('/api/vault/active', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }).then((r) => r.json()).catch(() => ({}))
+    if (d.ok) {
+      // RELOAD, deliberately. The server rotates its cache on a tenant switch
+      // (main.go's authReset), so nothing stale is served — but every panel in
+      // the browser keeps the PREVIOUS tenant's rows on screen until its own
+      // poll comes round, which is 15s on some tabs and 60s on others. A reader
+      // watching numbers that belong to the account they just left cannot tell
+      // that from a broken dashboard.
+      window.location.reload()
+      return
+    }
+    setSwitching(false)
+    setSwitchErr(d.error || 'Could not switch tenant.')
+  }
+
   // What a write would do, in words. Nothing is said until there is an answer,
   // and a failed read or `known: false` is "Can't tell" — never the last good
   // verdict, and never read-only. A locked or offline tenant says so in its state
@@ -347,15 +375,16 @@ export default function ConnStatus({ write }) {
         title={`${title}${writeWords ? ` · ${writeWords}` : ''} — click to switch tenant`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { setSwitchErr(''); setOpen((o) => !o) }}
       >
         {body}
       </button>
       {open && (
         <ControlBoundary fallback={<span role="status" className="absolute top-full left-0 z-50 rounded-surface border border-border bg-card px-2.5 py-1.5">Loading accounts… Settings can switch them too.</span>}>
-          <TenantList tenants={tenants} active={activeTenant} onClose={() => setOpen(false)} />
+          <TenantList tenants={tenants} active={activeTenant} switching={switching} error={switchErr} onSwitch={switchTenant} onClose={() => setOpen(false)} />
         </ControlBoundary>
       )}
+      {switchErr && !open && <span role="alert" className="text-crit">{switchErr}</span>}
     </span>
     {permission}
     </span>

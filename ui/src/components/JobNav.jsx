@@ -48,7 +48,7 @@ function NoviceChoices({ tab, groups, tabs, onAllPages }) {
 // The menu had three groups until 2026-12-13. A group someone left open then
 // opens the groups its pages moved to; a name nobody knows is ignored. A group
 // that is switched off in Settings keeps its saved choice until it is back.
-// With nothing readable saved, as on a first visit, every group is open.
+// With nothing readable saved, as on a first visit, only the group you are in is.
 const OPEN_KEY = 'bloxsmith.nav.open'
 const GROUP_IDS = ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']
 const MOVED_GROUPS = {
@@ -60,11 +60,11 @@ const MOVED_GROUPS = {
 export function readOpen() {
   try {
     const saved = JSON.parse(localStorage.getItem(OPEN_KEY))
-    if (!Array.isArray(saved)) return new Set(GROUP_IDS)
+    if (!Array.isArray(saved)) return new Set()
     const now = saved.flatMap((id) => (Object.hasOwn(MOVED_GROUPS, id) ? MOVED_GROUPS[id] : [id]))
     return new Set(now.filter((id) => GROUP_IDS.includes(id)))
   } catch {
-    return new Set(GROUP_IDS)
+    return new Set()
   }
 }
 

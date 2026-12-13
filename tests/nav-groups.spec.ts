@@ -379,6 +379,10 @@ test('a group folds, stays as you left it after a reload, and opens for its curr
   await page.goto('/#overview');
   const nav = page.locator('nav[aria-label="Pages"]');
   const demo = nav.getByRole('button', { name: 'Demos pages' });
+  await demo.click();
+  await expect(demo).toHaveAttribute('aria-expanded', 'true');
+  // Left open, it is open after a reload.
+  await page.reload();
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toBeVisible();
   await demo.click();

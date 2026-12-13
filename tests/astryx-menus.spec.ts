@@ -124,6 +124,14 @@ test('A press beside the All pages drawer closes its loaded menu and Tab still r
   await page.keyboard.press('Tab');
   const footer = page.locator('.frame-menu-foot');
   expect(await footer.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  // Past Settings, the last of them, Tab starts again at the first page.
+  const settings = footer.getByRole('button', { name: 'Open Settings' });
+  for (let i = 0; i < 6 && !await settings.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  await expect(settings).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(settings).toBeFocused();
 });
 
 // On a touch screen every menu row keeps the app's 44px finger floor

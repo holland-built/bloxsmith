@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { ALL_PAGES, navPages, noviceMenu } from '../lib/navPages.js'
 import { PAGE_NAMES } from '../lib/pageNames.js'
+import { trapTab } from '../lib/focusTrap.js'
 import Menu from './ax/Menu.jsx'
 import { LastRead, RefreshControl } from './ConnStatus.jsx'
 import { GROUP_ICONS, NavIcon } from './JobNav.jsx'
@@ -21,12 +22,14 @@ const menuGroups = ({ groups, tabs, allTabs, tab, view, onPick, onAllPages }) =>
 // The drawer over the page on a phone, as dark as the side rail. What the phone
 // header has no room for is at its foot, which stays outside role=menu: those
 // are separate controls, not pages.
-export default function PhoneMenu({ menuRef, anchor, onClose, onKeyDown, brand, onHelp, onSettings, ...menu }) {
+export default function PhoneMenu({ menuRef, anchor, onClose, onKeyDown, brand, onHelp, onSettings, settingsNote, ...menu }) {
   // This file can arrive after the press that opened the menu, so the menu takes
   // the keyboard itself. `view` too: All pages swaps the five choices for the
   // full list in place.
   useEffect(() => { menuRef.current?.querySelector('a[role="menuitem"]')?.focus() }, [menuRef, menu.view])
-  return <>
+  // The page behind is covered, so Tab goes round inside the drawer.
+  const drawer = useRef(null)
+  return <div ref={drawer} className="contents" onKeyDownCapture={(e) => trapTab(e, drawer.current)}>
     <div className="drawer-shade" data-drawer-shade="" />
     <Menu ref={menuRef} label="All pages" anchor={anchor} onClose={onClose} onKeyDown={onKeyDown}
       className="drawer"
@@ -37,7 +40,7 @@ export default function PhoneMenu({ menuRef, anchor, onClose, onKeyDown, brand, 
         <div className="drawer-refresh"><LastRead /><RefreshControl /></div>
         {menu.tabs.some((t) => t.id === 'ai') && <a href="#ai" className="frame-foot-row" aria-current={menu.tab === 'ai' ? 'page' : undefined} onClick={menu.onPick}><NavIcon name="ask" size={18} />{PAGE_NAMES.ai}</a>}
         {onHelp && <button type="button" className="frame-foot-row" aria-label="Help for this page" aria-haspopup="dialog" onClick={onHelp}><NavIcon name="help" size={18} />Help</button>}
-        <button type="button" className="frame-foot-row" aria-label="Open Settings" aria-haspopup="dialog" onClick={onSettings}><NavIcon name="settings" size={18} />Settings</button>
+        <button type="button" className="frame-foot-row" aria-label="Open Settings" aria-description={settingsNote || undefined} aria-haspopup="dialog" onClick={onSettings}><NavIcon name="settings" size={18} />{settingsNote && <span aria-hidden="true" className="frame-dot" />}Settings</button>
       </div>} />
-  </>
+  </div>
 }

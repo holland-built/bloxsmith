@@ -68,7 +68,7 @@ export const CONTROL_HELP = {
   },
   purpose: {
     label: 'My real network · Demos and practice',
-    what: 'Demos and practice adds examples and a demo space. It is the same choice as in Settings, and changes nothing in your Infoblox. The account beside it stays the same.',
+    what: 'Shows practice examples. You are still on the account named beside it, and its permission still applies. Set up a demo space in Settings.',
   },
   'connection-status': {
     label: 'The account name',

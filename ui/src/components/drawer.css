@@ -34,9 +34,14 @@
 .ax-menu-host.drawer[data-novice-menu] .ax-menu-row[data-value='all-pages'] { margin-top: 12px; color: var(--color-rail-link); --_item-label-color: var(--color-rail-link); }
 
 /* What the phone header has no room for. */
-.frame-menu-foot { margin-top: auto; padding-top: 14px; font-size: var(--text-hint); color: var(--color-rail-muted); }
-.drawer-refresh { justify-content: space-between; margin-bottom: 6px; padding: 10px; border-block: 1px solid var(--color-rail-line); }
-.drawer-refresh :is(.frame-refresh-off, .frame-updated-day) { display: none; }
+/* It stays at the bottom while the list scrolls above it, clear of the iPhone's home bar. */
+.frame-menu-foot { position: sticky; bottom: -14px; margin: auto -14px -14px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--color-rail); font-size: var(--text-hint); color: var(--color-rail-muted); }
+.frame-menu-foot .frame-foot-row { position: relative; }
+.frame-menu-foot .frame-dot { top: 8px; left: 22px; right: auto; border-color: var(--color-rail); }
+.drawer-refresh { flex-wrap: wrap; justify-content: space-between; margin-bottom: 6px; padding: 8px 10px; border-block: 1px solid var(--color-rail-line); }
+.drawer-refresh .frame-updated-day { display: none; }
+.drawer-refresh .frame-refresh { margin-inline-start: auto; }
+.drawer-refresh .frame-refresh-off { color: var(--color-rail-text); }
 .drawer-refresh .frame-refresh :is(button, select) { color: var(--color-rail-text); background: var(--color-rail); }
 .drawer-refresh .frame-refresh select { border-color: var(--color-rail-muted); }
 :root[data-theme='light'] .drawer-brand img { background: var(--color-bg); }

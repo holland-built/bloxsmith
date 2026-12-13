@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { tokenFetch } from '../lib/authFetch.js'
+import { useEffect, useRef } from 'react'
 import './TenantList.css'
 
-/** The accounts to switch between, under the header's account chip. */
-export default function TenantList({ tenants, active, onClose }) {
+/** The accounts to switch between, under the header's account chip. The switch
+    itself belongs to the chip, which outlives this list. */
+export default function TenantList({ tenants, active, switching, error, onSwitch, onClose }) {
   const listRef = useRef(null)
-  const [switching, setSwitching] = useState(false)
-  const [switchErr, setSwitchErr] = useState('')
 
   // Focus goes into the list when it opens, onto the tenant in use. A listbox
   // promises arrow keys, and they only mean something once focus is inside it.
@@ -14,30 +12,6 @@ export default function TenantList({ tenants, active, onClose }) {
     const list = listRef.current
     ;(list?.querySelector('[aria-selected="true"]') || list?.querySelector('[role="option"]'))?.focus()
   }, [])
-
-  const switchTenant = async (id) => {
-    if (id === active || switching) return
-    setSwitching(true)
-    const r = await tokenFetch('/api/vault/active', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    })
-    const d = await r.json().catch(() => ({}))
-    if (d.ok) {
-      // RELOAD, deliberately. The server rotates its cache on a tenant switch
-      // (main.go's authReset), so nothing stale is served — but every panel in
-      // the browser keeps the PREVIOUS tenant's rows on screen until its own
-      // poll comes round, which is 15s on some tabs and 60s on others. The
-      // settings sheet's own tenant switch has always had this gap. A reader
-      // watching numbers that belong to the account they just left cannot tell
-      // that from a broken dashboard.
-      window.location.reload()
-      return
-    }
-    setSwitching(false)
-    setSwitchErr(d.error || 'Could not switch tenant.')
-  }
 
   // Up, Down, Home and End move between tenants. Escape closes the list and puts
   // focus back on the chip that opened it; stopped so it does not also reach
@@ -78,7 +52,7 @@ export default function TenantList({ tenants, active, onClose }) {
                 'w-full text-left px-2.5 py-1.5 flex items-center gap-2 disabled:opacity-60 ' +
                 (isActive ? 'text-link font-medium bg-fill-quiet/50' : 'text-field-txt hover:bg-fill-row-hover')
               }
-              onClick={() => switchTenant(t.id)}
+              onClick={() => onSwitch(t.id)}
             >
               {/* The mark, not just the colour: the current row has to be
                   identifiable without relying on seeing a hue. */}
@@ -87,8 +61,8 @@ export default function TenantList({ tenants, active, onClose }) {
             </button>
           )
         })}
-        {switchErr && (
-          <div role="alert" className="px-2.5 py-1.5 text-note" style={{ color: 'var(--color-crit)' }}>{switchErr}</div>
+        {error && (
+          <div role="alert" className="px-2.5 py-1.5 text-note" style={{ color: 'var(--color-crit)' }}>{error}</div>
         )}
       </div>
     </>

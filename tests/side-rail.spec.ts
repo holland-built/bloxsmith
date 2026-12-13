@@ -100,9 +100,10 @@ test('each group opens and closes in place without changing the page', async ({ 
 
 test('saved groups survive a reload and a new page opens its own group', async ({ page }) => {
   await page.goto('/#overview');
-  // A first visit: every group is open.
-  for (const name of GROUPS) await expect(group(page, name)).toHaveAttribute('aria-expanded', 'true');
-  // Fold them all.
+  // A first visit: only the group you are in is open.
+  for (const name of GROUPS) await expect(group(page, name)).toHaveAttribute('aria-expanded', String(name === 'Overview'));
+  // Open them all, then fold them all.
+  await openGroups(page);
   for (const name of GROUPS) await group(page, name).click();
   await page.reload();
   // All folded stays as saved; only the current page's group opens.
@@ -119,9 +120,9 @@ test('saved groups survive a reload and a new page opens its own group', async (
 
 const MOVED: [string, string[]][] = [
   ['["status","inventory","risk","change","ask"]', ['overview']],
-  // Not a list of groups, so nothing is saved and every group is open.
-  ['{"dashboard":true}', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
-  ['broken', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
+  // Not a list of groups, so nothing is saved and only the group you are in is open.
+  ['{"dashboard":true}', ['overview']],
+  ['broken', ['overview']],
   ['[]', ['overview']],
   ['["dashboard"]', ['overview', 'investigate', 'history', 'reports']],
   ['["automate"]', ['make-a-change', 'history', 'overview']],
@@ -159,6 +160,8 @@ test('the menu still works when this browser blocks saved settings', async ({ pa
     };
   });
   await page.goto('/#overview');
+  await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'false');
+  await group(page, 'Demos').click();
   await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'true');
   await group(page, 'Demos').click();
   await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'false');
