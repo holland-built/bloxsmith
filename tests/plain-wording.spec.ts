@@ -73,7 +73,7 @@ for (const id of PAGES) {
 test('a failed find says what failed and what to do', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/made/find*', (r) => r.fulfill({ status: 500, json: {} }));
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   await page.getByLabel('Name or address').fill('printer-02');
   await page.getByRole('button', { name: 'Find item' }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'Could not find' });
@@ -174,7 +174,7 @@ async function findOne(page: Page, reply: Reply) {
     if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: 'printer-02', made: true, gone: false, blocked: '', confirm: 'code-1' } });
     return reply(r);
   });
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   await page.getByLabel('Name or address').fill('printer-02');
   await page.getByRole('button', { name: 'Find item' }).click();
   const row = page.locator('[data-delete-check="dns/record/r1"]');
