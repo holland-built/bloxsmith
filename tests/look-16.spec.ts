@@ -758,9 +758,10 @@ for (const link of [false, true]) test(`S4: one failed read of the networks lose
   await page.clock.runFor(1_000);
   await page.waitForTimeout(300);
   await expect(lease).toBeFocused();
+  // Before typing on: one lease fewer makes the page end sooner.
+  expect(Math.abs(await top() - was), 'the search box stays where it was').toBeLessThanOrEqual(2);
   await page.keyboard.type('-b');
   await expect(lease).toHaveValue('host-b');
-  expect(Math.abs(await top() - was), 'the search box stays where it was').toBeLessThanOrEqual(2);
   await expect(find(page)).toHaveValue('0.0');
   expect(await rows(page).locator('.ev-name').allTextContents()).toEqual(order);
   await expect(detail(page).getByRole('heading')).toHaveText('10.80.0.0/24');
