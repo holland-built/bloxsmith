@@ -192,12 +192,16 @@ func madePost(t *testing.T, d *Deps, body map[string]any) (int, map[string]any) 
 }
 
 // recordOne puts one object in the ledger as made by Bloxsmith.
+// Yesterday, not a fixed date: the app drops restore copies of runs older than
+// 30 days (runs.trimRestoreBodies), so a fixed date fails a month later.
+var recordedAt = time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339)
+
 func recordOne(t *testing.T, d *Deps, o runs.Object) {
 	t.Helper()
 	tenant, _ := d.writeIdentity()
 	o.State = runs.Created
 	if err := d.ledger().Add(runs.Run{ID: runs.NewID(time.Now()), Source: "address", Tenant: tenant,
-		Created: "2026-11-13T10:00:00Z", Status: runs.Built, Objects: []runs.Object{o}}); err != nil {
+		Created: recordedAt, Status: runs.Built, Objects: []runs.Object{o}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -211,7 +215,7 @@ func TestMadeDelete_MadeHereIsPreviewedThenDeletedAndRecorded(t *testing.T) {
 	recordOne(t, d, runs.Object{ID: "dns/record/r-1", Kind: "dns_record", Label: "web", Look: lookOf("dns_record", recA)})
 
 	code, pre := madePost(t, d, map[string]any{"kind": "dns_record", "id": "dns/record/r-1", "dry": true})
-	if code != 200 || pre["made"] != true || pre["changed"] != false || pre["made_on"] != "2026-11-13T10:00:00Z" {
+	if code != 200 || pre["made"] != true || pre["changed"] != false || pre["made_on"] != recordedAt {
 		t.Fatalf("preview = %d %v, want made by Bloxsmith with its date", code, pre)
 	}
 	if len(f.wrote()) != 0 {

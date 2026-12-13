@@ -22,6 +22,9 @@ async function failReads(page: Page) {
 // A disabled button must look disabled: not the bright accent fill, and the
 // not-allowed pointer. Its words must stay readable (3:1 against its fill).
 async function looksDisabled(btn: Locator) {
+  // Not the stand-in shown until the button's file arrives: the swap replaces
+  // the element, and a style read during it is empty.
+  await expect(btn).not.toHaveClass(/ax-button-plain/);
   await expect(btn).toBeDisabled();
   const s = await btn.evaluate((el) => {
     const cs = getComputedStyle(el);
@@ -198,15 +201,15 @@ test('D10: Automate\'s own list is called Made with Bloxsmith on this page, like
 // ---------- Made with Bloxsmith ----------
 
 test('E7: Made\'s Find item looks disabled while the box is empty', async ({ page }) => {
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   await looksDisabled(page.getByRole('button', { name: 'Find item' }));
 });
 
 test('E11: Made\'s find fields line up with the panel title', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   const card = page.locator('[data-panel-id="made-find"], [data-panel="made-find"]').first();
-  const title = page.getByRole('heading', { name: 'Delete something else' });
+  const title = page.getByRole('heading', { name: 'Find an item', exact: true });
   const what = page.getByRole('combobox', { name: 'What' });
   await expect(what).toBeVisible();
   const t = (await title.boundingBox())!;

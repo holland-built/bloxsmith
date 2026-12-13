@@ -22,6 +22,13 @@ const DISPLAY = new Set([
   'tabs/Overview.css|clamp(34px, 5vw, 60px)',
   'tabs/Overview.css|30px',
   'tabs/Overview.css|12px',
+  // Picked new look, on the customer presentation's own page: the menu's name,
+  // a section heading, a fold's title and marker, and a row's name.
+  'present/present.css|21px',
+  'present/present.css|20px',
+  'present/present.css|18px',
+  'present/present.css|16px',
+  'present/present.css|15px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

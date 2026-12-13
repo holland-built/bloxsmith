@@ -485,7 +485,7 @@ Undo all checks the remaining items and shows one summary. Each item is checked 
 
 A network or zone that now holds items the job did not make stays. An address block must be empty before it can be deleted. Remove those contents first, then try again. An existing zone reused by a job is never removed with the job.
 
-Delete something else searches for an item that is not in the history. Policies cannot be deleted here. Use the Infoblox Portal for those.
+To delete an item that is not in the history, press Delete another item. It opens its own page, where you find the item by name or address. The same link is on Quick jobs. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
 Whole-job Remove and demo servers are separate from Undo all. Full forms have their own Tear down controls. Old jobs with no recorded account may not be removable here; the row says why.
 

@@ -8,6 +8,7 @@ import { insideRows } from '../lib/insideRows.js'
 import { CONTAINERS, completeInside, whyNotComplete } from '../lib/deleteInside.js'
 import { KIND_WORDS } from '../lib/kindWords.js'
 import DeleteInside from './DeleteInside.jsx'
+import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
@@ -57,17 +58,18 @@ export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, can
 // turn). Nothing is deleted from here without that item's own confirmation.
 export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) {
   const { items, more: extra, moreAtLeast: atLeast } = insideRows({ inside, more, more_at_least: moreAtLeast })
+  const [turns, pick] = useOneCheck()
   if (items.length === 0) return null
   return (
     <div className="ml-4 border-l border-border pl-3 flex flex-col" data-inside="">
       <ul aria-label={label || 'What is inside'} className="flex flex-col">
         {items.map((it) => (
-          <li key={it.key} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 border-t border-border first:border-t-0 text-note">
+          <li key={it.key} onClickCapture={(e) => pick(e, it.key)} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 border-t border-border first:border-t-0 text-note">
             <div className="min-w-0 break-words text-txt">
               {it.name}{' '}
               <span style={{ color: it.made ? COLORS.ok : COLORS.warn }}>{it.tag}</span>
             </div>
-            <DeleteCheck kind={it.kind} id={it.id} what={it.name} title={it.name} warnUndo ro={ro} onDone={onDeleted} />
+            <DeleteCheck key={turns[it.key] ?? 0} kind={it.kind} id={it.id} what={it.name} title={it.name} warnUndo ro={ro} onDone={onDeleted} />
           </li>
         ))}
       </ul>
@@ -137,7 +139,9 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   const safe = check?.made && !check?.blocked
   const listed = !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
   return (
-    <div ref={wrapRef} tabIndex={-1} className={`flex flex-col items-end gap-1 outline-none ${check ? 'w-full' : ''}`} data-delete-check={id} data-delete-open={check ? '' : undefined}>
+    <div ref={wrapRef} tabIndex={-1} className={`flex flex-col items-end gap-1 outline-none ${check ? 'w-full' : ''}`} data-delete-check={id} data-delete-open={check ? '' : undefined} data-delete-keep={check && (busy || fail || all) ? '' : undefined}>
+      {/* Always here, so a screen reader hears why this cannot be deleted. */}
+      <span aria-live="polite" className="sr-only">{check?.blocked || ''}</span>
       {!check && (
         <button type="button" disabled={busy} onClick={ask} aria-label={what ? `Delete ${what}` : undefined}
           className={asLink ? 'text-copy underline underline-offset-2' : 'text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover'}

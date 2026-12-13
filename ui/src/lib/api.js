@@ -658,6 +658,10 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
   // performance.now() of this url's last answer, fetched or adopted; null until
   // one has landed. Read only by the return-to-tab check below.
   const answeredAtRef = useRef(null)
+  // The wall-clock time of the last read that brought data back. A ref, so an
+  // identical poll still causes no render. A failure leaves it alone, and so does
+  // a 200 whose own availability says the read behind it failed.
+  const readAtRef = useRef(null)
   const failuresRef = useRef(0) // consecutive failures for this url
   const retryTimerRef = useRef(null)
   // Requests are numbered so an older answer can never replace a newer one.
@@ -704,6 +708,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         if (!live()) return
         failuresRef.current = 0
         answeredAtRef.current = performance.now()
+        if (hit.json?.availability !== 'error') readAtRef.current = new Date(Date.now() - (performance.now() - hit.at))
         // Cloned, so two hooks never hold one mutable payload. Two fetches would
         // have produced two independent objects, and a panel that sorts or
         // splices its slice in place must not reach into another panel's copy.
@@ -834,6 +839,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         landedRef.current = id
         failuresRef.current = 0
         answeredAtRef.current = performance.now()
+        if (json?.availability !== 'error') readAtRef.current = new Date()
         // A poll that brings back what the screen already shows keeps the old
         // object, so React has nothing to re-render. Most 30-second polls are
         // identical: the server caches for five minutes.
@@ -968,6 +974,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
       setError(null)
       setRetrying(false)
       setForUrl(url)
+      readAtRef.current = null
     }
     warmRef.current = false // a new url is cold again
     answeredAtRef.current = null // and has answered nothing yet
@@ -1033,6 +1040,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     error: shownError,
     loading: fresh ? loading : true,
     retrying: shownRetrying,
+    readAtRef,
     refetch: load,
   }
 }

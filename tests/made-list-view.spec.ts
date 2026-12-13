@@ -260,8 +260,10 @@ test('every old control is still reachable: item Delete, whole-job Remove, demo 
   const older = page.locator('[data-older-demos]');
   await older.getByRole('button', { name: 'Remove' }).click();
   expect(removes.at(-1)).toEqual({ demo_change: 'c-older', dry: true });
-  // And the finder below.
-  await expect(page.getByRole('heading', { name: 'Delete something else' })).toBeVisible();
+  // And the finder, on its own view one link away.
+  await page.getByRole('link', { name: 'Delete another item', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Delete another item' })).toBeVisible();
+  await expect(page.locator('[data-panel-id="made-find"]').getByRole('button', { name: 'Find item' })).toBeVisible();
 });
 
 test('keyboard: a group heading opens with Enter and Space, and every control has a name', async ({ page }) => {

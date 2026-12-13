@@ -36,7 +36,9 @@ test('Resolve on an IQ action carries the token, so a token deployment accepts i
     route.request().method() === 'POST' ? tokenServer(seen, { ok: true })(route) : route.fallback());
 
   await page.goto('/#incidents');
-  await page.getByRole('button', { name: 'Resolve' }).first().click();
+  await page.getByRole('button', { name: 'Resolve', exact: true }).first().click();
+  expect(seen).toEqual([]); // the review comes first; only its own button sends
+  await page.getByRole('dialog').getByRole('button', { name: 'Resolve this incident' }).click();
 
   await expect.poll(() => seen).toEqual([TOKEN]);
   await expect(page.getByText('operator required')).toHaveCount(0);

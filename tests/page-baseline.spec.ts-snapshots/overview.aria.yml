@@ -5,7 +5,7 @@
   - region "Key numbers":
     - 'link "Warning: Services down 1 of 4"':
       - /url: "#infra"
-      - text: "/Warning: Services down 1 of 4 \\d+% · Security not checked/"
+      - text: "/Warning: Services down 1 of 4 \\d+% · Security service status unknown/"
     - 'link "Critical: Hosts not online 1 of 3"':
       - /url: "#infra?status=offline"
       - text: ""
@@ -41,6 +41,7 @@
         - 'link /View subnets: 2 subnets close to full; 1 is \d+% full or more/':
           - /url: "#network?minUtil=70&links=1"
           - text: ""
+    - paragraph: /Security service status unknown\. Events last read at \d+:\d+ PM\./
   - region "Also today":
     - heading "Also today" [level=2]
     - list:
