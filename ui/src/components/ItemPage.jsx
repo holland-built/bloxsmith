@@ -1,7 +1,7 @@
-import { Fragment, useState } from 'react'
-import { useApi } from '../lib/api.js'
+import { Fragment, useEffect, useState } from 'react'
+import { isNoPermission, useApi } from '../lib/api.js'
 import { copyText, itemActions } from '../lib/itemActions.js'
-import { pageState } from '../lib/itemPaging.js'
+import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
 import { ITEM_WORDS, itemHref } from '../lib/itemHref.js'
 import { DASH } from '../lib/measured.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
@@ -9,7 +9,7 @@ import { fullWord, networkUse } from '../lib/networkUse.js'
 import Chart from './Chart.jsx'
 import EvidenceList, { StatusTag } from './EvidenceList.jsx'
 import ItemLink from './ItemLink.jsx'
-import { Empty, FeedUnavailable, Skeleton } from './ui.jsx'
+import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
 
 // One network, IP space, DNS zone or site: its details and what you can do
 // next. Reached from a name in any table (ItemLink) as #dossier?kind=…; an
@@ -160,7 +160,8 @@ function siteRow(r, spaces) {
   return {
     id: r.id,
     title: cidrOf(r) || r.id,
-    note: [r.name, spaces && r.space_name].filter(Boolean).join(' · '),
+    note: r.name,
+    where: spaces ? r.space_name || r.space : null,
     number: use.known ? `${use.free.toLocaleString('en-US')} free` : use.pct === null ? 'Not known' : `${use.pct}% full`,
     status: fullWord(use.state),
     extra: use.known ? `${use.pct}% full` : null,
@@ -170,38 +171,74 @@ function siteRow(r, spaces) {
   }
 }
 
-export default function ItemPage({ kind, q, space, view, id }) {
+const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
+
+// When what is still on screen was read. The rows can come from several reads.
+function readLine(rows) {
+  const times = [...new Set(rows.map((r) => r.at.getTime()))].sort((a, b) => a - b).map((t) => whenRead(new Date(t)).replace('Today', 'today'))
+  const [from, to] = [times[0], times.at(-1)]
+  return from === to ? `These numbers are from ${from}.` : `These numbers were read between ${from} and ${to}.`
+}
+
+// Reads the item. When the Infoblox account changes, everything read so far
+// belongs to the account before: it goes at once, with every page added to it,
+// and only an answer that came later is shown. The shared reader asks again by
+// itself (noteTenant in lib/api.js).
+export default function ItemPage(item) {
+  const { kind, q, space, view, id } = item
   const qs = new URLSearchParams()
   if (q) qs.set('q', q)
   if (space) qs.set('space', space)
   if (view) qs.set('view', view)
   if (id) qs.set('id', id)
   const url = q || id ? `/api/item/${kind}?${qs.toString()}` : null
-  const api = useApi(url)
-  // The last real answer, and when it came. A later read that fails keeps it
-  // on screen, with its age.
-  const [good, setGood] = useState({ body: null, at: null })
-  if (['ok', 'empty'].includes(api.data?.availability) && api.data !== good.body) setGood({ body: api.data, at: new Date() })
-  const refused = (!!api.error && !api.loading) || (!!api.data && api.data.availability !== 'ok' && api.data.availability !== 'empty')
-  const body = refused && good.body ? good.body : api.data
+  const { data, error, loading, refetch } = useApi(url)
+  const [account, setAccount] = useState({ n: 0, data: null, error: null })
+  useEffect(() => {
+    const changed = () => setAccount((a) => ({ n: a.n + 1, data, error }))
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [data, error])
+  const mine = data === account.data ? null : data
+  const problem = error === account.error ? null : error
+  return <Item key={account.n} {...item} url={url} api={{ data: mine, error: problem, loading: loading || (!mine && !problem), refetch }} />
+}
+
+function Item({ kind, q, space, view, id, url, api }) {
+  // Every row held, each with the time it was read. A later read that fails
+  // keeps them on screen, with that time.
+  const [held, setHeld] = useState(NOTHING_HELD)
+  if (['ok', 'empty'].includes(api.data?.availability) && api.data !== held.first) setHeld(holdFirst(held, api.data, new Date()))
+  const refused = !!api.error || (!!api.data && api.data.availability !== 'ok' && api.data.availability !== 'empty')
+  const rows = held.rows.map((h) => h.row)
+  // With nothing to keep, a failed read is a failure: an earlier "none found"
+  // says nothing about now.
+  const keeps = refused && rows.length > 0
+  const body = !refused ? api.data : keeps ? held.first : api.error ? null : api.data
   const failed = (!!api.error && !body) || (!!body && body.availability !== 'ok' && body.availability !== 'empty')
-  const why = (api.data?.availability !== 'ok' && api.data?.reason) || String(api.error?.message || api.error || '')
-  const checked = good.at ? (good.at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(good.at)}` : formatWhen(good.at)) : null
-  const stale = refused && good.body ? `Couldn't refresh. These numbers are from ${checked.replace('Today', 'today')}.` : null
-  // Pages after the first, added by Load more. The page is remounted for
-  // each item (DossierPage keys it), so these never carry over.
-  const [more, setMore] = useState({ rows: [], body: null, busy: false, error: null })
-  const rows = [...(Array.isArray(body?.rows) ? body.rows : []), ...more.rows]
-  const paging = pageState(more.body ?? body, rows.length)
+  const why = api.error ? String(api.error.message || api.error) : api.data?.reason || ''
+  // Asking again cannot help an account that is not allowed to see this.
+  const denied = isNoPermission(api.error) || [401, 403].includes(api.data?.status)
+  const onRetry = denied ? undefined : () => api.refetch()
+  const stale = keeps ? (
+    <span data-item-stale="">
+      Couldn&apos;t refresh. {readLine(held.rows)} {why && <span data-failure-reason="">{plainReason(why)}</span>}
+      {onRetry && <> <button type="button" className="text-link underline underline-offset-2" onClick={onRetry}>Try again</button></>}
+    </span>
+  ) : null
+  const [more, setMore] = useState({ busy: false, error: null })
+  const paging = heldState(held)
   const loadMore = () => {
-    setMore((m) => ({ ...m, busy: true, error: null }))
-    fetch(`${url}&offset=${rows.length}`, { cache: 'no-store' })
+    const offset = held.next
+    setMore({ busy: true, error: null })
+    fetch(`${url}&offset=${offset}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((next) => {
         if (next?.availability !== 'ok') throw new Error(next?.reason)
-        setMore((m) => ({ rows: [...m.rows, ...(next.rows || [])], body: next, busy: false, error: null }))
+        setHeld((h) => holdNext(h, next, new Date(), offset))
+        setMore({ busy: false, error: null })
       })
-      .catch((e) => setMore((m) => ({ ...m, busy: false, error: e?.message || 'Infoblox did not answer. Try again in a moment.' })))
+      .catch((e) => setMore({ busy: false, error: e?.message || 'Infoblox did not answer. Try again in a moment.' }))
   }
   const list = { total: paging.total, more: paging.more, loadingMore: more.busy, moreError: more.error, onLoadMore: loadMore, stale, stateKey: url }
   const word = ITEM_WORDS[kind]
@@ -212,7 +249,7 @@ export default function ItemPage({ kind, q, space, view, id }) {
   let content
   if (!q && !id) content = <div className="item-card"><Empty>Nothing to show: this link names no {word.toLowerCase()}.</Empty></div>
   else if (api.loading && !body) content = <div className="item-card" role="status" aria-label={`Checking ${name}`}><Skeleton h={160} /></div>
-  else if (failed) content = <div className="item-card"><FeedUnavailable label={`Couldn't read this ${word.toLowerCase()}`} reason={why} onRetry={() => api.refetch()} /></div>
+  else if (failed) content = <div className="item-card"><FeedUnavailable label={`Couldn't read this ${word.toLowerCase()}`} reason={why} onRetry={onRetry} /></div>
   else if (body?.availability === 'empty') content = <div className="item-card"><Empty>{body.reason || `No ${word.toLowerCase()} to look up.`}</Empty></div>
   else if (kind === 'site') {
     content = (
@@ -220,16 +257,16 @@ export default function ItemPage({ kind, q, space, view, id }) {
         <EvidenceList
           {...list}
           label="Networks at this site"
-          rows={rows.map((r) => siteRow(r, rows.some((o) => o.space !== rows[0].space)))}
+          rows={held.rows.map(({ row, at }) => ({ ...siteRow(row, rows.some((o) => o.space !== rows[0].space)), at }))}
           sorts={SITE_SORTS}
           firstSort={{ key: 'use', dir: 'desc' }}
           groupLabel="All IP spaces"
           findLabel="Find a network"
           emptyText="No networks carry this site's name."
-          renderDetail={({ raw: r, title }) => (
+          renderDetail={({ raw: r, at, title }) => (
             <>
               <AddressesLeft name={title} use={networkUse(r.utilization)} />
-              <DetailList rows={networkFacts(r, checked)} />
+              <DetailList rows={networkFacts(r, whenRead(at))} />
               <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space}>
                 <ItemLink kind="network" value={title} id={r.id} space={r.space_name || r.space} className="text-copy underline">Open network</ItemLink>
               </Actions>
@@ -265,7 +302,7 @@ export default function ItemPage({ kind, q, space, view, id }) {
           <AddressesLeft name={name} use={networkUse(only.utilization)} />
           <Actions kind={kind} q={name} id={only.id} space={only.space} />
         </div>
-        <DetailList rows={networkFacts(only, checked, true)} />
+        <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
       </div>
     )
   } else {
@@ -284,7 +321,7 @@ export default function ItemPage({ kind, q, space, view, id }) {
         {kind === 'site' && rows.length > 0 && <Actions kind={kind} q={q} />}
         {kind === 'network' && only && <StatusTag status={fullWord(networkUse(only.utilization).state)} />}
         <p>{word}{only && rowScope(kind, only) ? ` in ${rowScope(kind, only)}` : ''}</p>
-        {stale && only && <p role="status" data-item-stale="">{stale}</p>}
+        {stale && only && <p role="status">{stale}</p>}
       </div>
       {content}
     </div>

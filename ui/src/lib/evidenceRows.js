@@ -18,7 +18,7 @@ export function filterChoices(rows) {
   return real.size + (some ? 1 : 0) > 1 ? [...real].sort(compareCells) : []
 }
 
-const wordsOf = (row) => [row.title, row.note, row.status?.word, ...(row.find ?? [])].filter((v) => !isBlank(v)).map((v) => String(v).toLowerCase())
+const wordsOf = (row) => [row.title, row.note, row.where, row.status?.word, ...(row.find ?? [])].filter((v) => !isBlank(v)).map((v) => String(v).toLowerCase())
 
 /** Every matching row, in order. A value nobody measured is last both ways. */
 export function matchingRows(rows, { find = '', group = '', sort = null } = {}) {

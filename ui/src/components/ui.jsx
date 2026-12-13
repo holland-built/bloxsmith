@@ -3302,7 +3302,7 @@ export function deletedMsg(j, label) {
 // (api.js serverReason) and is kept as sent.
 const NO_SERVER = /(?:^|:\s*)(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/
 const GAVE_UP = /(?:^|:\s*)(?:signal is aborted without reason|(?:The|This) operation was aborted\.?|Fetch is aborted|The user aborted a request\.?|signal timed out)$/
-function plainReason(error) {
+export function plainReason(error) {
   if (isNoPermission(error)) return noPermissionText(error)
   const text = String(error?.message ?? error ?? '').trim()
   if (error?.name === 'TypeError' || NO_SERVER.test(text)) return 'Bloxsmith itself did not answer. Check that it is still running.'

@@ -113,7 +113,7 @@ test('above 256 addresses the share bar is drawn; unknown counts draw neither an
   await expect(item.locator('.chart-share-track')).toBeVisible();
   await expect(item.locator('.chart-address-squares')).toHaveCount(0);
   await expect(item).toContainText('200 of 510 used');
-  const bad = [{ utilization: 98 }, { total: 254 }, { total: 254, used: 300 }, { total: 254, used: 249, free: 99 }, {}];
+  const bad = [{ utilization: 98 }, { total: 254 }, { total: 254, used: 300 }, { total: 254, used: 249, utilization: 40 }, {}];
   for (const [i, u] of bad.entries()) {
     await open(u, i + 2);
     await expect(item.locator('[data-addresses="unknown"]'), JSON.stringify(u)).toContainText('How many addresses are left: not known.');
@@ -353,6 +353,257 @@ test('a site name has its own menu, by pointer and by keyboard: Open and Copy', 
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#dossier\?kind=site&q=baseline-site/);
+});
+
+// ---------- the nine findings of the review of 275c8c49 ----------
+
+test('a reload on a phone opens the same network again, and the list when that network is gone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let list = MANY;
+  await answer(page, 'site', () => ok(list));
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await site(page).getByRole('button', { name: 'Show 25 more' }).click();
+  const name = (await rows(page).nth(30).locator('.ev-name').textContent())!;
+  const id = (await rows(page).nth(30).getAttribute('data-ev-row'))!;
+  await rows(page).nth(30).click();
+  await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText(name);
+
+  await page.reload();
+  await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText(name);
+  await expect(detail(page).getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', new RegExp(`id=${encodeURIComponent(id)}&`));
+  // The way back is to its row, though a reload starts at 25 rows.
+  await detail(page).getByRole('button', { name: 'Back to the list' }).click();
+  await expect(rows(page).nth(30)).toBeFocused();
+
+  await rows(page).nth(30).click();
+  await expect(detail(page)).toBeVisible();
+  list = MANY.filter((r) => r.id !== id);
+  await page.reload();
+  await expect(rows(page).first()).toBeVisible();
+  await expect(detail(page)).toBeHidden();
+});
+
+test('when the Infoblox account changes, nothing of the old one stays, and a page still on its way is ignored', async ({ page }) => {
+  let reply: (off: number) => unknown = (off) => ({ availability: 'ok', rows: MANY.slice(off, off + 50), total: 120, limit: 50, offset: off });
+  let hold: Promise<void> | null = null;
+  await page.route('**/api/item/site?**', async (route) => {
+    const off = Number(new URL(route.request().url()).searchParams.get('offset') || 0);
+    const body = json(reply(off));
+    if (off === 100) await hold;
+    await route.fulfill(body).catch(() => {});
+  });
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await site(page).getByRole('button', { name: 'Load more' }).click();
+  await expect(count(page)).toHaveText('25 of 100 loaded, 120 in all');
+  let release = () => {};
+  hold = new Promise((r) => { release = r; });
+  await site(page).getByRole('button', { name: 'Load more' }).click();
+
+  reply = () => ({ availability: 'error', reason: 'Infoblox did not answer. Try again in a moment.', rows: [] });
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  const old = site(page).locator('[data-ev-row], [data-item-actions], [data-addresses], a[href*="ipam"]');
+  await expect(old).toHaveCount(0);
+  release();
+  await page.getByRole('button', { name: 'Refresh now' }).first().click();
+  await expect(site(page)).toContainText('Infoblox did not answer');
+  await page.waitForTimeout(300);
+  await expect(old).toHaveCount(0);
+
+  reply = () => ok([net('theirs', '10.77.0.0', { total: 254, used: 4 })]);
+  await site(page).getByRole('button', { name: /try again/i }).click();
+  await expect(rows(page).locator('.ev-name')).toHaveText(['10.77.0.0/24']);
+});
+
+test('on a phone the same network in two IP spaces shows which is which, and one space is not repeated', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let list = [DALLAS, { ...DALLAS, id: 'ipam/subnet/lab', space: 'ipam/ip_space/lab', space_name: 'Lab' }];
+  await answer(page, 'site', () => ok(list));
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await expect(rows(page).getByText('Nearly full · Baseline Space')).toBeVisible();
+  await expect(rows(page).getByText('Nearly full · Lab')).toBeVisible();
+  if (process.env.LOOK07_SHOTS) await page.screenshot({ path: `${process.env.LOOK07_SHOTS}/two-spaces-390-light.png`, fullPage: true });
+  await noSideways(page);
+  list = [DALLAS];
+  await page.reload();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).not.toContainText('Baseline Space');
+});
+
+test('a network Infoblox does not count says Not known, never 0% full or Room available', async ({ page }) => {
+  const v6 = net('v6', '2001:db8::', { total: '0', used: '0', free: '0', utilization: 0 }, { cidr: 64 });
+  await openSite(page, [v6, net('odd', '10.40.0.0', { total: 254, used: 10, utilization: 98 })]);
+  for (const i of [0, 1]) {
+    await expect(rows(page).nth(i).locator('.ev-number')).toHaveText('Not known');
+    await rows(page).nth(i).click();
+    await expect(detail(page).locator('.ev-tag')).toHaveText('Not known');
+    await expect(detail(page).locator('.ev-tag')).toHaveAttribute('data-tone', 'neutral');
+    await expect(detail(page).locator('[data-item-details]')).not.toContainText('%');
+  }
+});
+
+for (const [kind, none] of [['network', /was found in Infoblox/], ['site', /No networks carry/]] as const) test(`a failed refresh of a ${kind} is shown with its reason: after none found, after a good read, and when refused`, async ({ page }) => {
+  let reply: unknown = ok([]);
+  await page.route(`**/api/item/${kind}?**`, (route) => route.fulfill(json(reply)));
+  // The button rests for 5 seconds after each use, so waiting for it takes longer than that.
+  const refresh = page.getByRole('button', { name: 'Refresh now' }).first();
+  const down = { availability: 'error', status: 502, reason: 'Infoblox did not answer. Try again in a moment.', rows: [] };
+  const refused = { availability: 'error', status: 403, reason: 'the tenant API rejected these credentials — sign in again and retry', rows: [] };
+  const item = page.locator(`[data-item-page="${kind}"]`);
+  reply = ok([]);
+  await page.goto(`/#dossier?kind=${kind}&q=10.30.0.0/24`);
+  await expect(item).toContainText(none);
+  reply = down;
+  await expect(refresh).toBeEnabled({ timeout: 10_000 });
+  await refresh.click();
+  await expect(item.locator('[data-failure-reason]')).toContainText('Infoblox did not answer');
+  await expect(item).not.toContainText(none);
+
+  reply = ok([DALLAS]);
+  await item.getByRole('button', { name: 'Try again' }).click();
+  await expect(item.locator('[data-addresses="known"]')).toBeVisible();
+  reply = refused;
+  await expect(refresh).toBeEnabled({ timeout: 10_000 });
+  await refresh.click();
+  await expect(item.locator('[data-item-stale]')).toContainText(/These numbers are from today, .*rejected these credentials/);
+  await expect(item.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await expect(item.locator('[data-addresses="known"]')).toBeVisible();
+
+  reply = down;
+  await expect(refresh).toBeEnabled({ timeout: 10_000 });
+  await refresh.click();
+  await expect(item.locator('[data-item-stale]')).toContainText('Infoblox did not answer');
+  reply = ok([DALLAS]);
+  await item.getByRole('button', { name: 'Try again' }).click();
+  await expect(item.locator('[data-item-stale]')).toHaveCount(0);
+});
+
+test('after Load more, a refresh repeats no row and gives each one the time it was itself read', async ({ page }) => {
+  let list = MANY.slice(0, 60);
+  const asked = await answer(page, 'site', (u) => {
+    const off = Number(u.searchParams.get('offset') || 0);
+    return { availability: 'ok', rows: list.slice(off, off + 50), total: list.length, limit: 50, offset: off };
+  });
+  const at = (t: string) => page.clock.setFixedTime(new Date(`2026-01-01T${t}:00Z`));
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await expect(count(page)).toHaveText('25 of 50 loaded, 60 in all');
+  const read = async (name: string) => {
+    await find(page).fill(name);
+    await expect(rows(page)).toHaveCount(1);
+    await rows(page).click();
+    return (await detail(page).locator('[data-item-details] div', { hasText: 'Last checked' }).locator('dd').textContent())!;
+  };
+  const first = await read('office-12');
+  await at('12:05');
+  await site(page).getByRole('button', { name: 'Load more' }).click();
+  await expect(count(page)).toContainText('that match');
+  const second = await read('office-55');
+  expect(second).not.toBe(first);
+
+  // A new network arrives at the top, so the last of the first page moves to the second.
+  list = [net('new', '10.9.9.0', { total: 254, used: 254 }, { name: 'newest' }), ...list];
+  await at('12:10');
+  await page.getByRole('button', { name: 'Refresh now' }).first().click();
+  const third = await read('newest');
+  expect(new Set([first, second, third]).size).toBe(3);
+  expect(await read('office-12')).toBe(third);
+  expect(await read('office-55')).toBe(second);
+  expect(await read('office-49')).toBe(first);
+  await find(page).fill('');
+  await site(page).getByRole('button', { name: 'Load more' }).click();
+  await expect(count(page)).toHaveText('25 of 61');
+  expect(asked.map((u) => u.searchParams.get('offset'))).toEqual([null, '50', null, '60']);
+  while (await site(page).getByRole('button', { name: 'Show 25 more' }).count()) await site(page).getByRole('button', { name: 'Show 25 more' }).click();
+  const ids = await rows(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-ev-row')));
+  expect(ids).toHaveLength(61);
+  expect(new Set(ids).size).toBe(61);
+});
+
+test('Enter on the row already shown moves to its detail at once, and typing in Find keeps the focus', async ({ page }) => {
+  await openSite(page);
+  const heading = detail(page).getByRole('heading', { level: 2 });
+  // Twice with no Back between them: the second changes nothing but the focus.
+  for (let i = 0; i < 2; i++) {
+    await rows(page).first().focus();
+    await page.keyboard.press('Enter');
+    await expect.soft(heading).toBeFocused();
+  }
+  await find(page).focus();
+  await page.keyboard.type('office');
+  await expect(find(page)).toBeFocused();
+  await expect(find(page)).toHaveValue('office');
+});
+
+// 60 networks, 50 to a page.
+async function openSixty(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await answer(page, 'site', (u) => {
+    const off = Number(u.searchParams.get('offset') || 0);
+    return { availability: 'ok', rows: MANY.slice(off, Math.min(60, off + 50)), total: 60, limit: 50, offset: off };
+  });
+  await page.goto('/#dossier?kind=site&q=big-site');
+  await expect(rows(page).first()).toBeVisible();
+}
+
+test('the last Show 25 more hands the focus to the first new row', async ({ page }) => {
+  await openSixty(page);
+  const more = site(page).getByRole('button', { name: 'Show 25 more' });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(50);
+  await expect(more).toHaveCount(0);
+  await expect(rows(page).nth(25)).toBeFocused();
+});
+
+test('the last Load more hands the focus to the first new row', async ({ page }) => {
+  await openSixty(page);
+  // Emptiest first: the measured zero, then the ten new ones.
+  await site(page).getByRole('combobox', { name: 'Sort by' }).selectOption('use:asc');
+  await site(page).getByRole('button', { name: 'Load more' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(site(page).getByRole('button', { name: 'Load more' })).toHaveCount(0);
+  await expect(rows(page).nth(1)).toBeFocused();
+  expect(Number((await rows(page).nth(1).getAttribute('data-ev-row'))!.split('/m')[1])).toBeGreaterThanOrEqual(50);
+});
+
+test('Clear hands the focus to Find', async ({ page }) => {
+  await openSixty(page);
+  await find(page).fill('nothing like this');
+  await site(page).getByRole('button', { name: 'Clear' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(25);
+  await expect(find(page)).toBeFocused();
+});
+
+test('Back from another page with no row picked returns to the row whose detail was shown', async ({ page }) => {
+  await openSixty(page);
+  await expect(rows(page).first()).toHaveAttribute('aria-current', 'true');
+  await detail(page).getByRole('link', { name: 'Open network' }).press('Enter');
+  await expect(page.locator('[data-item-page="network"]')).toBeVisible();
+  await page.goBack();
+  await expect(rows(page).first()).toBeFocused();
+});
+
+test('on a phone, following a link out of a detail never shows the list again on the way', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSite(page);
+  await rows(page).nth(12).click();
+  await expect(detail(page).getByRole('heading', { level: 2 })).toBeFocused();
+  await page.evaluate(() => {
+    const w = window as unknown as { flashes: string[] };
+    w.flashes = [];
+    const ev = document.querySelector('[data-evidence]')!;
+    new MutationObserver(() => { if (!ev.hasAttribute('data-open')) w.flashes.push('the list came back'); }).observe(ev, { attributes: true });
+    const list = ev.querySelector('.ev-list')!;
+    list.addEventListener('focusin', () => w.flashes.push('a row took the focus'));
+  });
+  await detail(page).getByRole('link', { name: 'Open network' }).click();
+  await expect(page.locator('[data-item-page="network"]')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { flashes: string[] }).flashes)).toEqual([]);
+  // Back is still Back: the detail, then the list on its row.
+  await page.goBack();
+  await expect(detail(page).getByRole('heading', { level: 2 })).toBeFocused();
+  await page.goBack();
+  await expect(rows(page).nth(12)).toBeFocused();
 });
 
 const LONG = 'fd00:aaaa:bbbb:cccc:dddd:eeee:ffff:'.repeat(5) + 'the-end';
