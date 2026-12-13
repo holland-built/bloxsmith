@@ -1,4 +1,5 @@
-/* Overview's job buttons: equal columns on one row, two to a row on a phone. */
+/* Overview's job buttons: equal columns on one row, or two to a row where four
+   do not fit. The room is Briefing.css's `overview` container, not the window. */
 .ov-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
 .ov-actions a { display: flex; align-items: center; gap: 12px; min-height: 55px; padding: 16px; border: 1px solid var(--color-card-border); border-radius: var(--radius-control); background: var(--color-card); color: var(--color-txt); font-size: var(--text-copy); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .ov-actions svg { flex: none; color: var(--color-link); }
@@ -10,8 +11,10 @@
   .ov-actions .ov-actions-demo:hover { background: var(--color-accent-hover); }
 }
 @media (max-width: 1100px) { .ov-actions a { padding-inline: 12px; gap: 7px; } }
+@container overview (max-width: 676px) { .ov-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
-  .ov-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .ov-actions { gap: 7px; }
   .ov-actions a { min-height: 52px; padding: 11px 8px; gap: 7px; font-size: var(--text-label); }
   .ov-actions svg { width: 17px; height: 17px; }
 }
+@media (max-width: 340px) { .ov-actions a { padding-inline: 5px; gap: 5px; } }

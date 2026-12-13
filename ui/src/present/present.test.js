@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as tour from './tour.js'
 
-const { FRESH, clock, move, restore, usedTime } = tour
+const { FRESH, clock, move, reopen, restore, usedTime } = tour
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LIVE = ['App.jsx', 'main.jsx', 'lib/api.js', 'lib/authFetch.js']
 const SENDS = /\b(fetch|EventSource|XMLHttpRequest|WebSocket|sendBeacon)\b/g
@@ -80,6 +80,19 @@ test('Back from the first stop keeps the presentation, and a stop opens fresh', 
   const left = run(s, ['back', 3], ['back', 4])
   assert.deepEqual([left.screen, left.begun, left.since], ['ready', true, null])
   assert.equal(usedTime(run(left, ['go', 100, { stop: 2 }]), 110), 14)
+})
+
+test('time away in the app is not counted, and a link opens the first page with the place kept', () => {
+  const s = run(FRESH, ['start', 1000], ['next', 2000]) // left at 5000, back at 905000
+  assert.equal(reopen(s, 'reload', 5000, 905000, STOPS), s)
+  const back = reopen(s, 'back_forward', 5000, 905000, STOPS)
+  assert.deepEqual([back.screen, back.stop, usedTime(back, 906000)], ['stop', 1, 5000])
+  const link = reopen(s, 'navigate', 5000, 905000, STOPS)
+  assert.deepEqual([link.screen, link.stop, link.begun, usedTime(link, 990000)], ['ready', 1, true, 4000])
+  const ended = run(s, ['end', 3000])
+  assert.deepEqual(reopen(ended, 'navigate', 5000, 905000, STOPS), ended)
+  // With no leaving time saved, nothing is guessed.
+  assert.equal(usedTime(reopen(s, 'back_forward', 0, 905000, STOPS), 905000), 904000)
 })
 
 test('saved state comes back, and nonsense starts fresh', () => {
