@@ -1,5 +1,3 @@
-import Button from '../components/ax/Button.jsx'
-import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Automate: one page and one list of jobs (owner's pick, mockup A 1,
 // 2026-12-01). Self-Service, Provision and the Editor used to be pages of
@@ -7,8 +5,7 @@ import AboutPage from '../components/AboutPage.jsx'
 // is first opened, and stays, hidden, while another is open, so nothing typed
 // is lost by looking at another job.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { failureText, useApi } from '../lib/api.js'
-import { authFetch } from '../lib/authFetch.js'
+import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
@@ -19,7 +16,7 @@ import { dropWaiting, pageHeld, saveDraft, scopeWizardAccount, whenFree } from '
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
 import { focusPageHeading, visibleJobHeading } from '../lib/focusTrap.js'
-import { COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
+import { COLORS, FOCUS_RING } from '../components/ui.jsx'
 
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
 const QUICK = new Set(['ip', 'dns', 'network', 'branch', 'demo'])
@@ -35,7 +32,7 @@ const FULL = {
 const Recent = lazy(() => import('../components/AutomateRecent.jsx'))
 // Demo mode's examples above each form; never fetched on My real network.
 const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
-const PlanResults = lazy(() => import('../components/PlanResults.jsx'))
+const PlanBox = lazy(() => import('../components/PlanBox.jsx'))
 
 // Deleting an item Bloxsmith did not make has its own view (Made.jsx).
 const DELETE_OTHER = '#made?other=1'
@@ -79,42 +76,6 @@ function follow(state, hp) {
 }
 
 const hrefOf = (id, given = {}) => `#automate?${new URLSearchParams({ job: id, ...given })}`
-
-// ---------- describe the job ----------
-
-// Describe it in one sentence: the AI suggests which jobs and fills in what it
-// can. It builds nothing. Each job opens in its form for the person to check,
-// preview and build.
-function PlanBox({ onOpen }) {
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [plan, setPlan] = useState(null)
-  const [error, setError] = useState(null)
-  const off = busy || !text.trim()
-  async function ask(e) {
-    e.preventDefault()
-    if (!text.trim()) return
-    setBusy(true)
-    setError(null)
-    setPlan(null)
-    const r = await authFetch('/api/desk/plan', { method: 'POST', body: JSON.stringify({ sentence: text.trim() }) })
-    setBusy(false)
-    if (!r.ok) setError(r.data?.error || failureText(r.status, 'plan this job'))
-    else setPlan(r.data)
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <form className="flex flex-wrap items-center gap-2" onSubmit={ask}>
-        <label htmlFor="automate-describe" className="text-copy w-full sm:w-auto">Describe the job</label>
-        <TextInput id="automate-describe" className={`${FIELD_CLS} flex-1 min-w-0 basis-full sm:basis-48`} value={text}
-          onChange={(e) => setText(e.target.value)} placeholder="e.g. a demo for acme-bank in Europe" />
-        <Button type="submit" variant="primary" disabled={off} className="ax-button-field min-w-[7.5rem]" label={busy ? 'Planning…' : 'Plan it'} />
-      </form>
-      {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
-      {plan && <Suspense><PlanResults plan={plan} onOpen={onOpen} /></Suspense>}
-    </div>
-  )
-}
 
 // ---------- a job with a longer form ----------
 
@@ -300,7 +261,7 @@ export default function AutomatePage() {
                 {!jobOn(switches, id)
                   ? <><p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames([id === 'demo' ? 'demo' : 'product'])} in Settings.</p><Shown on={formShown} /></>
                   : id === DESCRIBE[0]
-                  ? <><PlanBox onOpen={openPlanned} /><Shown on={formShown} /></>
+                  ? <Suspense fallback={Wait}><PlanBox onOpen={openPlanned} /><Shown on={formShown} /></Suspense>
                   : FULL[id]
                   ? <ShortOrFull key={slot.n} job={id} onShown={formShown} onFull={fullOpen} {...props} />
                   : <Suspense fallback={Wait}><Form key={slot.n} {...props} /><Shown on={formShown} /></Suspense>}

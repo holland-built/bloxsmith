@@ -70,7 +70,7 @@ const PROSE = [
   ['tabs/ChartBuilder.jsx', 'chart-replace-title', 'a name the operator gives a replacing chart'],
   ['components/OneBox.jsx', 'data-onebox', 'a lookup or a question to the assistant, in sentences'],
   ['tabs/Lab.jsx', 'lab-customer', 'a customer\'s name, as people write it'],
-  ['tabs/AutomatePage.jsx', 'id="automate-describe"', 'a request to Plan it, in a sentence'],
+  ['components/PlanBox.jsx', 'id="automate-describe"', 'a request to Plan it, in a sentence'],
 ]
 
 const all = jsxFiles(SRC).flatMap((f) => {

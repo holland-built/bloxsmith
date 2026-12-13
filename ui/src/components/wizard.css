@@ -2,7 +2,7 @@
    of a wide box and along the top of a narrow one, the question beside or under
    them, and Back and the next button in a footer that never moves. The box
    measures itself, because a job also opens inside a panel and over the page. */
-.wizard { width:100%; min-width:0; container-type:inline-size; color:var(--color-txt); overflow-wrap:anywhere; --wizard-height:clamp(410px, 100dvh - 300px, 740px); }
+.wizard { width:100%; min-width:0; container-type:inline-size; color:var(--color-txt); overflow-wrap:anywhere; }
 /* The demo settings on one page use the same card without steps. */
 .wizard:not([data-wizard]), .wizard-split { background:var(--color-card); border:1px solid var(--color-card-border); border-radius:var(--radius-surface); }
 .wizard:not([data-wizard]) { padding:24px; }
@@ -19,14 +19,13 @@
 .wizard-bar button { display:flex; align-items:center; gap:13px; width:100%; min-height:69px; padding:8px 19px; text-align:left; font-size:var(--text-copy); }
 .wizard-bar button:disabled { cursor:default; color:var(--color-muted); }
 .wizard-bar [aria-current=step] button { background:var(--color-accent-muted); color:var(--color-txt); font-weight:600; box-shadow:inset 3px 0 0 var(--color-accent-mark); }
-@media (hover: hover) { .wizard-bar button:not(:disabled):hover { background:var(--color-bg); } }
 .wizard-num { flex:none; display:grid; place-items:center; width:35px; height:35px; border:1px solid var(--color-chart-other); border-radius:50%; background:var(--color-card); color:var(--color-txt); font-variant-numeric:tabular-nums; }
 .wizard-bar [aria-current=step] .wizard-num { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-on-accent); }
 
-.wizard-main { min-width:0; height:var(--wizard-height); display:flex; flex-direction:column; padding:28px 28px 26px; }
+.wizard-main { min-width:0; height:clamp(410px, 100dvh - 300px, 740px); display:flex; flex-direction:column; padding:28px 28px 26px; }
 .wizard-question { flex:1; min-height:0; overflow:auto; padding:2px 3px 14px; }
 .wizard-count { display:inline-block; padding:3px 8px; border-radius:var(--radius-mark); background:var(--color-accent-muted); font-size:var(--text-hint); font-weight:600; }
-.wizard-body > h2 { margin:12px 0 0; }
+.wizard-body > h2 { margin-top:12px; }
 .wizard-body { min-width:0; display:flex; flex-direction:column; gap:16px; }
 .wizard-body > .wizard-account { margin-top:-12px; }
 .wizard-body p, .wizard-reason { color:var(--color-muted); }
@@ -37,17 +36,17 @@
 .wizard-next { display:flex; flex-wrap:wrap; gap:12px; margin-left:auto; }
 /* What fills .wizard-lines and .wizard-apply is in wizard-review.css. */
 .wizard-lines:empty, .wizard-next:empty, .wizard-apply:empty { display:none; }
-.wizard-reason { flex:1 0 100%; min-width:0; margin:0; font-size:var(--text-copy); }
+.wizard-reason { flex:1 0 100%; min-width:0; font-size:var(--text-copy); }
 .wizard-primary, .wizard-back { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:8px 15px; border:1px solid transparent; border-radius:var(--radius-control); font-size:var(--text-copy); }
 .wizard-primary { min-width:82px; background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
-@media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } .wizard-back:not(:disabled):hover { background:var(--color-accent-muted); } }
+@media (hover: hover) { .wizard-bar button:not(:disabled):hover { background:var(--color-bg); } .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } .wizard-back:not(:disabled):hover { background:var(--color-accent-muted); } }
 .wizard-primary:not(:disabled):active { background:var(--color-accent-pressed); }
 .wizard-back { border-color:var(--color-field-border); }
 .wizard-primary:disabled, .wizard-back:disabled { border-color:var(--color-card-border); color:var(--color-muted); cursor:not-allowed; }
 .wizard-primary:disabled { background:var(--color-field); }
 
 .wizard-choices { display:grid; gap:10px; min-width:0; }
-.wizard-choice { display:flex; align-items:flex-start; gap:12px; padding:12px; border:1px solid var(--color-card-border); border-radius:var(--radius-control); text-align:left; }
+.wizard-choice { display:flex; align-items:flex-start; gap:12px; padding:12px; border:1px solid var(--color-card-border); border-radius:var(--radius-control); }
 .wizard-choice:has(input:checked) { background:var(--color-pick-bg); border-color:var(--color-accent-mark); }
 .wizard-choice input { margin-top:4px; }
 .wizard :focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
@@ -79,7 +78,7 @@
 }
 /* At 200% zoom the window is short, so the box grows and the page scrolls. */
 @media (max-height:600px) {
-  .wizard-main { height:auto; min-height:var(--wizard-height); }
+  .wizard-main { height:auto; min-height:410px; }
   .wizard-question { overflow:visible; }
 }
 @media (pointer: coarse) {
