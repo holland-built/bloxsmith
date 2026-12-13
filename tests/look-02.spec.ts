@@ -313,7 +313,7 @@ test('an item someone else deleted after the check is said to be already gone', 
   await expect(printer.getByRole('button', { name: 'Delete it' })).toBeVisible();
   w.alive.delete(PRINTER.id);
   await printer.getByRole('button', { name: 'Delete it' }).click();
-  await expect(finder(page).getByRole('status')).toHaveText('printer.example.com was already gone. 1 item listed. Up to 25 matches are shown.');
+  await expect(page.locator('[data-find-status][role="status"]')).toHaveText('printer.example.com was already gone. 1 item listed. Up to 25 matches are shown.');
   await expect(printer).toHaveCount(0);
 });
 
@@ -321,7 +321,7 @@ test('a screen reader hears the count, an empty result and what blocks a delete'
   await world(page);
   await page.goto('/#made?other=1');
   // The live places exist before their words arrive, or nothing is read out.
-  const status = finder(page).getByRole('status');
+  const status = page.locator('[data-find-status][role="status"]');
   await expect(status).toHaveText('');
   await find(page);
   await expect(status).toHaveText('2 items listed. Up to 25 matches are shown.');
