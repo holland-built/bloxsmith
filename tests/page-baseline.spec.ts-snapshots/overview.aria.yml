@@ -2,6 +2,22 @@
   - heading "Overview" [level=1]
   - paragraph: Thursday, January 1
   - text: /Updated \d+:\d+ PM Version 0\.0\.0-baseline \(latest\)/
+  - region "Key numbers":
+    - 'link "Warning: Services down 1 of 4"':
+      - /url: "#infra"
+      - text: "/Warning: Services down 1 of 4 \\d+% · Security not checked/"
+    - 'link "Critical: Hosts not online 1 of 3"':
+      - /url: "#infra?status=offline"
+      - text: ""
+    - 'link /Warning: Subnets \d+% full 1 of 3/':
+      - /url: "#network?minUtil=90&links=1"
+      - text: ""
+    - link /DNS queries \d+ a second/:
+      - /url: "#dns"
+      - text: /DNS queries \d+ a second ▲ \d+% vs \d+[hmsp]+ ago/
+    - link /Threats blocked \d+/:
+      - /url: "#security"
+      - text: /Threats blocked \d+ 2 of 7 days read/
   - region "Needs action 4 items across 4 of 5 services":
     - heading "Needs action 4 items across 4 of 5 services" [level=2]
     - list:
@@ -25,49 +41,48 @@
         - 'link /View subnets: 2 subnets close to full; 1 is \d+% full or more/':
           - /url: "#network?minUtil=70&links=1"
           - text: ""
-  - region "Last few hours":
-    - heading "Last few hours" [level=2]
+  - region "Also today":
+    - heading "Also today" [level=2]
     - list:
-      - listitem: /DNS traffic \d+ queries\/s, up \d+% since 2 hours ago \(was \d+\)/
       - listitem: /Changes \d+,\d+ in the last \d+ hours, \d+ of them by users/
       - listitem: /New issues Not yet available\. Requires \d+ hours of history\./
-  - region "Current status":
-    - heading "Current status" [level=2]
-    - list:
-      - listitem: Healthy services DNS
+      - listitem: DHCP leases 1 active
       - listitem: Licenses No licenses reported
+      - listitem: Healthy services DNS
   - region "Charts":
     - heading "Charts" [level=2]
     - button "Arrange panels"
     - heading /DNS queries, last \d+ hours/ [level=2]:
       - button /DNS queries, last \d+ hours/
+    - text: a second
     - 'button /About: DNS queries, last \d+ hours/': "About: ⓘ"
     - 'button /Options: DNS queries, last \d+ hours/'
-    - text: /\d+ queries a second now High \d+ at \d+ AM Low \d+ at 9 AM ▲ \d+\.\d+% vs \d+[hmsp]+ ago Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours/
+    - text: /High \d+ at \d+ AM Low \d+ at 9 AM ▲ \d+\.\d+% vs \d+[hmsp]+ ago Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours/
     - application /DNS queries, last \d+ hours chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
     - heading "Hosts" [level=2]
+    - text: 3 in all
     - 'button "About: Hosts"': "About: ⓘ"
     - 'button "Options: Hosts"'
-    - text: 1 of 3 hosts are not online
     - group "Hosts chart":
+      - text: Not online
       - strong: "1"
-      - text: /Not online \d+%/
+      - text: /\d+% Review/
       - strong: "1"
-      - text: /Review \d+%/
+      - text: /\d+% Active/
       - strong: "1"
-      - text: /Active \d+%/
+      - text: /\d+%/
     - heading "Subnets" [level=2]
     - text: 3 of 3 read
     - 'button "About: Subnets"': "About: ⓘ"
     - 'button "Options: Subnets"'
-    - text: /1 of the 3 read are \d+% full or more/
     - group "Subnets chart":
+      - text: /\d+% full or more/
       - strong: "1"
-      - text: /Under \d+% full \d+%/
+      - text: /\d+% \d+ to \d+% full/
       - strong: "1"
-      - text: /\d+ to \d+% full \d+%/
+      - text: /\d+% Under \d+% full/
       - strong: "1"
-      - text: /\d+% full or more \d+%/
+      - text: /\d+%/
     - heading "Threat lookups" [level=2]
     - text: Last 7 days
     - 'button "About: Threat lookups"': "About: ⓘ"
@@ -145,17 +160,6 @@
   - term: What it can change
   - definition: Read only The links open the page with more detail.
   - heading "Service details" [level=2]
-  - region "Services at a glance":
-    - button /DNS Healthy \d+ queries\/s ▲ \d+% vs \d+[hmsp]+ ago \d+ queries\/s · hourly average, last hour · 2\/2 online/ [pressed]
-    - button "DHCP Review 1 active lease 1 of 2 up 1 active lease · of 2 leases loaded · 1 stopped · 1/2 up"
-    - button /IPAM Review 1 subnet \d+% full or more of 3 1 of 3 subnets \d+% full or more · 0 more at \d+–\d+% · all subnets/
-    - button "Hosts Needs action 1 not online of 3 1 of 3 not online · all hosts"
-    - button "Security Needs action 3 critical or high 3 critical or high events · whole window · only part of the list arrived"
-  - region "DNS detail":
-    - heading "DNS" [level=2]
-    - text: /Average answer time \d+ ms Answered without an error \d+% Name not found \d+% Failed 1\.6% last \d+ hours \d+ queries\/s · hourly average, last hour · 2\/2 online/
-    - link "Open DNS":
-      - /url: "#dns"
   - region "Services":
     - heading "Services" [level=2]
     - button "Hide" [expanded]

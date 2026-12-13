@@ -74,7 +74,7 @@ test('DNS hero preserves missing readings and prints high and low from measured 
   assert.equal(chart.props.type,'timeBars')
   assert.deepEqual(plain(chart.props.data.map(row=>row.value)),[0,12.345,null])
   assert.match(JSON.stringify(tree), /some hourly readings are missing/)
-  assert.match(JSON.stringify(tree.props.right), /queries a second/)
+  assert.match(JSON.stringify(tree.props.right), /a second/)
   assert.doesNotMatch(JSON.stringify(tree), /ov-chart-big/)
 })
 

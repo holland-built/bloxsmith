@@ -134,7 +134,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const leases = data.data?.leases ?? []
 
   const secOk = !sec.loading && (!sec.error || !!sec.data) && sec.data?.availability === 'ok'
-  const secCounts = secOk ? { critical: sec.data.counts?.critical ?? 0, high: sec.data.counts?.high ?? 0, note: sec.data.truncated ? `in the latest ${n0(countedOf(sec.data))} events` : '' } : null
+  const secCounts = secOk ? { critical: sec.data.counts?.critical ?? 0, high: sec.data.counts?.high ?? 0, note: sec.data.truncated ? `in the latest ${n0(countedOf(sec.data))} events` : sec.data.complete === true ? 'last hour' : '' } : null
   const incOk = !inc.loading && (!inc.error || !!inc.data) && Array.isArray(inc.data?.incidents)
   const incidents = incOk ? inc.data.incidents : []
   const firstSeen = Object.fromEntries(incidents.map((i) => [i.key || i.category, i.first_detected_at]))
@@ -230,7 +230,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
     healthStale: !!health.error && !!health.data && !health.loading,
     inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
@@ -595,6 +595,7 @@ function DnsHealthLine({ health }) {
   )
 }
 
+// The answer figures have their own feed, so a dead query rate does not hide them.
 function DnsHero({ dns, health, panelId }) {
   const rows = dns.data?.rows ?? []
   const status = dns.data?.status
@@ -616,14 +617,20 @@ function DnsHero({ dns, health, panelId }) {
       span={2}
       panelName="DNS queries, last 24 hours"
       title={<span role="button" tabIndex={0} onClick={() => { location.hash = 'dns' }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'dns' } }} className="cursor-pointer hover:opacity-80 transition-opacity">DNS queries, last 24 hours</span>}
-      right={<span className="text-copy text-muted">queries a second</span>}
+      right={<span className="text-copy text-muted">a second</span>}
     >
       {dns.loading ? (
         <ChartLoading type="timeBars" />
       ) : (dns.error && !dns.data) || status === 'error' ? (
-        <FeedUnavailable label="Couldn't load DNS query rate information" />
+        <>
+          <DnsHealthLine health={health} />
+          <FeedUnavailable label="Couldn't load DNS query rate information" />
+        </>
       ) : chartData.length === 0 ? (
-        <Empty>No DNS query rate readings for this period</Empty>
+        <>
+          <DnsHealthLine health={health} />
+          <Empty>No DNS query rate readings for this period</Empty>
+        </>
       ) : (
         <>
           <div className="ov-chart-row">
@@ -659,7 +666,7 @@ function OverviewHosts({ panelId, inventory }) {
   const counts = hostBuckets(hosts)
   const partial = typeof totals.hosts !== 'number' || hosts.length < totals.hosts || hostsStatus === 'error'
   return (
-    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={2} title="Hosts" right={!loading && hosts.length > 0 ? <span className="text-copy text-muted">{n0(hosts.length)} in all</span> : null}>
+    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={2} title="Hosts" right={!loading && hosts.length > 0 ? <span className="text-copy text-muted">{n0(hosts.length)} {partial ? 'read' : 'in all'}</span> : null}>
       {loading ? <ChartLoading type="stateRows" /> : hostsStatus === 'error' && hosts.length === 0 ? (
         <FeedUnavailable label="Couldn't load Host Status" />
       ) : hosts.length === 0 ? <Empty>{totals.hosts > 0 ? 'No hosts read yet' : 'No hosts found'}</Empty> : (

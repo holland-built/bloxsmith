@@ -18,7 +18,7 @@ async function busyWorld(page: Page, extra = 0) {
   await page.route('**/api/hub/health*', (r) => json(r, [
     { name: 'DNS', status: 'warn', statusLabel: 'warning', meta: '2 stopped · 16/18 up', availability: 'ok' },
     { name: 'DHCP', status: 'crit', statusLabel: 'critical', meta: '8 stopped · 10/18 up', availability: 'ok' },
-    { name: 'Security', status: 'ok', statusLabel: 'healthy', meta: '4/4 up', availability: 'ok' },
+    { name: 'Security', status: 'ok', statusLabel: 'healthy', meta: '4/4 online', availability: 'ok' },
   ]));
   await page.route('**/api/incidents', (r) => json(r, {
     incidents: [{ ...incident('capacity', 'crit'), entity_type: 'subnet' }, incident('dns-ttl-anomaly', 'warn'), incident('dnssec', 'warn'), incident('stale-leases', 'warn'), ...Array.from({ length: extra }, (_, i) => incident(`extra-${i}`, 'warn'))],

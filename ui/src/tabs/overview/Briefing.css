@@ -53,12 +53,15 @@
 .br-title { font-size: var(--text-copy); line-height: 1.35; min-width: 0; overflow-wrap: anywhere }
 .br-list .crit .br-title { font-weight: 600 }
 @media (pointer: coarse) { .br a.br-btn, .br a.br-secondary { min-height: 44px } }
-@container overview (width < 900px) {
+@media (max-width: 960px) {
   .br-read { grid-template-columns: minmax(0, 1fr) }
 }
 @container overview (width < 560px) {
-  .br-list li { grid-template-columns: 16px minmax(0, 1fr); padding-block: 8px }
-  .br-list a.br-btn, .br-list a.br-secondary { grid-column: 1 / -1; justify-self: start }
+  /* The action is a plain link on the issue's own line. Its 44px height is the
+     row's height, so the row needs no padding of its own. */
+  .br-list li { padding-block: 0 }
+  .br-list .br-title { padding-block: 6px }
+  .br .br-list a.br-btn, .br .br-list a.br-secondary { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
 }
 
 /* The tiles and Services board below the briefing, kept readable on a phone:
@@ -84,7 +87,6 @@
   .br-rail, .br-read > section { animation: br-in 300ms ease-out both }
   .br-read > section:nth-child(1) { animation-delay: 100ms }
   .br-read > section:nth-child(2) { animation-delay: 200ms }
-  .br-read > section:nth-child(3) { animation-delay: 300ms }
 }
 @media (prefers-reduced-motion: reduce) {
   .br-rail, .br-read > section { animation: br-fade 200ms linear both }

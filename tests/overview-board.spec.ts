@@ -54,9 +54,9 @@ test('an issue first seen today says new; one the board cannot place goes under 
 test('a service failing its health check never says "None open" on its row', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/hub/health*', (route) => json(route, [
-    { name: 'DNS', status: 'ok', meta: '2/2 up', availability: 'ok' },
+    { name: 'DNS', status: 'ok', meta: '2/2 online', availability: 'ok' },
     { name: 'DHCP', status: 'crit', statusLabel: 'critical', meta: '1 error · 10/18 up', availability: 'ok' },
-    { name: 'Security', status: 'ok', meta: '3/3 up', availability: 'ok' },
+    { name: 'Security', status: 'ok', meta: '3/3 online', availability: 'ok' },
   ]));
   await page.goto('/#overview');
   await expect(today(page, 'DHCP')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });

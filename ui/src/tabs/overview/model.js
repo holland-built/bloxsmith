@@ -37,7 +37,7 @@ const ACTION = (key, entity) => {
 
 /** "3 stopped · 25/28 up" as { up: 25, total: 28 }, or null. */
 export function upCount(meta) {
-  const m = /(\d+)\s*\/\s*(\d+)\s*up/.exec(meta || '')
+  const m = /(\d+)\s*\/\s*(\d+)\s*(?:up|online)\b/.exec(meta || '')
   return m && +m[2] > 0 ? { up: +m[1], total: +m[2] } : null
 }
 
@@ -66,12 +66,12 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   const checks = ['DNS', 'DHCP', 'Security'].map(name => {
     const s = services.find(item => item.name === name)
     const state = s?.b?.state
-    return { name, s, count: state?.failed || state?.loading ? null : upCount(state?.meta) }
+    return { name, s, count: state?.failed || state?.loading ? null : state?.meta === '0 deployed' ? { up: 0, total: 0 } : upCount(state?.meta) }
   })
   const read = checks.filter(check => check.count)
   const total = read.reduce((sum, { count }) => sum + count.total, 0)
   const down = read.reduce((sum, { count }) => sum + count.total - count.up, 0)
-  let service = read.length ? shareNumber('services', 'Services down', down, total, worst(read.map(({ s }) => ({ sev: tone(s.b) }))), '#infra', 'services in the DNS, DHCP and Security health checks are down')
+  let service = read.length ? shareNumber('services', 'Services down', down, total, worst(read.filter(({ count }) => count.up < count.total).map(({ s }) => ({ sev: s.b.state.status }))), '#infra', 'services in the DNS, DHCP and Security health checks are down')
     : unreadNumber('services', 'Services down', '#infra', checks.some(({ s }) => s?.b?.state?.loading))
   if (read.length) {
     const missing = checks.filter(check => !check.count).map(check => check.name)
@@ -88,10 +88,11 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   const subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
     ? shareNumber('subnets', 'Subnets 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'subnets across the whole network are 90% full or more')
     : unreadNumber('subnets', 'Subnets 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
+  if (subnets.value !== null && ipam.scope) subnets.tip += ` ${ipam.scope}.`
   const trend = dnsTrend(dns)
   const queries = trend.state === 'ok'
     ? { key: 'dns', label: 'DNS queries', href: '#dns', value: trend.now, display: rate(trend.now), unit: 'a second', sev: 'none',
-      line: trend.pct == null ? 'No earlier reading' : `${trend.pct === 0 ? '±0%' : `${trend.pct > 0 ? '▲' : '▼'} ${Math.abs(trend.pct)}%`} ${vsWords(trend.hours)}`,
+      line: trend.pct == null ? trend.was === 0 ? 'was 0' : 'No earlier reading' : `${trend.pct === 0 ? '±0%' : `${trend.pct > 0 ? '▲' : '▼'} ${Math.abs(trend.pct)}%`} ${vsWords(trend.hours)}`,
       tip: `Latest hourly average: ${rate(trend.now)} DNS queries a second. Hourly readings over the last 24 hours.`, type: 'trendLine', data: dnsQueryRows(dns.data.rows) }
     : unreadNumber('dns', 'DNS queries', '#dns', trend.state === 'loading')
   const days = threatDays(threats.data?.rows ?? [], 0).sort((a, b) => a.name.localeCompare(b.name))

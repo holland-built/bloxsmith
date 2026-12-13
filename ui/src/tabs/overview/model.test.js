@@ -19,6 +19,24 @@ test('key services sum the health checks: 14 of 79, 18%, critical', () => {
   assert.equal(out.href, '#infra')
 })
 
+// The server says "up" only when something is stopped or failed, "online" when
+// nothing is, and "0 deployed" for a group with no services (hub.go).
+test('key services read every wording the server sends', () => {
+  const services = (...metas) => ['DNS', 'DHCP', 'Security'].map((name, i) => ({ name, v: { sev: 'ok' },
+    b: { name, state: { meta: metas[i], status: / up$/.test(metas[i]) ? 'warn' : 'ok', availability: 'ok' }, issues: [] } }))
+  const read = (...metas) => { const out = key('services', { services: services(...metas) }); return [out.value, out.unit, out.line, out.sev] }
+  assert.deepEqual(read('26/26 online', '18/18 online', '35/35 online'), [0, 'of 79', '0%', 'none'])
+  assert.deepEqual(read('3 stopped · 23/26 up', '18/18 online', '35/35 online'), [3, 'of 79', '4%', 'warn'])
+  assert.deepEqual(read('2/2 online', '0 deployed', '1/1 online'), [0, 'of 3', '0%', 'none'])
+})
+
+test('the services mark comes from the checks with something down, not from other problems', () => {
+  const services = keyServices()
+  services[1].b.state = { ...services[1].b.state, status: 'ok', meta: '18/18 online' }
+  services[2] = { ...services[2], v: { sev: 'crit' }, b: { ...services[2].b, state: { status: 'ok', meta: '35/35 online', availability: 'ok' }, issues: [{ key: 'security', sev: 'crit' }] } }
+  assert.equal(key('services', { services }).sev, 'warn')
+})
+
 test('key services name unread and partial checks, distinguish loading, and leave zero unmarked', () => {
   const services = keyServices()
   services[1].b.state = { failed: true }
@@ -29,7 +47,7 @@ test('key services name unread and partial checks, distinguish loading, and leav
   const none = key('services')
   assert.deepEqual([none.display, none.unit, none.line, none.data], ['Not checked', '', '', []])
   assert.equal(key('services', { services: [{ name: 'DNS', b: { state: { loading: true } } }] }).display, 'Loading…')
-  const allUp = keyServices().map(s => ({ ...s, v: { sev: 'ok' }, b: { ...s.b, state: { ...s.b.state, status: 'ok', meta: '10/10 up' } } }))
+  const allUp = keyServices().map(s => ({ ...s, v: { sev: 'ok' }, b: { ...s.b, state: { ...s.b.state, status: 'ok', meta: '10/10 online' } } }))
   const zero = key('services', { services: allUp })
   assert.deepEqual([zero.value, zero.line, zero.sev], [0, '0%', 'none'])
 })

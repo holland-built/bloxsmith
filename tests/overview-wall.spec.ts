@@ -20,7 +20,7 @@ test('a row that counts something bad names it as an issue, with its severity an
   await expect(row(page, 'Security')).toContainText('Critical', { timeout: 20_000 });
   await expect(row(page, 'Security')).toContainText('3 critical or high security events');
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
-  await expect(key(page, 'subnets')).toContainText(/1\s*of 3/);
+  await expect(key(page, 'subnets').locator('.ov-key-number')).toHaveText(/^1\s*of 3( read)?$/);
   await expect(key(page, 'subnets')).toHaveAccessibleDescription(/0 more at 70–89% · all subnets/);
 });
 
@@ -32,9 +32,9 @@ test('a healthy network is a real 0 and "None open", not a missing number', asyn
   healthy._totals.subnetsWarn = 1;
   await page.route('**/api/data', (route) => fulfillJson(route, healthy));
   await page.goto('/#overview');
-  await expect(key(page, 'hosts')).toContainText(/0\s*of 3/, { timeout: 20_000 });
+  await expect(key(page, 'hosts').locator('.ov-key-number')).toHaveText(/^0\s*of 3( read)?$/, { timeout: 20_000 });
   await expect(row(page, 'Hosts')).toContainText('No open issues');
-  await expect(key(page, 'subnets')).toContainText(/0\s*of 3/);
+  await expect(key(page, 'subnets').locator('.ov-key-number')).toHaveText(/^0\s*of 3( read)?$/);
   await expect(key(page, 'subnets')).toHaveAccessibleDescription(/1 more at 70–89%/);
 });
 
@@ -45,7 +45,7 @@ test('a zero counted over part of the hosts says so, and a missing whole-network
   partial._totals = { degraded: false, hosts: 40, subnets: 3 };
   await page.route('**/api/data', (route) => fulfillJson(route, partial));
   await page.goto('/#overview');
-  await expect(key(page, 'hosts')).toContainText(/0\s*of 3/, { timeout: 20_000 });
+  await expect(key(page, 'hosts').locator('.ov-key-number')).toHaveText(/^0\s*of 3( read)?$/, { timeout: 20_000 });
   await expect(key(page, 'hosts')).toContainText('of 3 read');
   await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/hosts: 3 of 40 loaded/);
   await expect(row(page, 'Hosts')).toContainText('none among the 3 loaded');

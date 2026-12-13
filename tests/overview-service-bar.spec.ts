@@ -11,8 +11,8 @@ for (const theme of ['dark', 'light'] as const) {
     let stopped = true;
     await page.route('**/api/hub/health*', r => r.fulfill({ json: [
       { name: 'DNS', status: stopped ? 'warn' : 'ok', meta: stopped ? '3 stopped · 25/28 up' : '28/28 up', availability: 'ok' },
-      { name: 'DHCP', status: 'ok', meta: '2/2 up', availability: 'ok' },
-      { name: 'Security', status: 'ok', meta: '1/1 up', availability: 'ok' },
+      { name: 'DHCP', status: 'ok', meta: '2/2 online', availability: 'ok' },
+      { name: 'Security', status: 'ok', meta: '1/1 online', availability: 'ok' },
     ] }));
     await page.route('**/api/hub/security*', r => r.fulfill({ json: { availability: 'ok', counts: { critical: 0, high: 0 }, complete: true } }));
     await page.goto('/#overview');

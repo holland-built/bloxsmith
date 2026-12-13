@@ -14,9 +14,9 @@ const verdict = (page: Page) => page.locator('[data-verdict]');
 const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
 const incident = (key: string, severity: string, seen: number | undefined) => ({ key, category: key, severity, count: 2, message: `${key} incident`, first_detected_at: seen });
 const HEALTHY = [
-  { name: 'DNS', status: 'ok', meta: '2/2 up', availability: 'ok' },
-  { name: 'DHCP', status: 'ok', meta: '2/2 up', availability: 'ok' },
-  { name: 'Security', status: 'ok', meta: '2/2 up', availability: 'ok' },
+  { name: 'DNS', status: 'ok', meta: '2/2 online', availability: 'ok' },
+  { name: 'DHCP', status: 'ok', meta: '2/2 online', availability: 'ok' },
+  { name: 'Security', status: 'ok', meta: '2/2 online', availability: 'ok' },
 ];
 
 // Every service healthy and every feed read, with only the given incidents open.
@@ -85,6 +85,15 @@ test('a source that failed stops "None" being claimed', async ({ page }) => {
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues')).toContainText('Not yet available');
   await expect(fact(page, 'New issues')).not.toContainText('None in the last 24 hours');
+});
+
+test('a service that could not be read is never listed as healthy', async ({ page }) => {
+  await healthyWorld(page, []);
+  await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], { name: 'DHCP', status: 'unknown', availability: 'unavailable' }, HEALTHY[2]]));
+  await page.goto('/#overview');
+  await expect(fact(page, 'Healthy services')).toContainText('DNS', { timeout: 20_000 });
+  await expect(fact(page, 'Healthy services')).not.toContainText('DHCP');
+  await expect(fact(page, 'Not fully checked')).toContainText('DHCP');
 });
 
 // The Changes line counts the whole 24 hours on the server (/api/csp-audit-count).

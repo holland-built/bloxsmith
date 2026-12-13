@@ -59,12 +59,13 @@
 
 /* The picked headline strip uses the briefing's own width, not the window. */
 .ov-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden }
-.ov-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border-inline-start: 1px solid var(--ov-line); font-size: var(--text-copy); cursor: pointer }
+.ov-look .ov-key { cursor: pointer }
+.ov-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border-inline-start: 1px solid var(--ov-line); font-size: var(--text-copy) }
 .ov-key:first-child { border-inline-start: 0 }
 .ov-key-label { display: flex; gap: 6px; align-items: center; font-weight: 500; line-height: 20px }
 .ov-key-label .br-mark { width: 11px; height: 11px }
 .ov-key-number { --text-figure: var(--chart-number-size); font-size: var(--text-figure); line-height: 32px; font-weight: 600; letter-spacing: -.02em }
-.ov-key-number small { font-size: var(--text-copy); font-weight: 400; letter-spacing: 0; color: var(--ov-muted) }
+.ov-key-number small { font-size: var(--text-copy); line-height: 1; font-weight: 400; letter-spacing: 0; color: var(--ov-muted) }
 .ov-key-unread { font-size: var(--text-title); letter-spacing: 0 }
 .ov-key-line { color: var(--ov-muted); line-height: 20px; overflow-wrap: anywhere }
 .ov-key-drawing { margin-top: auto; padding-top: 6px }
@@ -75,13 +76,14 @@
 @container overview (width < 900px) {
   .ov-keys { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .ov-key { border-inline-start: 0; border-top: 1px solid var(--ov-line) }
-  .ov-key:nth-child(-n + 2) { border-top: 0 }
-  .ov-key:nth-child(even) { border-inline-start: 1px solid var(--ov-line) }
-  .ov-key:last-child { grid-column: 1 / -1 }
+  /* By type: Tip puts its words for screen readers between the links. */
+  .ov-key:nth-of-type(-n + 2) { border-top: 0 }
+  .ov-key:nth-of-type(even) { border-inline-start: 1px solid var(--ov-line) }
+  .ov-key:last-of-type { grid-column: 1 / -1 }
 }
 @container overview (width < 560px) {
   .ov-keys { grid-template-columns: minmax(0, 1fr) }
-  .ov-key, .ov-key:nth-child(even) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 12px; border-inline-start: 0; border-top: 1px solid var(--ov-line) }
+  .ov-key, .ov-key:nth-of-type(even) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 12px; border-inline-start: 0; border-top: 1px solid var(--ov-line) }
   .ov-key:first-child { border-top: 0 }
   .ov-key-number { font-size: var(--text-title); line-height: 26px; white-space: nowrap }
   .ov-key-unread { font-size: var(--text-copy) }
@@ -148,8 +150,8 @@
 .ov-charts [data-panel-id][class~="xl:col-span-6"] { grid-column: span 6 / span 6 }
 /* These four headers carry short scope text, so keep it beside the title
    on phones as in the mockup; Card's ordinary controls still own their room. */
-.ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="shrink-0"] { order: 0; flex: 0 1 auto; max-width: 100%; margin: 0; font-size: var(--text-copy) }
-.ov-charts [data-panel-id^="overview-"] > div:has(> h2) > span[class~="flex-1"] { display: block }
+.ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"]) > div:has(> h2) > span[class~="shrink-0"] { order: 0; flex: 0 1 auto; max-width: 100%; margin: 0; font-size: var(--text-copy) }
+.ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"]) > div:has(> h2) > span[class~="flex-1"] { display: block }
 .ov-chart-row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; margin: 0 0 6px }
 .ov-chart-row > span { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: baseline; min-width: 0 }
 .ov-chart-mid { --text-figure: var(--chart-total-size); font-size: var(--text-figure); line-height: 20px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
