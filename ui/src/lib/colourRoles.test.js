@@ -103,7 +103,8 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     const print = fs.readFileSync(path.join(SRC, 'tabs/value/Value.css'), 'utf8')
     assert.match(print, /\.vl-print:not\(:disabled\):hover\s*\{ background: var\(--color-accent-hover\)/)
     assert.match(print, /\.vl-print:not\(:disabled\):active\s*\{[^}]*background: var\(--color-accent-pressed\)/)
-    assert.match(css, /\.bg-accent\.text-on-accent:not\(:disabled\):not\(\[class\*="hover:"\]\):hover\s*\{ background-color: var\(--color-accent-hover\)/)
+    assert.match(css, /:where\(button, a\)[^{]*:hover \{ --color-accent: var\(--color-accent-hover\); --color-action-solid: var\(--color-accent-hover\) \}/)
+    assert.match(css, /:where\(button, a\)[^{]*:active \{ --color-accent: var\(--color-accent-pressed\); --color-action-solid: var\(--color-accent-pressed\) \}/)
   })
 
   test(`${name}: every converted alias and chart role matches the picked look`, () => {

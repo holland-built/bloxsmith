@@ -69,7 +69,6 @@ export function useThemeColors() {
   const { effective } = useTheme()
   return useMemo(() => ({
     accent: cssVar('--color-accent-mark'),
-    accentFill: cssVar('--color-accent'),
     series: cssVar('--color-series'),
     series1: cssVar('--color-series-1'),
     series2: cssVar('--color-series-2'),

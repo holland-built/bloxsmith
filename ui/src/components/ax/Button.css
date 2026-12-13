@@ -6,6 +6,13 @@
   font-size: var(--text-copy);
 }
 
+/* The shared rule in index.css darkens the fill on hover and press. Astryx's own
+   overlay would lighten it again on the dark page. */
+.ax-button[data-variant="primary"] {
+  --color-overlay-hover: transparent;
+  --color-overlay-pressed: transparent;
+}
+
 /* The plain stand-in, shown while the Astryx file loads or if it fails:
    the same size, corners and colours, so nothing shifts when it swaps. */
 .ax-button-plain {

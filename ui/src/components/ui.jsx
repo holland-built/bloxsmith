@@ -109,7 +109,7 @@ export function useChartTheme() {
   const colors = useThemeColors()
   return {
     COLORS: {
-      accent: colors.accent, accentFill: colors.accentFill,
+      accent: colors.accent,
       series: colors.series,
       series1: colors.series1,
       series2: colors.series2,

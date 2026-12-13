@@ -986,13 +986,21 @@ main tr:has(input[type="checkbox"]:checked) > td,
 .chart-no-data { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--color-muted); }
 .chart-no-data i { width: 24px; height: 24px; border-radius: var(--radius-mark); background: var(--color-chart-no-data); border: 1px solid var(--color-chart-no-data-edge); }
 
-/* Primary actions without their own hover style use the house states. */
+/* Every filled green button paints itself with the accent token, so darkening the
+   token on the button under the pointer gives them all the same hover and press,
+   Astryx's and its loading stand-in included. :where() keeps this weak enough
+   that a switch or tick box can still set its own accent. */
+@media (hover: hover) {
+  :where(button, a):where(:not(:disabled, [aria-disabled="true"])):hover { --color-accent: var(--color-accent-hover); --color-action-solid: var(--color-accent-hover) }
+}
+:where(button, a):where(:not(:disabled, [aria-disabled="true"])):active { --color-accent: var(--color-accent-pressed); --color-action-solid: var(--color-accent-pressed) }
+/* The mark green cannot be seen on the green button itself, so the keyboard ring
+   sits inside the button in the colour of its own words. */
+:is(.text-on-accent, .hr-primary, .as-manage-primary, .ax-button-plain[data-variant="primary"], [style*="--color-on-accent"], [style*="--color-on-action"]):focus-visible {
+  --tw-ring-color: transparent;
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
 @layer utilities {
-  @media (hover: hover) {
-    .bg-accent.text-on-accent:not(:disabled):not([class*="hover:"]):hover { background-color: var(--color-accent-hover) }
-  }
-  .bg-accent.text-on-accent:not(:disabled):not([class*="hover:"]):active { background-color: var(--color-accent-pressed) }
-  /* The mark colour cannot be seen on the green button itself. */
   .bg-accent.border-accent { border-color: var(--color-accent) }
-  .bg-accent.text-on-accent:focus-visible { --tw-ring-color: var(--color-on-accent) }
 }
