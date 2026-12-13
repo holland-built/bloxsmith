@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { retryFailedFeeds, useFeedRecovery } from '../../lib/api.js'
 import Tip from '../../components/Tip.jsx'
-import { changeSummary, changeWords, dnsTrend, emptyListWords, licenseSummary, listHeading, newIssuesWords, pageVerdict, rankProblems, trendWords } from './model.js'
+import Chart from '../../components/Chart.jsx'
+import { changeSummary, changeWords, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, rankProblems } from './model.js'
 import './Briefing.css'
 import { PageTitle } from '../../components/kit.jsx'
 
-// The top of Overview, picked by the owner on 2026-11-21: is the network OK,
-// what changed recently, what needs a look, what is fine. The tiles,
-// Services board and arrangeable charts stay below it in Overview.jsx.
+// The headline readings and briefing share the board's service verdicts.
 
 const SEV_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note', ok: 'Healthy', none: 'Not checked' }
 
@@ -38,6 +37,20 @@ function Fact({ label, children, tip }) {
   return <li className="br-fact"><Tip tip={tip || null} className="br-label">{label}</Tip><span>{children}</span></li>
 }
 
+function KeyNumbers({ board, services, dns, threats }) {
+  return <section aria-label="Key numbers" className="ov-card ov-keys">
+    {keyNumbers({ board, services, dns, threats }).map(item => <Tip as="a" key={item.key} data-key={item.key} href={item.href}
+      className="ov-key" tip={item.tip} aria-labelledby={`ov-key-${item.key}-label ov-key-${item.key}-number`}>
+      <span className="ov-key-label" id={`ov-key-${item.key}-label`}>
+        {item.sev !== 'none' && <><Mark sev={item.sev} /><span className="sr-only">{SEV_WORD[item.sev]}: </span></>}{item.label}
+      </span>
+      <span className={`ov-key-number${item.value === null ? ' ov-key-unread' : ''}`} id={`ov-key-${item.key}-number`}>{item.display}{item.unit && <> <small>{item.unit}</small></>}</span>
+      {item.line && <span className={`ov-key-line${item.warning ? ' ov-key-warning' : ''}`}>{item.line}</span>}
+      {item.data.length > 0 && <div className="ov-key-drawing" aria-hidden="true"><Chart type={item.type} label={item.label} data={item.data} /></div>}
+    </Tip>)}
+  </section>
+}
+
 function licenseWords(l) {
   if (l.state === 'loading') return 'Loading…'
   if (l.state === 'error') return 'License information is unavailable'
@@ -65,19 +78,19 @@ function InventoryDown() {
   )
 }
 
-export default function Briefing({ board, services, dns, licenses, audit, updated }) {
+export default function Briefing({ board, services, dns, threats, licenses, audit, updated }) {
   const clock = useClock()
   const nowMs = Date.now()
   const verdict = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)
   const problems = rankProblems(board, nowMs / 1000)
-  const trend = useMemo(() => dnsTrend(dns), [dns])
   const changes = changeSummary(audit)
   const heading = listHeading(verdict, problems, services)
   const license = licenseSummary(licenses, nowMs)
-  const checking = verdict.checking > 0
   const fine = services.filter((s) => s.v.sev === 'ok')
   const unchecked = services.filter((s) => s.v.sev === 'none' && s.v.word !== 'Checking')
   const licenseFine = license.state === 'ok' && !license.stale && !license.expired && !license.soon && !license.undated
+  const leases = board.board.find(row => row.name === 'DHCP')
+  const leaseWords = Number.isFinite(leases?.n) ? `${leases.n.toLocaleString('en-US')} active` : leases?.measure === 'Loading…' ? 'Loading…' : 'Not checked'
   return (
     <>
       {board.feedDown && <InventoryDown />}
@@ -87,6 +100,7 @@ export default function Briefing({ board, services, dns, licenses, audit, update
           <p className="br-date">{clock.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <div className="br-updated" data-tip-align="end">{updated}</div>
         </header>
+        <KeyNumbers board={board} services={services} dns={dns} threats={threats} />
         <div className="br-read">
           <section aria-labelledby="br-look">
             <h2 id="br-look" className={`br-verdict ${heading.tone}`}>
@@ -104,21 +118,16 @@ export default function Briefing({ board, services, dns, licenses, audit, update
               </ol>
             ) : <p className="br-empty" data-empty-list="">{emptyListWords(services, verdict)}</p>}
           </section>
-          <section aria-labelledby="br-since">
-            <h2 id="br-since">Last few hours</h2>
+          <section aria-labelledby="br-also">
+            <h2 id="br-also">Also today</h2>
             <ul className="br-facts">
-              <Fact label="DNS traffic">{trendWords(trend)}{dns.error && dns.data && !dns.loading && trend.state !== 'error' ? ' · last check failed, showing data from before' : ''}</Fact>
               <Fact label="Changes" tip={changes.tip}>{changeWords(changes)}{audit.error && audit.data && !audit.loading && changes.state !== 'unavailable' ? ' · last check failed, showing data from before' : ''}</Fact>
               <Fact label="New issues" tip="Issues are dated from when this system first detected them, so 24 hours of history are required to identify new issues.">
                 {newIssuesWords({ problems, allRead: board.allRead, reading: board.reading, nowS: nowMs / 1000 })}
               </Fact>
-            </ul>
-          </section>
-          <section aria-labelledby="br-fine">
-            <h2 id="br-fine">Current status</h2>
-            <ul className="br-facts">
-              <Fact label="Healthy services">{fine.length ? fine.map((s) => s.name).join(', ') : checking ? 'Checking…' : unchecked.length === services.length ? 'No services could be checked' : unchecked.length === 0 ? 'None: every service has an issue above' : 'None'}</Fact>
+              <Fact label="DHCP leases" tip={leases?.scope}>{leaseWords}{board.inventory?.stale && Number.isFinite(leases?.n) ? ' · last check failed, showing data from before' : ''}</Fact>
               <Fact label="Licenses">{licenseFine ? <><Mark sev="ok" /> {licenseWords(license)}</> : licenseWords(license)}</Fact>
+              {fine.length > 0 && <Fact label="Healthy services">{fine.map((s) => s.name).join(', ')}</Fact>}
               {unchecked.length > 0 && <Fact label="Not fully checked">{unchecked.map((s) => s.name).join(', ')}</Fact>}
             </ul>
           </section>

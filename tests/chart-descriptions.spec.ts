@@ -83,14 +83,15 @@ for (const [tab, name, says] of [
   ['infra', 'Host Status chart', 'Hosts: Not online 1, Review 1, Active 1.'],
   ['overview', 'Hosts chart', 'Hosts: Not online 1, Review 1, Active 1.'],
   ['network', 'Utilization Distribution chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
-  ['overview', 'Subnets chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
+  ['overview', 'Subnets chart', 'Subnets: 90% full or more 1, 70 to 89% full 1, Under 70% full 1.'],
 ] as const) {
   test(`a state bar says each part: ${name} on "${tab}"`, async ({ page }) => {
     await page.goto(`/#${tab}`);
     const bar = page.getByRole('group', { name, exact: true });
     await expect(bar).toHaveAttribute('aria-description', says, { timeout: 20_000 });
-    await expect(bar.locator('.chart-split-part')).toHaveCount(3);
-    await bar.locator('.chart-split-part').first().hover();
+    const parts = bar.locator(tab === 'overview' ? '.chart-sideways-row' : '.chart-split-part');
+    await expect(parts).toHaveCount(3);
+    await parts.first().hover();
     await expect(page.getByRole('tooltip').filter({ visible: true })).toContainText(/ 1 /);
   });
 }

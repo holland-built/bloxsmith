@@ -354,8 +354,10 @@ const SEV_COLOUR_PROOFS = [
 // THE CLAIM TABLE.
 // ---------------------------------------------------------------------------
 const CLAIMS = [
-  { panel: 'overview-subnets', says: /The headline counts the subnets read that are 90% full or more/, file: OVERVIEW,
-    proofs: [{ re: /n0\(counts\[2\].value\)/, expect: 'the headline uses the highest fullness band' }, { re: /subnetBands\(subnets\)/, expect: 'the same shared bands as Network' }] },
+  { panel: 'overview-subnets', says: /The strip counts subnets 90% full across the whole network/, file: 'ui/src/tabs/overview/model.js',
+    proofs: [{ re: /const subnetsTotal = board.inventory\?\.totals\?\.subnets/, expect: 'the share uses the whole-network total' }, { re: /shareNumber\('subnets', 'Subnets 90% full', ipam.n, subnetsTotal/, expect: 'the strip uses the board count and whole-network total' }] },
+  { panel: 'overview-subnets', says: /The strip counts subnets 90% full across the whole network/, file: OVERVIEW,
+    proofs: [{ re: /const crit = sliceOk\('subnets'\) && typeof totals.subnetsCrit === 'number' \? totals.subnetsCrit : null/, expect: 'the board uses the whole-network critical count only when read' }, { re: /name: 'IPAM'[^\n]+n: crit/, expect: 'IPAM carries that count' }] },
   { panel: 'overview-threat-lookups', says: /Blocked and allowed threat lookups each day over the last 7 days/, file: GO_CSP,
     proofs: [{ re: /"PortunusAggThreat_ch\.timestamp",[\s\S]{0,40}?"dateRange": "last 7 days", "granularity": "day"/, expect: 'the threat endpoint reads seven daily buckets' }] },
   { panel: 'overview-threat-lookups', says: /The two totals cover the days shown/, file: 'ui/src/charts/CategoryBars.jsx',
@@ -751,7 +753,7 @@ const CLAIMS = [
   },
   {
     panel: 'dns-hero',
-    says: /Below it, over 24 hours: average answer time, and the share of lookups answered without an error, not found, and failed\./,
+    says: /Over 24 hours: average answer time and the shares answered without an error, not found, and failed\./,
     file: GO_CSP,
     proofs: [
       {

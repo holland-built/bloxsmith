@@ -14,9 +14,9 @@ const verdict = (page: Page) => page.locator('[data-verdict]');
 const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
 const incident = (key: string, severity: string, seen: number | undefined) => ({ key, category: key, severity, count: 2, message: `${key} incident`, first_detected_at: seen });
 const HEALTHY = [
-  { name: 'DNS', status: 'ok', meta: '2/2 up', availability: 'ok' },
-  { name: 'DHCP', status: 'ok', meta: '2/2 up', availability: 'ok' },
-  { name: 'Security', status: 'ok', meta: '2/2 up', availability: 'ok' },
+  { name: 'DNS', status: 'ok', meta: '2/2 online', availability: 'ok' },
+  { name: 'DHCP', status: 'ok', meta: '2/2 online', availability: 'ok' },
+  { name: 'Security', status: 'ok', meta: '2/2 online', availability: 'ok' },
 ];
 
 // Every service healthy and every feed read, with only the given incidents open.
@@ -46,7 +46,7 @@ test('a warning incident outside the five services asks for review', async ({ pa
   await expect(verdict(page)).toHaveText('Review recommended');
 });
 
-test('no healthy services explains that every checked service has an issue above', async ({ page }) => {
+test('no healthy-services fact is shown when every service has an issue above', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, HEALTHY.map((s) => ({ ...s, status: 'crit', statusLabel: 'critical', meta: '0/2 up' }))));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 1, high: 0 } }));
@@ -56,7 +56,11 @@ test('no healthy services explains that every checked service has an issue above
     hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
   }));
   await page.goto('/#overview');
-  await expect(fact(page, 'Healthy services').locator('> span:last-child')).toHaveText('None: every service has an issue above', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Needs action', { timeout: 20_000 });
+  for (const key of ['svc-DNS', 'svc-DHCP', 'svc-Security', 'hosts-offline', 'subnet-full', 'security']) {
+    await expect(page.locator(`[data-problem="${key}"]`)).toBeVisible();
+  }
+  await expect(fact(page, 'Healthy services')).toHaveCount(0);
 });
 
 test('"None" is said when every source was read and every open problem has a date', async ({ page }) => {
@@ -81,6 +85,15 @@ test('a source that failed stops "None" being claimed', async ({ page }) => {
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues')).toContainText('Not yet available');
   await expect(fact(page, 'New issues')).not.toContainText('None in the last 24 hours');
+});
+
+test('a service that could not be read is never listed as healthy', async ({ page }) => {
+  await healthyWorld(page, []);
+  await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], { name: 'DHCP', status: 'unknown', availability: 'unavailable' }, HEALTHY[2]]));
+  await page.goto('/#overview');
+  await expect(fact(page, 'Healthy services')).toContainText('DNS', { timeout: 20_000 });
+  await expect(fact(page, 'Healthy services')).not.toContainText('DHCP');
+  await expect(fact(page, 'Not fully checked')).toContainText('DHCP');
 });
 
 // The Changes line counts the whole 24 hours on the server (/api/csp-audit-count).

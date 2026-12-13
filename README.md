@@ -10,7 +10,7 @@
 
 Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs attention, how full your subnets are, how DNS is answering, and what security blocked. It runs on your own computer as one program, and setup takes about five minutes. You end up with a page at <http://localhost:8080> that keeps your API key encrypted on your machine.
 
-![Bloxsmith Overview page: four items needing attention, recent DNS traffic and changes, and a status card for each service](docs/dashboard.png)
+![Bloxsmith Overview page: five key numbers across the top, the items needing action, and the charts below](docs/dashboard.png)
 
 <details>
 <summary><b>More screens: Security, Network, DNS, Changes, AI, phone, light theme</b></summary>
@@ -37,7 +37,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 **On a phone.** The same pages work on a phone, with the menu along the bottom.
 
-<img src="docs/screenshots/phone-overview.png" alt="Overview page on a phone, showing the items needing attention" width="300">
+<img src="docs/screenshots/phone-overview.png" alt="Overview page on a phone, showing the key numbers and the items needing action" width="300">
 
 **Light theme.**
 

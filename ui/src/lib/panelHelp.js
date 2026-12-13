@@ -49,15 +49,15 @@ export const PANEL_HELP = {
   // ---- Overview ----
   'dns-hero': {
     what: 'The average number of DNS lookups a second your servers answered, hour by hour across the last 24 hours.',
-    look: 'The big figure is the latest hour, compared with the first hour on the chart. Below it, over 24 hours: average answer time, and the share of lookups answered without an error, not found, and failed.',
+    look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is in the headline strip.',
   },
   'overview-hosts': {
     what: 'Hosts grouped by their reported state, using the same counts as Host Status on Infra.',
-    look: 'The headline counts hosts that are not online. Percentages cover the hosts read; an incomplete read is named below.',
+    look: 'Each state has a bar scaled to all hosts read, with its count and percentage beside it. Only warnings and problems get color. An incomplete read is named below.',
   },
   'overview-subnets': {
     what: 'Subnets grouped by how full they are, using the same counts as Utilization Distribution on Network.',
-    look: 'The headline counts the subnets read that are 90% full or more. Subnets with no fullness reading are named separately.',
+    look: 'Bars show shares of subnets with a fullness reading, fullest first. Missing readings are named below. The strip counts subnets 90% full across the whole network.',
   },
   'overview-threat-lookups': {
     what: 'Blocked and allowed threat lookups each day over the last 7 days.',

@@ -37,14 +37,14 @@ test('A8 R2-A5: a failed inventory read says "Information is unavailable" and "N
 
 test('R2-A6: the briefing\'s middle section and its changes label fit what they hold', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.getByRole('heading', { level: 2, name: 'Last few hours', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Also today', exact: true })).toBeVisible();
   await expect(page.locator('.br-fact .br-label', { hasText: /^Changes/ }).first()).not.toContainText('(');
 });
 
-test('R2-A7: on a phone each Overview service tile has its own row', async ({ page }) => {
+test('R2-A7: on a phone each Overview key number has its own row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/#overview');
-  const tiles = page.getByRole('region', { name: 'Services at a glance' }).getByRole('button');
+  const tiles = page.getByRole('region', { name: 'Key numbers' }).locator('[data-key]');
   await expect(tiles.first()).toBeVisible();
   const lefts = await tiles.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);

@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as charts from './chartList.js'
 
-test('the approved list owns all twelve types, sizes, state roles and unknown-type errors', () => {
-  assert.deepEqual(Object.keys(charts.chartList), ['bars', 'stateBars', 'timeBars', 'area', 'line', 'stackedBars', 'upDownBars', 'splitBar', 'ring', 'stateRing', 'number', 'table'])
+test('the approved list owns all fifteen types, sizes, state roles and unknown-type errors', () => {
+  assert.deepEqual(Object.keys(charts.chartList), ['bars', 'stateBars', 'timeBars', 'area', 'line', 'stackedBars', 'upDownBars', 'splitBar', 'stateRows', 'shareBar', 'trendLine', 'ring', 'stateRing', 'number', 'table'])
   for (const entry of Object.values(charts.chartList)) {
     assert.deepEqual(Object.keys(entry), ['name', 'use', 'data', 'size', 'colours', 'legend', 'numbers', 'empty'])
     for (const key of ['name', 'use', 'data', 'legend', 'numbers', 'empty']) assert.ok(entry[key].length > 0, key)
@@ -15,6 +15,14 @@ test('the approved list owns all twelve types, sizes, state roles and unknown-ty
   assert.deepEqual(charts.stateColours, { ok: 'var(--color-status-success-quiet)', warn: 'var(--color-status-warning)', crit: 'var(--color-status-error)', unknown: 'var(--color-chart-other)' })
   assert.throws(() => charts.chartType('pie'), /Unknown chart type: pie/)
   assert.throws(() => charts.chartType('toString'), /Unknown chart type/)
+})
+
+test('state rows and shares color only warnings and problems', () => {
+  for (const type of ['stateRows', 'shareBar']) {
+    for (const state of ['ok', 'unknown', 'other', 'none', 'unexpected']) assert.equal(charts.rowColour({ state }, type), charts.otherColour)
+    assert.equal(charts.rowColour({ state: 'warn' }, type), charts.splitColours.warn)
+    assert.equal(charts.rowColour({ state: 'crit' }, type), charts.splitColours.crit)
+  }
 })
 
 test('split states are solid, unknown is teal, other is grey, and the latest time bar keeps the saved colour', () => {

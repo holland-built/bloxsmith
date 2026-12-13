@@ -19,8 +19,9 @@ const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`
 test('R3-A1: Overview shows where the rest of the DNS answers went, beside the success share', async ({ page }) => {
   await page.goto('/#overview');
   // The fixture: 62.1% success, 35.6% name not found, 1.6% failed.
-  await expect(page.locator('[data-dns-health]').first()).toContainText('62%');
-  const lines = await page.locator('[data-dns-health]').all();
+  await expect(page.locator('[data-panel-id="dns-hero"] [data-dns-health]').first()).toContainText('62%');
+  await expect(page.locator('[data-dns-health]')).toHaveCount(1);
+  const lines = await page.locator('[data-panel-id="dns-hero"] [data-dns-health]').all();
   expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) {
     await expect(line).toContainText('62%');
@@ -54,9 +55,9 @@ test('R3-A3: a figure that did not load says "Not checked" on Overview, Best pra
   await expect(tiles).not.toContainText('unavailable');
   await expect(tiles).toContainText('Not checked');
   await page.goto('/#overview');
-  await expect(page.locator('[data-dns-health]').first()).toBeVisible();
+  await expect(page.locator('[data-panel-id="dns-hero"] [data-dns-health]').first()).toBeVisible();
   await page.waitForTimeout(12_000);
-  for (const line of await page.locator('[data-dns-health]').all()) {
+  for (const line of await page.locator('[data-panel-id="dns-hero"] [data-dns-health]').all()) {
     await expect(line).not.toContainText('not checked');
     await expect(line).toContainText('Not checked');
   }
@@ -98,13 +99,13 @@ const dnsHealth = (servfail: number, nxdomain: number) => {
     },
   };
 };
-const dnsVerdict = (page: Page) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button').filter({ hasText: /^DNS/ }).locator('.ov-verdict');
+const dnsVerdict = (page: Page) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText('DNS', { exact: true }) }).locator('.ov-day').last();
 
 for (const [servfail, nxdomain, word] of [[6, 10, 'Review'], [100, 0, 'Review'], [5, 0, 'Review'], [4.9, 60, 'Healthy']] as const) {
   test(`DNS verdict: ${servfail}% failed and ${nxdomain}% name not found is ${word}`, async ({ page }) => {
     await page.route('**/api/csp/dns-health', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(dnsHealth(servfail, nxdomain)) }));
     await page.goto('/#overview');
-    await expect(page.locator('[data-dns-health]').first()).toContainText(/Failed\s*\d/);
-    await expect(dnsVerdict(page)).toHaveText(word);
+    await expect(page.locator('[data-panel-id="dns-hero"] [data-dns-health]').first()).toContainText(/Failed\s*\d/);
+    await expect(dnsVerdict(page)).toHaveClass(word === 'Healthy' ? /\bok\b/ : /\bwarn\b/);
   });
 }

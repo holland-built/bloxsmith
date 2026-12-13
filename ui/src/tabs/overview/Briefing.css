@@ -1,6 +1,6 @@
 /* The morning briefing at the top of Overview. It borrows the colour tokens of
    .ov-look in Overview.css, so ok, warn and crit stay the app's own. */
-.ov-look.br { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; margin-bottom: 24px }
+.ov-look.br { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; margin-bottom: 24px; container: overview / inline-size }
 .br *, .br *::before { box-sizing: border-box }
 .br h1, .br h2, .br p, .br ol, .br ul { margin: 0; padding: 0 }
 .br ol, .br ul { list-style: none }
@@ -40,18 +40,23 @@
 .br-read h2.br-verdict > [data-verdict] { margin: 0; font-size: inherit; font-weight: inherit }
 .br-verdict .br-mark { width: 20px; height: 20px }
 .br-read h2.br-verdict .br-line { margin: 0; font-size: var(--text-copy); font-weight: 500; color: var(--ov-ink2) }
-.br-read { display: flex; flex-direction: column; gap: 34px; max-width: 860px; min-width: 0 }
-.br-read h2 { font-size: var(--text-title); font-weight: 600; letter-spacing: -.01em; padding-block-end: 10px; border-bottom: 2px solid var(--ov-line2) }
+.br-read { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 12px; min-width: 0; align-items: start }
+.br-read > section { min-width: 0; background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: var(--radius-surface); padding: 14px 16px }
+.br-read h2 { font-size: var(--text-copy); font-weight: 600; letter-spacing: -.01em; padding-block-end: 10px; border-bottom: 1px solid var(--ov-line2) }
+.br-read h2.br-verdict { font-size: var(--text-title) }
 .br-read h2 span { font-size: var(--text-copy); font-weight: 400; color: var(--ov-muted); margin-inline-start: 6px }
-.br-fact { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 16px; padding-block: 11px; border-bottom: 1px solid var(--ov-line); font-size: var(--text-copy); line-height: 1.4 }
+.br-fact { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 4px 16px; padding-block: 11px; border-bottom: 1px solid var(--ov-line); font-size: var(--text-copy); line-height: 1.4 }
 .br-label { color: var(--ov-muted); justify-self: start }
 .br-fact > span:last-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0 }
-.br-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-block: 10px; border-bottom: 1px solid var(--ov-line) }
+.br-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; border-bottom: 1px solid var(--ov-line) }
+.br-read li:last-child { border-bottom: 0 }
 .br-title { font-size: var(--text-copy); line-height: 1.35; min-width: 0; overflow-wrap: anywhere }
 .br-list .crit .br-title { font-weight: 600 }
 @media (pointer: coarse) { .br a.br-btn, .br a.br-secondary { min-height: 44px } }
-@media (max-width: 560px) {
-  .br-fact { grid-template-columns: minmax(0, 1fr) }
+@media (max-width: 960px) {
+  .br-read { grid-template-columns: minmax(0, 1fr) }
+}
+@container overview (width < 560px) {
   /* The action is a plain link on the issue's own line. Its 44px height is the
      row's height, so the row needs no padding of its own. */
   .br-list li { padding-block: 0 }
@@ -82,7 +87,6 @@
   .br-rail, .br-read > section { animation: br-in 300ms ease-out both }
   .br-read > section:nth-child(1) { animation-delay: 100ms }
   .br-read > section:nth-child(2) { animation-delay: 200ms }
-  .br-read > section:nth-child(3) { animation-delay: 300ms }
 }
 @media (prefers-reduced-motion: reduce) {
   .br-rail, .br-read > section { animation: br-fade 200ms linear both }
@@ -91,18 +95,6 @@
 @keyframes br-in { from { opacity: 0; filter: blur(4px); transform: translateY(12px) } }
 @keyframes br-fade { from { opacity: 0 } }
 
-/* Wide screens: the lists sit side by side as cards under the slim row. */
-@media (min-width: 961px) {
-  .br-read { max-width: none } .br-fact { grid-template-columns: 150px minmax(0, 1fr); padding-block: 8px; font-size: var(--text-copy) }
-  .br-read h2 { font-size: var(--text-copy); padding-block-end: 8px }
-  .br-read h2.br-verdict { font-size: var(--text-title) }
-  .br-list li { padding-block: 7px }
-  .br-read { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; gap: 16px }
-  .br-read > section { background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: var(--radius-surface); box-shadow: none; padding: 14px 18px }
-  .br-read > section:has(#br-look) { grid-area: 1 / 1 / span 2 / 2 } .br-read > section:has(#br-since) { grid-area: 1 / 2 } .br-read > section:has(#br-fine) { grid-area: 2 / 2 }
-  .br-read h2 { border-bottom-width: 1px }
-  .br-read li:last-child { border-bottom: 0 }
-}
 @media (min-width: 1700px) {
   .br-list:has(li:nth-child(9)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px }
 }

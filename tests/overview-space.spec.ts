@@ -18,7 +18,7 @@ async function busyWorld(page: Page, extra = 0) {
   await page.route('**/api/hub/health*', (r) => json(r, [
     { name: 'DNS', status: 'warn', statusLabel: 'warning', meta: '2 stopped · 16/18 up', availability: 'ok' },
     { name: 'DHCP', status: 'crit', statusLabel: 'critical', meta: '8 stopped · 10/18 up', availability: 'ok' },
-    { name: 'Security', status: 'ok', statusLabel: 'healthy', meta: '4/4 up', availability: 'ok' },
+    { name: 'Security', status: 'ok', statusLabel: 'healthy', meta: '4/4 online', availability: 'ok' },
   ]));
   await page.route('**/api/incidents', (r) => json(r, {
     incidents: [{ ...incident('capacity', 'crit'), entity_type: 'subnet' }, incident('dns-ttl-anomaly', 'warn'), incident('dnssec', 'warn'), incident('stale-leases', 'warn'), ...Array.from({ length: extra }, (_, i) => incident(`extra-${i}`, 'warn'))],
@@ -53,7 +53,7 @@ for (const width of [961, 1100, 1320]) {
     await page.setViewportSize({ width, height: 900 });
     await busyWorld(page);
     const look = await page.locator('section:has(#br-look)').boundingBox();
-    const since = await page.locator('section:has(#br-since)').boundingBox();
+    const since = await page.getByRole('region', { name: 'Also today' }).boundingBox();
     expect(since!.x).toBeGreaterThanOrEqual(look!.x + look!.width);
     expect(Math.abs(since!.y - look!.y)).toBeLessThanOrEqual(1);
   });
@@ -81,8 +81,8 @@ test('reading and Tab order follow the screen: attention list first', async ({ p
   await busyWorld(page);
   const order = await page.locator('.br-read h2').allTextContents();
   expect(order[0]).toContain('items across');
-  expect(order[1]).toContain('Last few hours');
-  expect(order[2]).toContain('Current status');
+  expect(order).toHaveLength(2);
+  expect(order[1]).toBe('Also today');
 });
 
 test('the page does not scroll sideways at the width where the wide layout starts', async ({ page }) => {
@@ -95,7 +95,7 @@ test('the page does not scroll sideways at the width where the wide layout start
 test('nothing is lost and the page does not scroll sideways on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await busyWorld(page);
-  for (const name of ['Last few hours', /items across/, 'Current status', 'Service details']) {
+  for (const name of ['Also today', /items across/, 'Service details']) {
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

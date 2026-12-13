@@ -9,7 +9,7 @@ import { installBaselineWorld } from './page-fixtures';
 const down = (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
-const tile = (page: Page, name: string) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button', { name: new RegExp(`^${name} `) });
+const subnets = (page: Page) => page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="subnets"]');
 const SLOW = { timeout: 30_000 };
 
 // Step 0: the four pages the test data did not answer now render working.
@@ -41,22 +41,14 @@ test('A3: the inventory banner says Bloxsmith retries, and offers Try again', as
   await expect(banner).toHaveCount(0, SLOW);
 });
 
-test('A4: a subnet incident offers View subnets, and the tile counts say what they count', async ({ page }) => {
+test('A4: a subnet incident offers View subnets, and the strip labels what it counts', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   const item = page.locator('[data-problem="capacity/subnet"]');
   await expect(item.getByRole('link')).toHaveText('View subnets', SLOW);
   await expect(item.getByRole('link')).toHaveAttribute('href', '#network?minUtil=70&links=1');
-  await expect(tile(page, 'IPAM')).toContainText('90% full or more');
-  await expect(tile(page, 'IPAM')).not.toContainText('≥');
-});
-
-test('A6: a service with no fill draws no empty striped bar', async ({ page }) => {
-  await installBaselineWorld(page);
-  await page.goto('/#overview');
-  const detail = page.getByRole('region', { name: 'DNS detail' });
-  await expect(detail).toBeVisible(SLOW);
-  await expect(detail.locator('.ov-ticks-none')).toHaveCount(0);
+  await expect(subnets(page)).toContainText('Subnets 90% full');
+  await expect(subnets(page)).not.toContainText('≥');
 });
 
 test('A14: with the feeds down, New issues says Not checked', async ({ page }) => {
