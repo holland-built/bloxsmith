@@ -2,13 +2,14 @@ import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
-import { useApi } from '../lib/api.js'
+import { refreshFeeds, sameJson, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
-import { useReadOnly } from '../lib/writeTarget.js'
+import { useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
+import { getRef, getRefTenant, setRefTenant, subscribeRef, validRef } from '../lib/changeRef.js'
 import { useRefGate } from '../lib/refGate.js'
-import { tokenFetch } from '../lib/authFetch.js'
+import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import Badge from '../components/ax/Badge.jsx'
@@ -100,15 +101,17 @@ function saveAcks(acks) {
 
 export default function Incidents() {
   const incApi = useApi('/api/incidents', { poll: 20000 })
-  const actionsApi = useApi('/api/actions', { poll: 30000 })
+  const account = useListAccount()
+  const actionsApi = useApi(account.current ? '/api/actions' : null, { poll: 30000, waitForRefetch: true })
 
   const [acks, setAcks] = useState(loadAcks)
   const [category, setCategory] = useState('')
   // A severity tile filters Triage the way a category chip does.
   const [severity, setSeverity] = useState('')
-  const [openActionId, setOpenActionId] = useState(null)
-  // per-action-id pending/error state for the resolve/reopen control (rows are independent)
-  const [actionStatusState, setActionStatusState] = useState({})
+  // Kept with its account, so a switch closes it: the same id there is another action.
+  const [openAction, setOpenAction] = useState(null)
+  const openActionId = openAction && account.current && openAction.tenant === account.tenant ? openAction.id : null
+  const setOpenActionId = (id) => setOpenAction(id == null ? null : { id, tenant: account.tenant })
 
   const categories = incApi.data?.incidents ?? []
   const signals = Array.isArray(incApi.data?.signals) ? incApi.data.signals : []
@@ -130,6 +133,7 @@ export default function Incidents() {
   const actionsUnavailable = actionsApi.data?.availability === 'error'
   const actionsReason = actionsUnavailable ? actionsApi.data?.unavailable : undefined
   const retryActions = () => actionsApi.refetch()
+  const statusReview = useStatusReview(actionsApi, actionsRows, account)
 
   function toggleAck(s) {
     const k = ackKey(s)
@@ -140,33 +144,6 @@ export default function Incidents() {
       saveAcks(n)
       return n
     })
-  }
-
-  async function setActionStatus(id, nextStatus) {
-    setActionStatusState((p) => ({ ...p, [id]: { pending: true, error: null } }))
-    try {
-      const res = await tokenFetch(`/api/actions/${id}/status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      })
-      let body = null
-      try { body = await res.json() } catch { /* non-json body */ }
-      if (res.status === 403) {
-        setActionStatusState((p) => ({ ...p, [id]: { pending: false, error: 'You need permission to make changes. Check Settings > Write access.' } }))
-        return
-      }
-      if (!res.ok || !body?.ok) {
-        setActionStatusState((p) => ({ ...p, [id]: { pending: false, error: writeFailureText(res.status, body, 'update this action') } }))
-        return
-      }
-      // Not optimistic: only clear pending + drop error once the server confirms,
-      // then let a refetch drive the real row status.
-      setActionStatusState((p) => ({ ...p, [id]: { pending: false, error: null } }))
-      await actionsApi.refetch()
-    } catch {
-      setActionStatusState((p) => ({ ...p, [id]: { pending: false, error: WRITE_UNKNOWN } }))
-    }
   }
 
   return (
@@ -212,13 +189,13 @@ export default function Incidents() {
           unavailable={actionsUnavailable}
           reason={actionsReason}
           onRetry={retryActions}
-          statusState={actionStatusState}
-          onSetStatus={setActionStatus}
+          statusReview={statusReview}
           openActionId={openActionId}
           onOpenAction={setOpenActionId}
         />
         <ActionTrendStrip panelId="incidents-action-volume" via={actionsApi.via} rows={actionsRows} loading={actionsApi.loading} error={actionsApi.data ? null : actionsApi.error} unavailable={actionsUnavailable} reason={actionsReason} onRetry={retryActions} />
       </CardGrid>
+      {statusReview.review && <StatusReviewDrawer {...statusReview} rows={actionsRows} />}
     </div>
   )
 }
@@ -577,7 +554,7 @@ function actionState(r) {
   return { resolved: false, word: raw || 'Unknown', cls: 'open' }
 }
 
-function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusState, onSetStatus, openActionId, onOpenAction, panelId }) {
+function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusReview, openActionId, onOpenAction, panelId }) {
   const ro = useReadOnly()
   const gate = useRefGate()
   const { COLORS } = useChartTheme()
@@ -628,26 +605,26 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
       key: 'status',
       label: 'Status',
       render: (_v, r) => {
-        const st = statusState[r.id] || {}
+        const st = rowResult(statusReview, r)
         const s = actionState(r)
-        const next = s.resolved ? 'active' : 'resolved'
         return (
           <div className="flex flex-col gap-0.5">
             <div className="inc-status">
               <span className={`inc-state rounded-full ${s.cls}`}>{s.word}</span>
               <button
                 type="button"
-                disabled={st.pending || ro.readOnly || gate.blocked}
+                data-action-status={r.id}
+                disabled={!statusReview.ready || st.pending || st.stale || ro.readOnly || gate.blocked}
                 title={ro.readOnly ? 'Off: this tenant is read-only' : undefined}
-                onClick={() => { if (!gate.blocked) onSetStatus(r.id, next) }}
-                data-busy={st.pending || st.error ? '' : undefined}
+                onClick={() => { if (!gate.blocked) statusReview.open(r.id) }}
+                data-busy={st.pending || st.note ? '' : undefined}
                 className={s.resolved ? 'inc-quiet' : 'inc-act'}
               >
                 {st.pending ? 'saving…' : s.resolved ? 'Reopen' : 'Resolve'}
               </button>
             </div>
             {gate.blocked && <span className="text-note text-muted">Add a change reference to {s.resolved ? 'reopen' : 'resolve'}.</span>}
-            {st.error && <span className="text-note text-crit" style={{ color: COLORS.crit }}>{st.error}</span>}
+            {st.note && <span role="status" className="text-note whitespace-normal" style={{ color: st.bad ? COLORS.crit : COLORS.warn }}>{st.note}</span>}
           </div>
         )
       },
@@ -676,12 +653,286 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusSt
       ) : (
         <>
           <ReadOnlyNote ro={ro} what="Resolve and Reopen are off." />
+          {statusReview.closedWhy && <p role="status" className="text-note text-warn mb-2">{statusReview.closedWhy} Nothing was sent. Review it again.</p>}
           {gate.box}
           <DataTable rows={ordered} columns={columns} maxHeight={420} rowCap={150} rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
           {openActionId != null && <ActionDetailDrawer actionId={openActionId} onClose={() => onOpenAction(null)} />}
         </>
       )}
     </Card>
+  )
+}
+
+// ---------- resolve / reopen: review, then send ----------
+
+// Resolve and Reopen change the real Infoblox account, so neither sends on the
+// first click. The row opens a review that keeps what the person is reading:
+// the account, the incident row and the change reference. If any of the three
+// is no longer what was read, the review closes, so an old one never sends.
+// Phases: confirm -> checking -> saving -> done | failed.
+const rawStatus = (r) => String(r?.status || '').toLowerCase()
+const STATUS_WORD = { active: 'Open', resolved: 'Resolved' }
+const actionTitle = (r) => r.title || r.name || r.message || r.display_id || r.id || '—'
+const sentRef = (ref) => (validRef(ref) ? ref.trim() : '')
+
+// Why an open review no longer matches what is there now, or '' while it does.
+function reviewStale(review, { rows, target, ref, current }) {
+  const now = target.data
+  if (!current) return 'The account changed.'
+  const row = rows.find((r) => r.id === review.id)
+  if (!row) return 'This incident is no longer in the list.'
+  if (!sameJson(row, review.row)) return 'This incident changed while you were reviewing it.'
+  if (sentRef(ref) !== review.ref) return 'The change reference changed.'
+  if (target.checking) return ''
+  if (review.tenant && !now?.known) return 'Bloxsmith can no longer tell which account this goes to.'
+  if (now?.known && now.tenant !== review.tenant) return 'The account changed.'
+  if (now?.known && now.writable === false) return 'This account no longer allows changes.'
+  if (now?.known && !!now.require_ref !== review.needsRef) return 'This account changed whether it needs a change reference.'
+  if (now?.known && now.require_ref && !validRef(ref)) return 'This account needs a change reference.'
+  return ''
+}
+
+// The reply in words. `unknown` means it may have happened. The server's own
+// outcome wins over its error text (go/internal/dashboard/analytics.go), and a
+// success status that does not say ok is not a yes.
+function statusOutcome(res, body) {
+  if (res.ok && body?.ok === true) return { ok: true, old: STATUS_WORD[rawStatus({ status: body.old_status })] }
+  if (res.status === 403) return { text: 'You need permission to make changes. Check Settings > Write access.' }
+  const said = body?.refused === true || body?.outcome === 'refused' || body?.outcome === 'not-sent'
+  if (!said && (body?.outcome === 'unknown' || res.ok)) return { unknown: true, text: WRITE_UNKNOWN }
+  return { unknown: !said && res.status >= 500, text: writeFailureText(res.status, body, 'update this action') }
+}
+
+// What a row says about the last change sent for it. It stops applying once
+// the list shows the row with another status than the one that was reviewed.
+function rowResult({ results, review, listFailed, tenant }, r) {
+  const st = results[resultKey(tenant, r.id)]
+  if (!st) return {}
+  if (st.pending) return { pending: true }
+  if (rawStatus(r) !== st.was) return {}
+  const stale = !st.error && (listFailed || !!st.held)
+  if (review?.id === r.id) return { stale } // the open drawer says the rest
+  if (st.error) return { note: st.error, bad: true }
+  const word = STATUS_WORD[st.next].toLowerCase()
+  return stale
+    ? { stale, note: `Changed to ${word}. This list does not show it yet.` }
+    : { note: `Infoblox accepted the change to ${word}, but the list still shows the old status. Check in Infoblox before trying again.` }
+}
+
+// A result belongs to one row of one account.
+const resultKey = (tenant, id) => `${tenant} ${id}`
+// Past the 30 seconds the server keeps one read of the list (dashboard.TileTTL).
+const LIST_RECHECK_MS = 35000
+
+// Which account the action list is read for. `current` is false from the very
+// render that finds another account until the list is asked for again. With no
+// address, useApi holds no rows and ignores answers still on their way, so one
+// account's rows never sit under another's name.
+function useListAccount() {
+  const target = useWriteTarget()
+  const [switches, setSwitches] = useState(0)
+  const [list, setList] = useState({ tenant: null, switches: 0 })
+  const known = target.data?.known ? target.data : null
+  // While the account cannot be read, the last one known stands.
+  const tenant = known ? known.tenant : list.tenant ?? (target.checking ? null : '')
+  const current = tenant !== null && list.tenant === tenant && list.switches === switches
+  useEffect(() => {
+    if (current || tenant === null) return
+    setList({ tenant, switches })
+    // Found by a poll: the read-only note and the reference box re-read too.
+    if (list.tenant && list.tenant !== tenant) window.dispatchEvent(new Event('bx:write-target'))
+  }, [current, tenant, switches, list])
+  // Another browser tab switched the account: read it now, not at the next poll.
+  useEffect(() => {
+    const changed = () => {
+      setSwitches((n) => n + 1)
+      window.dispatchEvent(new Event('bx:write-target'))
+    }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [])
+  // The remembered change reference has to be this account's as well.
+  const refTenant = useSyncExternalStore(subscribeRef, getRefTenant, () => '')
+  useEffect(() => { if (known && refTenant !== known.tenant) setRefTenant(known.tenant) }, [known, refTenant])
+  const ready = current && !target.checking && (!known || refTenant === known.tenant)
+  return { target, tenant, current, ready }
+}
+
+function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
+  const ref = useSyncExternalStore(subscribeRef, getRef, () => '')
+  const [review, setReview] = useState(null)
+  const [closedWhy, setClosedWhy] = useState('')
+  const [results, setResults] = useState({})
+  const count = useRef(0)
+  const sent = useRef(0) // the review that was confirmed, so a double press sends once
+  const latest = useRef(null)
+  const { refetch } = actionsApi
+  useEffect(() => { latest.current = { rows, current, review } })
+
+  const setResult = (r, value) => setResults((p) => ({ ...p, [resultKey(r.tenant, r.id)]: value }))
+  const patch = (n, value) => setReview((p) => (p?.n === n ? { ...p, ...value } : p))
+
+  function drop(why) {
+    setReview(null)
+    setClosedWhy(why)
+    window.dispatchEvent(new Event('bx:write-target')) // every part of the page reads the account again
+  }
+
+  // The button that opened the review can be gone or moved by the time it
+  // closes (the list re-sorts after a change), so focus goes to this row's
+  // button wherever it is now. The dialog has already put it back otherwise.
+  const openId = review?.id
+  useEffect(() => {
+    if (openId == null) return undefined
+    return () => setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return
+      const id = CSS.escape(String(openId))
+      const button = document.querySelector(`[data-action-status="${id}"]:not(:disabled)`)
+      const back = button || document.querySelector('[data-panel-id="incidents-soc-queue"] tbody button:not(:disabled)')
+      back?.focus({ preventScroll: true })
+    }, 0)
+  }, [openId])
+
+  const waiting = review?.phase === 'confirm' || review?.phase === 'checking'
+  const why = waiting ? reviewStale(review, { rows, target, ref, current }) : ''
+  useEffect(() => { if (why) drop(why) }, [why])
+
+  function open(id) {
+    const row = rows.find((r) => r.id === id)
+    if (!row || !ready) return
+    const known = target.data?.known ? target.data : null
+    setClosedWhy('')
+    setReview({
+      n: ++count.current, phase: 'confirm', id, row, title: actionTitle(row),
+      was: rawStatus(row), next: actionState(row).resolved ? 'active' : 'resolved',
+      tenant: known?.tenant || '', account: known?.label || known?.tenant || '', needsRef: !!known?.require_ref, ref: sentRef(ref),
+    })
+  }
+
+  async function confirm() {
+    const r = review
+    if (!r || r.phase !== 'confirm' || !r.tenant || !ready || why || sent.current === r.n) return
+    sent.current = r.n
+    patch(r.n, { phase: 'checking' })
+    // The account can have been switched outside this tab since the last poll.
+    const now = await authFetch('/api/vault/write-target', { cache: 'no-store' })
+    const cur = latest.current
+    if (cur.review?.n !== r.n) return // cancelled, or closed as out of date
+    const stale = reviewStale(r, { ...cur, ref: getRef(), target: { checking: false, data: now.ok ? now.data : null } })
+      || (getRefTenant() !== r.tenant && 'The account changed.')
+    if (stale) {
+      drop(stale)
+      return
+    }
+    patch(r.n, { phase: 'saving' })
+    setResult(r, { pending: true })
+    let out
+    try {
+      const res = await tokenFetch(`/api/actions/${r.id}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: r.next }),
+      })
+      let body = null
+      try { body = await res.json() } catch { /* non-json body */ }
+      out = statusOutcome(res, body)
+    } catch {
+      out = { unknown: true, text: WRITE_UNKNOWN }
+    }
+    if (!out.ok) {
+      setResult(r, { was: r.was, error: out.text })
+      patch(r.n, { phase: 'failed', text: out.text, unknown: !!out.unknown })
+      return
+    }
+    // Not optimistic: the row keeps what the list says until the list is read again.
+    setResult(r, { was: r.was, next: r.next, held: r.n })
+    patch(r.n, { phase: 'done', old: out.old })
+    await refetch()
+    // A list that still shows the old status is read once more, past the
+    // server's cache. Then its word is taken, so the row is never off for good.
+    setTimeout(() => recheck(r, refetch), LIST_RECHECK_MS)
+  }
+
+  async function recheck(r, read) {
+    await read()
+    const key = resultKey(r.tenant, r.id)
+    setResults((p) => (p[key]?.held === r.n ? { ...p, [key]: { ...p[key], held: 0 } } : p))
+  }
+
+  return { review, results, closedWhy, tenant, ready, listFailed: !!actionsApi.error, refresh: (r) => recheck(r, refreshFeeds), open, confirm, close: () => setReview(null) }
+}
+
+const BUSY = { checking: 'Checking the account…', saving: 'Sending the change to Infoblox…' }
+
+function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, confirm, close }) {
+  const panelRef = useRef(null)
+  const reopening = r.next === 'active'
+  const verb = reopening ? 'Reopen' : 'Resolve'
+  const was = r.old || actionState(r.row).word // the server's own reading, once it sent one
+  const now = STATUS_WORD[r.next]
+  const busy = BUSY[r.phase]
+  const listed = rows.find((x) => x.id === r.id)
+  const caughtUp = tenant === r.tenant && !!listed && rawStatus(listed) === r.next
+  const result = r.phase === 'done' || r.phase === 'failed'
+  const title = r.phase === 'done' ? `Incident ${reopening ? 'reopened' : 'resolved'}`
+    : r.phase === 'failed' ? (r.unknown ? 'No clear answer from Infoblox' : 'Nothing was changed')
+      : `${verb} this incident?`
+
+  // The pressed button is disabled or gone in the next phase; keep focus here.
+  useEffect(() => {
+    if (r.phase !== 'confirm' || r.n > 1) panelRef.current?.focus({ preventScroll: true })
+  }, [r.phase, r.n])
+
+  const facts = [
+    ['Account', r.account || 'Unknown. Nothing can be sent until Bloxsmith can read it.', r.account && r.tenant !== r.account ? r.tenant : ''],
+    ['Incident', r.title],
+    [result ? 'Status before' : 'Status now', was],
+    [r.phase === 'failed' ? 'Status asked for' : 'Status after', now],
+    ...(r.needsRef && r.ref ? [['Change reference', r.ref]] : []),
+    ['Sent through', 'Infoblox MCP'],
+  ]
+  return (
+    <Drawer appearance="action" panelRef={panelRef} onClose={close} aria-label={title} aria-labelledby="status-review-title">
+      <h2 id="status-review-title" className="text-copy font-semibold mb-3">{title}</h2>
+      {r.phase === 'done' && (
+        <p role="status" className="text-copy mb-3 break-words">{r.title} {was === now ? `was already ${now}` : `changed from ${was} to ${now}`} in {r.account}.</p>
+      )}
+      {r.phase === 'failed' && (
+        <div role="alert" className="text-copy mb-3 text-crit break-words">
+          <p>{r.text}</p>
+          {!r.unknown && <p className="text-txt">The incident was not changed.</p>}
+        </div>
+      )}
+      <dl className="text-copy space-y-2 mb-3">
+        {facts.map(([k, v, more]) => (
+          <div key={k} className="flex flex-col border-b border-line-2 pb-1.5">
+            <dt className="text-note text-muted">{k}</dt>
+            <dd className="break-words">{v}{more && <span className="block text-note text-muted break-all">{more}</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      {!result && <p className="text-note text-muted mb-3">This changes the real account. Only the incident’s status changes.</p>}
+      {busy && <p role="status" className="text-note text-muted mb-3">{busy}</p>}
+      {r.phase === 'done' && !caughtUp && (
+        <p role="status" className="text-note text-warn mb-3">
+          The list does not show this yet. Refresh it before you {reopening ? 'resolve' : 'reopen'} this incident.
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {result ? (
+          <>
+            <Button onClick={close} label="Close" />
+            {(r.unknown || (r.phase === 'done' && !caughtUp)) && <Button onClick={() => refresh(r)} label="Refresh the list" />}
+            {r.phase === 'done' && <Button disabled={!caughtUp || !ready} onClick={() => open(r.id)} label={reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
+          </>
+        ) : (
+          <>
+            <Button onClick={close} label={r.phase === 'saving' ? 'Close' : 'Cancel'} />
+            <Button variant="primary" disabled={!!busy || !r.tenant || !ready} onClick={confirm} label={`${verb} this incident`} />
+          </>
+        )}
+      </div>
+    </Drawer>
   )
 }
 

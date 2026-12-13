@@ -146,7 +146,7 @@ function hashTab() {
 // that changed.
 const GROUPS = [
   {
-    id: 'dashboard', label: 'Dashboard', note: 'Look, nothing changes',
+    id: 'dashboard', label: 'Dashboard',
     tabIds: ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'health-report', 'value', 'drift', 'chart', 'ai', 'visibility', 'protected-names'],
     subheadings: { overview: 'Today', daily: 'Today', network: 'What we have', dns: 'What we have', assets: 'What we have', infra: 'What we have', security: 'Are we safe', incidents: 'Are we safe', changes: 'Are we safe', audit: 'Are we safe', 'best-practices': 'Reports', 'health-report': 'Reports', value: 'Reports', drift: 'Reports', chart: 'Reports', ai: 'Reports', visibility: 'Reports', 'protected-names': 'Reports' },
   },
