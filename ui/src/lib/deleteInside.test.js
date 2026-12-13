@@ -44,7 +44,7 @@ function world(opts = {}) {
       blocked: left.length ? `This ${kind} still holds ${left.length} address block(s), so it was not deleted.` : '', inside, more: 0, more_at_least: false, unlisted: 0,
       confirm: opts.staleCode && id === 'ipam/address_block/b1' && calls.filter((c) => c === `check ${id}`).length > 1 ? 'other' : code(id) } }
   }
-  const del = async (kind, id, confirm) => {
+  const del = async (kind, id, { confirm }) => {
     calls.push(`delete ${id}`)
     if (opts.failId === id) return { ok: false, status: 409, data: { ok: false, error: 'Infoblox said it still holds 1 network.' } }
     if (kids[id].some((k) => alive.has(k))) return { ok: false, status: 409, data: { ok: false, error: 'still holds something' } }
@@ -147,7 +147,7 @@ function nested() {
     return { ok: true, status: 200, data: { ok: true, gone: false, label: lab[id], made: true, changed: false, more: 0, more_at_least: false, unlisted: 0,
       blocked: left.length ? `This ${kind} still holds ${left.length} things, so it was not deleted.` : '', inside, confirm: `c-${id}` } }
   }
-  const del = async (kind, id, confirm) => {
+  const del = async (kind, id, { confirm }) => {
     calls.push(`delete ${id}`)
     if (kidsOf[id].some((k) => alive.has(k))) return { ok: false, status: 409, data: { ok: false, error: 'still holds something' } }
     if (confirm !== `c-${id}`) return { ok: false, status: 409, data: { ok: false, error: 'changed' } }
@@ -199,7 +199,7 @@ function bumping(opts = {}) {
     return { ok: true, status: 200, data: { ok: true, gone: false, label: lab[id], made: made[id], changed: false, more: 0, more_at_least: false, unlisted: 0,
       blocked: left.length ? `This ${kind} still holds ${left.length} things, so it was not deleted.` : '', inside, confirm: `c-${id}-${ver[id]}` } }
   }
-  const del = async (kind, id, confirm) => {
+  const del = async (kind, id, { confirm }) => {
     calls.push(`delete ${id}`)
     if (id === B && state.failB) return { ok: false, status: 409, data: { ok: false, error: 'Infoblox said no.' } }
     if (kidsOf[id].some((k) => alive.has(k))) return { ok: false, status: 409, data: { ok: false, error: 'still holds something' } }

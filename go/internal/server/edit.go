@@ -171,7 +171,11 @@ func (d *Deps) selfserviceAllocate(w http.ResponseWriter, r *http.Request, b map
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/selfservice/allocate")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	res, status := d.editOneFor(r).SelfserviceAllocate(b)
+	d.namePreviewed(r, isDry(res), res)
 	d.json(w, r, status, res)
 	if !isDry(res) {
 		objs, note, title := allocateMade(res, b)
@@ -241,7 +245,11 @@ func (d *Deps) dnsRecordCreate(w http.ResponseWriter, r *http.Request, b map[str
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/dns/records")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	res, status := d.editOneFor(r).DNSRecordCreate(b)
+	d.namePreviewed(r, isDry(res), res)
 	d.json(w, r, status, res)
 	if rec, _ := res["record"].(map[string]any); resultOK(res) && !isDry(res) && anyStr(rec["id"]) != "" {
 		label := strings.TrimSpace(anyStr(b["name_in_zone"]) + " " + strings.ToUpper(anyStr(b["type"])))
@@ -274,7 +282,11 @@ func (d *Deps) dnsRecordUpdate(w http.ResponseWriter, r *http.Request, b map[str
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/dns/records PATCH")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	res, status := d.editOneFor(r).DNSRecordUpdate(b)
+	d.namePreviewed(r, isDry(res), res)
 	d.json(w, r, status, res)
 	fields := []string{}
 	for _, k := range []string{"value", "ttl", "comment", "disabled"} {
@@ -389,7 +401,11 @@ func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/edit/"+resource)
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	result, status := res.Create(b)
+	d.namePreviewed(r, isDry(result), result)
 	d.json(w, r, status, result)
 	if result["pick_unknown"] == true {
 		// Whether this subnet still exists is not known, but its id is, so it
@@ -458,8 +474,12 @@ func (d *Deps) editUpdate(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/edit/"+resource+" PATCH")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	b["id"] = objID // path id always wins over any id in the body
 	result, status := res.Update(b)
+	d.namePreviewed(r, isDry(result), result)
 	d.json(w, r, status, result)
 	switch {
 	case resultOK(result) && !isDry(result):

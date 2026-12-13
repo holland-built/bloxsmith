@@ -65,7 +65,7 @@ export async function writeState() {
  * Check the container and everything inside it afresh and build the plan.
  * Resolves { error } when it cannot be planned, else
  * { rows, stays, notMade }: rows in delete order with the container last, each
- * { key, kind, id, name, made, fate: 'will' | 'stays' | 'gone', why, code }.
+ * { key, kind, id, name, made, fate: 'will' | 'stays' | 'gone', why, code, account }.
  * `stays` is the rows that cannot be deleted yet; the run is offered only when
  * there are none.
  */
@@ -75,12 +75,12 @@ export async function planInside(container, check) {
   if (c.data.gone) return { error: 'It is already gone. Refresh the list.' }
   const list = c.data.blocked ? insideRows(c.data).items : []
   if (c.data.blocked && !completeInside(c.data)) {
-    return { error: whyNotComplete(c.data) || 'What is inside changed, so the list is not complete. Press Delete again to check it afresh.' }
+    return { error: whyNotComplete(c.data) || 'What is inside changed, so the list is not complete. Close this, then open it again to check it afresh.' }
   }
   const rows = []
   for (const it of deleteOrder(list)) {
     const r = await check(it.kind, it.id)
-    const base = { key: it.key, kind: it.kind, id: it.id, name: it.name, made: it.made }
+    const base = { key: it.key, kind: it.kind, id: it.id, name: it.name, made: it.made, account: r.data?.account }
     if (!r.ok || !r.data || r.data.ok === false) {
       rows.push({ ...base, fate: 'stays', why: `${checkFailText(r)}.`, code: '' })
     } else if (r.data.gone) {
@@ -97,7 +97,7 @@ export async function planInside(container, check) {
   // it; its code does not depend on that, and it is checked again at its turn.
   const cname = nameOf(container.kind, c.data.label, container.id)
   rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cname,
-    made: c.data.made === true, changed: c.data.changed === true, fate: 'will', why: '', code: c.data.confirm || '', container: true,
+    made: c.data.made === true, changed: c.data.changed === true, fate: 'will', why: '', code: c.data.confirm || '', account: c.data.account, container: true,
     holds: list.map((x) => x.id) })
   // A listed container whose contents are all in the plan (they go first) stays
   // in it; the server checks it again at its turn and decides. Repeated until

@@ -225,9 +225,11 @@ test('on a read-only account the chat says so and its job button is as on Automa
   await nextStep(wizard(page), 3, 'Details');
   await nextStep(wizard(page), 4, 'Check what will be made');
   await expect(onAutomate.getByRole('switch', { name: 'Allow changes' })).toHaveAttribute('aria-checked', 'false');
-  const apply = onAutomate.getByRole('button', { name: 'Get the address', exact: true });
+  // The step-by-step job says why in the button itself.
+  const apply = onAutomate.getByRole('button', { name: 'Preview only, changes are off', exact: true });
   await expect(apply).toBeVisible();
   expect(await apply.isEnabled()).toBe(inChat);
+  await expect(onAutomate.getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
 });
 
 test('a typed job the AI filled opens its form; nothing is written by the answer itself', async ({ page }) => {

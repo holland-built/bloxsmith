@@ -242,21 +242,21 @@ test('Other things you can do opens Describe, Give back and Edit DNS record', as
 });
 
 for (const theme of ['light', 'dark']) {
-  test(`${theme}: step track, selected menu row and hovered row stay visible`, async ({ page }) => {
+  test(`${theme}: step numbers, selected menu row and hovered row stay visible`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
     await page.goto('/#automate');
-    const track = wizard(page).locator('.wizard-bar button').last();
+    const track = wizard(page).locator('.wizard-bar .wizard-num').last();
     const selected = page.locator('[data-job-rail] .menu-page[aria-current="page"]');
     const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Reserve an IP$/ });
     const trackColour = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
     const picked = 'rgb(26, 48, 39)'; // the rail is dark in both themes
-    await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
-    // Changing only the mark token must recolour the track; field edges are unrelated.
+    await expect.poll(() => track.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(trackColour);
+    // Changing only the mark token must recolour the number's ring; field edges are unrelated.
     await track.evaluate(el => el.style.setProperty('--color-chart-other', 'rgb(123, 124, 125)'));
-    await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::after').backgroundColor)).toBe('rgb(123, 124, 125)');
+    await expect.poll(() => track.evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgb(123, 124, 125)');
     await track.evaluate(el => el.style.removeProperty('--color-chart-other'));
-    await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
+    await expect.poll(() => track.evaluate(el => getComputedStyle(el).borderTopColor)).toBe(trackColour);
     await expect(selected).toHaveCSS('background-color', picked);
     await expect(selected).toHaveCSS('font-weight', '600');
     await hover.hover();
@@ -368,7 +368,8 @@ test('a read-only Preview offers Allow changes in place and confirms the named a
   });
   const box = await details(page);
   await nextStep(box, 4, 'Check what will be made');
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeDisabled();
+  await expect(box.getByRole('button', { name: 'Preview only, changes are off', exact: true })).toBeDisabled();
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
   const allow = box.getByRole('switch', { name: 'Allow changes' });
   await expect(allow).toHaveAttribute('aria-checked', 'false');
   await allow.click();
@@ -377,6 +378,11 @@ test('a read-only Preview offers Allow changes in place and confirms the named a
   expect(permissions).toEqual([]);
   expect(writes).toEqual([]);
   await box.getByRole('button', { name: 'Yes, allow changes' }).click();
+  // Allowing changes throws the look-only review away: Apply needs a fresh one.
+  const again = box.getByRole('button', { name: 'Preview', exact: true });
+  await expect(again).toBeEnabled();
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await again.click();
   await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
   expect(permissions).toEqual([{ id: ACCOUNT, writable: true }]);
   expect(writes).toEqual([]);

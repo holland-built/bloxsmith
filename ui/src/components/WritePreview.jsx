@@ -9,6 +9,8 @@
 // and a button that counts the ticked lines, beside "Change the form".
 //
 // lines: see lib/writeLines.js. onToggle(key, on) for an optional line.
+// In a step-by-step job (Wizard.jsx) the button is drawn at the foot of the
+// question instead, where Next was.
 // apply: PreviewApply's own button (its children-as-function hands a
 // function of the words), labelled here with the count of ticked lines; or a
 // button of the caller's own. children sit between the lines and the checked
@@ -21,7 +23,10 @@ import Button from './ax/Button.jsx'
 
 
 // Back to the job's form: the first field of the form this preview belongs to.
+// In a step-by-step job the form is the step before, so this is its Back.
 function backToForm(from) {
+  const step = from?.closest('[data-wizard]')?.querySelector('[data-wizard-back]')
+  if (step) { step.click(); return }
   const root = from?.closest('[data-automate-job], [data-panel-id], [data-preview-root]') || document
   const field = [...root.querySelectorAll('input, select, textarea')].find((el) =>
     !el.closest('[data-write-preview]') && !el.disabled && el.type !== 'hidden' && el.offsetParent !== null)
@@ -78,7 +83,7 @@ export default function WritePreview({ lines, onToggle, checkedRes, about, check
           </ul>
         </details>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {typeof apply === 'function' ? apply(changesLabel(tickedCount(lines))) : apply}
         {back !== false && (
           <Button onClick={() => (back ? back.onClick() : backToForm(box.current))} label={back ? back.label : 'Change the form'} />

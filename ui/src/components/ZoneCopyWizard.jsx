@@ -28,7 +28,7 @@ function CheckTable({ plan }) {
     <p>Identical records are left as they are. Records with the same name and type but different data are not changed.</p>
     {!!plan.clashes?.length && <div>
       <h3 className="font-medium mb-2" style={{ color: COLORS.crit }}>Different data at the destination</h3>
-      <ScrollBox label="Scrollable records with different data">
+      <ScrollBox label="Scrollable records with different data" className="max-h-[320px]">
         <table className="w-full table-fixed text-copy" aria-label="Records with different data"><thead><tr>{['Name / type', 'Here', 'There'].map(h => <th key={h} className={STICKY_TH}>{h}</th>)}</tr></thead>
           <tbody>{plan.clashes.map((r, i) => <tr key={i}><td className={TD}>{r.name} {r.type}{r.why && <p>{r.why}</p>}</td><td className={TD}>{shown(r.here)}</td><td className={TD}>{shown(r.there)}</td></tr>)}</tbody>
         </table>

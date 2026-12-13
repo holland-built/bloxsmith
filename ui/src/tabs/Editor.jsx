@@ -296,7 +296,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
 
 // start is what Automate's address asked for (type, id, q and any field). It
 // changes in place only for a DHCP range; anything else is a fresh form.
-export default function Editor({ start: params = {}, ro = false }) {
+export default function Editor({ start: params = {}, ro = false, tenant }) {
   const initialType = EDITOR_TYPES.some((t) => t.key === params.type) ? params.type : 'dns_zone'
 
   const [type, setType] = useState(initialType)
@@ -313,6 +313,7 @@ export default function Editor({ start: params = {}, ro = false }) {
   const [loaded, setLoaded] = useState(null)
   const [fields, setFields] = useState({})
   const [status, setStatus] = useState('idle') // idle | busy | previewed | applied
+  const [writing, setWriting] = useState(false) // the request under way is a change or a delete, not a check
   const [stale, setStale] = useState(false)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null) // { ok, msg }
@@ -504,11 +505,14 @@ export default function Editor({ start: params = {}, ro = false }) {
     const sent = fields
     if (dry) { previewedKey.current = JSON.stringify([type, editId.trim(), body]); previewSent.current = { ...body } }
     body.dry = dry
+    // The account the preview was made for; the server refuses on any other.
+    if (!dry) body.account = preview?.account
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
 
     editedWhileBusy.current = false
     setStatus('busy')
+    setWriting(!dry)
     setResult(null)
 
     const generation = ++previewGeneration.current
@@ -545,7 +549,7 @@ export default function Editor({ start: params = {}, ro = false }) {
   // browser automation. The Delete button only opens and closes the box.
   const [delArmed, setDelArmed] = useState(false)
   const [delSay, setDelSay] = useState('')
-  const delConfirmRef = useRef('')
+  const delConfirmRef = useRef(null)
   // A Delete armed for one item must never fire on another.
   // That includes a check still running: its answer is about the old item.
   const delCheckRef = useRef(0)
@@ -568,7 +572,7 @@ export default function Editor({ start: params = {}, ro = false }) {
         setResult({ ok: false, action: 'delete', msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
         return
       }
-      delConfirmRef.current = c.data.confirm
+      delConfirmRef.current = c.data
       setDelSay(whoMade(c.data))
       setDelArmed(true)
     })
@@ -579,6 +583,7 @@ export default function Editor({ start: params = {}, ro = false }) {
     const tracked = madeKind(type)
     setDelArmed(false)
     setStatus('busy')
+    setWriting(true)
     setResult(null)
     const sent = tracked
       ? confirmDelete(type, id, delConfirmRef.current)
@@ -618,9 +623,9 @@ export default function Editor({ start: params = {}, ro = false }) {
   const findNeeds = editorFindNeeds({ type, editId, creating, fields })
   const deleteOnly = !!editId && type === 'address_block'
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
-  return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit"
+  return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
-    flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+    flow={{ status, applying: writing && status === 'busy', told: !!result, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
       hideChangeRef: delArmed,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),
@@ -651,7 +656,7 @@ export default function Editor({ start: params = {}, ro = false }) {
           )}
     </>}
     steps={[
-      { title: 'What kind of thing', body: <>
+      { title: 'What kind of thing', short: 'Type', body: <>
       <div className="flex flex-wrap gap-1.5 mb-4">
         {EDITOR_TYPES.map((t) => (
           <button
@@ -671,7 +676,7 @@ export default function Editor({ start: params = {}, ro = false }) {
       </div>
 
       </> },
-      { title: 'Find it by name', needs: findNeeds, body: <>
+      { title: 'Find it by name', short: 'Item', needs: findNeeds, body: <>
           {EDIT_DELETE_TYPES.includes(type) && (
             <FindExisting
               key={type}
@@ -714,7 +719,7 @@ export default function Editor({ start: params = {}, ro = false }) {
             }}>Make a new one</button>}
         </>}
       </> },
-      { title: 'Change it', needs: changeNeeds, body: <section data-editor-form="" ref={formRef} className="flex flex-col gap-3">
+      { title: 'Change it', short: 'Change', needs: changeNeeds, body: <section data-editor-form="" ref={formRef} className="flex flex-col gap-3">
         {deleteOnly ? <p>Address blocks can only be deleted here. Delete below asks you to confirm.</p> : <>
           {type === 'dhcp_range' && rangeNet && <p className="text-note text-muted">For network {rangeNet}.</p>}
           {rangeSpaceMissed && (
@@ -777,7 +782,7 @@ export default function Editor({ start: params = {}, ro = false }) {
 
         </>}
       </section> },
-      { title: 'Check', write: true, body: <p>Read the change below. Nothing changes in Infoblox until you apply it.</p> },
-      { title: 'Done', body: <p role="status">{result?.msg}</p> },
+      { title: 'Check', short: 'Preview', write: true, body: <p>Read the change below. Nothing changes in Infoblox until you apply it.</p> },
+      { title: 'Done', short: 'Result', body: <p role="status">{result?.msg}</p> },
     ]} />
 }

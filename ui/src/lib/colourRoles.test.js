@@ -174,10 +174,10 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     assert.deepEqual(failures, [])
   })
 
-  test(`${name}: tracks, selected rows and hover rows are distinct from cards`, () => {
+  test(`${name}: step numbers, selected rows and hover rows are distinct from cards`, () => {
     const wizard = fs.readFileSync(path.join(SRC, 'components/wizard.css'), 'utf8')
     const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
-    const track = wizard.match(/\.wizard-bar button::after\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
+    const track = wizard.match(/\.wizard-num\s*\{[^}]*border:\s*1px solid var\((--[\w-]+)\)/)?.[1]
     const selected = frame.match(/\.menu-page\[aria-current='page'\]\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
     const hover = frame.match(/\.menu-page:not\(\[aria-current='page'\]\):hover\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
     assert.equal(track, '--color-chart-other')

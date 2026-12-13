@@ -10,12 +10,13 @@ import { focusPageHeading } from './focusTrap.js'
 import { editorLines, changesLabel, tickedCount } from './writeLines.js'
 import { compareTop, neverAdd, parseCsv, parsePasted } from './siteList.js'
 import * as siteList from './siteList.js'
+import { JOB_TITLES } from './automateJobs.js'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...rules, focusPageHeading, MAX_SITES: siteList.MAX_SITES,
+    ...rules, focusPageHeading, JOB_TITLES, MAX_SITES: siteList.MAX_SITES,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
     Select: 'select', Button: 'button',
@@ -105,7 +106,9 @@ test('lookalike outages, missing subscription and a genuinely empty answer stay 
 
 test('the job chooser defers account permission controls until they are needed', () => {
   const source = read('../components/Wizard.jsx')
-  assert.match(source, /lazy\(\(\) => import\('\.\/WizardAccess\.jsx'\)\)/)
+  assert.match(source, /lazy\(\(\) => import\('\.\/WizardReview\.jsx'\)\)/)
+  assert.doesNotMatch(source, /WizardAccess\.jsx/)
+  assert.match(read('../components/WizardReview.jsx'), /from '\.\/WizardAccess\.jsx'/)
   assert.doesNotMatch(source, /\/api\/vault\//)
 })
 
@@ -270,8 +273,10 @@ test('the last Build step offers Back until the build succeeds', () => {
   const page = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, props)
   const back = () => nodes(page.current, n => n.type === 'button' && n.props.children.includes('Back'))
   assert.equal(back().length, 1)
+  assert.equal(back()[0].props.disabled, false)
   page.render({ ...props, flow: { status: 'applied' } })
-  assert.equal(back().length, 0)
+  // The button keeps its place (look step 8a) but can no longer be pressed.
+  assert.deepEqual(back().map(b => b.props.disabled), [true])
 })
 
 test('a kept Editor wizard ignores another job’s steps and previews only when reopened', () => {
@@ -398,8 +403,9 @@ test('demo and Wizard announce building while a build is running', async () => {
   demo.settings().flow.onApply(); demo.page.render()
   const form = mount('../components/DemoSettingsForm.jsx', 'DemoSettingsForm', base, demo.settings())
   const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, form.current.props)
-  assert.match(textOf(wizard.current), /Building the demo server…/)
-  assert.doesNotMatch(textOf(wizard.current), /Checking what will be made/)
+  const review = mount('../components/WizardReview.jsx', 'WizardReview', {}, nodes(wizard.current, n => n.type === 'lazy' && n.props.flow)[0].props)
+  assert.match(textOf(review.current), /Building the demo server…/)
+  assert.doesNotMatch(textOf(review.current), /Checking what will be made/)
   await demo.frame({ done: true })
 })
 
@@ -466,7 +472,10 @@ test('a failed Editor preview has one error, while deletion errors stay visible 
     const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step }) }, {
       ...page.current.props, flow: { ...page.current.props.flow, onPreview() {} },
     })
-    return nodes(wizard.current, n => n.props.role === 'alert' || (n.type === 'preview' && n.props.error))
+    // The review is its own file; it is drawn here as the page draws it.
+    const review = nodes(wizard.current, n => n.type === 'lazy' && n.props.flow)
+      .map(n => mount('../components/WizardReview.jsx', 'WizardReview', { WizardAccess: 'access', createPortal: (x) => x }, n.props).current)
+    return nodes([wizard.current, ...review], n => n.props.role === 'alert' || (n.type === 'preview' && n.props.error))
   }
   pickHost(page); changeComment(page, 'new')
   page.current.props.flow.onPreview(); await settle(page)

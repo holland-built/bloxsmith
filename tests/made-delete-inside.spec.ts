@@ -45,7 +45,7 @@ async function world(page: Page, opts: Opts = {}) {
       return r.fulfill(json(f.body ?? { ok: false, error: 'Infoblox said it still holds 1 network.' }, f.status));
     }
     if (blocked) return r.fulfill(json({ ok: false, error: blocked }, 409));
-    if (b.confirm !== code(id)) return r.fulfill(json({ ok: false, error: 'It changed since the check, or it was not checked first. Nothing was deleted. Press Delete again to check it afresh.' }, 409));
+    if (b.confirm !== code(id)) return r.fulfill(json({ ok: false, error: 'It changed since the check, or it was not checked first. Nothing was deleted. Check again to see it as it is now.' }, 409));
     state.deletes.push(id);
     state.alive.delete(id);
     if (id === BLOCK && state.opts.bumpSpaceCode) state.spaceVer++;
@@ -229,7 +229,7 @@ test('Cancel returns to the refused box and deletes nothing', async ({ page }) =
 // The single Delete on an inside item: when it fails, the reason stays on the
 // nested box and nothing reloads the list under it.
 test('a failed delete of one inside item keeps its box open with the reason, and can be retried', async ({ page }) => {
-  const w = await world(page, { failBlockDelete: { status: 409, body: { ok: false, error: 'It changed since the check, or it was not checked first. Nothing was deleted. Press Delete again to check it afresh.' } } });
+  const w = await world(page, { failBlockDelete: { status: 409, body: { ok: false, error: 'It changed since the check, or it was not checked first. Nothing was deleted. Check again to see it as it is now.' } } });
   await page.goto('/#made');
   const row = spaceRow(page);
   await row.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
@@ -237,7 +237,7 @@ test('a failed delete of one inside item keeps its box open with the reason, and
   await list.getByRole('button', { name: 'Delete Address block 10.241.0.0/16' }).click();
   await expect(list).toContainText('Not made by Bloxsmith. Are you sure?');
   await list.getByRole('button', { name: 'Delete it' }).click();
-  await expect(list.locator('[data-delete-failure]')).toContainText('Press Delete again to check it afresh.');
+  await expect(list.locator('[data-delete-failure]')).toContainText('Check again to see it as it is now.');
   // Still there after the page's own poll and after the parent's list is read again.
   await page.waitForTimeout(1500);
   await expect(list.locator('[data-delete-failure]')).toBeVisible();

@@ -3153,23 +3153,23 @@ export function PreviewApply({
   // row after the buttons (order-last).
   const beforeText = mcpWrite ? writeBefore(writeWay) : WRITE_BEFORE
   const beforeLine = showApply && beforeText && <ViaLine text={beforeText} className="basis-full order-last !mt-0" />
-  const bitsFor = (label) => showApply && (
-    <>
-      {cr.on && !hideChangeRef && <ChangeRefField value={cr.ref} onChange={cr.change} />}
+  // place(lines, button) lets Wizard.jsx put the button elsewhere than its lines.
+  const offWhy = applyDisabled && applyNote ? applyNote : refMissing && 'Add a change reference to apply.'
+  const bitsFor = (label, place) => {
+    if (!showApply) return false
+    const field = cr.on && !hideChangeRef && <ChangeRefField value={cr.ref} onChange={cr.change} />
+    const note = offWhy && <span id={`${needsId}-off`} className="text-note text-muted">{offWhy}</span>
+    const button = (
       <Button
         onClick={onApply}
         disabled={applyDisabled || refMissing}
+        aria-describedby={offWhy ? `${needsId}-off` : undefined}
         variant={destructive ? 'destructive' : 'primary'}
         label={label}
       />
-      {applyDisabled && applyNote ? (
-        <span className="text-note text-muted">{applyNote}</span>
-      ) : refMissing && (
-        <span className="text-note text-muted">Add a change reference to apply.</span>
-      )}
-      {beforeLine}
-    </>
-  )
+    )
+    return place ? place(<>{field}{note}{beforeLine}</>, button) : <>{field}{button}{note}{beforeLine}</>
+  }
   const applyBits = bitsFor(applyLabel)
   const afterVia = via ?? (mcpWrite ? null : { mcp: 0, api: 1, why: WRITE_WHY })
   const afterLine = status === 'applied' && !error && afterVia && (
@@ -3182,7 +3182,7 @@ export function PreviewApply({
   // preview (WritePreview.jsx), as a function of its words, so the preview can
   // name the count it shows; it is not drawn again under it.
   const applyInside = typeof children === 'function'
-  const body = applyInside ? children((label) => bitsFor(label ?? applyLabel) || null) : children
+  const body = applyInside ? children((label, place) => bitsFor(label ?? applyLabel, place) || null) : children
   const staleNote = status === 'previewed' && stale && (
     <span className="text-note" style={{ color: COLORS.warn }}>
       inputs changed — preview again

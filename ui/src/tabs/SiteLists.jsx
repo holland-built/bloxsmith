@@ -11,11 +11,12 @@ import AboutPage from '../components/AboutPage.jsx'
 // you have, and the list goes into a policy with whichever action you pick, at
 // the place in the policy's order you pick. The server previews first and
 // applies only what it previewed; see go/internal/dashboard/lists.go.
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { failureText, useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
+import { dropWaiting, holdPage, whenFree } from '../lib/wizardState.js'
 import { MAX_SITES, compareTop, neverAdd, parseCsv, parsePasted } from '../lib/siteList.js'
 import { authFetch } from '../lib/authFetch.js'
 import { ColumnHeading, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
@@ -259,6 +260,13 @@ function proposalLines(name, reply, pr) {
 
 function Proposal({ p }) {
   const flow = useWriteFlow('/api/lists/proposal/apply')
+  // An approval on its way keeps the page, and its result stays until the next press.
+  const done = useRef(null)
+  useEffect(() => {
+    if (!flow.applying) return undefined
+    done.current = holdPage()
+    return () => document.addEventListener('click', done.current, { once: true, capture: true })
+  }, [flow.applying])
   const pr = p.proposal
   const body = () => ({ list_id: p.list_id, at: pr.at, fingerprint: flow.previewReply?.fingerprint })
   const left = (pr.risky?.length ?? 0) + (pr.unchecked ?? 0)
@@ -406,7 +414,21 @@ function TopCompare({ tops, cmp, use, onUse }) {
   )
 }
 
-export default function SiteLists() {
+// Another account is in use (switched in another tab): the lists, policies and
+// preview here belong to the old one, so the page starts afresh, as Automate
+// does: at once, or when a change on its way has answered and been read.
+export default function SiteListsPage() {
+  const [visit, setVisit] = useState(0)
+  useEffect(() => {
+    const fresh = () => { setHashParams('lists', { step: 1 }); setVisit((n) => n + 1) }
+    const moved = () => whenFree(fresh)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
+  }, [])
+  return <SiteLists key={visit} />
+}
+
+function SiteLists() {
   const ro = useReadOnly()
   const targets = useApi('/api/lists/targets')
   const lists = targets.data?.lists ?? []
@@ -566,14 +588,14 @@ export default function SiteLists() {
       <PageTitle className="mb-1">Block or allow websites</PageTitle>
       <AboutPage page="Block or allow websites" />
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
-      <Wizard id="site-lists" title="Add websites to a policy" route="lists"
+      <Wizard id="site-lists" title="Add websites to a policy" route="lists" tenant={ro}
         applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.readOnly,
           renderPreview: (apply) => flow.previewReply && flow.status === 'previewed'
             ? <PlanView plan={flow.previewReply} threatProps={threatProps} apply={apply} /> : null,
         }}
         onFinish={() => { flow.reset(); setPasted(''); setTops(null); setLoaded(null); setRiskyOk([]); setUncheckedOk(false); setHashParams('lists', { step: 1 }) }} finishLabel="Start another"
         steps={[
-          { title: 'Where the sites come from', needs: stepNeeds[0], body: <>
+          { title: 'Where the sites come from', short: 'Websites', needs: stepNeeds[0], body: <>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-note text-muted mb-1">Where the sites come from</legend>
             <Choice name="sl-source" value="top" checked={source === 'top'} onChange={pickSource}>Top sites: the most popular, and your network's busiest</Choice>
@@ -639,7 +661,7 @@ export default function SiteLists() {
           </div>
 
           </> },
-          { title: 'Which list', needs: stepNeeds[1], body: <>
+          { title: 'Which list', short: 'List', needs: stepNeeds[1], body: <>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-note text-muted mb-1">The list they go into</legend>
             <Choice name="sl-list" value="new" checked={listMode === 'new'} onChange={edit(setListMode)}>Make a new list</Choice>
@@ -660,7 +682,7 @@ export default function SiteLists() {
 
             <FetchError error={targets.error} stale={lists.length > 0} what="site lists" />
           </> },
-          { title: 'Which policy', needs: stepNeeds[2], body: <>
+          { title: 'Which policy', short: 'Policy', needs: stepNeeds[2], body: <>
           <Field label="Policy" group>
             <FilterSelect label="Policy" value={policyId} placeholder="Select policy…"
               onChange={(v) => { setPolicyId(v); setPosition('0'); flow.markStale() }}
@@ -694,8 +716,8 @@ export default function SiteLists() {
           </Field>
 
           </> },
-          { title: 'Check', write: true, body: <p>Review the sites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
-          { title: 'Done', body: <p role="status">{flow.message}</p> },
+          { title: 'Check', short: 'Preview', write: true, body: <p>Review the sites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
+          { title: 'Done', short: 'Result', body: <p role="status">{flow.message}</p> },
         ]} />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.readOnly} />}
       <DailyProposals setup={dailySetup} why={dailyWhy} />

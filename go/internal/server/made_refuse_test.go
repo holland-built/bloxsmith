@@ -71,7 +71,7 @@ func wantRefusal(t *testing.T, name string, code int, res map[string]any, logs s
 func TestMadeRefuse_AConfirmThatChangedSaysSoAndPointsToDeleteAgain(t *testing.T) {
 	d, f := blockWorld(t, false)
 	code, res, logs := postReal(t, d, map[string]any{"kind": "address_block", "id": blockID, "dry": false, "confirm": "stale"}, nil)
-	wantRefusal(t, "stale confirm", code, res, logs, f, 409, "Press Delete again")
+	wantRefusal(t, "stale confirm", code, res, logs, f, 409, "Check again to see it as it is now.")
 }
 
 func TestMadeRefuse_ABlockedDeleteSaysWhatIsInside(t *testing.T) {

@@ -48,6 +48,7 @@ const SIZE_MAX = 29
 // account its preview was made for, and the server refuses it on any other.
 function useDeskFlow(job, onBuilt) {
   const [status, setStatus] = useState('idle')
+  const [live, setLive] = useState(false) // the request under way is the change itself
   const [preview, setPreview] = useState(null)
   const [message, setMessage] = useState(null)
   const [via, setVia] = useState(null)
@@ -66,6 +67,7 @@ function useDeskFlow(job, onBuilt) {
   async function post(input, dry, account) {
     const mine = ++gen.current
     setStatus('busy')
+    setLive(!dry)
     setError(null)
     setMessage(null)
     const r = await authFetch('/api/desk/run', { method: 'POST', body: JSON.stringify({ job, input, dry, account }) })
@@ -85,7 +87,7 @@ function useDeskFlow(job, onBuilt) {
   }
 
   return {
-    status, preview, message, error, reset, via,
+    status, applying: live && status === 'busy', preview, account: preview?.account, message, error, reset, via,
     async runPreview(input) {
       const j = await post(input, true)
       if (!j) return
@@ -407,7 +409,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
 
 // The five quick jobs share the same step order and keep only ordinary answers.
 // The existing single-page forms above remain available to Ask AI and More options.
-export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRestart, onMore }) {
+export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowed, onRestart, onMore }) {
   const initial = () => ({ space: '', spaceName: '', subnet: '', block: '', zone: '', template: '', site: '', customer: '', region: 'amer', server: true,
     cidr: '28', cloud: '', name: '', count: 1, type: 'A', value: '', ttl: '', mac: '', device: false, dnsOn: false, dnsZone: '',
     ...readDraft(localStorage, `job-${job}`, account), ...cleanAnswers(start),
@@ -418,6 +420,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const [a, setA] = useState(initial)
   const linked = useNetworkPrefill(job === 'ip' ? start : {})
   const [ticks, setTicks] = useState({ dns: true, ptr: false })
+  const ticked = useRef('') // the answers those ticks were made for
   const direct = useWriteFlow(job === 'ip' ? '/api/selfservice/allocate' : '/api/dns/records')
   const desk = useDeskFlow(job, onBuilt)
   const simple = job === 'ip' || job === 'dns'
@@ -524,7 +527,9 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return
     if (job === 'ip' && !a.subnet && subnet) setA((v) => ({ ...v, subnet: subnet.id }))
-    setTicks({ dns: true, ptr: false })
+    const answers = JSON.stringify(input())
+    if (ticked.current !== answers) setTicks({ dns: true, ptr: false })
+    ticked.current = answers
     if (simple) direct.runPreview(input(), job === 'ip' ? 'Get the address' : 'Create')
     else desk.runPreview(input())
   }
@@ -545,7 +550,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
     </QuickWritePreview></Suspense>
     : f.status === 'previewed' && <DeskPreview kind={job === 'network' ? 'network' : 'site'} res={desk.preview} where={`IP space ${a.spaceName || a.space}`}
       args={{ cidr: a.cidr, name: a.name.trim(), blockText: blocks.find((b) => b.id === a.block) ? blockLabel(blocks.find((b) => b.id === a.block)) : '', size: sizeWords(a.cidr), cloudName: cloud.name, server: a.server }} apply={() => apply(applyLabel)} />
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} initialStep={2} maxStep={f.status === 'applied' ? 5 : 4}
+  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={tenant} initialStep={2} maxStep={f.status === 'applied' ? 5 : 4}
     onRestart={onRestart} onFinish={onRestart} finishLabel="Start another"
     footer={<MoreJobOptions job={job} onOpen={() => onMore?.(a)} />}
     applyLabel={applyLabel} flow={{ ...f, mcpWrite, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,

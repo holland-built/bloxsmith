@@ -647,6 +647,7 @@ export function ManageRecordsPanel({ start = {} }) {
   const [ttl, setTtl] = useState('')
   const [comment, setComment] = useState('')
   const [held, setHeld] = useState(null) // snapshot taken at Preview time
+  const previewedOn = useRef() // the account that Preview was made for; the server refuses Update on any other
   const [status, setStatus] = useState('idle')
   const [stale, setStale] = useState(false)
   const [preview, setPreview] = useState(null)
@@ -710,6 +711,7 @@ export function ManageRecordsPanel({ start = {} }) {
           setStatus('idle'); setPreview(null)
           return
         }
+        previewedOn.current = j.account
         setPreview(j.would_update || j)
         setStale(editedWhileBusy.current)
         setStatus('previewed')
@@ -749,7 +751,7 @@ export function ManageRecordsPanel({ start = {} }) {
         return tokenFetch('/api/dns/records', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...buildBody(held), dry: false }),
+          body: JSON.stringify({ ...buildBody(held), dry: false, account: previewedOn.current }),
         }).then(async (r) => {
           const sent = await r.json().catch(() => null)
           const j2 = sent ?? {}
@@ -784,7 +786,7 @@ export function ManageRecordsPanel({ start = {} }) {
   // current identity. The button itself only opens and closes the box.
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
-  const confirmRef = useRef('')
+  const confirmRef = useRef(null)
   // Each check gets a number. Cancel, a new check or a new list retires the
   // running one, so its late answer cannot open a confirm box.
   const checkRef = useRef(0)
@@ -821,7 +823,7 @@ export function ManageRecordsPanel({ start = {} }) {
               setDeleteError(c.data?.blocked || c.data?.error || "Couldn't check that record, so it wasn't deleted. Try again.")
               return
             }
-            confirmRef.current = c.data.confirm
+            confirmRef.current = c.data
             setArmLabel(`${whoMade(c.data)} This deletes ${fresh.type} ${nm} -> ${fresh.dns_rdata}`)
             setArmedId(row.id)
           })
@@ -1005,7 +1007,7 @@ export function ManageAddressesPanel({ start = {} }) {
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
   const [releaseError, setReleaseError] = useState(null)
-  const confirmRef = useRef('')
+  const confirmRef = useRef(null)
   // Each check gets a number. Cancel, a new check or a new list retires the
   // running one, so its late answer cannot open a confirm box.
   const checkRef = useRef(0)
@@ -1038,7 +1040,7 @@ export function ManageAddressesPanel({ start = {} }) {
               setReleaseError(c.data?.blocked || c.data?.error || "Couldn't check that address, so it wasn't released. Try again.")
               return
             }
-            confirmRef.current = c.data.confirm
+            confirmRef.current = c.data
             setArmLabel(`${whoMade(c.data)} This releases ${fresh.address}${fresh.name ? ` (${fresh.name})` : ''}`)
             setArmedId(row.id)
           })

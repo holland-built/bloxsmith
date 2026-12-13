@@ -24,6 +24,49 @@ export function scopeWizardAccount(state, account) {
 export function stepItems(total, step) {
   return Array.from({ length: total }, (_, i) => ({ number: i + 1, current: i + 1 === step, clickable: i + 1 < step }))
 }
+// The short name beside a step's number; the question keeps its full heading.
+// The five-step jobs share these three. Any other page passes `short`.
+const STEP_NAMES = { 'What do you want to do': 'Job', 'Check what will be made': 'Preview', Built: 'Result' }
+export const stepName = ({ title, short }) => short || (Object.hasOwn(STEP_NAMES, title ?? '') ? STEP_NAMES[title] : title)
+// Which one control stands at the right of the footer. 'apply' is drawn by the
+// preview itself; 'none' leaves the place empty (nothing to apply).
+// `read` is how far the account beside Apply is known: until it is, there is
+// nothing to apply to ('unread' offers to ask again).
+export function wizardAction({ step, total, isWrite, flow, finish, read }) {
+  if (isWrite && flow && flow.status !== 'applied') {
+    if (flow.status === 'busy') return 'busy'
+    if (flow.status === 'idle' || flow.stale) return 'preview'
+    if (read === 'checking') return 'busy'
+    if (read === 'failed') return 'unread'
+    return flow.readOnly ? 'off' : 'apply'
+  }
+  if (step < total) return isWrite ? 'none' : 'next'
+  return finish ? 'finish' : 'none'
+}
+// Whether a review belongs to another account or an older permission: the
+// account changed, or changes were off when it was made and are allowed now.
+// A change on its way (applying) is no review, so it is left to finish.
+export function needsFreshPreview(was, now, status, applying = false) {
+  return !!was && !applying && ['previewed', 'busy'].includes(status) && (was.id !== now.id || (was.readOnly && !now.readOnly))
+}
+// A page that starts afresh for another account waits while a change is on its
+// way or its result is on screen. whenFree runs fn once nothing is held, unless
+// it is taken back first (the page was left).
+const holds = new Set(), waiting = new Set()
+export const pageHeld = () => holds.size > 0
+export function holdPage() {
+  const mine = {}
+  holds.add(mine)
+  return () => {
+    holds.delete(mine)
+    queueMicrotask(() => { if (!pageHeld()) for (const fn of [...waiting]) { waiting.delete(fn); fn() } })
+  }
+}
+export function whenFree(fn) {
+  if (pageHeld()) waiting.add(fn)
+  else fn()
+}
+export const dropWaiting = (fn) => waiting.delete(fn)
 export function resumeStep(requested, needs, max = needs.length, completed = false) {
   const n = Number(requested)
   if (completed) return n === needs.length ? needs.length : 1

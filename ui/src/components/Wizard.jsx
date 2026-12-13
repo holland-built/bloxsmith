@@ -1,15 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ColumnHeading } from './kit.jsx'
-import { FOCUS_RING, needsSentence, PreviewApply } from './ui.jsx'
+import { FOCUS_RING, needsSentence } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems } from '../lib/wizardState.js'
+import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage } from '../lib/wizardState.js'
 import { JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
 import './ax/choices.css'
 
-const WizardAccess = lazy(() => import('./WizardAccess.jsx'))
+const WizardReview = lazy(() => import('./WizardReview.jsx'))
 const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ default: m.QuickJob })))
 
 export function JobChoices({ job, account, onPick, allowed = () => true }) {
@@ -48,14 +48,14 @@ export function JobWizardStart({ job, start, allowed, account, onMore, ...props 
   }
   if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={fresh ? {} : start} account={account}
     allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
+  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
     { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 2 })} />,
       onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: 2 }); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
 }
 
-export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer }) {
+export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse }) {
   const hp = useHashParams()
   // Automate keeps the Editor mounted while another job is open. Its steps
   // and late write replies must not preview or navigate that other job.
@@ -63,14 +63,35 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const [requestedStep, setStep] = useState(hp.step || initialStep)
   const step = wizardStep(requestedStep, steps, maxStep, flow?.status)
   const [busy, setBusy] = useState(false)
+  // Where the foot of the question takes its Apply button from the preview.
+  const [foot, setFoot] = useState(null)
+  // Why the review has to be made again: changes were just allowed for this
+  // account, or the review turned out to be for another one.
+  const [granted, setGranted] = useState('')
+  const reviewedFor = useRef(null)
+  const lastPress = useRef(0)
   const panel = useRef(null)
   const entered = useRef(0)
   const lastStatus = useRef(flow?.status)
   const current = steps[step - 1]
   const isWrite = !!current.write
   const why = needsSentence(current.needs)
+  const flowBusy = flow?.status === 'busy'
+  // A change on its way, then its result, keep this page and the account the
+  // change was made on, even when another tab switches it. A failed one shows
+  // the account in use, because its review has to be made again.
+  const sending = !!flow?.applying, made = flow?.status === 'applied'
+  const answered = useRef(false)
+  if (sending) answered.current = true
+  else if (!made && !flow?.told && !(isWrite && flow?.error)) answered.current = false
+  const keep = sending || (active && answered.current)
+  useEffect(() => (keep ? holdPage() : undefined), [keep])
+  const named = useRef(inUse)
+  if (!sending && !made) named.current = inUse
+  const tenant = named.current
   const flowRef = useRef(flow)
   flowRef.current = flow
+  const preview = () => { setGranted(''); flowRef.current?.onPreview?.() }
   const stepsRef = useRef(steps)
   stepsRef.current = steps
   const move = (n) => {
@@ -90,8 +111,9 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (!active) return
     const heading = panel.current?.querySelector('h2')
     focusPageHeading(heading)
-    if (entered.current !== step && isWrite && flowRef.current?.status !== 'applied') flowRef.current?.onPreview?.()
+    if (entered.current !== step && isWrite && flowRef.current?.status !== 'applied') preview()
     entered.current = step
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, step, isWrite])
   useEffect(() => {
     if (!active) return
@@ -100,6 +122,29 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (isWrite && flow?.status === 'applied' && was !== 'applied' && step < steps.length) move(step + 1)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, flow?.status, isWrite])
+  // A preview is thrown away once the account or its permission is another, so
+  // Apply always follows a check made with the permission it will use. Only a
+  // finished read counts: one that failed allows nothing.
+  useEffect(() => {
+    if (tenant?.read && tenant.read !== 'known') return
+    const was = reviewedFor.current, now = { id: tenant?.id, readOnly: !!flow?.readOnly }
+    reviewedFor.current = now
+    if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status, sending)) return
+    flowRef.current?.reset?.()
+    setGranted(was.id === now.id && tenant?.writable ? 'Changes are allowed now.' : '')
+    focusPageHeading(panel.current?.querySelector('h2'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, flow?.readOnly, tenant?.id, tenant?.read, isWrite])
+  // The server names the account each preview was made for. When that is not the
+  // one named here, another tab has switched it: ask again whose name to show,
+  // and make the review again. A failed change asks too, as it may be why.
+  const moved = !!flow?.account && !!tenant?.id && flow.account !== tenant.id
+  useEffect(() => {
+    if (!tenant || !active || !isWrite || !(flow?.error || (moved && tenant.read === 'known' && flow.status === 'previewed'))) return
+    if (!flow.error) { flowRef.current?.reset?.(); setGranted('The account was switched.') }
+    window.dispatchEvent(new Event('bx:write-target'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, isWrite, flow?.error, flow?.status, moved, tenant?.read])
   const back = (n = step - 1) => {
     if (flowRef.current?.status === 'applied' && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     goBack(step, () => { flowRef.current?.reset?.(); flowRef.current?.markStale?.() })
@@ -110,36 +155,60 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     setBusy(true)
     try { if (await current.onNext?.() !== false) move(step + 1) } finally { setBusy(false) }
   }
-  return <section className="wizard" data-wizard={id} aria-label={title} onKeyDown={(e) => {
+  const action = wizardAction({ step, total: steps.length, isWrite, flow, finish: !!onFinish, read: tenant?.read })
+  const done = action === 'finish'
+  const again = /\banother\b/.test(finishLabel)
+  const account = tenant?.name && tenant.name !== 'This tenant' ? tenant.name : ''
+  // The second click of a double-click lands on whatever the first one put
+  // there, so it does nothing. A phone counts no clicks, so there it is time.
+  const ignoreSecond = (e) => {
+    if (!e.target.closest('.wizard-nav button')) return
+    const since = e.timeStamp - lastPress.current
+    lastPress.current = e.timeStamp
+    if (e.detail > 1 || (e.detail && e.nativeEvent.pointerType !== 'mouse' && since < 400)) e.stopPropagation()
+  }
+  // Every footer button: its look, its words and what it does.
+  const press = (look, label, onClick, props) => <button type="button" className={`wizard-${look} ${FOCUS_RING}`} onClick={onClick} {...props}>{label}</button>
+  return <section className="wizard" data-wizard={id} aria-label={title} onClickCapture={ignoreSecond} onKeyDown={(e) => {
     if (current.submitOnEnter && e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); next() }
-  }}>
-    <div className="wizard-count"><strong>{step} of {steps.length}</strong> <span>{current.title}</span></div>
-    <ol className="wizard-bar" aria-label="Steps" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-      {stepItems(steps.length, step).map(({ number, current: now, clickable }) => <li key={number} aria-current={now ? 'step' : undefined}>
-        <button type="button" disabled={!clickable || busy || flow?.status === 'busy'} onClick={() => back(number)} className={FOCUS_RING}
-          aria-label={`${number}. ${steps[number - 1].title}${now ? ', current step' : ''}`} data-done={number <= step}><span className="sr-only">{steps[number - 1].title}</span></button>
-      </li>)}
-    </ol>
-    <div ref={panel} className="wizard-body"><ColumnHeading id={`${id}-title`}>{current.title}</ColumnHeading>{current.body}</div>
-    {isWrite && flow && <div className="wizard-preview">
-      {flow.readOnly && <Suspense fallback={<p role="status">Checking permission…</p>}><WizardAccess /></Suspense>}
-      <PreviewApply {...flow} applyLabel={applyLabel} applyDisabled={flow.readOnly || flow.applyDisabled} part="outcome"
-        error={flow.error} message={flow.status === 'applied' ? flow.message : null}>
-        {flow.renderPreview}
-      </PreviewApply>
-      {flow.status === 'previewed' && !flow.stale && flow.recipe}
-      {(flow.status === 'busy') && <p role="status">{flow.busyLabel || 'Checking what will be made…'}</p>}
-      {(flow.status === 'idle' || flow.stale) && <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={flow.onPreview}>Preview</button>}
-    </div>}
-    {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
-    <div className="wizard-nav">
-      {step > 1 && (step < steps.length || (isWrite && flow?.status !== 'applied')) ? <button type="button" className={`wizard-back ${FOCUS_RING}`} disabled={busy || flow?.status === 'busy'} onClick={() => back()}>Back</button> : <span />}
-      {!isWrite && step < steps.length && <div className="wizard-next">
-        {current.skip && <button type="button" className={`wizard-back ${FOCUS_RING}`} onClick={() => move(step + 1)}>Skip for now</button>}
-        <button type="button" className={`wizard-primary ${FOCUS_RING}`} disabled={!!why || busy} aria-describedby={why ? `${id}-needs` : undefined} onClick={next}>{busy ? 'Saving…' : 'Next'}</button>
-      </div>}
-      {step === steps.length && onFinish && <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={onFinish}>{finishLabel}</button>}
+  }}><div className="wizard-split">
+    <div className="wizard-side">
+      <div className="wizard-about"><p className="wizard-name">{(job && JOB_TITLES[job]) || title}</p>
+        {account && <p className="wizard-fact"><span>Account</span> <strong>{account}</strong></p>}</div>
+      <ol className="wizard-bar" aria-label="Steps">
+        {stepItems(steps.length, step).map(({ number, current: now, clickable }) => <li key={number} aria-current={now ? 'step' : undefined}>
+          <button type="button" disabled={!clickable || busy || flowBusy} onClick={() => back(number)} className={FOCUS_RING}
+            aria-label={`${number}. ${stepName(steps[number - 1])}${now ? ', current step' : ''}`}>
+            <span className="wizard-num" aria-hidden="true">{number}</span><span className="wizard-step-name">{stepName(steps[number - 1])}</span></button>
+        </li>)}
+      </ol>
     </div>
-    {step < steps.length && footer && <div className="mt-4">{footer}</div>}
-  </section>
+    <div className="wizard-main">
+      <div className="wizard-question" tabIndex={0} role="region" aria-label={`Step ${step}: ${current.title}`}>
+        <div className="wizard-count">Step <strong>{step} of {steps.length}</strong></div>
+        <div ref={panel} className="wizard-body"><ColumnHeading id={`${id}-title`}>{current.title}</ColumnHeading>
+          {account && <p className="wizard-account">{account}{tenant.readOnly ? ' · Look only' : ''}</p>}
+          {current.body}</div>
+        {isWrite && flow && <div className="wizard-preview"><Suspense fallback={<p role="status">Loading the check…</p>}>
+          <WizardReview {...{ id, applyLabel, flow, foot, action, account, granted }} /></Suspense></div>}
+        {step < steps.length && footer && <div className="wizard-extra">{footer}</div>}
+      </div>
+      <div className="wizard-nav" ref={setFoot}>
+        <div className="wizard-lines" />
+        {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
+        {done ? again && press('back', finishLabel, onFinish)
+          : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
+        <div className="wizard-next">
+          {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
+          {action === 'next' && press('primary', busy ? 'Saving…' : 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
+          {action === 'preview' && press('primary', 'Preview', preview)}
+          {action === 'unread' && press('primary', 'Check again', tenant.reload)}
+          {action === 'busy' && press('primary', 'Working…', undefined, { disabled: true })}
+          {action === 'off' && press('primary', 'Preview only, changes are off', undefined, { disabled: true, 'aria-describedby': `${id}-off` })}
+          {done && (again ? <a className={`wizard-primary ${FOCUS_RING}`} href="#overview">Overview</a> : press('primary', finishLabel, onFinish))}
+        </div>
+        <div className="wizard-apply" />
+      </div>
+    </div>
+  </div></section>
 }

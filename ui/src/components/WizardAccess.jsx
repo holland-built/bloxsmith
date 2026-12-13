@@ -4,8 +4,9 @@ import { authFetch } from '../lib/authFetch.js'
 
 const ReadOnlySwitch = lazy(() => import('./ReadOnlySwitch.jsx'))
 
+// again: shown over a review, where allowing changes means previewing again.
 // The named account is carried through the confirmation, just as on Provision.
-export default function WizardAccess({ onChanged }) {
+export default function WizardAccess({ onChanged, again = false }) {
   const [target, setTarget] = useState(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -26,7 +27,9 @@ export default function WizardAccess({ onChanged }) {
     else setError('Could not change this permission. Try again.')
   }
   return <div className="wizard-access">
-    <p>{target?.writable ? 'Changes are allowed for this account.' : 'Look only. Preview works because it changes nothing.'}</p>
+    <p>{target?.writable ? 'Changes are allowed for this account.' : again && target
+      ? `Look only. To continue, allow changes for ${target.label || target.tenant} and preview again.`
+      : 'Look only. Preview works because it changes nothing.'}</p>
     {error && <p role="alert">{error} <button type="button" onClick={load}>Retry</button></p>}
     <div className="wizard-choice">
       <Switch checked={!!target?.writable} disabled={!target || busy} label="Allow changes"

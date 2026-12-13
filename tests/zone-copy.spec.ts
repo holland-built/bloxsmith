@@ -84,7 +84,8 @@ test('long clash, not-copied, failed and difference lists stop at a set height a
   await page.setViewportSize({ width: 1280, height: 900 });
   const wizard = await setup(page, { many: true, verified: false });
   const clashes = wizard.getByRole('table', { name: 'Records with different data' });
-  await expectBoundedScroll(clashes, clashes.getByRole('row').last(), 420);
+  // Shorter than the step's own area, so the headings stay in view at the last row.
+  await expectBoundedScroll(clashes, clashes.getByRole('row').last(), 320);
   await expect(clashes.getByRole('columnheader').first()).toBeInViewport();
   await wizard.getByText('Not copied (80)').click();
   const notCopied = wizard.getByText('skip-0 NAPTR: Test reason').locator('xpath=..');

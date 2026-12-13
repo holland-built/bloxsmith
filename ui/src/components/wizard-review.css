@@ -1,0 +1,11 @@
+/* The check step of a step-by-step job (WizardReview.jsx). Loaded with it, so
+   the job chooser does not download it. */
+.wizard-access, .wizard-preview { margin-top:16px; display:grid; gap:12px; }
+/* The preview's Apply stands in the same line as Back. What has to be read or
+   filled in first (the reason, the reference, MCP or API) comes before both. */
+.wizard-lines:not(:empty) { flex:1 0 100%; min-width:0; display:grid; gap:12px; font-size:var(--text-copy); }
+/* The footer already draws the one line above the change reference. */
+.wizard-lines > .border-t { margin-top:0; padding-top:0; border-top:0; }
+.wizard-apply:not(:empty) { display:contents; }
+.wizard-nav .wizard-apply > button { margin-left:auto; height:auto; min-width:82px; min-height:40px; }
+@media (pointer: coarse) { .wizard-nav .wizard-apply > button { min-height:44px; } }

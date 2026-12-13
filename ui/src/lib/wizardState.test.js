@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction } from './wizardState.js'
+import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction, stepName, wizardAction, needsFreshPreview, dropWaiting, holdPage, whenFree } from './wizardState.js'
 
 test('only named safe answers are saved; secrets and previews never survive', () => {
   const store = new Map()
@@ -54,4 +54,52 @@ test('step from the address follows each change and rejects invalid steps', () =
   assert.equal(wizardStep('5', steps, 5, 'applied'), 5)
   assert.equal(wizardStep('4', [{ body: 'choose' }, {}, {}, {}, {}]), 1)
   assert.equal(wizardStep('4', [{ body: 'choose' }, { body: 'where', needs: ['pick a space'] }, { body: 'details' }]), 2)
+})
+test('each step has a short name, and an unknown title keeps its own words', () => {
+  assert.deepEqual(['What do you want to do', 'Where', 'Details', 'Check what will be made', 'Built'].map((title) => stepName({ title })), ['Job', 'Where', 'Details', 'Preview', 'Result'])
+  for (const title of ['Zone', 'constructor', undefined]) assert.equal(stepName({ title }), title)
+  assert.equal(stepName({ title: 'Which list', short: 'List' }), 'List')
+})
+test('the footer offers exactly one next thing, and never Apply for an old or look-only review', () => {
+  const at = (step, flow, isWrite = false, finish = true) => wizardAction({ step, total: 5, isWrite, flow, finish })
+  assert.equal(at(1), 'next')
+  assert.equal(at(5), 'finish')
+  assert.equal(at(5, undefined, false, false), 'none')
+  assert.equal(at(4, { status: 'busy' }, true), 'busy')
+  assert.equal(at(4, { status: 'idle' }, true), 'preview')
+  assert.equal(at(4, { status: 'previewed', stale: true }, true), 'preview')
+  assert.equal(at(4, { status: 'previewed', stale: true, readOnly: true }, true), 'preview', 'a look-only account may still check again')
+  assert.equal(at(4, { status: 'previewed', readOnly: true }, true), 'off')
+  assert.equal(at(4, { status: 'previewed' }, true), 'apply')
+  assert.equal(at(4, { status: 'applied' }, true), 'none')
+  for (const [read, action] of [['checking', 'busy'], ['failed', 'unread'], ['known', 'apply']])
+    assert.equal(wizardAction({ step: 4, total: 5, isWrite: true, flow: { status: 'previewed' }, read }), action, 'no Apply until the account is known')
+})
+test('a review made while changes were off needs a fresh one once they are allowed', () => {
+  const off = { id: 'a', readOnly: true }, on = { id: 'a', readOnly: false }
+  assert.equal(needsFreshPreview(off, on, 'previewed'), true)
+  assert.equal(needsFreshPreview(off, on, 'busy'), true, 'a late look-only reply is dropped too')
+  assert.equal(needsFreshPreview(off, off, 'previewed'), false)
+  assert.equal(needsFreshPreview(on, on, 'previewed'), false)
+  assert.equal(needsFreshPreview(off, on, 'applied'), false)
+  assert.equal(needsFreshPreview(off, on, undefined), false)
+  assert.equal(needsFreshPreview(null, on, 'previewed'), false, 'the first answer is not a change')
+  assert.equal(needsFreshPreview(on, { id: 'b', readOnly: false }, 'previewed'), true, 'a review of another account')
+  assert.equal(needsFreshPreview(on, { id: 'b', readOnly: false }, 'busy', false), true, 'a check still running for another account')
+  assert.equal(needsFreshPreview(on, { id: 'b', readOnly: false }, 'busy', true), false, 'a change on its way is never dropped')
+})
+
+test('a page waits to start afresh until every change and its result are done with, and not at all once it is left', async () => {
+  const ran = []
+  whenFree(() => ran.push('free'))
+  assert.deepEqual(ran, ['free'], 'nothing held, so at once')
+  const one = holdPage(), two = holdPage()
+  const fresh = () => ran.push('fresh')
+  whenFree(fresh); whenFree(fresh)
+  const left = () => ran.push('left page')
+  whenFree(left)
+  one(); await null
+  assert.deepEqual(ran, ['free'], 'another change is still on its way')
+  two(); dropWaiting(left); await null
+  assert.deepEqual(ran, ['free', 'fresh'])
 })

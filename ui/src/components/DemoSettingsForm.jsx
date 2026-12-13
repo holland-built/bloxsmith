@@ -117,12 +117,12 @@ export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, 
       <button type="button" className="text-link underline" disabled={saving || flow?.status === 'busy'} onClick={() => { onChange?.(); setAllSettings(true) }}>Show all settings</button></>}
     steps={[
       ...DEMO_STEPS.map((step, index) => ({
-        title: step.title,
+        title: step.title, short: step.short,
         needs: demoNeeds(errors, index).length ? [`finish step ${index + 1}: ${step.title}`] : [],
         body: <>{step.keys.map(field)}{index === 0 && <p>Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.</p>}{index === 2 && message}</>,
         ...(index === 2 ? { onNext: save } : {}),
       })),
-      { title: 'Check', needs: ready || flow?.buildStarted || flow?.status === 'applied' ? [] : ['press Preview and fix any checks marked Not ready'], body: checkBody(demoPreviewNeed(errors)) },
+      { title: 'Check', short: 'Preview', needs: ready || flow?.buildStarted || flow?.status === 'applied' ? [] : ['press Preview and fix any checks marked Not ready'], body: checkBody(demoPreviewNeed(errors)) },
       { title: 'Build', write: true, body: buildBody },
     ]} />
 }

@@ -205,14 +205,20 @@ test('another job’s address step cannot preview the kept Editor or lose its an
 
 for (const width of [320, 1440]) {
   for (const route of ['demo', 'lists', 'automate?job=edit']) {
-    test(`${route} keeps one narrow wizard without sideways scrolling at ${width}px`, async ({ page }) => {
+    test(`${route} keeps one full-width wizard without sideways scrolling at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/#${route}`);
       const box = wizard(page);
       await expect(box).toBeVisible();
       const bounds = (await box.boundingBox())!;
-      expect(bounds.width).toBeLessThanOrEqual(560);
-      if (width === 1440) expect(bounds.width).toBeCloseTo(560, 0);
+      // The picked layout fills the page: steps beside the question when wide, above it when narrow.
+      const side = (await box.getByRole('list', { name: 'Steps', exact: true }).boundingBox())!;
+      const question = (await box.locator('.wizard-question').boundingBox())!;
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      if (width === 1440) {
+        expect(bounds.width).toBeGreaterThan(route === 'demo' ? 900 : 1080); // the Demo server page is narrower
+        expect(side.x + side.width).toBeLessThanOrEqual(question.x);
+      } else expect(side.y + side.height).toBeLessThanOrEqual(question.y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await expect(box.getByRole('list', { name: 'Steps', exact: true }).locator(':scope > li')).toHaveCount(5);
     });

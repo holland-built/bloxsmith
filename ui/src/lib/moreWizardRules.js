@@ -1,9 +1,9 @@
 import { MAX_SITES } from './siteList.js'
 
 export const DEMO_STEPS = [
-  { title: 'Your Proxmox host', keys: ['pve', 'pveName', 'pveIp', 'pool'] },
-  { title: 'The demo network', keys: ['bridge', 'subnet', 'gateway'] },
-  { title: 'Image, sign-up code and size', keys: ['image', 'joinToken', 'ram', 'cores', 'disk'] },
+  { title: 'Your Proxmox host', short: 'Host', keys: ['pve', 'pveName', 'pveIp', 'pool'] },
+  { title: 'The demo network', short: 'Network', keys: ['bridge', 'subnet', 'gateway'] },
+  { title: 'Image, sign-up code and size', short: 'Server', keys: ['image', 'joinToken', 'ram', 'cores', 'disk'] },
 ]
 
 const ipv4 = (v) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every(n => Number(n) <= 255)
