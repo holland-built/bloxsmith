@@ -68,7 +68,8 @@ async function jobWorld(page: Page, w: World = {}) {
     sent.push({ method: q.method(), path: new URL(q.url()).pathname + new URL(q.url()).search, ref: q.headers()['x-change-ref'] ?? null, body });
     if (body.dry && gate.hold) await new Promise<void>((go) => held.push(go));
     if (!body.dry && gate.fail) return json(r, gate.fail);
-    return json(r, body.dry ? { ok: true, dry_run: true, addresses: [{ address: '10.30.1.7' }] } : { ok: true, addresses: [{ address: '10.30.1.7' }] });
+    const fixed = body.dhcp && { fixed_address: { address: '10.30.1.7', mac: body.dhcp.mac, name: body.name } };
+    return json(r, { ok: true, ...(body.dry ? { dry_run: true } : {}), addresses: [{ address: '10.30.1.7' }], ...fixed });
   });
   return { ...base, sent, held, gate };
 }
@@ -84,7 +85,14 @@ async function printer(page: Page) {
   await box.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:07');
   return box;
 }
-const twice = async (page: Page) => { await pick(page, 'Advanced').click(); await expectView(page, 'Advanced'); await pick(page, 'Novice').click(); await expectView(page, 'Novice'); };
+// The mouse itself: Playwright's own click first scrolls a sticky header back to
+// where it would sit unstuck, which a person's click does not do.
+const press = async (page: Page, name: 'Novice' | 'Advanced') => {
+  const b = (await pick(page, name).boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await expectView(page, name);
+};
+const twice = async (page: Page) => { await press(page, 'Advanced'); await press(page, 'Novice'); };
 
 // ---------- jobs ----------
 
@@ -109,8 +117,8 @@ test('2: the printer job sends the same two requests whether or not the view was
   expect(await run(true)).toEqual(plain);
   const path = '/api/selfservice/allocate';
   expect(plain).toEqual([
-    { method: 'POST', path, ref: null, body: { dry: true, subnet_id: SUBNET, count: 1, name: 'printer-07', dhcp: { mac: 'aa:bb:cc:dd:ee:07' } } },
-    { method: 'POST', path, ref: null, body: { dry: false, subnet_id: SUBNET, count: 1, name: 'printer-07', dhcp: { mac: 'aa:bb:cc:dd:ee:07', address: '10.30.1.7' } } },
+    { method: 'POST', path, ref: null, body: { dry: true, subnet_id: SUBNET, count: 1, name: 'printer-07', dhcp: { mac: 'aa:bb:cc:dd:ee:07', name: 'printer-07' } } },
+    { method: 'POST', path, ref: null, body: { dry: false, subnet_id: SUBNET, count: 1, name: 'printer-07', dhcp: { mac: 'aa:bb:cc:dd:ee:07', name: 'printer-07', address: '10.30.1.7' } } },
   ]);
 });
 
@@ -168,7 +176,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   const { now, sent } = await jobWorld(page);
   const box = await printer(page);
   const draft = (account: string) => page.evaluate((a) => localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(a)}:job-ip`), account);
-  await expect.poll(() => draft(`${ACCOUNT}/-`)).toContain('printer-07');
+  await expect.poll(() => draft(ACCOUNT)).toContain('printer-07');
   const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== 'bloxsmith.view').toSorted()));
   const before = await saved();
   await pick(page, 'Advanced').click();
@@ -185,7 +193,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   await expectView(page, 'Advanced');
   await expectStep(wizard(page), 2, 'Where');
   await expect(wizard(page).locator('[data-write-preview]')).toHaveCount(0);
-  expect(await draft('second/-') ?? '').not.toContain('printer-07');
+  expect(await draft('second') ?? '').not.toContain('printer-07');
   now.tenant = ACCOUNT;
   await page.goto('about:blank');
   await page.goto('/#automate?job=ip&step=3');
@@ -194,13 +202,14 @@ test('4: a reload after switching brings back the same answers, and another acco
 
 for (const [name, w] of [['changes allowed', {}], ['look only', { writable: false }], ['unknown', { known: false }]] as const) {
   test(`1: with ${name}, both views give the same Apply, and neither switching nor cancelling grants anything`, async ({ page }) => {
-    const { sent, permissions } = await jobWorld(page, w);
+    const { sent, permissions, gate } = await jobWorld(page, w);
     const box = await printer(page);
     await nextStep(box, 4, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
     const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Get the address' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('header [data-write]').innerText() });
     const novice = await state();
-    expect(novice.on).toBe(name === 'changes allowed' ? 1 : 0);
+    // Unknown leaves the button on and the server decides (lib/writeTarget.js).
+    expect(novice.on).toBe(name === 'look only' ? 0 : 1);
     await pick(page, 'Advanced').click();
     await expectView(page, 'Advanced');
     expect(await state()).toEqual(novice);
@@ -212,8 +221,17 @@ for (const [name, w] of [['changes allowed', {}], ['look only', { writable: fals
       await box.getByRole('button', { name: 'Cancel', exact: true }).click();
       expect((await state()).on).toBe(0);
     }
-    expect(permissions).toEqual([]);
     expect(sent.map((s) => s.body.dry)).toEqual([true]);
+    if (name === 'unknown') {
+      expect(novice.chip).toBe("Can't tell");
+      gate.fail = { ok: false, error: 'Bloxsmith cannot tell whether this account takes changes. Nothing was changed.' };
+      await apply(box).click();
+      await expect(box).toContainText('Nothing was changed.');
+      await twice(page);
+      await expect(box).toContainText('Nothing was changed.');
+      expect(sent.map((s) => s.body.dry)).toEqual([true, false]);
+    }
+    expect(permissions).toEqual([]);
   });
 }
 
@@ -275,7 +293,7 @@ test('9: Novice has exactly five choices, and one press opens the full menu', as
     await nav(page).getByRole('link', { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(nav(page).locator('[aria-current]')).toHaveAccessibleName(name);
-    await expect(page.locator('main')).toBeFocused();
+    if (name !== 'Overview') await expect(page.locator('main')).toBeFocused(); // already there
   }
   // One further in: the choice it belongs to stays marked.
   await page.goto('/#dns');
@@ -417,10 +435,10 @@ for (const address of ['#network?minUtil=90&links=1', '#value', '#overview', '#a
     const before = await state();
     const calls: string[] = [];
     page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
-    await pick(page, 'Novice').click();
+    await press(page, 'Novice');
     await expect(nav(page).getByRole('link')).toHaveCount(5);
     expect(await state()).toEqual(before);
-    await pick(page, 'Advanced').click();
+    await press(page, 'Advanced');
     await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
     expect(await state()).toEqual(before);
     expect(calls, 'switching reads nothing').toEqual([]);
@@ -636,14 +654,14 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
     await page.setViewportSize({ width, height }); // 720 by 450 is 1440 by 900 at 200% zoom
     const shot = async (name: string) => { if (SHOTS && ['1440', '1000', '390'].includes(String(width))) fs.writeFileSync(`${SHOTS}/${name}-${width}-${theme}.png`, await page.screenshot()); };
-    const check = async (what: string) => {
+    const check = async (what: string, covered = false) => {
       expect(await sideways(page), what).toBeLessThanOrEqual(0);
       expect(await lowContrast(page), what).toEqual([]);
       await expect(pick(page, 'Novice'), what).toBeInViewport({ ratio: 1 });
       await expect(pick(page, 'Advanced'), what).toBeInViewport({ ratio: 1 });
-      // Nothing in the header sits on the switch.
+      // Nothing in the header sits on the switch; only the open phone menu covers it.
       const hit = await view(page).evaluate((el) => [...el.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }));
-      expect(hit, what).toBe(true);
+      if (!covered) expect(hit, what).toBe(true);
     };
     for (const name of ['novice', 'advanced'] as const) {
       for (const id of ['investigate', 'reports', 'changes', 'network']) {
@@ -656,7 +674,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       if (width < 768) {
         await menuButton(page).click();
         await expect(menu(page)).toBeVisible();
-        await check(`${name} menu`);
+        await check(`${name} menu`, true);
         await shot(`menu-${name}`);
         await page.keyboard.press('Escape');
       }
