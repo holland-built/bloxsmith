@@ -162,7 +162,7 @@ test('held DNS headlines survive a failed refresh', async () => {
   const compare = await import('./dnsCompare.js')
   const severity = await import('./severity.js')
   const headlines = pageReader('../tabs/Dns.jsx', 'headlines', {
-    ...compare, ...severity, signing: pageReader('../tabs/Dns.jsx', 'signing'),
+    ...compare, ...severity, ...await import('./cappedLists.js'), signing: pageReader('../tabs/Dns.jsx', 'signing'),
     ttlChecked: pageReader('../tabs/Dns.jsx', 'ttlChecked'),
     hasIssues: () => false, clock: String, fmtQps: String, SERVICES_LIMIT: 200,
   })
@@ -179,6 +179,7 @@ test('held DNS headlines survive a failed refresh', async () => {
 test('held DHCP lease headline survives a failed refresh', async () => {
   const headlines = pageReader('../tabs/Network.jsx', 'headlines', {
     ...await import('./measured.js'), ...await import('./utilBands.js'), ...await import('./severity.js'),
+    ...await import('./cappedLists.js'),
   })
   const error = new Error('refresh failed')
   const count = (data) => headlines([], {}, 'empty', { data, error }).find((r) => r.label === 'Leases').value

@@ -224,7 +224,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 			return aiReadFailed("DNS views", viewsErr)
 		}
 		zonesD, zonesErr := s.restRows(ctx, "/api/ddi/v1/dns/auth_zone",
-			map[string]string{"_fields": "fqdn,view,zone_authority", "_limit": "5000"})
+			map[string]string{"_fields": "fqdn,view,zone_authority", "_limit": onePast(authZoneListLimit)})
 		if zonesErr != nil {
 			return aiReadFailed("DNS zones", zonesErr)
 		}
@@ -233,17 +233,23 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 			m := asMap(v)
 			vm[getStr(m["id"])] = getStr(m["name"])
 		}
+		zonesD, more := cutToLimit(zonesD, authZoneListLimit)
+		var zones any = cappedPayload(normZones(zonesD, vm), aiSampleCap, "DNS zones")
+		if more {
+			zones = partialList(normZones(zonesD, vm), authZoneListLimit, "DNS zones", false)
+		}
 		return jstr(map[string]any{
 			"views": cappedPayload(normViews(viewsD), aiSampleCap, "DNS views"),
-			"zones": cappedPayload(normZones(zonesD, vm), aiSampleCap, "DNS zones"),
+			"zones": zones,
 		})
 
 	case "get_dhcp_leases":
 		rows, err := s.restRows(ctx, "/api/ddi/v1/dhcp/lease",
-			map[string]string{"_fields": "address,hostname,state", "_limit": "5000"})
+			map[string]string{"_fields": "address,hostname,state", "_limit": onePast(leaseListLimit)})
 		if err != nil {
 			return aiReadFailed("DHCP leases", err)
 		}
+		rows, more := cutToLimit(rows, leaseListLimit)
 		data := normLeases(rows)
 		noun := "DHCP leases"
 		if sub := aiStr(args["subnet"]); sub != "" {
@@ -259,6 +265,9 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 			// noun still has to say a filter was applied, or "12 DHCP leases exist
 			// in total" reads as the whole tenant.
 			noun = "DHCP leases under " + sub
+		}
+		if more {
+			return jstr(partialList(data, leaseListLimit, noun, aiStr(args["subnet"]) != ""))
 		}
 		if len(data) == 0 {
 			return "No lease data."
@@ -641,6 +650,31 @@ func partialHosts(matched []map[string]any, status string, checked, total int) a
 		Truncated bool             `json:"truncated"`
 		Sample    []map[string]any `json:"sample"`
 	}{summary, untrustedNotice, len(matched), checked, len(sample), true, sample}
+}
+
+// partialList is the answer for a list that was cut at its row limit. Like
+// partialHosts it has no total_count, which the model takes as exact. With a
+// filter, only more rows are known to exist, not more matches.
+func partialList(matched []map[string]any, limit int, noun string, filtered bool) any {
+	sample := capMaps(matched, aiSampleCap)
+	rest := "more exist and were not read, so the total is not known."
+	if filtered {
+		rest = "other rows were not read, and whether any of them match is not known."
+	}
+	summary := fmt.Sprintf("%d %s among the first %d read; %s",
+		len(matched), countedNoun(len(matched), noun), limit, rest)
+	if len(sample) < len(matched) {
+		summary += fmt.Sprintf(" The %d below are a sample, not the full list.", len(sample))
+	}
+	return struct {
+		Summary   string           `json:"summary"`
+		Untrusted string           `json:"UNTRUSTED_DATA_NOTICE"`
+		Matched   int              `json:"matched_among_read"`
+		Read      int              `json:"rows_read"`
+		Returned  int              `json:"returned"`
+		Truncated bool             `json:"truncated"`
+		Sample    []map[string]any `json:"sample"`
+	}{summary, untrustedNotice, len(matched), limit, len(sample), true, sample}
 }
 
 // countedNoun keeps "1 hosts exist" from reaching either the model or the
