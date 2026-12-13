@@ -114,6 +114,9 @@ func (d *Deps) labState(w http.ResponseWriter, r *http.Request) {
 	for _, b := range builds {
 		b.Running = running && (b.Status == "building" || b.Status == "removing")
 	}
+	if err == nil && builds == nil {
+		builds = []*lab.Build{} // none yet, which is not the same as unread
+	}
 	out["builds"] = builds
 	if why == "" {
 		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
@@ -177,7 +180,7 @@ func (d *Deps) labPreview(w http.ResponseWriter, r *http.Request, body map[strin
 	}
 	id := newLabPreviewID()
 	d.labPreviews.Store(id, labPreviewed{p, e.Account, time.Now()})
-	d.json(w, r, 200, map[string]any{"ok": true, "preview": id, "plan": p})
+	d.json(w, r, 200, map[string]any{"ok": true, "preview": id, "plan": p, "account": e.Account})
 }
 
 // labBuild builds exactly one previewed plan, once.
@@ -220,7 +223,7 @@ func (d *Deps) labTeardown(w http.ResponseWriter, r *http.Request, body map[stri
 			labFail(d, w, r, err)
 			return
 		}
-		d.json(w, r, 200, map[string]any{"ok": true, "dry_run": true, "plan": plan})
+		d.json(w, r, 200, map[string]any{"ok": true, "dry_run": true, "plan": plan, "account": e.Account})
 		return
 	}
 	b, err := e.Teardown(context.WithoutCancel(r.Context()), str(body, "id"))

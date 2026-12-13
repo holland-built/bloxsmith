@@ -7,6 +7,9 @@ import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError } from '../c
 import { useApi } from '../lib/api.js'
 import { withChangeRef, withToken } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
+import { useReadOnly } from '../lib/writeTarget.js'
+import { accountStop, serverCost, sure } from '../lib/realAccount.js'
+import RealAccount from '../components/RealAccount.jsx'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 import Button from '../components/ax/Button.jsx'
 
@@ -44,16 +47,45 @@ function stream(url, onFrame) {
   })
 }
 
+// The account the preview named goes back with the change, so the server can
+// refuse it on any other.
+const sameAccount = (preview) => (preview?.account === undefined ? '' : `&account=${encodeURIComponent(preview.account)}`)
+
 function Mark({ state }) {
   const map = { ok: ['Done', COLORS.ok], fail: ['Failed', COLORS.crit], start: ['Running', COLORS.link] }
   const [txt, col] = map[state] || ['Waiting', 'var(--color-muted)']
   return <span className="text-note font-medium" style={{ color: col }}>{txt}</span>
 }
 
+// What a removal did: gone, still there, and what it always keeps, apart. With
+// no answer it says so, and never calls the rest removed.
+function Removed({ did, left, unread, error, onClose }) {
+  const list = (title, items, mark) => items?.length > 0 && <div data-removed={mark}><p className="font-semibold">{title}</p>
+    <ul className="list-disc pl-5">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+  return <div className="text-note flex flex-col gap-2" role={error ? 'alert' : 'status'} data-removal-result="">
+    {error && <p className="text-crit">{error}</p>}
+    {list('Removed', did, 'gone')}
+    {error && (unread ? <p>Bloxsmith could not read what is left. Press Tear down to check.</p> : list('Not confirmed as removed. Press Tear down to check these again', left, 'left'))}
+    <p data-removed="kept">Kept: the shared demo network, for the next run.</p>
+    <button type="button" className="underline self-start" onClick={onClose}>Close</button>
+  </div>
+}
+
 export default function DemoServer() {
   const status = useApi('/api/demo/status')
   const refGate = useRefGate()
+  const tenant = sure(useReadOnly())
   const st = status.data
+  // A run that is still going, started here, in another tab or before this page
+  // was opened. It is read again until it ends, and nothing starts beside it.
+  const going = (st?.runs || []).find((r) => r.status === 'building' || r.status === 'removing')
+  const goingSays = going && `Demo server ${going.ip || going.change} is still being ${going.status === 'building' ? 'built' : 'removed'}.`
+  const { refetch } = status
+  useEffect(() => {
+    if (!going) return undefined
+    const t = setInterval(refetch, 20000)
+    return () => clearInterval(t)
+  }, [going, refetch])
   const [built, setBuilt] = useState(false)
   const [buildStarted, setBuildStarted] = useState(false)
 
@@ -64,8 +96,10 @@ export default function DemoServer() {
   const [buildErr, setBuildErr] = useState(null)
   const [codeTab, setCodeTab] = useState('ip')
 
-  const [removing, setRemoving] = useState(null) // {change, removes, phase}
+  const [removing, setRemoving] = useState(null) // {change, removes, phase, account}
+  const [removed, setRemoved] = useState(null) // the last removal: {change, gone, left, error}
   const logRef = useRef(null)
+  const checking = useRef(false)
 
   useEffect(() => { logRef.current?.scrollTo?.(0, logRef.current.scrollHeight) }, [notes])
 
@@ -77,18 +111,21 @@ export default function DemoServer() {
   }
 
   async function preview() {
+    if (checking.current) return
+    checking.current = true
     setBusy(true); setPlan(null); setBuildErr(null); setBuilt(false)
     const end = await stream('/api/provision/demo/stream?dry=1', () => {})
+    checking.current = false
     if (end.error) setBuildErr(end.error)
     else setPlan(end)
     setBusy(false)
   }
 
   async function build() {
-    if (!plan?.ready || busy) return
+    if (!plan?.ready || busy || going || stop) return
     setBuildStarted(true)
     setBusy(true); setSteps({}); setNotes([]); setBuildErr(null)
-    const end = await stream('/api/provision/demo/stream?dry=0', (j) => onEvent(j.event))
+    const end = await stream(`/api/provision/demo/stream?dry=0${sameAccount(plan)}`, (j) => onEvent(j.event))
     if (end.error) setBuildErr(end.error)
     else setBuilt(true)
     setPlan(null)
@@ -99,14 +136,22 @@ export default function DemoServer() {
   async function removePreview(change) {
     setRemoving({ change, phase: 'checking' })
     const end = await stream(`/api/teardown/demo/stream?dry=1&change=${encodeURIComponent(change)}`, () => {})
-    setRemoving(end.error ? { change, phase: 'error', error: end.error } : { change, phase: 'confirm', removes: end.removes || [] })
+    setRemoving(end.error ? { change, phase: 'error', error: end.error } : { change, phase: 'confirm', removes: end.removes || [], account: end.account })
   }
 
   async function removeRun(change) {
+    const { account } = removing || {}
+    if (removing?.phase !== 'confirm') return
     setRemoving({ change, phase: 'removing' })
-    setNotes([]); setSteps({})
-    const end = await stream(`/api/teardown/demo/stream?dry=0&change=${encodeURIComponent(change)}`, (j) => onEvent(j.event))
-    setRemoving(end.error ? { change, phase: 'error', error: end.error } : null)
+    setRemoved(null)
+    const did = []
+    const end = await stream(`/api/teardown/demo/stream?dry=0&change=${encodeURIComponent(change)}${sameAccount({ account })}`, (j) => { if (j.event?.note && j.event.state !== 'fail') did.push(j.event.note) })
+    // A refusal sent nothing, so there is nothing to list.
+    if (end.outcome === 'not-sent') { setRemoving({ change, phase: 'error', error: end.error }); return }
+    // After a stop part way, ask the run's own record what it still holds.
+    const after = end.error ? await stream(`/api/teardown/demo/stream?dry=1&change=${encodeURIComponent(change)}`, () => {}) : null
+    setRemoved({ change, error: end.error, did, left: after?.removes, unread: !!after?.error })
+    setRemoving(null)
     status.refetch()
   }
 
@@ -114,25 +159,39 @@ export default function DemoServer() {
   const stepList = st?.steps || []
   const runs = st?.runs || []
   const reset = () => { setPlan(null); setBuildErr(null); setBuilt(false); setBuildStarted(false) }
-  const buildProgress = <div className="flex flex-col gap-3">
-    {built ? <p role="status">The demo server is built. See Runs below for its address.</p> : <p>Build it creates the demo server and its network items. Nothing is built until you press it.</p>}
+  const progress = <>
     <ol className="flex flex-col gap-2 list-decimal pl-5">{stepList.map((s) => <li key={s.ID} className="text-copy">
       <div className="flex items-baseline gap-2 flex-wrap"><span>{s.Says}</span><Mark state={steps[s.ID]} /></div>
     </li>)}</ol>
     {notes.length > 0 && <div ref={logRef} className="text-note max-h-64 overflow-auto rounded-control p-2 bg-field" aria-live="polite">
       {notes.map((n, i) => <div key={i} className={n.text ? '' : 'text-muted'}>{n.text ? `${n.step}: ${n.text}` : n.line}</div>)}
     </div>}
+  </>
+  const buildProgress = <div className="flex flex-col gap-3">
+    {built && <p role="status">The demo server is built. See Runs below for its address.</p>}
+    {progress}
   </div>
-  const check = (why) => <div className="flex flex-col gap-3">
+  const checks = (list) => <ul className="flex flex-col gap-1.5">{list?.map((c) => <li key={c.says} className="text-copy">
+    <span style={{ color: c.ok ? COLORS.ok : COLORS.crit }}>{c.ok ? 'Ready' : 'Not ready'}</span>{' '}{c.says}
+    {!c.ok && c.fix && <div className="text-note text-muted pl-4">{c.fix}</div>}
+  </li>)}</ul>
+  const check = <div className="flex flex-col gap-3">
     <p>Preview checks the connection, image and demo network. It builds nothing.</p>
-    <Button variant={plan?.ready ? 'secondary' : 'primary'} disabled={busy || !!why} aria-describedby={why ? 'demo-preview-needs' : undefined}
-      onClick={preview} label={busy ? 'Checking…' : 'Preview'} />
-    {why && <p id="demo-preview-needs">To preview, {why}.</p>}
-    {plan && <ul className="flex flex-col gap-1.5">{plan.checks?.map((c) => <li key={c.says} className="text-copy">
-      <span style={{ color: c.ok ? COLORS.ok : COLORS.crit }}>{c.ok ? 'Ready' : 'Not ready'}</span>{' '}{c.says}
-      {!c.ok && c.fix && <div className="text-note text-muted pl-4">{c.fix}</div>}
-    </li>)}</ul>}
-    {buildErr && <p role="alert" className="text-crit">{buildErr}</p>}
+    {going && <p role="status" data-demo-going="" className="text-copy text-warn">{goingSays} You cannot start another until it finishes. This page checks every 20 seconds.</p>}
+    {buildStarted && progress}
+    {plan && !plan.ready && <><p>Fix what is marked Not ready, then press Preview again.</p>{checks(plan.checks)}</>}
+  </div>
+  // What Build it would make, for which account. No Build it while another run
+  // is going, or when the account is unknown or no longer the previewed one.
+  const stop = accountStop(tenant, plan?.account)
+  const review = (apply) => plan?.ready && <div className="flex flex-col gap-3">
+    <RealAccount tenant={tenant} />
+    {stop && <p role="status" className="text-copy text-warn">{stop}</p>}
+    <p className="text-copy font-semibold">Build it makes one demo server and what it needs:</p>
+    {stepList.length > 0 && <ol className="flex flex-col gap-1 list-decimal pl-5 text-copy">{stepList.map((s) => <li key={s.ID}>{s.Says}</li>)}</ol>}
+    <p className="text-copy">{serverCost(plan.size)}</p>
+    {checks(plan.checks)}
+    {!going && !stop && apply('Build it')}
   </div>
 
   return (
@@ -146,16 +205,16 @@ export default function DemoServer() {
             <FeedUnavailable label="Couldn't load Settings" reason={status.error?.message} />
           ) : <>
             <FetchError error={status.error} stale={!!st} what="the demo server status" />
-            <DemoSettingsForm st={st} wizard onSaved={status.refetch} onChange={reset} ready={!!plan?.ready}
+            <RealAccount tenant={tenant} note="Building a demo server creates real items in Infoblox and a server on your Proxmox computer." />
+            <DemoSettingsForm st={st} wizard onSaved={status.refetch} onChange={reset} tenant={tenant}
               checkBody={check} buildBody={buildProgress} flow={{
-                status: busy ? 'busy' : built ? 'applied' : plan ? 'previewed' : 'idle',
-                buildStarted, busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
-                error: buildErr, reset, onPreview: () => { if (!plan) preview() }, onApply: build,
+                // Checks that did not pass leave nothing to build, so Preview is offered again.
+                status: busy ? 'busy' : built ? 'applied' : plan?.ready ? 'previewed' : 'idle',
+                applying: busy && !!plan?.ready, account: plan?.account, readOnly: !!tenant?.readOnly,
+                busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
+                error: buildErr, reset, onPreview: () => { if (!plan?.ready) preview() }, onApply: build,
                 applyDisabled: !plan?.ready,
-                renderPreview: (apply) => {
-                  if (plan?.ready) return <div>{apply('Build it')}</div>
-                  return buildStarted && plan ? check('') : null
-                },
+                renderPreview: review,
               }} />
           </>}
         </div>
@@ -210,18 +269,19 @@ export default function DemoServer() {
                         <td className="py-2">
                           {r.status !== 'removed' && removing?.change !== r.change && (
                             <>
-                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!removing || !!tearDownOff(r, st.tenant)}
+                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!going || !!removing || !!tearDownOff(r, st.tenant)}
                                 aria-describedby={tearDownOff(r, st.tenant) ? `off-${r.change}` : undefined} onClick={() => removePreview(r.change)}>Tear down</button>
                               {tearDownOff(r, st.tenant) && <div id={`off-${r.change}`} className="text-note text-muted">{tearDownOff(r, st.tenant)}</div>}
                             </>
                           )}
                           {removing?.change === r.change && removing.phase === 'confirm' && (
                             <div className="flex flex-col gap-2">
+                              <RealAccount tenant={tenant} />
                               <div className="text-note">This removes:</div>
                               <ul className="text-note list-disc pl-5">{removing.removes.map((x) => <li key={x}>{x}</li>)}</ul>
                               <div className="flex gap-2">
                                 {refGate.box}
-                                <Button variant="destructive" disabled={refGate.blocked} onClick={() => removeRun(r.change)} label="Remove these" />
+                                <Button variant="destructive" disabled={refGate.blocked || !!accountStop(tenant, removing.account)} onClick={() => removeRun(r.change)} label="Remove these" />
                                 <Button onClick={() => setRemoving(null)} label="Keep these" />
                               </div>
                             </div>
@@ -229,6 +289,7 @@ export default function DemoServer() {
                           {removing?.change === r.change && (removing.phase === 'checking' || removing.phase === 'removing') && (
                             <span className="text-note text-muted">{removing.phase === 'checking' ? 'Checking…' : 'Removing…'}</span>
                           )}
+                          {removed?.change === r.change && !removing && <Removed {...removed} onClose={() => setRemoved(null)} />}
                           {removing?.change === r.change && removing.phase === 'error' && (
                             <div className="text-note" role="alert" style={{ color: COLORS.crit }}>{removing.error}
                               <button className="underline ml-2" onClick={() => setRemoving(null)}>Close</button></div>

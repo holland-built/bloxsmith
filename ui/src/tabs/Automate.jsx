@@ -12,6 +12,9 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 // Shown only under a preview.
 const LazyDeskPreview = lazy(() => import('../components/DeskPreview.jsx'))
+// Build a demo: its account line, and the check that names the account.
+const DemoNote = lazy(() => import('../components/DemoNote.jsx'))
+const DemoReview = lazy(() => import('../components/DemoReview.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { sizeWords, withSize } from '../lib/sizes.js'
@@ -26,6 +29,7 @@ import { quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
 import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
+import { sure } from '../lib/realAccount.js'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
 const QuickWritePreview = lazy(() => import('../components/WritePreview.jsx'))
@@ -240,11 +244,11 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
   )
 }
 
-export function DemoJob({ onBuilt, ro, start = {}, more }) {
+export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
   const [space, setSpace] = useState({ id: '', name: '' })
   const [customer, setCustomer] = useState(start.customer || '')
   const [region, setRegion] = useState(start.region || 'amer')
-  const [server, setServer] = useState(start.include_server ?? true)
+  const [server, setServer] = useState(false) // only a tick adds the server
   const flow = useDeskFlow('demo', onBuilt)
   const { reset } = flow
   const pickSpace = useCallback((id, name) => { setSpace({ id, name: name || '' }); reset() }, [reset])
@@ -253,6 +257,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <Suspense><DemoNote tenant={tenant} /></Suspense>
       <SpacePicker value={space.id} onChange={pickSpace} />
       <label className="flex flex-col gap-1 text-note text-muted">
         Customer or call name
@@ -275,6 +280,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
         <input type="checkbox" className="ax-choice" checked={server} onChange={(e) => { setServer(e.target.checked); reset() }} />
         Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)
       </label>
+      {start.include_server && !server && <Suspense><DemoNote asked /></Suspense>}
       {more?.()}
       <PreviewApply
         status={flow.status}
@@ -291,9 +297,9 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
         message={flow.message}
       >
         {(apply) => flow.status === 'previewed' && (
-          <DeskPreview kind="site" res={p} args={{ server }} where={space.name ? `IP space ${space.name}` : ''} apply={apply}>
+          <Suspense><DemoReview tenant={tenant} res={p} server={server} where={space.name ? `IP space ${space.name}` : ''} apply={apply}>
             {p?.sample_note && <p className="mb-3 text-note text-warn">{p.sample_note}</p>}
-          </DeskPreview>
+          </DemoReview></Suspense>
         )}
       </PreviewApply>
     </div>
@@ -411,11 +417,13 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
 // Four quick jobs (Reserve an IP has its own file, ReserveIp.jsx) share the same step order and keep only ordinary answers.
 // The existing single-page forms above remain available to Ask AI and More options.
 export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowed, onRestart, onMore, sending }) {
-  const initial = () => ({ space: '', spaceName: '', subnet: '', block: '', zone: '', template: '', site: '', customer: '', region: 'amer', server: true,
+  const initial = () => ({ space: '', spaceName: '', subnet: '', block: '', zone: '', template: '', site: '', customer: '', region: 'amer', addServer: false,
     cidr: '28', cloud: '', name: '', type: 'A', value: '', ttl: '',
     ...readDraft(localStorage, `job-${job}`, account), ...cleanAnswers(start),
     ...(start.zone_id ? { zone: start.zone_id } : {}), ...(start.block_id ? { block: start.block_id } : {}),
-    ...(start.name_in_zone ? { name: start.name_in_zone } : {}), ...(start.include_server !== undefined ? { server: start.include_server } : {}) })
+    ...(start.name_in_zone ? { name: start.name_in_zone } : {}) })
+  // Only a tick sets addServer. A draft from when the server was on by default
+  // calls it `server`, which is no longer read, and a link only shows a note.
   const [a, setA] = useState(initial)
   const [ticks, setTicks] = useState({ ptr: false })
   const ticked = useRef('') // the answers those ticks were made for
@@ -468,9 +476,10 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
     if (job === 'network') return { space: a.space, block_id: a.block, cidr: Number(a.cidr), name: a.name.trim(), ...(a.cloud ? { cloud: a.cloud } : {}) }
     if (job === 'branch') return { space: a.space, space_name: a.spaceName, template: a.template, site: a.site }
-    return { space: a.space, space_name: a.spaceName, customer: a.customer, region: a.region, include_server: a.server }
+    return { space: a.space, space_name: a.spaceName, customer: a.customer, region: a.region, include_server: a.addServer }
   }
-  const where = <>{job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
+  const where = <>{job === 'demo' && <Suspense><DemoNote tenant={tenant} /></Suspense>}
+    {job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
     {job === 'network' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Pick the block to take it from' : 'Pick an IP space first')}
       {!blocksApi.loading && !blocksApi.error && a.space && !blocks.length && <p>You have no address blocks here yet. Create one in Infoblox first, then come back.</p>}</>}
     {job === 'dns' && <>{picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
@@ -494,7 +503,8 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
       {!tplApi.loading && !templates.length && <p>No site templates are ready. Add a site template in Bloxsmith’s templates folder, then come back.</p>}</>}
     {job === 'demo' && <>{field('customer', 'Customer or call name', { onChange: (e) => change({ customer: siteText(e.target.value) }), placeholder: 'e.g. acme-bank' })}
       <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" className="ax-choice" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
-      <label><input type="checkbox" className="ax-choice" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)</label></>}
+      <label><input type="checkbox" className="ax-choice" checked={a.addServer} onChange={(e) => change({ addServer: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)</label>
+      {start.include_server && !a.addServer && <Suspense><DemoNote asked /></Suspense>}</>}
   </>
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return
@@ -507,7 +517,7 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const onApply = () => {
     if (ro || f.status !== 'previewed' || f.stale || [...whereNeeds, ...detailsNeeds].some(Boolean)) return
     if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, ptr: plan.ptrOn }))
-    else desk.runBuild(input(), (j) => j.run?.note || (job === 'network' ? `Done. ${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made. Remove it any time from Undo a job.` : job === 'branch' ? `Done. Branch office ${a.site} is set up.` : a.server ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
+    else desk.runBuild(input(), (j) => j.run?.note || (job === 'network' ? `Done. ${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made. Remove it any time from Undo a job.` : job === 'branch' ? `Done. Branch office ${a.site} is set up.` : a.addServer ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
   }
   const applyLabel = job === 'dns' ? 'Create' : 'Build it'
   const mcpWrite = simple || job === 'network'
@@ -519,9 +529,10 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     back={{ label: 'Change the form', onClick: () => setHashParams('automate', { job, step: 3 }) }}>
       {unchecked && <p className="mb-3 text-note text-warn">It could not check whether this record already exists.</p>}
     </QuickWritePreview></Suspense>
+    : job === 'demo' ? f.status === 'previewed' && <Suspense><DemoReview tenant={tenant} res={desk.preview} server={a.addServer} where={`IP space ${a.spaceName || a.space}`} apply={() => apply(applyLabel)} /></Suspense>
     : f.status === 'previewed' && <DeskPreview kind={job === 'network' ? 'network' : 'site'} res={desk.preview} where={`IP space ${a.spaceName || a.space}`}
-      args={{ cidr: a.cidr, name: a.name.trim(), blockText: blocks.find((b) => b.id === a.block) ? blockLabel(blocks.find((b) => b.id === a.block)) : '', size: sizeWords(a.cidr), cloudName: cloud.name, server: a.server }} apply={() => apply(applyLabel)} />
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={tenant} initialStep={2} openAt={1} maxStep={f.status === 'applied' ? 5 : 4}
+      args={{ cidr: a.cidr, name: a.name.trim(), blockText: blocks.find((b) => b.id === a.block) ? blockLabel(blocks.find((b) => b.id === a.block)) : '', size: sizeWords(a.cidr), cloudName: cloud.name }} apply={() => apply(applyLabel)} />
+  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={job === 'demo' ? sure(tenant) : tenant} initialStep={2} openAt={1} maxStep={f.status === 'applied' ? 5 : 4}
     onRestart={onRestart} onFinish={onRestart} finishLabel="Start another"
     footer={<MoreJobOptions job={job} onOpen={() => onMore?.(a)} />}
     applyLabel={applyLabel} flow={{ ...f, mcpWrite, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,

@@ -13,6 +13,18 @@
   - definition: Use it to show a Proxmox server being built and answering a DNS lookup.
   - term: What it can change
   - definition: Changes your Infoblox It also builds a server on Proxmox after Preview and Build it. Tear down has its own confirmation.
+  - paragraph:
+    - strong: Real changes.
+    - text: Building a demo server creates real items in Infoblox and a server on your Proxmox computer. Use a separate demo account, never a customer’s.
+  - term: Connection
+  - definition: Baseline Tenant
+  - term: Account
+  - definition: The one its key belongs to
+  - paragraph:
+    - text: To show a demo without changing anything, use
+    - link "Present a demo":
+      - /url: present.html
+    - text: . It uses samples only.
   - region "Set up the demo server":
     - list "Steps":
       - listitem:
@@ -24,11 +36,12 @@
       - listitem:
         - button "4. Preview" [disabled]
       - listitem:
-        - button "5. Build" [disabled]
+        - button "5. Result" [disabled]
     - 'region "Step 1: Your Proxmox host"':
       - text: Step
       - strong: 1 of 5
       - heading "Your Proxmox host" [level=2]
+      - paragraph: Baseline Tenant
       - text: Proxmox login (user@address)
       - textbox "Proxmox login (user@address)":
         - /placeholder: e.g. jsmith@10.0.0.2

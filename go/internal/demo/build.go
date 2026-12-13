@@ -90,6 +90,9 @@ func TerraformBin() string {
 
 func (d *Demo) secrets() redactor { return redactor{d.Key, d.Cfg.JoinToken} }
 
+// Clean takes this demo's secrets out of a message that leaves the server.
+func (d *Demo) Clean(s string) string { return d.secrets().clean(s) }
+
 // keyVar is the variable the bloxone provider reads its API key from.
 const keyVar = "BLOXONE_API_KEY"
 

@@ -7,6 +7,8 @@
 // The button counts what will be made, and the caller builds the request from
 // the same ticks, so the count and the request never disagree.
 
+import { serverCost } from './realAccount.js'
+
 export const changesLabel = (n) => (n === 1 ? 'Make this change' : `Make these ${n} changes`)
 
 export const tickedCount = (lines) => lines.filter((l) => l.fixed || (l.on && !l.off)).length
@@ -152,7 +154,7 @@ export function siteLines({ res, server = false }) {
     tech.push(`Create ${plural(samples.length, 'DNS A record')} in ${zone} for the sample names`)
   }
   if (server && res.server) {
-    lines.push({ key: 'server', fixed: true, title: 'Build a demo DNS server', sub: 'It joins the Infoblox Portal. Takes about 15 minutes.',
+    lines.push({ key: 'server', fixed: true, title: 'Build a demo DNS server', sub: `It joins the Infoblox Portal. ${serverCost(res.server)}`,
       warn: res.server.ready ? undefined : `It cannot start yet: ${res.server.why} Turn it off on the form, or fix that on Demos > Demo server.` })
     tech.push('Start a demo DNS server with the settings on Demos > Demo server')
   }

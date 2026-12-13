@@ -674,6 +674,7 @@ What it can change: Read only. The list changes nothing, but every page under Pr
 2. Use Practise with a risky name to practise. Nothing in your Infoblox account changes.
 3. Use Prepare a demo account to create real items for a demo.
 4. Check the account name at the top of the page before you create anything, and never use a customer's account.
+5. Use Runs and teardown to open, undo or delete what you made earlier.
 
 ## Demo server
 
@@ -686,14 +687,16 @@ What it can change: Changes your Infoblox. It also builds a server on Proxmox af
 1. Enter your Proxmox host.
 2. Enter the demo network.
 3. Choose the image, sign-up code and size; Next saves these settings securely.
-4. Press Preview in Check and follow any fix shown beside a failed check.
-5. Press Next to reach Build, then press Build it.
+4. Press Next to check what will be made. Follow any fix shown beside a failed check, then press Preview again.
+5. Read the account, the items and the server size, then press Build it. Built shows the result.
 
 Show all settings opens the full form, including the start of each demo server name. The sign-up code is never saved in your browser or the page address. Proxmox uses this computer’s saved sign-in key.
 
 It builds a server on Proxmox, waits for it to join the Infoblox Portal, starts DNS and checks that a name answers. Use a demo account. The Docker version cannot run this job.
 
-Tear down lists the items first. It removes only items that still belong to the run. The shared demo network stays for another run. See [Demo server setup](DEMO_SERVER.md) for the one-time setup.
+A build goes on if you leave the page. The page shows it when you come back, and a second build cannot start until it ends.
+
+Tear down lists the items and the account first. It removes only items that still belong to the run. If it stops part way, the result lists what was removed and what still has to be checked. The shared demo network stays for another run. See [Demo server setup](DEMO_SERVER.md) for the one-time setup.
 
 <a id="demo-data"></a>
 
@@ -710,29 +713,29 @@ What it can change: Changes your Infoblox. It makes real items in the account yo
 3. Press Preview.
 4. Read the sites to be made before pressing Make demo data.
 
-The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones.
+The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones. The result lists what was made, what was already there and what did not finish. Press Preview and Make demo data again to make only the rest. If the result says a site may be half made, tear that site down first, because a site with anything left in it is skipped. You can leave or reload the page while it runs; a second run cannot start until it ends. The page shows the job that is running, or the last one on this account, until Bloxsmith restarts. Runs and teardown shows it too.
 
-Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it.
+Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it. The preview names the account, and a change of account after it blocks the removal. A reverse DNS zone listed as kept in the preview is deleted if only the demo sites you are removing use it.
 
 <a id="get-a-demo-ready"></a>
 
 ## Build a demo
 
-What it is for: Build a customer demo with a network and demo server.
+What it is for: Build a customer demo with a network, sample names and, if you want one, a demo server.
 When to use it: Use it when you want one job to prepare a demo.
-What it can change: Changes your Infoblox. It creates a network, DNS names and a Proxmox server.
+What it can change: Changes your Infoblox. It creates a network and DNS names, and a Proxmox server only if you tick it.
 
 ### How do I prepare a customer demo?
 
 1. Choose Build a demo on the first step and press Next.
 2. In Where, choose the IP space for the demo.
-3. In Details, enter the customer name and region. Choose whether to include a demo server.
-4. Press Next to read the proposed work, then press Build it.
+3. In Details, enter the customer name and region. The demo server is off until you tick it.
+4. Press Next to read the account and the proposed work, then press Build it.
 5. Read the Built result. Start another opens a fresh job.
 
 More options opens the longer form for several regions or clouds, or for tearing demo data down. The demo server uses the settings saved on Demo server.
 
-The job can take about 15 minutes. It keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
+With a demo server the job takes about 15 minutes, and the server runs on your own Proxmox computer until you remove it. The job keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
 
 <a id="visibility"></a>
 
@@ -798,7 +801,11 @@ What it can change: Changes your Infoblox. It also creates or removes items in t
 
 The computer running Bloxsmith needs OpenTofu and the selected cloud's signed-in command line tool: `aws`, `az` or `gcloud`. Bloxsmith does not save cloud keys. It remembers the cloud and its profile, subscription or project after a successful preview. The size choices show usable addresses for that cloud: AWS and Azure reserve five addresses per network; Google Cloud reserves four. The Infoblox Portal may take about 12 minutes to catch up with the Grid.
 
-Tear down lists its items first. It keeps a network, zone or cloud network that now holds something else. It refuses a different Infoblox account or cloud account, subscription or project. Checking that DNS names answer is not done by this page.
+The page names the Infoblox connection and account before you build or delete. If it cannot tell, or the account changed after Preview, the button stays off.
+
+A build or tear down goes on if you leave the page. The page shows it when you come back, and nothing else can start until it ends.
+
+Tear down lists its items first. The result then lists what was deleted, kept on purpose, left in place with the reason, and not deleted yet. Press Tear down again to delete only what is still there. It keeps a network, zone or cloud network that now holds something else. It refuses a different Infoblox account or cloud account, subscription or project. Checking that DNS names answer is not done by this page.
 
 <a id="health-check-report"></a>
 

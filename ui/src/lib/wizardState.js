@@ -1,5 +1,5 @@
 // An explicit list keeps secrets out of both saved drafts and addresses.
-const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'server', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed',
+const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'addServer', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed',
   // Block or allow websites (SiteLists.jsx).
   'pasted', 'listMode', 'listName', 'listId', 'policyId', 'action', 'redirect', 'position'])
 export function cleanAnswers(answers = {}) {

@@ -24,6 +24,7 @@ import (
 func (d *Deps) registerDemoRoutes(mux router) {
 	mux.HandleFunc("GET /api/demo/status", d.demoStatus)
 	mux.HandleFunc("GET /api/demo/preflight", d.demoPreflight)
+	mux.HandleFunc("GET /api/demo/regional-job", d.regionalJobState)
 	mux.HandleFunc("POST /api/vault/demo", d.body(d.demoSave))
 	mux.HandleFunc("GET /api/provision/demo/stream", d.demoBuildStream)
 	mux.HandleFunc("GET /api/teardown/demo/stream", d.demoTeardownStream)
@@ -148,8 +149,12 @@ func (d *Deps) demoSave(w http.ResponseWriter, r *http.Request, b map[string]any
 // demoBuildStream: dry=1 (the default) shows the checks and the Terraform each
 // step will run, and writes nothing. dry=0 builds.
 func (d *Deps) demoBuildStream(w http.ResponseWriter, r *http.Request) {
-	dry := provision.TruthyDry(queryM(r)["dry"])
+	qp := queryM(r)
+	dry := provision.TruthyDry(qp["dry"])
 	d.stream(w, r, "operator", func(emit sse.Emit) {
+		if d.refuseStream(r, qp, dry, "made", emit) {
+			return
+		}
 		dm, why := d.demoBuilderFor(r)
 		send := func(e demo.Event) { emit(map[string]any{"event": e}) }
 
@@ -161,7 +166,8 @@ func (d *Deps) demoBuildStream(w http.ResponseWriter, r *http.Request) {
 				checks = append(checks, demo.Check{OK: false, Says: "Ready to write to Infoblox", Fix: why})
 			}
 			code := map[string]any{"net": demo.Code("net"), "ip": demo.Code("ip"), "dns": demo.Code("dns")}
-			emit(map[string]any{"done": true, "dry": true, "checks": checks, "ready": demo.Ready(checks), "steps": demo.Steps, "code": code})
+			emit(map[string]any{"done": true, "dry": true, "checks": checks, "ready": demo.Ready(checks), "steps": demo.Steps, "code": code,
+				"account": dm.Account, "size": map[string]any{"ram": dm.Cfg.RAM, "cores": dm.Cfg.Cores, "disk": dm.Cfg.Disk}})
 			return
 		}
 		if why != "" {
@@ -177,9 +183,10 @@ func (d *Deps) demoBuildStream(w http.ResponseWriter, r *http.Request) {
 			detail = map[string]any{"change": run.Change, "ip": run.IP, "vmid": run.VMID, "zone": run.Zone, "status": run.Status}
 		}
 		if err != nil {
-			detail["error"] = err.Error()
+			why := dm.Clean(err.Error())
+			detail["error"] = why
 			d.auditAppend("demo-build-error", httpx.Actor(r), detail)
-			emit(map[string]any{"error": err.Error(), "run": run})
+			emit(map[string]any{"error": why, "run": run})
 			return
 		}
 		d.auditAppend("demo-build", httpx.Actor(r), detail)
@@ -193,6 +200,9 @@ func (d *Deps) demoTeardownStream(w http.ResponseWriter, r *http.Request) {
 	dry := provision.TruthyDry(q["dry"])
 	change := strings.TrimSpace(provision.PyStr(q["change"]))
 	d.stream(w, r, "operator", func(emit sse.Emit) {
+		if d.refuseStream(r, q, dry, "removed", emit) {
+			return
+		}
 		dm, why := d.demoFor(r)
 		run, err := dm.Store.Load(change)
 		if err != nil {
@@ -204,7 +214,7 @@ func (d *Deps) demoTeardownStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if dry {
-			emit(map[string]any{"done": true, "dry": true, "run": run, "removes": demo.WouldRemove(run)})
+			emit(map[string]any{"done": true, "dry": true, "run": run, "removes": demo.WouldRemove(run), "account": dm.Account})
 			return
 		}
 		if why != "" {
@@ -215,9 +225,10 @@ func (d *Deps) demoTeardownStream(w http.ResponseWriter, r *http.Request) {
 		run, err = dm.Teardown(ctx, change, func(e demo.Event) { emit(map[string]any{"event": e}) })
 		detail := map[string]any{"change": change}
 		if err != nil {
-			detail["error"] = err.Error()
+			why := dm.Clean(err.Error())
+			detail["error"] = why
 			d.auditAppend("demo-remove-error", httpx.Actor(r), detail)
-			emit(map[string]any{"error": err.Error(), "run": run})
+			emit(map[string]any{"error": why, "run": run})
 			return
 		}
 		d.auditAppend("demo-remove", httpx.Actor(r), detail)

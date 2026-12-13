@@ -37,7 +37,7 @@ const INDEX = {
   ]],
   demos: ['Demos', [
     ['Samples only', [['Present a demo', 'present.html', 'Lead a 10-minute customer demo.'], ['Practise with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.'], ['Check readiness', 'present.html#readiness', 'Check the sample data before a call.']]],
-    ['Prepare a demo account', [['Regional sites', '#demo-data', 'Prepare example sites across several regions.'], ['Demo server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Build a lab', '#lab', 'Build a matching practice network on site and in the cloud.']]],
+    ['Prepare a demo account', [['Personal examples', '#demos?show=examples', 'Prepare your own practice examples.'], ['Regional sites', '#demo-data', 'Prepare example sites across several regions.'], ['Demo server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Build a lab', '#lab', 'Build a matching practice network on site and in the cloud.'], ['Runs and teardown', '#demos?show=runs', 'Review a past demo and check what can be removed.']]],
   ]],
   reports: ['Reports', [
     ['Check your setup', [['Check setup', '#best-practices', 'Find setup problems and see how to fix them.'], ['Grid health report', '#health-report', 'Document the health of a group of servers.']]],
@@ -49,6 +49,7 @@ const IDS = Object.keys(INDEX) as (keyof typeof INDEX)[];
 const BODY: Record<string, string> = {
   '#network': '[data-panel-id="network-exhaustion"]', '#dns': '[data-panel-id]', '#assets': '[data-panel-id]', '#infra': '[data-panel-id]', '#security': '[data-panel-id]',
   '#incidents': '[data-panel-id]', '#protected-names': '[aria-label="Production DNS comparison"]', '#protected-demo': '.pn-note', '#demo-data': 'button', '#demo': 'button',
+  '#demos?show=examples': '[data-demo-data]', '#demos?show=runs': '[data-demo-view="runs"] section',
   '#automate?job=demo': '[data-automate-job="demo"]', '#lab': 'button', '#best-practices': '[data-panel-id]', '#health-report': '[data-health-report]', '#value': 'section, [data-panel-id]',
   'present.html': '.pv-ready', 'present.html#readiness': '.pv-fold',
   '#drift': 'button', '#visibility': 'section, [data-panel-id]', '#chart': 'button',

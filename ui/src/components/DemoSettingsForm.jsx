@@ -38,7 +38,7 @@ const SIZES = [
 const shownSize = (k, v) => (k === 'disk' ? String(v ?? '').replace(/G$/i, '') : (v ?? ''))
 const savedDisk = (v) => (/^\s*\d+\s*$/.test(String(v ?? '')) ? `${String(v).trim()}G` : v)
 
-export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, checkBody, buildBody, ready }) {
+export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, checkBody, buildBody, tenant }) {
   const [form, setForm] = useState(null)
   const [token, setToken] = useState('')
   const [saveMsg, setSaveMsg] = useState(null)
@@ -108,7 +108,9 @@ export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, 
     <button type="button" className="text-link underline mb-4" onClick={() => setAllSettings(false)}>Back to steps</button>
     {all}
   </section>
-  return <Wizard id="demo-server" title="Set up the demo server" route="demo" flow={flow} applyLabel="Build it" maxStep={dirty ? 3 : 5}
+  // Unsaved answers hold the check back. Not while they are being saved: a limit
+  // that moves as Next moves would open the check, and preview, twice.
+  return <Wizard id="demo-server" title="Set up the demo server" route="demo" flow={flow} tenant={tenant} applyLabel="Build it" maxStep={dirty && !saving ? 3 : 5}
     footer={<>
       {demoPreviewNeed(errors) && <div className="flex flex-wrap items-center gap-2 mb-3">
         <button type="button" className="wizard-primary" disabled aria-describedby="demo-early-preview-needs">Preview</button>
@@ -122,7 +124,7 @@ export default function DemoSettingsForm({ st, onSaved, onChange, wizard, flow, 
         body: <>{step.keys.map(field)}{index === 0 && <p>Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.</p>}{index === 2 && message}</>,
         ...(index === 2 ? { onNext: save } : {}),
       })),
-      { title: 'Check', short: 'Preview', needs: ready || flow?.buildStarted || flow?.status === 'applied' ? [] : ['press Preview and fix any checks marked Not ready'], body: checkBody(demoPreviewNeed(errors)) },
-      { title: 'Build', write: true, body: buildBody },
+      { title: 'Check what will be made', write: true, body: checkBody },
+      { title: 'Built', body: buildBody },
     ]} />
 }

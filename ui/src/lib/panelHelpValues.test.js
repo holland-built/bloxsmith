@@ -1114,8 +1114,8 @@ const CLAIMS = [
     says: /The red button needs an admin token and the site name typed in exactly/,
     file: PROVISION,
     proofs: [
-      { re: /panelId="provision-site-teardown"[\s\S]{0,1400}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
-      { re: /applyDisabled=\{!isAdmin \|\| !tdSite \|\| tdConfirm\.trim\(\) !== tdSite\}/, expect: 'Apply is refused without the admin role and unless the typed name exactly matches the site in the preview' },
+      { re: /panelId="provision-site-teardown"[\s\S]{0,1500}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
+      { re: /applyDisabled=\{!isAdmin \|\| !tdSite \|\| tdConfirm\.trim\(\) !== tdSite \|\| !!teardown\.stop\}/, expect: 'Apply is refused without the admin role and unless the typed name exactly matches the site in the preview' },
     ],
   },
   {
@@ -1158,8 +1158,8 @@ const CLAIMS = [
     says: /The red button needs an admin token and the word DELETE typed in/,
     file: PROVISION,
     proofs: [
-      { re: /panelId="provision-seed-teardown"[\s\S]{0,1400}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
-      { re: /applyDisabled=\{!isAdmin \|\| tdConfirm\.trim\(\) !== 'DELETE'\}/, expect: 'Apply is refused without the admin role and without the exact word DELETE' },
+      { re: /panelId="provision-seed-teardown"[\s\S]{0,1600}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
+      { re: /applyDisabled=\{!isAdmin \|\| tdConfirm\.trim\(\) !== 'DELETE' \|\| !!teardown\.stop\}/, expect: 'Apply is refused without the admin role and without the exact word DELETE' },
     ],
   },
   {

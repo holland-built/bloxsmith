@@ -112,6 +112,9 @@ test('Investigate, Demos and Reports each list exactly their group, with a line 
     for (const page of group.tabIds) assert.match(PAGE_LINES[page] || '', /[.?]$/, page)
   }
   assert.deepEqual(Object.keys(PAGE_LINES).toSorted(), Object.values(PAGE_INDEXES).flat().flatMap((c) => c.pages).toSorted())
+  // The two rows with no page of their own sit with the real work, first and last.
+  assert.deepEqual(Object.values(PAGE_INDEXES).flat().filter((c) => c.before || c.after).map((c) => [c.heading, c.before.map((r) => [r.label, r.url]), c.after.map((r) => [r.label, r.url])]),
+    [['Prepare a demo account', [['Personal examples', '#demos?show=examples']], [['Runs and teardown', '#demos?show=runs']]]])
   // Real work and samples never share a column, here or in the menu.
   const demos = groups.find((g) => g.id === 'demos')
   for (const c of PAGE_INDEXES.demos) for (const page of c.pages) assert.equal(demos.subheadings[page], c.heading, page)

@@ -408,6 +408,10 @@ test('get a demo ready: preview lists sample names and says when the server cann
   await nextStep(job, 3, 'Details');
   await job.getByRole('textbox', { name: 'Customer or call name' }).fill('acme-bank');
   await job.getByRole('radio', { name: 'Europe' }).check();
+  // The server is off until it is ticked.
+  const server = job.getByRole('checkbox', { name: /Include a demo DNS server/ });
+  await expect(server).not.toBeChecked();
+  await server.check();
   await job.getByRole('button', { name: 'Next', exact: true }).click();
   const preview = job.locator('[data-write-preview]');
   await expect(preview).toContainText('Add DNS name www.acme.lab.example.com pointing to 10.9.0.10');

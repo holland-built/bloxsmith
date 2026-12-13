@@ -2,13 +2,18 @@ import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 import { authFetch, vpost } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from '../components/ax/Select.jsx'
+import { useReadOnly } from '../lib/writeTarget.js'
+import { accountStop } from '../lib/realAccount.js'
+import { labDoing, labGoing, labRemoval } from '../lib/labResult.js'
+
+const RealAccount = lazy(() => import('../components/RealAccount.jsx'))
 
 // Build a lab: one customer's network, reservations and DNS names in a NIOS
 // Grid and one cloud, one step at a time (go/internal/lab does the work). Nothing
@@ -63,6 +68,29 @@ function Problem({ text }) {
   return text ? <p role="alert" className="text-copy my-3 break-words" style={{ color: COLORS.crit }}>{text}</p> : null
 }
 
+function List({ mark, title, items }) {
+  return items.length > 0 && (
+    <div data-lab-result={mark} className="mb-3">
+      <p className="font-semibold mb-1">{title}: {items.length}</p>
+      <ul className="list-disc pl-5 break-words">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+    </div>
+  )
+}
+
+// What a tear down did, from the saved record, so a reload shows the same.
+function Removed({ build, label }) {
+  const r = labRemoval(build, label)
+  return (
+    <div className="text-copy" aria-live="polite">
+      <List mark="deleted" title="Deleted, or already gone" items={r.deleted} />
+      <List mark="kept" title="Kept on purpose" items={r.kept} />
+      <List mark="left" title="Left in place" items={r.left} />
+      <List mark="untouched" title="Not deleted yet" items={r.untouched} />
+      {build.status === 'remove-failed' && <p className="mb-3">Press Tear down again to delete only what is still there.</p>}
+    </div>
+  )
+}
+
 function Step({ title, help, children }) {
   return (
     <section className="grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] bg-card border border-card-border rounded-surface overflow-hidden">
@@ -92,16 +120,33 @@ export default function Lab() {
   const [seen, setSeen] = useState(null)
   const [removal, setRemoval] = useState(null)
   const filled = useRef(false)
+  const tenant = useReadOnly()
+  const turn = useRef(0) // only the newest read of the list counts
+  const opened = useRef('') // the lab on screen, for an answer that comes late
 
   const load = useCallback(async () => {
+    const mine = ++turn.current
     const j = await call('/api/lab/state')
-    setState(j)
+    if (mine !== turn.current) return
+    // A failed refresh keeps the last list and says so.
+    setState((old) => (old && !j.builds ? { ...old, error: j.error || 'The list of labs could not be read again.' } : j))
+    setBuild((b) => (b && (j.builds || []).find((x) => x.id === b.id)) || b)
     if (!filled.current && j.settings) {
       filled.current = true
       setForm((f) => ({ ...f, ...j.settings }))
     }
   }, [])
   useEffect(() => { load() }, [load])
+
+  // A lab job runs on the server whether or not this page is open, so it is
+  // followed until it ends.
+  const going = labGoing(state?.builds)
+  const goingId = going?.id
+  useEffect(() => {
+    if (!goingId || busy) return undefined
+    const t = setInterval(load, 20000)
+    return () => clearInterval(t)
+  }, [goingId, busy, load])
 
   // Any change to the form makes the preview out of date.
   const set = (patch) => { setForm((f) => ({ ...f, ...patch })); setPlan(null); setError('') }
@@ -142,7 +187,7 @@ export default function Lab() {
 
   const readBack = useCallback(async (id) => {
     const j = await call(`/api/lab/check?id=${encodeURIComponent(id)}`)
-    setSeen(j.seen ? j : { error: j.error })
+    if (opened.current === id) setSeen(j.seen ? j : { error: j.error })
   }, [])
 
   // The Portal is minutes behind, so the ticks are read again until it has it.
@@ -153,6 +198,7 @@ export default function Lab() {
   }, [step, build, seen, readBack])
 
   const open = (b) => {
+    opened.current = b.id
     setBuild(b); setSeen(null); setRemoval(null); setError(''); setStep(3)
     if (b.status === 'built') readBack(b.id)
   }
@@ -166,6 +212,7 @@ export default function Lab() {
   }
 
   async function write(kind, url, body) {
+    turn.current++
     setBusy(kind); setError(''); setRemoval(null)
     const j = await call(url, body)
     setBusy('')
@@ -186,10 +233,14 @@ export default function Lab() {
     setBusy('list'); setError('')
     const j = await call('/api/lab/teardown', { id: build.id, dry: true })
     setBusy('')
-    if (j.plan) setRemoval(j.plan)
+    if (j.plan) setRemoval({ ...j.plan, account: j.account })
     else setError(j.error || 'The list could not be made.')
   }
 
+  // Why nothing can be built or deleted right now, or ''.
+  const wait = going ? `${labDoing(going)}. Wait until it ends.` : accountStop(tenant)
+  const buildStop = wait || (plan ? accountStop(tenant, plan.account) : '')
+  const removeStop = wait || (removal ? accountStop(tenant, removal.account) : '')
   const name = labName(form.customer)
   const zone = `${name}.test`
   const standing = (state?.builds || []).filter((b) => b.status !== 'removed')
@@ -215,13 +266,15 @@ export default function Lab() {
         <AboutPage page="Build a lab" />
         {state?.why && <Problem text={state.why} />}
         <Problem text={state?.error || state?.spacesError} />
+        <Suspense><RealAccount tenant={tenant} note="This page creates and deletes real items in Infoblox and in your cloud account." /></Suspense>
+        {going && busy === '' && <p role="status" data-lab-going className="text-copy mb-3"><span className="font-semibold">{labDoing(going)}.</span> It goes on if you leave this page.{' '}
+          {(step !== 3 || build?.id !== going.id) && <button type="button" className={`underline underline-offset-2 ${FOCUS_RING}`} style={{ color: COLORS.link }} onClick={() => open(going)}>Open it</button>}</p>}
 
-        <nav aria-label="Wizard steps" className="flex flex-wrap mb-3">
+        <nav aria-label="Wizard steps" className="flex flex-wrap gap-2 mb-3">
           {STEPS.map((label, i) => (
             <button key={label} type="button" aria-current={step === i ? 'step' : undefined} disabled={!reachable[i] || !!busy}
               onClick={() => setStep(i)}
-              className={`px-4 py-2 text-copy border border-card-border border-b-4 ${step === i ? 'font-bold bg-pick-bg' : 'bg-card'} ${FOCUS_RING} disabled:text-dim`}
-              style={step === i ? { borderBottomColor: COLORS.accent } : undefined}>{label}</button>
+              className={`px-4 py-2 text-copy border rounded-control ${step === i ? 'border-accent font-bold bg-pick-bg' : 'border-card-border bg-card'} ${FOCUS_RING} disabled:text-dim`}>{label}</button>
           ))}
         </nav>
 
@@ -370,10 +423,12 @@ export default function Lab() {
               </tbody>
             </table>
             <p className="text-copy font-semibold mb-3" style={{ color: COLORS.ok }}>No overlap in the Grid or {shown.label}</p>
+            <Suspense><RealAccount tenant={tenant} /></Suspense>
             {refGate.box}
+            {buildStop && <p role="status" data-lab-wait className="text-copy text-warn mb-3">{buildStop}</p>}
             <div className="flex gap-3 items-center">
               <Back onClick={() => setStep(1)} />
-              <Button variant="primary" disabled={!!busy || refGate.blocked} onClick={startBuild} label="Build" />
+              <Button variant="primary" disabled={!!busy || !!buildStop || refGate.blocked} onClick={startBuild} label="Build" />
               {refGate.blocked && <span className="text-note text-muted">Add a change reference to build.</span>}
             </div>
           </Step>
@@ -382,7 +437,7 @@ export default function Lab() {
         {step === 2 && !p && busy === 'build' && <p role="status" className="text-copy">Building. This takes a few minutes; leaving the page does not stop it.</p>}
 
         {step === 3 && build && (
-          <Step title={`${build.status === 'built' ? 'Built' : build.status === 'removed' ? 'Removed' : 'Not finished'} for ${build.input.customer}`} help={<>
+          <Step title={`${build.status === 'built' ? 'Built' : build.status === 'removed' ? 'Removed' : build.running ? (build.status === 'removing' ? 'Being torn down' : 'Being built') : 'Not finished'} for ${build.input.customer}`} help={<>
             <li>A tick means Bloxsmith read the item back.</li>
             <li>The Portal takes about 12 minutes to show it, and 10 to clear after tear down.</li>
             <li>Tear down lists the items first and removes only these.</li>
@@ -397,9 +452,7 @@ export default function Lab() {
               </ul>
             )}
             <Problem text={error || seen?.error || build.error} />
-            {build.left?.length > 0 && (
-              <ul className="list-disc pl-5 text-copy mb-3 break-words" aria-label="Left in place">{build.left.map((x) => <li key={x}>{x}</li>)}</ul>
-            )}
+            {['removed', 'remove-failed'].includes(build.status) && <Removed build={build} label={shown.label} />}
             {removal && (
               <div className="border border-card-border rounded-surface p-3 mb-3 text-copy">
                 <p className="font-semibold mb-1">Tear down removes these:</p>
@@ -409,9 +462,11 @@ export default function Lab() {
                   <ul className="list-disc pl-5 mb-2 break-words">{removal.left.map((x) => <li key={x}>{x}</li>)}</ul>
                 </>)}
                 <p className="text-muted mb-3">{removal.keeps}</p>
+                <Suspense><RealAccount tenant={tenant} /></Suspense>
                 {refGate.box}
+                {removeStop && <p role="status" data-lab-wait className="text-warn mb-3">{removeStop}</p>}
                 <div className="flex items-center gap-3">
-                  <Button variant="destructive" disabled={refGate.blocked} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })} label="Delete these" />
+                  <Button variant="destructive" disabled={!!busy || !!removeStop || refGate.blocked} onClick={() => write('remove', '/api/lab/teardown', { id: build.id })} label="Delete these" />
                   <Back onClick={() => setRemoval(null)} />
                 </div>
               </div>
@@ -422,9 +477,9 @@ export default function Lab() {
               <div className="flex gap-3 flex-wrap">
                 {(build.status === 'failed' || build.status === 'building') && !build.running && refGate.box}
                 {(build.status === 'failed' || build.status === 'building') && !build.running && (
-                  <Button variant="primary" disabled={!!busy || refGate.blocked} onClick={() => write('resume', '/api/lab/resume', { id: build.id })} label="Try again" />
+                  <Button variant="primary" disabled={!!busy || !!wait || refGate.blocked} onClick={() => write('resume', '/api/lab/resume', { id: build.id })} label="Try again" />
                 )}
-                <Button variant="destructive" disabled={!!busy} onClick={listRemoval} label={busy === 'list' ? 'Listing…' : 'Tear down'} />
+                <Button variant="destructive" disabled={!!busy || !!going} onClick={listRemoval} label={busy === 'list' ? 'Listing…' : 'Tear down'} />
               </div>
             )}
           </Step>

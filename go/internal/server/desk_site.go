@@ -422,7 +422,8 @@ func (d *Deps) kitServerCheck(r *http.Request) map[string]any {
 	if p := dm.Cfg.Problems(); len(p) > 0 {
 		return map[string]any{"ready": false, "why": "Set up the demo server first: " + strings.Join(p, "; ")}
 	}
-	return map[string]any{"ready": true}
+	// Its size, for the review to name: it runs on the person's own Proxmox host.
+	return map[string]any{"ready": true, "ram": dm.Cfg.RAM, "cores": dm.Cfg.Cores, "disk": dm.Cfg.Disk}
 }
 
 // startKitServer starts a demo server build for a kit run. It keeps going
@@ -480,7 +481,7 @@ func (d *Deps) startKitServer(r *http.Request, l *runs.Ledger, runID string) {
 			// that demo run made is listed under the older demo servers.
 			msg := "it stopped before it began"
 			if err != nil {
-				msg = err.Error()
+				msg = dm.Clean(err.Error())
 			}
 			note(runs.Built, msg)
 		}
@@ -489,7 +490,7 @@ func (d *Deps) startKitServer(r *http.Request, l *runs.Ledger, runID string) {
 			detail["change"], detail["status"] = dr.Change, dr.Status
 		}
 		if err != nil {
-			detail["error"] = err.Error()
+			detail["error"] = dm.Clean(err.Error())
 			d.auditAppend("demo-build-error", actor, detail)
 			return
 		}
@@ -575,9 +576,10 @@ func (d *Deps) removeDemoServer(r *http.Request, change string) string {
 	dr, err := dm.Teardown(context.WithoutCancel(r.Context()), change, func(demo.Event) {})
 	detail := map[string]any{"change": change}
 	if err != nil {
-		detail["error"] = err.Error()
+		why := dm.Clean(err.Error())
+		detail["error"] = why
 		d.auditAppend("demo-remove-error", httpx.Actor(r), detail)
-		return err.Error()
+		return why
 	}
 	d.auditAppend("demo-remove", httpx.Actor(r), detail)
 	if dr != nil && dr.Status != "removed" {

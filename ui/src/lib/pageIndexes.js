@@ -36,7 +36,10 @@ export const PAGE_INDEXES = {
       // Links out of the app, to the customer demo's own page.
       links: [{ ...PRESENT, line: 'Lead a 10-minute customer demo.' }, { ...READINESS, line: 'Check the sample data before a call.' }],
     },
-    { heading: 'Prepare a demo account', real: true, pages: ['demo-data', 'demo', 'demo-ready', 'lab'] },
+    { heading: 'Prepare a demo account', real: true, pages: ['demo-data', 'demo', 'demo-ready', 'lab'],
+      // Rows that open a part of this page, not a page in the menu (DemoViews.jsx).
+      before: [{ id: 'examples', url: '#demos?show=examples', label: 'Personal examples', line: 'Prepare your own practice examples.' }],
+      after: [{ id: 'runs', url: '#demos?show=runs', label: 'Runs and teardown', line: 'Review a past demo and check what can be removed.' }] },
   ],
   reports: [
     { heading: 'Check your setup', pages: ['best-practices', 'health-report'] },

@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
+import { demoStillGoing } from './demoGoing.js'
+import { accountStop, sure } from './realAccount.js'
 import * as quickJobs from './quickJobs.js'
 import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
 import { groupPage, navPages, pagesUnder } from './navPages.js'
@@ -25,7 +27,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
+    ...wizardState, ...quickJobs, sure, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button',
@@ -154,13 +156,15 @@ for (const job of ['ip', 'network', 'branch', 'demo']) {
     const page = job === 'ip' ? addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
       : quickPage(job, reply)
     if (job !== 'ip') {
-      const desk = page.current.props.flow
-      await desk.runPreview({})
+      await page.current.props.flow.runPreview({})
       page.render()
     }
     const preview = page.current.props.flow.renderPreview(() => 'apply')
+    // Build a demo wraps the same preview with the account it changes.
+    const desk = job !== 'demo' ? preview : nodes(mount('../components/DemoReview.jsx', 'DemoReview', { accountStop, demoStillGoing, DeskPreview: 'desk', RealAccount: 'account',
+      useApi: () => ({ data: { runs: [] } }) }, { ...preview.props.children[0].props, tenant: { read: 'known', id: 'a/-' } }).current, n => n.type === 'desk')[0]
     const props = job === 'ip' ? nodes(preview, (n) => n.props.lines)[0].props
-      : mount('../components/DeskPreview.jsx', 'DeskPreview', { WritePreview: 'preview', networkLines, siteLines, usableCount: () => 254 }, preview.props).current.props
+      : mount('../components/DeskPreview.jsx', 'DeskPreview', { WritePreview: 'preview', networkLines, siteLines, usableCount: () => 254 }, desk.props).current.props
     const tree = writePreview(props)
     const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
     assert.equal(checks.length, 1)
