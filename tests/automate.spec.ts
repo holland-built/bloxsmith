@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
+import { installBaselineWorld, openJob, openMenuGroup, shownJob } from './page-fixtures';
 import { expectStep, nextStep, startJob } from './wizard-helpers';
 
 // The Automate page: pick a job, Preview, Build, and the item appears under Made
@@ -177,7 +177,7 @@ test('the Automate group opens Make a change from the side menu and phone menu',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const rail = page.locator('[data-job-rail]');
-  await rail.getByRole('button', { name: 'Make a change pages' }).click();
+  await openMenuGroup(page, 'Make a change');
   await rail.getByRole('link', { name: 'Make a change', exact: true }).click();
   await expect(page).toHaveURL(/#automate$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
@@ -531,7 +531,7 @@ test('Remove is off, with the reason, when the change is not known to be on this
   expect(posts).toBe(0);
 });
 
-test('an older demo server is removed only on its own account, and an unrecorded demo points to the Demo server page', async ({ page }) => {
+test('an older demo server is removed only on its own account, and an unrecorded demo points to Demos > Demo server', async ({ page }) => {
   const { tenant: _recorded, ...unrecorded } = RUN;
   const kit = { ...unrecorded, id: 'r-kit', objects: [{ id: 'c-kit', kind: 'demo_server', label: 'demo server', state: 'created' }] };
   let status = 'ready';
@@ -543,7 +543,7 @@ test('an older demo server is removed only on its own account, and an unrecorded
   await expect(remove('c-old')).toBeEnabled();
   await expect(remove('c-other')).toBeDisabled();
   await expect(remove('c-other')).toHaveAccessibleDescription('Made on another account');
-  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on the Demo server page.');
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on Demos > Demo server.');
   // Once that server is gone, what is left is in the Portal.
   status = 'removed';
   await page.reload();
@@ -583,18 +583,18 @@ test('a job still going or needing attention stays on Automate, above the newest
   expect(top!.y).toBeLessThan(rest!.y);
 });
 
-test('Demo data reuses the seed form and Build a demo selects the existing demo job', async ({ page }) => {
+test('Regional sites reuses the seed form and Build a demo selects the existing demo job', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const rail = page.locator('[data-job-rail]');
-  await rail.getByRole('button', { name: 'Demo pages' }).click();
-  await rail.getByRole('link', { name: 'Demo data', exact: true }).click();
+  await openMenuGroup(page, 'Demos');
+  await rail.getByRole('link', { name: 'Regional sites', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
-  await expect(page.getByRole('heading', { name: 'Demo data', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Regional sites', level: 1 })).toBeVisible();
   await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
   await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
-  await expect(page.locator('[data-about-page="Demo data"]')).toContainText('Changes your Infoblox');
+  await expect(page.locator('[data-about-page="Regional sites"]')).toContainText('Changes your Infoblox');
   await rail.getByRole('link', { name: 'Build a demo', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=demo$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'demo');

@@ -52,12 +52,12 @@ const THROTTLE = {
 
 const CHART_TABS: [string, string][] = [
   ['overview', 'Overview'],
-  ['security', 'Security'],
-  ['network', 'Network'],
+  ['security', 'Security events'],
+  ['network', 'Networks and DHCP'],
   ['dns', 'DNS'],
   ['incidents', 'Incidents'],
   ['audit', 'Activity'],
-  ['infra', 'Servers'],
+  ['infra', 'Servers and services'],
 ];
 
 for (const [tab, heading] of CHART_TABS) {

@@ -120,7 +120,7 @@ for (const width of [1440, 390]) {
     await page.goto('/#automate?job=records');
     const jobs = page.getByRole('navigation', { name: 'Jobs' });
     if (width === 390) await page.getByRole('button', { name: 'Pick another job' }).click();
-    await expect(jobs.getByRole('link', { name: 'Made with Bloxsmith' })).toBeVisible();
+    await expect(jobs.getByRole('link', { name: 'Undo a job', exact: true })).toBeVisible();
     await expect(other(page)).toHaveCount(1);
     await jobs.getByRole('link', { name: 'Delete another item', exact: true }).click();
     await expect(page).toHaveURL(/#made\?other=1$/);

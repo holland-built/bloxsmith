@@ -88,7 +88,7 @@ test('Add to a page keeps show and colour when opened and reloaded', async ({ pa
     expect(response.ok()).toBe(true);
     expect(body.chart.show).toBe('sideways');
     expect(body.chart.colour).toBe(2);
-    await page.getByRole('link', { name: 'Open Infra' }).click();
+    await page.getByRole('link', { name: 'Open Servers and services' }).click();
     const panel = page.locator('[data-panel-id^="saved-"]').filter({ hasText: 'Appearance check' });
     await orangeFill(page, panel);
     await page.reload();
@@ -107,7 +107,7 @@ test('Add to a page keeps show and colour when opened and reloaded', async ({ pa
     const changed = await (await request.get(`/api/views/${body.name}`)).json();
     expect(changed.chart.show).toBe('table');
     expect(changed.chart.colour).toBe(2);
-    await page.getByRole('link', { name: 'Open Infra' }).click();
+    await page.getByRole('link', { name: 'Open Servers and services' }).click();
     await expect(panel.getByRole('table')).toContainText('Laptop');
   } finally { await request.delete(`/api/views/${body.name}`); }
 });

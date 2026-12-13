@@ -842,14 +842,14 @@ function SeedMode({ isAdmin }) {
             error={
               seed.error ||
               (seedEnd === 'failed'
-                ? `Sample sites failed — 0 of ${seedOutcome.total} template(s) succeeded.`
+                ? `Demo data failed — 0 of ${seedOutcome.total} template(s) succeeded.`
                 : null)
             }
             message={
               seed.status === 'previewed' ? previewMsg('Make demo data')
                 : seedEnd === 'partial'
-                  ? `Sample sites partly made — ${seedOutcome.succeeded} of ${seedOutcome.total} succeeded, ${seedOutcome.failed} failed.`
-                : seedEnd === 'success' ? 'Sample sites made.'
+                  ? `Demo data partly made — ${seedOutcome.succeeded} of ${seedOutcome.total} succeeded, ${seedOutcome.failed} failed.`
+                : seedEnd === 'success' ? 'Demo data made.'
                 : null
             }
           >

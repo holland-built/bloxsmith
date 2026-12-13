@@ -25,7 +25,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(rail).toBeVisible();
     await expect(rail.getByRole('button', { name: 'Investigate pages' })).toHaveAttribute('aria-expanded', 'true');
     await expect(rail.getByRole('link', { name: 'Security events', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[data-about-page="Security"]')).toContainText('Changes your Infoblox');
+    await expect(page.locator('[data-about-page="Security events"]')).toContainText('Changes your Infoblox');
     // Let the page finish growing before measuring how tall it is.
     await page.waitForLoadState('networkidle');
 

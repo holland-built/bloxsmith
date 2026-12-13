@@ -118,7 +118,7 @@ test('check 1: Settings keeps the saved purpose, and the optional checklist no l
   await checklist(page).getByRole('button', { name: 'Finish' }).click();
   const q = await openPurposeSettings(page);
   await expect(q.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
-  await expect(q.getByText('Adds a demo space named after you, and examples on every Automate job. Examples only change that demo space.')).toBeVisible();
+  await expect(q.getByText('Adds a demo space named after you, and examples on every Make a change job. Examples only change that demo space.')).toBeVisible();
   await expect(q.getByText('No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.')).toBeVisible();
   await pickPurpose(q, 'Demos and practice');
   expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('demo');

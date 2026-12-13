@@ -60,7 +60,7 @@ test('gone rows without a delete record keep their previous wording and layout',
   const gone = page.locator('[data-made-item]').filter({ hasText: 'gone.example.com' });
   await expect(gone).toHaveAttribute('data-made-id', 'dns/record/gone');
   await expect(gone).toHaveClass(/pl-8/);
-  await expect(gone).toContainText('Automate');
+  await expect(gone).toContainText(/Dec 9, 2026, \d+:00 [AP]M, Add a DNS record/);
   await expect(gone.getByText('Deleted', { exact: true })).toBeVisible();
   await expect(gone).not.toContainText('Deleted before Bloxsmith kept a copy');
   await expect(gone).not.toContainText('Cannot be restored');

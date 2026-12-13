@@ -34,11 +34,11 @@ async function notChecked(cell: Locator) {
 test('the five cells are in order, name their numbers, and open their pages', async ({ page }) => {
   await world(page);
   const cells = [
-    ['services', 'Services down', '14', '#infra', 'Servers'],
-    ['hosts', 'Hosts not online', '1', '#infra?status=offline', 'Servers'],
-    ['subnets', 'Subnets 90% full', '1', '#network?minUtil=90&links=1', 'Network'],
+    ['services', 'Services down', '14', '#infra', 'Servers and services'],
+    ['hosts', 'Hosts not online', '1', '#infra?status=offline', 'Servers and services'],
+    ['subnets', 'Subnets 90% full', '1', '#network?minUtil=90&links=1', 'Networks and DHCP'],
     ['dns', 'DNS queries', '125', '#dns', 'DNS'],
-    ['threats', 'Threats blocked', '120', '#security', 'Security'],
+    ['threats', 'Threats blocked', '120', '#security', 'Security events'],
   ];
   await page.goto('/#overview');
   await expect(strip(page).locator('[data-key]')).toHaveCount(5);
