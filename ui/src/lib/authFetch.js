@@ -10,6 +10,13 @@ export function dashToken() {
   }
 }
 
+// The browser tells every other tab when stored data changes. Passed on as the
+// event this tab sends itself, so a token removed in one tab takes what it
+// opened off every tab. key is null when all stored data was cleared.
+globalThis.window?.addEventListener?.('storage', (e) => {
+  if (e.key === 'dashToken' || e.key === null) window.dispatchEvent(new Event('bx:token-changed'))
+})
+
 // sameOrigin reports whether url resolves to this page's own origin. The token
 // is the operator's credential for this server only, so a request to any other
 // origin goes without it. A URL that cannot be parsed, or no page location

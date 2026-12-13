@@ -328,6 +328,22 @@ test('7: someone who cannot run the regional job is told only that one runs or h
   await expect(said).toHaveText('The last regional job on this account has ended. Only someone who can run it sees the details.');
 });
 
+test('7: a token removed in another tab takes a finished job off this one', async ({ page }) => {
+  const frames = [{ template: 'amer/hq.yaml', phase: 'succeeded' }, { done: true }];
+  const w = await demoWorld(page, { job: { running: false, kind: 'remove', regions: ['amer'], started: '2026-01-01T09:00:00Z', ended: '2026-01-01T09:05:00Z', frames } });
+  const said = page.locator('[data-regional-job]');
+  await page.goto('/#demos?show=runs');
+  await page.evaluate(() => localStorage.setItem('dashToken', 'made-up-token'));
+  await expect(said).toContainText('amer/hq.yaml');
+  const other = await page.context().newPage();
+  await other.route('**/other-tab', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Other tab</title>' }));
+  await other.goto(new URL('/other-tab', page.url()).href);
+  w.job = { running: false, hidden: true }; // what the server sends without the token
+  await other.evaluate(() => localStorage.removeItem('dashToken'));
+  await expect(said).toHaveText('The last regional job on this account has ended. Only someone who can run it sees the details.');
+  await expect(page.getByText('amer/hq.yaml')).toHaveCount(0);
+});
+
 test('8: a cut regional run says nothing about trying again while the server is still running it', async ({ page }) => {
   const w = await demoWorld(page);
   const job = { running: true, kind: 'make', regions: ['amer'], started: '2026-01-01T09:00:00Z', ended: null as string | null, frames: [{ step: '[amer/hq.yaml] Creating subnet' }] };
