@@ -82,7 +82,7 @@ func (f *fakeTenant) handler() http.HandlerFunc {
 			   "dhcp_options":[{"option_code":"dhcp/option_code/3","option_value":"10.20.0.1"}]},
 			  {"id":"ipam/subnet/sn-2","address":"10.20.1.0","cidr":24,"name":"ams-voice",
 			   "comment":"voice vlan","tags":{"Site":"ams","Owner":"voice-team"}}
-			]}`))
+			],"page":{"total_size":"2"}}`))
 		case strings.HasSuffix(p, "/dns/auth_zone"):
 			w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z-1","fqdn":"site-ams.example.com.",
 			  "view":"dns/view/view-1","comment":"the site zone","primary_type":"cloud"}]}`))

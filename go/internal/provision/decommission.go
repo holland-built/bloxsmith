@@ -194,7 +194,7 @@ type reverseZonePlan struct {
 }
 
 // planReverseZones is the read half of the reverse-zone step: for each
-// subnet, look up whether its reverse zone exists, and whether a network
+// subnet, look up whether its reverse zone exists, and whether anything
 // outside this site still needs it (reverseZoneInUse, reverse_zone_use.go).
 // Each zone is decided once, however many of the site's subnets share it.
 // Depends on subnets, which is itself a read (findSubnets), so this still runs
@@ -235,7 +235,7 @@ func (d *SiteDecommissioner) planReverseZones(subnets []any) (planned []reverseZ
 			continue
 		}
 		decided[zoneID] = true
-		if reason := d.reverseZoneInUse(pyStr(sm["address"]), cidr, subnets); reason != "" {
+		if reason := d.reverseZoneInUse(zoneID, fqdn, pyStr(sm["address"]), cidr, subnets); reason != "" {
 			d.emit(M{"step": fmt.Sprintf("%sKeeping reverse DNS zone: %s  %s", dryPrefix(d.cfg.DryRun), fqdn, reason)})
 			kept = append(kept, M{"id": zoneID, "fqdn": fqdn, "reason": reason})
 			continue

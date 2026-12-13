@@ -3,6 +3,7 @@ package provision
 import (
 	"fmt"
 	"net/netip"
+	"strings"
 
 	"bloxsmith/internal/freecheck"
 )
@@ -21,15 +22,20 @@ import (
 // an unneeded zone, which can be deleted by hand; the other mistake cannot be
 // undone.
 //
+// NETWORKS AND RECORDS ARE BOTH CHECKED. A zone can hold a PTR for a host whose
+// address no network covers, so the zone's own records are read as well.
+//
+// Overlapping address blocks do not count: one like 10.0.0.0/8 encloses nearly every zone and would keep them all, and an empty one has no records to lose.
+//
 // ANY DOUBT KEEPS THE ZONE. readAllHosts refuses the whole teardown on a short
 // read, because there a short list leaves objects behind unreported. Here the
 // safe answer is available without stopping: keep the zone and say so.
 
-// overlapPageSize and overlapPageCap bound the read. The filter asks only for
-// networks over one zone, so reaching the cap means something is wrong.
+// wholePageSize and wholePageCap bound readWhole. Both reads are narrowed to one
+// zone, and reaching the cap keeps the zone.
 const (
-	overlapPageSize = 1000
-	overlapPageCap  = 50
+	wholePageSize = 1000
+	wholePageCap  = 50
 )
 
 // reverseZoneRange is the address range covered by the zone CidrToReverseZone
@@ -49,10 +55,11 @@ func reverseZoneRange(address string, cidr int) (netip.Prefix, error) {
 	return a.Prefix(bits)
 }
 
+const unchecked = "could not check whether anything else still uses it, so it was not deleted: %s"
+
 // reverseZoneInUse says why the reverse zone for address/cidr must be kept, or
-// "" when only siteSubnets, the subnets this teardown deletes, are in it.
-func (d *SiteDecommissioner) reverseZoneInUse(address string, cidr int, siteSubnets []any) string {
-	const unchecked = "could not check whether other networks still use it, so it was not deleted: %s"
+// "" when only siteSubnets, the subnets this teardown deletes, use it.
+func (d *SiteDecommissioner) reverseZoneInUse(zoneID, fqdn, address string, cidr int, siteSubnets []any) string {
 	zone, err := reverseZoneRange(address, cidr)
 	if err != nil {
 		return fmt.Sprintf(unchecked, "its address range could not be worked out")
@@ -67,13 +74,19 @@ func (d *SiteDecommissioner) reverseZoneInUse(address string, cidr int, siteSubn
 		found[pyStr(r["id"])] = true
 	}
 	ours := map[string]bool{}
+	var ourNets []netip.Prefix
 	for _, s := range siteSubnets {
 		sm := asMap(s)
 		id := pyStr(sm["id"])
 		ours[id] = true
+		p, ok := freecheck.PrefixOf(sm)
+		if !ok || !p.Overlaps(zone) {
+			continue
+		}
+		ourNets = append(ourNets, p)
 		// This site's own networks must be in the answer. If one is not, the
 		// answer is not the whole picture, whatever its total says.
-		if p, ok := freecheck.PrefixOf(sm); ok && p.Overlaps(zone) && !found[id] {
+		if !found[id] {
 			return fmt.Sprintf(unchecked, "the list of networks came back incomplete")
 		}
 	}
@@ -100,60 +113,158 @@ func (d *SiteDecommissioner) reverseZoneInUse(address string, cidr int, siteSubn
 	}
 	switch others {
 	case 0:
-		return ""
+		return d.recordsInUse(zoneID, fqdn, ourNets)
 	case 1:
 		return fmt.Sprintf("still used by a network outside this site: %s", first)
 	}
 	return fmt.Sprintf("still used by %d networks outside this site, such as %s", others, first)
 }
 
-// subnetsOver reads every subnet, in every IP space, that overlaps zone, or
-// returns an error. Like readAllHosts it never returns a partial list.
-//
-// A short page is not taken as the end, because a server may cap pages below
-// _limit: the read goes on until it holds the reported total or, when no total
-// is reported, until a page brings nothing new.
+// recordsInUse says why the records in a reverse zone keep it, or "" when all
+// it holds is its own SOA and NS and PTRs for addresses in ourNets.
+func (d *SiteDecommissioner) recordsInUse(zoneID, fqdn string, ourNets []netip.Prefix) string {
+	zq, err := cspq(zoneID)
+	if err != nil {
+		return fmt.Sprintf(unchecked, "its id could not be used to read its records")
+	}
+	// The zone filter and reading in id order were checked against a live tenant
+	// for the zone comparison (server/dns_compare.go), and these fields are the
+	// ones dashboard/protected.go reads. This list reports no total.
+	rows, err := d.e.readWhole("/api/ddi/v1/dns/record", "DNS records", map[string]string{
+		"_filter": fmt.Sprintf(`zone=="%s"`, zq), "_fields": "id,type,name_in_zone,absolute_name_spec"})
+	if err != nil {
+		return fmt.Sprintf(unchecked, upstreamPublic(err))
+	}
+	apex := strings.ToLower(strings.TrimSuffix(fqdn, "."))
+	first, others := "", 0
+	for _, r := range rows {
+		rtype, _ := r["type"].(string)
+		rtype = strings.ToUpper(strings.TrimSpace(rtype))
+		name, ok := recordName(r, apex)
+		if rtype == "" || !ok {
+			return fmt.Sprintf(unchecked, "a DNS record in it has no readable type or name")
+		}
+		// An NS record anywhere but the top of the zone is a delegation.
+		if name == apex && (rtype == "SOA" || rtype == "NS") {
+			continue
+		}
+		label := rtype + " " + name + "."
+		if rtype == "PTR" {
+			if a, ok := ptrAddr(name); ok {
+				if inAny(a, ourNets) {
+					continue
+				}
+				label = "PTR " + a.String()
+			}
+		}
+		others++
+		if first == "" {
+			first = label
+		}
+	}
+	switch others {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf("still holds a DNS record that is not for this site's networks: %s", first)
+	}
+	return fmt.Sprintf("still holds %d DNS records that are not for this site's networks, such as %s", others, first)
+}
+
+// recordName is a record's full name, lower case with no root dot. Without the
+// full name it is built from the name inside the zone, where blank or "@" is the
+// top of the zone.
+func recordName(r M, apex string) (string, bool) {
+	if full, _ := r["absolute_name_spec"].(string); strings.TrimSpace(full) != "" {
+		return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(full), ".")), true
+	}
+	name, ok := r["name_in_zone"].(string)
+	if !ok {
+		return "", false
+	}
+	if name = strings.ToLower(strings.TrimSpace(name)); name == "" || name == "@" {
+		return apex, true
+	}
+	return name + "." + apex, true
+}
+
+// ptrAddr turns 5.0.20.10.in-addr.arpa into 10.20.0.5.
+func ptrAddr(name string) (netip.Addr, bool) {
+	rev, ok := strings.CutSuffix(name, ".in-addr.arpa")
+	o := strings.Split(rev, ".")
+	if !ok || len(o) != 4 {
+		return netip.Addr{}, false
+	}
+	a, err := netip.ParseAddr(o[3] + "." + o[2] + "." + o[1] + "." + o[0])
+	return a, err == nil
+}
+
+func inAny(a netip.Addr, nets []netip.Prefix) bool {
+	for _, n := range nets {
+		if n.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// subnetsOver reads every subnet, in every IP space, that overlaps zone.
 func (e *Engine) subnetsOver(zone netip.Prefix) ([]M, error) {
 	lo, hi := freecheck.Bounds(zone)
+	return e.readWhole("/api/ddi/v1/ipam/subnet", "networks", map[string]string{
+		"_filter": freecheck.NetworksOver(lo, hi), "_fields": "id,space,address,cidr"})
+}
+
+// readWhole reads every row of a list, or returns an error. It never returns a
+// partial list, and it gives up on anything that could hide a missing row:
+//   - a row seen twice, because the offset was ignored or the list moved;
+//   - a total that changes, or appears or disappears, between pages;
+//   - an end that does not match the total. With no total only an empty page is
+//     the end, because a server may cap pages below _limit.
+func (e *Engine) readWhole(path, noun string, query map[string]string) ([]M, error) {
 	var rows []M
 	seen := map[string]bool{}
-	total, totalOK := 0, false
-	offset := 0
-	for page := 0; page < overlapPageCap; page++ {
-		batch, body, err := e.Rest.GetPageStrict("/api/ddi/v1/ipam/subnet", map[string]string{
-			"_filter": freecheck.NetworksOver(lo, hi), "_fields": "id,space,address,cidr", "_order_by": "id",
-			"_limit": itoa(overlapPageSize), "_offset": itoa(offset), "_is_total_size_needed": "true"})
+	total, hasTotal := 0, false
+	for page := 0; page < wholePageCap; page++ {
+		params := map[string]string{"_order_by": "id", "_limit": itoa(wholePageSize),
+			"_offset": itoa(len(rows)), "_is_total_size_needed": "true"}
+		for k, v := range query {
+			params[k] = v
+		}
+		batch, body, err := e.Rest.GetPageStrict(path, params)
 		if err != nil {
 			return nil, err
 		}
 		if _, ok := body["results"].([]any); !ok {
-			return nil, perr("the answer had no list of networks")
+			return nil, perr("the answer had no list of %s", noun)
 		}
+		n, ok := hostTotal(body)
 		if page == 0 {
-			total, totalOK = hostTotal(body)
+			total, hasTotal = n, ok
+		} else if n != total || ok != hasTotal {
+			return nil, perr("the list of %s changed while it was being read", noun)
 		}
-		before := len(rows)
 		for _, b := range batch {
 			m := asMap(b)
 			id, _ := m["id"].(string)
 			if id == "" {
-				return nil, perr("a network in the list has no id")
+				return nil, perr("one of the %s has no id", noun)
 			}
-			if !seen[id] {
-				seen[id] = true
-				rows = append(rows, m)
+			if seen[id] {
+				return nil, perr("the list of %s repeated itself while it was being read", noun)
 			}
+			seen[id] = true
+			rows = append(rows, m)
 		}
-		if totalOK && len(rows) >= total {
+		if hasTotal && len(rows) == total {
 			return rows, nil
 		}
-		if len(rows) == before {
-			if totalOK {
-				return nil, perr("read %d of %d networks", len(rows), total)
-			}
+		if hasTotal && (len(batch) == 0 || len(rows) > total) {
+			return nil, perr("read %d of %d %s", len(rows), total, noun)
+		}
+		if len(batch) == 0 {
 			return rows, nil
 		}
-		offset += len(batch)
 	}
-	return nil, perr("the list of networks did not end after %d pages", overlapPageCap)
+	return nil, perr("the list of %s did not end after %d pages", noun, wholePageCap)
 }

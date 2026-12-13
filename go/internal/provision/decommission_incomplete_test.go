@@ -117,7 +117,7 @@ func (f *failingTenant) handler() http.HandlerFunc {
 			   "tags":{"Site":"ams"}},
 			  {"id":"` + failSubnet2ID + `","address":"10.20.1.0","cidr":24,"name":"ams-voice",
 			   "tags":{"Site":"ams"}}
-			]}`))
+			],"page":{"total_size":"2"}}`))
 		case strings.HasSuffix(p, "/dns/auth_zone"):
 			// planReverseZones and planDNSZone share this path; the fqdn in the
 			// filter is the only thing telling them apart.

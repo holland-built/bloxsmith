@@ -59,7 +59,7 @@ func realSiteExport(t *testing.T) string {
 		case strings.HasSuffix(p, "/ipam/subnet"):
 			_, _ = w.Write([]byte(`{"results":[
 			  {"id":"ipam/subnet/sn-1","address":"10.20.0.0","cidr":24,"name":"ams-general","comment":"general purpose"},
-			  {"id":"ipam/subnet/sn-2","address":"10.20.1.0","cidr":24,"name":"ams-voice"}]}`))
+			  {"id":"ipam/subnet/sn-2","address":"10.20.1.0","cidr":24,"name":"ams-voice"}],"page":{"total_size":"2"}}`))
 		case strings.HasSuffix(p, "/dns/auth_zone"):
 			// Each zone has its own id, as in Infoblox: a teardown plans a zone once
 			// per id, so one id for all three would read as a single zone.
