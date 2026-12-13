@@ -48,6 +48,7 @@ const SIZE_MAX = 29
 // account its preview was made for, and the server refuses it on any other.
 function useDeskFlow(job, onBuilt) {
   const [status, setStatus] = useState('idle')
+  const [live, setLive] = useState(false) // the request under way is the change itself
   const [preview, setPreview] = useState(null)
   const [message, setMessage] = useState(null)
   const [via, setVia] = useState(null)
@@ -66,6 +67,7 @@ function useDeskFlow(job, onBuilt) {
   async function post(input, dry, account) {
     const mine = ++gen.current
     setStatus('busy')
+    setLive(!dry)
     setError(null)
     setMessage(null)
     const r = await authFetch('/api/desk/run', { method: 'POST', body: JSON.stringify({ job, input, dry, account }) })
@@ -85,7 +87,7 @@ function useDeskFlow(job, onBuilt) {
   }
 
   return {
-    status, preview, account: preview?.account, message, error, reset, via,
+    status, applying: live && status === 'busy', preview, account: preview?.account, message, error, reset, via,
     async runPreview(input) {
       const j = await post(input, true)
       if (!j) return

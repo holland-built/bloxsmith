@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction, stepName, wizardAction, needsFreshPreview } from './wizardState.js'
+import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction, stepName, wizardAction, needsFreshPreview, dropWaiting, holdPage, whenFree } from './wizardState.js'
 
 test('only named safe answers are saved; secrets and previews never survive', () => {
   const store = new Map()
@@ -85,4 +85,21 @@ test('a review made while changes were off needs a fresh one once they are allow
   assert.equal(needsFreshPreview(off, on, undefined), false)
   assert.equal(needsFreshPreview(null, on, 'previewed'), false, 'the first answer is not a change')
   assert.equal(needsFreshPreview(on, { id: 'b', readOnly: false }, 'previewed'), true, 'a review of another account')
+  assert.equal(needsFreshPreview(on, { id: 'b', readOnly: false }, 'busy', false), true, 'a check still running for another account')
+  assert.equal(needsFreshPreview(on, { id: 'b', readOnly: false }, 'busy', true), false, 'a change on its way is never dropped')
+})
+
+test('a page waits to start afresh until every change and its result are done with, and not at all once it is left', async () => {
+  const ran = []
+  whenFree(() => ran.push('free'))
+  assert.deepEqual(ran, ['free'], 'nothing held, so at once')
+  const one = holdPage(), two = holdPage()
+  const fresh = () => ran.push('fresh')
+  whenFree(fresh); whenFree(fresh)
+  const left = () => ran.push('left page')
+  whenFree(left)
+  one(); await null
+  assert.deepEqual(ran, ['free'], 'another change is still on its way')
+  two(); dropWaiting(left); await null
+  assert.deepEqual(ran, ['free', 'fresh'])
 })

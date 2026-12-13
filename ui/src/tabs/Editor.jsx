@@ -313,6 +313,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   const [loaded, setLoaded] = useState(null)
   const [fields, setFields] = useState({})
   const [status, setStatus] = useState('idle') // idle | busy | previewed | applied
+  const [writing, setWriting] = useState(false) // the request under way is a change or a delete, not a check
   const [stale, setStale] = useState(false)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null) // { ok, msg }
@@ -511,6 +512,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
 
     editedWhileBusy.current = false
     setStatus('busy')
+    setWriting(!dry)
     setResult(null)
 
     const generation = ++previewGeneration.current
@@ -581,6 +583,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     const tracked = madeKind(type)
     setDelArmed(false)
     setStatus('busy')
+    setWriting(true)
     setResult(null)
     const sent = tracked
       ? confirmDelete(type, id, delConfirmRef.current)
@@ -622,7 +625,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
   return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
-    flow={{ status, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+    flow={{ status, applying: writing && status === 'busy', told: !!result, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
       hideChangeRef: delArmed,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),

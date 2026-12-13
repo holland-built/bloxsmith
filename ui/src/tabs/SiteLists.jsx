@@ -16,6 +16,7 @@ import { failureText, useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
+import { dropWaiting, holdPage, whenFree } from '../lib/wizardState.js'
 import { MAX_SITES, compareTop, neverAdd, parseCsv, parsePasted } from '../lib/siteList.js'
 import { authFetch } from '../lib/authFetch.js'
 import { ColumnHeading, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
@@ -259,6 +260,13 @@ function proposalLines(name, reply, pr) {
 
 function Proposal({ p }) {
   const flow = useWriteFlow('/api/lists/proposal/apply')
+  // An approval on its way keeps the page, and its result stays until the next press.
+  const done = useRef(null)
+  useEffect(() => {
+    if (!flow.applying) return undefined
+    done.current = holdPage()
+    return () => document.addEventListener('click', done.current, { once: true, capture: true })
+  }, [flow.applying])
   const pr = p.proposal
   const body = () => ({ list_id: p.list_id, at: pr.at, fingerprint: flow.previewReply?.fingerprint })
   const left = (pr.risky?.length ?? 0) + (pr.unchecked ?? 0)
@@ -407,13 +415,15 @@ function TopCompare({ tops, cmp, use, onUse }) {
 }
 
 // Another account is in use (switched in another tab): the lists, policies and
-// preview here belong to the old one, so the page starts afresh, as Automate does.
+// preview here belong to the old one, so the page starts afresh, as Automate
+// does: at once, or when a change on its way has answered and been read.
 export default function SiteListsPage() {
   const [visit, setVisit] = useState(0)
   useEffect(() => {
     const fresh = () => { setHashParams('lists', { step: 1 }); setVisit((n) => n + 1) }
-    window.addEventListener('bx:tenant-changed', fresh)
-    return () => window.removeEventListener('bx:tenant-changed', fresh)
+    const moved = () => whenFree(fresh)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
   }, [])
   return <SiteLists key={visit} />
 }

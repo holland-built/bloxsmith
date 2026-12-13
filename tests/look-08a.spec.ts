@@ -481,6 +481,58 @@ for (const [id, job] of Object.entries(BOUND)) {
   });
 }
 
+// The result of a change is the only word on it, so a switch made while it is on
+// its way waits: the page starts afresh only once that result has been read.
+for (const id of ['lists', 'network', 'edit']) for (const reply of ['made', 'failed']) {
+  test(`1, 2: ${id}: an account switched while the change is on its way leaves its ${reply} result on screen, then starts afresh`, async ({ page }) => {
+    const job = BOUND[id], WENT_WRONG = 'Infoblox could not do this';
+    await world(page);
+    const server = await accounts(page, { writable: true }, { writable: true });
+    const posts = await boundTo(page, job.url, () => ACCOUNT, job.reply);
+    let release = () => {}, sent = 0;
+    const held = new Promise<void>((done) => { release = done; });
+    await page.route(job.url, async (r) => {
+      if (r.request().postDataJSON().dry) return r.fallback();
+      sent++; await held;
+      return reply === 'made' ? r.fallback() : r.fulfill({ status: 400, json: { ok: false, outcome: 'not-sent', error: WENT_WRONG } });
+    });
+    try {
+      const box = await job.open(page);
+      const count = box.locator('.wizard-count strong'), name = box.locator('.wizard-account');
+      await nextStep(box, ...job.at);
+      await footer(box).getByRole('button', { name: job.apply }).click();
+      await expect.poll(() => sent).toBe(1);
+      const reread = page.waitForResponse('**/api/vault/write-target*');
+      await server.switch();
+      await reread;
+      await page.waitForTimeout(300);
+      await expect(count).toHaveText(new RegExp(`^${job.at[0]} of`));
+      await expect(button(footer(box), 'Working…')).toBeVisible();
+      await expect(name).toHaveText(NAME);
+      release();
+      if (reply === 'made') {
+        await expect(count).toHaveText('5 of 5');
+        await page.waitForTimeout(300);
+        await expect(count).toHaveText('5 of 5');
+        // Made on the first account, so that is the name beside it.
+        await expect(name).toHaveText(NAME);
+        expect(posts.filter((p) => !p.dry).map((p) => p.account)).toEqual([ACCOUNT]);
+        await footer(box).getByRole('button', { name: /another/ }).click();
+      } else {
+        await expect(box.getByRole('alert')).toContainText(WENT_WRONG);
+        await page.waitForTimeout(300);
+        await expect(box.getByRole('alert')).toContainText(WENT_WRONG);
+        await button(footer(box), 'Preview').click();
+      }
+      const open = page.locator('.wizard:visible');
+      await expect(open.locator('.wizard-count strong')).toHaveText(id === 'network' ? /^2 of/ : /^1 of/);
+      await expect(open.locator('.wizard-account')).toHaveText(OTHER.label);
+      await expect(page.getByText(WENT_WRONG)).toHaveCount(0);
+      expect(sent).toBe(1);
+    } finally { release(); }
+  });
+}
+
 test('1, 2: Edit DNS record and its Delete send the account they were checked on, and say so when it has moved', async ({ page }) => {
   await world(page);
   const server = await accounts(page, { writable: true }, { writable: true });

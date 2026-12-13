@@ -15,7 +15,7 @@ import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
 import { quickJobAccount } from '../lib/quickJobs.js'
-import { saveDraft, scopeWizardAccount } from '../lib/wizardState.js'
+import { dropWaiting, pageHeld, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
 import { focusPageHeading, visibleJobHeading } from '../lib/focusTrap.js'
@@ -173,7 +173,12 @@ export default function AutomatePage() {
   const hp = useHashParams()
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
   const vaultApi = useApi('/api/vault/status')
-  const account = quickJobAccount(vaultApi.data, runsApi.data)
+  // While a change is on its way or its result is on screen, the page stays the
+  // account's it was made on; the new one is taken up after that.
+  const inUse = quickJobAccount(vaultApi.data, runsApi.data)
+  const kept = useRef(inUse)
+  if (!pageHeld()) kept.current = inUse
+  const account = kept.current
   const [savedState, setState] = useState(() => follow({ account, job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
   const state = scopeWizardAccount(savedState, account)
   if (state !== savedState) setState(state)
@@ -189,14 +194,17 @@ export default function AutomatePage() {
   // Another account is in use (switched in another tab): every kept form and
   // its preview belong to the old one, so the open job starts afresh and the
   // others are dropped. A preview still on its way lands in a form that is gone.
+  const startAfresh = useRef(null)
+  startAfresh.current = () => {
+    setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: 2 } : {}) })
+    setState((s) => ({ ...s, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
+  }
   useEffect(() => {
-    const fresh = () => {
-      setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: 2 } : {}) })
-      setState((s) => ({ ...s, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
-    }
-    window.addEventListener('bx:tenant-changed', fresh)
-    return () => window.removeEventListener('bx:tenant-changed', fresh)
-  }, [job, hp.more])
+    const fresh = () => startAfresh.current()
+    const moved = () => whenFree(fresh)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
+  }, [])
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)
 

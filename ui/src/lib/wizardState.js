@@ -45,9 +45,28 @@ export function wizardAction({ step, total, isWrite, flow, finish, read }) {
 }
 // Whether a review belongs to another account or an older permission: the
 // account changed, or changes were off when it was made and are allowed now.
-export function needsFreshPreview(was, now, status) {
-  return !!was && ['previewed', 'busy'].includes(status) && (was.id !== now.id || (was.readOnly && !now.readOnly))
+// A change on its way (applying) is no review, so it is left to finish.
+export function needsFreshPreview(was, now, status, applying = false) {
+  return !!was && !applying && ['previewed', 'busy'].includes(status) && (was.id !== now.id || (was.readOnly && !now.readOnly))
 }
+// A page that starts afresh for another account waits while a change is on its
+// way or its result is on screen. whenFree runs fn once nothing is held, unless
+// it is taken back first (the page was left).
+const holds = new Set(), waiting = new Set()
+export const pageHeld = () => holds.size > 0
+export function holdPage() {
+  const mine = {}
+  holds.add(mine)
+  return () => {
+    holds.delete(mine)
+    queueMicrotask(() => { if (!pageHeld()) for (const fn of [...waiting]) { waiting.delete(fn); fn() } })
+  }
+}
+export function whenFree(fn) {
+  if (pageHeld()) waiting.add(fn)
+  else fn()
+}
+export const dropWaiting = (fn) => waiting.delete(fn)
 export function resumeStep(requested, needs, max = needs.length, completed = false) {
   const n = Number(requested)
   if (completed) return n === needs.length ? needs.length : 1

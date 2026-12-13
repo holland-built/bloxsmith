@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview } from '../lib/wizardState.js'
+import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage } from '../lib/wizardState.js'
 import { JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
@@ -55,7 +55,7 @@ export function JobWizardStart({ job, start, allowed, account, onMore, ...props 
   ]} />
 }
 
-export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant }) {
+export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse }) {
   const hp = useHashParams()
   // Automate keeps the Editor mounted while another job is open. Its steps
   // and late write replies must not preview or navigate that other job.
@@ -77,6 +77,18 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const isWrite = !!current.write
   const why = needsSentence(current.needs)
   const flowBusy = flow?.status === 'busy'
+  // A change on its way, then its result, keep this page and the account the
+  // change was made on, even when another tab switches it. A failed one shows
+  // the account in use, because its review has to be made again.
+  const sending = !!flow?.applying, made = flow?.status === 'applied'
+  const answered = useRef(false)
+  if (sending) answered.current = true
+  else if (!made && !flow?.told && !(isWrite && flow?.error)) answered.current = false
+  const keep = sending || (active && answered.current)
+  useEffect(() => (keep ? holdPage() : undefined), [keep])
+  const named = useRef(inUse)
+  if (!sending && !made) named.current = inUse
+  const tenant = named.current
   const flowRef = useRef(flow)
   flowRef.current = flow
   const preview = () => { setGranted(''); flowRef.current?.onPreview?.() }
@@ -117,7 +129,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (tenant?.read && tenant.read !== 'known') return
     const was = reviewedFor.current, now = { id: tenant?.id, readOnly: !!flow?.readOnly }
     reviewedFor.current = now
-    if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status)) return
+    if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status, sending)) return
     flowRef.current?.reset?.()
     setGranted(was.id === now.id && tenant?.writable ? 'Changes are allowed now.' : '')
     focusPageHeading(panel.current?.querySelector('h2'))

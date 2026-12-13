@@ -10,6 +10,8 @@ import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 // inputs that produced it.
 export function useWriteFlow(url) {
   const [status, setStatus] = useState('idle')
+  // The request under way is the change itself, not a check of it.
+  const [live, setLive] = useState(false)
   const [stale, setStale] = useState(false)
   const [preview, setPreview] = useState(null)
   // The whole preview answer, for notes the preview body does not carry.
@@ -45,6 +47,7 @@ export function useWriteFlow(url) {
     const mine = ++generation.current
     editedWhileBusy.current = false
     setStatus('busy')
+    setLive(!dry)
     setError(null)
     setMessage(null)
     return tokenFetch(url, {
@@ -98,5 +101,5 @@ export function useWriteFlow(url) {
     })
   }
 
-  return { status, stale, preview, previewReply, account, message, error, via, reset, markStale, runPreview, runApply }
+  return { status, applying: live && status === 'busy', stale, preview, previewReply, account, message, error, via, reset, markStale, runPreview, runApply }
 }
