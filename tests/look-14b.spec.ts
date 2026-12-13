@@ -76,8 +76,14 @@ test('both searches open the customer demo by name', async ({ page }) => {
   await header.press('Enter');
   await expect(page).toHaveURL(/\/present\.html$/);
   await page.goto('/#overview');
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('dialog').locator('input').fill('present a demo');
+  // The page answers the shortcut only once it has started (as in dossier-page.spec.ts).
+  const search = page.getByRole('dialog').locator('input');
+  await page.locator('nav[aria-label="Pages"]').waitFor();
+  await expect(async () => {
+    if (!await search.isVisible()) await page.keyboard.press('ControlOrMeta+k');
+    await expect(search).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await search.fill('present a demo');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/present\.html$/);
 });
