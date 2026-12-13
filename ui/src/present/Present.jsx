@@ -134,14 +134,14 @@ function Readiness({ tour, checks, act }) {
 }
 
 function PresenterBar({ tour, ok, act, label, bar }) {
-  const [notes, setNotes] = useState(() => read('localStorage', NOTES) !== 'hidden')
+  const [notes, setNotes] = useState(() => read('sessionStorage', NOTES) !== 'hidden')
   const stop = STOPS[tour.stop]
   const onToggle = (e) => {
     const { open } = e.currentTarget
     // The browser also reports the first drawing. Only a person's choice is kept.
     if (open === notes) return
     setNotes(open)
-    write('localStorage', NOTES, open ? 'shown' : 'hidden')
+    write('sessionStorage', NOTES, open ? 'shown' : 'hidden')
   }
   return (
     <section className="pv-bar" aria-label="Presenter controls" ref={bar}>
@@ -237,6 +237,7 @@ export default function Present() {
         {presenting && <PresenterBar tour={tour} ok={check.ok} act={act} label={label} bar={bar} />}
         <p role="status" className="pv-said">{presenting ? `Stop ${tour.stop + 1} of ${STOPS.length}, ${stop.title}` : ''}</p>
         <h1 tabIndex={-1} ref={title}>{heading}</h1>
+        <p className="pv-paper">Sample data only. These are made-up figures, not readings from a real network.</p>
         {!presenting && <Readiness tour={tour} checks={checks} act={act} />}
         {presenting && !check.ok && <Trouble title="This sample could not be checked" problems={check.problems} />}
         {presenting && check.ok && (

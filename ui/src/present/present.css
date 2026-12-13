@@ -72,23 +72,26 @@
   --pv-gap: clamp(22px, 2.7vw, 52px);
   --pv-rail: 232px;
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --color-background-body: #101815;
-  --color-background-card: #18231e;
-  --color-text-primary: #f3faf6;
-  --color-text-secondary: #b4c5bd;
-  --color-border: #34473d;
-  --color-link: #81efaf;
-  --color-accent-muted: #123b2c;
-  --color-focus: #7bbaff;
-  --pill-ok-bg: #123b2c;
-  --pill-ok-fg: #81efaf;
-  --pill-crit-bg: #48221f;
-  --pill-crit-fg: #ff9b92;
-  --pill-warn-bg: #402c14;
-  --pill-warn-fg: #ffcb82;
-  --color-mark: #5fed83;
+/* Dark is for the screen. Paper always gets the light colours above. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-background-body: #101815;
+    --color-background-card: #18231e;
+    --color-text-primary: #f3faf6;
+    --color-text-secondary: #b4c5bd;
+    --color-border: #34473d;
+    --color-link: #81efaf;
+    --color-accent-muted: #123b2c;
+    --color-focus: #7bbaff;
+    --pill-ok-bg: #123b2c;
+    --pill-ok-fg: #81efaf;
+    --pill-crit-bg: #48221f;
+    --pill-crit-fg: #ff9b92;
+    --pill-warn-bg: #402c14;
+    --pill-warn-fg: #ffcb82;
+    --color-mark: #5fed83;
+  }
 }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -250,6 +253,27 @@ summary::-webkit-details-marker { display: none; }
 .pv-box ul { margin: 0 0 16px; padding-left: 20px; }
 .pv-tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 
+/* Build a site, and Monthly results */
+.pv-paper { display: none; }
+.pv-ready .pv-hint { margin-bottom: 12px; color: var(--color-text-secondary); }
+.pv-ready .pv-fact + p ~ p { margin-top: -6px; }
+.pv-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.pv-frame { padding: 18px; border: 1px solid var(--color-border); border-radius: 12px; }
+.pv-frame > h2 { margin-bottom: 8px; }
+.pv-frame > .pv-total { margin: 0; font-size: var(--text-num); line-height: 1.25; letter-spacing: -1.5px; }
+.pv-frame .pv-fold { margin: 8px -18px -18px; }
+.pv-frame .pv-fold > summary { padding: 14px 18px; font-size: var(--text-copy); }
+.pv-frame .pv-fold > div { padding-inline: 18px; }
+.pv-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px; margin-top: 18px; }
+.pv-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); column-gap: 24px; }
+.pv-chart { display: flex; height: 125px; margin-bottom: 10px; border-bottom: 1px solid var(--color-border); }
+.pv-chart button { flex: 1; align-items: flex-end; min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 0; }
+.pv-chart i { width: 75%; max-width: 56px; border-radius: 5px 5px 0 0; background: var(--color-mark); }
+.pv-ends output { color: var(--color-link); }
+.pv-chart .pv-at i { background: var(--color-link); }
+.pv-ends { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.pv-frame .pv-ends + .pv-fold { margin-top: 18px; }
+
 @media (max-width: 1160px) {
   :root { --pv-rail: 195px; --pv-gap: 20px; --text-title: 32px; }
   aside { padding: 14px 9px; }
@@ -307,10 +331,23 @@ summary::-webkit-details-marker { display: none; }
   .pv-matrix { gap: 3px; }
   .pv-left { margin-top: 16px; }
   .pv-below { margin-top: 16px; }
+  .pv-pair { grid-template-columns: 1fr; }
 }
 
 /* A short window, or 200% zoom: what would stay in view would cover the page. */
 @media (max-height: 620px) {
   header, .pv-bar, .pv-detail { position: static; }
   html { scroll-padding-top: 8px; }
+}
+
+/* Paper: the report and every figure in it, and a line that says it is made up. */
+@media print {
+  aside, header, .pv-bar, .pv-said, .pv-title button, .pv-ends output { display: none; }
+  main { margin: 0; padding: 0; }
+  .pv-paper { display: block; }
+  details:not([open])::details-content { content-visibility: visible; block-size: auto; }
+  .pv-fold > summary::after { display: none; }
+  .pv-chart .pv-at i { background: var(--color-mark); }
+  .pv-chart i, .pv-meter, .pv-meter i, .pv-matrix i, .pv-legend i, .pv-tag { print-color-adjust: exact; }
+  .pv-frame, .pv-fact { break-inside: avoid; }
 }
