@@ -156,19 +156,19 @@ test('saved menu state moves old groups to the new ones and ignores unknown name
   const source = read('../components/JobNav.jsx')
   const start = source.indexOf("const OPEN_KEY")
   const code = source.slice(start, source.indexOf('export function JobRail')).replace('export function', 'return function')
-  const open = (getItem) => [...Function('localStorage', code)({ getItem })()]
+  const open = (getItem) => { const saved = Function('localStorage', code)({ getItem })(); return saved && [...saved] }
   const ALL = groups.map((g) => g.id)
   for (const saved of ['["status","inventory","risk","change","ask"]', '[]', '[null,7,"toString"]']) {
     assert.deepEqual(open(() => saved), [], saved)
   }
   // Nothing readable is saved, so it is a first visit: JobRail opens the group you are in.
-  for (const saved of [null, 'null', '{}', 'broken']) assert.deepEqual(open(() => saved), [], String(saved))
+  for (const saved of [null, 'null', '{}', 'broken']) assert.equal(open(() => saved), null, String(saved))
   assert.deepEqual(open(() => '["dashboard"]'), ['overview', 'investigate', 'history', 'reports'])
   assert.deepEqual(open(() => '["automate"]'), ['make-a-change', 'history'])
   assert.deepEqual(open(() => '["demo"]'), ['demos'])
   assert.deepEqual(open(() => '["demo","unknown","reports","demo"]'), ['demos', 'reports'])
   assert.deepEqual(open(() => JSON.stringify(ALL)), ALL)
-  assert.deepEqual(open(() => { throw new Error('blocked') }), [])
+  assert.equal(open(() => { throw new Error('blocked') }), null)
 })
 
 test('the menu has one group list, without a repeated shortcut row or hover popovers', () => {

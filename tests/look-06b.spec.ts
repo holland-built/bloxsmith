@@ -561,6 +561,14 @@ test('R2-8: a first visit opens only the group you are in', async ({ page }) => 
   await page.goto('/#network');
   await expect(rail(page).getByRole('button', { name: 'Investigate pages' })).toHaveAttribute('aria-expanded', 'true');
   for (const name of ['Overview', 'Make a change', 'History', 'Demos', 'Reports']) await expect(rail(page).getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'false');
+  // Another page: its group instead. Opening one by hand is what gets kept.
+  await page.goto('/#value');
+  await expect(rail(page).getByRole('button', { name: 'Reports pages' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(rail(page).getByRole('button', { name: 'Investigate pages' })).toHaveAttribute('aria-expanded', 'false');
+  await openMenuGroup(page, 'Demos');
+  await page.goto('/#network');
+  await page.reload();
+  for (const name of ['Investigate', 'Demos', 'Reports']) await expect(rail(page).getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('R2-9: Settings in the drawer has the update dot the header button has', async ({ page }) => {

@@ -139,7 +139,14 @@ for (const [saved, open] of MOVED) {
     for (const [i, name] of GROUPS.entries()) {
       await expect(group(page, name)).toHaveAttribute('aria-expanded', String(open.includes(ids[i])));
     }
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bloxsmith.nav.open')!))).toEqual(open);
+    const kept = () => page.evaluate(() => localStorage.getItem('bloxsmith.nav.open')!);
+    if (saved.startsWith('[')) await expect.poll(async () => JSON.parse(await kept())).toEqual(open);
+    else {
+      // Nothing is saved until a group is opened or folded, and then it is a list.
+      expect(await kept()).toBe(saved);
+      await group(page, 'Demos').click();
+      await expect.poll(kept).toBe('["overview","demos"]');
+    }
     expect(errors).toEqual([]);
   });
 }

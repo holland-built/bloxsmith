@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
 
@@ -302,7 +302,12 @@ test('9: Novice has exactly five choices, and one press opens the full menu', as
   await expectView(page, 'Advanced');
   await expect(page).toHaveURL(/#dns$/);
   await expect(nav(page).locator('a').first()).toBeFocused();
-  for (const name of GROUPS) await expect(nav(page).getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
+  // Only the group you are in is open; the rest open where they are.
+  for (const name of GROUPS) {
+    const fold = nav(page).getByRole('button', { name: `${name} pages` });
+    await expect(fold).toHaveAttribute('aria-expanded', String(name === 'Investigate'));
+  }
+  for (const name of GROUPS) await openMenuGroup(page, name);
   const hrefs = await nav(page).getByRole('link').evaluateAll((els) => els.map((a) => a.getAttribute('href')));
   expect(new Set(hrefs).size).toBe(hrefs.length);
   expect(hrefs).toHaveLength(32); // 29 pages and the three index pages
@@ -507,6 +512,7 @@ test('11: with saved settings blocked the app opens and the switch works for the
   await expectView(page, 'Novice');
   await pick(page, 'Advanced').click();
   await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
+  await openMenuGroup(page, 'Reports');
   await nav(page).getByRole('link', { name: 'Monthly results', exact: true }).click();
   await expect(page.locator('main h1')).toHaveText('Monthly results');
   await expectView(page, 'Advanced');

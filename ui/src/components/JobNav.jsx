@@ -18,6 +18,7 @@ const ICONS = {
   search: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.4-3.4',
   plus: 'M8 3v10M3 8h10',
   history: 'M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2v3h3M8 5v3l2 1.5',
+  refresh: 'M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3h-3',
   caret: 'M4 6l4 4 4-4',
 }
 
@@ -48,7 +49,8 @@ function NoviceChoices({ tab, groups, tabs, onAllPages }) {
 // The menu had three groups until 2026-12-13. A group someone left open then
 // opens the groups its pages moved to; a name nobody knows is ignored. A group
 // that is switched off in Settings keeps its saved choice until it is back.
-// With nothing readable saved, as on a first visit, only the group you are in is.
+// With nothing readable saved this is null: only the group you are in is open,
+// and nothing is saved until someone opens or folds a group.
 const OPEN_KEY = 'bloxsmith.nav.open'
 const GROUP_IDS = ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']
 const MOVED_GROUPS = {
@@ -60,11 +62,11 @@ const MOVED_GROUPS = {
 export function readOpen() {
   try {
     const saved = JSON.parse(localStorage.getItem(OPEN_KEY))
-    if (!Array.isArray(saved)) return new Set()
+    if (!Array.isArray(saved)) return null
     const now = saved.flatMap((id) => (Object.hasOwn(MOVED_GROUPS, id) ? MOVED_GROUPS[id] : [id]))
     return new Set(now.filter((id) => GROUP_IDS.includes(id)))
   } catch {
-    return new Set()
+    return null
   }
 }
 
@@ -72,23 +74,24 @@ export function readOpen() {
 // they come back to Advanced.
 export function JobRail({ tab, groups, tabs, logo, foot, view, onAllPages }) {
   const groupOf = (id) => groups.find((g) => g.id === id || g.tabIds.includes(id))?.id
-  const [open, setOpen] = useState(() => {
-    const saved = readOpen()
-    if (groupOf(tab)) saved.add(groupOf(tab))
-    return saved
+  const here = groupOf(tab)
+  const [saved, setOpen] = useState(() => {
+    const was = readOpen()
+    if (here) was?.add(here)
+    return was
   })
+  const open = saved ?? new Set(here ? [here] : [])
   // The group is part of "where": Grid health report joins the menu only once
   // its account's switch has been read, and its group must open then.
-  const where = `${tab}:${groupOf(tab) || ''}`
+  const where = `${tab}:${here || ''}`
   const [seen, setSeen] = useState(where)
   if (where !== seen) {
     setSeen(where)
-    const id = groupOf(tab)
-    if (id && !open.has(id)) setOpen(new Set(open).add(id))
+    if (saved && here && !open.has(here)) setOpen(new Set(open).add(here))
   }
   useEffect(() => {
-    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...open])) } catch { /* The menu still works without storage. */ }
-  }, [open])
+    if (saved) try { localStorage.setItem(OPEN_KEY, JSON.stringify([...saved])) } catch { /* The menu still works without storage. */ }
+  }, [saved])
   const toggle = (id) => {
     const next = new Set(open)
     if (next.has(id)) next.delete(id)

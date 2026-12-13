@@ -3004,8 +3004,8 @@ export function TabIntro({ children }) {
   return <p className="text-copy text-muted mb-4 max-w-[80ch]">{children}</p>
 }
 
-// The Help button in the page bar: the page's section of docs/TABS.md in the
-// side panel. On a phone only the mark shows, so the breadcrumb keeps its room.
+// Help at the foot of the side menu: the page's section of docs/TABS.md in the
+// side panel. A phone has its own in PhoneMenu.jsx.
 export function PageHelp({ anchor }) {
   const [open, setOpen] = useState(false)
   // Focus goes back to the control that opened the panel, which the panel
@@ -3025,10 +3025,10 @@ export function PageHelp({ anchor }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Help for this page"
-        className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-control text-copy text-txt hover:bg-fill-row-hover"
+        className="frame-foot-row"
       >
-        <NavIcon name="help" />
-        <span className="hidden sm:inline">Help</span>
+        <NavIcon name="help" size={18} />
+        Help
       </button>
       {open && createPortal(
         // No fallback element: the panel is the only thing on screen that would

@@ -51,10 +51,7 @@
 .frame-search > svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; z-index: 1; color: var(--color-muted); pointer-events: none; }
 .frame-search input { padding-left: 36px; background: var(--color-fill-quiet); }
 /* The header's own tools are drawn in the page's ink. */
-.frame-bar :is(.frame-icon, .frame-menu-btn, [data-theme-toggle]), .frame-read button { color: var(--color-txt); }
-.frame-bar [data-theme-toggle], .frame-refresh :is(button, select) {
-  width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: var(--radius-control);
-}
+.frame-bar :is(.frame-icon, .frame-menu-btn), .frame-read button { color: var(--color-txt); }
 /* Ask AI sits beside Search: words on a computer, the chat mark on a phone. */
 .frame-ask {
   flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px;
@@ -110,7 +107,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 /* Refresh: the timer and the button read as one control. */
 .frame-refresh { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .frame-refresh select {
-  width: auto; height: 30px; padding: 0 2px; border-color: var(--color-field-border); color: var(--color-txt); font-size: var(--text-hint); cursor: pointer;
+  width: auto; height: 30px; padding: 0 2px; border-radius: var(--radius-control); background: transparent; border-color: var(--color-field-border); color: var(--color-txt); font-size: var(--text-hint); cursor: pointer;
 }
 .frame-refresh-off { font-size: var(--text-hint); color: var(--color-warn); white-space: nowrap; margin-inline-end: 4px; }
 .frame-refresh[data-off] button { color: var(--color-warn); }
@@ -129,17 +126,16 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-nav { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px var(--rail-side) 16px; display: flex; flex-direction: column; gap: 2px; }
 .frame-foot { flex: none; margin: 0 var(--rail-side); padding: 8px 0 14px; border-top: 1px solid var(--color-rail-line); }
 /* Help, Settings and, on a phone, Ask AI: one look at the foot of both menus. */
-.frame-foot > button, .frame-foot-row {
+.frame-foot-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-control);
   color: var(--color-rail-text); font-size: var(--text-copy); font-weight: 600; text-align: start; text-decoration: none; cursor: pointer;
 }
-.frame-foot > button svg { width: 18px; height: 18px; }
-:is(.frame-foot > button, .frame-foot-row):focus-visible { outline: 2px solid var(--color-rail-mark); outline-offset: -2px; }
+.frame-foot-row:focus-visible { outline: 2px solid var(--color-rail-mark); outline-offset: -2px; }
 
 @media (hover: hover) {
-  :is(.frame-foot > button, .frame-foot-row):hover { background: var(--color-rail-active); color: var(--color-on-rail); }
+  .frame-foot-row:hover { background: var(--color-rail-active); color: var(--color-on-rail); }
   .frame-view button[aria-pressed='false']:hover, .frame-purpose button:hover { color: var(--color-txt); }
-  .frame-ask:hover, .frame-icon:hover, .frame-menu-btn:hover, .frame-refresh button:not(:disabled):hover, .frame-bar [data-theme-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
+  .frame-ask:hover, .frame-icon:not(:disabled):hover, .frame-menu-btn:hover { background: var(--frame-hover); color: var(--color-txt); }
 }
 
 /* The first Tab stop: off screen until it has focus. */
@@ -176,6 +172,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   /* On a phone the account list spans the header, which is its positioning parent. */
   .frame-tenant { position: static; }
 }
+@media (max-width: 379px) { [data-theme-toggle] { display: none; } }
 @media (max-width: 365px) { .frame-view button { padding-inline: 6px; } }
 
 @media (prefers-reduced-motion: reduce) {

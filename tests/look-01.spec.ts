@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 
 // New look, step 1: Resolve and Reopen on Incidents change the real Infoblox

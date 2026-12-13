@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { nextStep, wizard } from './wizard-helpers';
 
@@ -213,11 +213,12 @@ test('opening Describe a job with the keyboard puts a visible focus ring on the 
   expect(await title.evaluate((el) => { const css = getComputedStyle(el); return css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 1; })).toBe(true);
 });
 
-test('a first visit shows every group open', async ({ page }) => {
+test('a first visit opens the group you are in, and the others open with a press', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
   for (const name of ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports']) {
-    await expect(page.getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', String(name === 'Overview'));
+    await openMenuGroup(page, name);
   }
 });
 

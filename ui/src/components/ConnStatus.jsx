@@ -65,7 +65,7 @@ export function RefreshControl() {
         title="How often this page reloads its data"
         value={choice}
         onChange={(e) => setRefresh(e.target.value)}
-        className="h-8 w-[66px] sm:w-[76px] px-1 rounded-control border border-field-border bg-field text-note text-field-txt hover:border-border-hover"
+        className="border"
       >
         {REFRESH_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
       </Select>
@@ -75,11 +75,9 @@ export function RefreshControl() {
         disabled={paused}
         aria-label="Refresh now"
         title="Refresh now"
-        className="w-8 h-8 inline-grid place-items-center rounded-control border border-border bg-field text-muted hover:text-txt hover:border-border-hover disabled:opacity-50 disabled:cursor-default"
+        className="frame-icon disabled:opacity-50 disabled:cursor-default"
       >
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={paused ? 'motion-safe:animate-spin' : undefined}>
-          <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3h-3" />
-        </svg>
+        <span className={paused ? 'inline-grid motion-safe:animate-spin' : 'inline-grid'}><NavIcon name="refresh" /></span>
       </button>
     </span>
   )
@@ -380,7 +378,7 @@ export default function ConnStatus({ write }) {
         {body}
       </button>
       {open && (
-        <ControlBoundary fallback={<span role="status" className="absolute top-full left-0 z-50 rounded-surface border border-border bg-card px-2.5 py-1.5">Loading accounts… Settings can switch them too.</span>}>
+        <ControlBoundary fallback={<span role="status" className="absolute top-full z-50 border bg-card p-2">Loading accounts… Settings can switch them too.</span>}>
           <TenantList tenants={tenants} active={activeTenant} switching={switching} error={switchErr} onSwitch={switchTenant} onClose={() => setOpen(false)} />
         </ControlBoundary>
       )}
