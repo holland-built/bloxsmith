@@ -87,14 +87,14 @@ export const samples = {
     ],
   },
 
-  // The 30 days before the samples' own date. queries is the same 125 a second
-  // Overview shows, kept up for the whole month.
+  // The 30 days before the samples' own date, one row a day. The report's dates
+  // and its chart are both read from these rows. queries is the same 125 a
+  // second Overview shows, kept up for the whole month.
   month: {
-    first: '2025-12-02', last: '2025-12-31', label: 'December 2–31, 2025',
-    blocked: [
+    days: [
       1240, 1500, 1386, 1590, 1484, 1220, 1480, 1366, 1570, 1464, 1580, 1840, 1726, 1930, 1824,
       1488, 1748, 1634, 1838, 1732, 1450, 1710, 1596, 1800, 1694, 1464, 1724, 1610, 1814, 1708,
-    ],
+    ].map((blocked, i) => ({ date: `2025-12-${String(i + 2).padStart(2, '0')}`, blocked })),
     queries: 324000000, fromCache: 204120000, dhcpAssigned: 3400,
     uptime: [99.9, 100, 99.9, 99.7, 100, 99.8, 99.9, 100, 99.9, 99.8, 100, 99.9]
       .map((percent, i) => ({ serverId: `baseline-host-${'abcdefghijkl'[i]}`, percent })),
@@ -141,14 +141,18 @@ export const failedLookups = (data) => sum(data.dnsReasons, (r) => r.count)
 export const notFound = (data) => data.dnsReasons.find((r) => r.reason === 'Name not found').count
 export const requestCount = (data, key, value) => data.requests.filter((r) => r[key] === value).length
 export const capital = (word) => word[0].toUpperCase() + word.slice(1)
-export const blockedInMonth = (data) => sum(data.month.blocked, (n) => n)
+export const blockedInMonth = (data) => sum(data.month.days, (d) => d.blocked)
 export const averageUptime = (data) => sum(data.month.uptime, (u) => u.percent) / data.month.uptime.length
 /** The app's own sum: 10 minutes a job, to one decimal (lib/valueWork.js). */
 export const hoursSaved = ({ month: { work } }) => Math.round((work.jobs * work.minutesPerJob) / 6) / 10
-/** The month's days as "Dec 2", one for each blocked count. */
-export const monthDays = ({ month }) => month.blocked.map((_, i) =>
-  new Date(Date.parse(month.first) + i * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))
+const inUTC = (options) => new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' })
+/** Each day's date as "Dec 2". */
+export const monthDays = ({ month }) => month.days.map((d) => inUTC({ month: 'short', day: 'numeric' }).format(Date.parse(d.date)))
+/** The first to the last of those days, as "December 2–31, 2025". */
+export const monthLabel = ({ month: { days } }) =>
+  inUTC({ dateStyle: 'long' }).formatRange(Date.parse(days[0].date), Date.parse(days.at(-1).date)).replace(/\s*–\s*/, '–')
 
+const WEBSITE = /^[a-z-]+\.baseline\.example$/
 const whole = (n) => Number.isInteger(n) && n >= 0
 const unique = (rows) => new Set(rows.map((r) => r.id)).size === rows.length
 /** "9:17 AM" as minutes after midnight, or NaN. */
@@ -164,7 +168,7 @@ function checkNetworks(data, out) {
   is(out, unique(data.networks), 'Two networks share one id')
   for (const n of data.networks) {
     is(out, /^10\.\d{1,3}\.0\.0\/24$/.test(n.address) && n.size === 254, `${n.address} is not a network of 254 addresses`)
-    is(out, n.site, `${n.address} has no office`)
+    is(out, n.id && n.site, `${n.address} has no office`)
     is(out, whole(n.used) && n.used <= n.size, `${n.address} shows ${n.used} of ${n.size} addresses used`)
   }
   data.networks.slice(1).forEach((n, i) =>
@@ -196,11 +200,13 @@ function checkServers(data, out) {
 function checkReasons(data, out) {
   is(out, data.dnsReasons.every((r) => whole(r.count)) && failedLookups(data) === STORY.failed,
     `The failed lookup reasons add up to ${number(failedLookups(data))}, not ${number(STORY.failed)}`)
+  is(out, data.dnsReasons.every((r) => r.reason), 'A failed lookup reason has no name')
   is(out, notFound(data) === STORY.notFound, `Name not found is not ${number(STORY.notFound)}`)
 }
 
 function checkNames(data, out) {
   const total = sum(data.dnsNames, (n) => n.count)
+  is(out, data.dnsNames.every((n) => WEBSITE.test(n.id)), 'A failed lookup has no name')
   is(out, unique(data.dnsNames), 'Two failed names are the same')
   is(out, data.dnsNames.every((n) => whole(n.count)) && total === failedLookups(data),
     `The failed names add up to ${number(total)}, and the reasons to ${number(failedLookups(data))}`)
@@ -219,6 +225,7 @@ function checkRequests(data, out) {
 }
 
 function checkRequestDetails(data, out) {
+  is(out, data.requests.every((r) => WEBSITE.test(r.id)), 'A security request has no website')
   is(out, unique(data.requests), 'Two security requests are for one website')
   is(out, data.policy, 'The security requests have no policy')
   for (const r of data.requests) {
@@ -239,7 +246,7 @@ function checkSite(data, out) {
   is(out, site.networks.length === STORY.siteNetworks, `${site.name} has ${site.networks.length} networks, not ${STORY.siteNetworks}`)
   is(out, unique(site.networks) && new Set(site.networks.map((n) => n.address)).size === site.networks.length, `Two ${site.name} networks are the same`)
   for (const n of site.networks) {
-    is(out, n.name && /^10\.\d{1,3}\.\d{1,3}\.0\/24$/.test(n.address), `${n.address} is not a network of 254 addresses`)
+    is(out, n.id && n.name && /^10\.\d{1,3}\.\d{1,3}\.0\/24$/.test(n.address), `${n.address} is not a network of 254 addresses`)
     is(out, !data.networks.some((o) => o.address === n.address), `${n.address} is already in use`)
     const [first, last] = [n.first, n.last].map((ip) => (ip.startsWith(n.address.replace('0/24', '')) ? Number(ip.split('.')[3]) : NaN))
     is(out, first >= 1 && first < last && last <= 254, `The DHCP addresses ${n.first} to ${n.last} are not inside ${n.address}`)
@@ -248,19 +255,19 @@ function checkSite(data, out) {
 
 function checkResults(data, out) {
   const { month } = data
-  const { work } = month
-  const seconds = month.blocked.length * 86400
-  is(out, month.label && month.blocked.length === STORY.days && Date.parse(month.first) + (STORY.days - 1) * 86400000 === Date.parse(month.last),
-    `The month does not have ${STORY.days} days`)
-  is(out, Date.parse(month.last) < Date.parse(data.date), 'The month is not over yet')
-  is(out, month.blocked.every(whole) && blockedInMonth(data) === STORY.blockedInMonth,
+  const { days, work } = month
+  const DAY = 86400000
+  is(out, days.length === STORY.days && days.every((d, i) => Date.parse(d.date) === Date.parse(days[0].date) + i * DAY),
+    `The month does not have ${STORY.days} days in a row`)
+  is(out, Date.parse(days.at(-1).date) + DAY === Date.parse(data.date), `The month does not end the day before ${data.dateLong}`)
+  is(out, days.every((d) => whole(d.blocked)) && blockedInMonth(data) === STORY.blockedInMonth,
     `The days add up to ${number(blockedInMonth(data))} blocked lookups, not ${number(STORY.blockedInMonth)}`)
-  is(out, data.activity.dnsPerSecond === STORY.dnsPerSecond && month.queries === STORY.dnsPerSecond * seconds,
+  is(out, data.activity.dnsPerSecond === STORY.dnsPerSecond && month.queries === (STORY.dnsPerSecond * days.length * DAY) / 1000,
     `${number(month.queries ?? NaN)} DNS queries in the month is not ${data.activity.dnsPerSecond} a second`)
   is(out, whole(month.fromCache) && month.fromCache <= month.queries, 'More answers came from cache than there were queries')
   is(out, whole(month.dhcpAssigned) && month.dhcpAssigned >= data.activity.activeLeases, 'Fewer DHCP addresses were assigned than are active')
   is(out, month.uptime.length === data.servers.length && data.servers.every((s) => month.uptime.some((u) => u.serverId === s.id)), 'The uptime does not cover every server')
-  is(out, month.uptime.every((u) => u.percent >= 0 && u.percent <= 100), 'A server uptime is not a percentage')
+  is(out, month.uptime.every((u) => Number.isFinite(u.percent) && u.percent >= 0 && u.percent <= 100), 'A server uptime is not a percentage')
   is(out, ['jobs', 'items', 'devices', 'minutesPerJob'].every((k) => whole(work[k])), 'A count of Bloxsmith’s work is missing')
 }
 
@@ -268,6 +275,7 @@ function checkOverview(data, out) {
   is(out, data.problems.length === STORY.problems, `There are ${data.problems.length} problems, not ${STORY.problems}`)
   is(out, unique(data.problems), 'Two problems share one id')
   for (const p of data.problems) {
+    is(out, p.id && typeof p.urgent === 'boolean', `A problem about ${p.kind} has no id, or does not say how urgent it is`)
     is(out, ['network', 'servers', 'security', 'dns', 'zone'].includes(p.kind), `The problem ${p.id} is of no known kind`)
     if (p.kind === 'network' || p.kind === 'servers') is(out, findNetwork(data, p.networkId), `The problem ${p.id} points at a network that is not there`)
     if (p.kind === 'servers') is(out, p.networkId === data.outage.networkId, `The problem ${p.id} is not about ${STORY.network}`)

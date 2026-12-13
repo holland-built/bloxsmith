@@ -134,14 +134,14 @@ function Readiness({ tour, checks, act }) {
 }
 
 function PresenterBar({ tour, ok, act, label, bar }) {
-  const [notes, setNotes] = useState(() => read('localStorage', NOTES) !== 'hidden')
+  const [notes, setNotes] = useState(() => read('sessionStorage', NOTES) !== 'hidden')
   const stop = STOPS[tour.stop]
   const onToggle = (e) => {
     const { open } = e.currentTarget
     // The browser also reports the first drawing. Only a person's choice is kept.
     if (open === notes) return
     setNotes(open)
-    write('localStorage', NOTES, open ? 'shown' : 'hidden')
+    write('sessionStorage', NOTES, open ? 'shown' : 'hidden')
   }
   return (
     <section className="pv-bar" aria-label="Presenter controls" ref={bar}>

@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  averageUptime, blockedInMonth, checkSamples, failedLookups, findNetwork, freeAddresses, hoursSaved, monthDays, offlineServers,
+  averageUptime, blockedInMonth, checkSamples, failedLookups, findNetwork, freeAddresses, hoursSaved, monthDays, monthLabel, offlineServers,
   requestCount, samples, usedPercent,
 } from './samples.js'
 import { hoursSaved as liveHours } from './valueWork.js'
@@ -76,9 +76,11 @@ for (const [what, change, stops, says] of [
   ['another site name', (d) => { d.site.name = 'Hillcrest' }, ['site'], /planned site is not Lakeside/],
   ['a DNS name for another site', (d) => { d.site.dnsName = 'hillcrest.baseline.example' }, ['site'], /not the DNS name for Lakeside/],
   ['no planned site', (d) => { delete d.site }, ['site'], /readings are missing/],
-  ['a month that does not add up', (d) => { d.month.blocked[0] += 1 }, ['results'], /48,211 blocked lookups, not 48,210/],
-  ['a month with a day missing', (d) => { d.month.blocked.pop() }, ['results'], /does not have 30 days/],
-  ['a month that is not over', (d) => { d.month.first = '2025-12-03'; d.month.last = '2026-01-01' }, ['results'], /month is not over/],
+  ['a month that does not add up', (d) => { d.month.days[0].blocked += 1 }, ['results'], /48,211 blocked lookups, not 48,210/],
+  ['a month with a day missing', (d) => { d.month.days.pop() }, ['results'], /does not have 30 days in a row/],
+  ['a month with a day twice', (d) => { d.month.days[4].date = d.month.days[3].date }, ['results'], /does not have 30 days in a row/],
+  ['a month that does not end the day before', (d) => { for (const day of d.month.days) day.date = new Date(Date.parse(day.date) - 86400000).toISOString().slice(0, 10) }, ['results'], /does not end the day before January 1, 2026/],
+  ['an uptime that was not read', (d) => { d.month.uptime[4].percent = null }, ['results'], /not a percentage/],
   ['another number of queries than Overview says', (d) => { d.month.queries = 1300000 }, ['results'], /1,300,000 DNS queries in the month is not 125 a second/],
   ['another rate on Overview', (d) => { d.activity.dnsPerSecond = 12 }, ['results'], /not 12 a second/],
   ['more cached answers than queries', (d) => { d.month.fromCache = 400000000 }, ['results'], /came from cache/],
@@ -94,6 +96,37 @@ for (const [what, change, stops, says] of [
     for (const c of out) assert.match(c.problems.join('\n'), says)
   })
 }
+
+test('the report’s dates come from the same rows as the chart', () => {
+  assert.equal(monthLabel(samples), 'December 2–31, 2025')
+  assert.deepEqual(Object.keys(samples.month).sort(), ['days', 'dhcpAssigned', 'fromCache', 'queries', 'uptime', 'work'])
+  const later = broken((d) => { d.month.days = d.month.days.slice(3, 10) })
+  assert.equal(monthLabel(later), 'December 5–11, 2025')
+  assert.deepEqual([monthDays(later)[0], monthDays(later).at(-1)], ['Dec 5', 'Dec 11'])
+})
+
+/** Every single value in the samples, as [path, value]. */
+const leaves = (at, path = []) => (at !== null && typeof at === 'object'
+  ? Object.entries(at).flatMap(([key, value]) => leaves(value, [...path, key])) : [[path, at]])
+
+test('any one reading that is missing, null or of the wrong kind turns Start off', () => {
+  const slips = []
+  const all = leaves(samples)
+  assert.ok(all.length > 300, `${all.length} values`)
+  for (const [path, value] of all) {
+    const wrong = typeof value === 'number' ? [undefined, null, String(value), NaN, -1] : [undefined, null, '', 0]
+    for (const bad of wrong) {
+      const out = checkSamples(ALL, broken((d) => {
+        const key = path.at(-1)
+        const home = path.slice(0, -1).reduce((o, k) => o[k], d)
+        if (bad === undefined) delete home[key]
+        else home[key] = bad
+      }))
+      if (out.every((c) => c.ok)) slips.push(`${path.join('.')} = ${JSON.stringify(bad) ?? 'missing'}`)
+    }
+  }
+  assert.deepEqual(slips, [])
+})
 
 test('the list of stops is fixed: a missing, moved or extra stop is not ready', () => {
   const bad = (ids) => checkSamples(ids).filter((c) => !c.ok).map((c) => [c.title, c.problems])

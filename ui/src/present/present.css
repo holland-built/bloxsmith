@@ -255,14 +255,8 @@ summary::-webkit-details-marker { display: none; }
 
 /* Build a site, and Monthly results */
 .pv-paper { display: none; }
-.pv-ready > .pv-tag { margin-right: 4px; }
-.pv-steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; }
-.pv-steps > li { counter-increment: step; padding: 18px 0; border-top: 1px solid var(--color-border); }
-.pv-steps h2::before { content: counter(step) ". "; }
-.pv-steps .pv-hint { color: var(--color-text-secondary); }
-.pv-steps .pv-fact:last-child { border: 0; padding-bottom: 0; }
-.pv-steps div > .pv-fact:last-child { border-bottom: 1px solid var(--color-border); padding-bottom: 12px; }
-.pv-steps p:last-child { margin-bottom: 0; }
+.pv-ready .pv-hint { margin-bottom: 12px; color: var(--color-text-secondary); }
+.pv-ready .pv-fact + p ~ p { margin-top: -6px; }
 .pv-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 .pv-frame { padding: 18px; border: 1px solid var(--color-border); border-radius: 12px; }
 .pv-frame > h2 { margin-bottom: 8px; }

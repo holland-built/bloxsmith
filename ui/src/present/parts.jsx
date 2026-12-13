@@ -118,13 +118,15 @@ export function Capacity({ network: n, space, checked }) {
 }
 
 /** One column a day. Pointing at a day, tapping it or moving to it with the
- *  arrow keys says its count in the line below. */
+ *  arrow keys says its count in the line below. `tab` is the day the keyboard is
+ *  on, kept apart from `at`, the day being read out, so the pointer never moves it. */
 export function DayChart({ label, days, values }) {
   const [at, setAt] = useState(0)
+  const [tab, setTab] = useState(0)
   const columns = useRef(null)
   const most = Math.max(...values)
   const onKeyDown = (e) => {
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: days.length - 1 }[e.key]
+    const to = { ArrowRight: tab + 1, ArrowLeft: tab - 1, Home: 0, End: days.length - 1 }[e.key]
     if (to === undefined) return
     e.preventDefault()
     columns.current.children[Math.min(days.length - 1, Math.max(0, to))].focus()
@@ -134,8 +136,8 @@ export function DayChart({ label, days, values }) {
       <div className="pv-chart" role="group" aria-label={label} ref={columns} onKeyDown={onKeyDown}>
         {days.map((day, i) => (
           <button
-            key={day} type="button" tabIndex={i === at ? 0 : -1} aria-label={`${day} · ${number(values[i])}`}
-            className={i === at ? 'pv-at' : undefined} onFocus={() => setAt(i)} onPointerEnter={() => setAt(i)} onClick={() => setAt(i)}
+            key={day} type="button" tabIndex={i === tab ? 0 : -1} aria-label={`${day} · ${number(values[i])}`}
+            className={i === at ? 'pv-at' : undefined} onFocus={() => { setAt(i); setTab(i) }} onPointerEnter={() => setAt(i)} onClick={() => setAt(i)}
           ><i style={{ height: `${(values[i] * 90) / most}%` }} /></button>
         ))}
       </div>

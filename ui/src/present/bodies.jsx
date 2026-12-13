@@ -1,5 +1,5 @@
 import {
-  averageUptime, blockedInMonth, capital, failedLookups, findNetwork, freeAddresses, hoursSaved, monthDays, notFound, number,
+  averageUptime, blockedInMonth, capital, failedLookups, findNetwork, freeAddresses, hoursSaved, monthDays, monthLabel, notFound, number,
   offlineServers, requestCount, usedPercent,
 } from '../lib/samples.js'
 import { rowAt } from './tour.js'
@@ -214,46 +214,26 @@ export function SecurityEvents({ data, view }) {
   )
 }
 
-/** The four steps of the real job, in the real order. There is nothing to press,
- *  because this page can make nothing: the result is what a real run would say. */
+/** What the real job shows before it makes anything. Short enough to fit one
+ *  screen, and nothing to press, because this page can make nothing. */
 export function SitePreview({ data }) {
   const { site, space } = data
   const count = site.networks.length
   return (
     <div className="pv-ready">
-      <Tag>Sample preview only</Tag> Nothing is sent and nothing is made.
-      <ol className="pv-steps">
-        <li>
-          <h2>Question</h2>
-          <p>What should the new site be?</p>
-          <Fact label="IP space">{space}</Fact>
-          <Fact label="Site template">{site.template}</Fact>
-          <Fact label="Site name">{site.name}</Fact>
-        </li>
-        <li>
-          <h2>Preview</h2>
-          <p className="pv-hint">{site.name} · {site.template} · {space}</p>
-          {site.networks.map((n) => (
-            <div key={n.id}>
-              <Fact label={`${n.name} network`}>{n.address}</Fact>
-              <Fact label="DHCP addresses">{n.first} – {n.last}</Fact>
-            </div>
-          ))}
-          <Fact label="DNS name">{site.dnsName}</Fact>
-          <p>No existing networks will change.</p>
-        </li>
-        <li>
-          <h2>Result</h2>
-          <p>Not run in this demo. On a real network, with changes allowed, the job would finish with:</p>
-          <Fact label="Networks">{count}</Fact>
-          <Fact label="DHCP ranges">{count}</Fact>
-          <Fact label="DNS zones">1</Fact>
-        </li>
-        <li>
-          <h2>How to undo</h2>
-          <p>In the real app, open Undo and history, find {site.name} and choose Delete. It shows what will be removed, and removes nothing until you confirm.</p>
-        </li>
-      </ol>
+      <Tag>Sample preview only</Tag>
+      <h2>{site.name}</h2>
+      <p className="pv-hint">{site.template} · {space}</p>
+      {site.networks.map((n) => (
+        <div key={n.id}>
+          <Fact label={`${n.name} network`}>{n.address}</Fact>
+          <Fact label="DHCP addresses">{n.first} – {n.last}</Fact>
+        </div>
+      ))}
+      <Fact label="DNS name">{site.dnsName}</Fact>
+      <p>No existing networks will change.</p>
+      <p>Nothing is sent from this demo. On a real network, the job would finish with {count} networks, {count} DHCP ranges and 1 DNS zone.</p>
+      <p>To undo it there, open History, then Undo a job, and choose Remove on the whole job.</p>
     </div>
   )
 }
@@ -268,15 +248,15 @@ export function Results({ data }) {
   return (
     <>
       <div className="pv-title">
-        <Tag>{month.label}</Tag>
+        <Tag>{monthLabel(data)}</Tag>
         <button type="button" className="pv-outline" onClick={() => window.print()}>Print report</button>
       </div>
       <section className="pv-frame">
         <h2 className="pv-total">{number(blockedInMonth(data))}</h2>
         <p>Lookups blocked over {days.length} days</p>
-        <DayChart label="Lookups blocked each day" days={days} values={month.blocked} />
+        <DayChart label="Lookups blocked each day" days={days} values={month.days.map((d) => d.blocked)} />
         <Fold title="Each day">
-          <div className="pv-days">{days.map((day, i) => <Fact key={day} label={day}>{number(month.blocked[i])}</Fact>)}</div>
+          <div className="pv-days">{days.map((day, i) => <Fact key={day} label={day}>{number(month.days[i].blocked)}</Fact>)}</div>
         </Fold>
       </section>
       <div className="pv-pair">

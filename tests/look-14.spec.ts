@@ -230,40 +230,55 @@ test('only working controls, and the samples label, on every screen', async ({ p
   }
 });
 
-test('a broken sample is named and Start stays off', async ({ page }) => {
+/** Opens the page with two faults in its samples: one server belongs to a
+ *  network that does not exist, and the month is one blocked lookup over. */
+async function openBroken(page: Page) {
   await page.goto(PAGE);
   await expect(page.getByText('7 of 7 samples ready')).toBeVisible();
-  // One server now belongs to a network that does not exist, and the month is one over.
   let broke = 0;
   await page.route('**/assets/*.js', async (route) => {
     const res = await route.fetch();
     const body = await res.text();
-    const bad = body.replace(/networkId:(["'`])net-dallas\1/, 'networkId:"net-gone"').replace('1240,1500', '1241,1500');
-    if (bad !== body) broke++;
-    await route.fulfill({ response: res, body: bad });
+    const bad = body.replace(/networkId:(["'`])net-dallas\1/, 'networkId:"net-gone"');
+    const worse = bad.replace('1240,1500', '1241,1500');
+    if (bad !== body && worse !== bad) broke++;
+    await route.fulfill({ response: res, body: worse });
   });
   // A context without the cache, because the file is marked to keep for a year.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await page.reload();
   expect(broke).toBeGreaterThan(0);
+}
+
+test('a broken sample is named and Start stays off', async ({ page }) => {
+  await openBroken(page);
   await expect(page.getByText(/^[0-6] of 7 samples ready$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText(/baseline-host-a.*network/);
   await expect(page.getByRole('alert')).toContainText('48,211 blocked lookups, not 48,210');
   await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('button')).toHaveCount(1);
-
-  // Broken part-way through: the stop says so, shows no numbers, and can be ended.
-  await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 6, used: 5000, since: null, paused: true })));
-  await page.reload();
-  await expect(page.getByRole('alert')).toContainText('could not be checked');
-  await expect(page.locator('.pv-frame')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
-  await press(page, 'End');
-  await expect(page.getByText('Ended at stop 7 of 7 · 0:05 used')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
-  await expect(page.getByText('Presentation complete')).toHaveCount(0);
 });
+
+for (const [stop, title, fault] of [
+  [3, 'Servers and services', /baseline-host-a points at a network that is not there/],
+  [7, 'Monthly results', /48,211 blocked lookups, not 48,210/],
+] as const) {
+  test(`${title}, broken part-way through, names the fault, hides its figures and can be ended`, async ({ page }) => {
+    await openBroken(page);
+    await page.evaluate((at) => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: at, used: 5000, since: null, paused: true })), stop - 1);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await expect(page.getByRole('alert')).toContainText('could not be checked');
+    await expect(page.getByRole('alert')).toContainText(fault);
+    await expect(page.locator('.pv-list, .pv-detail, .pv-frame, .pv-fact')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
+    await press(page, 'End');
+    await expect(page.getByText(`Ended at stop ${stop} of 7 · 0:05 used`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
+    await expect(page.getByText('Presentation complete')).toHaveCount(0);
+  });
+}
 
 test('the seven stops agree with each other', async ({ page }) => {
   await start(page);
@@ -359,19 +374,25 @@ test('eight actions: open the page, Start and six Next presses reach the printab
   await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();
 });
 
-test('the preview shows question, preview, result and undo in order, and has nothing to press', async ({ page }) => {
+test('the preview fits one screen, says nothing is sent, and how to undo it in the words of the real app', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await start(page);
   for (let n = 1; n < 6; n++) await press(page, 'Next');
-  const main = page.locator('main');
-  await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Question', 'Preview', 'Result', 'How to undo']);
-  await expect(main).toContainText('Sample preview only');
-  await expect(main).toContainText('Nothing is sent and nothing is made.');
-  await expect(main).toContainText('Not run in this demo.');
-  await expect(main).toContainText('No existing networks will change.');
-  for (const text of ['Baseline Space', 'Branch office', 'Lakeside', '10.170.0.0/24', '10.170.0.20 – 10.170.0.220', '10.170.1.0/24', '10.170.1.20 – 10.170.1.220', 'lakeside.baseline.example', 'Undo and history']) {
-    await expect(main).toContainText(text);
-  }
-  await expect(page.locator('.pv-steps').locator('button, a, input')).toHaveCount(0);
+  const preview = page.locator('.pv-ready');
+  await expect(preview.getByRole('heading')).toHaveText(['Lakeside']);
+  await expect(preview.locator('.pv-tag')).toHaveText('Sample preview only');
+  await expect(preview.locator('.pv-fact')).toHaveText([
+    'Office network10.170.0.0/24', 'DHCP addresses10.170.0.20 – 10.170.0.220',
+    'Guests network10.170.1.0/24', 'DHCP addresses10.170.1.20 – 10.170.1.220', 'DNS namelakeside.baseline.example',
+  ]);
+  await expect(preview.locator('p')).toHaveText([
+    'Branch office · Baseline Space',
+    'No existing networks will change.',
+    'Nothing is sent from this demo. On a real network, the job would finish with 2 networks, 2 DHCP ranges and 1 DNS zone.',
+    'To undo it there, open History, then Undo a job, and choose Remove on the whole job.',
+  ]);
+  await expect(preview.locator('button, a, input')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 });
 
 test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', async ({ page }) => {
@@ -473,6 +494,38 @@ test('the month chart says each day, by keyboard and by pointer', async ({ page 
   await expect(says).toHaveText('Dec 31 · 1,708');
   await chart.getByRole('button', { name: 'Dec 15 · 1,930' }).hover();
   await expect(says).toHaveText('Dec 15 · 1,930');
+});
+
+test('the arrow keys on the chart move from the focused day, not from the one under the pointer', async ({ page }) => {
+  await start(page);
+  for (let n = 1; n < 7; n++) await press(page, 'Next');
+  const day = (name: string) => page.getByRole('group', { name: 'Lookups blocked each day' }).getByRole('button', { name });
+  await day('Dec 20 · ').focus();
+  await day('Dec 10 · ').hover();
+  await expect(page.locator('output')).toHaveText('Dec 10 · 1,570');
+  await page.keyboard.press('ArrowRight');
+  await expect(day('Dec 21 · ')).toBeFocused();
+  await expect(page.locator('output')).toHaveText('Dec 21 · 1,732');
+  await day('Dec 11 · ').hover();
+  await page.keyboard.press('ArrowLeft');
+  await expect(day('Dec 20 · ')).toBeFocused();
+  // Tab still leaves and comes back to the focused day.
+  await day('Dec 5 · ').hover();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(day('Dec 20 · ')).toBeFocused();
+});
+
+test('hidden notes are for this tab only: the next demo shows them again', async ({ page, context }) => {
+  await start(page);
+  const notes = (p: Page) => bar(p).locator('details p');
+  await page.getByText('What to say').click();
+  await page.reload();
+  await expect(notes(page)).toBeHidden();
+  const next = await context.newPage();
+  await start(next);
+  await expect(notes(next)).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('bloxsmith.present')))).toEqual([]);
 });
 
 test('time counts only while running, never moves on, and survives a reload', async ({ page, context }) => {
