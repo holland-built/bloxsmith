@@ -1,9 +1,16 @@
-/* Secondary keeps Astryx's own grey fill with no border: the picked preview (B1). */
+/* Secondary keeps Astryx's own quiet fill with no border: the picked preview (B1). */
 
 /* Labels stay at the panel's body size, also on phones where the house theme
    raises the base size; a 16px Try again beside 14px text looked out of place. */
 .ax-button {
   font-size: var(--text-copy);
+}
+
+/* The shared rule in index.css darkens the fill on hover and press. Astryx's own
+   overlay would lighten it again on the dark page. */
+.ax-button[data-variant="primary"] {
+  --color-overlay-hover: transparent;
+  --color-overlay-pressed: transparent;
 }
 
 /* The plain stand-in, shown while the Astryx file loads or if it fails:
@@ -14,7 +21,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-element, 10px);
   font-weight: 500;
-  background-color: var(--color-accent-muted);
+  background-color: var(--color-neutral);
   color: var(--color-text-primary);
 }
 .ax-button-plain[data-variant="primary"] {
@@ -28,7 +35,7 @@
 
 /* Greyed, not faded: the label remains readable in either house theme. */
 .ax-button:disabled {
-  background-color: var(--color-background-card);
+  background-color: var(--color-fill-quiet);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
   opacity: 1;

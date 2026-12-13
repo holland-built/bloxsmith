@@ -13,7 +13,7 @@ import { DEMO_STEPS, demoErrors, demoNeeds, demoPreviewNeed } from '../lib/moreW
 
 const inputCls = `${FIELD_CLS} w-full`
 const btnCls = 'px-3 py-2 rounded-control text-copy font-medium disabled:opacity-40 disabled:cursor-not-allowed'
-const primary = { background: COLORS.accent, color: COLORS.onAccent }
+const primary = { background: COLORS.accentFill, color: COLORS.onAccent }
 
 // Plain labels (GUI audit E8); the technical value the person types stays
 // visible as the "e.g." hint (E10).

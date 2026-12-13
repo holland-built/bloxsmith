@@ -5,7 +5,7 @@
    colour (warn) is the app's own. */
 .as-look {
   --as-ink: var(--color-txt); --as-ink2: var(--color-muted); --as-muted: var(--color-muted);
-  --as-accent: var(--color-accent); --as-warn: var(--color-warn);
+  --as-accent: var(--color-accent-mark); --as-warn: var(--color-warn);
   font-variant-numeric: tabular-nums;
 }
 
@@ -47,8 +47,7 @@
 /* A1/B1/C1 in mockups/asset-manage.html, using the app's theme roles. */
 /* The picked mockup's compact controls use the smaller corner locally. */
 .as-managed-switch, .as-selection, .as-manage-button { --radius-control: 8px }
-.as-managed-switch { --as-choice-solid: #F7F8F8; --as-on-choice: #08090A; display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-radius: var(--radius-control); overflow: hidden; max-width: 100%; font-size: var(--text-note); font-variant-numeric: tabular-nums }
-:root[data-theme="light"] .as-managed-switch { --as-choice-solid: #1D1D1F; --as-on-choice: #FFFFFF }
+.as-managed-switch { --as-choice-solid: var(--color-txt); --as-on-choice: var(--color-bg); display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-radius: var(--radius-control); overflow: hidden; max-width: 100%; font-size: var(--text-note); font-variant-numeric: tabular-nums }
 .as-managed-switch button { flex: 1; padding: 5px 12px; white-space: nowrap; border-inline-end: 1px solid var(--color-border) }
 main .as-managed-switch[role="group"] button[aria-pressed] { border-radius: unset }
 .as-managed-switch button:last-child { border-inline-end: 0 }
@@ -58,7 +57,6 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 /* Bulk ticks use the checkbox; only the opened row gets the selected-row fill. */
 .as-asset-list tr:has(input[type="checkbox"]:checked) > td { background: transparent }
 .as-asset-list tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: none }
-:root[data-theme="light"] .as-selection { --color-pick-bg: #E8F1FC }
 .as-manage-button { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 7px 14px; background: var(--color-field); color: var(--color-txt); font-size: var(--text-copy) }
 .as-manage-button:disabled { opacity: .45; cursor: default }
 .as-managed-switch button:disabled { cursor: default }

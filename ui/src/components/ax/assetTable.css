@@ -1,6 +1,8 @@
 .ax-asset-checkbox .ax-control-boundary,
 .ax-asset-checkbox .ax-control-stand-in { display: contents; }
-.ax-asset-checkbox { display: inline-flex; position: relative; vertical-align: middle; }
+/* A ticked box is a small mark, so it takes the bright mark green: the button
+   fill is under 3:1 on the dark page. Its tick takes the page colour. */
+.ax-asset-checkbox { display: inline-flex; position: relative; vertical-align: middle; --color-accent: var(--color-accent-mark); --color-on-accent: var(--color-background-surface); }
 .ax-asset-checkbox-plain { display: inline-flex; position: relative; width: 20px; height: 20px; }
 .ax-asset-checkbox-plain input { position: absolute; inset: 0; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
 .ax-asset-checkbox-mark { box-sizing: border-box; width: 20px; height: 20px; border: 1px solid var(--color-border-control); border-radius: var(--radius-inner); background: var(--color-background-surface); color: var(--color-on-accent); }

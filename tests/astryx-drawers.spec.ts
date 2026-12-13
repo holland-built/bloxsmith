@@ -39,6 +39,8 @@ for (const width of [1440, 390]) {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });
     await expect(dialog.getByRole('region', { name: 'named.conf' })).toBeVisible();
+    // As below: measure the Astryx drawer, not the stand-in it replaces.
+    await expect(dialog).toHaveAttribute('data-ax-overlay', 'ready');
     const box = await dialog.boundingBox();
     expect(Math.round(box!.width)).toBe(Math.min(760, width));
     expect(Math.round(box!.x + box!.width)).toBe(width);
@@ -54,6 +56,8 @@ for (const width of [1440, 390]) {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Action detail' });
     await expect(dialog).toContainText('baseline-action-1');
+    // The loading stand-in is swapped for the Astryx drawer; measure the real one.
+    await expect(dialog).toHaveAttribute('data-ax-overlay', 'ready');
     const box = await dialog.boundingBox();
     expect(Math.round(box!.width)).toBe(Math.min(420, width));
     expect(Math.round(box!.x + box!.width)).toBe(width);

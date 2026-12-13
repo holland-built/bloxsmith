@@ -129,8 +129,8 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/#dns');
     const row = page.locator('.dns-kind').first();
     await row.hover();
-    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
-    await expect(row.locator('.dns-kind-n')).toHaveCSS('color', theme === 'light' ? 'rgb(128, 98, 0)' : 'rgb(255, 206, 47)');
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    await expect(row.locator('.dns-kind-n')).toHaveCSS('color', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)');
     await row.click();
     await expect(page).toHaveURL(/#dns\?issues=/);
   });
@@ -142,6 +142,6 @@ for (const theme of ['light', 'dark']) {
     await setup(page, qps(3, () => 10));
     await page.goto('/#dns');
     const row = zoneCard(page).locator('tbody tr').filter({ hasText: 'yyy.example.' });
-    await expect(row.locator('td:nth-last-child(2)').locator('span').first()).toHaveCSS('color', theme === 'light' ? 'rgb(128, 98, 0)' : 'rgb(255, 206, 47)');
+    await expect(row.locator('td:nth-last-child(2)').locator('span').first()).toHaveCSS('color', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)');
   });
 }

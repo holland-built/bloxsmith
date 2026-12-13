@@ -23,7 +23,7 @@ for (const theme of ['light', 'dark']) {
       const row = page.locator('[data-panel-id="assets-list"] tbody tr').filter({ hasText: 'baseline-asset-a' });
       await row.click();
       await page.mouse.move(0, 0);
-      await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+      await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
     });
   });
 }
