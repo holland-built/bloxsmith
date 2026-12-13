@@ -45,7 +45,7 @@ test('a button beside a text box is as tall as the text box', async ({ page }) =
   await expect(search).toHaveClass(/\bax-button\b/);
   const [b, f] = await Promise.all([search.boundingBox(), box.boundingBox()]);
   expect(Math.abs(b!.height - f!.height), `button ${b!.height}px, field ${f!.height}px`).toBeLessThanOrEqual(1);
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   const find = page.getByRole('button', { name: 'Find item', exact: true });
   await expect(find).toHaveClass(/\bax-button\b/);
   const field = page.getByRole('textbox', { name: 'Name or address', exact: true });
