@@ -163,7 +163,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Undo a job.`)}
         applyLabel="Build it"
-        error={flow.error}
+        error={flow.error || flow.doubt}
         message={flow.message}
       >
         {(apply) => flow.status === 'previewed' && (
@@ -224,7 +224,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
           ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Undo a job.`
           : `Done. The demo for ${customer} is ready. Remove it any time from Undo a job.`)}
         applyLabel="Build it"
-        error={flow.error}
+        error={flow.error || flow.doubt}
         message={flow.message}
       >
         {(apply) => flow.status === 'previewed' && (
@@ -317,7 +317,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
           return j.run?.note ? `${done} ${j.run.note}` : done
         })}
         applyLabel="Build it"
-        error={flow.error}
+        error={flow.error || flow.doubt}
         message={flow.message}
         mcpWrite
         via={flow.via}
@@ -333,13 +333,14 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
   )
 }
 
-// Four quick jobs (Reserve an IP has its own file, ReserveIp.jsx) share the same step order and keep only ordinary answers.
+// Two quick jobs, Add a DNS name and Build a demo, share the same step order and keep only ordinary answers.
+// Reserve an IP (ReserveIp.jsx), Create a network and Build a site (BuildJob.jsx) have forms of their own.
 // The existing single-page forms above remain available to Ask AI and More options.
 export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowed, onRestart, onMore, sending }) {
-  const initial = () => ({ space: '', spaceName: '', subnet: '', block: '', zone: '', template: '', site: '', customer: '', region: 'amer', addServer: false,
-    cidr: '28', cloud: '', name: '', type: 'A', value: '', ttl: '',
+  const initial = () => ({ space: '', spaceName: '', zone: '', customer: '', region: 'amer', addServer: false,
+    name: '', type: 'A', value: '', ttl: '',
     ...readDraft(localStorage, `job-${job}`, account), ...cleanAnswers(start),
-    ...(start.zone_id ? { zone: start.zone_id } : {}), ...(start.block_id ? { block: start.block_id } : {}),
+    ...(start.zone_id ? { zone: start.zone_id } : {}),
     ...(start.name_in_zone ? { name: start.name_in_zone } : {}) })
   // Only a tick sets addServer. A draft from when the server was on by default
   // calls it `server`, which is no longer read, and a link only shows a note.
@@ -356,25 +357,16 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   useEffect(() => { saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
-  const blocksApi = useApi(job === 'network' && a.space ? `/api/ipam/blocks?space=${encodeURIComponent(a.space)}` : null)
   const zonesApi = useApi(job === 'dns' ? '/api/dns/zones' : null)
-  const tplApi = useApi(job === 'branch' ? '/api/templates' : null)
-  const blocks = blocksApi.data?.blocks || []
   const zones = zonesApi.data?.zones || []
-  const templates = (Array.isArray(tplApi.data) ? tplApi.data : []).filter((t) => t.type === 'site' && t.valid)
   const zone = zones.find((z) => z.id === a.zone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const owner = a.name.trim() && a.name !== '@' ? `${a.name.trim()}.${fqdn}` : fqdn
-  const cloud = CLOUDS.find((c) => c.value === a.cloud) || CLOUDS[0]
   const reply = direct.status === 'previewed' && !direct.stale ? direct.previewReply : null
   const plan = recordLines({ reply, type: a.type, owner, value: a.value.trim(), zone, ticks })
   // Resolve old deep links by name as well as id once the lists arrive.
   const zoneNamed = useRef(start.zone_name || '')
   useEffect(() => {
-    if (job === 'network' && blocks.length && !blocks.some((b) => b.id === a.block)) {
-      const wanted = findRange(blocks, a.block)
-      if (wanted) setA((v) => ({ ...v, block: wanted.id }))
-    }
     // Once, so the link's zone wins over a remembered one and not over a later pick.
     if (job === 'dns' && !start.zone_id && zoneNamed.current && zones.length) {
       const wanted = zones.find((z) => String(z.fqdn || z.name).replace(/\.$/, '') === zoneNamed.current.replace(/\.$/, ''))
@@ -382,31 +374,25 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
       setA((v) => ({ ...v, zone: wanted?.id || '' }))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocksApi.data, zonesApi.data])
+  }, [zonesApi.data])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pickSpace = useCallback((id, name) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset])
+  const pickSpace = useCallback((id, name) => { setA((v) => ({ ...v, space: id, spaceName: name || '' })); direct.markStale(); desk.reset() }, [desk.reset])
   const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<TextInput {...MACHINE_TEXT} className={FIELD_CLS}
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
     onChange={(v) => change({ [key]: v })} placeholder={placeholder} /></Field>
   const zoneOptions = zones.filter((z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(z.fqdn || z.name || '') === (a.type === 'PTR'))
     .map((z) => ({ value: z.id, label: z.fqdn || z.name || z.id }))
-  const whereNeeds = job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space',
-    job === 'network' && !blocks.some((b) => b.id === a.block) && 'pick an address block']
+  const whereNeeds = job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space']
   const detailsNeeds = quickDetailsNeeds(job, a)
   function input(apply = false) {
     if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
-    if (job === 'network') return { space: a.space, block_id: a.block, cidr: Number(a.cidr), name: a.name.trim(), ...(a.cloud ? { cloud: a.cloud } : {}) }
-    if (job === 'branch') return { space: a.space, space_name: a.spaceName, template: a.template, site: a.site }
     return { space: a.space, space_name: a.spaceName, customer: a.customer, region: a.region, include_server: a.addServer }
   }
   const where = <>{job === 'demo' && <Suspense><DemoNote tenant={tenant} /></Suspense>}
     {job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
-    {job === 'network' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Pick the block to take it from' : 'Pick an IP space first')}
-      {!blocksApi.loading && !blocksApi.error && a.space && !blocks.length && <p>You have no address blocks here yet. Create one in Infoblox first, then come back.</p>}</>}
     {job === 'dns' && <>{picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
       {!zonesApi.loading && !zonesApi.error && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
-    <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
     <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
   </>
   const details = <>
@@ -415,14 +401,6 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     }}>{['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'NS', 'CAA'].map((v) => <option key={v}>{v}</option>)}</Select></label>
       {a.type === 'PTR' && picker('zone', 'Zone (reverse zones)', zoneOptions, 'Pick a reverse DNS zone')}
       {field('name', 'Name', { placeholder: 'host or @' })}{field('value', 'Value', { placeholder: 'e.g. 192.0.2.10' })}{field('ttl', 'Lifetime in seconds (optional)', { type: 'number', min: 0 })}</>}
-    {job === 'network' && <><fieldset><legend>This network is for</legend><div className="flex flex-wrap gap-3">{CLOUDS.map((c) => <label key={c.value}><input type="radio" className="ax-choice" name="network-cloud" checked={a.cloud === c.value}
-      onChange={() => change({ cloud: c.value, cidr: c.maxPrefix && Number(a.cidr) > c.maxPrefix ? String(c.maxPrefix) : a.cidr })} /> {c.label}</label>)}</div></fieldset>
-      {cloud.maxPrefix && <p>{cloud.name} does not allow a network smaller than /{cloud.maxPrefix} ({sizeWords(cloud.maxPrefix)}).</p>}
-      <DevicesInput prefix={a.cidr} minPrefix={SIZE_MIN} maxPrefix={cloud.maxPrefix ?? SIZE_MAX} held={cloud.held ?? 0} onPrefix={(cidr) => change({ cidr })} />
-      {field('name', 'Name (optional)', { placeholder: 'e.g. demo-lab' })}</>}
-    {job === 'branch' && <>{picker('template', 'Site template', templates.map((t) => ({ value: t.name, label: [t.site, t.region, t.environment].filter(Boolean).join(', ') || t.name })), 'Pick a site template')}
-      {field('site', 'Site name', { onChange: (e) => change({ site: siteText(e.target.value) }), placeholder: 'e.g. branch-boston' })}
-      {!tplApi.loading && !templates.length && <p>No site templates are ready. Add a site template in Bloxsmith’s templates folder, then come back.</p>}</>}
     {job === 'demo' && <>{field('customer', 'Customer or call name', { onChange: (e) => change({ customer: siteText(e.target.value) }), placeholder: 'e.g. acme-bank' })}
       <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" className="ax-choice" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
       <label><input type="checkbox" className="ax-choice" checked={a.addServer} onChange={(e) => change({ addServer: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)</label>
@@ -439,10 +417,9 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const onApply = () => {
     if (ro || f.status !== 'previewed' || f.stale || [...whereNeeds, ...detailsNeeds].some(Boolean)) return
     if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, ptr: plan.ptrOn }))
-    else desk.runBuild(input(), (j) => j.run?.note || (job === 'network' ? `Done. ${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made. Remove it any time from Undo a job.` : job === 'branch' ? `Done. Branch office ${a.site} is set up.` : a.addServer ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
+    else desk.runBuild(input(), (j) => j.run?.note || (a.addServer ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
   }
   const applyLabel = job === 'dns' ? 'Create' : 'Build it'
-  const mcpWrite = simple || job === 'network'
   const recipe = quickRecipe(job, a, plan)
   const unchecked = job === 'dns' && reply?.duplicate_check === 'unavailable'
   const renderPreview = (apply) => simple ? reply && <Suspense><QuickWritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
@@ -451,20 +428,20 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     back={{ label: 'Change the form', onClick: () => setHashParams('automate', { job, step: 3 }) }}>
       {unchecked && <p className="mb-3 text-note text-warn">It could not check whether this record already exists.</p>}
     </QuickWritePreview></Suspense>
-    : job === 'demo' ? f.status === 'previewed' && <Suspense><DemoReview tenant={tenant} res={desk.preview} server={a.addServer} where={`IP space ${a.spaceName || a.space}`} apply={() => apply(applyLabel)} /></Suspense>
-    : f.status === 'previewed' && <DeskPreview kind={job === 'network' ? 'network' : 'site'} res={desk.preview} where={`IP space ${a.spaceName || a.space}`}
-      args={{ cidr: a.cidr, name: a.name.trim(), blockText: blocks.find((b) => b.id === a.block) ? blockLabel(blocks.find((b) => b.id === a.block)) : '', size: sizeWords(a.cidr), cloudName: cloud.name }} apply={() => apply(applyLabel)} />
+    : f.status === 'previewed' && <Suspense><DemoReview tenant={tenant} res={desk.preview} server={a.addServer} where={`IP space ${a.spaceName || a.space}`} apply={() => apply(applyLabel)} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={job === 'demo' ? sure(tenant) : tenant} initialStep={2} openAt={1} maxStep={f.status === 'applied' ? 5 : 4}
     onRestart={onRestart} onFinish={onRestart} finishLabel="Start another"
     footer={<MoreJobOptions job={job} onOpen={() => onMore?.(a)} />}
-    applyLabel={applyLabel} flow={{ ...f, mcpWrite, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,
+    applyLabel={applyLabel} flow={{ ...f, mcpWrite: simple, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,
       recipe: recipe && <Suspense><CopyRecipe job={job} input={recipe} /></Suspense> }}
     steps={[
       { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: firstStep(id) })} /> },
       { title: 'Where', needs: whereNeeds, body: where },
       { title: 'Details', needs: detailsNeeds, body: details },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },
-      { title: 'Built', body: <><p role="status">{f.message}</p><ViaLine text={writeAfter(f.via ?? (mcpWrite ? null : { mcp: 0, api: 1, why: WRITE_WHY }))} />
-        <a className="text-link underline" href="#made">Remove what was made</a></> },
+      { title: 'Built', body: <><p role="status">{f.message}</p><ViaLine text={writeAfter(f.via ?? (simple ? null : { mcp: 0, api: 1, why: WRITE_WHY }))} />
+        {desk.reply?.ok === false ? <><p>History has no record of it. Remove it by hand under Create or edit an item.</p>
+          <a className="text-link underline" href="#automate?job=edit">Open Create or edit an item</a></>
+          : <a className="text-link underline" href="#made">Remove what was made</a>}</> },
     ]} />
 }
