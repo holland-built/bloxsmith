@@ -55,13 +55,13 @@ test('scrolling inside the Settings panel stays in the panel', async ({ page }) 
   await page.getByRole('button', { name: /settings/i }).first().click();
   const dialog = page.getByRole('dialog').first();
   await expect(dialog).toBeVisible();
-  const contained = await dialog.evaluate((root) =>
+  // The panel's contents load after its frame, so wait for them.
+  await expect.poll(() => dialog.evaluate((root) =>
     [root, ...root.querySelectorAll('*')].some((el) => {
       const cs = getComputedStyle(el);
       return /auto|scroll/.test(cs.overflowY) && cs.overscrollBehaviorY === 'contain';
     }),
-  );
-  expect(contained).toBe(true);
+  )).toBe(true);
 });
 
 test('Host Inventory search and type filter stay inside the card at 320px', async ({ page }) => {
