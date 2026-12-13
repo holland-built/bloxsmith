@@ -1,3 +1,5 @@
+import { PRESENT, READINESS } from './presentLink.js'
+
 // Kept out of pageNames.js, which every page downloads first: only the index
 // pages need these.
 // What each page is for, in one line or one question, on the index pages.
@@ -29,7 +31,11 @@ export const PAGE_INDEXES = {
     { heading: 'Health and security', pages: ['infra', 'security', 'incidents', 'protected-names'] },
   ],
   demos: [
-    { heading: 'Samples only', pages: ['protected-demo'] },
+    {
+      heading: 'Samples only', pages: ['protected-demo'],
+      // Links out of the app, to the customer demo's own page.
+      links: [{ ...PRESENT, line: 'Lead a 10-minute customer demo.' }, { ...READINESS, line: 'Check the sample data before a call.' }],
+    },
     { heading: 'Prepare a demo account', real: true, pages: ['demo-data', 'demo', 'demo-ready', 'lab'] },
   ],
   reports: [

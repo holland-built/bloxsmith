@@ -18,7 +18,8 @@ export default function OneBox({ tabs, jobs, opens }) {
       aria-label="Search or ask"
       onSubmit={(e) => {
         e.preventDefault()
-        if (hit) location.hash = hit.hash || hit.id
+        if (hit?.url) location.assign(hit.url)
+        else if (hit) location.hash = hit.hash || hit.id
       }}
       className="w-full"
     >

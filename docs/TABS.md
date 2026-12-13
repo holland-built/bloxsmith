@@ -77,6 +77,8 @@ What it can change: Read only. The links open the page with more detail.
 2. Open an issue to see its detail.
 3. Follow the service name to its page.
 
+The buttons under the page name start the jobs people use most. Present a demo opens the customer demo, which uses sample data only. It is hidden when the Demo switch in Settings is off.
+
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
 
 The headline strip shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
@@ -666,9 +668,10 @@ What it can change: Read only. The list changes nothing, but every page under Pr
 
 ### How do I choose between samples and a demo account?
 
-1. Use Samples only to practise. Nothing in your Infoblox account changes.
-2. Use Prepare a demo account to create real items for a demo.
-3. Check the account name at the top of the page before you create anything, and never use a customer's account.
+1. Use Present a demo to show a customer Bloxsmith on sample data. Check readiness first to see that every sample is ready.
+2. Use Practise with a risky name to practise. Nothing in your Infoblox account changes.
+3. Use Prepare a demo account to create real items for a demo.
+4. Check the account name at the top of the page before you create anything, and never use a customer's account.
 
 ## Demo server
 

@@ -116,6 +116,9 @@ test('Investigate, Demos and Reports each list exactly their group, with a line 
   const demos = groups.find((g) => g.id === 'demos')
   for (const c of PAGE_INDEXES.demos) for (const page of c.pages) assert.equal(demos.subheadings[page], c.heading, page)
   assert.deepEqual(PAGE_INDEXES.demos.filter((c) => c.real).map((c) => c.heading), ['Prepare a demo account'])
+  // The customer demo sits with the samples, never with the real work, and opens its own page.
+  assert.deepEqual(Object.values(PAGE_INDEXES).flat().filter((c) => c.links).map((c) => [c.heading, c.links.map((l) => [l.label, l.url])]),
+    [['Samples only', [['Present a demo', 'present.html'], ['Check readiness', 'present.html#readiness']]]])
 })
 
 test('the index page types no page name and asks the server for nothing', () => {

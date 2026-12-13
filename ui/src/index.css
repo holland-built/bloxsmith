@@ -195,6 +195,9 @@
   --color-rail-active: #1A3027;
   --color-on-rail: #FFFFFF;
   --color-rail-mark: #5FED83;
+  /* "Present a demo" on Overview, and its play sign: the same in both themes. */
+  --color-demo: #103D2B;
+  --color-demo-mark: #83FFAA;
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
   --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */

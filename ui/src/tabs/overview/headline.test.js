@@ -8,7 +8,7 @@ import * as model from './model.js'
 const source = readFileSync(new URL('./Briefing.jsx', import.meta.url), 'utf8')
 const { code, errors } = transformSync('Briefing.jsx', source.replace(/^import .*\n/gm, '').replace('export default ', ''), { jsx: { runtime: 'classic', pragma: 'element' } })
 assert.deepEqual(errors, [])
-const draw = vm.runInNewContext(`${code}\nBriefing`, { ...model, React: { Fragment: 'fragment' }, Tip: 'tip', Chart: 'chart', PageTitle: 'h1',
+const draw = vm.runInNewContext(`${code}\nBriefing`, { ...model, React: { Fragment: 'fragment' }, Tip: 'tip', Chart: 'chart', PageTitle: 'h1', OverviewActions: 'actions',
   useMemo: fn => fn(), useEffect() {}, useState: init => [typeof init === 'function' ? init() : init, () => {}],
   element: (type, props, ...children) => typeof type === 'function' ? type({ ...props, children }) : ({ type, props: { ...props, children } }),
 })

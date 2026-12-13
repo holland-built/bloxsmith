@@ -36,7 +36,7 @@ const INDEX = {
     ['Health and security', [['Servers and services', '#infra', 'Which servers are offline?'], ['Security events', '#security', 'Which requests were blocked?'], ['Incidents', '#incidents', 'What needs a decision?'], ['Check risky names', '#protected-names', 'Which names could cause problems?']]],
   ]],
   demos: ['Demos', [
-    ['Samples only', [['Practise with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.']]],
+    ['Samples only', [['Present a demo', 'present.html', 'Lead a 10-minute customer demo.'], ['Practise with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.'], ['Check readiness', 'present.html#readiness', 'Check the sample data before a call.']]],
     ['Prepare a demo account', [['Regional sites', '#demo-data', 'Prepare example sites across several regions.'], ['Demo server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Build a lab', '#lab', 'Build a matching practice network on site and in the cloud.']]],
   ]],
   reports: ['Reports', [
@@ -50,6 +50,7 @@ const BODY: Record<string, string> = {
   '#network': '[data-panel-id="network-exhaustion"]', '#dns': '[data-panel-id]', '#assets': '[data-panel-id]', '#infra': '[data-panel-id]', '#security': '[data-panel-id]',
   '#incidents': '[data-panel-id]', '#protected-names': '[aria-label="Production DNS comparison"]', '#protected-demo': '.pn-note', '#demo-data': 'button', '#demo': 'button',
   '#automate?job=demo': '[data-automate-job="demo"]', '#lab': 'button', '#best-practices': '[data-panel-id]', '#health-report': '[data-health-report]', '#value': 'section, [data-panel-id]',
+  'present.html': '.pv-ready', 'present.html#readiness': '.pv-fold',
   '#drift': 'button', '#visibility': 'section, [data-panel-id]', '#chart': 'button',
 };
 
@@ -69,7 +70,8 @@ for (const id of IDS) {
     }
     for (const [, links] of columns) for (const [name, href] of links) {
       await index(page).locator(`a[href="${href}"]`).click();
-      await expect(page.locator('main h1:visible').first()).toHaveText(name);
+      // Readiness is the customer demo's own first screen, so it has that name.
+      await expect(page.locator('main h1:visible').first()).toHaveText(name === 'Check readiness' ? 'Present a demo' : name);
       await expect(page.locator('main').locator(BODY[href]).filter({ visible: true }).first()).toBeVisible();
       await expect(page.locator('main [data-group-off]')).toHaveCount(0);
       await page.goBack();

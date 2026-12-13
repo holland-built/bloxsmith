@@ -5,6 +5,7 @@ import Chart from '../../components/Chart.jsx'
 import { changeSummary, changeWords, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, rankProblems, securityWords } from './model.js'
 import './Briefing.css'
 import { PageTitle } from '../../components/kit.jsx'
+import OverviewActions from '../../components/OverviewActions.jsx'
 
 // The headline readings and briefing share the board's service verdicts.
 
@@ -114,6 +115,7 @@ export default function Briefing({ board, services, dns, threats, licenses, audi
           <p className="br-date">{clock.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <div className="br-updated" data-tip-align="end">{updated}</div>
         </header>
+        <OverviewActions />
         <KeyNumbers board={board} services={services} dns={dns} threats={threats} />
         <div className="br-read">
           <section aria-labelledby="br-look">

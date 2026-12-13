@@ -54,6 +54,7 @@ const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 // to be opened.
 import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
+import { PRESENT } from './lib/presentLink.js'
 import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
@@ -414,7 +415,7 @@ export default function App() {
   useEffect(() => {
     if (landing && !location.hash) location.replace(`#${landing}`)
   }, [landing])
-  const searchable = [...shownIndexes, ...shownJobs]
+  const searchable = [...shownIndexes, ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
 
   // Exactly one group menu is open at a time: `openGroup` holds its id, or
