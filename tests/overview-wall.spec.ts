@@ -11,18 +11,17 @@ import { dataPayload, installBaselineWorld } from './page-fixtures';
 const fulfillJson = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const row = (page: Page, name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
-// The measure and its scope are on the service's tile, not its board row
-// (owner, 2026-11-10: the page said everything twice).
-const measure = (page: Page, name: string) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button', { name: new RegExp(`^${name} `) });
+const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
+const today = (page: Page, name: string) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText(name, { exact: true }) }).locator('.ov-day').last();
 
 test('a row that counts something bad names it as an issue, with its severity and how much', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   await expect(row(page, 'Security')).toContainText('Critical', { timeout: 20_000 });
   await expect(row(page, 'Security')).toContainText('3 critical or high security events');
-  await expect(measure(page, 'Security')).toContainText('3 critical or high events');
-  await expect(measure(page, 'IPAM')).toContainText('1 of 3 subnets 90% full or more');
-  await expect(measure(page, 'IPAM')).toContainText('0 more at 70–89% · all subnets');
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
+  await expect(key(page, 'subnets')).toContainText(/1\s*of 3/);
+  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/0 more at 70–89% · all subnets/);
 });
 
 test('a healthy network is a real 0 and "None open", not a missing number', async ({ page }) => {
@@ -33,10 +32,10 @@ test('a healthy network is a real 0 and "None open", not a missing number', asyn
   healthy._totals.subnetsWarn = 1;
   await page.route('**/api/data', (route) => fulfillJson(route, healthy));
   await page.goto('/#overview');
-  await expect(measure(page, 'Hosts')).toContainText('0 of 3 not online', { timeout: 20_000 });
+  await expect(key(page, 'hosts')).toContainText(/0\s*of 3/, { timeout: 20_000 });
   await expect(row(page, 'Hosts')).toContainText('No open issues');
-  await expect(measure(page, 'IPAM')).toContainText('0 of 3 subnets 90% full or more');
-  await expect(measure(page, 'IPAM')).toContainText('1 more at 70–89%');
+  await expect(key(page, 'subnets')).toContainText(/0\s*of 3/);
+  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/1 more at 70–89%/);
 });
 
 test('a zero counted over part of the hosts says so, and a missing whole-network count is not a zero', async ({ page }) => {
@@ -46,21 +45,23 @@ test('a zero counted over part of the hosts says so, and a missing whole-network
   partial._totals = { degraded: false, hosts: 40, subnets: 3 };
   await page.route('**/api/data', (route) => fulfillJson(route, partial));
   await page.goto('/#overview');
-  await expect(measure(page, 'Hosts')).toContainText('0 of 3 not online', { timeout: 20_000 });
-  await expect(measure(page, 'Hosts')).toContainText('3 loaded of 40');
+  await expect(key(page, 'hosts')).toContainText(/0\s*of 3/, { timeout: 20_000 });
+  await expect(key(page, 'hosts')).toContainText('of 3 read');
+  await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/hosts: 3 of 40 loaded/);
   await expect(row(page, 'Hosts')).toContainText('none among the 3 loaded');
   await expect(row(page, 'Hosts')).not.toContainText('No open issues');
-  await expect(measure(page, 'IPAM')).toContainText('Not checked');
+  await expect(key(page, 'subnets')).toContainText('Not checked');
 });
 
 test('each service row shows its state from the health feed, and a partial service list says so', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  await expect(measure(page, 'DHCP').locator('.ov-verdict')).toHaveText('Review', { timeout: 20_000 });
-  await expect(measure(page, 'DHCP')).toContainText('1 stopped · 1/2 up');
+  await expect(today(page, 'DHCP')).toHaveClass(/\bwarn\b/, { timeout: 20_000 });
+  await expect(today(page, 'DHCP')).toHaveAccessibleDescription(/1 stopped · 1\/2 up/);
+  await expect(key(page, 'services')).toContainText('Security not checked');
   // The coverage line is the Updated pill's tip, which describes the pill.
   await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/services: partial list \(500-row limit\)/);
-  // An incident about subnets is on the IPAM row, beside the IPAM tile.
+  // An incident about subnets is on the IPAM row, matching the subnet cell.
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });
 

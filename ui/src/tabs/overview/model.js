@@ -6,6 +6,7 @@
 import { parseHour } from '../../lib/dates.js'
 import { reading } from '../../lib/dnsCompare.js'
 import { SEV_WORD } from '../../lib/severity.js'
+import { dnsQueryRows, threatDays } from '../../lib/trafficCharts.js'
 
 const DAY_S = 86400
 const SEV_RANK = { crit: 0, warn: 1, note: 2 }
@@ -38,6 +39,83 @@ const ACTION = (key, entity) => {
 export function upCount(meta) {
   const m = /(\d+)\s*\/\s*(\d+)\s*up/.exec(meta || '')
   return m && +m[2] > 0 ? { up: +m[1], total: +m[2] } : null
+}
+
+const number = value => value.toLocaleString('en-US')
+const share = (value, total) => value > 0 && Math.round(value / total * 100) === 0 ? 'under 1%' : `${total ? Math.round(value / total * 100) : 0}%`
+export const worst = issues => issues.reduce((sev, row) => (SEV_RANK[row.sev] ?? 3) < (SEV_RANK[sev] ?? 3) ? row.sev : sev, null)
+
+function shareNumber(key, label, value, total, sev, href, scope) {
+  const state = value > 0 && ['crit', 'warn'].includes(sev) ? sev : 'none'
+  return { key, label, value, display: number(value), unit: `of ${number(total)}`, line: share(value, total), sev: state, href,
+    tip: `${number(value)} of ${number(total)} ${scope}.`, type: 'shareBar', data: [{ name: label, value, total, state }] }
+}
+
+function unreadNumber(key, label, href, loading = false) {
+  const display = loading ? 'Loading…' : 'Not checked'
+  return { key, label, href, value: null, display, unit: '', line: '', sev: 'none', warning: true, tip: `${label}: ${display}`, data: [] }
+}
+
+function withNote(item, note) {
+  return note ? { ...item, warning: true, line: [item.line, note].filter(Boolean).join(' · '), tip: `${item.tip} ${note}.` } : item
+}
+
+/** The five headline readings, including their scope and whether they were read. */
+export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} } = {}) {
+  const tone = b => worst([services.find(s => s.name === b?.name)?.v ?? {}, ...(b ? openProblems(b) : [])])
+  const checks = ['DNS', 'DHCP', 'Security'].map(name => {
+    const s = services.find(item => item.name === name)
+    const state = s?.b?.state
+    return { name, s, count: state?.failed || state?.loading ? null : upCount(state?.meta) }
+  })
+  const read = checks.filter(check => check.count)
+  const total = read.reduce((sum, { count }) => sum + count.total, 0)
+  const down = read.reduce((sum, { count }) => sum + count.total - count.up, 0)
+  let service = read.length ? shareNumber('services', 'Services down', down, total, worst(read.map(({ s }) => ({ sev: tone(s.b) }))), '#infra', 'services in the DNS, DHCP and Security health checks are down')
+    : unreadNumber('services', 'Services down', '#infra', checks.some(({ s }) => s?.b?.state?.loading))
+  if (read.length) {
+    const missing = checks.filter(check => !check.count).map(check => check.name)
+    service = withNote(service, missing.length ? `${missing.join(', ')} not checked` : '')
+    service = withNote(service, read.some(({ s }) => s.b.state.availability !== 'ok') ? 'partly checked' : '')
+  }
+  const host = board.board?.find(row => row.name === 'Hosts')
+  const hosts = Number.isFinite(host?.n) && Number.isFinite(host?.of)
+    ? shareNumber('hosts', 'Hosts not online', host.n, host.of, tone(host), host.href, 'hosts read are not online')
+    : unreadNumber('hosts', 'Hosts not online', host?.href ?? '#infra?status=offline', board.inventory?.loading)
+  if (hosts.value !== null && host.partial) hosts.unit += ' read'
+  const ipam = board.board?.find(row => row.name === 'IPAM')
+  const subnetsTotal = board.inventory?.totals?.subnets
+  const subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
+    ? shareNumber('subnets', 'Subnets 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'subnets across the whole network are 90% full or more')
+    : unreadNumber('subnets', 'Subnets 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
+  const trend = dnsTrend(dns)
+  const queries = trend.state === 'ok'
+    ? { key: 'dns', label: 'DNS queries', href: '#dns', value: trend.now, display: rate(trend.now), unit: 'a second', sev: 'none',
+      line: trend.pct == null ? 'No earlier reading' : `${trend.pct === 0 ? '±0%' : `${trend.pct > 0 ? '▲' : '▼'} ${Math.abs(trend.pct)}%`} ${vsWords(trend.hours)}`,
+      tip: `Latest hourly average: ${rate(trend.now)} DNS queries a second. Hourly readings over the last 24 hours.`, type: 'trendLine', data: dnsQueryRows(dns.data.rows) }
+    : unreadNumber('dns', 'DNS queries', '#dns', trend.state === 'loading')
+  const days = threatDays(threats.data?.rows ?? [], 0).sort((a, b) => a.name.localeCompare(b.name))
+  // The feed's latest day anchors its seven-day window, including days it omitted.
+  const lastDay = Date.parse(`${days.at(-1)?.name.slice(0, 10)}T00:00:00Z`)
+  const week = Number.isFinite(lastDay) ? Array.from({ length: 7 }, (_, i) => {
+    const name = new Date(lastDay - (6 - i) * DAY_S * 1000).toISOString().slice(0, 10)
+    return { name, value: days.find(day => day.name.slice(0, 10) === name)?.blocked ?? null }
+  }) : []
+  const measured = week.filter(day => Number.isFinite(day.value))
+  const blocked = measured.reduce((sum, day) => sum + day.value, 0)
+  const missing = week.filter(day => day.value === null).map(day => day.name)
+  const threat = measured.length && threats.data?.status !== 'error'
+    ? { key: 'threats', label: 'Threats blocked', href: '#security', value: blocked, display: number(blocked), unit: '', sev: 'none',
+      line: missing.length ? `${measured.length} of 7 days read` : 'Last 7 days', warning: missing.length > 0,
+      tip: `${number(blocked)} threat lookups blocked over ${week[0].name} to ${week.at(-1).name}.${missing.length ? ` No reading for ${missing.join(', ')}.` : ''}`,
+      type: 'trendLine', data: week }
+    : unreadNumber('threats', 'Threats blocked', '#security', threats.loading && !threats.data)
+  if (!measured.length && missing.length && threats.data?.status !== 'error') {
+    threat.line = '0 of 7 days read'
+    threat.tip += `. No reading for ${missing.join(', ')}.`
+  }
+  const stale = [board.healthStale, board.inventory?.stale, board.inventory?.stale, dns.error && !dns.loading, threats.error && !threats.loading]
+  return [service, hosts, subnets, queries, threat].map((item, i) => withNote(item, item.value !== null && stale[i] ? 'last check failed, showing data from before' : ''))
 }
 
 /**
@@ -181,18 +259,6 @@ export function dnsTrend(dns) {
 }
 
 const rate = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1))
-const hoursAgo = (h) => `${h} ${h === 1 ? 'hour' : 'hours'} ago`
-
-/** "13.1 queries/s, up 50% since 23 hours ago (was 8.7)", from dnsTrend. */
-export function trendWords(t) {
-  if (t.state === 'loading') return 'Loading…'
-  if (t.state !== 'ok') return t.state === 'error' ? 'Not checked' : 'No traffic reported'
-  if (t.pct == null) return `${rate(t.now)} queries/s, no earlier value for comparison`
-  const dir = t.pct === 0 ? 'unchanged' : `${t.pct > 0 ? 'up' : 'down'} ${Math.abs(t.pct)}%`
-  // A no-break space keeps "(was 8.7)" on one line.
-  return `${rate(t.now)} queries/s, ${dir} since ${hoursAgo(t.hours)} (was\u00a0${rate(t.was)})`
-}
-
 /**
  * The change log over the whole last 24 hours, from /api/csp-audit-count,
  * which counts every row rather than the newest 500. A read that failed is

@@ -11,9 +11,8 @@ import { installBaselineWorld } from './page-fixtures';
 const down = (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const row = (page: Page, name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
-// Each service's number, its scope and its one-word state are on its tile
-// only; the board rows hold what the tiles do not (owner, 2026-11-10).
-const tile = (page: Page, name: string) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button', { name: new RegExp(`^${name} `) });
+const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
+const today = (page: Page, name: string) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText(name, { exact: true }) }).locator('.ov-day').last();
 
 test('the board has a row per service, each linking to its page', async ({ page }) => {
   await installBaselineWorld(page);
@@ -33,8 +32,9 @@ test('an offline host is an open issue on the Hosts row, not "none"', async ({ p
   await expect(hosts).toContainText('1 of 3 hosts is not online', { timeout: 20_000 });
   await expect(hosts).toContainText('Critical');
   await expect(hosts).not.toContainText('No open issues');
-  await expect(tile(page, 'Hosts')).toContainText('1 of 3 not online');
-  await expect(tile(page, 'Hosts')).toContainText('all hosts');
+  await expect(key(page, 'hosts')).toContainText(/1\s*of 3/);
+  await expect(key(page, 'hosts')).toHaveAccessibleDescription(/1 of 3 hosts read are not online/);
+  await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/hosts: 3 of 3 loaded/);
 });
 
 test('an issue first seen today says new; one the board cannot place goes under Other', async ({ page }) => {
@@ -59,7 +59,7 @@ test('a service failing its health check never says "None open" on its row', asy
     { name: 'Security', status: 'ok', meta: '3/3 up', availability: 'ok' },
   ]));
   await page.goto('/#overview');
-  await expect(tile(page, 'DHCP').locator('.ov-verdict')).toHaveText('Needs action', { timeout: 20_000 });
+  await expect(today(page, 'DHCP')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });
   await expect(row(page, 'DHCP')).toContainText('DHCP services: 10 of 18 up');
   await expect(row(page, 'DHCP')).not.toContainText('No open issues');
   await page.getByRole('button', { name: 'Hide' }).click();
@@ -70,15 +70,19 @@ test('a real zero is shown as 0, with the scope it was counted over', async ({ p
   await installBaselineWorld(page);
   await page.route('**/api/csp/dns-qps*', (route) => json(route, { count: 2, rows: [{ hour: '2026-01-01T10:00:00.000', avg_value: 3 }, { hour: '2026-01-01T11:00:00.000', avg_value: 0 }] }));
   await page.goto('/#overview');
-  await expect(tile(page, 'DNS')).toContainText('0.0 queries/s', { timeout: 20_000 });
-  await expect(tile(page, 'DNS')).toContainText('hourly average, last hour');
+  await expect(key(page, 'dns')).toContainText(/0\.0\s*a second/, { timeout: 20_000 });
+  await expect(key(page, 'dns')).toHaveAccessibleDescription(/latest hourly average/i);
 });
 
 test('a dead inventory feed says unavailable and not checked, never a number or "none"', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/data*', down);
   await page.goto('/#overview');
-  for (const name of ['IPAM', 'Hosts', 'DHCP']) await expect(tile(page, name)).toContainText('Not checked', { timeout: 20_000 });
+  for (const name of ['subnets', 'hosts']) {
+    await expect(key(page, name)).toContainText('Not checked', { timeout: 20_000 });
+    await expect(key(page, name)).not.toContainText(/0\s*of/);
+  }
+  await expect(page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' })).toContainText('Not checked');
   await expect(row(page, 'Hosts')).toContainText('Not checked');
   await expect(row(page, 'Hosts')).not.toContainText('No open issues');
   await expect(page.locator('[data-coverage]')).toContainText('Information is unavailable');
@@ -111,17 +115,16 @@ test('a clear Security row over a truncated sample says it is only clear for tha
   await expect(row(page, 'Security')).not.toContainText('No open issues');
 });
 
-// The tiles above the board (owner's pick, 2026-11-10) say one word per
-// service. "Healthy" is only said when every feed that could have reported a
-// problem answered; a dead one is "Not checked", and no day is drawn green.
+// Health is only shown when all sources answered; a dead feed is never a green day.
 
-test('with the incidents and health feeds dead, no tile or row says Healthy and no day is green', async ({ page }) => {
+test('with the incidents and health feeds dead, no service count or row says Healthy and no day is green', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/incidents*', down);
   await page.route('**/api/hub/health*', down);
   await page.goto('/#overview');
-  await expect(tile(page, 'DNS')).toContainText('Not checked', { timeout: 20_000 });
-  for (const name of ['DNS', 'DHCP', 'Security']) await expect(tile(page, name)).not.toContainText('Healthy');
+  await expect(key(page, 'services')).toContainText('Not checked', { timeout: 20_000 });
+  await expect(today(page, 'DNS')).toHaveClass(/\bnone\b/);
+  for (const name of ['DNS', 'DHCP', 'Security']) await expect(today(page, name)).not.toHaveClass(/\bok\b/);
   await expect(page.locator('[data-board]')).not.toContainText('Healthy');
   await expect(page.locator('[data-panel-id="overview-services"] .ov-strip')).toHaveCount(5);
   await expect(page.locator('.ov-strip .ov-day.ok')).toHaveCount(0);
@@ -132,7 +135,8 @@ test('a service whose health check answers unknown is not Healthy', async ({ pag
   await page.route('**/api/incidents*', (route) => json(route, { incidents: [] }));
   await page.route('**/api/hub/health*', (route) => json(route, ['DNS', 'DHCP', 'Security'].map((name) => ({ name, status: 'unknown', meta: '' }))));
   await page.goto('/#overview');
-  await expect(tile(page, 'DNS')).toContainText('Not checked', { timeout: 20_000 });
+  await expect(key(page, 'services')).toContainText('Not checked', { timeout: 20_000 });
+  await expect(today(page, 'DNS')).toHaveClass(/\bnone\b/);
   await expect(row(page, 'DNS')).not.toContainText('Healthy');
 });
 
@@ -150,5 +154,5 @@ test("a service whose own check says healthy still shows Needs action when a cri
   await page.route('**/api/hub/health*', (route) => json(route, [{ name: 'Security', status: 'ok', statusLabel: 'healthy', meta: '' }]));
   await page.goto('/#overview');
   await expect(row(page, 'Security')).toContainText('3 critical or high security events', { timeout: 20_000 });
-  await expect(tile(page, 'Security').locator('.ov-verdict')).toHaveText('Needs action');
+  await expect(today(page, 'Security')).toHaveClass(/\bcrit\b/);
 });

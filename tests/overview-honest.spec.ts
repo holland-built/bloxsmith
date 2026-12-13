@@ -8,7 +8,8 @@ import { installBaselineWorld } from './page-fixtures';
 const down = (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const row = (page: Page, name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
-const tile = (page: Page, name: string) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button', { name: new RegExp(`^${name} `) });
+const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
+const today = (page: Page, name: string) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText(name, { exact: true }) }).locator('.ov-day').last();
 
 test('with every feed down, the attention list says nothing could be checked', async ({ page }) => {
   await installBaselineWorld(page);
@@ -17,11 +18,11 @@ test('with every feed down, the attention list says nothing could be checked', a
   await expect(page.locator('[data-empty-list]')).toHaveText('No services could be checked, so issues may be missing from this list.', { timeout: 20_000 });
 });
 
-test('the DNS tile names the same comparison window as the chart and the briefing', async ({ page }) => {
+test('the DNS cell names the same comparison window as the chart', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  await expect(tile(page, 'DNS')).toContainText('vs 2h ago', { timeout: 20_000 });
-  await expect(tile(page, 'DNS')).not.toContainText('24h');
+  await expect(key(page, 'dns')).toContainText('vs 2h ago', { timeout: 20_000 });
+  await expect(key(page, 'dns')).not.toContainText('24h');
   await expect(page.locator('[data-panel-id="dns-hero"]')).toContainText('vs 2h ago');
 });
 
@@ -33,11 +34,13 @@ test('an incident about subnets sits on the IPAM row, not Other', async ({ page 
   await expect(row(page, 'Other')).toHaveCount(0);
 });
 
-test('subnets 90% full with no incident yet are on the list and the IPAM row, matching the tile', async ({ page }) => {
+test('subnets 90% full with no incident yet are on the list and the IPAM row, matching the strip and history', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/incidents*', (r) => json(r, { incidents: [], signals: [] }));
   await page.goto('/#overview');
-  await expect(tile(page, 'IPAM').locator('.ov-verdict')).toHaveText('Review', { timeout: 20_000 });
+  await expect(today(page, 'IPAM')).toHaveClass(/\bwarn\b/, { timeout: 20_000 });
+  await expect(key(page, 'subnets')).toContainText(/1\s*of 3/);
+  await expect(key(page, 'subnets').locator('.br-mark')).toHaveClass(/\bwarn\b/);
   await expect(page.locator('[data-problem="subnet-full"]')).toContainText('1 subnet is 90% full or more');
   await expect(row(page, 'IPAM')).toContainText('1 subnet is 90% full or more');
   await expect(row(page, 'IPAM')).not.toContainText('No open issues');
@@ -46,7 +49,7 @@ test('subnets 90% full with no incident yet are on the list and the IPAM row, ma
 test('the panel of recent changes is named for what it covers', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  await expect(page.getByRole('heading', { name: 'Last few hours', level: 2 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Also today', level: 2 })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Since yesterday' })).toHaveCount(0);
 });
 

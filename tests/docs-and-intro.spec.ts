@@ -43,7 +43,7 @@ for (const [route, name] of PAGES) {
     // on 2026-12-12), so there it opens the details below them.
     expect(await about.evaluate((el, chartsFirst) => {
       const title = document.querySelector('main h1')!;
-      const firstPanel = document.querySelector(chartsFirst ? 'main [aria-label="Services at a glance"]' : 'main [data-card-grid]');
+      const firstPanel = document.querySelector(chartsFirst ? 'main [data-board]' : 'main [data-card-grid]');
       return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
         && (!firstPanel || !!(el.compareDocumentPosition(firstPanel) & Node.DOCUMENT_POSITION_FOLLOWING));
     }, route === 'overview')).toBe(true);

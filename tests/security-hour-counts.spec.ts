@@ -17,16 +17,17 @@ const WHOLE_HOUR = { ...base, counted: 354, complete: true, truncated: false, to
 const CAPPED = { ...base, counted: 5000, complete: false, truncated: true };
 const useHub = (page: Page, body: unknown) => page.route('**/api/hub/security*', (route) => json(route, body));
 const row = (page: Page) => page.locator('[data-board] [data-board-row="Security"]');
-const tile = (page: Page) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button', { name: /^Security / });
+const issue = (page: Page) => page.locator('[data-problem="security"]');
 const card = (page: Page, title: string) => page.locator('[data-panel-id], section, article').filter({ has: page.getByText(title, { exact: true }) }).last();
 
 test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#overview');
-  await expect(tile(page)).toContainText('21 critical or high events', { timeout: 20_000 });
-  await expect(tile(page)).toContainText('last hour');
-  await expect(tile(page)).not.toContainText('latest');
+  await expect(issue(page)).toContainText('21 critical or high security events', { timeout: 20_000 });
+  // Keep the hour-scope guard when the old number moves into the issue list.
+  await expect(issue(page).locator('.br-title')).toHaveAccessibleDescription(/last hour/);
+  await expect(issue(page).locator('.br-title')).not.toHaveAccessibleDescription(/latest/);
 });
 
 test('Overview: a capped read names the number counted', async ({ page }) => {

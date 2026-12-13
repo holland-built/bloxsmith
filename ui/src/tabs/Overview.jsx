@@ -20,7 +20,7 @@ import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import Briefing from './overview/Briefing.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
-import { dnsTrend, openProblems, vsWords } from './overview/model.js'
+import { dnsTrend, openProblems, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { noun } from '../lib/plainWords.js'
@@ -75,9 +75,8 @@ export default function Overview() {
   const savedCharts = useSavedChartPanels('overview')
   const licenses = useApi('/api/csp/license-alerts', { poll: 30000 })
   const dns = useApi('/api/csp/dns-qps', { poll: 30000 })
-  // Answer time and success share over the last 24 hours, shown in the DNS
-  // tile's detail and under the DNS chart. Read once a minute: a day's
-  // average barely moves in 30 seconds.
+  // Answer time and success share over the last 24 hours, shown under the DNS
+  // chart. Read once a minute: a day's average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000 })
   // The whole last 24 hours counted on the server, not the newest 500 rows.
   const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
@@ -87,7 +86,7 @@ export default function Overview() {
 
   return (
     <div className="w-full px-6 py-5">
-      <Briefing board={board} services={tiles(board, dns)} dns={dns} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
+      <Briefing board={board} services={tiles(board)} dns={dns} threats={threats} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
       <section className="ov-charts" aria-labelledby="ov-charts-title">
         <h2 id="ov-charts-title" className="text-copy font-semibold mt-8 mb-2">Charts</h2>
         <CardGrid layoutKey="overview">
@@ -96,7 +95,7 @@ export default function Overview() {
           <OverviewSubnets panelId="overview-subnets" inventory={board.inventory} />
           <ThreatLookups panelId="overview-threat-lookups" threats={threats} />
           <DnsDays panelId="overview-dns-days" analytics={analytics} />
-          <ServiceHistory panelId="overview-services" board={board} dns={dns} />
+          <ServiceHistory panelId="overview-services" board={board} />
           <LicenseInventory panelId="license-inventory" licenses={licenses} />
           <LicenceUse panelId="licence-use" />
           {savedCharts}
@@ -105,7 +104,6 @@ export default function Overview() {
       <AboutPage page="Overview" />
       <h2 className="text-copy font-semibold mb-2">Service details</h2>
       <div className="ov-look">
-        <Tiles board={board} dns={dns} health={health} />
         <ServiceBoard board={board} />
       </div>
     </div>
@@ -233,25 +231,17 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
   return { board, coverage, issuesChecked, noneLabel, dnsOk, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+    healthStale: !!health.error && !!health.data && !health.loading,
     inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
   }
 }
 
-// ---------- the top of the page: tiles, the chosen tile's chart, the board ----------
-//
-// The owner picked this look on 2026-11-09 from four versions shown on the real
-// page (the dashboard-design skill, ~/.claude/skills/dashboard-design). Words on
-// screen are a number, a unit and a short label; every explanation is in a tip
-// that opens on hover, keyboard focus or tap.
-
-const SEV_RANK = { crit: 3, warn: 2, note: 1 }
+// ---------- service verdicts and board ----------
 // DNS, DHCP and Security have their own health check. IPAM and Hosts do not, so
 // for those two the inventory and the incidents feed are the whole answer.
 const HAS_HEALTH = new Set(['DNS', 'DHCP', 'Security'])
 const fmt = (v, d = 0) => (typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : '—')
-const upOf = (meta) => { const m = /(\d+)\s*\/\s*(\d+)\s*up/.exec(meta || ''); return m ? { up: +m[1], total: +m[2] } : null }
-const worst = (issues) => issues.reduce((w, r) => ((SEV_RANK[r.sev] || 0) > (SEV_RANK[w] || 0) ? r.sev : w), null)
 
 // The share of DNS lookups that failed outright (SERVFAIL) over 24 hours,
 // from /api/csp/dns-health, or null when it was not read. At or above
@@ -286,101 +276,13 @@ function verdict(b, checked) {
   return { word: 'Healthy', sev: 'ok' }
 }
 
-// The tile for each service: the number, its unit, what it is out of, and the
-// tip. Built from the board rows, so a tile and its row never disagree.
-function tiles(board, dns) {
-  const by = Object.fromEntries(board.board.map((b) => [b.name, b]))
-  // The same comparison the briefing and the chart make, with its real gap.
-  const trend = board.dnsOk ? dnsTrend(dns) : {}
-  const up = (b) => upOf(b?.state?.meta)
-  const outOf = (b) => (up(b) ? `${up(b).up} of ${up(b).total} up` : null)
-  const t = [
-    { name: 'DNS', value: fmt(by.DNS?.n, 1), unit: 'queries/s', right: outOf(by.DNS), was: trend.was ?? null, hours: trend.hours },
-    { name: 'DHCP', value: fmt(by.DHCP?.n), unit: `active ${noun(by.DHCP?.n, 'lease')}`, right: outOf(by.DHCP) },
-    { name: 'IPAM', value: fmt(by.IPAM?.n), unit: `${noun(by.IPAM?.n, 'subnet')} 90% full or more`, right: typeof by.IPAM?.of === 'number' ? `of ${fmt(by.IPAM.of)}` : null, fill: by.IPAM?.n / by.IPAM?.of },
-    { name: 'Hosts', value: fmt(by.Hosts?.n), unit: 'not online', right: typeof by.Hosts?.of === 'number' ? `of ${fmt(by.Hosts.of)}` : null, fill: by.Hosts?.n / by.Hosts?.of },
-    { name: 'Security', value: fmt(by.Security?.n), unit: 'critical or high', right: outOf(by.Security) },
-  ]
-  return t.map((x) => {
-    const b = by[x.name]
-    const checked = board.issuesChecked[x.name]
-    const tip = [b?.measure, b?.scope, b?.state?.meta].filter(Boolean).join(' · ')
-    const fill = x.fill ?? (up(b) ? up(b).up / up(b).total : null)
-    return { ...x, b, checked, tip, fill, good: x.fill == null, v: verdict(b, checked) }
+// The same service verdicts feed the briefing, headline strip and history.
+function tiles(board) {
+  return ['DNS', 'DHCP', 'IPAM', 'Hosts', 'Security'].map(name => {
+    const b = board.board.find(row => row.name === name)
+    const checked = board.issuesChecked[name]
+    return { name, b, checked, v: verdict(b, checked) }
   })
-}
-
-// A volume change is neither good nor bad, so it stays grey.
-function Change({ was, now, hours }) {
-  if (!was || typeof now !== 'number') return null
-  const d = Math.round(((now - was) / was) * 100)
-  return <span className="ov-delta">{d === 0 ? '±0%' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%`} <span className="ov-muted">{vsWords(hours)}</span></span>
-}
-
-// Ticks filled to a share. On a good-when-full bar (services up) only the
-// problem has colour (owner's pick, 2026-11-24): running services are plain
-// grey half-height marks, stopped ones full-height marks in the state colour,
-// so they read without colour too. One stopped service always shows, however
-// many run. A bad-when-full bar (subnets full) stays pale until there is
-// something to see.
-function TickBar({ fill, good, sev, label }) {
-  // No fill (DNS has no share of anything) draws nothing: an empty striped
-  // strip meant nothing and read as a broken bar (screen audit A6).
-  if (fill == null || !Number.isFinite(fill)) return null
-  const n = 48
-  const on = Math.max(fill > 0 ? 1 : 0, Math.round(fill * n))
-  if (good) {
-    const running = fill < 1 ? Math.min(on, n - 1) : n
-    return (
-      <div className="ov-ticks ov-ticks-good" role="img" aria-label={label}>
-        {Array.from({ length: n }, (_, i) => <i key={i} className={i < running ? 'run' : `stop ${sev}`} />)}
-      </div>
-    )
-  }
-  const tone = fill > 0 ? sev : 'ok'
-  return (
-    <div className="ov-ticks" role="img" aria-label={label}>
-      {Array.from({ length: n }, (_, i) => <i key={i} className={i < on ? `on ${tone}` : ''} />)}
-    </div>
-  )
-}
-
-// Five tiles in one card. Clicking one shows its detail below: the DNS chart,
-// or for the others a bar against what it is out of, with a link to its page.
-function Tiles({ board, dns, health }) {
-  const T = tiles(board, dns)
-  const [sel, setSel] = useState('DNS')
-  const cur = T.find((t) => t.name === sel) ?? T[0]
-  return (
-    <>
-      <section className="ov-card ov-kpis" aria-label="Services at a glance">
-        {T.map((t) => (
-          <button key={t.name} type="button" aria-pressed={sel === t.name} onClick={() => setSel(t.name)} className="ov-kpi" title={t.tip || undefined} aria-describedby={t.tip ? `ov-tip-${t.name}` : undefined}>
-            <span className="ov-kpi-in">
-              <span className="ov-kpi-top"><span>{t.name}</span><span className={`ov-verdict ${t.v.sev}`}>{t.v.word}</span></span>
-              <span className="ov-num">{t.value} <small>{t.unit}</small></span>
-              {t.was != null ? <Change was={t.was} now={t.b?.n} hours={t.hours} /> : <span className="ov-muted ov-small">{t.right ?? ' '}</span>}
-            </span>
-            {t.tip && <span id={`ov-tip-${t.name}`} className="sr-only">{t.tip}</span>}
-          </button>
-        ))}
-      </section>
-      <section className="ov-card" aria-label={`${cur.name} detail`}>
-        <div className="ov-card-head"><h2>{cur.name}</h2><span className="ov-muted">{cur.right}</span></div>
-        {/* No DNS chart here: "DNS Query Rate — 24h" under Charts is the one
-            chart (owner, 2026-11-10: the page said everything twice). */}
-        {cur.fill != null && Number.isFinite(cur.fill) && (
-          <div className="ov-pad">
-            <TickBar fill={cur.fill} good={cur.good} sev={cur.v.sev} label={`${cur.name}: ${cur.value} ${cur.unit} ${cur.right ?? ''}`} />
-          </div>
-        )}
-        {cur.name === 'DNS' && <DnsHealthLine health={health} />}
-        {/* The chosen tile's explanation, written out: picking a tile by tap
-            or keyboard shows it, not only a mouse hover over the tile. */}
-        <div className="ov-foot ov-pad ov-detail-foot"><span className="ov-muted">{cur.tip}</span><a className="ov-act" href={cur.b?.href}>Open {cur.name}</a></div>
-      </section>
-    </>
-  )
 }
 
 // Fourteen days would need a daily history Bloxsmith does not keep. What it
@@ -672,9 +574,7 @@ function LicenseInventory({ licenses, panelId }) {
 // R3-A1: 62% beside "Healthy" read as 4 in 10 lookups failing). Infoblox
 // sends all three (csp.go dnsHealthMetrics); the labels are the DNS page's.
 // Each says "Not checked" on its own when its read failed (lib/dnsHealth.js),
-// so one dead metric never hides the others. `inCard` is the chart panel,
-// which sits outside the .ov-look block whose classes the tile detail uses,
-// so it takes the app's own muted text.
+// so one dead metric never hides the others.
 const HEALTH_LINE = [
   ['answer_time', 'Average answer time'],
   ['success', 'Answered without an error'],
@@ -684,14 +584,13 @@ const HEALTH_LINE = [
 // "Not checked", capitalised, the one phrase every Status page uses for a
 // figure that did not load (GUI audit R3-A3).
 const shown = (m) => (m.state === 'error' ? 'Not checked' : m.text)
-function DnsHealthLine({ health, inCard = false }) {
-  const muted = inCard ? 'text-muted' : 'ov-muted'
+function DnsHealthLine({ health }) {
   return (
-    <div className={`${inCard ? 'mb-2 gap-x-3' : 'ov-pad gap-x-6'} flex flex-wrap gap-y-1 text-note`} data-dns-health="">
+    <div className="mb-2 gap-x-3 flex flex-wrap gap-y-1 text-note" data-dns-health="">
       {HEALTH_LINE.map(([key, label]) => (
-        <span key={key}><span className={muted}>{label}</span> <b>{shown(healthMetric(health, key))}</b></span>
+        <span key={key}><span className="text-muted">{label}</span> <b>{shown(healthMetric(health, key))}</b></span>
       ))}
-      <span className={muted}>last 24 hours</span>
+      <span className="text-muted">last 24 hours</span>
     </div>
   )
 }
@@ -717,6 +616,7 @@ function DnsHero({ dns, health, panelId }) {
       span={2}
       panelName="DNS queries, last 24 hours"
       title={<span role="button" tabIndex={0} onClick={() => { location.hash = 'dns' }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'dns' } }} className="cursor-pointer hover:opacity-80 transition-opacity">DNS queries, last 24 hours</span>}
+      right={<span className="text-copy text-muted">queries a second</span>}
     >
       {dns.loading ? (
         <ChartLoading type="timeBars" />
@@ -727,8 +627,6 @@ function DnsHero({ dns, health, panelId }) {
       ) : (
         <>
           <div className="ov-chart-row">
-            <span className="ov-chart-big">{current == null ? '—' : fmt(current, 1)}</span>
-            <span className="text-muted">queries a second now</span>
             {high && <span>High {fmt(high.value, 1)} <span className="text-muted">at {high.name}</span></span>}
             {low && <span>Low {fmt(low.value, 1)} <span className="text-muted">at {low.name}</span></span>}
           </div>
@@ -737,7 +635,7 @@ function DnsHero({ dns, health, panelId }) {
             {dns.error && dns.data && <span> · last check failed, showing data from before</span>}
             {measured.length < chartData.length && <span> · some hourly readings are missing</span>}
           </div>
-          <DnsHealthLine health={health} inCard />
+          <DnsHealthLine health={health} />
           {/* The headline above this chart already rounds the same series to
               one decimal; the tooltip used to answer `value : 346.1144444444444`
               for the very same point. One decimal, and the unit spelled out. */}
@@ -761,14 +659,13 @@ function OverviewHosts({ panelId, inventory }) {
   const counts = hostBuckets(hosts)
   const partial = typeof totals.hosts !== 'number' || hosts.length < totals.hosts || hostsStatus === 'error'
   return (
-    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={2} title="Hosts">
-      {loading ? <ChartLoading type="splitBar" /> : hostsStatus === 'error' && hosts.length === 0 ? (
+    <Card panelId={panelId} via={dataVia(inventory.via, 'hosts')} span={2} title="Hosts" right={!loading && hosts.length > 0 ? <span className="text-copy text-muted">{n0(hosts.length)} in all</span> : null}>
+      {loading ? <ChartLoading type="stateRows" /> : hostsStatus === 'error' && hosts.length === 0 ? (
         <FeedUnavailable label="Couldn't load Host Status" />
       ) : hosts.length === 0 ? <Empty>{totals.hosts > 0 ? 'No hosts read yet' : 'No hosts found'}</Empty> : (
         <>
-          <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[0].value)} of {n0(hosts.length)}</span><span>hosts are not online</span></div>
           {/* A state nobody is in is left out: "Unknown 0%" would claim a measurement. */}
-          <Chart type="splitBar" label="Hosts" data={counts.filter(row => row.value > 0)} unit="hosts" />
+          <Chart type="stateRows" label="Hosts" data={counts.filter(row => row.value > 0)} unit="hosts" />
           {partial && <p className="text-note text-muted mt-2">{n0(hosts.length)} of {n0(totals.hosts)} hosts read{hostsStatus === 'error' ? ' · partly read' : ''}</p>}
           {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
         </>
@@ -782,12 +679,11 @@ function OverviewSubnets({ panelId, inventory }) {
   const { counts, measured, unmeasured } = subnetBands(subnets)
   return (
     <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={2} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
-      {loading ? <ChartLoading type="splitBar" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
+      {loading ? <ChartLoading type="stateRows" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
         <FeedUnavailable label="Couldn't load Utilization Distribution" />
       ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (
         <>
-          <div className="ov-chart-row"><span className="ov-chart-mid">{n0(counts[2].value)}</span><span>of the {n0(measured)} {unmeasured > 0 ? 'with a reading' : 'read'} are 90% full or more</span></div>
-          <Chart type="splitBar" label="Subnets" data={counts} unit="subnets" />
+          <Chart type="stateRows" label="Subnets" data={counts.toReversed()} unit="subnets" />
           {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} subnets have no fullness reading</p>}
           {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} subnets</p>}
           {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
@@ -831,8 +727,8 @@ function DnsDays({ panelId, analytics }) {
   )
 }
 
-function ServiceHistory({ panelId, board, dns }) {
-  const services = Object.fromEntries(tiles(board, dns).map(tile => [tile.name, tile]))
+function ServiceHistory({ panelId, board }) {
+  const services = Object.fromEntries(tiles(board).map(tile => [tile.name, tile]))
   const first = new Date()
   first.setDate(first.getDate() - 9)
   return (

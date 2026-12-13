@@ -82,13 +82,15 @@ test.describe('Overview → service board (/api/data empty)', () => {
     );
     await page.goto('/#overview');
     const row = (name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
-    // The counts are on the tiles; the board rows hold the open issues.
-    const tile = (name: string) => page.getByRole('region', { name: 'Services at a glance' }).getByRole('button', { name: new RegExp(`^${name} `) });
-    await expect(tile('DHCP')).toContainText('0 active leases', { timeout: 20_000 });
-    await expect(tile('IPAM')).toContainText('0 of 0 subnets 90% full or more');
-    await expect(tile('Hosts')).toContainText('0 of 0 not online');
+    const key = (name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
+    const leases = page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' });
+    await expect(leases).toContainText('0 active', { timeout: 20_000 });
+    await expect(key('subnets')).toContainText(/0\s*of 0/);
+    await expect(key('hosts')).toContainText(/0\s*of 0/);
     await expect(row('Hosts')).toContainText('No open issues');
-    for (const name of ['DHCP', 'IPAM', 'Hosts']) await expect(tile(name)).not.toContainText('unavailable');
+    for (const cell of [leases, key('subnets'), key('hosts')]) {
+      await expect(cell).not.toContainText(/unavailable|Not checked/);
+    }
     await expect(page.locator('[data-coverage]')).not.toContainText("Inventory information is unavailable");
   });
 });

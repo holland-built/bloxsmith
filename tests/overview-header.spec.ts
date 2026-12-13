@@ -5,7 +5,7 @@ import { installBaselineWorld } from './page-fixtures';
 // The top of Overview as the owner picked it on 2026-11-25
 // (mockups/overview-header.html, picks 3 2 2): one slim header row, no big
 // "Start with" button, the verdict as the heading of the attention list, the
-// old DNS rate in brackets, and Changes counted over the whole 24 hours.
+// DNS comparison window, and Changes counted over the whole 24 hours.
 
 const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
 
@@ -57,7 +57,9 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await expect(heading.locator('[data-verdict]')).toHaveText('Needs action');
     await expect(page.getByRole('region', { name: /^Needs action \d+ items? across \d+ of \d+ services$/ })).toBeVisible();
 
-    await expect(fact(page, 'DNS traffic')).toContainText('(was ');
+    const dns = page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="dns"]');
+    await expect(dns).toHaveAccessibleDescription(/latest hourly average/i);
+    await expect(dns).toContainText('vs 2h ago');
     const changes = fact(page, 'Changes');
     await expect(changes.locator('.br-label')).toHaveText('Changes');
     await expect(changes).not.toContainText('minutes only');

@@ -46,7 +46,7 @@ test('a warning incident outside the five services asks for review', async ({ pa
   await expect(verdict(page)).toHaveText('Review recommended');
 });
 
-test('no healthy services explains that every checked service has an issue above', async ({ page }) => {
+test('no healthy-services fact is shown when every service has an issue above', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, HEALTHY.map((s) => ({ ...s, status: 'crit', statusLabel: 'critical', meta: '0/2 up' }))));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 1, high: 0 } }));
@@ -56,7 +56,11 @@ test('no healthy services explains that every checked service has an issue above
     hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
   }));
   await page.goto('/#overview');
-  await expect(fact(page, 'Healthy services').locator('> span:last-child')).toHaveText('None: every service has an issue above', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Needs action', { timeout: 20_000 });
+  for (const key of ['svc-DNS', 'svc-DHCP', 'svc-Security', 'hosts-offline', 'subnet-full', 'security']) {
+    await expect(page.locator(`[data-problem="${key}"]`)).toBeVisible();
+  }
+  await expect(fact(page, 'Healthy services')).toHaveCount(0);
 });
 
 test('"None" is said when every source was read and every open problem has a date', async ({ page }) => {

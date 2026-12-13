@@ -197,7 +197,6 @@ for (const [page, feed, scope, good, bad] of [
   ['Dns', 'rpz', 'status', 'ok', 'error'],
   ['Dns', 'dtcLbdn', 'status', 'ok', 'error'],
   ['Network', 'overlaps', 'failed', false, true],
-  ['overview/Briefing', 'dns', 'trend', { state: 'ok' }, { state: 'error' }],
   ['overview/Briefing', 'audit', 'changes', { state: 'ok' }, { state: 'unavailable' }],
 ]) {
   test(`${page} ${feed} only labels displayed data as held`, () => {
@@ -213,6 +212,17 @@ for (const [page, feed, scope, good, bad] of [
     assert.equal(shown({ ...held, loading: true }, good), false)
   })
 }
+
+test('Overview DNS key only labels displayed data as held', async () => {
+  const { keyNumbers } = await import('../tabs/overview/model.js')
+  const data = { status: 'ok', rows: [{ hour: '2026-12-12T12:00:00Z', avg_value: 12 }] }
+  const held = { error: new Error('refresh failed'), data, loading: false }
+  const shown = dns => /showing data from before/.test(keyNumbers({ dns }).find(item => item.key === 'dns').line)
+  assert.equal(shown(held), true)
+  assert.equal(shown({ ...held, data: { ...data, status: 'error' } }), false)
+  assert.equal(shown({ ...held, data: null }), false)
+  assert.equal(shown({ ...held, loading: true }), false)
+})
 
 function pageExpression(page, pattern, scope) {
   const src = readFileSync(new URL(`../tabs/${page}.jsx`, import.meta.url), 'utf8')

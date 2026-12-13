@@ -60,18 +60,22 @@ What it can change: Read only. The links open the page with more detail.
 
 ### How do I find what needs attention?
 
-1. Read the service summary at the top.
+1. Read the key numbers and Needs action list at the top.
 2. Open an issue to see its detail.
 3. Follow the service name to its page.
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
+
+The headline strip shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
+
+Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Updated shows when the inventory arrived. Point at it to see how much was read. Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
 The charts come next:
 
 - DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
-- Hosts and Subnets show how many are in each state, as one wide bar with the count under each part.
+- Hosts and Subnets give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of subnets comes first.
 - Threat lookups shows blocked lookups above the line and allowed lookups below it, for the last 7 days.
 - DNS queries by day shows the last 7 days and their total. A day with no reading stays empty and says No data.
 - Services shows the last 10 days for each of the five services.
