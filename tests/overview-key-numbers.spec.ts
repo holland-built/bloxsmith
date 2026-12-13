@@ -88,12 +88,21 @@ test('pending feeds say Loading instead of a zero or a failed check', async ({ p
     await page.route(path, () => new Promise<void>(() => {}));
   }
   await page.goto('/#overview');
-  for (const id of ['services', 'hosts', 'subnets', 'dns', 'threats']) {
-    await expect(key(page, id)).toContainText('Loading…');
-    await expect(key(page, id)).not.toContainText('Not checked');
-    await expect(key(page, id).locator('.chart-drawing')).toHaveCount(0);
+  // A read gives up after 12 s (api.js) and then says "Not checked", rightly. So
+  // everything is read in one look, not one wait after another past that point.
+  const leases = page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' });
+  await expect(leases).toBeVisible(SLOW);
+  const seen = await page.evaluate(() => ({
+    keys: [...document.querySelectorAll('[data-key]')].map(el => [el.getAttribute('data-key'), el.textContent, el.querySelectorAll('.chart-drawing').length]),
+    leases: [...document.querySelectorAll('.br-fact')].find(el => el.textContent?.includes('DHCP leases'))?.textContent,
+  }));
+  expect(seen.keys.map(([id]) => id)).toEqual(['services', 'hosts', 'subnets', 'dns', 'threats']);
+  for (const [id, text, drawings] of seen.keys) {
+    expect(text, `${id}`).toContain('Loading…');
+    expect(text, `${id}`).not.toContain('Not checked');
+    expect(drawings, `${id}`).toBe(0);
   }
-  await expect(page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' })).toContainText('Loading…');
+  expect(seen.leases).toContain('Loading…');
 });
 
 test('a partly read service list is named beside its counted services', async ({ page }) => {
