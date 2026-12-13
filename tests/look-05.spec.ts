@@ -631,18 +631,54 @@ test('13: the phone menu has the five choices, its keys, refresh, and opens ever
   await expect(page.locator('main')).toBeFocused();
 });
 
+test('13: choosing the page already open in the Novice phone menu puts focus on the page', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [name, href] of [FIVE[1], FIVE[3]]) {
+    await page.goto(`/${href}`);
+    await menuButton(page).click();
+    await menu(page).getByRole('menuitem', { name, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.locator('main')).toBeFocused();
+  }
+});
+
 // ---------- fit ----------
 
 const lowContrast = (page: Page) => page.evaluate(() => {
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
   const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
-  return [...document.querySelectorAll('.frame-view button, .novice-link strong, .novice-link small, .novice-all span, .frame-tabs a, .frame-offer p, .frame-offer button, .page-index-all span')].filter((n) => n.getClientRects().length).map((node) => {
+  return [...document.querySelectorAll('.frame-view button, .novice-link strong, .novice-link small, .novice-all span, .frame-tabs a, .frame-offer p, .frame-offer button, .page-index-all span, header [role="menu"] [role="menuitem"], header [role="menu"] [role="menuitem"] :is(span, small)')].filter((n) => n.getClientRects().length).map((node) => {
     let back: Element | null = node;
     while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
     const [lo, hi] = [lum(getComputedStyle(node).color), lum(back ? getComputedStyle(back).backgroundColor : '#fff')].sort((a, b) => a - b);
     return { text: node.textContent, ratio: (hi + 0.05) / (lo + 0.05), cut: node.scrollWidth - node.clientWidth > 1 };
   }).filter((x) => x.ratio < 4.5 || x.cut);
+});
+
+for (const theme of ['light', 'dark'] as const) test(`14: the Novice menu wears the dark green rail in ${theme}, and marks where you are`, async ({ page }) => {
+  await world(page);
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#changes');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  const [active, white, bright, link] = ['rgb(26, 48, 39)', 'rgb(255, 255, 255)', 'rgb(95, 237, 131)', 'rgb(134, 244, 172)'];
+  await expect(page.locator('.frame-rail')).toHaveCSS('background-color', 'rgb(11, 25, 21)');
+  const current = nav(page).locator('[aria-current]');
+  await expect(current).toHaveAccessibleName('History');
+  await expect(current).toHaveCSS('background-color', active);
+  await expect(current).toHaveCSS('color', white);
+  expect(await current.evaluate((el) => { const s = getComputedStyle(el, '::after'); return [s.backgroundColor, s.width, s.height]; })).toEqual([bright, '8px', '8px']);
+  await expect(allPages(nav(page))).toHaveCSS('color', link);
+  const other = nav(page).getByRole('link', { name: 'Demos', exact: true });
+  await other.hover();
+  await expect(other).toHaveCSS('background-color', active);
+  expect(await lowContrast(page)).toEqual([]);
+  await other.focus();
+  await page.keyboard.press('Tab');
+  await expect(allPages(nav(page))).toHaveCSS('outline-color', bright);
 });
 
 // Pictures for the side-by-side with the mockup, taken only when asked for.

@@ -1,6 +1,9 @@
 import { pickOption } from './pick-option';
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { openTask } from './page-fixtures';
+
+// The full menu.
+test.use({ view: 'advanced' });
 
 // The quick fixes from the UX audit of 2026-10-26: placeholders that say they
 // are loading, chart bars that carry their numbers, a short top-N that says
