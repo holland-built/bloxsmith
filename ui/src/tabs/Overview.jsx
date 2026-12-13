@@ -230,9 +230,9 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  // Every read the service states and issues are worked out from.
-  const via = mergeVia([health.via, inc.via, sec.via, dataVia(data.via, 'hosts', 'subnets')])
-  return { board, via, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+    // Every read the service states and issues are worked out from.
+    via: mergeVia([health.via, inc.via, sec.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,
     inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },

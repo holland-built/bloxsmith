@@ -315,3 +315,23 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('the strip is the same height while it loads, so nothing below it jumps', async ({ page }) => {
+  await world(page);
+  const held: Array<() => void> = [];
+  let open = false;
+  for (const url of ['**/api/data*', '**/api/hub/health*', '**/api/csp/dns-qps*', '**/api/csp/threats*']) {
+    await page.route(url, async route => {
+      if (!open) await new Promise<void>(resolve => held.push(resolve));
+      await route.fallback();
+    });
+  }
+  await page.goto('/#overview');
+  await expect(strip(page).locator('.ov-key-unread')).toHaveCount(5, SLOW);
+  const before = (await strip(page).boundingBox())!.height;
+  open = true;
+  held.forEach(go => go());
+  await expect(strip(page).locator('.ov-key-unread')).toHaveCount(0, SLOW);
+  await expect(strip(page).locator('.chart-drawing').last()).toBeVisible();
+  expect(Math.abs((await strip(page).boundingBox())!.height - before)).toBeLessThanOrEqual(1);
+});

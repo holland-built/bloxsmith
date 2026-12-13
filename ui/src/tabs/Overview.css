@@ -58,7 +58,8 @@
 .ov-kpi-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-label) }
 
 /* The picked headline strip uses the briefing's own width, not the window. */
-.ov-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden }
+/* A loading cell is as tall as a read one, so the page below does not jump. */
+.ov-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(148px, auto); overflow: hidden }
 .ov-look .ov-key { cursor: pointer }
 .ov-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border-inline-start: 1px solid var(--ov-line); font-size: var(--text-copy) }
 .ov-key:first-child { border-inline-start: 0 }
@@ -82,7 +83,7 @@
   .ov-key:last-of-type { grid-column: 1 / -1 }
 }
 @container overview (width < 560px) {
-  .ov-keys { grid-template-columns: minmax(0, 1fr) }
+  .ov-keys { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto }
   .ov-key, .ov-key:nth-of-type(even) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 12px; border-inline-start: 0; border-top: 1px solid var(--ov-line) }
   .ov-key:first-child { border-top: 0 }
   .ov-key-number { font-size: var(--text-title); line-height: 26px; white-space: nowrap }
