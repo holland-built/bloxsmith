@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { quickDetailsNeeds } from './quickJobDetails.js'
+import { reserveNeeds } from './reserveNeeds.js'
 import { readDraft, saveDraft } from './wizardState.js'
 
 const answers = { count: 1, name: '', mac: '', device: false, dnsOn: false, dnsZone: '', value: '', ttl: '' }
-const needs = (a, zone) => quickDetailsNeeds('ip', a, zone).filter(Boolean)
+const needs = (a, zone) => reserveNeeds(a, zone).filter(Boolean)
 
 for (const option of ['device', 'dnsOn']) {
   test(`A: ${option} with a blank hidden field cannot block two addresses, including after reload`, () => {

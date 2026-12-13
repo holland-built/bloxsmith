@@ -629,6 +629,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       spots.push([Math.round(b.x + b.width), Math.round(b.y + await page.evaluate(() => scrollY))]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(await box.evaluate(LOW)).toEqual([]);
+      // A choice is a card with the house corners, not a pill.
+      for (const card of await box.locator('.pick-cards button').all()) await expect(card).toHaveCSS('border-radius', '10px');
       // No word is cut off by its own box.
       expect(await box.locator('.wizard-body').evaluate((el) => [...el.querySelectorAll<HTMLElement>('button, dd, strong, p')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent))).toEqual([]);
       if (PICTURES) {
@@ -659,6 +661,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await reserve(box).click();
     await expectStep(box, 5, 'Address reserved');
     await look(5, 'Overview');
+    // What to do next and how to undo it are on screen without a scroll inside the question.
+    if (width === 1440) expect(await box.locator('.wizard-question').evaluate((el) => el.querySelector('a[href="#made"]')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
     if (width > 390) for (const spot of spots) expect(spot).toEqual(spots[0]);
     if (PICTURES && MOCKUP) {
       const mock = await context.newPage();

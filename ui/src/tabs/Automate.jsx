@@ -462,7 +462,7 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     .map((z) => ({ value: z.id, label: z.fqdn || z.name || z.id }))
   const whereNeeds = job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space',
     job === 'network' && !blocks.some((b) => b.id === a.block) && 'pick an address block']
-  const detailsNeeds = quickDetailsNeeds(job, a, zone)
+  const detailsNeeds = quickDetailsNeeds(job, a)
   function input(apply = false) {
     if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
     if (job === 'network') return { space: a.space, block_id: a.block, cidr: Number(a.cidr), name: a.name.trim(), ...(a.cloud ? { cloud: a.cloud } : {}) }

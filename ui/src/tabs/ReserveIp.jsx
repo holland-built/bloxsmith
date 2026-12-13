@@ -9,7 +9,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { num } from '../lib/measured.js'
 import { cidrText, findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { networkWithRoom, quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
-import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
+import { reserveNeeds } from '../lib/reserveNeeds.js'
 import { withSize } from '../lib/sizes.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { allocateLines } from '../lib/writeLines.js'
@@ -148,7 +148,7 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
 
   const netNeeds = [!a.space && 'pick an IP space', a.space && !settled && 'wait until the network in the link is found',
     a.space && settled && !(a.subnet ? subnet : anyNet) && 'pick a network']
-  const [countNeed, ...deviceNeeds] = quickDetailsNeeds('ip', a, zone)
+  const [countNeed, ...deviceNeeds] = reserveNeeds(a, zone)
   const countNeeds = [countNeed, !countNeed && count > 64 && 'ask for 64 addresses or fewer', !countNeed && count <= 64 && !subnet && 'pick fewer addresses, or a network with more room']
   const ready = ![...netNeeds, ...countNeeds, ...deviceNeeds].some(Boolean)
 
@@ -252,13 +252,13 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
     {got.length > 0 && <p className="ip-got">{got.join(', ')}</p>}
     <p role="status">{flow.message}</p>
     {moved && <p className="text-warn">The preview offered {made.offered.join(', ')}. Infoblox gave {got.join(', ')} instead.</p>}
-    {made && <Facts rows={[['Network', made.network], ['IP space', made.space], ['Name', made.name], ['Device MAC address', made.mac], ['DNS name', made.dnsMade ? made.dnsName : '']]} />}
-    <div className="ip-next"><h3>What to do next</h3>
+    {made && <Facts rows={[['Network', made.network], ['IP space', made.space], ['Name', made.name], ['DNS name', made.dnsMade ? made.dnsName : '']]} />}
+    <div className="ip-nexts"><div className="ip-next"><h3>What to do next</h3>
       <p>{made?.mac ? `Set the device to get its address automatically (DHCP). It gets ${got[0] || 'this address'} the next time it asks.`
         : got.length > 1 ? 'Type one of these addresses into each device’s own network settings.' : 'Type this address into the device’s own network settings.'}</p></div>
     <div className="ip-next"><h3>How to undo this job</h3>
       <p>In History, check what will be removed before you confirm.</p>
-      <a className={LINK} href="#made">Open history</a></div>
+      <a className={LINK} href="#made">Open history</a></div></div>
     <ViaLine text={writeAfter(flow.via)} />
   </>
 

@@ -48,12 +48,14 @@ export function JobWizardStart({ job, start, allowed, account, onMore, ...props 
     setStarted(false)
     setHashParams('automate', { job, step: 1 })
   }
-  if (job === 'ip' && (opened || hp.job)) return <Suspense fallback={<p role="status">Loading your job…</p>}><ReserveIp start={start} account={account} {...props} /></Suspense>
-  if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={fresh ? {} : start} account={account}
+  const go = (id) => setHashParams('automate', { job: id, step: firstStep(id) })
+  const ip = job === 'ip' && hp.job
+  const Form = ip ? ReserveIp : QuickJob
+  if (opened || ip) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={job} job={job} start={fresh ? {} : start} account={account}
     allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
-    { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: firstStep(id) })} />,
-      onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: firstStep(job) }); setStarted(true); return false } },
+    { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={go} />,
+      onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); go(job); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
 }

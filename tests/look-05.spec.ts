@@ -249,7 +249,7 @@ test('1: a change reference is asked for in both views, survives the switch and 
   await pick(page, 'Novice').click();
   await expect(ref).toHaveValue('CHG0012345');
   await apply(box).click();
-  await expectStep(box, 5, 'Built');
+  await expectStep(box, 5, 'Address reserved');
   expect(sent.map((s) => [s.body.dry, s.ref])).toEqual([[true, null], [false, 'CHG0012345']]);
 });
 

@@ -9,6 +9,7 @@ import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.
 import { groupPage, navPages, pagesUnder } from './navPages.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
+import { reserveNeeds } from './reserveNeeds.js'
 import { allocateLines, recordLines } from './writeLines.js'
 import { sizeWords, withSize } from './sizes.js'
 import { checkedWords } from './checkedWords.js'
@@ -94,7 +95,7 @@ function quickPage(job, reply = {}, apis = {}) {
 const addressPage = (supplied = {}, props = {}, name = 'ReserveForm') => mount('../tabs/ReserveIp.jsx', name, {
   useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }), useApi: (path) => ({ data: { ...QUICK_APIS, '/api/ipam/subnets?space=s': QUICK_APIS['/api/ipam/subnets?space=s&block=b'] }[path] || null, loading: false }),
   useNetworkPrefill: (at) => ({ space: at.space || '', subnet: at.subnet || '', pending: false }),
-  quickDetailsNeeds, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
+  reserveNeeds, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
   PickCards: 'cards', FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', ViaLine: 'via', writeAfter: () => '', setHashParams() {},
   ...supplied,
 }, { account: 'a', start: {}, ...props })

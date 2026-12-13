@@ -84,7 +84,7 @@ for (const [id, label, apply] of jobs) {
     await expectStep(box, 5, resultTitle(id));
     expect(posts).toHaveLength(2);
     expect(posts[1]).toMatchObject({ dry: false });
-    await expect(box.getByRole('link', { name: 'Remove what was made' })).toHaveAttribute('href', '#made');
+    await expect(box.getByRole('link', { name: id === 'ip' ? 'Open history' : 'Remove what was made' })).toHaveAttribute('href', '#made');
     await expect(box.getByRole('button', { name: 'Start another', exact: true })).toBeVisible();
   });
 }
