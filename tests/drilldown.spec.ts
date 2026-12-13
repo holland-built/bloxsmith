@@ -15,13 +15,14 @@ test.beforeEach(async ({ page }) => {
 
 // Overview → deeper-tab drill-downs: the click must land on the SAME data, filtered.
 
-test("the board's IPAM row drills to Network with minUtil filter chip", async ({ page }) => {
+test("the board's IPAM row drills to Network with the minUtil filter line", async ({ page }) => {
   await page.goto('/#overview');
   await page.locator('[data-board] [data-board-row="IPAM"]').getByRole('link', { name: 'IPAM', exact: true }).click();
   await expect(page).toHaveURL(/#network\?minUtil=90/);
-  await expect(page.getByText(/util ≥ 90/)).toBeVisible();
-  // dismiss chip clears the filter
-  await page.getByText(/util ≥ 90/).getByText('✕').or(page.getByRole('button', { name: /✕/ }).first()).click();
+  const line = page.locator('[data-panel-id="network-exhaustion"] [data-landing-filter]');
+  await expect(line).toContainText('90% full or more');
+  // Show all clears the filter
+  await line.getByRole('button', { name: 'Show all' }).click();
   await expect(page).toHaveURL(/#network(?!\?minUtil)/);
 });
 

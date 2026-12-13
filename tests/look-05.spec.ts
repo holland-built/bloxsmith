@@ -421,7 +421,7 @@ test('8: an old link cannot skip to a result', async ({ page }) => {
 
 // ---------- an expert page stays open ----------
 
-for (const address of ['#network?minUtil=90&links=1', '#value', '#overview', '#automate?job=ip&more=1']) {
+for (const address of ['#value', '#overview', '#automate?job=ip&more=1']) {
   test(`10: ${address} stays exactly as it is through Advanced, Novice, Advanced`, async ({ page }) => {
     const { session } = await world(page);
     await save(page, { 'bloxsmith.view': 'advanced' });
@@ -447,6 +447,47 @@ for (const address of ['#network?minUtil=90&links=1', '#value', '#overview', '#a
     expect(session.unmatched()).toEqual([]);
   });
 }
+
+// Networks folds its other panels in Novice (2026-12-13, step 16). The address,
+// the page and its filtered rows stay through the switch with the row on screen,
+// nothing is read, the focus does not move, and Advanced comes back
+// exactly as it was left, at the same place in the page.
+test('10: #network?minUtil=90&links=1 keeps its address, filter and rows through Advanced, Novice, Advanced', async ({ page }) => {
+  const { session } = await world(page);
+  await save(page, { 'bloxsmith.view': 'advanced' });
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.goto('/#network?minUtil=90&links=1');
+  await expect(page.locator('[data-ev-row]')).toHaveCount(1);
+  await page.waitForTimeout(1200); // let the page's own reads finish
+  await page.locator('main h1').first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
+  await page.evaluate(() => scrollTo(0, 180));
+  const kept = () => page.evaluate(() => ({ hash: location.hash, mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark,
+    filter: (document.querySelector('[data-landing-filter]') as HTMLElement).innerText, rows: [...document.querySelectorAll('[data-ev-row] .ev-name')].map((r) => r.textContent) }));
+  const whole = () => page.evaluate(() => ({ at: Math.round(document.querySelector('main h1')!.getBoundingClientRect().top),
+    panels: [...document.querySelectorAll('[data-panel-id]')].map((p) => p.getAttribute('data-panel-id')), text: (document.querySelector('main') as HTMLElement).innerText }));
+  // Arriving puts the focus on the list; taken off it here, it must stay off.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  const keptBefore = await kept();
+  const before = await whole();
+  expect(before.panels).toHaveLength(7);
+  const calls: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
+  await press(page, 'Novice');
+  await expect(nav(page).getByRole('link')).toHaveCount(5);
+  expect(await kept()).toEqual(keptBefore);
+  expect((await whole()).panels).toEqual(['network-exhaustion']);
+  await expect(page.locator('[data-ev-row]')).toBeInViewport();
+  const focused = () => page.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id') ?? null);
+  expect(await focused(), 'the switch moves no focus').toBeNull();
+  await press(page, 'Advanced');
+  await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
+  expect(await kept()).toEqual(keptBefore);
+  await page.waitForTimeout(700); // past a smooth scroll, which must not happen
+  expect(await whole()).toEqual(before);
+  expect(await focused(), 'the switch moves no focus').toBeNull();
+  expect(calls, 'switching reads nothing').toEqual([]);
+  expect(session.unmatched()).toEqual([]);
+});
 
 // ---------- what is remembered ----------
 

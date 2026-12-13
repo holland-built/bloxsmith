@@ -46,8 +46,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 // The status badge in the row for one subnet, in the panel given.
-const badge = (page: import('@playwright/test').Page, panel: string, addr: string) =>
-  page.locator(`[data-panel-id="${panel}"] tbody tr`).filter({ hasText: addr }).locator('span.rounded-full');
 
 // Overview's headline counts the whole network; its chart shows the rows read.
 test('Status: the subnet cell counts by the same bands', async ({ page }) => {
@@ -64,8 +62,12 @@ test('Network: the tiles, the chart labels and the table agree with Status', asy
   // 88 and 72. 88 was "Over 85" here, and red.
   await expect(tiles.getByRole('button', { name: /^70–89% 2$/ })).toBeVisible();
 
-  await expect(badge(page, 'network-exhaustion', '10.0.91.0')).toHaveText('Needs action');
-  await expect(badge(page, 'network-exhaustion', '10.0.88.0')).toHaveText('Review');
+  // The list's own words for the same two bands.
+  const list = page.locator('[data-panel-id="network-exhaustion"]');
+  for (const [addr, word] of [['10.0.91.0', 'Nearly full'], ['10.0.88.0', 'Watch closely']]) {
+    await list.locator('[data-ev-row]').filter({ hasText: addr }).click();
+    await expect(list.locator('.ev-tag')).toHaveText(word);
+  }
 });
 
 test('Daily: the subnet count is the red band, and opens Network at it', async ({ page }) => {
@@ -80,7 +82,7 @@ test('Daily: the subnet count is the red band, and opens Network at it', async (
   await row.getByRole('link', { name: 'Subnets', exact: true }).click();
   await expect(page).toHaveURL(/#network\?minUtil=90&links=1$/);
   // And the list it opens holds that one subnet and not the 88% one.
-  const table = page.locator('[data-panel-id="network-exhaustion"] tbody');
-  await expect(table.getByText('10.0.91.0')).toBeVisible();
-  await expect(table.getByText('10.0.88.0')).toHaveCount(0);
+  const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('10.0.91.0');
 });

@@ -558,7 +558,10 @@ function GridItemVia({ children }) {
   )
 }
 
-export function CardGrid({ className = '', layoutKey, children }) {
+// `plain` shows a grid with a layoutKey as if it had none (Networks in Novice):
+// nothing to arrange, and the saved layout kept but not applied. The panels stay
+// the same ones when it changes, so a list keeps its place and nothing is read again.
+export function CardGrid({ className = '', layoutKey, plain = false, children }) {
   const ref = useRef(null)
   const itemsRef = useRef(new Map())
   const overridesRef = useRef(new Map())
@@ -571,7 +574,8 @@ export function CardGrid({ className = '', layoutKey, children }) {
   const toastTimerRef = useRef(null)
   // Which save is allowed to speak. See ctx.apply.
   const saveSeqRef = useRef(0)
-  const [layout, setLayout] = useState(null)
+  const [savedLayout, setLayout] = useState(null)
+  const layout = plain ? null : savedLayout
   // Which panel is in keyboard move mode, and the order+spans it had when it
   // entered (what Escape restores).
   //
@@ -641,7 +645,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
   // Recomputed whenever the children or the layout change, because the count is
   // not static: hiding one of two panels takes a grid down to one.
   const reorderable = useMemo(() => {
-    if (!layoutKey) return false
+    if (!layoutKey || plain) return false
     const hidden = new Set(layout?.hidden ?? [])
     let visible = 0
     for (const child of Children.toArray(children)) {
@@ -650,7 +654,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
       if (visible >= 2) return true
     }
     return false
-  }, [children, layout, layoutKey])
+  }, [children, layout, layoutKey, plain])
 
   const schedule = useCallback(() => {
     if (rafRef.current) return
@@ -736,7 +740,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
       // layoutKey hands its Cards `managed: false`, so no handle, no resize
       // hotspot and no pointer listener is created at all — not hidden, not
       // disabled, not rendered.
-      managed: !!layoutKey,
+      managed: !!layoutKey && !plain,
       // The second switch, and only the move gesture hangs off it: true only
       // while this grid actually shows two or more panels. See the comment at
       // its computation above — a one-panel grid can be resized and hidden, but
@@ -887,7 +891,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
         }
       },
     }),
-    [schedule, sayVerdict, showSavePill, layout, layoutKey, moveId, reorderable],
+    [schedule, sayVerdict, showSavePill, layout, layoutKey, plain, moveId, reorderable],
   )
 
   // A move that has run out of things to move. If the grid drops to one visible
@@ -1220,7 +1224,7 @@ export function CardGrid({ className = '', layoutKey, children }) {
           unchanged down to the element count. The two say the same news to two
           different audiences; SAVE_PILL_BASE's comment is why that is two
           elements and not one. */}
-      {layoutKey && (
+      {layoutKey && !plain && (
         <>
           <div ref={liveRef} data-layout-live="" aria-live="polite" aria-atomic="true" className="sr-only" />
           <div ref={toastRef} data-layout-toast="" aria-hidden="true" className={SAVE_PILL_HIDDEN} />
@@ -2668,7 +2672,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       // whole accessible name now that the visible content is a glyph again —
       // the sr-only "About:" span is the only text in the name, so nothing
       // reads out "circled latin small letter i".
-      {...(title ? { 'aria-labelledby': `${aboutWordId} ${titleId}` } : { 'aria-label': `About ${panelId}` })}
+      {...(title ? { 'aria-labelledby': `${aboutWordId} ${titleId}` } : { 'aria-label': `About ${panelName || panelId}` })}
       aria-expanded={helpOpen}
       aria-controls={helpId}
       onClick={toggleHelp}

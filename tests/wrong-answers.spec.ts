@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld } from './page-fixtures';
+import { pickOption } from './pick-option';
 
 // Seven places where the screen said something the data did not. Each was found
 // by reading the code in the 2026-10-03 review, confirmed, and fixed; each test
@@ -154,10 +155,10 @@ test('addresses sort by their numbers when the Network heading is clicked', asyn
   await page.goto('/#network');
 
   const table = page.locator('[data-panel-id="network-exhaustion"]');
-  await expect(table.locator('tbody tr')).toHaveCount(4, { timeout: 20_000 });
-  const firstColumn = async () => (await table.locator('tbody tr td:first-child').allInnerTexts()).map((t) => t.trim().split('/')[0]);
+  await expect(table.locator('[data-ev-row]')).toHaveCount(4, { timeout: 20_000 });
+  const firstColumn = async () => (await table.locator('[data-ev-row] .ev-name').allInnerTexts()).map((t) => t.trim().split('/')[0]);
   expect(await firstColumn()).toEqual(['10.1.2.9', '10.1.2.20', '10.1.2.10', '10.1.2.100']);
-  await table.locator('th').getByRole('button', { name: /Network/ }).click();
+  await pickOption(table.getByLabel('Sort by'), { label: 'Network: lowest first' });
   const order = await firstColumn();
   // Either direction is fine for the first click; what must hold is that the
   // order is numeric, so 10.1.2.9 and 10.1.2.10 are neighbours in counting order.

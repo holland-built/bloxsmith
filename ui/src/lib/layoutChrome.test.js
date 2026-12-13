@@ -101,8 +101,8 @@ test('`managed` is exactly "this grid persists layouts, and this panel can be na
   // The grid half: one switch, derived from layoutKey and nothing else.
   assert.match(
     src,
-    /managed: !!layoutKey,/,
-    'CardGrid no longer derives `managed` from layoutKey alone — the whole feature hangs off that one prop',
+    /managed: !!layoutKey && !plain,/,
+    'CardGrid no longer derives `managed` from layoutKey and plain alone — the whole feature hangs off those two props',
   )
   // The Card half: the grid says yes AND this panel has a stable identity.
   assert.match(
@@ -141,7 +141,7 @@ test('`reorderable` is exactly "this grid is showing two or more panels right no
   assert.match(body, /if \(visible >= 2\) return true/, 'the threshold is no longer two visible panels')
   assert.equal(
     deps,
-    'children, layout, layoutKey',
+    'children, layout, layoutKey, plain',
     'the count is no longer recomputed on a children or layout change, so it would go stale on #drift',
   )
   // The Card half: this grid says yes, and this Card is managed.

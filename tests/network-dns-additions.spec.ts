@@ -63,17 +63,20 @@ test('Show unused networks pages through every unused network in the tenant, not
   await expect(box).toBeVisible({ timeout: 20_000 });
   await box.click();
   await expect(page).toHaveURL(/unused=1/);
-  const rows = table(page).locator('tbody tr');
+  const rows = table(page).locator('[data-ev-row]');
   await expect(table(page)).toContainText('Page 1');
+  await expect(rows).toHaveCount(25);
+  await expect(table(page).locator('[data-ev-count]')).toHaveText('25 of 50');
+  await table(page).getByRole('button', { name: 'Show 25 more' }).click();
   await expect(rows).toHaveCount(50);
   await expect(rows.first()).toContainText('10.50.0.0');
   // The loaded networks are not what is listed: 10.0.0.0 is unused and loaded.
   await expect(rows.filter({ hasText: '10.0.0.0/' })).toHaveCount(0);
   await expect(table(page)).toContainText('47,661 unused across all networks');
-  await expect(table(page)).toContainText('Search, site and column sorting are off while this is on');
+  await expect(table(page)).toContainText('Find looks at this page only');
   await expect(table(page)).toContainText('/31, /32 and IPv6 networks were not checked');
-  await expect(table(page).getByRole('textbox', { name: 'Filter networks' })).toBeDisabled();
-  await expect(table(page).getByRole('combobox', { name: 'Filter by site' })).toBeDisabled();
+  await expect(table(page).getByRole('searchbox', { name: 'Find on this page' })).toBeVisible();
+  await expect(table(page).getByRole('combobox')).toHaveCount(0);
   await expect(table(page).getByRole('button', { name: 'Previous' })).toBeDisabled();
 
   await table(page).getByRole('button', { name: 'Next' }).click();
@@ -85,7 +88,7 @@ test('Show unused networks pages through every unused network in the tenant, not
 
   await table(page).getByRole('button', { name: 'Previous' }).click();
   await expect(table(page)).toContainText('Page 1');
-  await expect(rows).toHaveCount(50);
+  await expect(rows.first()).toContainText('10.50.0.0');
 
   // Box off: today's table of loaded networks comes back, search and all.
   await box.click();
@@ -93,20 +96,20 @@ test('Show unused networks pages through every unused network in the tenant, not
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: '10.0.0.0' })).toHaveCount(1);
   await expect(rows.filter({ hasText: '10.0.1.0' })).toHaveCount(1);
-  await expect(table(page).getByRole('textbox', { name: 'Filter networks' })).toBeEnabled();
+  await expect(table(page).getByRole('searchbox', { name: 'Find a network' })).toBeVisible();
   await expect(table(page).getByRole('button', { name: 'Next' })).toHaveCount(0);
 });
 
 test('networks show which cloud they came from, with the account in the hover', async ({ page }) => {
   await network(page);
-  const rows = table(page).locator('tbody tr');
-  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
-  await expect(table(page).getByRole('columnheader', { name: /Cloud/ })).toBeVisible();
-  const aws = rows.filter({ hasText: '10.0.1.0' }).getByText('AWS', { exact: true });
+  const rows = table(page).locator('[data-ev-row]');
+  await rows.filter({ hasText: '10.0.1.0' }).click({ timeout: 20_000 });
+  const aws = table(page).locator('.ev-detail').getByText('AWS', { exact: true });
   await expect(aws).toHaveAttribute('title', 'Zone us-east-1a · subnet-0b9b8e950df11095c');
   await table(page).getByRole('checkbox', { name: /Tiny networks/ }).click();
   await expect(page).toHaveURL(/links=1/);
-  const azure = rows.filter({ hasText: '10.0.2.0' }).getByText('Azure', { exact: true });
+  await rows.filter({ hasText: '10.0.2.0' }).click();
+  const azure = table(page).locator('.ev-detail').getByText('Azure', { exact: true });
   await expect(azure).toHaveAttribute('title', /Subscription e4c1fa5d/);
 });
 

@@ -107,7 +107,7 @@ for (const theme of ['dark', 'light']) {
       expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
       const tracks = [
         ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first()],
-        ['Subnet', panel(page, 'network-exhaustion').locator('tbody tr').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
+        ['Subnet', panel(page, 'network-exhaustion').locator('[data-ev-row]').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
       ] as const;
       for (const [name, mark] of tracks) {
         await expect(mark).toBeVisible();

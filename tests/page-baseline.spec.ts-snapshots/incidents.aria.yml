@@ -8,7 +8,7 @@
   - term: What it can change
   - definition: Changes your Infoblox Resolve and Reopen change an action in Infoblox.
   - button "Arrange panels"
-  - button "About incidents-severity": ⓘ
+  - button "About Severity Counts": ⓘ
   - button "Options for Severity Counts": ⋯
   - group "Incidents by severity":
     - button "Critical 1 of 2"

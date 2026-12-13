@@ -5,7 +5,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const shots = '/private/tmp/astryx-menus-shots';
 const phase = process.env.MENU_SHOTS_PHASE || 'after';
 const chunk = '**/MenuControl-*.js';
-const network = (page: Page) => page.locator('a[data-item-link="network"]').filter({ hasText: '10.30.0.0' }).first();
+// A name with a menu that is on screen at every width (a network's is in its
+// detail, which a phone shows only once the row is opened).
+const named = (page: Page) => page.locator('[data-panel-id="network-ipam-spaces"] a[data-item-link="space"]').first();
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
@@ -21,7 +23,7 @@ for (const kind of ['pages', 'item']) {
       });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto('/#network');
-      const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : network(page);
+      const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : named(page);
       await trigger.focus();
       await trigger.press(kind === 'pages' ? 'ArrowDown' : 'Shift+F10');
       const menu = page.getByRole('menu');
@@ -62,14 +64,14 @@ for (const mode of ['light', 'dark']) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.addInitScript(theme => localStorage.setItem('theme', theme), mode);
       await page.goto('/#network');
-      await expect(network(page)).toBeVisible();
+      await expect(named(page)).toBeVisible();
       if (width === 390) {
         await page.getByRole('button', { name: 'All pages', exact: true }).click();
         if (phase !== 'before') await expect(page.getByRole('menu')).toHaveClass(/astryx-dropdown-menu/);
       }
       await page.screenshot({ path: `${shots}/${phase}-navigation-${mode}-${width}.png`, animations: 'disabled' });
       if (width === 390) await page.keyboard.press('Escape');
-      await network(page).click({ button: 'right' });
+      await named(page).click({ button: 'right' });
       const menu = page.getByRole('menu');
       await expect(menu).toBeVisible();
       if (phase !== 'before') await expect(menu).toHaveClass(/astryx-dropdown-menu/);
@@ -91,7 +93,7 @@ for (const kind of ['pages', 'item']) {
   test(`${kind}: cached menu opens with focus and stays nonmodal`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#network');
-    const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : network(page);
+    const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : named(page);
     for (let pass = 0; pass < 2; pass++) {
       await trigger.focus();
       await trigger.press(kind === 'pages' ? 'ArrowDown' : 'Shift+F10');
@@ -144,7 +146,7 @@ test.describe('touch screen', () => {
         if (standIn) await page.route(chunk, route => route.abort('failed'));
         await page.goto('/#network');
         expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-        const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : network(page);
+        const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : named(page);
         await trigger.focus();
         await trigger.press(kind === 'pages' ? 'ArrowDown' : 'Shift+F10');
         const menu = page.getByRole('menu');

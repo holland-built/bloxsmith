@@ -12,11 +12,11 @@ test('on a phone a wide table stacks its rows, so it neither swipes nor fades', 
   await installFixtures(page, 'network');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#network');
-  const scroller = page.locator('[data-panel-id="network-exhaustion"] table').first().locator('xpath=..');
+  const scroller = page.locator('[data-panel-id="network-dhcp-leases"] table').first().locator('xpath=..');
   await expect(scroller).toBeVisible();
   await page.waitForTimeout(300);
   const wide = await scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-  expect(wide, 'the subnet table should fit a phone screen').toBe(false);
+  expect(wide, 'the lease table should fit a phone screen').toBe(false);
   const fade = await scroller.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--scroll-cue-end')) || 0);
   expect(fade).toBe(0);
 });
@@ -25,7 +25,7 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
   await installFixtures(page, 'network');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#network');
-  const scroller = page.locator('[data-panel-id="network-exhaustion"] table').first().locator('xpath=..');
+  const scroller = page.locator('[data-panel-id="network-dhcp-leases"] table').first().locator('xpath=..');
   await expect(scroller).toBeVisible();
   await page.waitForTimeout(300);
   const fade = await scroller.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--scroll-cue-end')) || 0);

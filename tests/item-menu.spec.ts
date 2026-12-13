@@ -48,7 +48,8 @@ const menu = (page: Page) => page.getByRole('menu');
 const names = (page: Page) => menu(page).getByRole('menuitem');
 
 const spaceLink = (page: Page) => page.locator('a[data-item-link="space"]', { hasText: 'Baseline Space' }).first();
-const networkLink = (page: Page) => page.locator('a[data-item-link="network"]', { hasText: '10.30.0.0' }).first();
+// The fullest network, 10.30.0.0/24, is the one beside the list on arrival.
+const networkLink = (page: Page) => page.getByRole('region', { name: '10.30.0.0/24 details' }).locator('a[data-item-link="network"]');
 const addressLink = (page: Page) => page.locator('a[data-item-link="address"]', { hasText: '10.10.0.5' }).first();
 const zoneLink = (page: Page) => page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example.' }).first();
 
