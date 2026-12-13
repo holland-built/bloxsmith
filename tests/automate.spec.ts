@@ -177,7 +177,6 @@ test('the Automate group opens Make a change from the side menu and phone menu',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const rail = page.locator('[data-job-rail]');
-  await openMenuGroup(page, 'Make a change');
   await rail.getByRole('link', { name: 'Make a change', exact: true }).click();
   await expect(page).toHaveURL(/#automate$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');

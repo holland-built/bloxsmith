@@ -43,7 +43,8 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     const railBox = await rail.boundingBox();
     if (width > 600) {
       for (const b of [date!, upd!]) expect(Math.abs(b.y + b.height / 2 - (h1!.y + h1!.height / 2))).toBeLessThanOrEqual(8);
-      expect(railBox!.height).toBeLessThanOrEqual(40);
+      // 41.25px since 2026-12-13: the page titles grew to 33px (look step 6b).
+      expect(railBox!.height).toBeLessThanOrEqual(42);
     } else {
       // A phone may wrap Updated under the name, in the same order.
       expect(date!.x).toBeGreaterThan(h1!.x);

@@ -37,7 +37,8 @@ const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
 const PageIndex = lazy(() => import('./components/PageIndex.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
-import Palette, { OPEN_SEARCH } from './components/Palette.jsx'
+import { MACHINE_TEXT } from './lib/machineText.js'
+import { closeSearch, openSearch, useSearch } from './lib/openSearch.js'
 import UpdateButton from './components/UpdateButton.jsx'
 import { updateReady, useUpdate } from './lib/updateState.js'
 import ConnStatus, { LastRead, RefreshControl } from './components/ConnStatus.jsx'
@@ -57,6 +58,21 @@ if (window.matchMedia('(max-width: 767px)').matches) loadPhoneMenu().then((m) =>
 function PhoneMenu(props) {
   const [Panel] = useState(() => phoneMenu)
   return <Panel {...props} />
+}
+// The Cmd+K search. Until its file arrives its box is already there to type in.
+const Palette = lazy(() => import('./components/Palette.jsx'))
+function Search(props) {
+  const search = useSearch()
+  return search && (
+    <SettingsBoundary what="Search" onClose={closeSearch}>
+      <Suspense fallback={
+        <div role="dialog" aria-label="Command palette" className="search-wait">
+          <input {...MACHINE_TEXT} autoFocus aria-label="Search tabs, IP or hostname" placeholder="Search… (tabs, IP, hostname)"
+            onChange={(e) => { search.text = e.target.value }} onKeyDown={(e) => { if (e.key === 'Enter') search.enter = true; else if (e.key === 'Tab') e.preventDefault() }} />
+        </div>
+      }><Palette {...props} search={search} onClose={closeSearch} /></Suspense>
+    </SettingsBoundary>
+  )
 }
 const ViewOffer = lazy(() => import('./components/ViewOffer.jsx'))
 const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
@@ -668,7 +684,7 @@ export default function App() {
                       </button>
                       {openGroup === 'menu' && (
                         <SettingsBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
-                          <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} allTabs={TABS} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
+                          <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
                             brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
                             onHelp={groupOf(tab) ? () => { setOpenGroup(null); setShowPhoneHelp(true) } : undefined}
                             onSettings={() => { setOpenGroup(null); setShowAccounts(true) }} settingsNote={settingsNote}
@@ -689,7 +705,7 @@ export default function App() {
                   className="frame-icon frame-phone-search"
                   aria-label="Search"
                   aria-keyshortcuts="Meta+K Control+K"
-                  onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
+                  onClick={openSearch}
                 >
                   <NavIcon name="search" />
                 </button>
@@ -747,7 +763,7 @@ export default function App() {
               </main>
             </div>
           </div>
-          <Palette tabs={shownTabs} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
+          <Search tabs={shownTabs} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
         </div>
         {/* Said out loud on every tab change. Focus moving into <main> covers
             most screen readers on its own; this covers the ones that do not

@@ -85,8 +85,10 @@ async function networkJob(page, status, replyVia) {
 
 test('a single change says it goes through the Infoblox MCP, before and after', async ({ page }) => {
   const job = await networkJob(page, { mcp: true, why: '' }, { mcp: 1, api: 0 });
-  // Beside the Apply button, in its own row.
-  await expect(job.getByRole('button', { name: 'Build it', exact: true }).locator('..').locator('[data-via]')).toHaveText('Through the Infoblox MCP');
+  // With what has to be read first; only the button is in the footer (step 8a).
+  await expect(job.locator('[data-via]')).toHaveCount(1);
+  await expect(job.locator('[data-via]')).toBeVisible();
+  await expect(job.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
   await job.getByRole('button', { name: 'Build it', exact: true }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
@@ -95,7 +97,9 @@ test('a single change says it goes through the Infoblox MCP, before and after', 
 test('once Infoblox refused the approval, a change says it goes by the API, and why', async ({ page }) => {
   const WHY = "Infoblox refused MCP writes for this key";
   const job = await networkJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
-  await expect(job.getByRole('button', { name: 'Build it', exact: true }).locator('..').locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
+  await expect(job.locator('[data-via]')).toHaveCount(1);
+  await expect(job.locator('[data-via]')).toBeVisible();
+  await expect(job.locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
   await job.getByRole('button', { name: 'Build it', exact: true }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. MCP writes may not be switched on yet, or the key lacks MCP Server Write.`);

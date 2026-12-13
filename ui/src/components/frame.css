@@ -172,6 +172,9 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   /* On a phone the account list spans the header, which is its positioning parent. */
   .frame-tenant { position: static; }
 }
+/* The search box while its file is on its way, where the search will be. */
+.search-wait { position: fixed; z-index: 200; top: 18vh; inset-inline: 0; max-width: 420px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-card); box-shadow: 0 0 0 100vmax var(--color-scrim); }
+.search-wait input { width: 100%; padding: 12px 16px; background: transparent; color: var(--color-txt); font-size: var(--text-copy); outline: 2px solid var(--color-accent-mark); outline-offset: -2px; border-radius: inherit; }
 @media (max-width: 379px) { [data-theme-toggle] { display: none; } }
 @media (max-width: 365px) { .frame-view button { padding-inline: 6px; } }
 
@@ -185,7 +188,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
 .menu-group-row { display: flex; align-items: center; gap: 2px; }
 .menu-group-link { flex: 1; min-width: 0; min-height: 40px; padding-block: 9px; font-weight: 650; }
-.menu-group-link + .menu-group-heading { flex: none; width: 40px; justify-content: flex-end; }
+.menu-group-link + .menu-group-heading { flex: none; width: 30px; padding-inline-start: 0; justify-content: flex-end; }
 .menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: var(--radius-control); color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
@@ -202,8 +205,9 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-rail :is(.menu-page, .menu-group-heading) { font-weight: 600; }
 .frame-rail .menu-page { padding-inline-end: 24px; }
 .frame-rail .menu-group [role='group'] .menu-page { padding-inline-start: 27px; font-size: var(--text-label); }
-.frame-rail :is(.menu-group-link, .menu-group-name) { display: flex; align-items: center; gap: 12px; }
+.frame-rail .menu-group-link { display: flex; align-items: center; gap: 12px; }
 .frame-rail .menu-group-link { padding-inline-end: 0; }
+.frame-rail .menu-group-link[aria-current='page']::after { inset-inline-end: 0; }
 .frame-rail :is(.menu-group-note, .menu-subheading) { padding-inline-start: 27px; }
 .frame-rail .menu-page[aria-current='page'] { position: relative; background: var(--color-rail-active); color: var(--color-on-rail); }
 .frame-rail .menu-page[aria-current='page']::after { content: ''; position: absolute; inset-inline-end: 8px; top: calc(50% - 4px); width: 8px; height: 8px; background: var(--color-rail-mark); }
@@ -229,7 +233,8 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-read { gap: 2px; }
   .frame-rail { --text-label: 13px; }
   .frame-rail [role='group'] .menu-page { padding-inline-end: 18px; }
-  .frame-rail .menu-group-heading { gap: 4px; padding-inline-end: 6px; }
+  .frame-rail .menu-group-heading { width: 24px; padding-inline-end: 4px; }
+  .frame-rail .menu-group-link { gap: 8px; }
 }
 /* Narrower still: the purposes have the row, the account starts the next. */
 @media (min-width: 768px) and (max-width: 940px) { .frame-where { flex-basis: calc(100% - 240px); } .frame-purpose + .frame-where { padding-inline-start: 0; background: none; } .frame-context > .frame-where { min-height: 40px; } }

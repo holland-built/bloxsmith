@@ -5,16 +5,15 @@ import { installBaselineWorld } from './page-fixtures';
 // duplicate shortcuts. Group state is saved; visiting a page opens its group.
 const GROUPS = ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'];
 const PAGES: Record<string, string[]> = {
-  Overview: ['Overview', 'Morning review', 'Ask AI'],
+  Overview: ['Morning review', 'Ask AI'],
   Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
-  'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
-  History: ['Changes by item', 'Activity', 'Undo a job'],
+  'Make a change': ['Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
+  History: ['Activity', 'Undo a job'],
   Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
-// The groups whose name opens a page of its own, listing what is in them.
-const INDEXES = ['Investigate', 'Demos', 'Reports'];
-const LINKS = GROUPS.flatMap((name) => [...(INDEXES.includes(name) ? [name] : []), ...PAGES[name]]);
+// Every group's name opens a page, which is not listed again under it.
+const LINKS = GROUPS.flatMap((name) => [name, ...PAGES[name]]);
 const rail = (page: Page) => page.locator('.frame-rail');
 const nav = (page: Page) => page.locator('nav[data-job-rail]');
 const group = (page: Page, name: string) => nav(page).getByRole('button', { name: `${name} pages` });

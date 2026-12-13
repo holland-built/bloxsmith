@@ -143,6 +143,8 @@ test('with Product off the links are gone, the address says how to turn it on, a
   await expect(finder(page)).toHaveCount(0);
   await page.goto('/#automate');
   const made = page.locator('[data-recent-changes]');
+  // The list loads once the job is there and it is scrolled into view.
+  await expect(page.locator('[data-wizard]')).toBeVisible({ timeout: 20_000 });
   await page.mouse.wheel(0, 4000);
   await expect(made).toContainText('Demo for Example');
   await expect(other(page)).toHaveCount(0);

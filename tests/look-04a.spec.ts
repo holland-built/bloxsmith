@@ -23,7 +23,7 @@ const ROWS: Row[] = [
   ['#infra', '#infra', 'Servers and services', 'Investigate', 'Servers and services'],
   ['#security', '#security', 'Security events', 'Investigate', 'Security events'],
   ['#incidents', '#incidents', 'Incidents', 'Investigate', 'Incidents'],
-  ['#changes', '#changes', 'Changes by item', 'History', 'Changes by item'],
+  ['#changes', '#changes', 'Changes by item', 'History', 'History'],
   ['#audit', '#audit', 'Activity', 'History', 'Activity'],
   ['#made', '#made', 'Undo a job', 'History', 'Undo a job'],
   ['#best-practices', '#best-practices', 'Check setup', 'Reports', 'Check setup'],
@@ -73,7 +73,7 @@ async function expectPlace(page: Page, [, to, name, group, line]: Row) {
   await expect(page.locator('main')).toHaveAccessibleName(`${name} page`);
   const current = page.locator('nav[data-job-rail] [aria-current="page"]');
   await expect(current).toHaveText([line]);
-  await expect(page.locator('nav[data-job-rail] [role="group"]').filter({ has: page.locator('[aria-current="page"]') })).toHaveAttribute('aria-label', group);
+  await expect(page.locator('nav[data-job-rail] .menu-group').filter({ has: page.locator('[aria-current="page"]') }).locator('.menu-group-link')).toHaveText(group);
 }
 
 for (const row of ROWS) {

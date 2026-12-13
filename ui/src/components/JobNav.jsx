@@ -1,6 +1,6 @@
 import { lazy, useEffect, useState } from 'react'
 import ControlBoundary from './ax/ControlBoundary.jsx'
-import { ALL_PAGES, navPages, noviceMenu } from '../lib/navPages.js'
+import { ALL_PAGES, groupPage, noviceMenu, pagesUnder } from '../lib/navPages.js'
 
 const ICONS = {
   overview: 'M2.5 2.5h4.5v5h-4.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4h-4.5z',
@@ -106,28 +106,30 @@ export function JobRail({ tab, groups, tabs, logo, foot, view, onAllPages }) {
           <strong className="frame-rail-name">Bloxsmith</strong>
         </div>
         <nav aria-label="Pages" data-job-rail="" className="frame-nav">
-          {view === 'novice' ? <NoviceChoices tab={tab} groups={groups} tabs={tabs} onAllPages={onAllPages} /> : groups.map((g) => (
-            <div key={g.id} data-nav-group={g.id} className="menu-group">
-              {/* A group with a page of its own: the name opens that page, and the
-                  caret beside it still folds the group. */}
+          {view === 'novice' ? <NoviceChoices tab={tab} groups={groups} tabs={tabs} onAllPages={onAllPages} /> : groups.map((g) => {
+            // The name opens the group's page, and the caret beside it folds the rest.
+            const own = groupPage(g, tabs)
+            const pages = pagesUnder(g, tabs)
+            const listed = pages.some((page) => page.id === own.id)
+            return <div key={g.id} data-nav-group={g.id} className="menu-group">
               <div className="menu-group-row">
-              {g.href && <a href={g.href} aria-current={g.id === tab ? 'page' : undefined} className="menu-page menu-group-link"><NavIcon name={GROUP_ICONS[g.id]} size={18} />{g.label}</a>}
-              <button type="button" className="menu-group-heading" aria-label={`${g.label} pages`}
+              <a href={own.href} aria-current={own.id === tab && !listed ? 'page' : undefined} className="menu-page menu-group-link"><NavIcon name={GROUP_ICONS[g.id]} size={18} />{g.label}</a>
+              {pages.length > 0 && <button type="button" className="menu-group-heading" aria-label={`${g.label} pages`}
                 aria-expanded={open.has(g.id)} aria-controls={`nav-${g.id}`} onClick={() => toggle(g.id)}>
-                {!g.href && <span className="menu-group-name"><NavIcon name={GROUP_ICONS[g.id]} size={18} />{g.label}</span>}<span className="menu-group-caret" aria-hidden="true"><NavIcon name="caret" /></span>
-              </button>
+                <span className="menu-group-caret" aria-hidden="true"><NavIcon name="caret" /></span>
+              </button>}
               </div>
-              {open.has(g.id) && (
+              {pages.length > 0 && open.has(g.id) && (
                 <div id={`nav-${g.id}`} role="group" aria-label={g.label}>
                   {g.note && <p className="menu-group-note">{g.note}</p>}
-                  {navPages(g, tabs).map((page) => <div key={page.id}>
+                  {pages.map((page) => <div key={page.id}>
                     {page.heading && <p className="menu-subheading">{page.heading}</p>}
                     <a href={page.href || `#${page.id}`} aria-current={page.id === tab ? 'page' : undefined} className="menu-page">{page.label}</a>
                   </div>)}
                 </div>
               )}
             </div>
-          ))}
+          })}
         </nav>
         <div className="frame-foot">{foot}</div>
       </div>

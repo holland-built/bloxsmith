@@ -6,7 +6,7 @@ import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import * as quickJobs from './quickJobs.js'
 import { JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
-import { navPages } from './navPages.js'
+import { groupPage, navPages, pagesUnder } from './navPages.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
 import { allocateLines, recordLines } from './writeLines.js'
@@ -346,7 +346,7 @@ for (const missing of [[], ['demo-ready'], ['protected-demo'], ['demo-ready', 'd
     group.tabIds = group.tabIds.filter(id => !missing.includes(id))
     const pages = navPages(group, group.tabIds.map(id => ({ id })))
     assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), ['Prepare a demo account', 'Samples only'].filter((_, i) => i === 0 ? missing.length < 4 : !missing.includes('protected-demo')))
-    const rail = mount('../components/JobNav.jsx', 'JobRail', { navPages }, { tab: group.tabIds[0], groups: [group], tabs: group.tabIds.map(id => ({ id, label: id })) })
+    const rail = mount('../components/JobNav.jsx', 'JobRail', { groupPage, pagesUnder }, { tab: group.tabIds[0], groups: [group], tabs: group.tabIds.map(id => ({ id, label: id })) })
     const headings = []
     function walk(node) {
       if (Array.isArray(node)) return node.forEach(walk)

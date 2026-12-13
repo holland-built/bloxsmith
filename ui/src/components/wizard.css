@@ -22,7 +22,9 @@
 .wizard-num { flex:none; display:grid; place-items:center; width:35px; height:35px; border:1px solid var(--color-chart-other); border-radius:50%; background:var(--color-card); color:var(--color-txt); font-variant-numeric:tabular-nums; }
 .wizard-bar [aria-current=step] .wizard-num { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-on-accent); }
 
-.wizard-main { min-width:0; height:clamp(410px, 100dvh - 300px, 740px); display:flex; flex-direction:column; padding:28px 28px 26px; }
+/* Down to the foot of the window, under the page's header (its measured height,
+   lib/headerHeight.js) and the title and introduction above the box. */
+.wizard-main { min-width:0; height:clamp(340px, 100dvh - var(--header-height, var(--frame-top)) - 260px, 740px); display:flex; flex-direction:column; padding:28px 28px 26px; }
 .wizard-question { flex:1; min-height:0; overflow:auto; padding:2px 3px 14px; }
 .wizard-count { display:inline-block; padding:3px 8px; border-radius:var(--radius-mark); background:var(--color-accent-muted); font-size:var(--text-hint); font-weight:600; }
 .wizard-body > h2 { margin-top:12px; }
@@ -52,6 +54,8 @@
 .wizard :focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
 .wizard-bar button:focus-visible, .wizard-question:focus-visible { outline-offset:-2px; }
 
+/* A short window: the steps close up, so the box ends with its footer. */
+@media (max-height:800px) { .wizard-about { padding-block:14px; } .wizard-bar button { min-height:49px; padding-block:5px; } }
 @container (max-width:839px) {
   .wizard-split { display:block; }
   .wizard-side { border:0; padding:20px 21px 0; }
@@ -61,7 +65,7 @@
   .wizard-bar button { height:100%; min-height:73px; flex-direction:column; justify-content:flex-start; gap:5px; padding:6px; border-radius:var(--radius-control); background:var(--color-bg); text-align:center; font-size:var(--text-hint); }
   .wizard-bar [aria-current=step] button { box-shadow:none; }
   /* The steps stand above, so the question gives up their height. */
-  .wizard-main { height:clamp(410px, 100dvh - 440px, 640px); padding:14px 18px 18px; }
+  .wizard-main { height:clamp(410px, 100dvh - var(--header-height, var(--frame-top)) - 372px, 640px); padding:14px 18px 18px; }
 }
 @container (max-width:559px) {
   .wizard-side { padding:16px 18px 0; }
@@ -72,7 +76,7 @@
   /* A phone has no room for a scrolling box inside a scrolling page: the box
      grows, so every change is passed before Apply. svh, not dvh, because the
      browser's own bars come and go while the page scrolls. */
-  .wizard-main { height:auto; min-height:clamp(410px, 100svh - 300px, 740px); padding:14px 15px 15px; }
+  .wizard-main { height:auto; min-height:clamp(410px, 100svh - var(--header-height, var(--frame-top)) - 180px, 740px); padding:14px 15px 15px; }
   .wizard-question { overflow:visible; }
   .wizard-nav { padding-top:12px; }
 }

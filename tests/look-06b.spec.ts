@@ -61,7 +61,7 @@ for (const [width, height] of SIZES) test(`13: ${width}px: two header rows, the 
     expect(name.y).toBeGreaterThan(low[0].y + 20);
   } else {
     expect((await box(page, '.frame-rail')).width).toBe(width > 1160 ? 232 : 195);
-    for (const name of await rail(page).locator('.menu-group-link, .menu-group-name').all()) expect((await name.boundingBox())!.height, 'a group name is on one line').toBeLessThan(45);
+    for (const name of await rail(page).locator('.menu-group-link').all()) expect((await name.boundingBox())!.height, 'a group name is on one line').toBeLessThan(45);
     const [search, title] = [await box(page, '.frame-search'), await box(page, 'main h1')];
     expect(Math.abs(search.x - title.x), 'the header and the page start on one line').toBeLessThanOrEqual(1);
   }
@@ -589,4 +589,141 @@ test('R2-9: Settings in the drawer has the update dot the header button has', as
   const icon = (await row.locator('svg').boundingBox())!;
   expect(dot.x + dot.width / 2).toBeGreaterThan(icon.x + icon.width / 2);
   expect(dot.x).toBeLessThan(icon.x + icon.width);
+});
+
+// ---------- round 3 ----------
+
+test('R3-1: Cmd+K pressed before its file has arrived opens at once and keeps what is typed, Enter included', async ({ page }) => {
+  await world(page);
+  let arrive!: () => void;
+  const held = new Promise<void>((r) => { arrive = r; });
+  await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#network', { waitUntil: 'commit' });
+  await page.waitForFunction(() => !!document.querySelector('#root')?.childElementCount);
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(search.locator('input')).toBeFocused();
+  await page.keyboard.type('incid');
+  arrive();
+  await expect(search.getByRole('option').first()).toHaveText('Incidents');
+  await expect(search.locator('input')).toHaveValue('incid');
+  await expect(search.locator('input')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#incidents$/);
+  await expect(search).toHaveCount(0);
+});
+
+test('R3-1: what is typed while the search file is arriving is all there', async ({ page }) => {
+  await world(page);
+  let arrive!: () => void;
+  const held = new Promise<void>((r) => { arrive = r; });
+  await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
+  await page.goto('/#network');
+  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(search.locator('input')).toBeFocused();
+  arrive();
+  await page.keyboard.type('servers and services', { delay: 40 });
+  await expect(search.getByRole('option').first()).toHaveText('Servers and services');
+  await expect(search.locator('input')).toHaveValue('servers and services');
+});
+
+for (const way of ['Enter', 'Escape'] as const) test(`R3-1: the phone's Search button opens before the file has arrived, and ${way} there is kept`, async ({ page }) => {
+  await world(page);
+  let arrive!: () => void;
+  const held = new Promise<void>((r) => { arrive = r; });
+  await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#network');
+  const find = header(page).getByRole('button', { name: 'Search', exact: true });
+  await find.click();
+  const search = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(search.locator('input')).toBeFocused();
+  await page.keyboard.type('incid');
+  await page.keyboard.press(way);
+  if (way === 'Escape') await expect(search).toHaveCount(0);
+  arrive();
+  await expect(page).toHaveURL(way === 'Enter' ? /#incidents$/ : /#network$/);
+  await expect(search).toHaveCount(0);
+  if (way === 'Enter') return;
+  // Arrived by now: closing it gives the button the keyboard back.
+  await find.click();
+  await expect(search.getByRole('option').first()).toBeVisible();
+  await expect(search.locator('input')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(find).toBeFocused();
+});
+
+test('R3-1: a search that cannot load says so and leaves the page in place', async ({ page }) => {
+  await world(page);
+  await page.route('**/assets/Palette-*.js', (r) => r.abort('failed'));
+  await page.goto('/#network');
+  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('alert').filter({ hasText: 'Search could not load.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+});
+
+for (const width of [1440, 390]) test(`R3-3: ${width}px: each group's name opens its page in one click, the one Novice opens`, async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width, height: 900 });
+  const NAMES = [['Overview', '#overview', 'Overview'], ['Investigate', '#investigate', 'Investigate'], ['Make a change', '#automate', 'Make a change'], ['History', '#changes', 'Changes by item'], ['Demos', '#demos', 'Demos'], ['Reports', '#reports', 'Reports']];
+  for (const [name, href, title] of NAMES) {
+    await page.goto('/#dns');
+    await expect(page.locator('main h1')).toHaveText('DNS');
+    if (width === 390) await menuButton(page).click();
+    const scope = width === 390 ? menu(page) : rail(page);
+    const link = width === 390 ? scope.getByRole('menuitem', { name, exact: true }) : scope.getByRole('link', { name, exact: true });
+    await expect(link).toHaveCount(1);
+    await expect(scope.locator(`a[href="${href}"]`)).toHaveCount(1);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.locator('main h1')).toHaveText(title);
+    if (width === 1440) await expect(rail(page).locator('nav [aria-current="page"]')).toHaveText([name]);
+  }
+  if (width === 390) return;
+  // The square that marks the page stands clear of the longest name, at both menu widths.
+  for (const wide of [1440, 1000]) {
+    await page.setViewportSize({ width: wide, height: 900 });
+    await page.goto('/#automate');
+    const marked = rail(page).getByRole('link', { name: 'Make a change', exact: true });
+    await expect(marked).toHaveAttribute('aria-current', 'page');
+    const gap = await marked.evaluate((a) => { const r = document.createRange(); r.selectNodeContents(a); const m = getComputedStyle(a, '::after'); return a.getBoundingClientRect().right - parseFloat(m.right) - parseFloat(m.width) - r.getBoundingClientRect().right; });
+    expect(gap, `${wide}px`).toBeGreaterThanOrEqual(3);
+    expect((await marked.boundingBox())!.height, 'on one line').toBeLessThan(45);
+  }
+  await page.goto('/#reports');
+  // The caret still folds, and folding opens no page.
+  const fold = rail(page).getByRole('button', { name: 'Reports pages' });
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(page).toHaveURL(/#reports$/);
+});
+
+test('R3-4: on a phone on its side the foot of the drawer scrolls with the list', async ({ page }) => {
+  await world(page);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto('/#network');
+  await menuButton(page).click();
+  await expect(menu(page)).toBeVisible();
+  await expect(foot(page)).toHaveCSS('position', 'static');
+  // Every row the keyboard reaches is wholly on screen, and so is the foot's last.
+  const rows = menu(page).getByRole('menuitem');
+  await expect.poll(() => rows.count()).toBeGreaterThan(25);
+  await rows.first().focus();
+  for (let i = 0; i < await rows.count(); i++) {
+    if (i) await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => { const b = document.activeElement!.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
+    expect(at.top, `row ${i + 1}`).toBeGreaterThanOrEqual(-1);
+    expect(at.bottom, `row ${i + 1}`).toBeLessThanOrEqual(376);
+  }
+  const last = foot(page).getByRole('button', { name: 'Open Settings' });
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  await expect(settings(page)).toBeVisible();
 });

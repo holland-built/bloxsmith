@@ -38,6 +38,8 @@
 /* What the phone header has no room for. */
 /* It stays at the bottom while the list scrolls above it, clear of the iPhone's home bar. */
 .frame-menu-foot { position: sticky; bottom: -14px; margin: auto -14px -14px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--color-rail); font-size: var(--text-hint); color: var(--color-rail-muted); }
+/* A phone on its side has no height to spare, so there it scrolls with the list. */
+@media (max-height: 479px) { .ax-menu-host.drawer :is(.ax-menu-surface, [popover]) { scroll-padding-bottom: 0; } .frame-menu-foot { position: static; } }
 .frame-menu-foot .frame-foot-row { position: relative; }
 .frame-menu-foot .frame-dot { top: 8px; left: 22px; right: auto; border-color: var(--color-rail); }
 .drawer-refresh { flex-wrap: wrap; justify-content: space-between; margin-bottom: 6px; padding: 8px 10px; border-block: 1px solid var(--color-rail-line); }

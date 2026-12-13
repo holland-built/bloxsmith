@@ -785,7 +785,7 @@ for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['wi
     } finally { await context.close(); }
   });
 
-const SIZES = [[1440, 900], [1000, 900], [390, 844]] as const;
+const SIZES = [[1440, 900], [1280, 720], [1000, 900], [390, 844]] as const;
 // Pictures for the reviewer: LOOK_08A_PICTURES=<folder>, LOOK_08A_MOCKUP=<direction-1.html>.
 const PICTURES = process.env.LOOK_08A_PICTURES;
 const MOCKUP = process.env.LOOK_08A_MOCKUP;
@@ -811,11 +811,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       const from = width === 390 ? frame.y + frame.height : frame.y;
       spots.push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
       const steps = (await box.locator('.wizard-bar').boundingBox())!, question = (await box.locator('.wizard-question').boundingBox())!;
-      if (width === 1440) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
+      if (width > 1000) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
       else expect(steps.y + steps.height).toBeLessThanOrEqual(question.y);
       expect(question.y + question.height).toBeLessThanOrEqual(back.y);
       // On a computer the footer is on screen without scrolling the page.
-      if (width > 390) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height + 10);
+      if (width > 390) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height);
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       if (PICTURES) {
         await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });

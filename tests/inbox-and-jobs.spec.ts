@@ -164,8 +164,9 @@ test('the side menu lists jobs once and marks a bookmarked address job', async (
   const rail = page.locator('[data-job-rail]');
   await expect(rail.getByRole('button', { name: 'Make a change pages' })).toHaveAttribute('aria-expanded', 'true');
   await expect(rail.getByRole('group', { name: 'Make a change', exact: true }).getByRole('link')).toHaveText([
-    'Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites',
+    'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites',
   ]);
+  await expect(rail.getByRole('link', { name: 'Make a change', exact: true })).toHaveAttribute('href', '#automate');
   await expect(rail.getByRole('link', { name: 'Reserve an IP', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(rail.locator(':scope > a')).toHaveCount(0);
   await expect(page.locator('main h1')).toHaveText('Reserve an IP');

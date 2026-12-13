@@ -111,7 +111,8 @@ test('E8: Made, AI and Site lists say who and what in plain words', async ({ pag
 
   await page.goto('/#lists');
   await expect(page.getByText('kept for this account', { exact: false })).toBeVisible();
-  expect(await visibleText(page)).not.toMatch(/tenant/i);
+  // The job names the account, and the made-up one is called Baseline Tenant.
+  expect((await visibleText(page)).replaceAll('Baseline Tenant', '')).not.toMatch(/tenant/i);
 });
 
 test('E8 E10: Demo server says its settings in plain words with e.g. hints', async ({ page }) => {

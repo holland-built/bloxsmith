@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ALL_PAGES, navPages, noviceMenu } from '../lib/navPages.js'
+import { ALL_PAGES, groupPage, noviceMenu, pagesUnder } from '../lib/navPages.js'
 import { PAGE_NAMES } from '../lib/pageNames.js'
 import { trapTab } from '../lib/focusTrap.js'
 import Menu from './ax/Menu.jsx'
@@ -9,15 +9,17 @@ import './drawer.css'
 
 // The same two menus as the side rail: five choices in Novice, with the way to
 // the rest at the end, and every page in Advanced.
-const menuGroups = ({ groups, tabs, allTabs, tab, view, onPick, onAllPages }) => view === 'novice'
+const menuGroups = ({ groups, tabs, tab, view, onPick, onAllPages }) => view === 'novice'
   ? [{ key: 'novice', items: [
       ...noviceMenu(groups, tabs).map((e) => ({ key: e.id, icon: <NavIcon name={e.icon} size={18} />, label: e.label, 'aria-label': e.label, description: e.hint, href: e.href, current: e.pageId === tab || (e.here(tab) && 'true'), onClick: onPick })),
       { key: 'all-pages', icon: <NavIcon name="menu" size={18} />, label: ALL_PAGES, onClick: onAllPages, hasCloseOnSelect: false },
     ] }]
-  : groups.map(group => ({ ...group, key: group.id, icon: <NavIcon name={GROUP_ICONS[group.id]} size={18} />, current: group.id === tab, onClick: onPick,
-      items: navPages(group, allTabs).map(t => ({ key: t.id, label: t.label, heading: t.heading,
-        href: t.href || `#${t.id}`, current: t.id === tab, onClick: onPick })),
-    }))
+  : groups.map(group => {
+    const own = groupPage(group, tabs), pages = pagesUnder(group, tabs)
+    return { ...group, key: group.id, icon: <NavIcon name={GROUP_ICONS[group.id]} size={18} />, href: own.href, current: own.id === tab && !pages.some(p => p.id === tab), onClick: onPick,
+      items: pages.map(t => ({ key: t.id, label: t.label, heading: t.heading,
+        href: t.href || `#${t.id}`, current: t.id === tab, onClick: onPick })) }
+  })
 
 // The drawer over the page on a phone, as dark as the side rail. What the phone
 // header has no room for is at its foot, which stays outside role=menu: those
