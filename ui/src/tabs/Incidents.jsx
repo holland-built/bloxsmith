@@ -4,10 +4,10 @@ import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
-import { sameJson, useApi } from '../lib/api.js'
+import { refreshFeeds, sameJson, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
-import { getRef, subscribeRef, validRef } from '../lib/changeRef.js'
+import { getRef, getRefTenant, setRefTenant, subscribeRef, validRef } from '../lib/changeRef.js'
 import { useRefGate } from '../lib/refGate.js'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
@@ -101,7 +101,8 @@ function saveAcks(acks) {
 
 export default function Incidents() {
   const incApi = useApi('/api/incidents', { poll: 20000 })
-  const actionsApi = useApi('/api/actions', { poll: 30000, waitForRefetch: true })
+  const account = useListAccount()
+  const actionsApi = useApi(account.current ? '/api/actions' : null, { poll: 30000, waitForRefetch: true })
 
   const [acks, setAcks] = useState(loadAcks)
   const [category, setCategory] = useState('')
@@ -129,7 +130,7 @@ export default function Incidents() {
   const actionsUnavailable = actionsApi.data?.availability === 'error'
   const actionsReason = actionsUnavailable ? actionsApi.data?.unavailable : undefined
   const retryActions = () => actionsApi.refetch()
-  const statusReview = useStatusReview(actionsApi, actionsRows)
+  const statusReview = useStatusReview(actionsApi, actionsRows, account)
 
   function toggleAck(s) {
     const k = ackKey(s)
@@ -610,7 +611,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
               <button
                 type="button"
                 data-action-status={r.id}
-                disabled={st.pending || st.stale || ro.readOnly || gate.blocked}
+                disabled={!statusReview.ready || st.pending || st.stale || ro.readOnly || gate.blocked}
                 title={ro.readOnly ? 'Off: this tenant is read-only' : undefined}
                 onClick={() => { if (!gate.blocked) statusReview.open(r.id) }}
                 data-busy={st.pending || st.note ? '' : undefined}
@@ -672,16 +673,18 @@ const actionTitle = (r) => r.title || r.name || r.message || r.display_id || r.i
 const sentRef = (ref) => (validRef(ref) ? ref.trim() : '')
 
 // Why an open review no longer matches what is there now, or '' while it does.
-function reviewStale(review, { rows, target, ref }) {
+function reviewStale(review, { rows, target, ref, current }) {
   const now = target.data
+  if (!current) return 'The account changed.'
   const row = rows.find((r) => r.id === review.id)
   if (!row) return 'This incident is no longer in the list.'
   if (!sameJson(row, review.row)) return 'This incident changed while you were reviewing it.'
   if (sentRef(ref) !== review.ref) return 'The change reference changed.'
   if (target.checking) return ''
   if (review.tenant && !now?.known) return 'Bloxsmith can no longer tell which account this goes to.'
-  if (review.tenant && now.tenant !== review.tenant) return 'The account changed.'
+  if (now?.known && now.tenant !== review.tenant) return 'The account changed.'
   if (now?.known && now.writable === false) return 'This account no longer allows changes.'
+  if (now?.known && !!now.require_ref !== review.needsRef) return 'This account changed whether it needs a change reference.'
   if (now?.known && now.require_ref && !validRef(ref)) return 'This account needs a change reference.'
   return ''
 }
@@ -690,7 +693,7 @@ function reviewStale(review, { rows, target, ref }) {
 // outcome wins over its error text (go/internal/dashboard/analytics.go), and a
 // success status that does not say ok is not a yes.
 function statusOutcome(res, body) {
-  if (res.ok && body?.ok === true) return { ok: true }
+  if (res.ok && body?.ok === true) return { ok: true, old: STATUS_WORD[rawStatus({ status: body.old_status })] }
   if (res.status === 403) return { text: 'You need permission to make changes. Check Settings > Write access.' }
   const said = body?.refused === true || body?.outcome === 'refused' || body?.outcome === 'not-sent'
   if (!said && (body?.outcome === 'unknown' || res.ok)) return { unknown: true, text: WRITE_UNKNOWN }
@@ -699,20 +702,60 @@ function statusOutcome(res, body) {
 
 // What a row says about the last change sent for it. It stops applying once
 // the list shows the row with another status than the one that was reviewed.
-function rowResult({ results, review, listFailed }, r) {
-  const st = results[r.id]
+function rowResult({ results, review, listFailed, tenant }, r) {
+  const st = results[resultKey(tenant, r.id)]
   if (!st) return {}
   if (st.pending) return { pending: true }
-  if (rawStatus(r) !== st.was || review?.id === r.id) return {}
+  if (rawStatus(r) !== st.was) return {}
+  const stale = !st.error && (listFailed || !!st.held)
+  if (review?.id === r.id) return { stale } // the open drawer says the rest
   if (st.error) return { note: st.error, bad: true }
   const word = STATUS_WORD[st.next].toLowerCase()
-  return listFailed || st.refreshing
-    ? { stale: true, note: `Changed to ${word}. This list has not refreshed yet.` }
-    : { note: `Infoblox accepted the change to ${word}, but this list does not show it yet. Refresh and check.` }
+  return stale
+    ? { stale, note: `Changed to ${word}. This list does not show it yet.` }
+    : { note: `Infoblox accepted the change to ${word}, but the list still shows the old status. Check in Infoblox before trying again.` }
 }
 
-function useStatusReview(actionsApi, rows) {
+// A result belongs to one row of one account.
+const resultKey = (tenant, id) => `${tenant} ${id}`
+// Past the 30 seconds the server keeps one read of the list (dashboard.TileTTL).
+const LIST_RECHECK_MS = 35000
+
+// Which account the action list is read for. `current` is false from the very
+// render that finds another account until the list is asked for again. With no
+// address, useApi holds no rows and ignores answers still on their way, so one
+// account's rows never sit under another's name.
+function useListAccount() {
   const target = useWriteTarget()
+  const [switches, setSwitches] = useState(0)
+  const [list, setList] = useState({ tenant: null, switches: 0 })
+  const known = target.data?.known ? target.data : null
+  // While the account cannot be read, the last one known stands.
+  const tenant = known ? known.tenant : list.tenant ?? (target.checking ? null : '')
+  const current = tenant !== null && list.tenant === tenant && list.switches === switches
+  useEffect(() => {
+    if (current || tenant === null) return
+    setList({ tenant, switches })
+    // Found by a poll: the read-only note and the reference box re-read too.
+    if (list.tenant && list.tenant !== tenant) window.dispatchEvent(new Event('bx:write-target'))
+  }, [current, tenant, switches, list])
+  // Another browser tab switched the account: read it now, not at the next poll.
+  useEffect(() => {
+    const changed = () => {
+      setSwitches((n) => n + 1)
+      window.dispatchEvent(new Event('bx:write-target'))
+    }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [])
+  // The remembered change reference has to be this account's as well.
+  const refTenant = useSyncExternalStore(subscribeRef, getRefTenant, () => '')
+  useEffect(() => { if (known && refTenant !== known.tenant) setRefTenant(known.tenant) }, [known, refTenant])
+  const ready = current && !target.checking && (!known || refTenant === known.tenant)
+  return { target, tenant, current, ready }
+}
+
+function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
   const ref = useSyncExternalStore(subscribeRef, getRef, () => '')
   const [review, setReview] = useState(null)
   const [closedWhy, setClosedWhy] = useState('')
@@ -720,15 +763,16 @@ function useStatusReview(actionsApi, rows) {
   const count = useRef(0)
   const sent = useRef(0) // the review that was confirmed, so a double press sends once
   const latest = useRef(null)
-  const epoch = useRef(0) // goes up when the account changes, so a late result never lands on another account's row
   const { refetch } = actionsApi
-  useEffect(() => { latest.current = { rows, target, ref, review } })
+  useEffect(() => { latest.current = { rows, current, review } })
 
+  const setResult = (r, value) => setResults((p) => ({ ...p, [resultKey(r.tenant, r.id)]: value }))
   const patch = (n, value) => setReview((p) => (p?.n === n ? { ...p, ...value } : p))
 
   function drop(why) {
     setReview(null)
     setClosedWhy(why)
+    window.dispatchEvent(new Event('bx:write-target')) // every part of the page reads the account again
   }
 
   // The button that opened the review can be gone or moved by the time it
@@ -746,46 +790,13 @@ function useStatusReview(actionsApi, rows) {
     }, 0)
   }, [openId])
 
-  // Another browser tab switched the account: read the new one now, not at the
-  // next 30-second poll, so a fresh review names it.
-  useEffect(() => {
-    const changed = () => {
-      setReview((p) => (p && ['confirm', 'checking'].includes(p.phase) ? null : p))
-      setClosedWhy((p) => (['confirm', 'checking'].includes(latest.current?.review?.phase) ? 'The account changed.' : p))
-      epoch.current++
-      setResults({})
-      window.dispatchEvent(new Event('bx:write-target'))
-    }
-    window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
-  }, [])
-
-  // The rows on screen belong to the account they were read from.
-  const tenant = target.data?.known ? target.data.tenant : ''
-  const listTenant = useRef('')
-  useEffect(() => {
-    if (!tenant) return
-    if (listTenant.current && listTenant.current !== tenant) {
-      epoch.current++
-      setResults({})
-      refetch()
-    }
-    listTenant.current = tenant
-  }, [tenant, refetch])
-
   const waiting = review?.phase === 'confirm' || review?.phase === 'checking'
-  const why = waiting ? reviewStale(review, { rows, target, ref }) : ''
-  useEffect(() => {
-    if (why) drop(why)
-    // Opened before the account was known: keep the first answer.
-    else if (waiting && !review.tenant && tenant) {
-      patch(review.n, { tenant, account: target.data.label || tenant, needsRef: !!target.data.require_ref })
-    }
-  }, [why, waiting, review, tenant, target])
+  const why = waiting ? reviewStale(review, { rows, target, ref, current }) : ''
+  useEffect(() => { if (why) drop(why) }, [why])
 
   function open(id) {
     const row = rows.find((r) => r.id === id)
-    if (!row) return
+    if (!row || !ready) return
     const known = target.data?.known ? target.data : null
     setClosedWhy('')
     setReview({
@@ -797,23 +808,21 @@ function useStatusReview(actionsApi, rows) {
 
   async function confirm() {
     const r = review
-    if (!r || r.phase !== 'confirm' || !r.tenant || target.checking || why || sent.current === r.n) return
+    if (!r || r.phase !== 'confirm' || !r.tenant || !ready || why || sent.current === r.n) return
     sent.current = r.n
     patch(r.n, { phase: 'checking' })
     // The account can have been switched outside this tab since the last poll.
     const now = await authFetch('/api/vault/write-target', { cache: 'no-store' })
     const cur = latest.current
     if (cur.review?.n !== r.n) return // cancelled, or closed as out of date
-    const stale = reviewStale(r, { ...cur, target: { checking: false, data: now.ok ? now.data : null } })
+    const stale = reviewStale(r, { ...cur, ref: getRef(), target: { checking: false, data: now.ok ? now.data : null } })
+      || (getRefTenant() !== r.tenant && 'The account changed.')
     if (stale) {
       drop(stale)
-      window.dispatchEvent(new Event('bx:write-target'))
       return
     }
-    const mine = epoch.current
-    const setResult = (id, value) => { if (epoch.current === mine) setResults((p) => ({ ...p, [id]: value })) }
     patch(r.n, { phase: 'saving' })
-    setResult(r.id, { pending: true })
+    setResult(r, { pending: true })
     let out
     try {
       const res = await tokenFetch(`/api/actions/${r.id}/status`, {
@@ -828,32 +837,39 @@ function useStatusReview(actionsApi, rows) {
       out = { unknown: true, text: WRITE_UNKNOWN }
     }
     if (!out.ok) {
-      setResult(r.id, { was: r.was, error: out.text })
+      setResult(r, { was: r.was, error: out.text })
       patch(r.n, { phase: 'failed', text: out.text, unknown: !!out.unknown })
       return
     }
     // Not optimistic: the row keeps what the list says until the list is read again.
-    setResult(r.id, { was: r.was, next: r.next, refreshing: true })
-    patch(r.n, { phase: 'done' })
+    setResult(r, { was: r.was, next: r.next, held: r.n })
+    patch(r.n, { phase: 'done', old: out.old })
     await refetch()
-    setResults((p) => (p[r.id]?.refreshing ? { ...p, [r.id]: { was: r.was, next: r.next } } : p))
+    // A list that still shows the old status is read once more, past the
+    // server's cache. Then its word is taken, so the row is never off for good.
+    setTimeout(() => recheck(r, refetch), LIST_RECHECK_MS)
   }
 
-  return { review, results, closedWhy, target, listFailed: !!actionsApi.error, refetch, open, confirm, close: () => setReview(null) }
+  async function recheck(r, read) {
+    await read()
+    const key = resultKey(r.tenant, r.id)
+    setResults((p) => (p[key]?.held === r.n ? { ...p, [key]: { ...p[key], held: 0 } } : p))
+  }
+
+  return { review, results, closedWhy, tenant, ready, listFailed: !!actionsApi.error, refresh: (r) => recheck(r, refreshFeeds), open, confirm, close: () => setReview(null) }
 }
 
 const BUSY = { checking: 'Checking the account…', saving: 'Sending the change to Infoblox…' }
 
-function StatusReviewDrawer({ review: r, results, target, rows, refetch, open, confirm, close }) {
+function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, confirm, close }) {
   const panelRef = useRef(null)
   const reopening = r.next === 'active'
   const verb = reopening ? 'Reopen' : 'Resolve'
-  const was = actionState(r.row).word
+  const was = r.old || actionState(r.row).word // the server's own reading, once it sent one
   const now = STATUS_WORD[r.next]
   const busy = BUSY[r.phase]
   const listed = rows.find((x) => x.id === r.id)
-  const caughtUp = target.data?.tenant === r.tenant && !!listed && rawStatus(listed) === r.next
-  const reading = !!results[r.id]?.refreshing
+  const caughtUp = tenant === r.tenant && !!listed && rawStatus(listed) === r.next
   const result = r.phase === 'done' || r.phase === 'failed'
   const title = r.phase === 'done' ? `Incident ${reopening ? 'reopened' : 'resolved'}`
     : r.phase === 'failed' ? (r.unknown ? 'No clear answer from Infoblox' : 'Nothing was changed')
@@ -865,7 +881,7 @@ function StatusReviewDrawer({ review: r, results, target, rows, refetch, open, c
   }, [r.phase, r.n])
 
   const facts = [
-    ['Account', r.account || (target.checking ? 'Checking…' : 'Unknown. Nothing can be sent until Bloxsmith can read it.'), r.account && r.tenant !== r.account ? r.tenant : ''],
+    ['Account', r.account || 'Unknown. Nothing can be sent until Bloxsmith can read it.', r.account && r.tenant !== r.account ? r.tenant : ''],
     ['Incident', r.title],
     [result ? 'Status before' : 'Status now', was],
     [r.phase === 'failed' ? 'Status asked for' : 'Status after', now],
@@ -876,7 +892,7 @@ function StatusReviewDrawer({ review: r, results, target, rows, refetch, open, c
     <Drawer appearance="action" panelRef={panelRef} onClose={close} aria-label={title} aria-labelledby="status-review-title">
       <h2 id="status-review-title" className="text-copy font-semibold mb-3">{title}</h2>
       {r.phase === 'done' && (
-        <p role="status" className="text-copy mb-3 break-words">{r.title} changed from {was} to {now} in {r.account}.</p>
+        <p role="status" className="text-copy mb-3 break-words">{r.title} {was === now ? `was already ${now}` : `changed from ${was} to ${now}`} in {r.account}.</p>
       )}
       {r.phase === 'failed' && (
         <div role="alert" className="text-copy mb-3 text-crit break-words">
@@ -896,20 +912,20 @@ function StatusReviewDrawer({ review: r, results, target, rows, refetch, open, c
       {busy && <p role="status" className="text-note text-muted mb-3">{busy}</p>}
       {r.phase === 'done' && !caughtUp && (
         <p role="status" className="text-note text-warn mb-3">
-          {reading ? 'Refreshing the list…' : `The list does not show this yet. Refresh it before you ${reopening ? 'resolve' : 'reopen'} this incident.`}
+          The list does not show this yet. Refresh it before you {reopening ? 'resolve' : 'reopen'} this incident.
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
         {result ? (
           <>
             <Button onClick={close} label="Close" />
-            {(r.unknown || (r.phase === 'done' && !caughtUp)) && <Button onClick={() => refetch()} label="Refresh the list" />}
-            {r.phase === 'done' && <Button disabled={!caughtUp} onClick={() => open(r.id)} label={reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
+            {(r.unknown || (r.phase === 'done' && !caughtUp)) && <Button onClick={() => refresh(r)} label="Refresh the list" />}
+            {r.phase === 'done' && <Button disabled={!caughtUp || !ready} onClick={() => open(r.id)} label={reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
           </>
         ) : (
           <>
             <Button onClick={close} label={r.phase === 'saving' ? 'Close' : 'Cancel'} />
-            <Button variant="primary" disabled={!!busy || !r.tenant || target.checking} onClick={confirm} label={`${verb} this incident`} />
+            <Button variant="primary" disabled={!!busy || !r.tenant || !ready} onClick={confirm} label={`${verb} this incident`} />
           </>
         )}
       </div>

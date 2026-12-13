@@ -82,8 +82,11 @@ for (const [verb, r, from, to, status] of [
     await page.keyboard.press('Enter');
     box = page.getByRole('dialog', { name: `${verb} this incident?` });
     await expect(box).toBeVisible();
-    for (const key of ['Enter', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
-      if (key !== 'Enter') await page.keyboard.press(key);
+    await expect(box.getByRole('button', { name: `${verb} this incident` })).toBeEnabled();
+    for (const key of ['Enter', 'Enter', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key); // Enter right after opening lands on nothing that sends
+      await expect(box).toBeVisible();
+      expect(w.writes).toEqual([]);
       expect(await box.evaluate((el) => el === document.activeElement || el.contains(document.activeElement))).toBe(true);
     }
     await page.keyboard.press('Escape');
@@ -267,9 +270,106 @@ test('a change that lands but a list that will not refresh: the old row is not o
   await expect(dialog).toContainText('The list does not show this yet.');
   await expect(dialog.getByRole('button', { name: 'Reopen this incident' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(row(page, OPEN)).toContainText('Changed to resolved. This list has not refreshed yet.');
+  await expect(row(page, OPEN)).toContainText('Changed to resolved. This list does not show it yet.');
   await expect(row(page, OPEN).getByRole('button', { name: 'Resolve', exact: true })).toBeDisabled();
   expect(w.writes).toHaveLength(1);
+});
+
+// What a background poll does: only the account is read again, with no event.
+const pollAccount = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+test('after a switch no row of the old account can open a review while the new list loads', async ({ page }) => {
+  const w = await world(page);
+  await page.goto('/#incidents');
+  await expect(row(page, OPEN).getByRole('button', { name: 'Resolve', exact: true })).toBeEnabled();
+  const theirs = { ...OPEN, title: 'Other company lookup' };
+  const held: Route[] = [];
+  await page.route(/\/api\/actions(\?.*)?$/, (r) => { held.push(r); });
+  w.target = B;
+  await pollAccount(page);
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await expect(queue(page).getByRole('button', { name: /^(Resolve|Reopen)$/, disabled: false })).toHaveCount(0);
+  await expect(page.getByText(OPEN.title)).toHaveCount(0);
+  await page.unroute(/\/api\/actions(\?.*)?$/);
+  await page.route(/\/api\/actions(\?.*)?$/, (r) => json(r, { availability: 'ok', actions: [theirs] }));
+  for (const r of held) await json(r, { availability: 'ok', actions: [theirs] });
+  const box = await review(page, theirs, 'Resolve');
+  await expect(fact(box, 'Account')).toContainText('sample-b/-');
+  await expect(fact(box, 'Incident')).toHaveText(theirs.title);
+  expect(w.writes).toEqual([]);
+});
+
+test('after a switch the review and the request carry the new account\'s own change reference', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('bx:changeRef:sample-a/-', 'CHG-FOR-A');
+    sessionStorage.setItem('bx:changeRef:sample-b/-', 'CHG-FOR-B');
+  });
+  const w = await world(page, { ...A, require_ref: true });
+  await page.goto('/#incidents');
+  await expect(page.getByLabel('Change reference', { exact: true })).toHaveValue('CHG-FOR-A');
+  const listed = page.waitForRequest(/\/api\/actions$/);
+  w.target = { ...B, require_ref: true };
+  await pollAccount(page);
+  await listed;
+  const box = await review(page, OPEN, 'Resolve');
+  await expect(fact(box, 'Account')).toContainText('sample-b/-');
+  await expect(fact(box, 'Change reference')).toHaveText('CHG-FOR-B');
+  await box.getByRole('button', { name: 'Resolve this incident' }).click();
+  await expect.poll(() => w.writes.map((x) => x.ref)).toEqual(['CHG-FOR-B']);
+});
+
+for (const how of ['the person refreshes', 'the list is read again later'] as const) {
+  test(`a list that still shows the old status keeps the row off until ${how}`, async ({ page }) => {
+    test.setTimeout(75_000);
+    const w = await world(page);
+    w.reply = (r) => json(r, { ok: true, outcome: 'applied' }); // accepted, but the list lags
+    await page.goto('/#incidents');
+    const box = await review(page, OPEN, 'Resolve');
+    const read = page.waitForResponse(/\/api\/actions$/);
+    await box.getByRole('button', { name: 'Resolve this incident' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Incident resolved' });
+    await read;
+    await expect(dialog.getByRole('button', { name: 'Reopen this incident' })).toBeDisabled();
+    const button = row(page, OPEN).getByRole('button', { name: 'Resolve', exact: true, includeHidden: true });
+    if (how === 'the person refreshes') {
+      await page.waitForTimeout(500);
+      await expect(button).toBeDisabled();
+      await dialog.getByRole('button', { name: 'Refresh the list' }).click();
+      await expect(button).toBeEnabled();
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    } else {
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await page.waitForTimeout(500);
+      await expect(button).toBeDisabled();
+      await expect(row(page, OPEN)).toContainText('Changed to resolved. This list does not show it yet.');
+      await expect(button).toBeEnabled({ timeout: 45_000 });
+    }
+    await expect(row(page, OPEN)).toContainText('the list still shows the old status');
+    expect(w.writes).toHaveLength(1);
+  });
+}
+
+for (const starts of [true, false]) test(`a review closes when the account ${starts ? 'starts' : 'stops'} needing a change reference`, async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('bx:changeRef:sample-a/-', 'CHG0012345'));
+  const w = await world(page, { ...A, require_ref: !starts });
+  await page.goto('/#incidents');
+  await review(page, OPEN, 'Resolve');
+  w.target = { ...A, require_ref: starts };
+  await pollAccount(page);
+  await closed(page);
+  await expect(queue(page)).toContainText('This account changed whether it needs a change reference. Nothing was sent.');
+  await expect(page.getByLabel('Change reference', { exact: true })).toHaveCount(starts ? 1 : 0);
+  expect(w.writes).toEqual([]);
+});
+
+test('the result uses the status Infoblox had before the change, not the one on the old row', async ({ page }) => {
+  const w = await world(page);
+  w.reply = (r) => { w.rows[0].status = 'resolved'; return json(r, { ok: true, outcome: 'applied', old_status: 'resolved', new_status: 'resolved' }); };
+  await page.goto('/#incidents');
+  await (await review(page, OPEN, 'Resolve')).getByRole('button', { name: 'Resolve this incident' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Incident resolved' });
+  await expect(dialog).toContainText(`${OPEN.title} was already Resolved in Sample Company.`);
+  await expect(fact(dialog, 'Status before')).toHaveText('Resolved');
 });
 
 test('a look-only account opens no review', async ({ page }) => {

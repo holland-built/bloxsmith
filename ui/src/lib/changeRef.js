@@ -26,6 +26,8 @@ export function setRefTenant(id) {
   notify()
 }
 
+export const getRefTenant = () => tenant
+
 const key = () => `bx:changeRef:${tenant}`
 
 // The value lives in memory first, so it works where storage throws or is
