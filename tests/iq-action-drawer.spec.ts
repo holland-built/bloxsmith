@@ -84,12 +84,17 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
   await expect(page.locator('h1').first()).toBeVisible();
 
   // baseline-action-1 is active, so its control offers Resolve.
-  const resolve = page.getByRole('button', { name: 'Resolve' }).first();
+  const resolve = page.getByRole('button', { name: 'Resolve', exact: true }).first();
   await expect(resolve).toBeVisible();
   await resolve.click();
+  // The click opens a review; its own button sends.
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Resolve this incident' });
+  await confirm.click();
 
-  // In flight: the button says so and refuses a second click, which is what
-  // stops a double click reporting an outcome twice.
+  // In flight: both buttons refuse a second click, which is what stops a
+  // double click reporting an outcome twice, and the row says saving.
+  await expect(page.getByRole('dialog').getByText('Sending the change to Infoblox…', { exact: true })).toBeVisible();
+  await expect(confirm).toBeDisabled();
   await expect(page.getByRole('button', { name: 'saving…' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'saving…' }).first()).toBeDisabled();
 
@@ -102,5 +107,7 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
   await expect(page.getByText(/failed \(403\)/)).toHaveCount(0);
   // And the row did NOT flip to resolved: the handler is deliberately not
   // optimistic, so a refused write must leave the queue exactly as it was.
-  await expect(page.getByRole('button', { name: 'Resolve' }).first()).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByText('You need permission to make changes. Check Settings > Write access.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resolve', exact: true }).first()).toBeVisible();
 });
