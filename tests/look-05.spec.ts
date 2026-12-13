@@ -671,6 +671,29 @@ test('13: the Novice phone menu marks the choice you are inside, and looks the s
   expect(await look(1)).toEqual(loaded);
 });
 
+test('13: when the phone menu cannot load, the app says so and the page stays usable', async ({ page }) => {
+  await world(page);
+  await page.route(/PhoneMenu-/, (r) => r.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#network');
+  await menuButton(page).click();
+  await expect(page.getByRole('alert')).toHaveText('The menu could not load.');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+});
+
+test('9: when the Novice menu cannot load its look, its five choices and the way to the rest still work', async ({ page }) => {
+  await world(page);
+  await page.route(/NoviceRail-/, (r) => r.abort());
+  await page.goto('/#overview');
+  await expect(nav(page).getByRole('link')).toHaveText(FIVE.map(([name]) => name));
+  await nav(page).getByRole('link', { name: 'Demos', exact: true }).click();
+  await expect(page).toHaveURL(/#demos$/);
+  await allPages(nav(page)).click();
+  await expectView(page, 'Advanced');
+});
+
 // ---------- fit ----------
 
 const lowContrast = (page: Page) => page.evaluate(() => {

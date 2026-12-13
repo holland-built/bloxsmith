@@ -80,19 +80,6 @@
 @media (pointer: coarse) { .frame-view { height: 50px; } }
 @media (forced-colors: active) { .frame-view button[aria-pressed='true'] { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
 
-/* The one-time offer of the simpler view, for people who used the app before. */
-.frame-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 24px 0; padding: 12px 16px; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); background: var(--color-card); font-size: var(--text-copy); color: var(--color-txt); }
-.frame-offer p { flex: 1 1 320px; margin: 0; }
-.frame-offer-btn { min-height: 36px; padding: 6px 12px; border: 1px solid var(--color-field-border); border-radius: var(--radius-control); background: var(--color-field); color: var(--color-txt); font-weight: 600; cursor: pointer; }
-
-/* The three History pages, named above the page in Novice. */
-.frame-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 24px 0; }
-.frame-tabs a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 11px; border-radius: var(--radius-control); color: var(--color-txt); font-size: var(--text-copy); font-weight: 600; text-decoration: none; }
-.frame-tabs a[aria-current='page'] { background: var(--frame-tint); box-shadow: inset 0 -2px 0 var(--color-accent-mark); }
-.frame-tabs a:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 1px; }
-@media (hover: hover) { .frame-tabs a:hover { background: var(--frame-hover); } }
-@media (pointer: coarse) { .frame-tabs a, .frame-offer-btn { min-height: 44px; } }
-
 /* The connection: the whole name, never cut. */
 .frame-conn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 0; background: none; border: 0; text-align: start; }
 button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
@@ -183,8 +170,6 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-lead { flex: none; display: flex; align-items: center; gap: 6px; }
   .frame-where { flex-basis: 100%; min-width: 0; }
   .frame-view { margin-inline-start: auto; }
-  .frame-offer { margin-inline: 12px; }
-  .frame-tabs { padding-inline: 12px; }
   .frame-phone-search { margin-inline-start: auto; }
   .frame-ask { justify-content: center; width: 36px; padding: 0; color: var(--color-muted); }
   .frame-ask svg { display: block; }
@@ -228,22 +213,3 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 @media (forced-colors: active) { .frame-rail .menu-page[aria-current='page']::after { background: Highlight; } }
 /* A customer logo drawn for a white page stays on white in the light theme. */
 :root[data-theme='light'] .frame-rail .frame-logo img { background: var(--color-bg); }
-
-/* The Novice menu: five choices, each with a few words, and the way to the rest.
-   It is only in the side rail, so it wears the rail's dark colours in both
-   themes: the mockup's green row and bright square mark the current choice. */
-.novice-link, .novice-all { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-rail-text); text-align: start; text-decoration: none; cursor: pointer; }
-.novice-link { min-height: 62px; }
-.novice-link > svg, .novice-all > svg { flex: none; margin-top: 2px; }
-.novice-link strong, .novice-link small { display: block; }
-.novice-link strong { font-size: var(--text-copy); font-weight: 600; }
-.novice-link small { margin-top: 3px; font-size: var(--text-label); color: var(--color-rail-muted); }
-.novice-link[aria-current] { background: var(--color-rail-active); color: var(--color-on-rail); }
-.novice-link[aria-current] > svg { color: var(--color-rail-link); }
-.novice-link[aria-current] small { color: var(--color-rail-hint); }
-.novice-link[aria-current]::after { content: ''; flex: none; width: 8px; height: 8px; margin: 6px 0 0 auto; background: var(--color-rail-mark); }
-.novice-all { position: relative; margin-top: 33px; color: var(--color-rail-link); font-size: var(--text-copy); font-weight: 600; }
-.novice-all::before { content: ''; position: absolute; inset: -17px 0 auto; border-top: 1px solid var(--color-rail-line); }
-.novice-link:focus-visible, .novice-all:focus-visible { outline: 2px solid var(--color-rail-mark); outline-offset: -2px; }
-@media (hover: hover) { .novice-link:hover, .novice-all:hover { background: var(--color-rail-active); } .novice-link:hover { color: var(--color-on-rail); } }
-@media (forced-colors: active) { .novice-link[aria-current]::after { background: Highlight; } }

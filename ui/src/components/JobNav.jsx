@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
+import ControlBoundary from './ax/ControlBoundary.jsx'
 import { ALL_PAGES, navPages, noviceMenu } from '../lib/navPages.js'
 
 const ICONS = {
@@ -25,19 +26,19 @@ export const NavIcon = ({ name, size = 16 }) => (
   </svg>
 )
 
-// Novice: five choices and the way to everything else. The choice you are
-// inside of is marked even when the page is one further in.
-function NoviceRail({ tab, groups, tabs, onAllPages }) {
-  return <>
-    {noviceMenu(groups, tabs).map((e) => (
-      <a key={e.id} href={e.href} className="novice-link" aria-label={e.label} aria-describedby={`novice-${e.id}`}
-        aria-current={e.pageId === tab ? 'page' : e.here(tab) ? 'true' : undefined}>
-        <NavIcon name={e.icon} size={18} />
-        <span><strong>{e.label}</strong><small id={`novice-${e.id}`}>{e.hint}</small></span>
-      </a>
-    ))}
-    <button type="button" className="novice-all" data-all-pages="" onClick={onAllPages}><NavIcon name="menu" size={18} /><span>{ALL_PAGES}</span></button>
-  </>
+// Novice: five choices and the way to everything else. Its drawing loads only in
+// Novice; until then, or if it cannot load, the same choices show as plain links.
+const NoviceRail = lazy(() => import('./NoviceRail.jsx'))
+function NoviceChoices({ tab, groups, tabs, onAllPages }) {
+  const choices = noviceMenu(groups, tabs)
+  return (
+    <ControlBoundary fallback={<>
+      {choices.map((e) => <a key={e.id} href={e.href} data-value={e.id} className="menu-page">{e.label}</a>)}
+      <button type="button" data-value="all" className="menu-group-heading" onClick={onAllPages}>{ALL_PAGES}</button>
+    </>}>
+      <NoviceRail tab={tab} choices={choices} onAllPages={onAllPages} />
+    </ControlBoundary>
+  )
 }
 
 // The menu had three groups until 2026-12-13. A group someone left open then
@@ -98,7 +99,7 @@ export function JobRail({ tab, groups, tabs, logo, view, onAllPages }) {
           <strong className="frame-rail-name">Bloxsmith</strong>
         </div>
         <nav aria-label="Pages" data-job-rail="" className="frame-nav" style={{ padding: 12 }}>
-          {view === 'novice' ? <NoviceRail tab={tab} groups={groups} tabs={tabs} onAllPages={onAllPages} /> : groups.map((g) => (
+          {view === 'novice' ? <NoviceChoices tab={tab} groups={groups} tabs={tabs} onAllPages={onAllPages} /> : groups.map((g) => (
             <div key={g.id} data-nav-group={g.id} className="menu-group">
               {/* A group with a page of its own: the name opens that page, and the
                   caret beside it still folds the group. */}
