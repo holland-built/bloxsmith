@@ -477,7 +477,7 @@ test('a host that is neither online nor offline is named', async ({ page }) => {
   await calm(page);
   await dataIs(page, (d) => { d.hosts[1].status = 'degraded'; d.hosts[2].status = 'pending'; });
   await open(page);
-  await expect(under(page, 'unsure-hosts')).toContainText('2 hosts are not confirmed as working: baseline-host-b (Review), baseline-host-c (Pending).');
+  await expect(under(page, 'unsure-hosts')).toContainText('1 host is not confirmed as working: baseline-host-b (Review). 1 host is waiting to be set up: baseline-host-c.');
   await expect(under(page, 'unsure-hosts').getByRole('link', { name: 'View hosts' })).toHaveCSS('text-decoration-line', 'underline');
   await expect(heading(page)).toHaveText('Status unconfirmed');
   await page.locator('#br-also button[aria-expanded="false"]').click({ timeout: 1000 }).catch(() => {});
@@ -538,21 +538,42 @@ test.describe('what was not checked, in Novice', () => {
   });
 });
 
-test('the all-clear names what was checked, and says when a reading had nothing in it', async ({ page }) => {
+const noAnswers = (page: Page) => page.route('**/api/csp/dns-health', (r) => json(r, { status: 'ok', window: 'last 24 hours', metrics: Object.fromEntries(['answer_time', 'success', 'servfail', 'nxdomain'].map((k) => [k, { metric: 'm', unit: 'percent', status: 'empty', value: null, hosts: [] }])) }));
+
+test('no failure share beside arriving DNS queries leaves the status unconfirmed', async ({ page }) => {
   await calm(page);
-  await page.route('**/api/csp/dns-health', (r) => json(r, { status: 'ok', window: 'last 24 hours', metrics: Object.fromEntries(['answer_time', 'success', 'servfail', 'nxdomain'].map((k) => [k, { metric: 'm', unit: 'percent', status: 'empty', value: null, hosts: [] }])) }));
+  await noAnswers(page);
+  await open(page);
+  await expect(heading(page)).toHaveText('Status unconfirmed');
+  await expect(failed(page, 'lookups')).toContainText('Not read: the share of failed lookups.');
+});
+
+test('the all-clear names what was checked, all six readings', async ({ page }) => {
+  await calm(page);
+  await open(page);
+  await expect(list(page).locator('.ev-count')).toHaveText('6 readings checked');
+  await expect(under(page, 'checked')).toHaveText('Checked: Inventory, Security, Service health, Incidents, Website list changes, DNS answers.');
+});
+
+test('with no DNS lookups at all, an empty reading is not counted or listed as checked', async ({ page }) => {
+  await calm(page);
+  await noAnswers(page);
+  await page.route('**/api/csp/dns-qps', (r) => json(r, { status: 'ok', count: 0, rows: [] }));
   await open(page);
   await expect(heading(page)).toHaveText(/^Nothing needs action/);
   await expect(list(page)).not.toContainText('Everything was checked');
-  await expect(under(page, 'checked')).toHaveText('Checked: Inventory, Security, Service health, Incidents, Website list changes, DNS answers. DNS answers: no readings.');
+  await expect(under(page, 'checked')).toHaveText('Checked: Inventory, Security, Service health, Incidents, Website list changes. Nothing to check for DNS answers: no readings.');
+  await expect(list(page).locator('.ev-count')).toHaveText('5 readings checked');
 });
 
-test('expired licenses show outside the fold and stop the all-clear', async ({ page }) => {
+test('expired licenses and a host waiting to be set up show outside the fold, and do not stop the all-clear', async ({ page }) => {
   await calm(page);
   await page.route('**/api/csp/license-alerts', (r) => json(r, { status: 'ok', licenses: [{ name: 'DDI', expiry: '2025-11-01T00:00:00Z' }, { name: 'TD', expiry: '2027-11-01T00:00:00Z' }] }));
+  await dataIs(page, (d) => { d.hosts[2].status = 'pending'; });
   await open(page);
   await expect(under(page, 'expired-licenses')).toHaveText('1 license has expired.');
-  await expect(list(page)).not.toContainText('Nothing needs action');
+  await expect(under(page, 'unsure-hosts')).toContainText('1 host is waiting to be set up: baseline-host-c.');
+  await expect(heading(page)).toHaveText(/^Nothing needs action/);
 });
 
 for (const [how, status, body] of [['403', 403, { error: 'Forbidden' }], ['200 with a refusal', 200, { availability: 'error', reason: 'HTTP 403: 403 Forbidden', counts: {}, events: [] }]] as const) {
@@ -657,4 +678,61 @@ test('an account that may only look sees the evidence, opens the jobs and the pa
   await expect(page).toHaveURL(/#automate\?job=ip/);
   await page.waitForLoadState('networkidle');
   expect(writes).toEqual([]);
+});
+
+// ---------- round 3 ----------
+
+test('six nearly full networks are six items, though five are listed', async ({ page }) => {
+  await calm(page);
+  await dataIs(page, sixFull([1, 2, 3, 4, 5, 6]));
+  await open(page);
+  await expect(list(page).locator('[data-problem^="network:"]')).toHaveCount(5);
+  await expect(list(page).locator('.br-line')).toHaveText('6 items across 1 of 5 services');
+});
+
+test('after a failed Try again, a later automatic check moves neither the keyboard nor the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await installBaselineWorld(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await page.route('**/api/data', (r) => json(r, { error: 'no' }, 400));
+  await open(page);
+  await page.waitForLoadState('networkidle');
+  await failed(page, 'inventory').getByRole('button').click();
+  await expect(list(page).locator('[data-retry-said]')).toHaveText('Inventory still could not be read.');
+  // On to the charts, reading.
+  const y = await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); window.scrollTo(0, document.body.scrollHeight); return window.scrollY; });
+  expect(y).toBeGreaterThan(300);
+  await page.route('**/api/data', (r) => json(r, dataPayload()));
+  await page.clock.runFor(31_000);
+  await expect(failed(page, 'inventory')).toHaveCount(0, SLOW);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+});
+
+test('an earlier copy is dated nowhere as new: not in Updated, its tip, or the details', async ({ page }) => {
+  await installBaselineWorld(page);
+  const data = structuredClone(dataPayload()) as any;
+  data._totals.stale = true;
+  await page.route('**/api/data', (r) => json(r, data));
+  await open(page);
+  const updated = page.locator('[data-updated]');
+  await expect(updated).toContainText('Showing an earlier copy');
+  await expect(updated).not.toContainText(/\d{1,2}:\d{2}/);
+  await row(page, NETWORK).click();
+  await expect(facts(page)).toContainText('98% full');
+  await expect(facts(page)).not.toContainText('Last checked');
+  await updated.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Inventory is an earlier copy');
+});
+
+test.describe('a network rounded up to 90%, in Novice', () => {
+  test.use({ view: 'novice' });
+  test('the closed Service details line says what the list says', async ({ page }) => {
+    await calm(page);
+    await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
+    await open(page);
+    await expect(heading(page)).toHaveText('Review recommended');
+    await expect(list(page).locator('[data-problem]')).toHaveCount(1);
+    await expect(page.locator('[data-board-summary]')).toHaveText('IPAM 1 warning');
+  });
 });

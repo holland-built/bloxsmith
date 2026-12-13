@@ -87,9 +87,9 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
   const ranked = withNetworks(problems, board, shownId)
   const raw = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)
   const sources = board.sources ?? []
-  const calm = allClear({ verdict: raw, problems: ranked, board, expired: license.expired })
+  const calm = allClear({ verdict: raw, problems: ranked, board })
   const verdict = provenVerdict(raw, { calm, sources, problems: ranked, hosts: board.inventory?.hosts })
-  const heading = listHeading(verdict, ranked, services)
+  const heading = listHeading(verdict, ranked, services, board.inventory?.totals?.subnetsCrit)
   const at = calm ? checkedAt(sources) : null
   const { subnets = [], totals = {} } = board.inventory ?? {}
   const fullest = calm ? fullestNetwork(subnets) : null
@@ -107,15 +107,17 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
   useEffect(() => {
     if (!retried) return
     setSaid(stillFailed ? `${retried.title} still could not be read.` : `${retried.title} was read.`)
-    if (stillFailed) return
-    // Answered: a failure later on is not this retry's.
+    // Said once. What an automatic check does later is not this retry's, and
+    // must not move the keyboard or the page.
     setRetried(null)
+    if (stillFailed) return
     // The line took the button away, and the keyboard's place with it.
-    if (document.activeElement === document.body) saidRef.current?.closest('.ev')?.querySelector('[data-failed-source] button, [data-ev-row]')?.focus()
+    if (document.activeElement === document.body) saidRef.current?.closest('.ev')?.querySelector('[data-failed-source] button, [data-ev-row]')?.focus({ preventScroll: true })
   }, [retried, stillFailed])
   const eventWords = securityReading({ services, security: board.security })
   const unchecked = uncheckedServices(services)
   const unsure = unsureHostWords(board.inventory?.hosts)
+  const checked = sources.filter((s) => !s.none)
   const silent = sources.filter((s) => s.none).map((s) => s.title)
   return (
     <EvidenceList
@@ -124,12 +126,12 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
       heading={calm
         ? <span id="br-look" data-verdict="">Nothing needs action{at && ` · checked ${at.toDateString() === new Date(nowMs).toDateString() ? formatTime(at) : formatWhen(at)}`}</span>
         : <span id="br-look" className={`br-verdict ${heading.tone}`}><span data-verdict="">{heading.word}</span> <span className="br-line">{heading.detail}</span></span>}
-      aside={calm ? `${sources.length} readings checked` : 'Most urgent first'}
+      aside={calm ? `${checked.length} readings checked` : 'Most urgent first'}
       rows={rows}
       loading={verdict.word === 'Checking'}
       groupLabel="All services"
       findLabel="Find a problem"
-      emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : license.expired > 0 && verdict.tone === 'ok' ? 'No service has an open problem.' : emptyListWords(services, verdict)}</span>}
+      emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : emptyListWords(services, verdict)}</span>}
       renderDetail={rows.length ? ({ raw: r }) => <Evidence key={r.key} r={r} board={board} /> : undefined}
       notices={failed.map((s) => <FailedSource key={s.id} source={s} aged={s.id === 'security' && eventWords ? <span data-security-reading="">{eventWords}</span> : null}
         onRetried={({ id, title }) => setRetried({ id, title })} />)}
@@ -142,7 +144,7 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
         {unchecked.length > 0 && !(eventWords && unchecked.join() === 'Security') && <Under data-unchecked="">Not fully checked: {unchecked.join(', ')}.</Under>}
         {unsure && <Under data-unsure-hosts="">{unsure} <a href="#infra">View hosts</a></Under>}
         {license.expired > 0 && <Under data-expired-licenses=""><Mark sev="warn" /> {license.expired} {license.expired === 1 ? 'license has' : 'licenses have'} expired.</Under>}
-        {calm && <Under data-checked="">Checked: {sources.map((s) => s.title).join(', ')}.{silent.length > 0 && ` ${silent.join(', ')}: no readings.`}</Under>}
+        {calm && <Under data-checked="">Checked: {checked.map((s) => s.title).join(', ')}.{silent.length > 0 && ` Nothing to check for ${silent.join(', ')}: no readings.`}</Under>}
       </>}
     />
   )

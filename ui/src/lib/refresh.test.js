@@ -282,16 +282,19 @@ test('Overview Updated pill marks held results as a failed refresh', () => {
   // Another feed failed while the inventory kept refreshing: its time is not when anything stopped.
   assert.equal(label({ stale: true, inventoryStale: false, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh")
   assert.equal(label({ stale: false, fetchedAt: 123 }, () => '12:00 PM'), 'Updated 12:00 PM')
+  // An earlier copy arrived just now, so its arrival says nothing about its age.
+  assert.equal(label({ older: true, stale: true, inventoryStale: true, fetchedAt: 123 }, () => '12:00 PM'), 'Showing an earlier copy')
   assert.equal(label({ feedDown: true }, String), 'Information is unavailable')
 })
 
 test('each Overview source can mark the page stale', () => {
   const names = ['data', 'sec', 'inc', 'health', 'sitelists', 'dns', 'dnsHealth', 'licenses', 'audit']
-  const fresh = Object.fromEntries(names.map((name) => [name, { data: {}, error: null, loading: false }]))
+  const fresh = { older: false, ...Object.fromEntries(names.map((name) => [name, { data: {}, error: null, loading: false }])) }
   const pattern = /const stale = ([^\n]+)/
   for (const name of names) {
     assert.equal(pageExpression('Overview', pattern, { ...fresh, [name]: { data: {}, error: new Error('refresh failed'), loading: false } }), true, name)
   }
+  assert.equal(pageExpression('Overview', pattern, { ...fresh, older: true }), true)
   assert.equal(pageExpression('Overview', pattern, fresh), false)
   assert.equal(pageExpression('Overview', pattern, { ...fresh, data: { data: null, error: new Error('first read failed') } }), false)
 })
@@ -300,8 +303,9 @@ test('the Overview pill dates a failure only when the inventory itself failed', 
   const fresh = { data: {}, error: null, loading: false }
   const failed = { data: {}, error: new Error('refresh failed'), loading: false }
   const pattern = /const inventoryStale = ([^\n]+)/
-  assert.equal(pageExpression('Overview', pattern, { data: failed }), true)
+  assert.equal(pageExpression('Overview', pattern, { older: false, data: failed }), true)
+  assert.equal(pageExpression('Overview', pattern, { older: true, data: fresh }), true)
   // The inventory recovered while another feed stays down: still stale, but no time to show.
-  assert.equal(pageExpression('Overview', pattern, { data: fresh }), false)
-  assert.equal(pageExpression('Overview', pattern, { data: { data: null, error: new Error('first read failed') } }), false)
+  assert.equal(pageExpression('Overview', pattern, { older: false, data: fresh }), false)
+  assert.equal(pageExpression('Overview', pattern, { older: false, data: { data: null, error: new Error('first read failed') } }), false)
 })

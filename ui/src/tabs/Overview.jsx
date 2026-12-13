@@ -21,7 +21,7 @@ import Tip from '../components/Tip.jsx'
 import Briefing from './overview/Briefing.jsx'
 import { FoldMark } from './overview/Evidence.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
-import { anyNearlyFull, DNS_FAILED_REVIEW, dnsTrend, openProblems, sourceState, uncheckedServices, vsWords, worst } from './overview/model.js'
+import { DNS_FAILED_REVIEW, dnsTrend, nearlyFullCount, openProblems, sourceState, uncheckedServices, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { noun } from '../lib/plainWords.js'
@@ -198,7 +198,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
       measure: m(dnsOk, dns.loading, `${qps === null ? '—' : qps >= 100 ? Math.round(qps).toLocaleString() : qps.toFixed(1)} queries/s`), scope: dnsOk ? 'hourly average, last hour' : '' },
     { name: 'DHCP', href: '#network?focus=leases', state: svcState('DHCP'), partial: notFull(svcState('DHCP')), n: activeLeases, of: sliceOk('leases') ? leases.length : null,
       measure: m(sliceOk('leases'), data.loading, `${n0(activeLeases)} active ${noun(activeLeases, 'lease')}`), scope: sliceOk('leases') ? `of ${n0(leases.length)} ${noun(leases.length, 'lease')} loaded` : '' },
-    { name: 'IPAM', href: '#network?minUtil=90&links=1', state: null, partial: totals.degraded === true, n: crit, nearlyFull: anyNearlyFull(subnets), of: typeof totals.subnets === 'number' ? totals.subnets : null,
+    { name: 'IPAM', href: '#network?minUtil=90&links=1', state: null, partial: totals.degraded === true, n: crit, nearlyFull: nearlyFullCount(subnets), of: typeof totals.subnets === 'number' ? totals.subnets : null,
       measure: m(crit !== null, data.loading, `${n0(crit)} of ${n0(totals.subnets)} ${noun(totals.subnets, 'subnet')} 90% full or more`),
       scope: crit !== null && typeof totals.subnetsWarn === 'number' ? `${n0(totals.subnetsWarn - crit)} more at 70–89% · all subnets` : '' },
     { name: 'Hosts', href: '#infra?status=offline', state: null, partial: hostsShort, n: offline, of: sliceOk('hosts') ? hosts.length : null,
@@ -217,10 +217,12 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // The same for the threat events, which can be read while the Security service check is not.
   // A live time, because an identical reply draws nothing new but was still a read.
   const security = { readAtRef: secOk ? sec.readAtRef : null, failed: !sec.loading && !secOk, stale: secOk && (!!sec.error || events !== sec.data), retry: () => sec.refetch() }
+  // The server's own mark: it answered with an earlier copy, however new the reply is.
+  const older = totals.stale === true
   const coverage = [
     data.loading && !data.data && 'Checking inventory…',
     feedDown && 'The inventory could not be read',
-    fetchedAt && `Inventory fetched ${formatTime(fetchedAt)}`,
+    fetchedAt && (older ? 'Inventory is an earlier copy' : `Inventory fetched ${formatTime(fetchedAt)}`),
     typeof totals.subnets === 'number' && `subnets: ${n0(subnets.length)} of ${n0(totals.subnets)} loaded`,
     typeof totals.hosts === 'number' && `hosts: ${n0(hosts.length)} of ${n0(totals.hosts)} loaded`,
     svcRows.some((s) => s.availability === 'partial') && 'services: partial list (500-row limit)',
@@ -247,18 +249,20 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // Whether the briefing may say no issue is new: every source answered, in
   // full. A partial service list or a sampled feed could be hiding one.
   const reading = health.loading || sitelists.loading || Object.values(issuesChecked).includes('loading')
-  const stale = [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
+  const stale = older || [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
   // The pill's time is when the inventory arrived, so it can only date a failure of the inventory itself.
-  const inventoryStale = !!data.error && !!data.data && !data.loading
+  const inventoryStale = older || (!!data.error && !!data.data && !data.loading)
   // Every read the list of problems is worked out from, by the name a person
   // would give it, and what is missing without it.
   const slices = ['hosts', 'subnets', 'leases'].filter((name) => data.data && sliceState(data.data, name).status === 'error')
   const badHealth = !Array.isArray(health.data) || (health.data.length > 0 && health.data.every((s) => s.availability === 'error'))
   const servfail = healthMetric(dnsHealth, 'servfail')
+  // No failure share is fine where no lookups are made. Beside arriving
+  // queries, or when those could not be read, something is missing.
+  const noShare = servfail.state === 'empty'
+  const quietDns = dnsOk && !rows.some((r) => dnsReading(r.avg_value) > 0)
   const sources = [
-    { id: 'inventory', title: 'Inventory', feed: data, bad: slices.length === 3,
-      // The server's own mark: it answered with an earlier copy, however new the reply is.
-      stale: totals.stale === true, older: totals.stale === true && !data.error,
+    { id: 'inventory', title: 'Inventory', feed: data, bad: slices.length === 3, stale: older, older,
       without: 'Hosts, subnets and leases cannot be checked. Bloxsmith tries again every 30 seconds.',
       partial: slices.length > 0 && slices, kept: data.data ? `${n0(hosts.length)} ${noun(hosts.length, 'host')} and ${n0(subnets.length)} ${noun(subnets.length, 'subnet')}` : '' },
     { id: 'security', title: 'Security', feed: sec, bad: !secOk, reason: sec.data?.availability === 'error' ? sec.data.reason : '', stale: security.stale, partial: secOk && events.complete === false,
@@ -270,16 +274,17 @@ function useBoard(dns, dnsHealth, licenses, audit) {
     { id: 'lists', title: 'Website list changes', feed: sitelists, bad: !Array.isArray(sitelists.data?.proposals), without: 'A change waiting for your approval may be missing.',
       kept: `${n0(sitelists.data?.proposals?.length)} waiting` },
     { id: 'lookups', title: 'DNS answers', feed: dnsHealth, bad: servfail.state === 'error', without: 'The share of failed lookups is not known.',
-      kept: servfail.state === 'ok' ? `${servfail.text} failed` : '', none: servfail.state === 'empty' },
-  ].map((s) => ({ ...s, state: sourceState(s) }))
+      kept: servfail.state === 'ok' ? `${servfail.text} failed` : '', none: noShare,
+      partial: noShare && !dns.loading && !quietDns && ['the share of failed lookups'] },
+  ].map((s) => ({ ...s, state: s.none && dns.loading ? 'loading' : sourceState(s) }))
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, sources, data: data.data, events, proposals: sitelists.data?.proposals,
+  return { board, older, coverage, issuesChecked, sources, data: data.data, events, proposals: sitelists.data?.proposals,
     lookups: HEALTH_LINE.map(([key, label]) => [label, shown(healthMetric(dnsHealth, key))]), noneLabel, feedDown, fetchedAt, security, allRead, reading, stale: stale || security.stale, inventoryStale,
     // Every read the service states and issues are worked out from.
     via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,
-    inventory: { via: data.via, hosts, subnets, zones: sliceState(data.data, 'zones').rows, totals, readAtRef: data.readAtRef, loading: data.loading, stale: inventoryStale,
+    inventory: { via: data.via, hosts, subnets, zones: sliceState(data.data, 'zones').rows, totals, readAtRef: data.readAtRef, loading: data.loading, stale: inventoryStale, older,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
   }
 }
@@ -483,7 +488,7 @@ function appVersionLabel(info, installedVersion, checkError) {
 function Updated({ board }) {
   const { info, checkError, checkPending } = useUpdate()
   const { data: appStatus } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
-  const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
+  const label = board.feedDown ? 'Information is unavailable' : board.older ? 'Showing an earlier copy' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
   const versionLabel = appVersionLabel(info, appStatus?.version, checkError || !navigator.onLine || checkPending)
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">

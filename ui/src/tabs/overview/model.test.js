@@ -522,13 +522,12 @@ test('never a healthy heading over a network listed as nearly full', () => {
   assert.deepEqual([heading.tone, heading.word, heading.detail], ['warn', 'Review recommended', '1 item across 1 of 5 services'])
 })
 
-test('a degraded, waiting or unknown host, an earlier copy and an expired license each stop the all-clear', () => {
+test('a degraded or unknown host and an earlier copy each stop the all-clear; a host waiting to be set up does not', () => {
   const ok = { tone: 'ok', word: 'All services healthy' }
   const clear = (change, more = {}) => { const board = clearBoard(); change(board); return allClear({ verdict: ok, problems: [], board, ...more }) }
-  for (const status of ['degraded', 'pending', 'unknown', '', undefined, 'brand-new-word']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), false, String(status))
-  for (const status of ['online', 'ok', 'active']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), true, status)
+  for (const status of ['degraded', 'unknown', '', undefined, 'brand-new-word']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), false, String(status))
+  for (const status of ['online', 'ok', 'active', 'pending', 'Pending']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), true, status)
   assert.equal(clear(b => { b.data._totals.stale = true }), false)
-  assert.equal(clear(() => {}, { expired: 1 }), false)
   assert.equal(provenVerdict(ok, { calm: false, sources: [{ state: 'ok' }], hosts: [{ status: 'degraded' }] }).word, 'Status unconfirmed')
 })
 
@@ -537,15 +536,22 @@ test('hosts in no good state are named, three at most', () => {
   assert.equal(model.unsureHostWords([host('a', 'online'), host('b', 'offline')]), '')
   assert.equal(model.unsureHostWords([host('a', 'degraded')]), '1 host is not confirmed as working: a (Review).')
   assert.equal(model.unsureHostWords([host('a', 'degraded'), host('b', 'pending'), host('c', ''), host('d', 'unknown')]),
-    '4 hosts are not confirmed as working: a (Review), b (Pending), c (Unknown) and 1 more.')
+    '3 hosts are not confirmed as working: a (Review), c (Unknown), d (Unknown). 1 host is waiting to be set up: b.')
 })
 
-test('a network on its own line is not counted again beside the line that counts it', () => {
+test('each nearly full network counts once, listed or not, and the line that sums them does not', () => {
   const services = ['IPAM', 'Hosts'].map(name => ({ name }))
   const verdict = { tone: 'warn', word: 'Review recommended', line: '' }
   const networks = withNetworks([], boardOf([net(1, 249), net(2, 240)]))
-  assert.equal(listHeading(verdict, [...networks, FULL_LINE], services).detail, '1 item across 1 of 2 services')
-  assert.equal(listHeading(verdict, [...networks, { key: 'capacity', entity: 'subnet', service: 'IPAM', sev: 'warn' }], services).detail, '1 item across 1 of 2 services')
+  assert.equal(listHeading(verdict, [...networks, FULL_LINE], services, 2).detail, '2 items across 1 of 2 services')
+  assert.equal(listHeading(verdict, [...networks, { key: 'capacity', entity: 'subnet', service: 'IPAM', sev: 'warn' }], services, 2).detail, '2 items across 1 of 2 services')
+  // Six counted, five listed: it never reads better as it gets worse.
+  const six = withNetworks([FULL_LINE], boardOf(Array.from({ length: 6 }, (_, i) => net(i + 1, 249 - i))))
+  assert.equal(listHeading(verdict, six, services, 6).detail, '6 items across 1 of 2 services')
+  // One counted and not listed, beside one listed that Infoblox does not count.
+  assert.equal(listHeading(verdict, withNetworks([FULL_LINE], boardOf([nearly, tiny], [], { subnetsCrit: 1 })), services, 1).detail, '2 items across 1 of 2 services')
+  // A line about networks from 70% up is an item of its own while none is nearly full.
+  assert.equal(listHeading(verdict, [{ key: 'subnet-utilization', service: 'IPAM', sev: 'warn' }], services, 0).detail, '1 item across 1 of 2 services')
   // No such line: the networks are the items.
   assert.equal(listHeading(verdict, networks, services).detail, '2 items across 1 of 2 services')
 })
@@ -562,4 +568,14 @@ test('the network being read stays listed as the sixth, until it is no longer ne
 test('a service not checked is named even when something else is wrong', () => {
   const s = (name, sev, word, partial) => ({ name, v: { sev, word }, b: { partial } })
   assert.deepEqual(model.uncheckedServices([s('DNS', 'ok', 'Healthy'), s('DHCP', 'crit', 'Needs action'), s('IPAM', 'none', 'Not checked'), s('Hosts', 'none', 'Checking'), s('Security', 'crit', 'Needs action', true)]), ['IPAM', 'Security'])
+})
+
+test('a network rounded up to 90% is an open problem on its service too, and its own line says it once', () => {
+  const b = { name: 'IPAM', href: '#network', n: 0, nearlyFull: 1, issues: [] }
+  assert.deepEqual(openProblems(b).map(r => [r.key, r.title]), [['subnet-full', '1 subnet is nearly full']])
+  const board = boardOf([nearly], [b], { subnetsCrit: 0 })
+  assert.deepEqual(withNetworks(rankProblems(board, NOW), board).map(r => r.key), ['network:1'])
+  // Infoblox's own count, when it has one, is the one said.
+  assert.equal(openProblems({ ...b, n: 3, nearlyFull: 4 })[0].title, '3 subnets are 90% full or more')
+  assert.deepEqual(openProblems({ ...b, nearlyFull: 0 }), [])
 })

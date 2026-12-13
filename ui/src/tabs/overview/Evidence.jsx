@@ -85,7 +85,7 @@ export function ProblemActions({ r }) {
 export function Evidence({ r, board }) {
   return (
     <>
-      {r.network ? <Network n={r.network} readAt={board.inventory?.readAtRef?.current} /> : <Known r={r} board={board} />}
+      {r.network ? <Network n={r.network} readAt={board.inventory?.older ? null : board.inventory?.readAtRef?.current} /> : <Known r={r} board={board} />}
       <ProblemActions r={r} />
     </>
   )

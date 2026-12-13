@@ -216,8 +216,10 @@ function healthProblem(b) {
  * problem too, or the tile would say Review over an empty list and row.
  */
 function fullProblem(b) {
-  if (b.name !== 'IPAM' || !(b.n > 0) || b.issues.some((r) => r.sev === 'crit' || r.sev === 'warn')) return null
-  const title = `${b.n.toLocaleString()} ${b.n === 1 ? 'subnet is' : 'subnets are'} 90% full or more`
+  if (b.name !== 'IPAM' || !(b.n > 0 || b.nearlyFull > 0) || b.issues.some((r) => r.sev === 'crit' || r.sev === 'warn')) return null
+  // Infoblox counts 89.6% as under 90, while the page rounds it to 90%.
+  const n = b.n > 0 ? b.n : b.nearlyFull
+  const title = `${n.toLocaleString()} ${n === 1 ? 'subnet is' : 'subnets are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
   return { key: 'subnet-full', sev: 'warn', title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
 }
 
@@ -349,13 +351,17 @@ export function changeWords(c) {
  * action" and "8 items across 4 of 5 services". A state with nothing listed
  * keeps the verdict's own line.
  */
-export function listHeading(verdict, problems, services) {
+export function listHeading(verdict, problems, services, nearlyFull = 0) {
   const base = { tone: verdict.tone, word: verdict.word, detail: verdict.line }
   if (!problems.length || (verdict.tone !== 'crit' && verdict.tone !== 'warn')) return base
   const names = new Set(services.map((s) => s.name))
-  // A network on a line of its own is already in the line that counts them.
-  const counts = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
-  const total = problems.some(counts) ? problems.filter((r) => !r.network).length : problems.length
+  // Each nearly full network counts once, with a line of its own or not, and
+  // the line that only adds them up is then not one more.
+  const sums = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
+  const rows = problems.filter((r) => r.network)
+  const known = problems.some(sums) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
+  const networks = Math.max(rows.length, known)
+  const total = networks ? problems.filter((r) => !r.network && !sums(r)).length + networks : problems.length
   const hit = new Set(problems.map((r) => r.service).filter((n) => names.has(n))).size
   const items = `${total} ${total === 1 ? 'item' : 'items'}`
   return { ...base, detail: hit ? `${items} across ${hit} of ${services.length} services` : items }
@@ -415,8 +421,8 @@ const countedFull = (subnets) => subnets.filter((n) => {
   return (known ? (used / total) * 100 : pct) >= 90
 })
 
-/** Whether any network would get a line of its own as nearly full. */
-export const anyNearlyFull = (subnets) => measuredNetworks(listed(subnets))[0]?.use.state === 'crit'
+/** How many of the networks read would get a line of their own as nearly full. */
+export const nearlyFullCount = (subnets) => measuredNetworks(listed(subnets)).filter(({ use }) => use.state === 'crit').length
 
 /**
  * The ranked list with each nearly full network on a line of its own. They rank
@@ -439,7 +445,8 @@ export function withNetworks(problems, board, keep = null) {
   }))
   const crit = board.inventory?.totals?.subnetsCrit
   const counted = countedFull(board.inventory.subnets)
-  const allListed = counted.length === crit && counted.every((n) => shown.some((s) => s.n === n))
+  // With no count from Infoblox, the line knows only of the networks read.
+  const allListed = counted.every((n) => shown.some((s) => s.n === n)) && (crit > 0 ? counted.length === crit : shown.length === full.length)
   const rest = problems.filter((r) => r.key !== 'subnet-full' || !allListed)
   const at = rest.findIndex((r) => (SEV_RANK[r.sev] - SEV_RANK[sev] || KIND_RANK(r.entity === 'subnet' ? 'subnet' : r.key) - KIND_RANK('subnet')) >= 0)
   return at < 0 ? [...rest, ...rows] : [...rest.slice(0, at), ...rows, ...rest.slice(at)]
@@ -526,26 +533,35 @@ export const isRefused = ({ feed, reason }) => isNoPermission(feed.error) || [40
  * fresh, every service is healthy and nothing is open. A missing slice, a list
  * cut short or a count nobody sent each leave it unproven.
  */
-export function allClear({ verdict, problems, board, expired = 0 }) {
+export function allClear({ verdict, problems, board }) {
   const { sources = [], inventory = {}, data } = board
   const t = data?._totals ?? {}
   return verdict.tone === 'ok' && problems.length === 0 && sources.length > 0 && sources.every((s) => s.state === 'ok') &&
     ['hosts', 'subnets', 'leases'].every((name) => sliceState(data, name).status !== 'error') &&
     Number.isFinite(t.hosts) && listed(inventory.hosts).length >= t.hosts && unsureHosts(inventory.hosts).length === 0 &&
-    Number.isFinite(t.subnets) && t.subnetsCrit === 0 && t.degraded !== true && t.stale !== true && !expired
+    Number.isFinite(t.subnets) && t.subnetsCrit === 0 && t.degraded !== true && t.stale !== true
 }
 
-/** Hosts that are neither online nor offline: degraded, waiting, or in no state anybody knows. */
-export const unsureHosts = (hosts) => listed(hosts).filter((h) => !['active', 'offline'].includes(statusBucket(h.status)))
+// Waiting to be set up is a normal step, not a fault (hostTriage.js says the same words).
+const isWaiting = (h) => String(h.status ?? '').trim().toLowerCase() === 'pending'
+
+/** Hosts that should be working and are not known to be: degraded, or in no state anybody knows. */
+export const unsureHosts = (hosts) => listed(hosts).filter((h) => !['active', 'offline'].includes(statusBucket(h.status)) && !isWaiting(h))
 
 const HOSTS_NAMED = 3
-/** "2 hosts are not confirmed as working: branch-a (Review), branch-b (Unknown).", or ''. */
-export function unsureHostWords(hosts) {
-  const all = unsureHosts(hosts)
+const naming = (all, say, name) => {
   if (!all.length) return ''
-  const word = (s) => hostStatusWord(s) ?? (String(s ?? '').trim().replace(/^./, (c) => c.toUpperCase()) || 'Unknown')
   const more = all.length - HOSTS_NAMED
-  return `${number(all.length)} ${all.length === 1 ? 'host is' : 'hosts are'} not confirmed as working: ${all.slice(0, HOSTS_NAMED).map((h) => `${h.name || h.ip || 'No name'} (${word(h.status)})`).join(', ')}${more > 0 ? ` and ${number(more)} more` : ''}.`
+  return `${number(all.length)} ${all.length === 1 ? 'host is' : 'hosts are'} ${say}: ${all.slice(0, HOSTS_NAMED).map(name).join(', ')}${more > 0 ? ` and ${number(more)} more` : ''}.`
+}
+/** "2 hosts are not confirmed as working: branch-a (Review), branch-b (Unknown).", then those waiting to be set up, or ''. */
+export function unsureHostWords(hosts) {
+  const called = (h) => h.name || h.ip || 'No name'
+  const word = (s) => hostStatusWord(s) ?? (String(s ?? '').trim().replace(/^./, (c) => c.toUpperCase()) || 'Unknown')
+  return [
+    naming(unsureHosts(hosts), 'not confirmed as working', (h) => `${called(h)} (${word(h.status)})`),
+    naming(listed(hosts).filter(isWaiting), 'waiting to be set up', called),
+  ].filter(Boolean).join(' ')
 }
 
 /** The services whose check is missing or short, whatever else is wrong with them. */
