@@ -56,9 +56,23 @@ export function setView(next) {
   if (!same) tell()
 }
 
-/** The note is on screen, so the next visit must not show it again. */
+let seen = false
+/** The note is on screen, so the next visit must not show it again. A view
+ *  another tab saved since this one opened is an answer, so it is taken up here
+ *  and never written over. */
 export function offerSeen() {
-  if (offer) save(current)
+  if (!offer || seen) return
+  seen = true
+  let saved
+  try {
+    saved = localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return
+  }
+  if (saved === null) return save(current)
+  current = normalizeView(saved)
+  offer = false
+  tell()
 }
 
 export function subscribeView(listener) {

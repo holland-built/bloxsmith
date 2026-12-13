@@ -683,6 +683,69 @@ test('13: when the phone menu cannot load, the app says so and the page stays us
   await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
 });
 
+for (const touch of [false, true]) test.describe(touch ? 'reload by tap' : 'reload by mouse', () => {
+  test.use({ hasTouch: touch, isMobile: touch, viewport: { width: 390, height: 844 } });
+  test(`13: when the phone menu cannot load, Reload the page works ${touch ? 'by tap' : 'with the mouse'}`, async ({ page }) => {
+    await world(page);
+    await page.route(/PhoneMenu-/, (r) => r.abort());
+    await page.goto('/#network');
+    await menuButton(page).click();
+    await expect(page.getByRole('alert')).toHaveText('The menu could not load.');
+    await page.evaluate(() => { (window as Window & { before?: boolean }).before = true; });
+    await page.unroute(/PhoneMenu-/);
+    const b = (await page.getByRole('button', { name: 'Reload the page', exact: true }).boundingBox())!;
+    const at = [b.x + b.width / 2, b.y + b.height / 2] as const;
+    // A person's press is down, then up a moment later.
+    if (touch) await page.touchscreen.tap(...at);
+    else await page.mouse.click(...at, { delay: 80 });
+    await expect.poll(() => page.evaluate(() => (window as Window & { before?: boolean }).before ?? false).catch(() => true)).toBe(false);
+    await menuButton(page).click();
+    await expect(menu(page)).toBeVisible();
+  });
+});
+
+for (const [width, height, touch] of [[390, 844, true], [800, 900, false], [1440, 900, false]] as const) test.describe(`header at ${width}`, () => {
+  test.use({ hasTouch: touch, isMobile: touch, viewport: { width, height } });
+  const headerBottom = (page: Page) => page.locator('header.frame-top').evaluate((el) => el.getBoundingClientRect().bottom);
+  test(`14: ${width}px${touch ? ' with touch' : ''} and two accounts, a heading scrolled to stops below the whole header`, async ({ page }) => {
+    await world(page);
+    await page.goto('/#visibility');
+    await expect(page.locator('header button.frame-conn')).toBeVisible();
+    await expect(page.locator('.vis-cat')).toHaveCount(4);
+    for (const i of [1, 2, 0]) {
+      const tile = page.locator('.vis-tile').nth(i);
+      await tile.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      if (touch) await tile.tap(); else await tile.click();
+      let last = -1;
+      await expect.poll(async () => { const now = await page.evaluate(() => scrollY); const still = now === last; last = now; return still; }, { intervals: [250] }).toBe(true);
+      const head = await page.locator(`#vis-cat-${i}`).evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, view: innerHeight }; });
+      const header = await headerBottom(page);
+      expect(head.top, `category ${i} under a ${header}px header`).toBeGreaterThanOrEqual(header);
+      expect(head.bottom).toBeLessThanOrEqual(head.view);
+    }
+  });
+  test(`14: ${width}px${touch ? ' with touch' : ''}, Shift+Tab up the page never puts focus under the header`, async ({ page }) => {
+    await world(page);
+    await page.goto('/#visibility');
+    await expect(page.locator('header button.frame-conn')).toBeVisible();
+    await expect(page.locator('.vis-cat')).toHaveCount(4);
+    await page.evaluate(() => {
+      scrollTo(0, document.documentElement.scrollHeight);
+      [...document.querySelectorAll<HTMLElement>('main :is(a[href], button, summary)')].filter((el) => el.getClientRects().length && !el.closest('[hidden]')).at(-1)!.focus();
+    });
+    let checked = 0;
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press('Shift+Tab');
+      await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+      const at = await page.evaluate(() => { const el = document.activeElement!; const r = el.getBoundingClientRect(); return { main: !!el.closest('main') && el.tagName !== 'MAIN', top: r.top, name: el.getAttribute('aria-label') || el.textContent?.slice(0, 40) }; });
+      if (!at.main) break;
+      checked++;
+      expect(at.top, `${at.name}`).toBeGreaterThanOrEqual(await headerBottom(page));
+    }
+    expect(checked).toBeGreaterThan(8);
+  });
+});
+
 test('9: when the Novice menu cannot load its look, its five choices and the way to the rest still work', async ({ page }) => {
   await world(page);
   await page.route(/NoviceRail-/, (r) => r.abort());
@@ -692,6 +755,73 @@ test('9: when the Novice menu cannot load its look, its five choices and the way
   await expect(page).toHaveURL(/#demos$/);
   await allPages(nav(page)).click();
   await expectView(page, 'Advanced');
+});
+
+// ---------- failures and search in Novice ----------
+
+test('2: in Novice a failed Preview says so in plain words, changes nothing, and the next one works', async ({ page }) => {
+  const { sent } = await jobWorld(page);
+  let broken = true;
+  await page.route('**/api/selfservice/allocate', (r) => (broken ? json(r, { ok: false, error: 'HTTP 502' }, 502) : r.fallback()));
+  const box = await printer(page);
+  await expectView(page, 'Novice');
+  await nextStep(box, 4, 'Check what will be made');
+  const said = box.getByRole('alert');
+  await expect(said).toHaveText('Bloxsmith could not reach the service. Check your connection. Try again.');
+  await expect(apply(box)).toHaveCount(0);
+  await twice(page);
+  await expect(said).toHaveText('Bloxsmith could not reach the service. Check your connection. Try again.');
+  expect(sent).toEqual([]);
+  broken = false;
+  await box.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  await expect(apply(box)).toBeEnabled();
+});
+
+test('2: in Novice an address taken after the Preview is not called built, and a new Preview shows the next one', async ({ page }) => {
+  const { sent, gate } = await jobWorld(page);
+  const box = await printer(page);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  gate.fail = { ok: false, error: 'The address 10.30.1.7 is already in use.' };
+  await apply(box).click();
+  await expect(box).toContainText('The address 10.30.1.7 is already in use.');
+  await twice(page);
+  await expect(box).toContainText('The address 10.30.1.7 is already in use.');
+  await expectStep(box, 4, 'Check what will be made');
+  await expect(box).not.toContainText('is reserved for');
+  expect(sent.map((s) => s.body.dry)).toEqual([true, false]);
+  // Infoblox now has another one free.
+  await page.route('**/api/selfservice/allocate', (r) => json(r, { ok: true, dry_run: true, addresses: [{ address: '10.30.1.8' }], fixed_address: { address: '10.30.1.8', mac: 'aa:bb:cc:dd:ee:07', name: 'printer-07' } }));
+  await box.getByRole('button', { name: 'Back', exact: true }).click();
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.8');
+  await expect(box.locator('[data-write-preview]')).not.toContainText('10.30.1.7');
+});
+
+test('6: in Novice both searches open pages that are on and never offer one that is switched off', async ({ page }) => {
+  await world(page, { groups: { demo: false } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview');
+  await expectView(page, 'Novice');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const box = page.locator('[data-onebox]');
+  await box.fill('Demo server');
+  await expect(page.getByRole('search')).not.toContainText('Enter: Demo server');
+  await page.keyboard.press('ControlOrMeta+k');
+  await palette.locator('input').fill('Demo server');
+  // The one row left offers the typed words to the AI.
+  await expect(palette.getByRole('option')).toHaveCount(1);
+  await expect(palette.getByRole('option')).toContainText('Ask the AI');
+  // A page Novice leaves out of its menu is still found.
+  await palette.locator('input').fill('Monthly results');
+  await expect(palette.getByRole('option').first()).toContainText('Monthly results');
+  await page.keyboard.press('Escape');
+  await box.fill('Monthly results');
+  await expect(page.getByRole('search')).toContainText('Enter: Monthly results');
+  await box.press('Enter');
+  await expect(page).toHaveURL(/#value$/);
+  await expectView(page, 'Novice');
 });
 
 // ---------- fit ----------

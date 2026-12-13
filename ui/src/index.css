@@ -552,7 +552,8 @@ html[data-density="compact"] {
   [data-card-grid] { --grid-tracks: 6; }
 }
 
-html { background: var(--color-bg); scroll-padding-top: calc(var(--frame-top) + 48px); }
+/* --header-height is the header's measured height (lib/headerHeight.js). */
+html { background: var(--color-bg); scroll-padding-top: calc(var(--header-height, var(--frame-top)) + 16px); }
 /* Below md the job bar is fixed along the bottom (JobNav.jsx, h-14). Anything
    scrolled into view, by Tab or by a link, stops above it, not under it. */
 @media (width < 48rem) { html { scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); } }

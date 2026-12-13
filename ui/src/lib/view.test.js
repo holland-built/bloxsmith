@@ -77,3 +77,25 @@ for (const blocked of ['read', 'write', 'read and write']) {
     mod.offerSeen()
   })
 }
+
+for (const saved of ['novice', 'advanced']) {
+  test(`a tab opened before another one saved ${saved} follows that choice and does not write over it`, async () => {
+    const { mod, map } = await load({ theme: 'dark' })
+    assert.equal(mod.getOffer(), true)
+    map.set('bloxsmith.view', saved) // the other tab
+    let told = 0
+    mod.subscribeView(() => { told += 1 })
+    mod.offerSeen()
+    assert.equal(map.get('bloxsmith.view'), saved)
+    assert.equal(mod.getView(), saved)
+    assert.equal(mod.getOffer(), false)
+    assert.equal(told, 1)
+  })
+}
+
+test('the note stays up when it is drawn twice in one visit', async () => {
+  const { mod } = await load({ theme: 'dark' })
+  mod.offerSeen()
+  mod.offerSeen()
+  assert.equal(mod.getOffer(), true)
+})

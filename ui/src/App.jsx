@@ -72,6 +72,7 @@ const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
 import HeaderOrder from './components/HeaderOrder.jsx'
+import { followHeader } from './lib/headerHeight.js'
 import OneBox from './components/OneBox.jsx'
 import { JobRail, NavIcon } from './components/JobNav.jsx'
 import { navPages } from './lib/navPages.js'
@@ -254,7 +255,7 @@ class SettingsBoundary extends Component {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div className="fixed top-4 inset-x-4 z-[200] flex flex-wrap items-center gap-3 border border-border bg-card p-4 text-copy text-txt">
+      <div data-load-failed="" className="fixed top-4 inset-x-4 z-[200] flex flex-wrap items-center gap-3 border border-border bg-card p-4 text-copy text-txt">
         <span role="alert" className="flex-1">{this.props.what || 'Settings'} could not load.</span>
         <button type="button" ref={(el) => el?.focus()} onClick={() => location.reload()} className={SHEET_BTN}>Reload the page</button>
         <button type="button" onClick={this.props.onClose} className={SHEET_BTN}>Close</button>
@@ -477,6 +478,9 @@ export default function App() {
     const onDocClick = (e) => {
       if (menuRef.current?.contains(e.target)) return
       if (btnRefs.current[openGroup]?.contains(e.target)) return
+      // The "could not load" message stands in for the menu. Closing it on the
+      // press would take its buttons away before the click reached them.
+      if (e.target.closest?.('[data-load-failed]')) return
       setOpenGroup(null)
     }
     const onKey = (e) => {
@@ -616,7 +620,7 @@ export default function App() {
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} />
             <div className="frame-col">
-              <header className="frame-top">
+              <header ref={followHeader} className="frame-top">
                 <HeaderOrder>
                 <div key="lead" className="frame-lead">
                   <span className="frame-phone-logo">{logo}</span>
