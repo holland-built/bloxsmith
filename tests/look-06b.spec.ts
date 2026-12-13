@@ -733,3 +733,93 @@ test('R3-4: on a phone on its side the foot of the drawer scrolls with the list'
   await page.keyboard.press('Enter');
   await expect(settings(page)).toBeVisible();
 });
+
+// ---------- round 4 ----------
+
+/** The Cmd+K search's file never arrives. */
+const slowSearch = (page: Page) => page.route('**/assets/Palette-*.js', () => new Promise(() => {}));
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('R4-2: on a phone a search still loading closes with a tap beside it, and the page behind is not pressed', async ({ page }) => {
+    await world(page);
+    await slowSearch(page);
+    await page.goto('/#reports');
+    const behind = page.locator('main a[href^="#"]').first();
+    await behind.scrollIntoViewIfNeeded();
+    const at = (await behind.boundingBox())!;
+    const find = header(page).getByRole('button', { name: 'Search', exact: true });
+    await find.tap();
+    const search = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(search).toBeVisible();
+    const bar = (await search.boundingBox())!;
+    const y = at.y + at.height / 2;
+    expect(y < bar.y || y > bar.y + bar.height, 'the link is clear of the search box').toBe(true);
+    await page.touchscreen.tap(at.x + at.width / 2, y);
+    await expect(search).toHaveCount(0);
+    await expect(find).toBeFocused();
+    await expect(page).toHaveURL(/#reports$/);
+  });
+});
+
+for (const width of [1440, 1000]) test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width, height: 900 } });
+  test(`R4-5: ${width}px: a finger gets a 44px fold arrow, and every group name stays on one line, clear of its mark`, async ({ page }) => {
+    await world(page);
+    await page.goto('/#automate');
+    const names = rail(page).locator('.menu-group-link');
+    await expect(names).toHaveCount(6);
+    for (const fold of await rail(page).locator('.menu-group-heading').all()) {
+      const b = (await fold.boundingBox())!;
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+    }
+    for (const name of await names.all()) {
+      const [height, over, gap] = await name.evaluate((a) => {
+        const r = document.createRange(); r.selectNodeContents(a);
+        const words = r.getBoundingClientRect(), row = a.getBoundingClientRect(), m = getComputedStyle(a, '::after');
+        return [row.height, words.right - row.right, m.content === 'none' ? 99 : words.left - row.left - parseFloat(m.left) - parseFloat(m.width)];
+      });
+      expect(height, 'on one line').toBeLessThan(48);
+      expect(over, 'inside its row').toBeLessThanOrEqual(0);
+      expect(gap, 'clear of the mark').toBeGreaterThanOrEqual(3);
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test('R4-3: at 1000px the Novice menu that cannot load still shows All pages in full', async ({ page }) => {
+  await world(page);
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.route('**/assets/NoviceRail-*.js', (r) => r.abort('failed'));
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto('/#network');
+  const all = rail(page).getByRole('button', { name: 'All pages, reports and settings' });
+  await expect(all).toBeVisible();
+  const b = (await all.boundingBox())!;
+  expect(b.width).toBeGreaterThan(150);
+  expect(await all.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('R4-4: Escape in a search still loading gives the keyboard back, and typing after Enter takes the Enter back', async ({ page }) => {
+  await world(page);
+  let arrive!: () => void;
+  const held = new Promise<void>((r) => { arrive = r; });
+  await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#network');
+  const find = header(page).getByRole('button', { name: 'Search', exact: true });
+  const search = page.getByRole('dialog', { name: 'Command palette' });
+  await find.click();
+  await expect(search.locator('input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(find).toBeFocused();
+  await find.click();
+  await page.keyboard.type('incid');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('ents');
+  arrive();
+  await expect(search.getByRole('option').first()).toHaveText('Incidents');
+  await expect(search.locator('input')).toHaveValue('incidents');
+  await expect(page).toHaveURL(/#network$/);
+});

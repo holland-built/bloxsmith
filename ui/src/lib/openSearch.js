@@ -18,12 +18,18 @@ const subscribe = (l) => {
 /** The header's Search button, the same as Cmd+K. */
 export const openSearch = () => set({ opener: document.activeElement, text: '', enter: false })
 export const closeSearch = () => search && set(null)
+/** Closed without picking anything: the keyboard goes back to what opened it. */
+export const leaveSearch = () => {
+  const from = search?.opener
+  closeSearch()
+  from?.focus?.({ preventScroll: true })
+}
 export const useSearch = () => useSyncExternalStore(subscribe, () => search)
 
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
-    if (search) closeSearch()
+    if (search) leaveSearch()
     else openSearch()
-  } else if (e.key === 'Escape') closeSearch()
+  } else if (e.key === 'Escape' && search) leaveSearch()
 })

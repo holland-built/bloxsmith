@@ -38,7 +38,7 @@ const PageIndex = lazy(() => import('./components/PageIndex.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
 import { MACHINE_TEXT } from './lib/machineText.js'
-import { closeSearch, openSearch, useSearch } from './lib/openSearch.js'
+import { closeSearch, leaveSearch, openSearch, useSearch } from './lib/openSearch.js'
 import UpdateButton from './components/UpdateButton.jsx'
 import { updateReady, useUpdate } from './lib/updateState.js'
 import ConnStatus, { LastRead, RefreshControl } from './components/ConnStatus.jsx'
@@ -64,13 +64,14 @@ const Palette = lazy(() => import('./components/Palette.jsx'))
 function Search(props) {
   const search = useSearch()
   return search && (
-    <SettingsBoundary what="Search" onClose={closeSearch}>
-      <Suspense fallback={
+    <SettingsBoundary what="Search" onClose={leaveSearch}>
+      <Suspense fallback={<>
+        <button type="button" tabIndex={-1} aria-label="Close search" className="fixed inset-0 z-[200] cursor-default bg-[var(--color-scrim)]" onClick={leaveSearch} />
         <div role="dialog" aria-label="Command palette" className="search-wait">
           <input {...MACHINE_TEXT} autoFocus aria-label="Search tabs, IP or hostname" placeholder="Search… (tabs, IP, hostname)"
-            onChange={(e) => { search.text = e.target.value }} onKeyDown={(e) => { if (e.key === 'Enter') search.enter = true; else if (e.key === 'Tab') e.preventDefault() }} />
+            onChange={(e) => { search.text = e.target.value; search.enter = false }} onKeyDown={(e) => { if (e.key === 'Enter') search.enter = true; else if (e.key === 'Tab') e.preventDefault() }} />
         </div>
-      }><Palette {...props} search={search} onClose={closeSearch} /></Suspense>
+      </>}><Palette {...props} search={search} onClose={closeSearch} /></Suspense>
     </SettingsBoundary>
   )
 }

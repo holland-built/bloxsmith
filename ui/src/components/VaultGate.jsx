@@ -1,5 +1,5 @@
 import TextInput from './ax/TextInput.jsx'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FeedUnavailable, FieldError, FIELD_CLS } from './ui.jsx'
 import { vpost } from '../lib/authFetch.js'
 import { shareResult } from '../lib/api.js'
@@ -108,6 +108,23 @@ function Unlock({ onDone }) {
   )
 }
 
+// A setup file that cannot be fetched must not leave a first-time user on a blank
+// page. What was saved so far is kept by the server, so a reload carries on.
+class SetupBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Screen>
+        <div className="text-copy font-semibold mb-5">Bloxsmith</div>
+        <p role="alert" className="text-copy">Setup could not load.</p>
+        <button type="button" className={btnCls} onClick={() => location.reload()}>Reload</button>
+      </Screen>
+    )
+  }
+}
+
 export default function VaultGate({ children }) {
   const [st, setSt] = useState(null)
   const [statusError, setStatusError] = useState(false)
@@ -171,5 +188,5 @@ export default function VaultGate({ children }) {
   if (!st.vaultMode) return children
   if (st.exists && !st.unlocked) return <Unlock onDone={ready} />
   if (!setupRequired(st)) return children
-  return <Suspense fallback={<p role="status" className="px-4 py-8">Loading Get started…</p>}><GetStarted status={st} onDone={ready} /></Suspense>
+  return <SetupBoundary><Suspense fallback={<p role="status" className="px-4 py-8">Loading Get started…</p>}><GetStarted status={st} onDone={ready} /></Suspense></SetupBoundary>
 }

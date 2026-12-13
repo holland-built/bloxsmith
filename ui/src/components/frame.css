@@ -173,7 +173,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-tenant { position: static; }
 }
 /* The search box while its file is on its way, where the search will be. */
-.search-wait { position: fixed; z-index: 200; top: 18vh; inset-inline: 0; max-width: 420px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-card); box-shadow: 0 0 0 100vmax var(--color-scrim); }
+.search-wait { position: fixed; z-index: 200; top: 18vh; inset-inline: 0; max-width: 420px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-card); }
 .search-wait input { width: 100%; padding: 12px 16px; background: transparent; color: var(--color-txt); font-size: var(--text-copy); outline: 2px solid var(--color-accent-mark); outline-offset: -2px; border-radius: inherit; }
 @media (max-width: 379px) { [data-theme-toggle] { display: none; } }
 @media (max-width: 365px) { .frame-view button { padding-inline: 6px; } }
@@ -233,10 +233,19 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-read { gap: 2px; }
   .frame-rail { --text-label: 13px; }
   .frame-rail [role='group'] .menu-page { padding-inline-end: 18px; }
-  .frame-rail .menu-group-heading { width: 24px; padding-inline-end: 4px; }
+  .frame-rail .menu-group-link + .menu-group-heading { width: 24px; padding-inline-end: 4px; }
   .frame-rail .menu-group-link { gap: 8px; }
-  /* No room beside the longest name, so the mark is a bar at the left edge. */
+}
+/* No room beside the longest name, so the mark is a bar at the left edge. */
+@media (max-width: 1160px), (pointer: coarse) {
   .frame-rail .menu-group-link[aria-current='page']::after { inset-inline: 0 auto; top: calc(50% - 9px); width: 3px; height: 18px; }
+}
+/* A finger gets a full-size fold arrow; the slim menu gives up its side room for it. */
+@media (pointer: coarse) { .frame-rail .menu-group-link + .menu-group-heading { width: 44px; padding-inline-end: 14px; } }
+@media (pointer: coarse) and (max-width: 1160px) {
+  .frame-rail-inner { --rail-side: 3px; }
+  .menu-group-row { gap: 0; }
+  .frame-rail .menu-group-link { gap: 6px; padding-inline-start: 6px; }
 }
 /* Narrower still: the purposes have the row, the account starts the next. */
 @media (min-width: 768px) and (max-width: 940px) { .frame-where { flex-basis: calc(100% - 240px); } .frame-purpose + .frame-where { padding-inline-start: 0; background: none; } .frame-context > .frame-where { min-height: 40px; } }
