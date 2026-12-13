@@ -4,7 +4,8 @@ import { failureText } from './api.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 
 // Shared Preview -> Apply driver for both cards. Preview posts with dry:true so
-// the server does the validating; apply re-posts the same body with dry:false.
+// the server does the validating; apply re-posts the same body with dry:false
+// and the account the preview was made for, which the server refuses on any other.
 // Every field setter goes through markStale, so a preview can never outlive the
 // inputs that produced it.
 export function useWriteFlow(url) {
@@ -13,6 +14,7 @@ export function useWriteFlow(url) {
   const [preview, setPreview] = useState(null)
   // The whole preview answer, for notes the preview body does not carry.
   const [previewReply, setPreviewReply] = useState(null)
+  const account = previewReply?.account
   const [message, setMessage] = useState(null)
   const [error, setError] = useState(null)
   // Which way the change went (the reply's `_via`), for the line after it.
@@ -86,7 +88,7 @@ export function useWriteFlow(url) {
   }
 
   function runApply(body, doneMsg) {
-    post(body, false).then((j) => {
+    post({ ...body, account }, false).then((j) => {
       if (!j) return
       setPreview(null)
       setStale(false)
@@ -96,5 +98,5 @@ export function useWriteFlow(url) {
     })
   }
 
-  return { status, stale, preview, previewReply, message, error, via, reset, markStale, runPreview, runApply }
+  return { status, stale, preview, previewReply, account, message, error, via, reset, markStale, runPreview, runApply }
 }

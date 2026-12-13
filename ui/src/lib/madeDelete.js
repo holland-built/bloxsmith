@@ -17,8 +17,9 @@ export function checkDelete(kind, id) {
   return authFetch('/api/made/delete', { method: 'POST', body: JSON.stringify({ kind, id, dry: true }) })
 }
 
-export function confirmDelete(kind, id, confirm) {
-  return authFetch('/api/made/delete', { method: 'POST', body: JSON.stringify({ kind, id, dry: false, confirm }) })
+// account is the one the check named; the server refuses on any other.
+export function confirmDelete(kind, id, { confirm, account } = {}) {
+  return authFetch('/api/made/delete', { method: 'POST', body: JSON.stringify({ kind, id, dry: false, confirm, account }) })
 }
 
 export function when(iso) {

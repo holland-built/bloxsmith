@@ -108,7 +108,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
     setBusy(true)
     setError(null)
     setFail(null)
-    const r = await confirmDelete(kind, id, check.confirm)
+    const r = await confirmDelete(kind, id, check)
     setBusy(false)
     if (!r.ok || !r.data || r.data.ok === false) {
       setFail({ text: writeFailureText(r.status, r.data, 'delete this item'), status: r.status })

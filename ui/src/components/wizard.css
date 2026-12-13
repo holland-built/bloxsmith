@@ -39,6 +39,8 @@
 
 .wizard-nav { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 6px; padding-top:18px; border-top:1px solid var(--color-card-border); }
 .wizard-next { display:flex; flex-wrap:wrap; gap:12px; margin-left:auto; }
+/* The footer already draws the one line above the change reference. */
+.wizard-lines > .border-t { margin-top:0; padding-top:0; border-top:0; }
 .wizard-next:empty, .wizard-apply:empty { display:none; }
 /* The preview's Apply stands in the same line as Back. What has to be read or
    filled in first (the reason, the reference, MCP or API) comes before both. */

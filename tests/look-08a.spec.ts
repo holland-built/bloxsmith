@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
+import { expectStep, goToWizardStep, nextStep, startJob, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 // New look, step 8a: every step-by-step job has one layout. Back and the next
@@ -317,6 +317,9 @@ async function accounts(page: Page, first: Target, second: Target) {
     hold() { held = new Promise((done) => { release = done; }); },
     release() { held = undefined; release(); },
     set(change: Target | undefined, isBroken = false) { if (change) now = { ...now, ...change }; broken = isBroken; return page.evaluate(() => window.dispatchEvent(new Event('bx:write-target'))); },
+    // Switched in another tab, and this page has not noticed yet.
+    quiet() { now = { ...OTHER, ...second }; },
+    account: () => now.tenant,
     switch() { now = { ...OTHER, ...second }; return page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); },
   };
 }
@@ -386,6 +389,123 @@ test('1, 2: Block or allow websites starts afresh when the account is switched i
   await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
   await expectStep(box, 1, 'Where the sites come from');
   await expect(page.locator('[data-write-preview]')).toHaveCount(0);
+  expect(posts.map((p) => p.dry)).toEqual([true]);
+});
+
+// What the server does for every write with a preview (refusePreviewed in
+// go/internal/server/desk.go): the preview names its account, and the change is
+// refused unless it carries that of the account in use.
+const MOVED = 'This was previewed on another Infoblox account, so nothing was made. Press Preview again to check it on this one.';
+async function boundTo(page: Page, url: string, now: () => unknown, reply: (b: Body) => object) {
+  const posts: Body[] = [];
+  await page.route(url, (r) => {
+    const b = r.request().postDataJSON(); posts.push(b);
+    if (!b.dry && b.account !== now()) return r.fulfill({ status: 409, json: { ok: false, outcome: 'not-sent', error: MOVED } });
+    return r.fulfill({ json: { ...reply(b), ...(b.dry ? { account: now() } : {}) } });
+  });
+  return posts;
+}
+const listPlan = { ok: true, dry_run: true, fingerprint: 'f', list: { name: 'look', new: true, will_add: 1, already_there: 0, also_used_by: [] },
+  policy: { id: 7, name: 'Office', adds_rule: true, existing_rule: 0, after: [{ type: 'custom_list', data: 'look', action: 'action_block' }] }, sample: ['example.com'] };
+// Every kind of step-by-step job that names its account: to the last question, unpreviewed.
+const BOUND: Record<string, { url: string; reply: (b: Body) => object; open: (page: Page) => Promise<Locator>; at: [number, string]; apply: RegExp }> = {
+  ip: { url: '**/api/selfservice/allocate', reply: answer, open: (page) => details(page, 'ip'), at: [4, 'Check what will be made'], apply: /^Get the address$/ },
+  dns: { url: '**/api/dns/records', reply: (b) => ({ ok: true, ...(b.dry ? { dry_run: true, would_create: b } : { record: { id: 'dns/record/look' } }) }), open: async (page) => {
+    const box = await where(page, 'dns');
+    await nextStep(box, 3, 'Details');
+    await box.getByRole('textbox', { name: 'Name', exact: true }).fill('www');
+    await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.0.9');
+    return box;
+  }, at: [4, 'Check what will be made'], apply: /^Create$/ },
+  network: { url: '**/api/desk/run', reply: answer, open: (page) => details(page, 'network'), at: [4, 'Check what will be made'], apply: /^Build it$/ },
+  edit: { url: '**/api/edit/host/*', reply: (b) => ({ ok: true, ...(b.dry ? { dry_run: true, would_update: { comment: b.comment } } : { host: { id: 'ipam/host/look' } }) }), open: async (page) => {
+    await page.route('**/api/edit/host/find*', (r) => r.fulfill({ json: { ok: true, items: [{ id: 'ipam/host/look', label: 'look-host', fields: { name: 'look-host', comment: 'old' } }] } }));
+    await page.goto('/#automate?job=edit&type=host&q=look-host&id=ipam/host/look');
+    const box = page.locator('[data-wizard="edit-item"]');
+    await expect(box.getByRole('button', { name: 'look-host', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await goToWizardStep(page, 3);
+    await box.getByRole('textbox', { name: /^Comment/ }).fill('new');
+    return box;
+  }, at: [4, 'Check'], apply: /^Make this change$/ },
+  lists: { url: '**/api/lists/apply', reply: (b) => b.dry ? listPlan : { ...listPlan, dry_run: false, outcome: 'verified' }, open: async (page) => {
+    await page.route('**/api/lists/targets', (r) => r.fulfill({ json: { ok: true, lists: [], policies: [{ id: 7, name: 'Office', rules: [] }], redirects: [] } }));
+    await page.route('**/api/lists/never-add', (r) => r.fulfill({ json: { ok: true, sites: [] } }));
+    await page.goto('/#lists');
+    const box = wizard(page);
+    await page.getByRole('radio', { name: 'Paste them in' }).check();
+    await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+    await nextStep(box, 2, 'Which list');
+    await page.getByRole('textbox', { name: 'New list name' }).fill('look');
+    await nextStep(box, 3, 'Which policy');
+    await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
+    return box;
+  }, at: [4, 'Check'], apply: /^(Make 1 change|Add to policy)/ },
+};
+for (const [id, job] of Object.entries(BOUND)) {
+  test(`1, 2: ${id}: an account switched in another tab before this page notices is never changed under the old name`, async ({ page }) => {
+    await world(page);
+    const server = await accounts(page, { writable: true }, { writable: true });
+    const posts = await boundTo(page, job.url, server.account, job.reply);
+    const box = await job.open(page);
+    const apply = footer(box).getByRole('button', { name: job.apply });
+    await nextStep(box, ...job.at);
+    await expect(apply).toBeEnabled();
+    await expect(box.locator('.wizard-account')).toHaveText(NAME);
+    server.quiet();
+    await apply.click();
+    // Refused in plain words, the new name at once, and only Preview offered.
+    await expect(box.getByRole('alert')).toHaveText(MOVED);
+    await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
+    await expect(apply).toHaveCount(0);
+    expect(posts.map((p) => [p.dry, p.account])).toEqual([[true, undefined], [false, ACCOUNT]]);
+    await button(footer(box), 'Preview').click();
+    await expect(apply).toBeEnabled();
+    await apply.click();
+    await expect.poll(() => posts.map((p) => [p.dry, p.account]).slice(2)).toEqual([[true, undefined], [false, OTHER.tenant]]);
+    await expect(box.getByRole('alert')).toHaveCount(0);
+  });
+
+  test(`1, 2: ${id}: a review made for an account this page does not name yet is not offered`, async ({ page }) => {
+    await world(page);
+    const server = await accounts(page, { writable: true }, { writable: true });
+    const posts = await boundTo(page, job.url, server.account, job.reply);
+    const box = await job.open(page);
+    server.quiet();
+    await nextStep(box, ...job.at);
+    await expect(box.getByText('The account was switched. Preview again before you apply.')).toBeVisible();
+    await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
+    await expect(footer(box).getByRole('button', { name: job.apply })).toHaveCount(0);
+    await button(footer(box), 'Preview').click();
+    await expect(footer(box).getByRole('button', { name: job.apply })).toBeEnabled();
+    expect(posts.map((p) => p.dry)).toEqual([true, true]);
+  });
+}
+
+// Step 5: the Novice / Advanced switch changes the menu and nothing in a job.
+const view = (page: Page, name: 'Novice' | 'Advanced') => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
+test('3, 9: the Novice / Advanced switch keeps the form, step, review, focus and scroll, and asks nothing again', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 560 });
+  await world(page);
+  const posts = await record(page, 'branch');
+  const box = await details(page, 'branch');
+  const name = box.getByRole('textbox', { name: 'Site name' });
+  // Pressed by script, so the keyboard stays in the box, as it does for a mouse.
+  const both = async () => { for (const to of ['Novice', 'Advanced'] as const) { await view(page, to).evaluate((el: HTMLElement) => el.click()); await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true'); } };
+  await name.focus();
+  await both();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('lakeside');
+  await expectStep(box, 3, 'Details');
+  await check(box);
+  await expect(button(footer(box), 'Build it')).toBeEnabled();
+  await box.locator('[data-write-preview]').evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same review'; });
+  await page.evaluate(() => scrollTo(0, 60));
+  const place = () => page.evaluate(() => [location.hash, Math.round(scrollY), document.querySelector('.wizard-question')!.scrollTop]);
+  const before = await place();
+  await both();
+  expect(await place()).toEqual(before);
+  expect(await box.locator('[data-write-preview]').evaluate((el) => (el as HTMLElement & { mark?: string }).mark)).toBe('same review');
+  await expect(button(footer(box), 'Build it')).toBeEnabled();
   expect(posts.map((p) => p.dry)).toEqual([true]);
 });
 
@@ -532,7 +652,11 @@ for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['wi
       await check(box);
       await expect(box.locator('[data-write-line]').first()).toBeVisible();
       if (!target.writable) await expect(box.getByRole('switch', { name: 'Allow changes' })).toBeVisible();
-      else await expect(footer(box).getByLabel('Change reference', { exact: true })).toBeVisible();
+      else {
+        await expect(footer(box).getByLabel('Change reference', { exact: true })).toBeVisible();
+        // One line above it: the footer's own.
+        expect(await footer(box).locator('.wizard-lines').evaluate((el) => [...el.children].filter((c) => parseFloat(getComputedStyle(c).borderTopWidth) > 0).length)).toBe(0);
+      }
       const seen = await box.locator('.wizard-question').evaluate((el) => {
         const nav = el.parentElement!.querySelector('.wizard-nav')!.getBoundingClientRect();
         const last = [...el.querySelectorAll('[data-write-preview] *, .wizard-extra *')].reduce((low, n) => Math.max(low, n.getBoundingClientRect().bottom), 0);
@@ -583,7 +707,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       if (PICTURES) {
         await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
-        await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-app.png`, fullPage: true });
+        for (const to of ['Advanced', 'Novice'] as const) {
+          await view(page, to).evaluate((el: HTMLElement) => el.click());
+          await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
+          await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-${to.toLowerCase()}-app.png`, fullPage: true });
+        }
       }
     };
     await page.goto(`/#automate?job=${id}`);

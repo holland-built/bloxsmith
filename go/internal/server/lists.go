@@ -61,6 +61,9 @@ func (d *Deps) listsApply(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/lists/apply")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	p, err := dashboard.ParseListPlan(b)
 	if err != nil {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -84,6 +87,7 @@ func (d *Deps) listsApply(w http.ResponseWriter, r *http.Request, b map[string]a
 	p.WantSites = !p.Dry // the sites that went in are recorded below
 	res, status := d.dash(r).ApplyList(p)
 	res["never_add_left_out"] = len(leftOut)
+	d.namePreviewed(r, p.Dry, res)
 	d.json(w, r, status, res)
 	if !p.Dry {
 		name := p.ListName

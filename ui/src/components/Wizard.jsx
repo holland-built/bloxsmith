@@ -65,8 +65,9 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const [busy, setBusy] = useState(false)
   // Where the foot of the question takes its Apply button from the preview.
   const [foot, setFoot] = useState(null)
-  // Changes were just allowed for this account, so its review is made again.
-  const [granted, setGranted] = useState(false)
+  // Why the review has to be made again: changes were just allowed for this
+  // account, or the review turned out to be for another one.
+  const [granted, setGranted] = useState('')
   const reviewedFor = useRef(null)
   const lastPress = useRef(0)
   const panel = useRef(null)
@@ -78,7 +79,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const flowBusy = flow?.status === 'busy'
   const flowRef = useRef(flow)
   flowRef.current = flow
-  const preview = () => { setGranted(false); flowRef.current?.onPreview?.() }
+  const preview = () => { setGranted(''); flowRef.current?.onPreview?.() }
   const stepsRef = useRef(steps)
   stepsRef.current = steps
   const move = (n) => {
@@ -118,10 +119,20 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     reviewedFor.current = now
     if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status)) return
     flowRef.current?.reset?.()
-    setGranted(was.id === now.id && !!tenant?.writable)
+    setGranted(was.id === now.id && tenant?.writable ? 'Changes are allowed now.' : '')
     focusPageHeading(panel.current?.querySelector('h2'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, flow?.readOnly, tenant?.id, tenant?.read, isWrite])
+  // The server names the account each preview was made for. When that is not the
+  // one named here, another tab has switched it: ask again whose name to show,
+  // and make the review again. A failed change asks too, as it may be why.
+  const moved = !!flow?.account && !!tenant?.id && flow.account !== tenant.id
+  useEffect(() => {
+    if (!tenant || !active || !isWrite || !(flow?.error || (moved && tenant.read === 'known' && flow.status === 'previewed'))) return
+    if (!flow.error) { flowRef.current?.reset?.(); setGranted('The account was switched.') }
+    window.dispatchEvent(new Event('bx:write-target'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, isWrite, flow?.error, flow?.status, moved, tenant?.read])
   const back = (n = step - 1) => {
     if (flowRef.current?.status === 'applied' && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     goBack(step, () => { flowRef.current?.reset?.(); flowRef.current?.markStale?.() })

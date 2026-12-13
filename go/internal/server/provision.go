@@ -1266,6 +1266,9 @@ func (d *Deps) retagBlock(w http.ResponseWriter, r *http.Request, b map[string]a
 		return
 	}
 	defer d.recoverEdit(w, r, "/api/retag/block")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
 	templateName := bstr(b, "template")
 	site := bstr(b, "site")
 	address := bstr(b, "address")
@@ -1351,7 +1354,9 @@ func (d *Deps) retagBlock(w http.ResponseWriter, r *http.Request, b map[string]a
 		d.json(w, r, 502, map[string]any{"status": status, "changed": changed, "unconfirmed": unconfirmed, "dry_run": dry,
 			"error": fmt.Sprintf("%d block(s) may or may not have been re-tagged. Check them under Create or edit an item before trying again.", len(unconfirmed))})
 	} else {
-		d.json(w, r, 200, map[string]any{"status": status, "changed": changed, "dry_run": dry})
+		res := map[string]any{"status": status, "changed": changed, "dry_run": dry}
+		d.namePreviewed(r, dry, res)
+		d.json(w, r, 200, res)
 	}
 	if !dry {
 		d.auditAppend("retag-block", httpx.Actor(r),

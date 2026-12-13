@@ -85,7 +85,7 @@ function useDeskFlow(job, onBuilt) {
   }
 
   return {
-    status, preview, message, error, reset, via,
+    status, preview, account: preview?.account, message, error, reset, via,
     async runPreview(input) {
       const j = await post(input, true)
       if (!j) return

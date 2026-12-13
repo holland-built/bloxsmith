@@ -179,18 +179,15 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 	if dry, ok := b["dry"].(bool); !ok || dry {
 		res, status := job.build(d, r, in, true)
 		if res != nil {
-			res["account"], _ = d.requestIdentity(r)
+			d.namePreviewed(r, true, res)
 		}
 		d.json(w, r, status, res)
 		return
 	}
 	// A caller that previewed nothing (the AI tools, older pages) sends no
 	// account and runs as before.
-	if previewed, sent := b["account"]; sent {
-		if why := d.previewRefusal(r, anyStr(previewed)); why != "" {
-			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
-			return
-		}
+	if d.refusePreviewed(w, r, b) {
+		return
 	}
 
 	l := d.ledger()
@@ -389,6 +386,32 @@ func (d *Deps) previewRefusal(r *http.Request, previewed string) string {
 		return "This was previewed on another Infoblox account, so nothing was made. Press Preview again to check it on this one."
 	}
 	return ""
+}
+
+// namePreviewed puts the account a preview was made for in its reply, for the
+// page to send back with the change. "" means it could not be told.
+func (d *Deps) namePreviewed(r *http.Request, dry bool, res map[string]any) {
+	if dry && res != nil {
+		res["account"], _ = d.requestIdentity(r)
+	}
+}
+
+// refusePreviewed answers 409 and reports true when a real change carries the
+// account its preview was made for and that is not the account in use now. Every
+// write with a preview asks it first, before anything is sent to Infoblox. It
+// takes the field out of the body, so no builder ever sees it; a caller that
+// sends none runs as before.
+func (d *Deps) refusePreviewed(w http.ResponseWriter, r *http.Request, b map[string]any) bool {
+	previewed, sent := b["account"]
+	delete(b, "account")
+	if !sent || b["dry"] == true {
+		return false
+	}
+	why := d.previewRefusal(r, anyStr(previewed))
+	if why != "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": why})
+	}
+	return why != ""
 }
 
 // accountRefusal says why something recorded on one account must not be removed

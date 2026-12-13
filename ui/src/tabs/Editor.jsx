@@ -504,6 +504,8 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     const sent = fields
     if (dry) { previewedKey.current = JSON.stringify([type, editId.trim(), body]); previewSent.current = { ...body } }
     body.dry = dry
+    // The account the preview was made for; the server refuses on any other.
+    if (!dry) body.account = preview?.account
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
 
@@ -545,7 +547,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   // browser automation. The Delete button only opens and closes the box.
   const [delArmed, setDelArmed] = useState(false)
   const [delSay, setDelSay] = useState('')
-  const delConfirmRef = useRef('')
+  const delConfirmRef = useRef(null)
   // A Delete armed for one item must never fire on another.
   // That includes a check still running: its answer is about the old item.
   const delCheckRef = useRef(0)
@@ -568,7 +570,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
         setResult({ ok: false, action: 'delete', msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
         return
       }
-      delConfirmRef.current = c.data.confirm
+      delConfirmRef.current = c.data
       setDelSay(whoMade(c.data))
       setDelArmed(true)
     })
@@ -620,7 +622,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
   return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
-    flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+    flow={{ status, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
       hideChangeRef: delArmed,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),
