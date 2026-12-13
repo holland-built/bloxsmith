@@ -203,9 +203,9 @@ for (const theme of ['light', 'dark']) test(`Print button has house hover and pr
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
   const button = page.locator('.vl-print');
   await button.hover();
-  await expect(button).toHaveCSS('background-color', 'rgb(0, 106, 214)');
+  await expect(button).toHaveCSS('background-color', 'rgb(5, 73, 44)');
   await page.mouse.down();
-  await expect(button).toHaveCSS('background-color', 'rgb(0, 95, 194)');
+  await expect(button).toHaveCSS('background-color', 'rgb(4, 58, 35)');
   await page.mouse.move(0, 0);
   await page.mouse.up();
 });
@@ -219,10 +219,10 @@ for (const theme of ['light', 'dark']) test(`shared primary utilities have house
   }, theme);
   const button = page.locator('#primary-proof');
   await button.hover();
-  await expect(button).toHaveCSS('background-color', 'rgb(0, 106, 214)');
+  await expect(button).toHaveCSS('background-color', 'rgb(5, 73, 44)');
   await page.mouse.down();
-  await expect(button).toHaveCSS('background-color', 'rgb(0, 95, 194)');
+  await expect(button).toHaveCSS('background-color', 'rgb(4, 58, 35)');
   await page.mouse.up();
   await button.evaluate(el => el.classList.add('hover:bg-fill-row-hover'));
-  await expect(button).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+  await expect(button).toHaveCSS('background-color', theme === 'light' ? 'rgb(245, 248, 247)' : 'rgb(24, 35, 30)');
 });

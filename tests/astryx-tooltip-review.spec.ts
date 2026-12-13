@@ -142,6 +142,10 @@ for (const target of ['edge', 'gap']) {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto('/#overview');
       const trigger = page.locator('.br-label').filter({ hasText: 'New issues' });
+      // The section slides up 12px as it arrives, and the row is only 20px
+      // tall: hovering before it lands leaves the pointer under the row.
+      await trigger.evaluate((el) => Promise.all(document.getAnimations()
+        .filter((a) => (a.effect as KeyframeEffect | null)?.target?.contains(el)).map((a) => a.finished)));
       const tip = await openTip(page, trigger);
       await expect(page.locator(fallback ? '[data-ax-failed]' : '.astryx-tooltip:visible').first()).toBeAttached();
       const t = (await tip.boundingBox())!;

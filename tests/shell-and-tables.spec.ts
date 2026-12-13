@@ -46,6 +46,8 @@ for (const [id, name] of [['value', 'Results'], ['provision', 'Build a network o
     await expect(current).toHaveAccessibleName(name);
     await expect(current).toBeVisible();
     // The name is shown in words, not only read out.
+    // Measured on the lasting menu: the stand-in is swapped out as it loads.
+    await expect(bar.locator('xpath=ancestor-or-self::*[contains(@class,"ax-menu-fallback")]')).toHaveCount(0);
     const shown = await current.evaluate((el, label) => {
       const r = [...el.querySelectorAll('span')].find((s) => s.textContent === label)?.getBoundingClientRect();
       return !!r && r.width > 20 && r.height > 8;

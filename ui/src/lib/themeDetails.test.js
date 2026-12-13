@@ -14,7 +14,7 @@ const dark = css.match(/@theme\s*\{([^}]+)\}/)?.[1] ?? ''
 const light = css.match(/:root\[data-theme="light"\]\s*\{([^}]+)\}/)?.[1] ?? ''
 
 test('light row hovers use the picked solid fill', () => {
-  assert.match(light, /--color-fill-row-hover:\s*#E8E8ED;/i)
+  assert.match(light, /--color-fill-row-hover:\s*#F5F8F7;/i)
 })
 
 test('dark row hovers retain the quiet fill colour', () => {
@@ -24,8 +24,8 @@ test('dark row hovers retain the quiet fill colour', () => {
   assert.equal(hover, quiet)
 })
 
-test('quiet and other hover fill roles keep their existing colours', () => {
-  for (const [block, quiet, hover] of [[dark, '#1C1D21', '#23252A'], [light, '#F2F2F7', '#D2D2D7']]) {
+test('quiet and other hover fill roles use the picked colours', () => {
+  for (const [block, quiet, hover] of [[dark, '#18231E', '#34473D'], [light, '#F5F8F7', '#D8E1DD']]) {
     assert.ok(block.includes(`--color-fill-quiet: ${quiet};`))
     assert.ok(block.includes(`--color-fill-hover: ${hover};`))
   }
@@ -59,15 +59,15 @@ for (const [name, getClasses] of secondary) {
   })
 }
 
-// The picked preview (B1) keeps Astryx's own secondary: a grey fill, no border.
-// The plain stand-in shown while Astryx loads uses the same grey.
+// The picked preview (B1) keeps Astryx's own secondary: a quiet fill, no border.
+// The plain stand-in shown while Astryx loads uses the same fill.
 test('Try again uses the shared button in the picked secondary look', () => {
   assert.match(ui, /<Button onClick=\{onRetry\} label="Try again" \/>/)
   const button = read('components/ax/Button.css')
   assert.doesNotMatch(button, /\.ax-button\[data-variant="secondary"\]/)
   const plain = button.match(/\.ax-button-plain\s*\{([^}]+)\}/)?.[1]
   assert.ok(plain, 'missing the plain stand-in styling')
-  assert.match(plain, /background-color:\s*var\(--color-accent-muted\)/)
+  assert.match(plain, /background-color:\s*var\(--color-neutral\)/)
   assert.match(plain, /border:\s*1px solid transparent/)
 })
 
@@ -109,7 +109,7 @@ test('row hovers never borrow the quiet fill or add opacity modifiers', () => {
 })
 
 test('retired blue fills do not remain in UI source', () => {
-  const hits = files.filter((file) => /#(?:3871dc|3d71d9|7b96ff|3e63dd)\b/i.test(read(file)))
+  const hits = files.filter((file) => /#(?:3871dc|3d71d9|7b96ff|3e63dd|e8f1fc)\b/i.test(read(file)))
   assert.deepEqual(hits, [])
 })
 

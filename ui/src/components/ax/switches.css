@@ -1,6 +1,8 @@
 /* Keep the title alignment and house tokens identical during a lazy swap. */
 .ax-switch { --text-label-size: var(--text-copy); --text-supporting-size: var(--text-note); }
-.ax-switch .astryx-switch { --color-background-gray: var(--color-border-control); }
+/* On is the bright mark, not the button fill: a thin track has to show on the
+   dark page, and the knob has to show on the track. */
+.ax-switch .astryx-switch { --color-background-gray: var(--color-border-control); --color-accent: var(--color-accent-mark); }
 .ax-switch .astryx-switch-label, .ax-switch-label { font-size: var(--text-copy); }
 .ax-switch > div:first-child { align-items: flex-start; }
 
@@ -10,7 +12,7 @@
   .ax-switch-hit input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .ax-switch-track { display: block; width: 32px; height: 20px; border-radius: 999px; background: var(--color-border-control); pointer-events: none; }
   .ax-switch-track > span { display: block; position: relative; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-background-surface); }
-  .ax-switch-hit input:checked + .ax-switch-track { background: var(--color-accent); }
+  .ax-switch-hit input:checked + .ax-switch-track { background: var(--color-accent-mark); }
   .ax-switch-hit input:checked + .ax-switch-track > span { width: 16px; height: 16px; top: 2px; left: 14px; }
   .ax-switch-copy { display: flex; flex-direction: column; min-width: 0; }
   .ax-switch-label { color: var(--color-text-primary); font-weight: var(--font-weight-semibold); line-height: var(--text-label-leading); }

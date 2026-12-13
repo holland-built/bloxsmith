@@ -63,7 +63,8 @@ export const COLORS = {
   series6: 'var(--color-series-6)',
   series7: 'var(--color-series-7)',
   series8: 'var(--color-series-8)',
-  accent: 'var(--color-accent)', link: 'var(--color-link)', series: 'var(--color-series)', purple: 'var(--color-purple)', warn: 'var(--color-warn)',
+  // accent is the thin mark (a picked edge, a drop line); accentFill is the button.
+  accent: 'var(--color-accent-mark)', accentFill: 'var(--color-accent)', link: 'var(--color-link)', series: 'var(--color-series)', purple: 'var(--color-purple)', warn: 'var(--color-warn)',
   crit: 'var(--color-crit)', ok: 'var(--color-ok)', other: 'var(--color-chart-other)', otherText: 'var(--color-other-text)',
   // Foregrounds for the three FILLED buttons. These are not decoration: white
   // measured 3.79:1 on dark crit, 1.74:1 on dark ok and 3.30:1 on light ok, all
@@ -93,11 +94,11 @@ export const COLORS = {
 export const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
 // A box marked aria-invalid gets a red outline, so the mark a screen reader
 // hears and the one a person sees are the same mark. A disabled box has dimmer
-// words, the card fill and a "not allowed" pointer, but no fade: fading it
+// words, the quiet fill and a "not allowed" pointer, but no fade: fading it
 // took its outline below the 3:1 that tests/contrast.spec.ts holds every field
 // to. The fill is what tells it apart in light theme, where dim words are close
 // to body text (GUI audit round 2, R2-E12).
-export const FIELD_CLS = `px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt text-copy outline-none focus-visible:border-accent aria-[invalid=true]:border-crit disabled:text-dim disabled:bg-card disabled:cursor-not-allowed ${FOCUS_RING}`
+export const FIELD_CLS = `px-2.5 py-1.5 rounded-control border border-field-border bg-field text-field-txt text-copy outline-none focus-visible:border-accent aria-[invalid=true]:border-crit disabled:text-dim disabled:bg-fill-quiet disabled:cursor-not-allowed ${FOCUS_RING}`
 
 // The line under a box that says what is wrong with it. The box points at it
 // with aria-describedby={id} and aria-invalid, so the reason is read out when
@@ -1389,7 +1390,7 @@ function ArrangeDialog({ items, hiddenTiles, nameOf, onMove, onDrop, onTakeOff, 
       // and the later declaration in the same inline style wins.
       line = overlayEl(
         'data-arrange-insert-line',
-        'height:3px;border-radius:var(--radius-mark);background:var(--color-accent);z-index:210;',
+        'height:3px;border-radius:var(--radius-mark);background:var(--color-accent-mark);z-index:210;',
       )
       document.body.style.userSelect = 'none'
       dragCancelRef.current = () => finish(false)
@@ -2008,7 +2009,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
       }
       const { track, gap, trackCount } = geo
       let span = spanFromWidth(item.getBoundingClientRect().width, track, gap, trackCount)
-      const line = overlayEl('data-layout-resize-indicator', 'width:2px;border-radius:var(--radius-mark);background:var(--color-accent);')
+      const line = overlayEl('data-layout-resize-indicator', 'width:2px;border-radius:var(--radius-mark);background:var(--color-accent-mark);')
       const place = (rect, s) => {
         line.style.left = `${rect.left + s * track + (s - 1) * gap - 1}px`
         line.style.top = `${rect.top}px`
@@ -2169,11 +2170,11 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
           // stylesheet applied; left out when empty so the root token applies.
           `width:${Math.round(rect.width)}px;height:${Math.round(Math.min(rect.height, 120))}px;` +
             (surfaceRadius(item) ? `--radius-surface:${surfaceRadius(item)};` : '') +
-            'border-radius:var(--radius-surface);border:2px solid var(--color-accent);background:var(--color-card);' +
+            'border-radius:var(--radius-surface);border:2px solid var(--color-accent-mark);background:var(--color-card);' +
             'opacity:.9;padding:var(--sp-ghost-pad);font:600 13px var(--font-sans);color:var(--color-txt);overflow:hidden;',
         )
         ghost.textContent = labelText()
-        line = overlayEl('data-layout-insert-line', 'width:3px;border-radius:var(--radius-mark);background:var(--color-accent);')
+        line = overlayEl('data-layout-insert-line', 'width:3px;border-radius:var(--radius-mark);background:var(--color-accent-mark);')
         // Scoped to the gesture and reversed in finish(): without it a drag
         // across the page selects every heading it crosses.
         document.body.style.userSelect = 'none'
@@ -2780,7 +2781,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
           title="Drag to resize"
           onPointerDown={onResizeDown}
           className="absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none rounded-r-surface opacity-0 hover:opacity-100 focus-visible:opacity-100"
-          style={{ background: 'linear-gradient(to right, transparent, var(--color-accent))' }}
+          style={{ background: 'linear-gradient(to right, transparent, var(--color-accent-mark))' }}
         />
       )}
       {title && (
