@@ -34,6 +34,7 @@ func passCLIUsage() {
 	fmt.Println("           current one first, backs up vault.json, re-encrypts, and only")
 	fmt.Println("           then updates the keychain (if it held an entry). This is the")
 	fmt.Println("           only way to invalidate an exposed passphrase; `set` alone does not.")
+	fmt.Println("           Stop the server first: it refuses while one seems to be running.")
 	fmt.Println("  remove   delete the keychain entry")
 	fmt.Println()
 	fmt.Println("  --vault PATH   the vault.json this passphrase unlocks")
@@ -109,15 +110,19 @@ func runPassCLI(args []string) int {
 	case "set":
 		return passSet(vaultPath)
 	case "rotate":
-		// Same advisory as vault-restore, and for the same reason: a running
-		// server keeps the OLD key and salt in memory and re-saves the vault under
-		// them the next time a tenant changes, which quietly brings the old
-		// passphrase back. A busy port could be another program, so this warns.
+		// The same check as vault-restore, but a refusal rather than a warning: a
+		// running server keeps the OLD key in memory. Its next save is refused once
+		// the file has changed (vault.ErrChangedOnDisk), but a save landing at the
+		// same moment as the rotation could still bring the old passphrase back. A
+		// busy port could be another program, so the message says how to get past
+		// one.
 		if serverSeemsUp(cfg) {
-			fmt.Fprintf(os.Stderr, "! something is listening on %s:%s — if that is Bloxsmith, STOP IT FIRST.\n", cfg.Host, cfg.Port)
-			fmt.Fprintln(os.Stderr, "  A running server still holds the OLD passphrase's key and will write the")
-			fmt.Fprintln(os.Stderr, "  vault back under it the next time a tenant changes, undoing this rotation.")
-			fmt.Fprintln(os.Stderr)
+			fmt.Fprintf(os.Stderr, "refusing to rotate: a Bloxsmith server seems to be running on %s:%s.\n", cfg.Host, cfg.Port)
+			fmt.Fprintln(os.Stderr, "  Stop it first, then run this again. Nothing was changed.")
+			fmt.Fprintln(os.Stderr, "  A running server still holds the OLD passphrase's key. In Docker, stop the")
+			fmt.Fprintln(os.Stderr, "  container and run this in a one-off container on the same volume.")
+			fmt.Fprintln(os.Stderr, "  If another program is using that port, set PORT to a free one for this run.")
+			return 1
 		}
 		return passRotate(vaultPath, cfg.VaultPassphrase, cfg.VaultPassphraseFile)
 	case "check":

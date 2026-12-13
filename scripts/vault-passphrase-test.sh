@@ -288,6 +288,11 @@ if [ "$code" -eq 0 ]; then ok "--help exits 0"; else bad "--help exited $code, w
 
 NEWPASS='rotated-2026-passphrase!'
 
+# rotate refuses while something listens on the configured port. Point it at the
+# port this script's own (already stopped) server used, so a real Bloxsmith
+# running on this Mac does not fail these checks.
+export HOST=127.0.0.1 PORT="$PORT_T"
+
 # --- 11. store the CURRENT passphrase, then rotate to a NEW one --------------
 printf '%s' "$PASS" | "$BIN" vault-passphrase set --vault "$VAULT" >/dev/null 2>&1
 out="$("$BIN" vault-passphrase check --vault "$VAULT" 2>&1)"

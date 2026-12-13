@@ -415,6 +415,8 @@ bloxsmith vault-passphrase set
 bloxsmith vault-passphrase status
 # check that the stored passphrase really opens the vault
 bloxsmith vault-passphrase check
+# change the passphrase that encrypts the vault (stop Bloxsmith first)
+bloxsmith vault-passphrase rotate
 # delete the stored passphrase
 bloxsmith vault-passphrase remove
 ```
@@ -513,7 +515,7 @@ Both are printed on every run, so nobody discovers the gap at restore time.
 
 ### Restoring
 
-Stop Bloxsmith before restoring: a running copy keeps the old vault in memory and writes it
+Stop Bloxsmith before restoring: a running copy keeps the old vault in memory and can write it
 back over the restore on the next tenant change. `bloxsmith vault-restore` guards the rest:
 
 | Guard | Behaviour |
