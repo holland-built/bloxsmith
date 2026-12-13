@@ -4,7 +4,8 @@ import { Fragment } from 'react'
 export default function MenuContents({ groups, Item }) {
   const rows = items => items.map(({ key, heading, current, ...item }) => <Fragment key={key}>
     {heading && <p aria-hidden="true" className="menu-subheading">{heading}</p>}
-    <Item {...item} data-value={key} aria-current={current ? 'page' : undefined}
+    {/* 'true' is the choice the open page is inside of; true is the page itself. */}
+    <Item {...item} data-value={key} aria-current={current === true ? 'page' : current || undefined}
       className="ax-menu-row" endContent={current ? <span aria-hidden="true">✓</span> : undefined} />
   </Fragment>)
   return groups.map(group => group.label ? <div key={group.key} role="group" aria-label={group.label}>

@@ -32,6 +32,7 @@ const SETTINGS = { name: 'Settings', exact: true };
 const TERMS = [
   'All pages',
   'Search or ask',
+  'Novice · Advanced',
   'Update v…',
   'The account name',
   'Refresh',
@@ -104,7 +105,7 @@ test('the dialog says where every page is: the menu down the left side', async (
   // down the left (All pages on a phone) replaced them, so this is where a
   // reader learns that.
   const dialog = await openDialog(page);
-  await expect(dialog).toContainText('every page is in the menu down the left side');
+  await expect(dialog).toContainText('On a wider screen the same menu is down the left side');
   await expect(dialog).not.toContainText('Press the keys 1 to 5');
 });
 

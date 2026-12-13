@@ -198,6 +198,8 @@
   /* "Present a demo" on Overview, and its play sign: the same in both themes. */
   --color-demo: #103D2B;
   --color-demo-mark: #83FFAA;
+  --color-rail-link: #86F4AC;
+  --color-rail-hint: #C0DACD;
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
   --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
@@ -550,7 +552,8 @@ html[data-density="compact"] {
   [data-card-grid] { --grid-tracks: 6; }
 }
 
-html { background: var(--color-bg); scroll-padding-top: calc(var(--frame-top) + 48px); }
+/* --header-height is the header's measured height (lib/headerHeight.js). */
+html { background: var(--color-bg); scroll-padding-top: calc(var(--header-height, var(--frame-top)) + 16px); }
 /* Below md the job bar is fixed along the bottom (JobNav.jsx, h-14). Anything
    scrolled into view, by Tab or by a link, stops above it, not under it. */
 @media (width < 48rem) { html { scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); } }

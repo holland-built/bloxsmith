@@ -1,5 +1,6 @@
 import { PAGE_INDEXES, PAGE_LINES } from '../lib/pageIndexes.js'
 import { PAGE_NAMES } from '../lib/pageNames.js'
+import { ALL_PAGES } from '../lib/navPages.js'
 import { PageTitle } from './kit.jsx'
 import { NavIcon } from './JobNav.jsx'
 import './PageIndex.css'
@@ -29,7 +30,8 @@ const Row = ({ href, sign, name, line }) => (
 // Investigate, Demos and Reports: one link to each page in the group, with the
 // question or job it answers. It reads nothing from the server. `pages` is the
 // App's list of pages that are switched on, so a page that is off is not here.
-export default function PageIndex({ page, pages, title }) {
+// `onAllPages` is there in Novice only, where the menu does not list every page.
+export default function PageIndex({ page, pages, title, onAllPages }) {
   const columns = PAGE_INDEXES[page]
     .map((c) => ({ ...c, pages: c.pages.map((id) => pages.find((p) => p.id === id)).filter(Boolean) }))
     .filter((c) => c.pages.length)
@@ -49,6 +51,7 @@ export default function PageIndex({ page, pages, title }) {
           </section>
         ))}
       </div>
+      {onAllPages && <button type="button" className="page-index-all" onClick={onAllPages}><NavIcon name="menu" /><span>{ALL_PAGES}</span></button>}
     </div>
   )
 }

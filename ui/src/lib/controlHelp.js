@@ -40,11 +40,15 @@
 export const CONTROL_HELP = {
   'all-pages': {
     label: 'All pages',
-    what: 'On a phone, every page in the app, in six groups: Overview, Investigate, Make a change, History, Demos and Reports. On a wider screen every page is in the menu down the left side instead.',
+    what: 'On a phone, opens the menu: five choices in Novice, or every page in six groups in Advanced. On a wider screen the same menu is down the left side instead.',
   },
   'search-box': {
     label: 'Search or ask',
     what: 'Type an IP address, a network or a name to look it up, or a question for the AI. Before you press Enter it says where Enter will take you.',
+  },
+  view: {
+    label: 'Novice · Advanced',
+    what: 'Novice shows five menu choices. Advanced lists every page. The page you are on, what you typed and what you are allowed to change stay the same.',
   },
   updates: {
     label: 'Update v…',

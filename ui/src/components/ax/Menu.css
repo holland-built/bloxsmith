@@ -25,9 +25,9 @@
   text-align: left; text-decoration: none; cursor: pointer;
 }
 .ax-menu-host .ax-menu-group { margin-top: 6px; font-weight: 600; color: var(--color-txt); }
-.ax-menu-host .ax-menu-row[aria-current='page'] { background: var(--color-pick-bg); color: var(--color-txt); font-weight: 600; }
+.ax-menu-host .ax-menu-row[aria-current] { background: var(--color-pick-bg); color: var(--color-txt); font-weight: 600; }
 .ax-menu-host .ax-menu-row:focus { background: transparent; color: var(--color-txt); }
-.ax-menu-host .ax-menu-row[aria-current='page']:focus { background: var(--color-pick-bg); }
+.ax-menu-host .ax-menu-row[aria-current]:focus { background: var(--color-pick-bg); }
 .ax-menu-host[data-item-menu] .ax-menu-row:focus { background: var(--color-fill-row-hover); }
 .ax-menu-host .ax-menu-row:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
 /* Hover matches each menu's old look: All pages tints with the pick colour

@@ -1,5 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+
+// The full menu.
+test.use({ view: 'advanced' });
 
 // The owner's pick 4 (2026-11-24): every row of headline numbers is one card
 // split by thin lines, Security's design, with the number itself in red or
