@@ -113,6 +113,9 @@ test('with only Demo on, a built demo can still be removed from Automate', async
   }));
   await page.goto('/#automate');
   const made = page.locator('[data-recent-changes]');
+  // The list loads once the form is there and it is scrolled into view.
+  await expect(page.locator('[data-wizard]')).toBeVisible();
+  await page.mouse.move(600, 400);
   await page.mouse.wheel(0, 4000);
   await expect(made).toContainText('Demo for Acme');
   await expect(made).not.toContainText('Demo in another account');

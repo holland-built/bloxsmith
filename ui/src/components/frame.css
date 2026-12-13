@@ -231,7 +231,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-permission[data-permission='allowed'] svg { display: none; }
   .frame-read { gap: 2px; }
   .frame-rail { --text-label: 13px; }
-  .frame-rail .menu-page { padding-inline-end: 18px; }
+  .frame-rail [role='group'] .menu-page { padding-inline-end: 18px; }
   .frame-rail .menu-group-heading { gap: 4px; padding-inline-end: 6px; }
 }
 /* Narrower still: the purposes have the row, the account starts the next. */

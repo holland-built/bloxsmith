@@ -61,6 +61,7 @@ for (const [width, height] of SIZES) test(`13: ${width}px: two header rows, the 
     expect(name.y).toBeGreaterThan(low[0].y + 20);
   } else {
     expect((await box(page, '.frame-rail')).width).toBe(width > 1160 ? 232 : 195);
+    for (const name of await rail(page).locator('.menu-group-link, .menu-group-name').all()) expect((await name.boundingBox())!.height, 'a group name is on one line').toBeLessThan(45);
     const [search, title] = [await box(page, '.frame-search'), await box(page, 'main h1')];
     expect(Math.abs(search.x - title.x), 'the header and the page start on one line').toBeLessThanOrEqual(1);
   }
