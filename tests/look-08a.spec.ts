@@ -533,6 +533,40 @@ for (const id of ['lists', 'network', 'edit']) for (const reply of ['made', 'fai
   });
 }
 
+test('1, 2: an approved daily proposal on its way keeps its result through an account switch, until the next press', async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: true }, { writable: true });
+  let release = () => {}, sent = 0, reads = 0;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route('**/api/lists/targets', (r) => { reads++; return r.fulfill({ json: { ok: true, lists: [], policies: [], redirects: [] } }); });
+  await page.route('**/api/lists/never-add', (r) => r.fulfill({ json: { ok: true, sites: [] } }));
+  await page.route('**/api/lists/proposals', (r) => r.fulfill({ json: { ok: true, proposals: [{ list_id: 5, list_name: 'vip', proposal: { at: 't-1', add: ['apple.com'], drop: [], unchecked: 0 } }] } }));
+  await page.route('**/api/lists/proposal/apply', async (r) => {
+    const { dry } = r.request().postDataJSON();
+    if (!dry) { sent++; await held; }
+    return r.fulfill({ json: { ok: true, fingerprint: 'f', add: { to_add: ['apple.com'] }, drop: [], ...(dry ? { dry_run: true, account: ACCOUNT } : {}) } });
+  });
+  try {
+    await page.goto('/#lists');
+    const row = page.locator('[data-proposal="5"]');
+    await button(row, 'Preview').click();
+    await button(row, 'Make this change').click();
+    await expect.poll(() => sent).toBe(1);
+    const before = reads;
+    await server.switch();
+    await page.waitForTimeout(300);
+    release();
+    await expect(row).toContainText('Done. vip: 1 site added');
+    await page.waitForTimeout(300);
+    await expect(row).toContainText('Done. vip: 1 site added');
+    expect(reads).toBe(before);
+    await page.getByRole('radio', { name: 'Paste them in' }).click();
+    await expect(page.getByText('Done. vip: 1 site added')).toHaveCount(0);
+    await expect.poll(() => reads).toBeGreaterThan(before);
+    expect(sent).toBe(1);
+  } finally { release(); }
+});
+
 test('1, 2: Edit DNS record and its Delete send the account they were checked on, and say so when it has moved', async ({ page }) => {
   await world(page);
   const server = await accounts(page, { writable: true }, { writable: true });
