@@ -197,6 +197,9 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // The time the inventory payload arrived, not the time of this render: a
   // render caused by another feed must not make old inventory look fresh.
   const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
+  // The same for the threat events, which can be read while the Security service check is not.
+  const eventsReadAt = useMemo(() => (sec.data?.availability === 'ok' ? new Date() : null), [sec.data])
+  const security = { readAt: eventsReadAt, failed: !sec.loading && !secOk, stale: !!sec.error && secOk, retry: () => sec.refetch() }
   const coverage = [
     data.loading && !data.data && 'Checking inventory…',
     feedDown && 'The inventory could not be read',
@@ -230,7 +233,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const inventoryStale = !!data.error && !!data.data && !data.loading
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, allRead, reading, stale, inventoryStale,
+  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, security, allRead, reading, stale, inventoryStale,
     // Every read the service states and issues are worked out from.
     via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,

@@ -3,7 +3,7 @@
 // fetches. Nothing is estimated, and a feed that did not answer stays
 // "not checked" rather than becoming a 0 or a green mark.
 
-import { parseHour } from '../../lib/dates.js'
+import { formatTime, formatWhen, parseHour } from '../../lib/dates.js'
 import { reading } from '../../lib/dnsCompare.js'
 import { SEV_WORD } from '../../lib/severity.js'
 import { dnsQueryRows, threatDays } from '../../lib/trafficCharts.js'
@@ -60,13 +60,37 @@ function withNote(item, note) {
   return note ? { ...item, warning: true, line: [item.line, note].filter(Boolean).join(' · '), tip: `${item.tip} ${note}.` } : item
 }
 
+/** What a service's own check counted, or null when the check could not be read. */
+function serviceCount(state) {
+  if (state?.failed || state?.loading) return null
+  return state?.meta === '0 deployed' ? { up: 0, total: 0 } : upCount(state?.meta)
+}
+
+const SECURITY_UNKNOWN = 'Security service status unknown'
+
+/**
+ * Security has two separate readings: whether its services are running, and the
+ * threat events. One can fail while the other is good, so each is named alone.
+ * Returns the sentences to show, or '' when both were read.
+ */
+export function securityWords({ services = [], security = {}, now = new Date() }) {
+  const s = services.find(item => item.name === 'Security')
+  const unknown = !!s && !s.b?.state?.loading && !serviceCount(s.b?.state)
+  if (!unknown && !security.stale) return ''
+  const at = security.readAt
+  return [
+    unknown && `${SECURITY_UNKNOWN}.`,
+    at && `Events last read at ${at.toDateString() === now.toDateString() ? formatTime(at) : formatWhen(at)}.`,
+    security.stale && 'The last check for events failed.',
+  ].filter(Boolean).join(' ')
+}
+
 /** The five headline readings, including their scope and whether they were read. */
 export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} } = {}) {
   const tone = b => worst([services.find(s => s.name === b?.name)?.v ?? {}, ...(b ? openProblems(b) : [])])
   const checks = ['DNS', 'DHCP', 'Security'].map(name => {
     const s = services.find(item => item.name === name)
-    const state = s?.b?.state
-    return { name, s, count: state?.failed || state?.loading ? null : state?.meta === '0 deployed' ? { up: 0, total: 0 } : upCount(state?.meta) }
+    return { name, s, count: serviceCount(s?.b?.state) }
   })
   const read = checks.filter(check => check.count)
   const total = read.reduce((sum, { count }) => sum + count.total, 0)
@@ -75,7 +99,10 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
     : unreadNumber('services', 'Services down', '#infra', checks.some(({ s }) => s?.b?.state?.loading))
   if (read.length) {
     const missing = checks.filter(check => !check.count).map(check => check.name)
-    service = withNote(service, missing.length ? `${missing.join(', ')} not checked` : '')
+    const others = missing.filter(name => name !== 'Security')
+    service = withNote(service, others.length ? `${others.join(', ')} not checked` : '')
+    // Its threat events may well have been read, so "Security not checked" would be wrong.
+    service = withNote(service, missing.includes('Security') ? SECURITY_UNKNOWN : '')
     service = withNote(service, read.some(({ s }) => s.b.state.availability !== 'ok') ? 'partly checked' : '')
   }
   const host = board.board?.find(row => row.name === 'Hosts')

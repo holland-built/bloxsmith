@@ -9,6 +9,10 @@
 .br-mark.crit { color: var(--ov-crit) } .br-mark.warn { color: var(--ov-warn) } .br-mark.ok { color: var(--ov-ok) }
 .br-new { font-style: normal; font-size: var(--text-note); font-weight: 600; margin-inline-start: 8px; padding: 1px 7px; border-radius: var(--radius-mark); background: var(--color-accent-muted); color: var(--color-txt) }
 .br .br-empty { color: var(--ov-muted); padding-block: 18px; font-size: var(--text-copy) }
+/* What could not be read, and when the threat events were. Quiet, under the list. */
+.br .br-reading { padding-block: 10px 0; border-top: 1px solid var(--ov-line); color: var(--ov-muted); font-size: var(--text-copy); line-height: 1.4 }
+.br-unread { display: flex; align-items: center; gap: 10px; padding-block: 7px; border-top: 1px solid var(--ov-line); font-size: var(--text-copy) }
+.br-unread > span { flex: 1; min-width: 0 }
 .br-down { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: var(--radius-surface); font-size: var(--text-copy); color: var(--pill-crit-fg); background: var(--pill-crit-bg) }
 .br-down > span:first-of-type { flex: 1 1 20rem; min-width: 0 }
 /* The same Try again as an unavailable panel's (FeedUnavailable in ui.jsx). */
