@@ -37,7 +37,7 @@ const INDEX = {
   ]],
   demos: ['Demos', [
     ['Samples only', [['Practise with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.']]],
-    ['Prepare a demo account', [['Regional sites', '#demo-data', 'Prepare example sites across several regions.'], ['Server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Build a lab', '#lab', 'Build a matching practice network on site and in the cloud.']]],
+    ['Prepare a demo account', [['Regional sites', '#demo-data', 'Prepare example sites across several regions.'], ['Demo server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Build a lab', '#lab', 'Build a matching practice network on site and in the cloud.']]],
   ]],
   reports: ['Reports', [
     ['Check your setup', [['Check setup', '#best-practices', 'Find setup problems and see how to fix them.'], ['Grid health report', '#health-report', 'Document the health of a group of servers.']]],
@@ -70,7 +70,7 @@ for (const id of IDS) {
     for (const [, links] of columns) for (const [name, href] of links) {
       await index(page).locator(`a[href="${href}"]`).click();
       await expect(page.locator('main h1:visible').first()).toHaveText(name);
-      await expect(page.locator('main').locator(BODY[href]).first()).toBeVisible();
+      await expect(page.locator('main').locator(BODY[href]).filter({ visible: true }).first()).toBeVisible();
       await expect(page.locator('main [data-group-off]')).toHaveCount(0);
       await page.goBack();
       await expect(page.locator('main h1')).toHaveText(title);
@@ -80,6 +80,8 @@ for (const id of IDS) {
   test(`11: opening ${title} from its name in the menu lands, announces, marks and still folds`, async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Every group folded, as someone left them.
+    await page.addInitScript(() => { if (!localStorage.getItem('bloxsmith.nav.open')) localStorage.setItem('bloxsmith.nav.open', '[]'); });
     await page.goto('/#overview');
     const name = nav(page).getByRole('link', { name: title, exact: true });
     const fold = nav(page).getByRole('button', { name: `${title} pages` });
@@ -239,7 +241,7 @@ test('5: Grid health report leaves the open Reports page when the account does n
   await expect(link).toBeVisible(); // a look-only account still has it
   for (const next of [{ report: false, known: true }, { report: true, known: true }, { report: true, known: false }]) {
     Object.assign(now, next, { tenant: now.tenant === 'second' ? 'baseline-tenant' : 'second' });
-    await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+    await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
     await expect(link).toHaveCount(next.report && next.known ? 1 : 0);
     await expect(index(page).locator('a[href="#best-practices"]')).toBeVisible();
   }
@@ -307,7 +309,7 @@ for (const [name, go] of ROUTES) test(`3: a question from ${name} waits in the b
   await expect(chat(page)).toHaveValue(Q);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('log')).toContainText('Two.');
-  expect(sent).toEqual([{ question: Q, context: [], account: 'baseline-tenant/-' }]);
+  expect(sent).toEqual([{ question: Q, context: '', account: 'baseline-tenant/-' }]);
 });
 
 test('3: a drafted question is not sent after the account changes', async ({ page }) => {
@@ -422,7 +424,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     }
     for (const name of ['Help for this page', 'Settings', 'Refresh now']) await expect(page.getByRole('banner').getByRole('button', { name }).first()).toBeInViewport();
     await expect(headerAsk(page)).toBeInViewport();
-    await expect(page.getByRole('banner')).toContainText('baseline-tenant');
+    await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Read-only/);
   });
 }
 

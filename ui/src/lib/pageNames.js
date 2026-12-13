@@ -90,7 +90,7 @@ export const PAGE_LINES = {
 }
 
 // The menu groups that have a page of their own, at #<group id>: its two
-// columns, each with the pages under it. Page names come from the App's TABS.
+// columns, each with the pages under it. Page names come from PAGE_NAMES.
 export const PAGE_INDEXES = {
   investigate: [
     { heading: 'Network and names', pages: ['network', 'dns', 'assets'] },

@@ -631,7 +631,7 @@ export default function App() {
                 {/* Opens the chat only: what is typed in Search stays there, and nothing is sent. */}
                 {allowed('ai') && (
                   <a href="#ai" className="frame-ask" aria-current={tab === 'ai' ? 'page' : undefined}>
-                    <NavIcon name="ask" /><span>{TABS.find((t) => t.id === 'ai').label}</span>
+                    <NavIcon name="ask" /><span>{PAGE_NAMES.ai}</span>
                   </a>
                 )}
                 <div className="frame-tools">

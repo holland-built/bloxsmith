@@ -1,4 +1,4 @@
-import { PAGE_INDEXES, PAGE_LINES } from '../lib/pageNames.js'
+import { PAGE_INDEXES, PAGE_LINES, PAGE_NAMES } from '../lib/pageNames.js'
 import { PageTitle } from './kit.jsx'
 import { NavIcon } from './JobNav.jsx'
 import './PageIndex.css'
@@ -25,7 +25,7 @@ export default function PageIndex({ page, pages, title }) {
                 <li key={p.id}>
                   <a href={p.href || `#${p.id}`}>
                     {SIGNS[p.id] && <span className="page-index-sign"><NavIcon name={SIGNS[p.id]} size={18} /></span>}
-                    <span className="page-index-text"><strong>{p.label}</strong><span>{PAGE_LINES[p.id]}</span></span>
+                    <span className="page-index-text"><strong>{PAGE_NAMES[p.id]}</strong><span>{PAGE_LINES[p.id]}</span></span>
                     <span className="page-index-next"><NavIcon name="caret" size={14} /></span>
                   </a>
                 </li>
