@@ -300,9 +300,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       if (width === 1440) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
       else expect(steps.y + steps.height).toBeLessThanOrEqual(question.y);
       expect(question.y + question.height).toBeLessThanOrEqual(back.y);
+      // On a computer the footer is on screen without scrolling the page.
+      if (width > 390) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height + 10);
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       if (PICTURES) {
-        await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+        await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
         await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-app.png`, fullPage: true });
       }
     };

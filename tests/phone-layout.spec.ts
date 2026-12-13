@@ -120,17 +120,19 @@ for (const width of PHONES) {
   });
 }
 
-test('Do a job on a desktop: one 560px column contains the steps and choices', async ({ page }) => {
+test('Do a job on a desktop: the job fills the page, with the steps beside the choices', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#automate');
   const job = page.locator('[data-wizard]');
   await expect(job).toBeVisible();
   const form = (await job.boundingBox())!;
-  expect(form.width).toBeCloseTo(560, 0);
   const container = (await page.locator('[data-automate-job]').boundingBox())!;
-  expect(form.x - container.x).toBeCloseTo((container.width - form.width) / 2, 0);
-  await expect(job.getByRole('list', { name: 'Steps' })).toBeVisible();
+  expect(form.x).toBeCloseTo(container.x, 0);
+  expect(form.width).toBeCloseTo(container.width, 0);
+  const steps = (await job.getByRole('list', { name: 'Steps' }).boundingBox())!;
+  const choices = (await job.getByRole('radio').first().boundingBox())!;
+  expect(steps.x + steps.width).toBeLessThan(choices.x);
   await expect(job.getByRole('radio')).toHaveCount(5);
   await expect(page.getByRole('navigation', { name: 'Jobs' })).toHaveCount(0);
 });

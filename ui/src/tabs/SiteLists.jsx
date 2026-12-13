@@ -573,7 +573,7 @@ export default function SiteLists() {
         }}
         onFinish={() => { flow.reset(); setPasted(''); setTops(null); setLoaded(null); setRiskyOk([]); setUncheckedOk(false); setHashParams('lists', { step: 1 }) }} finishLabel="Start another"
         steps={[
-          { title: 'Where the sites come from', needs: stepNeeds[0], body: <>
+          { title: 'Where the sites come from', short: 'Websites', needs: stepNeeds[0], body: <>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-note text-muted mb-1">Where the sites come from</legend>
             <Choice name="sl-source" value="top" checked={source === 'top'} onChange={pickSource}>Top sites: the most popular, and your network's busiest</Choice>
@@ -639,7 +639,7 @@ export default function SiteLists() {
           </div>
 
           </> },
-          { title: 'Which list', needs: stepNeeds[1], body: <>
+          { title: 'Which list', short: 'List', needs: stepNeeds[1], body: <>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-note text-muted mb-1">The list they go into</legend>
             <Choice name="sl-list" value="new" checked={listMode === 'new'} onChange={edit(setListMode)}>Make a new list</Choice>
@@ -660,7 +660,7 @@ export default function SiteLists() {
 
             <FetchError error={targets.error} stale={lists.length > 0} what="site lists" />
           </> },
-          { title: 'Which policy', needs: stepNeeds[2], body: <>
+          { title: 'Which policy', short: 'Policy', needs: stepNeeds[2], body: <>
           <Field label="Policy" group>
             <FilterSelect label="Policy" value={policyId} placeholder="Select policy…"
               onChange={(v) => { setPolicyId(v); setPosition('0'); flow.markStale() }}
@@ -694,8 +694,8 @@ export default function SiteLists() {
           </Field>
 
           </> },
-          { title: 'Check', write: true, body: <p>Review the sites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
-          { title: 'Done', body: <p role="status">{flow.message}</p> },
+          { title: 'Check', short: 'Preview', write: true, body: <p>Review the sites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
+          { title: 'Done', short: 'Result', body: <p role="status">{flow.message}</p> },
         ]} />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.readOnly} />}
       <DailyProposals setup={dailySetup} why={dailyWhy} />

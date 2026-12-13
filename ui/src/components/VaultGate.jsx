@@ -178,7 +178,7 @@ function GetStarted({ status, onDone }) {
       onSaved={async () => { const r = await fetch('/api/vault/status'); if (r.ok) setLlm((await r.json()).llm) }} /></>,
     <><p>Bloxsmith is set up{writable ? '' : ' to look only'}. Overview shows how your network is doing right now.</p><p>Demo server, logo and name, and site templates are optional. Find Finish setting up in Settings, under Connections.</p></>,
   ]
-  const steps = setupSteps.map((title, i) => ({ title, body: <>{bodies[i]}{error && <p role="alert" className="text-crit">{error}</p>}</> }))
+  const steps = setupSteps.map((title, i) => ({ title, short: ['Passphrase', 'Infoblox key', 'Permission'][i], body: <>{bodies[i]}{error && <p role="alert" className="text-crit">{error}</p>}</> }))
   steps[0].needs = created ? [] : [p1.length < 12 && 'use at least 12 characters', p1 !== p2 && 'type the same passphrase again']
   steps[0].onNext = create
   steps[0].submitOnEnter = true

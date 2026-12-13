@@ -14,39 +14,41 @@
   - term: What it can change
   - definition: Changes your Infoblox It also builds a server on Proxmox after Preview and Build it. Tear down has its own confirmation.
   - region "Set up the demo server":
-    - strong: 1 of 5
-    - text: Your Proxmox host
     - list "Steps":
       - listitem:
-        - button "1. Your Proxmox host, current step" [disabled]
+        - button "1. Host, current step" [disabled]
       - listitem:
-        - button "2. The demo network" [disabled]
+        - button "2. Network" [disabled]
       - listitem:
-        - button "3. Image, sign-up code and size" [disabled]
+        - button "3. Server" [disabled]
       - listitem:
-        - button "4. Check" [disabled]
+        - button "4. Preview" [disabled]
       - listitem:
         - button "5. Build" [disabled]
-    - heading "Your Proxmox host" [level=2]
-    - text: Proxmox login (user@address)
-    - textbox "Proxmox login (user@address)":
-      - /placeholder: e.g. jsmith@10.0.0.2
-      - text: /root@\d+\.\d+\.9\.2/
-    - text: Proxmox computer name (answered in the demo zone)
-    - textbox "Proxmox computer name (answered in the demo zone)":
-      - /placeholder: e.g. pve1
-      - text: baseline-pve
-    - text: Proxmox computer address
-    - textbox "Proxmox computer address":
-      - /placeholder: e.g. 10.0.0.2
-      - text: /\d+\.\d+\.9\.2/
-    - text: Proxmox storage for the disk
-    - textbox "Proxmox storage for the disk":
-      - /placeholder: e.g. local-zfs
-      - text: baseline-pool
-    - paragraph: Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.
+    - region "Your Proxmox host":
+      - text: Step
+      - strong: 1 of 5
+      - heading "Your Proxmox host" [level=2]
+      - text: Proxmox login (user@address)
+      - textbox "Proxmox login (user@address)":
+        - /placeholder: e.g. jsmith@10.0.0.2
+        - text: /root@\d+\.\d+\.9\.2/
+      - text: Proxmox computer name (answered in the demo zone)
+      - textbox "Proxmox computer name (answered in the demo zone)":
+        - /placeholder: e.g. pve1
+        - text: baseline-pve
+      - text: Proxmox computer address
+      - textbox "Proxmox computer address":
+        - /placeholder: e.g. 10.0.0.2
+        - text: /\d+\.\d+\.9\.2/
+      - text: Proxmox storage for the disk
+      - textbox "Proxmox storage for the disk":
+        - /placeholder: e.g. local-zfs
+        - text: baseline-pool
+      - paragraph: Uses this computer’s saved key to sign in. No Proxmox password is saved in your browser.
+      - button "Show all settings"
+    - button "Back" [disabled]
     - button "Next"
-    - button "Show all settings"
   - button "Arrange panels"
   - heading "The Infoblox code" [level=2]
   - text: the steps it runs

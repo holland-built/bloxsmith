@@ -8,38 +8,48 @@
   - definition: Changes your Infoblox Preview shows the plan before you run it.
   - region "Reserve an IP":
     - region "Do a job":
-      - strong: 1 of 5
-      - text: What do you want to do
+      - paragraph: Reserve an IP
+      - paragraph:
+        - text: Account
+        - strong: Baseline Tenant
       - list "Steps":
         - listitem:
-          - button "1. What do you want to do, current step" [disabled]
+          - button "1. Job, current step" [disabled]
         - listitem:
           - button "2. Where" [disabled]
         - listitem:
           - button "3. Details" [disabled]
         - listitem:
-          - button "4. Check what will be made" [disabled]
+          - button "4. Preview" [disabled]
         - listitem:
-          - button "5. Built" [disabled]
-      - heading "What do you want to do" [level=2]
-      - group "What do you want to do":
-        - text: ""
-        - radio "Reserve an IP" [checked]
-        - text: Reserve an IP
-        - radio "Add a DNS record"
-        - text: Add a DNS record
-        - radio "Create a network"
-        - text: Create a network
-        - radio "Build a site"
-        - text: Build a site
-        - radio "Build a demo"
-        - text: Build a demo
-      - navigation "Other things you can do":
-        - paragraph: Other things you can do
-        - link "Describe a job":
-          - /url: "#automate?job=describe"
-        - link "Return an IP":
-          - /url: "#automate?job=giveback"
-        - link "Edit DNS record":
-          - /url: "#automate?job=records"
+          - button "5. Result" [disabled]
+      - region "What do you want to do":
+        - text: Step
+        - strong: 1 of 5
+        - heading "What do you want to do" [level=2]
+        - paragraph: Baseline Tenant
+        - group "What do you want to do":
+          - text: ""
+          - radio "Reserve an IP" [checked]
+          - text: Reserve an IP
+          - radio "Add a DNS record"
+          - text: Add a DNS record
+          - radio "Create a network"
+          - text: Create a network
+          - radio "Build a site"
+          - text: Build a site
+          - radio "Build a demo"
+          - text: Build a demo
+        - navigation "Other things you can do":
+          - paragraph: Other things you can do
+          - link "Describe a job":
+            - /url: "#automate?job=describe"
+          - link "Return an IP":
+            - /url: "#automate?job=giveback"
+          - link "Edit DNS record":
+            - /url: "#automate?job=records"
+      - button "Back" [disabled]
       - button "Next"
+  - paragraph:
+    - link "Delete another item":
+      - /url: "#made?other=1"

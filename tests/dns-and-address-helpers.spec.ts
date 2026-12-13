@@ -53,7 +53,7 @@ test('the DNS form offers the reverse record in the preview, and sends it only w
   expect(sent.at(-1)).toMatchObject({ dry: true, type: 'A' });
   expect(sent.at(-1)!.create_ptr).toBeUndefined();
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\) for 10\.0\.0\.5/ }).check();
-  await preview.getByRole('button', { name: 'Create', exact: true }).click();
+  await panel.getByRole('button', { name: 'Create', exact: true }).click();
   await expectStep(panel, 5, 'Built');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent.at(-1)).toMatchObject({ dry: false, type: 'A', create_ptr: true });
@@ -109,7 +109,7 @@ test('Reserve an IP can give the address its DNS name in the same step', async (
   await expect(preview).toContainText('Add DNS name printer-3.example.com pointing to 10.0.42.1');
   expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A' } });
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ }).check();
-  await preview.getByRole('button', { name: 'Get the address', exact: true }).click();
+  await panel.getByRole('button', { name: 'Get the address', exact: true }).click();
   await expectStep(panel, 5, 'Built');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A', create_ptr: true } });

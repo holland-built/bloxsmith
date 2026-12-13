@@ -651,7 +651,7 @@ export default function Editor({ start: params = {}, ro = false }) {
           )}
     </>}
     steps={[
-      { title: 'What kind of thing', body: <>
+      { title: 'What kind of thing', short: 'Type', body: <>
       <div className="flex flex-wrap gap-1.5 mb-4">
         {EDITOR_TYPES.map((t) => (
           <button
@@ -671,7 +671,7 @@ export default function Editor({ start: params = {}, ro = false }) {
       </div>
 
       </> },
-      { title: 'Find it by name', needs: findNeeds, body: <>
+      { title: 'Find it by name', short: 'Item', needs: findNeeds, body: <>
           {EDIT_DELETE_TYPES.includes(type) && (
             <FindExisting
               key={type}
@@ -714,7 +714,7 @@ export default function Editor({ start: params = {}, ro = false }) {
             }}>Make a new one</button>}
         </>}
       </> },
-      { title: 'Change it', needs: changeNeeds, body: <section data-editor-form="" ref={formRef} className="flex flex-col gap-3">
+      { title: 'Change it', short: 'Change', needs: changeNeeds, body: <section data-editor-form="" ref={formRef} className="flex flex-col gap-3">
         {deleteOnly ? <p>Address blocks can only be deleted here. Delete below asks you to confirm.</p> : <>
           {type === 'dhcp_range' && rangeNet && <p className="text-note text-muted">For network {rangeNet}.</p>}
           {rangeSpaceMissed && (
@@ -777,7 +777,7 @@ export default function Editor({ start: params = {}, ro = false }) {
 
         </>}
       </section> },
-      { title: 'Check', write: true, body: <p>Read the change below. Nothing changes in Infoblox until you apply it.</p> },
-      { title: 'Done', body: <p role="status">{result?.msg}</p> },
+      { title: 'Check', short: 'Preview', write: true, body: <p>Read the change below. Nothing changes in Infoblox until you apply it.</p> },
+      { title: 'Done', short: 'Result', body: <p role="status">{result?.msg}</p> },
     ]} />
 }

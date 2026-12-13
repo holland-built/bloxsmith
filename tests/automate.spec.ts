@@ -388,7 +388,7 @@ test('set up a branch office: preview lists what the template will make', async 
     'Make DNS zone acme.lab.example.com',
     'Add host acme-jump01.acme.lab.example.com',
   ]);
-  await expect(preview.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
+  await expect(shownJob(page).getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
   await expect(preview).not.toContainText('{');
   expect(posted[0]).toEqual({ job: 'branch', dry: true, input: { template: 'amer/lab/site-amer-lab.yaml', site: 'acme-boston', space: 'ipam/ip_space/a', space_name: 'Amsterdam Lab' } });
 });

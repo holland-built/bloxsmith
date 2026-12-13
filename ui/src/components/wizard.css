@@ -45,7 +45,7 @@
 .wizard-apply { display:contents; }
 .wizard-nav .wizard-apply > button { margin-left:auto; height:auto; min-width:82px; min-height:40px; }
 .wizard-reason, .wizard-apply > :not(button) { order:-1; flex:1 0 100%; min-width:0; margin:0; font-size:var(--text-copy); }
-.wizard-primary, .wizard-back { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:9px 16px; box-sizing:border-box; border:1px solid transparent; border-radius:var(--radius-control); font-size:var(--text-copy); }
+.wizard-primary, .wizard-back { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:8px 15px; box-sizing:border-box; border:1px solid transparent; border-radius:var(--radius-control); font-size:var(--text-copy); }
 .wizard-primary { min-width:82px; background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
 @media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } .wizard-back:not(:disabled):hover { background:var(--color-accent-muted); } }
 .wizard-primary:not(:disabled):active { background:var(--color-accent-pressed); }
@@ -69,7 +69,8 @@
   .wizard-bar li, .wizard-bar li:last-child { flex:1; border:0; }
   .wizard-bar button { height:100%; min-height:73px; flex-direction:column; justify-content:flex-start; gap:5px; padding:6px; border-radius:var(--radius-control); background:var(--color-bg); text-align:center; font-size:var(--text-hint); }
   .wizard-bar [aria-current=step] button { box-shadow:none; }
-  .wizard-main { padding:14px 18px 18px; }
+  /* The steps stand above, so the question gives up their height. */
+  .wizard-main { height:clamp(410px, calc(100dvh - 440px), 640px); padding:14px 18px 18px; }
 }
 @container (max-width:559px) {
   .wizard-side { padding:16px 18px 0; }
@@ -77,7 +78,7 @@
   .wizard-bar button { min-height:44px; padding:4px; justify-content:center; }
   .wizard-num { width:30px; height:30px; }
   .wizard-step-name { display:none; }
-  .wizard-main { padding:14px 15px 15px; }
+  .wizard-main { height:var(--wizard-height); padding:14px 15px 15px; }
   .wizard-nav { padding-top:12px; }
 }
 /* At 200% zoom the window is short, so the box grows and the page scrolls. */

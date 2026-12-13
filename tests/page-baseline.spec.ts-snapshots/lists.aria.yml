@@ -7,40 +7,53 @@
   - term: What it can change
   - definition: Changes your Infoblox Preview comes before Apply. Added websites affect every policy that uses the list.
   - region "Add websites to a policy":
-    - strong: 1 of 5
-    - text: Where the sites come from
+    - paragraph: Add websites to a policy
+    - paragraph:
+      - text: Account
+      - strong: Baseline Tenant
     - list "Steps":
       - listitem:
-        - button "1. Where the sites come from, current step" [disabled]
+        - button "1. Websites, current step" [disabled]
       - listitem:
-        - button "2. Which list" [disabled]
+        - button "2. List" [disabled]
       - listitem:
-        - button "3. Which policy" [disabled]
+        - button "3. Policy" [disabled]
       - listitem:
-        - button "4. Check" [disabled]
+        - button "4. Preview" [disabled]
       - listitem:
-        - button "5. Done" [disabled]
-    - heading "Where the sites come from" [level=2]
-    - group "Where the sites come from":
-      - text: ""
-      - 'radio "Top sites: the most popular, and your network''s busiest" [checked]'
-      - text: "Top sites: the most popular, and your network's busiest"
-      - radio "A CSV file"
-      - text: A CSV file
-      - radio "Paste them in"
-      - text: Paste them in How many, from the top
-      - spinbutton "How many, from the top": /\d+/
-      - button "Get both lists"
-    - text: Sites never to add, one per line (kept for this account)
-    - textbox "Sites never to add, one per line (kept for this account)":
-      - /placeholder: e.g. example.com
-    - button "Save never-add list" [disabled]
+        - button "5. Result" [disabled]
+    - region "Where the sites come from":
+      - text: Step
+      - strong: 1 of 5
+      - heading "Where the sites come from" [level=2]
+      - paragraph: Baseline Tenant
+      - group "Where the sites come from":
+        - text: ""
+        - 'radio "Top sites: the most popular, and your network''s busiest" [checked]'
+        - text: "Top sites: the most popular, and your network's busiest"
+        - radio "A CSV file"
+        - text: A CSV file
+        - radio "Paste them in"
+        - text: Paste them in How many, from the top
+        - spinbutton "How many, from the top": /\d+/
+        - button "Get both lists":
+          - text: ""
+          - status
+      - text: Sites never to add, one per line (kept for this account)
+      - textbox "Sites never to add, one per line (kept for this account)":
+        - /placeholder: e.g. example.com
+      - button "Save never-add list" [disabled]:
+        - text: ""
+        - status
     - paragraph: To preview, press Get both lists.
+    - button "Back" [disabled]
     - button "Next" [disabled]
   - region "Daily proposals":
     - heading "Daily proposals" [level=2]
     - paragraph: Once a day, while Bloxsmith is running, it proposes the top sites a list is missing, and drops the ones it added that have left the top. Nothing changes until you approve.
-    - button "Propose changes every day" [disabled]
+    - button "Propose changes every day" [disabled]:
+      - text: ""
+      - status
     - text: To turn this on, press Get both lists, pick a list under Add to a list I have (make a new list first), pick a policy.
   - region "Made with Bloxsmith on this page":
     - heading "Made with Bloxsmith on this page" [level=2]

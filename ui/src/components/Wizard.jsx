@@ -137,11 +137,9 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     const bits = !flow.readOnly && apply(label)
     return bits && foot ? createPortal(bits, foot) : null
   }
-  const showAccess = () => {
-    const box = panel.current?.closest('.wizard')?.querySelector('.wizard-access')
-    box?.scrollIntoView({ block: 'nearest' })
-    box?.querySelector('[role="switch"], button')?.focus()
-  }
+  const showAccess = () => panel.current?.parentElement.querySelector('.wizard-access [role="switch"], .wizard-access button')?.focus()
+  // Every footer button: its look, its words and what it does.
+  const press = (look, label, onClick, props) => <button type="button" className={`wizard-${look} ${FOCUS_RING}`} onClick={onClick} {...props}>{label}</button>
   return <section className="wizard" data-wizard={id} aria-label={title} onKeyDown={(e) => {
     if (current.submitOnEnter && e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); next() }
   }}><div className="wizard-split">
@@ -151,8 +149,8 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
       <ol className="wizard-bar" aria-label="Steps">
         {stepItems(steps.length, step).map(({ number, current: now, clickable }) => <li key={number} aria-current={now ? 'step' : undefined}>
           <button type="button" disabled={!clickable || busy || flowBusy} onClick={() => back(number)} className={FOCUS_RING}
-            aria-label={`${number}. ${stepName(steps[number - 1].title)}${now ? ', current step' : ''}`}>
-            <span className="wizard-num" aria-hidden="true">{number}</span><span className="wizard-step-name">{stepName(steps[number - 1].title)}</span></button>
+            aria-label={`${number}. ${stepName(steps[number - 1])}${now ? ', current step' : ''}`}>
+            <span className="wizard-num" aria-hidden="true">{number}</span><span className="wizard-step-name">{stepName(steps[number - 1])}</span></button>
         </li>)}
       </ol>
     </div>
@@ -177,21 +175,16 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
       <div className="wizard-nav">
         {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
         {action === 'off' && <p className="wizard-reason" id={`${id}-off`}>This account is look only.{' '}
-          <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={showAccess}>{account ? `Allow changes for ${account}` : 'Allow changes for this account'}</button></p>}
-        {done ? again
-          ? <button type="button" className={`wizard-back ${FOCUS_RING}`} onClick={onFinish}>{finishLabel}</button> : <span />
-          : <button type="button" data-wizard-back="" className={`wizard-back ${FOCUS_RING}`} disabled={step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied')} onClick={() => back()}>Back</button>}
+          <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={showAccess}>Allow changes for {account || 'this account'}</button></p>}
+        {done ? again && press('back', finishLabel, onFinish)
+          : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
         <div className="wizard-next">
-          {action === 'next' && <>
-            {current.skip && <button type="button" className={`wizard-back ${FOCUS_RING}`} onClick={() => move(step + 1)}>Skip for now</button>}
-            <button type="button" className={`wizard-primary ${FOCUS_RING}`} disabled={!!why || busy} aria-describedby={why ? `${id}-needs` : undefined} onClick={next}>{busy ? 'Saving…' : 'Next'}</button>
-          </>}
-          {action === 'preview' && <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={() => { setGranted(false); flow.onPreview() }}>Preview</button>}
-          {action === 'busy' && <button type="button" className="wizard-primary" disabled>Working…</button>}
-          {action === 'off' && <button type="button" className="wizard-primary" disabled aria-describedby={`${id}-off`}>Preview only, changes are off</button>}
-          {done && (again
-            ? <a className={`wizard-primary ${FOCUS_RING}`} href="#overview">Overview</a>
-            : <button type="button" className={`wizard-primary ${FOCUS_RING}`} onClick={onFinish}>{finishLabel}</button>)}
+          {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
+          {action === 'next' && press('primary', busy ? 'Saving…' : 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
+          {action === 'preview' && press('primary', 'Preview', () => { setGranted(false); flow.onPreview() })}
+          {action === 'busy' && press('primary', 'Working…', undefined, { disabled: true })}
+          {action === 'off' && press('primary', 'Preview only, changes are off', undefined, { disabled: true, 'aria-describedby': `${id}-off` })}
+          {done && (again ? <a className={`wizard-primary ${FOCUS_RING}`} href="#overview">Overview</a> : press('primary', finishLabel, onFinish))}
         </div>
         <div ref={setFoot} className="wizard-apply" />
       </div>

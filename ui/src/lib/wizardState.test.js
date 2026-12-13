@@ -56,8 +56,9 @@ test('step from the address follows each change and rejects invalid steps', () =
   assert.equal(wizardStep('4', [{ body: 'choose' }, { body: 'where', needs: ['pick a space'] }, { body: 'details' }]), 2)
 })
 test('each step has a short name, and an unknown title keeps its own words', () => {
-  assert.deepEqual(['What do you want to do', 'Where', 'Details', 'Check what will be made', 'Built'].map(stepName), ['Job', 'Where', 'Details', 'Preview', 'Result'])
-  for (const title of ['Zone', 'constructor', undefined]) assert.equal(stepName(title), title)
+  assert.deepEqual(['What do you want to do', 'Where', 'Details', 'Check what will be made', 'Built'].map((title) => stepName({ title })), ['Job', 'Where', 'Details', 'Preview', 'Result'])
+  for (const title of ['Zone', 'constructor', undefined]) assert.equal(stepName({ title }), title)
+  assert.equal(stepName({ title: 'Which list', short: 'List' }), 'List')
 })
 test('the footer offers exactly one next thing, and never Apply for an old or look-only review', () => {
   const at = (step, flow, isWrite = false, finish = true) => wizardAction({ step, total: 5, isWrite, flow, finish })
