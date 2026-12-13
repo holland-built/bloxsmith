@@ -236,7 +236,9 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // signals_degraded: a feed the incidents are built from failed, so an empty
   // list proves nothing. The incidents it did find are still shown.
   const incChecked = checked(inc.loading, incOk && inc.data.signals_degraded !== true)
-  const issuesChecked = { DNS: incChecked, DHCP: incChecked, IPAM: incChecked, Hosts: checked(data.loading, sliceOk('hosts')), Security: checked(sec.loading, secOk), Other: incChecked }
+  // Events kept from before a failed check still count what they found, but they
+  // cannot say nothing is wrong now.
+  const issuesChecked = { DNS: incChecked, DHCP: incChecked, IPAM: incChecked, Hosts: checked(data.loading, sliceOk('hosts')), Security: checked(sec.loading, secOk && !security.stale), Other: incChecked }
   // A clear Security row over a truncated sample is only clear for that sample.
   // Likewise a clear Hosts row over part of the hosts is only clear for those.
   const noneLabel = {

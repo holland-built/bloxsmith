@@ -98,12 +98,36 @@ test('a refresh answered 200 with an error keeps the last good events, but not f
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
   await expect(securityDay(page)).toHaveClass(/\bcrit\b/);
   await expect(page.locator('.br-unread')).toHaveCount(0);
+  await expect(page.locator('.br-reading').getByRole('button', { name: 'Try again' })).toBeVisible();
   // Another tab switched accounts: these events belong to the account before.
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(page.locator('.br-unread')).toContainText('Security could not be read');
   await expect(page.locator('[data-problem="security"]')).toHaveCount(0);
   await expect(reading(page)).toHaveText('Security service status unknown.');
 });
+
+for (const [how, status, body] of [['200 with an error', 200, EVENTS_ERROR], ['503', 503, { error: 'down' }]] as const) {
+  test(`a quiet hour kept after a failed check (${how}) is not a green day, and can be tried again`, async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-13T10:05:00Z') });
+    await installFixtures(page, 'overview');
+    let failing = false, failed = 0;
+    await page.route('**/api/hub/security*', r => { if (failing) { failed++; return json(r, body, status); } return json(r, { availability: 'ok', complete: true, counts: {}, events: [], returned: 0, truncated: false }); });
+    await page.route('**/api/hub/health*', r => json(r, ['DNS', 'DHCP', 'Security'].map(name => ({ name, status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }))));
+    await page.goto('/#overview');
+    await expect(securityDay(page)).toHaveClass(/\bok\b/, SLOW);
+    await expect(reading(page)).toHaveCount(0);
+    failing = true;
+    for (let i = 0; i < 10; i++) await page.clock.runFor(30_000);
+    await expect.poll(() => failed).toBeGreaterThan(0);
+    await expect(reading(page)).toHaveText(/^Events last read at \d{1,2}:\d{2} [AP]M\. The last check for events failed\.$/, SLOW);
+    await expect(securityDay(page)).toHaveClass(/\bnone\b/);
+    await expect(page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'Not fully checked' })).toContainText('Security');
+    failing = false;
+    await page.locator('.br-reading').getByRole('button', { name: 'Try again' }).click();
+    await expect(reading(page)).toHaveCount(0);
+    await expect(securityDay(page)).toHaveClass(/\bok\b/);
+  });
+}
 
 test('the reading time moves on after a successful read with an identical reply', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-13T10:05:00Z') });

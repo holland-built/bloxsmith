@@ -55,12 +55,13 @@ function KeyNumbers({ board, services, dns, threats }) {
 // not be read and when the threat events were.
 function SecurityReading({ services, security }) {
   const words = securityWords({ services, security: { readAt: security?.readAtRef?.current, stale: security?.stale } })
+  const retry = <button type="button" className="br-down-retry" onClick={security?.retry}>Try again</button>
   return <>
     {security?.failed && <div className="br-unread" role="status">
       <Mark sev="none" /><span>Security could not be read</span>
-      <button type="button" className="br-down-retry" onClick={security.retry}>Try again</button>
+      {retry}
     </div>}
-    {words && <p className="br-reading" data-security-reading="">{words}</p>}
+    {words && <div className="br-reading"><p data-security-reading="">{words}</p>{security?.stale && retry}</div>}
   </>
 }
 
