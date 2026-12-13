@@ -520,6 +520,8 @@ test('hidden notes are for this tab only: the next demo shows them again', async
   await start(page);
   const notes = (p: Page) => bar(p).locator('details p');
   await page.getByText('What to say').click();
+  // The browser reports the fold a moment after the click, and only then is it saved.
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('bloxsmith.present.notes'))).toBe('hidden');
   await page.reload();
   await expect(notes(page)).toBeHidden();
   const next = await context.newPage();
