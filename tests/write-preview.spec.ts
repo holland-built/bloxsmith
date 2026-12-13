@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { expectStep, nextStep, startJob } from './wizard-helpers';
+import { expectStep, nextStep, pickNetwork, startJob } from './wizard-helpers';
 
 // These checks need every page available and a writable, synthetic account.
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
@@ -34,11 +34,8 @@ async function openAddress(page: import('@playwright/test').Page, reverse = 'fou
       : r.fulfill(json({ ok: true, addresses: [{ address: '10.250.1.1' }], fixed_address: { ok: true, address: '10.250.1.1', mac: MAC }, record: { ok: true } }));
   });
   const panel = await startJob(page, 'ip');
-  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
-  await pickOption(panel.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
-  await nextStep(panel, 3, 'Details');
+  await pickNetwork(panel, 'ipam/ip_space/1', 'ipam/subnet/1');
   await panel.getByPlaceholder('host-01').fill('voip-desk-7');
-  await panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   await panel.getByRole('textbox', { name: 'Device MAC address' }).fill(MAC);
   await panel.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
   await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
@@ -74,13 +71,13 @@ test('Reserve an IP lists every write, reads plainly, and has no raw JSON', asyn
 test('Reserve an IP: unticking the DNS name removes it from the request, and the checked list counts the changes', async ({ page }) => {
   const { panel, preview, sent } = await openAddress(page);
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
-  await expect(panel.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeEnabled();
   // The preview asked with the DNS name, so its line could be offered.
   expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'voip-desk-7', type: 'A' } });
   await preview.getByRole('checkbox', { name: /^Add DNS name/ }).uncheck();
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(1);
-  await panel.getByRole('button', { name: 'Get the address' }).click();
-  await expectStep(panel, 5, 'Built');
+  await panel.getByRole('button', { name: 'Reserve an IP' }).click();
+  await expectStep(panel, 5, 'Address reserved');
   await expect(page.getByText(`Done. 10.250.1.1 is reserved for the device ${MAC}.`)).toBeVisible();
   const made = sent.at(-1)!;
   expect(made.dry).toBe(false);
@@ -96,8 +93,8 @@ test('Reserve an IP: ticking the reverse record adds it to the request, by keybo
   await page.keyboard.press('Space');
   await expect(ptr).toBeChecked();
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(3);
-  await panel.getByRole('button', { name: 'Get the address' }).click();
-  await expectStep(panel, 5, 'Built');
+  await panel.getByRole('button', { name: 'Reserve an IP' }).click();
+  await expectStep(panel, 5, 'Address reserved');
   await expect(page.getByText(/^Done\. 10\.250\.1\.1 is reserved/)).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'voip-desk-7', create_ptr: true } });
 });
@@ -110,7 +107,7 @@ test('Reserve an IP: with no reverse zone the PTR line says so and cannot be tic
   await expect(preview.locator('[data-write-line="ptr"] [data-line-off]')).toHaveText(
     'No reverse zone covers 10.250.1.1 yet, so this cannot be made. To offer it, add the reverse zone 1.250.10.in-addr.arpa under Create or edit an item, then preview again.');
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
-  await expect(panel.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeEnabled();
 });
 
 test('Add a DNS record: the reverse record line adds create_ptr only when ticked', async ({ page }) => {
@@ -145,7 +142,7 @@ test('Add a DNS record: the reverse record line adds create_ptr only when ticked
 test('Change the form takes focus back to the form', async ({ page }) => {
   const { panel, preview } = await openAddress(page);
   await preview.getByRole('button', { name: 'Change the form' }).click();
-  await expectStep(panel, 3, 'Details');
-  await expect(panel.getByRole('heading', { name: 'Details', exact: true })).toBeFocused();
+  await expectStep(panel, 3, 'Name the device');
+  await expect(panel.getByRole('heading', { name: 'Name the device', exact: true })).toBeFocused();
   await expect(panel.getByPlaceholder('host-01')).toHaveValue('voip-desk-7');
 });

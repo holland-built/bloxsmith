@@ -2,7 +2,7 @@ import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
-import { expectStep, nextStep, wizard } from './wizard-helpers';
+import { chosen, expectStep, nextStep, pickIn, toDevice, wizard } from './wizard-helpers';
 
 // Demo mode for sales engineers (mockup demo.html, picks B 1, C 1, D 1).
 // "What is this Bloxsmith for?" is now in Settings; Finish setting up
@@ -210,7 +210,7 @@ test('check 4: in demo mode each job shows three examples above its form, folded
     // The form loads after the list; once a field is there, it is below the list.
     await expect.poll(() => shownJob(page).evaluate((s) => {
       const d = s.querySelector('[data-demo-examples]');
-      const f = s.querySelector('input, select, [role="combobox"]');
+      const f = s.querySelector('input, select, [role="combobox"], .pick-cards button');
       return !!d && !!f && !!(d.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING);
     }), { message: job }).toBe(true);
     await box.locator('summary').click();
@@ -230,9 +230,9 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
-  await nextStep(job, 3, 'Details');
+  await expect(chosen(job, 'IP space')).toContainText(DEMO_SPACE.name);
+  await expect(chosen(job, 'Network')).toContainText('10.250.1.0');
+  await toDevice(job);
   await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect(job.getByRole('checkbox', { name: 'Also give it a DNS name' })).toBeChecked();
   await expect(job.getByRole('combobox', { name: 'Zone', exact: true })).toHaveValue(DEMO.zone.id);
@@ -242,7 +242,7 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
 
   // The device example still asks for a valid MAC, as the form always does.
   await examples(page).getByRole('button', { name: /voip-desk-7/ }).click();
-  await nextStep(job, 3, 'Details');
+  await toDevice(job);
   await expect(job.getByLabel('Device MAC address')).toHaveValue('02:42:0a:00:00:07');
   await job.getByLabel('Device MAC address').fill('nope');
   await expect(job.getByText('Six pairs of letters or digits')).toBeVisible();
@@ -269,17 +269,17 @@ test('check 6: an example after typing replaces what it fills, and the earlier p
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   const job = shownJob(page);
-  await pickOption(job.getByRole('combobox', { name: 'IP space' }), { label: REAL_SPACE.name });
-  await nextStep(job, 3, 'Details');
+  await pickIn(job, 'IP space', REAL_SPACE.id);
+  await toDevice(job);
   await job.getByLabel('Name (optional)').fill('typed-by-hand');
   await nextStep(job, 4, 'Check what will be made');
-  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await nextStep(job, 3, 'Details');
+  await expect(chosen(job, 'IP space')).toContainText(DEMO_SPACE.name);
+  await toDevice(job);
   await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
-  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+  await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
 });
 
 test('check 8: missing or half-made demo data says so and offers Set up demo data instead of examples', async ({ page }) => {
@@ -320,9 +320,9 @@ test('read-only without demo data uses real records and a click only fills the f
   expect(subnetSpaces).not.toContain('');
   await box.getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(REAL_SPACE.name);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.0.42.0');
-  await nextStep(job, 3, 'Details');
+  await expect(chosen(job, 'IP space')).toContainText(REAL_SPACE.name);
+  await expect(chosen(job, 'Network')).toContainText('10.0.42.0');
+  await toDevice(job);
   await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Zone', exact: true }))).toContain('corp.example');
   expect(calls.posts).toEqual([]);
@@ -340,7 +340,7 @@ test('read-only with ready demo data keeps its demo examples', async ({ page }) 
   await expect(examples(page).locator('summary')).toHaveText('Show 3 examples, in your demo data');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
-  await expect.poll(() => picked(shownJob(page).getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
+  await expect(chosen(shownJob(page), 'IP space')).toContainText(DEMO_SPACE.name);
 });
 
 for (const unavailable of ['spaces', 'subnets', 'zones']) {
@@ -353,7 +353,7 @@ for (const unavailable of ['spaces', 'subnets', 'zones']) {
       await page.goto('/#automate');
       await openJob(page, 'Reserve an IP');
       await listRead;
-      await expectStep(wizard(page), 2, 'Where');
+      await expectStep(wizard(page), 1, 'Choose a network');
       await expect(examples(page)).toHaveCount(0);
     });
   }
@@ -404,12 +404,12 @@ test('review 2: an account switch without a reload clears a filled example and i
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
-  await nextStep(job, 3, 'Details');
+  await toDevice(job);
   await nextStep(job, 4, 'Check what will be made');
-  await expect(job.getByRole('button', { name: 'Get the address', exact: true })).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
   await switchAccount(page, status);
-  await expectStep(wizard(page), 2, 'Where');
-  await expect(shownJob(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+  await expectStep(wizard(page), 1, 'Choose a network');
+  await expect(shownJob(page).getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
   const fresh = await page.evaluate(() => localStorage.getItem(`bloxsmith:wizard:t2:job-ip`));
   expect(fresh || '').not.toContain('printer-02');
 });
@@ -422,14 +422,14 @@ test('review 2b: an account switch while a preview is still on its way leaves no
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
-  await nextStep(shownJob(page), 3, 'Details');
+  await toDevice(shownJob(page));
   await nextStep(shownJob(page), 4, 'Check what will be made');
   await expect.poll(() => calls.writes.length).toBe(1);
   await switchAccount(page, status);
-  await expectStep(wizard(page), 2, 'Where');
+  await expectStep(wizard(page), 1, 'Choose a network');
   release();
   await page.waitForTimeout(500);
-  await expect(shownJob(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+  await expect(shownJob(page).getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
   expect(calls.writes.length).toBe(1);
 });
 
@@ -459,14 +459,14 @@ test('check 9b: switching account reloads, so a filled example and its preview a
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
-  await nextStep(shownJob(page), 3, 'Details');
+  await toDevice(shownJob(page));
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
   const before = calls.get;
   await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }));
   await page.reload();
   await openJob(page, 'Reserve an IP');
-  await pickOption(shownJob(page).getByRole('combobox', { name: 'IP space' }), REAL_SPACE.id);
-  await nextStep(shownJob(page), 3, 'Details');
+  await pickIn(shownJob(page), 'IP space', REAL_SPACE.id);
+  await toDevice(shownJob(page));
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
   await expect.poll(() => calls.get).toBeGreaterThan(before);
 });
@@ -549,7 +549,7 @@ test('check 10d: the folded examples and their rows work from the keyboard', asy
   await page.keyboard.press('Tab');
   await expect(examples(page).getByRole('button', { name: /printer-02/ })).toBeFocused();
   await page.keyboard.press('Space');
-  await nextStep(shownJob(page), 3, 'Details');
+  await toDevice(shownJob(page));
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
   // The two choices are one radio group: arrow keys move between them.
   const purpose = await openPurposeSettings(page);
@@ -568,7 +568,7 @@ test.describe('on a touch screen', () => {
     await openJob(page, 'Reserve an IP');
     await examples(page).locator('summary').tap();
     await examples(page).getByRole('button', { name: /printer-02/ }).tap();
-    await nextStep(shownJob(page), 3, 'Details');
+    await toDevice(shownJob(page));
     await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
     // No sideways scroll at phone width with the examples open.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

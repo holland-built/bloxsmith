@@ -3,7 +3,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
+import { expectStep, nextStep, pickNetwork, startJob, wizard } from './wizard-helpers';
 
 // Step 5 of the new look: one Novice / Advanced switch, always in view. It
 // changes the menu and nothing else. The number on each test is its check in
@@ -74,14 +74,11 @@ async function jobWorld(page: Page, w: World = {}) {
   return { ...base, sent, held, gate };
 }
 const nameBox = (box: Locator) => box.getByRole('textbox', { name: 'Name (optional)', exact: true });
-const apply = (box: Locator) => box.getByRole('button', { name: 'Get the address', exact: true });
+const apply = (box: Locator) => box.getByRole('button', { name: 'Reserve an IP', exact: true });
 async function printer(page: Page) {
   const box = await startJob(page, 'ip');
-  await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
-  await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
-  await nextStep(box, 3, 'Details');
+  await pickNetwork(box, SPACE, SUBNET);
   await nameBox(box).fill('printer-07');
-  await box.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   await box.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:07');
   return box;
 }
@@ -106,7 +103,7 @@ test('2: the printer job sends the same two requests whether or not the view was
     if (switching) await twice(page);
     expect(sent.map((s) => s.body.dry)).toEqual([true]);
     await apply(box).click();
-    await expectStep(box, 5, 'Built');
+    await expectStep(box, 5, 'Address reserved');
     await expect(box.getByRole('status')).toContainText('10.30.1.7');
     if (switching) await twice(page);
     await expect(box.getByRole('status')).toContainText('10.30.1.7');
@@ -135,7 +132,7 @@ test('3: switching twice at Details and while Preview is on its way keeps the fo
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('printer-07');
   expect(await field.evaluate((el) => (el as HTMLElement & { mark?: string }).mark)).toBe('same box');
-  await expectStep(box, 3, 'Details');
+  await expectStep(box, 3, 'Name the device');
   expect(await where()).toEqual(before);
   expect(sent).toEqual([]);
   // The Preview is slow: switch while it is out, then let it land.
@@ -156,11 +153,11 @@ test('3: after an answer changes, the late Preview of the old one can never be a
   const { sent, held, gate } = await jobWorld(page);
   const box = await printer(page);
   gate.hold = true;
-  await box.getByRole('button', { name: 'Next', exact: true }).click();
+  await box.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect.poll(() => sent.length).toBe(1);
   await twice(page);
   await page.goBack();
-  await expectStep(box, 3, 'Details');
+  await expectStep(box, 3, 'Name the device');
   await nameBox(box).fill('printer-08');
   await twice(page);
   gate.hold = false;
@@ -183,7 +180,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   expect(await saved(), 'the switch saves the view and nothing else').toBe(before);
   await page.reload();
   await expectView(page, 'Advanced');
-  await expectStep(box, 3, 'Details');
+  await expectStep(box, 3, 'Name the device');
   await expect(nameBox(box)).toHaveValue('printer-07');
   await nextStep(box, 4, 'Check what will be made');
   await expect(apply(box)).toBeEnabled();
@@ -191,7 +188,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   now.tenant = 'second';
   await page.reload();
   await expectView(page, 'Advanced');
-  await expectStep(wizard(page), 2, 'Where');
+  await expectStep(wizard(page), 1, 'Choose a network');
   await expect(wizard(page).locator('[data-write-preview]')).toHaveCount(0);
   expect(await draft('second') ?? '').not.toContain('printer-07');
   now.tenant = ACCOUNT;
@@ -206,7 +203,7 @@ for (const [name, w] of [['changes allowed', {}], ['look only', { writable: fals
     const box = await printer(page);
     await nextStep(box, 4, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
-    const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Get the address' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('header [data-write]').innerText() });
+    const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Reserve an IP' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('header [data-write]').innerText() });
     const novice = await state();
     // Unknown leaves the button on and the server decides (lib/writeTarget.js).
     expect(novice.on).toBe(name === 'look only' ? 0 : 1);
@@ -930,7 +927,7 @@ test.describe('touch', () => {
       expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
       await pick(page, name).tap();
       await expectView(page, name);
-      await expectStep(box, 3, 'Details');
+      await expectStep(box, 3, 'Name the device');
       await expect(nameBox(box)).toHaveValue('printer-07');
     }
     expect(sent).toEqual([]);

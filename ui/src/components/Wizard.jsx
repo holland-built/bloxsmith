@@ -3,13 +3,15 @@ import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage } from '../lib/wizardState.js'
-import { JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
+import { firstStep, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
 import './ax/choices.css'
 
 const WizardReview = lazy(() => import('./WizardReview.jsx'))
+// Its first question is the network, so it has no Job step.
+const ReserveIp = lazy(() => import('../tabs/ReserveIp.jsx'))
 const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ default: m.QuickJob })))
 
 export function JobChoices({ job, account, onPick, allowed = () => true }) {
@@ -46,21 +48,24 @@ export function JobWizardStart({ job, start, allowed, account, onMore, ...props 
     setStarted(false)
     setHashParams('automate', { job, step: 1 })
   }
+  if (job === 'ip' && (opened || hp.job)) return <Suspense fallback={<p role="status">Loading your job…</p>}><ReserveIp start={start} account={account} {...props} /></Suspense>
   if (opened) return <Suspense fallback={<p role="status">Loading your job…</p>}><QuickJob key={job} job={job} start={fresh ? {} : start} account={account}
     allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
-    { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 2 })} />,
-      onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: 2 }); setStarted(true); return false } },
+    { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: firstStep(id) })} />,
+      onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); setHashParams('automate', { job, step: firstStep(job) }); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
 }
 
-export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse }) {
+export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse, openAt }) {
   const hp = useHashParams()
   // Automate keeps the Editor mounted while another job is open. Its steps
   // and late write replies must not preview or navigate that other job.
   const active = !job || !hp.job || hp.job === job
-  const [requestedStep, setStep] = useState(hp.step || initialStep)
+  // openAt: the step an address without one opens, also on a later visit.
+  const asked = hp.step || openAt
+  const [requestedStep, setStep] = useState(asked || initialStep)
   const step = wizardStep(requestedStep, steps, maxStep, flow?.status)
   const [busy, setBusy] = useState(false)
   // Where the foot of the question takes its Apply button from the preview.
@@ -99,14 +104,14 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (route) setHashParams(route, { ...(job ? { job } : {}), step: n })
   }
   useEffect(() => {
-    if (!active || !hp.step) return
+    if (!active || !asked) return
     const completed = flowRef.current?.status === 'applied' && entered.current === stepsRef.current.length
-    const next = wizardStep(hp.step, stepsRef.current, maxStep, flowRef.current?.status, completed)
+    const next = wizardStep(asked, stepsRef.current, maxStep, flowRef.current?.status, completed)
     if (completed && next === 1 && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
     if (next < entered.current) flowRef.current?.reset?.()
-    setStep(completed ? next : hp.step)
+    setStep(completed ? next : asked)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, hp.step, maxStep])
+  }, [active, asked, maxStep])
   useEffect(() => {
     if (!active) return
     const heading = panel.current?.querySelector('h2')
@@ -200,7 +205,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
           : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
         <div className="wizard-next">
           {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
-          {action === 'next' && press('primary', busy ? 'Saving…' : 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
+          {action === 'next' && press('primary', busy ? 'Saving…' : current.next || 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
           {action === 'preview' && press('primary', 'Preview', preview)}
           {action === 'unread' && press('primary', 'Check again', tenant.reload)}
           {action === 'busy' && press('primary', 'Working…', undefined, { disabled: true })}

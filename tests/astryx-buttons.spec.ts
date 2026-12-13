@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
-import { nextStep, startJob } from './wizard-helpers';
+import { nextStep, pickNetwork, startJob } from './wizard-helpers';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -58,12 +58,10 @@ for (const theme of ['light', 'dark']) {
         await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets: [{ id: 'ipam/subnet/1', address: '10.250.1.0', cidr: 24, utilization: { free: 200 } }] })));
         await page.route('**/api/selfservice/allocate', (r) => r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.250.1.1' }], checked: { spaces: 1, networks: 0, ranges: 0, reservations: 0, hosts: 0, age_seconds: 0 }, skipped: [], warnings: [] })));
         const form = await startJob(page, 'ip');
-        await pickOption(form.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
-        await pickOption(form.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
-        await nextStep(form, 3, 'Details');
+        await pickNetwork(form, 'ipam/ip_space/1', 'ipam/subnet/1');
         await form.getByPlaceholder('host-01').fill('demo-host');
         await nextStep(form, 4, 'Check what will be made');
-        const apply = form.getByRole('button', { name: 'Get the address', exact: true });
+        const apply = form.getByRole('button', { name: 'Reserve an IP', exact: true });
         await expect(apply).toBeVisible();
         await expect(apply).toHaveClass(/astryx-button/); // not its plain stand-in
         controls.push(await apply.evaluate((el) => ({ astryx: el.classList.contains('astryx-button'), size: el.getAttribute('data-size'), height: el.getBoundingClientRect().height, minHeight: getComputedStyle(el).minHeight, coarse: matchMedia('(pointer: coarse)').matches })));

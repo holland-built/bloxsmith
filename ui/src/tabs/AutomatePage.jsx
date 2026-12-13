@@ -10,7 +10,7 @@ import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
-import { DESCRIBE, JOB_GROUPS, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
+import { DESCRIBE, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
 import { quickJobAccount } from '../lib/quickJobs.js'
 import { dropWaiting, pageHeld, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
@@ -157,7 +157,7 @@ export default function AutomatePage() {
   // others are dropped. A preview still on its way lands in a form that is gone.
   const startAfresh = useRef(null)
   startAfresh.current = () => {
-    setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: 2 } : {}) })
+    setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: firstStep(job) } : {}) })
     setState((s) => ({ ...s, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
   }
   useEffect(() => {
@@ -183,7 +183,7 @@ export default function AutomatePage() {
     saveDraft(localStorage, `job-${j.job}`, account, {})
     setState((s) => ({ ...s, job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
     if (j.job === job) focusJob(job)
-    window.location.hash = hrefOf(j.job, QUICK.has(j.job) ? { step: 2 } : {})
+    window.location.hash = hrefOf(j.job, QUICK.has(j.job) ? { step: firstStep(j.job) } : {})
   }
 
   const quick = QUICK.has(job) && !hp.more

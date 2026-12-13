@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import * as quickJobs from './quickJobs.js'
-import { JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
+import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
 import { groupPage, navPages, pagesUnder } from './navPages.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
@@ -13,6 +13,8 @@ import { allocateLines, recordLines } from './writeLines.js'
 import { sizeWords, withSize } from './sizes.js'
 import { checkedWords } from './checkedWords.js'
 import { networkLines, siteLines } from './writeLines.js'
+import { cidrText, findRange, findSpace } from './prefill.js'
+import { num } from './measured.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -22,7 +24,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
+    ...wizardState, ...quickJobs, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button',
@@ -88,6 +90,16 @@ function quickPage(job, reply = {}, apis = {}) {
     JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
   }, { job, account: 'a', start: { space: 's', block: 'b', subnet: 'n', zone: 'z', name: 'host', value: '10.0.0.5' } })
 }
+// Reserve an IP has a form of its own (tabs/ReserveIp.jsx).
+const addressPage = (supplied = {}, props = {}, name = 'ReserveForm') => mount('../tabs/ReserveIp.jsx', name, {
+  useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }), useApi: (path) => ({ data: { ...QUICK_APIS, '/api/ipam/subnets?space=s': QUICK_APIS['/api/ipam/subnets?space=s&block=b'] }[path] || null, loading: false }),
+  useNetworkPrefill: (at) => ({ space: at.space || '', subnet: at.subnet || '', pending: false }),
+  quickDetailsNeeds, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
+  PickCards: 'cards', FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', ViaLine: 'via', writeAfter: () => '', setHashParams() {},
+  ...supplied,
+}, { account: 'a', start: {}, ...props })
+// Pick and Facts are small components of the form, drawn here to read them.
+const picks = (tree, label) => nodes(tree, (n) => n.props.label === label && n.props.onPick)[0]
 function writePreview(props) {
   const tree = mount('../components/WritePreview.jsx', 'WritePreview', { CheckedAgainst: 'checked' }, { ...props, apply: 'apply' }).current
   // Render the production checked component too, including its public data attributes.
@@ -138,7 +150,8 @@ for (const job of ['ip', 'network', 'branch', 'demo']) {
     const reply = { checked: { networks: 1, age_seconds: 30 }, addresses: [{ address: '10.0.0.5' }],
       would_create: { address: '10.0.1.0' }, skipped: [{ candidate: '10.0.0.1', reason: 'already used' }],
       warnings: [{ candidate: '10.0.0.5', object: 'host', space: 'Other space' }] }
-    const page = quickPage(job, reply)
+    const page = job === 'ip' ? addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
+      : quickPage(job, reply)
     if (job !== 'ip') {
       const desk = page.current.props.flow
       await desk.runPreview({})
@@ -160,13 +173,14 @@ for (const job of ['ip', 'network', 'branch', 'demo']) {
 
 for (const [job, path, noun] of [
   ['network', '/api/ipam/blocks?space=s', 'address blocks'],
-  ['ip', '/api/ipam/subnets?space=s&block=b', 'networks'],
+  ['ip', '/api/ipam/subnets?space=s', 'networks'],
   ['dns', '/api/dns/zones', 'DNS zones'],
 ]) {
   for (const failed of [true, false]) {
     test(`${job} Where distinguishes ${failed ? 'a failed read' : 'an empty list'}`, () => {
-      const page = quickPage(job, {}, { [path]: { loading: false, data: {}, error: failed ? 'upstream failed' : null } })
-      const where = page.current.props.steps[1].body
+      const bad = { loading: false, data: job === 'ip' ? { subnets: [] } : {}, error: failed ? 'upstream failed' : null }
+      const page = job === 'ip' ? addressPage({ useApi: (p) => (p === path ? bad : { data: QUICK_APIS[p] || null, loading: false }) }) : quickPage(job, {}, { [path]: bad })
+      const where = page.current.props.steps[job === 'ip' ? 0 : 1].body
       const empty = new RegExp(`You have no ${noun}`)
       if (failed) {
         assert.doesNotMatch(words(where), empty)
@@ -300,7 +314,15 @@ test('8a: Back is always in the footer and is off on the first step', () => {
   }
 })
 
-for (const job of ['ip', 'dns']) {
+test('C: Reserve an IP wires navigation to reset, not markStale', () => {
+  let resets = 0, stale = 0
+  const direct = { status: 'applied', reset: () => resets++, markStale: () => stale++ }
+  const page = addressPage({ useWriteFlow: () => direct })
+  page.current.props.flow.reset()
+  assert.equal(resets, 1)
+  assert.equal(stale, 0)
+})
+for (const job of ['dns']) {
   test(`C: the ${job} quick form wires navigation to reset, not markStale`, () => {
     let resets = 0, stale = 0
     const direct = { status: 'applied', reset: () => resets++, markStale: () => stale++ }
@@ -318,18 +340,18 @@ for (const job of ['ip', 'dns']) {
 
 test('a new job keeps its draft when returning through the chooser', () => {
   let hp = { step: '5' }
-  const values = new Map([[wizardState.draftKey('job-ip', 'a'), JSON.stringify({ completed: true })]])
+  const values = new Map([[wizardState.draftKey('job-dns', 'a'), JSON.stringify({ completed: true })]])
   const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
   const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
     useHashParams: () => hp, localStorage: storage, setHashParams: (_route, params) => { hp = params },
-  }, { job: 'ip', account: 'a' })
+  }, { job: 'dns', account: 'a' })
   page.current.props.steps[0].onNext()
   page.render()
-  wizardState.saveDraft(storage, 'job-ip', 'a', { name: 'new printer' })
+  wizardState.saveDraft(storage, 'job-dns', 'a', { name: 'new record' })
   hp = { step: '1' }; page.render()
   page.current.props.steps[0].onNext()
   page.render()
-  assert.equal(wizardState.readDraft(storage, 'job-ip', 'a').name, 'new printer')
+  assert.equal(wizardState.readDraft(storage, 'job-dns', 'a').name, 'new record')
 })
 
 test('D: every demo page stays under its own heading with a sibling missing', () => {
@@ -405,7 +427,7 @@ test('changing account leaves Check and clears the old account answers', () => {
   const { page, events } = automatePage(hp)
   events['bx:tenant-changed']()
   page.render()
-  assert.equal(String(hp.step), '2', 'an account change returns to Where before another preview can run')
+  assert.equal(String(hp.step), '1', 'an account change returns to the network before another preview can run')
   const form = nodes(page.current, n => n.props.account === 'account-a')[0]
   assert.deepEqual(JSON.parse(JSON.stringify(form.props.start)), {})
 })
@@ -423,12 +445,7 @@ for (const order of ['account first', 'reset event first']) {
     nodes(page.current, n => n.props.job === 'ip' && n.props.onPick)[0].props.onPick({ name: 'printer-02', space: 'old-space' })
     page.render()
     const form = () => nodes(page.current, n => n.props.account)[0]
-    const saveForm = () => mount('../tabs/Automate.jsx', 'QuickJob', {
-      localStorage: storage, useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }),
-      useApi: () => ({ data: {}, loading: false }), quickDetailsNeeds, allocateLines, recordLines,
-      MACHINE_TEXT: {}, FIELD_CLS: '', FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard',
-      MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
-    }, form().props)
+    const saveForm = () => addressPage({ localStorage: storage, useApi: () => ({ data: null, loading: true }) }, form().props)
     saveForm()
     assert.equal(wizardState.readDraft(storage, 'job-ip', 't1').name, 'printer-02')
     if (order === 'reset event first') { events['bx:tenant-changed'](); page.render(); saveForm() }
@@ -444,26 +461,65 @@ for (const order of ['account first', 'reset event first']) {
 }
 
 test('a quick address link resolves its network space before offering a default', () => {
-  let resolved = { space: '', subnet: 'network-1', pending: true }
-  const direct = { status: 'idle', reset() {}, markStale() {} }
-  const supplied = {
-    useWriteFlow: () => direct, useApi: () => ({ data: {}, loading: false }),
-    useNetworkPrefill: () => resolved, quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
-    FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
-    JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
+  let resolved = { space: '', subnet: 'n2', pending: true }
+  const apis = {
+    // The first space is this person's usual one, and is remembered too.
+    '/api/desk/spaces': { spaces: [{ id: 'space-a', name: 'First space', yours: true }, { id: 'space-b', name: 'Second space' }] },
+    '/api/ipam/subnets?space=space-a': { subnets: [{ id: 'n1', address: '10.0.0.0', cidr: 24, utilization: { free: 9 } }] },
+    '/api/ipam/subnets?space=space-b': { subnets: [{ id: 'n1b', address: '10.0.0.0', cidr: 24, utilization: { free: 9 } }, { id: 'n2', address: '10.0.2.0', cidr: 24 }] },
   }
-  const page = mount('../tabs/Automate.jsx', 'QuickJob', supplied, { job: 'ip', account: 'a', start: { subnet: 'network-1' } })
-  const picker = () => nodes(page.current.props.steps[1].body, n => n.props.onChange && 'want' in n.props)[0]
-  assert.equal(picker().props.want, '', 'a pending network lookup must not pick the first space')
-  resolved = { space: 'space-b', subnet: 'network-1', pending: false }
+  const saved = JSON.stringify({ space: 'space-a', subnet: 'n1', name: 'printer' })
+  const page = addressPage({ useNetworkPrefill: () => resolved, localStorage: { getItem: () => saved, setItem() {} },
+    useApi: (path) => ({ data: apis[path] || null, loading: !apis[path] }) }, { start: { subnet: 'n2' } })
+  const step = () => page.current.props.steps[0]
+  assert.equal(picks(step().body, 'IP space').props.value, '', 'a pending network lookup must not pick the usual or remembered space')
+  assert.match(step().needs.filter(Boolean).join(), /IP space/)
+  resolved = { space: 'space-b', subnet: 'n2', pending: false }
   page.render()
-  assert.equal(picker().props.want, 'space-b')
-  picker().props.onChange('space-b', 'Second space', true)
-  page.render()
-  const network = nodes(page.current.props.steps[1].body, n => n.props.label === 'Network' && n.props.options)[0]
-  assert.equal(network.props.value, 'network-1', 'resolving the space must retain the linked network')
+  assert.equal(picks(step().body, 'IP space').props.value, 'space-b')
+  assert.equal(picks(step().body, 'Network').props.value, 'n2', 'resolving the space must retain the linked network')
+  assert.equal(step().needs.filter(Boolean).join(), '')
 })
 
+test('a link to a network that is not here says so and picks nothing for the person', () => {
+  const page = addressPage({ useNetworkPrefill: () => ({ space: '', subnet: '', pending: false }) }, { start: { network: '10.9.9.0/24' } })
+  const { body, needs } = page.current.props.steps[0]
+  assert.match(words(body), /What the link points to could not be found in this account/)
+  assert.equal(picks(body, 'IP space').props.value, '')
+  assert.equal(needs.filter(Boolean).join(), 'pick an IP space')
+})
+
+test('only the usual or the only IP space is picked, with its reason', () => {
+  const space = (id, more) => ({ id, name: id, ...more })
+  for (const [spaces, value, why] of [
+    [[space('a')], 'a', /only IP space/],
+    [[space('a', { yours: true, reason: 'You built here Dec 2' }), space('b')], 'a', /You built here Dec 2/],
+    [[space('a', { reason: '900 addresses free' }), space('b')], '', null],
+  ]) {
+    const page = addressPage({ useApi: (path) => ({ data: path === '/api/desk/spaces' ? { spaces } : null, loading: false }) })
+    const { body } = page.current.props.steps[0]
+    assert.equal(picks(body, 'IP space').props.value, value)
+    if (why) assert.match(words(body), why)
+    else assert.doesNotMatch(words(body), /Picked for you/)
+  }
+})
+
+test('the only network with no room, and a count past 64, are refused on the Addresses step', () => {
+  const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 29, utilization: { free: 3 } }]
+  const page = (count) => addressPage({ useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s' ? { subnets } : QUICK_APIS[path] || null, loading: false }) }, { start: { count } })
+  const needs = (count) => [...page(count).current.props.steps].slice(0, 2).map((s) => s.needs.filter(Boolean).join())
+  assert.deepEqual(needs(3), ['', ''])
+  assert.deepEqual(needs(4), ['', 'pick fewer addresses, or a network with more room'])
+  assert.deepEqual(needs(65), ['', 'ask for 64 addresses or fewer'])
+  assert.deepEqual(needs(1.5), ['', 'enter a whole number of addresses'])
+})
+
+test('Reserve an IP opens its network step from a named link, and the chooser without one', () => {
+  for (const [hp, chooser] of [[{}, true], [{ job: 'ip' }, false], [{ job: 'ip', step: '1' }, false], [{ job: 'ip', space: 's' }, false], [{ job: 'dns' }, true]]) {
+    const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: hp.job || 'ip', account: 'a' })
+    assert.equal(page.current.type !== 'suspense', chooser, JSON.stringify(hp))
+  }
+})
 
 test('picking a different job opens Where immediately', () => {
   let hp = { step: '1' }

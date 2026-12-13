@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { failureText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
 import { DevicesInput } from '../components/kit.jsx'
-import { FetchError, FieldError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
+import { FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 // Shown only under a preview.
@@ -15,13 +15,14 @@ const LazyDeskPreview = lazy(() => import('../components/DeskPreview.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { sizeWords, withSize } from '../lib/sizes.js'
-import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
+import { findRange, findSpace } from '../lib/prefill.js'
+import { firstStep } from '../lib/automateJobs.js'
 import Wizard, { JobChoices, MoreJobOptions } from '../components/Wizard.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { cleanAnswers, plainJobError, readDraft, saveDraft } from '../lib/wizardState.js'
-import { allocateLines, recordLines } from '../lib/writeLines.js'
-import { networkWithRoom, quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
+import { recordLines } from '../lib/writeLines.js'
+import { quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
 import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
@@ -407,54 +408,40 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
   )
 }
 
-// The five quick jobs share the same step order and keep only ordinary answers.
+// Four quick jobs (Reserve an IP has its own file, ReserveIp.jsx) share the same step order and keep only ordinary answers.
 // The existing single-page forms above remain available to Ask AI and More options.
 export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowed, onRestart, onMore }) {
   const initial = () => ({ space: '', spaceName: '', subnet: '', block: '', zone: '', template: '', site: '', customer: '', region: 'amer', server: true,
-    cidr: '28', cloud: '', name: '', count: 1, type: 'A', value: '', ttl: '', mac: '', device: false, dnsOn: false, dnsZone: '',
+    cidr: '28', cloud: '', name: '', type: 'A', value: '', ttl: '',
     ...readDraft(localStorage, `job-${job}`, account), ...cleanAnswers(start),
     ...(start.zone_id ? { zone: start.zone_id } : {}), ...(start.block_id ? { block: start.block_id } : {}),
-    ...(start.name_in_zone ? { name: start.name_in_zone } : {}), ...(start.include_server !== undefined ? { server: start.include_server } : {}),
-    ...(start.dns_zone ? { dnsOn: true, dnsZone: start.dns_zone } : {}),
-    ...(start.reserve ? { device: true } : {}) })
+    ...(start.name_in_zone ? { name: start.name_in_zone } : {}), ...(start.include_server !== undefined ? { server: start.include_server } : {}) })
   const [a, setA] = useState(initial)
-  const linked = useNetworkPrefill(job === 'ip' ? start : {})
-  const [ticks, setTicks] = useState({ dns: true, ptr: false })
+  const [ticks, setTicks] = useState({ ptr: false })
   const ticked = useRef('') // the answers those ticks were made for
-  const direct = useWriteFlow(job === 'ip' ? '/api/selfservice/allocate' : '/api/dns/records')
+  const direct = useWriteFlow('/api/dns/records')
   const desk = useDeskFlow(job, onBuilt)
-  const simple = job === 'ip' || job === 'dns'
+  const simple = job === 'dns'
   const f = simple ? direct : desk
   const reset = () => f.reset()
   const change = (values) => { setA((v) => ({ ...v, ...values })); if (simple) direct.markStale(); else desk.reset() }
   useEffect(() => { saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
-  const blocksApi = useApi((job === 'network' || job === 'ip') && a.space ? `/api/ipam/blocks?space=${encodeURIComponent(a.space)}` : null)
-  const subnetsApi = useApi(job === 'ip' && a.space ? `/api/ipam/subnets?space=${encodeURIComponent(a.space)}${a.block ? `&block=${encodeURIComponent(a.block)}` : ''}` : null)
-  const zonesApi = useApi(job === 'dns' || a.dnsOn ? '/api/dns/zones' : null)
+  const blocksApi = useApi(job === 'network' && a.space ? `/api/ipam/blocks?space=${encodeURIComponent(a.space)}` : null)
+  const zonesApi = useApi(job === 'dns' ? '/api/dns/zones' : null)
   const tplApi = useApi(job === 'branch' ? '/api/templates' : null)
   const blocks = blocksApi.data?.blocks || []
-  const subnets = subnetsApi.data?.subnets || []
   const zones = zonesApi.data?.zones || []
   const templates = (Array.isArray(tplApi.data) ? tplApi.data : []).filter((t) => t.type === 'site' && t.valid)
-  const subnet = networkWithRoom(subnets, a.subnet, a.count)
-  const zone = zones.find((z) => z.id === (job === 'dns' ? a.zone : a.dnsZone))
+  const zone = zones.find((z) => z.id === a.zone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const owner = a.name.trim() && a.name !== '@' ? `${a.name.trim()}.${fqdn}` : fqdn
   const cloud = CLOUDS.find((c) => c.value === a.cloud) || CLOUDS[0]
   const reply = direct.status === 'previewed' && !direct.stale ? direct.previewReply : null
-  const dnsName = a.dnsOn && Number(a.count) === 1 && a.name.trim() && zone ? owner : ''
-  const rtype = String(subnet?.address || '').includes(':') ? 'AAAA' : 'A'
-  const plan = job === 'ip'
-    ? allocateLines({ reply, subnet, name: a.name.trim(), dnsName, zone, rtype, ticks, spaceName: a.spaceName })
-    : recordLines({ reply, type: a.type, owner, value: a.value.trim(), zone, ticks })
+  const plan = recordLines({ reply, type: a.type, owner, value: a.value.trim(), zone, ticks })
   // Resolve old deep links by name as well as id once the lists arrive.
   useEffect(() => {
-    if (job === 'ip' && subnets.length && !subnets.some((s) => s.id === a.subnet)) {
-      const wanted = findRange(subnets, a.subnet || start.network)
-      if (wanted) setA((v) => ({ ...v, subnet: wanted.id }))
-    }
     if (job === 'network' && blocks.length && !blocks.some((b) => b.id === a.block)) {
       const wanted = findRange(blocks, a.block)
       if (wanted) setA((v) => ({ ...v, block: wanted.id }))
@@ -464,49 +451,33 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
       if (wanted) setA((v) => ({ ...v, zone: wanted.id }))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subnetsApi.data, blocksApi.data, zonesApi.data])
+  }, [blocksApi.data, zonesApi.data])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pickSpace = useCallback((id, name, fromLink) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { subnet: fromLink ? linked.subnet : '', block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset, linked.subnet])
+  const pickSpace = useCallback((id, name) => { setA((v) => ({ ...v, space: id, spaceName: name || '', ...(v.space !== id ? { block: '' } : {}) })); direct.markStale(); desk.reset() }, [desk.reset])
   const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<TextInput {...MACHINE_TEXT} className={FIELD_CLS}
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
-    onChange={(v) => change({ [key]: v, ...(key === 'block' && job === 'ip' ? { subnet: '' } : {}) })} placeholder={placeholder} /></Field>
-  const zoneOptions = zones.filter((z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(z.fqdn || z.name || '') === (job === 'dns' && a.type === 'PTR'))
+    onChange={(v) => change({ [key]: v })} placeholder={placeholder} /></Field>
+  const zoneOptions = zones.filter((z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(z.fqdn || z.name || '') === (a.type === 'PTR'))
     .map((z) => ({ value: z.id, label: z.fqdn || z.name || z.id }))
   const whereNeeds = job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space',
-    job === 'ip' && !subnet && 'pick a network', job === 'network' && !blocks.some((b) => b.id === a.block) && 'pick an address block']
-  const macOk = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(a.mac.trim())
-  const macBad = a.mac.trim() !== '' && !macOk
-  const single = Number(a.count) === 1
+    job === 'network' && !blocks.some((b) => b.id === a.block) && 'pick an address block']
   const detailsNeeds = quickDetailsNeeds(job, a, zone)
   function input(apply = false) {
-    if (job === 'ip') return { subnet_id: subnet?.id, count: Number(a.count), name: a.name,
-      ...(dnsName && (!apply || plan.dnsOn) ? { dns: { zone_id: a.dnsZone, name: a.name.trim(), type: rtype, ...(apply && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
-      ...(a.device && Number(a.count) === 1 ? { dhcp: { mac: a.mac.trim(), name: a.name.trim(), ...(apply && reply?.fixed_address?.address ? { address: reply.fixed_address.address } : {}) } } : {}) }
     if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
     if (job === 'network') return { space: a.space, block_id: a.block, cidr: Number(a.cidr), name: a.name.trim(), ...(a.cloud ? { cloud: a.cloud } : {}) }
     if (job === 'branch') return { space: a.space, space_name: a.spaceName, template: a.template, site: a.site }
     return { space: a.space, space_name: a.spaceName, customer: a.customer, region: a.region, include_server: a.server }
   }
-  const where = <>{job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={job === 'ip' && (start.subnet || start.network) ? linked.space : start.space || undefined} />}
-    {job === 'ip' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Any address block' : 'Pick an IP space first')}
-      {picker('subnet', 'Network', subnets.map((s) => ({ value: s.id, label: withSize(`${s.address}/${s.cidr}`) + (s.name ? `, ${s.name}` : '') })), !a.subnet && subnet ? `Any network with room (now ${subnet.address}/${subnet.cidr})` : a.space ? 'Pick a network' : 'Pick an IP space first')}
-      {!subnetsApi.loading && !subnetsApi.error && a.space && !subnets.length && <p>You have no networks in this IP space yet. Create one in Infoblox first, then come back.</p>}</>}
+  const where = <>{job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
     {job === 'network' && <>{picker('block', 'Address block', blocks.map((b) => ({ value: b.id, label: blockLabel(b) })), a.space ? 'Pick the block to take it from' : 'Pick an IP space first')}
       {!blocksApi.loading && !blocksApi.error && a.space && !blocks.length && <p>You have no address blocks here yet. Create one in Infoblox first, then come back.</p>}</>}
     {job === 'dns' && <>{picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
       {!zonesApi.loading && !zonesApi.error && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
     <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
-    <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
     <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
   </>
   const details = <>
-    {job === 'ip' && <>{field('count', 'How many addresses', { type: 'number', min: 1 })}{field('name', 'Name (optional)', { placeholder: 'host-01' })}
-      <label><input type="checkbox" className="ax-choice" checked={a.device} disabled={Number(a.count) !== 1} onChange={(e) => change({ device: e.target.checked })} /> Lock to one device (MAC address)</label>
-      {a.device && single && <>{field('mac', 'Device MAC address', { placeholder: 'aa:bb:cc:dd:ee:ff', 'aria-invalid': macBad, 'aria-describedby': macBad ? 'job-mac-error' : undefined })}
-        {macBad ? <FieldError id="job-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError> : <p>Preview checks this device has no reservation yet.</p>}</>}
-      <label><input type="checkbox" className="ax-choice" checked={a.dnsOn} disabled={Number(a.count) !== 1} onChange={(e) => change({ dnsOn: e.target.checked })} /> Also give it a DNS name</label>
-      {a.dnsOn && Number(a.count) === 1 && picker('dnsZone', 'Zone', zoneOptions, 'Pick a DNS zone')}</>}
     {job === 'dns' && <><label className="flex flex-col gap-1">Type<Select className={FIELD_CLS} value={a.type} onChange={(e) => {
       const type = e.target.value; change({ type, ...((type === 'PTR') !== (a.type === 'PTR') ? { zone: '' } : {}) })
     }}>{['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'NS', 'CAA'].map((v) => <option key={v}>{v}</option>)}</Select></label>
@@ -526,21 +497,20 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   </>
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return
-    if (job === 'ip' && !a.subnet && subnet) setA((v) => ({ ...v, subnet: subnet.id }))
     const answers = JSON.stringify(input())
-    if (ticked.current !== answers) setTicks({ dns: true, ptr: false })
+    if (ticked.current !== answers) setTicks({ ptr: false })
     ticked.current = answers
-    if (simple) direct.runPreview(input(), job === 'ip' ? 'Get the address' : 'Create')
+    if (simple) direct.runPreview(input(), 'Create')
     else desk.runPreview(input())
   }
   const onApply = () => {
     if (ro || f.status !== 'previewed' || f.stale || [...whereNeeds, ...detailsNeeds].some(Boolean)) return
-    if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, dnsName: plan.dnsOn ? dnsName : '', ptr: plan.ptrOn }))
+    if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, ptr: plan.ptrOn }))
     else desk.runBuild(input(), (j) => j.run?.note || (job === 'network' ? `Done. ${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made. Remove it any time from Undo a job.` : job === 'branch' ? `Done. Branch office ${a.site} is set up.` : a.server ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
   }
-  const applyLabel = job === 'ip' ? 'Get the address' : job === 'dns' ? 'Create' : 'Build it'
+  const applyLabel = job === 'dns' ? 'Create' : 'Build it'
   const mcpWrite = simple || job === 'network'
-  const recipe = quickRecipe(job, { ...a, subnet: subnet?.id }, plan)
+  const recipe = quickRecipe(job, a, plan)
   const unchecked = job === 'dns' && reply?.duplicate_check === 'unavailable'
   const renderPreview = (apply) => simple ? reply && <Suspense><QuickWritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
     checked={job === 'dns' && !unchecked ? `No identical record exists in ${fqdn}.` : null}
@@ -556,7 +526,7 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     applyLabel={applyLabel} flow={{ ...f, mcpWrite, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,
       recipe: recipe && <Suspense><CopyRecipe job={job} input={recipe} /></Suspense> }}
     steps={[
-      { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: 2 })} /> },
+      { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: firstStep(id) })} /> },
       { title: 'Where', needs: whereNeeds, body: where },
       { title: 'Details', needs: detailsNeeds, body: details },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { expectStep, goToWizardStep, nextStep, startJob, wizard } from './wizard-helpers';
+import { detailsTitle, expectStep, goToWizardStep, nextStep, pickNetwork, resultTitle, startJob, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 // New look, step 8a: every step-by-step job has one layout. Back and the next
@@ -44,21 +44,20 @@ async function record(page: Page, id: string) {
 }
 async function where(page: Page, id: string) {
   const box = await startJob(page, id);
+  if (id === 'ip') { await pickNetwork(box, SPACE, SUBNET); return box; }
   if (id === 'dns') await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
   else await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
-  if (id === 'ip') await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
   if (id === 'network') await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
   return box;
 }
 async function details(page: Page, id: string) {
   const box = await where(page, id);
-  await nextStep(box, 3, 'Details');
+  if (id !== 'ip') await nextStep(box, 3, 'Details');
   if (id === 'branch') {
     await pickOption(box.getByRole('combobox', { name: 'Site template' }), TEMPLATE);
     await box.getByRole('textbox', { name: 'Site name' }).fill('lakeside');
   } else if (id === 'ip') {
     await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
-    await box.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
     await box.getByRole('textbox', { name: 'Device MAC address' }).fill(MAC);
   } else await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
   return box;
@@ -73,12 +72,12 @@ test('1: one look and one confirmed change send exactly the reviewed answers, ev
   const box = await details(page, 'ip');
   expect(posts).toEqual([]);
   await check(box);
-  const apply = footer(box).getByRole('button', { name: 'Get the address', exact: true });
+  const apply = footer(box).getByRole('button', { name: 'Reserve an IP', exact: true });
   await expect(apply).toBeEnabled();
   const base = { subnet_id: SUBNET, count: 1, name: 'office-printer' };
   expect(posts).toEqual([{ ...base, dhcp: { mac: MAC, name: 'office-printer' }, dry: true }]);
   await apply.dblclick();
-  await expectStep(box, 5, 'Built');
+  await expectStep(box, 5, 'Address reserved');
   expect(posts.slice(1)).toEqual([{ ...base, dhcp: { mac: MAC, name: 'office-printer', address: '10.30.0.250' }, dry: false }]);
   // The result keeps the two ways on in the same two places.
   await expect(button(footer(box), 'Start another')).toBeVisible();
@@ -409,7 +408,7 @@ const listPlan = { ok: true, dry_run: true, fingerprint: 'f', list: { name: 'loo
   policy: { id: 7, name: 'Office', adds_rule: true, existing_rule: 0, after: [{ type: 'custom_list', data: 'look', action: 'action_block' }] }, sample: ['example.com'] };
 // Every kind of step-by-step job that names its account: to the last question, unpreviewed.
 const BOUND: Record<string, { url: string; reply: (b: Body) => object; open: (page: Page) => Promise<Locator>; at: [number, string]; apply: RegExp }> = {
-  ip: { url: '**/api/selfservice/allocate', reply: answer, open: (page) => details(page, 'ip'), at: [4, 'Check what will be made'], apply: /^Get the address$/ },
+  ip: { url: '**/api/selfservice/allocate', reply: answer, open: (page) => details(page, 'ip'), at: [4, 'Check what will be made'], apply: /^Reserve an IP$/ },
   dns: { url: '**/api/dns/records', reply: (b) => ({ ok: true, ...(b.dry ? { dry_run: true, would_create: b } : { record: { id: 'dns/record/look' } }) }), open: async (page) => {
     const box = await where(page, 'dns');
     await nextStep(box, 3, 'Details');
@@ -703,7 +702,7 @@ for (const [id, line, on, reply, sent] of [
   const posts: Body[] = [];
   await page.route(`**${endpoint(id)}`, (r) => { const b = r.request().postDataJSON(); posts.push(b); return r.fulfill({ json: { ...answer(b), ...reply } }); });
   const box = await where(page, id);
-  await nextStep(box, 3, 'Details');
+  if (id !== 'ip') await nextStep(box, 3, 'Details');
   if (id === 'ip') {
     await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
     await box.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
@@ -728,8 +727,8 @@ for (const [id, line, on, reply, sent] of [
   const fresh = box.locator('[data-write-preview]').getByRole('checkbox', { name: id === 'ip' ? /^Add DNS name lobby/ : line });
   await expect(fresh).toBeChecked({ checked: !on });
   await fresh.setChecked(on);
-  await button(footer(box), id === 'ip' ? 'Get the address' : 'Create').click();
-  await expectStep(box, 5, 'Built');
+  await button(footer(box), id === 'ip' ? 'Reserve an IP' : 'Create').click();
+  await expectStep(box, 5, resultTitle(id));
   expect(posts.map((p) => p.dry)).toEqual([true, true, true, false]);
   expect(!!sent(posts[3])).toBe(on);
 });
@@ -827,16 +826,18 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       }
     };
     await page.goto(`/#automate?job=${id}`);
-    await expectStep(wizard(page), 1, 'What do you want to do');
+    await expectStep(wizard(page), 1, id === 'ip' ? 'Choose a network' : 'What do you want to do');
+    if (id === 'ip') await expect(wizard(page).getByRole('group', { name: 'Network', exact: true })).toBeVisible();
     await look(1, 'Next');
     const box = await where(page, id);
+    if (id === 'ip') await button(box, 'Change how many').click();
     await look(2, 'Next');
-    await nextStep(box, 3, 'Details');
+    await nextStep(box, 3, detailsTitle(id));
     if (id === 'branch') {
       await pickOption(box.getByRole('combobox', { name: 'Site template' }), TEMPLATE);
       await box.getByRole('textbox', { name: 'Site name' }).fill('lakeside');
     } else await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
-    await look(3, 'Next');
+    await look(3, id === 'ip' ? 'Preview' : 'Next');
     await check(box);
     await expect(box.locator('[data-write-preview]')).toBeVisible();
     await look(4, writable ? 'Build it' : OFF);

@@ -445,10 +445,10 @@ If a change reaches the server without a valid number, the server refuses it and
 
 ### How do I run a job?
 
-1. **What do you want to do:** choose a job and press Next.
+1. **What do you want to do:** choose a job and press Next. Reserve an IP skips this step when you open it by name, and has steps of its own.
 2. **Where:** choose the IP space, network, address block or DNS zone.
 3. **Details:** fill in the name and other answers, then press Next.
-4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing Get the address, Create or Build it.
+4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing Reserve an IP, Create or Build it.
 5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
 
 Numbered steps stand beside the question on a wide screen and above it on a narrow one. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
@@ -492,11 +492,11 @@ What it can change: Changes your Infoblox. It can reserve addresses and add DNS 
 
 ### How do I take an address?
 
-1. Choose Reserve an IP on the first step and press Next.
-2. In Where, pick an IP space. Filter by address block if needed, then pick a network or leave Any network with room selected.
-3. In Details, enter how many addresses you need and a name. For one address, you can add a DNS name or lock it to one device.
-4. Press Next to open the preview. Read the proposed addresses and press Get the address.
-5. In Built, read the result and any warning. Start another opens a fresh job.
+1. **Choose a network:** pick an IP space, then a network. Your only or usual IP space is already picked, and the page says why. Any network with room lets Bloxsmith choose one.
+2. **How many addresses?** This starts at 1 and is skipped when you pick a network. Press Change how many to ask for up to 64.
+3. **Name the device:** everything here is optional. Type a name, the device's MAC address to keep the address for that device only, or add a DNS name.
+4. **Check what will be made:** read the proposed address, then press Reserve an IP.
+5. **Address reserved:** read the address you got, what to do next and how to undo it. Start another opens a fresh job.
 
 A reverse DNS record is offered only when a reverse zone covers the address. If someone takes an address after your preview, the job stops and asks you to preview again. A reservation stays in place if its DNS record fails.
 

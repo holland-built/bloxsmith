@@ -2,7 +2,7 @@ import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openJob, openMenuGroup, shownJob } from './page-fixtures';
-import { expectStep, nextStep, startJob } from './wizard-helpers';
+import { expectStep, nextStep, pickNetwork, startJob } from './wizard-helpers';
 
 // The Automate page: pick a job, Preview, Build, and the item appears under Made
 // with Bloxsmith on this page. Reserve an IP and Add a DNS record are Get an
@@ -459,10 +459,8 @@ test('after Preview, Reserve an IP offers the same change as an Ansible playbook
   await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
   const job = await startJob(page, 'ip');
   await expect(job.locator('[data-ansible]')).toHaveCount(0);
-  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
-  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
-  await nextStep(job, 3, 'Details');
-  await job.getByRole('button', { name: 'Next', exact: true }).click();
+  await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
+  await nextStep(job, 4, 'Check what will be made');
   await job.getByText('Run this from Ansible instead').click();
   await job.getByRole('button', { name: 'Copy as Ansible playbook' }).click();
   await expect(job.locator('[data-ansible]').getByRole('status')).toContainText('Copied');

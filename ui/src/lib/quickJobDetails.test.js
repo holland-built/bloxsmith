@@ -46,6 +46,8 @@ const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 const quick = read('../tabs/Automate.jsx').split('export function QuickJob(')[1]
 const old = read('../tabs/SelfService.jsx')
 const input = quick.slice(quick.indexOf('function input('), quick.indexOf('  const where ='))
+const address = read('../tabs/ReserveIp.jsx')
+const newIP = address.slice(address.indexOf('  const body = (live = false) => ({'), address.indexOf('\n\n  const netNeeds ='))
 const oldIP = old.slice(old.indexOf('  const body = (apply) => ({'), old.indexOf('\n\n  // One set of props'))
 const oldDNS = old.slice(old.indexOf('  function body(apply) {'), old.indexOf('\n  const unchecked ='))
 const plain = (value) => JSON.parse(JSON.stringify(value))
@@ -57,7 +59,7 @@ for (const apply of [false, true]) {
       const dnsName = count === 1 ? 'printer.example' : ''
       const reply = { fixed_address: { address: '10.0.0.8' } }
       const plan = { dnsOn, ptrOn }
-      const actual = vm.runInNewContext(`${input}\ninput(${apply})`, { job: 'ip', a, subnet: { id: 'n' }, dnsName, plan, reply, rtype: 'A' })
+      const actual = vm.runInNewContext(`${newIP}\nbody(${apply})`, { a, subnet: { id: 'n' }, count, single: count === 1, name: a.name.trim(), mac: a.mac.trim(), dnsName, plan, reply, rtype: 'A' })
       const expected = vm.runInNewContext(`${oldIP}\nbody(${apply})`, {
         target: 'n', count, name: a.name, zoneId: 'z', rtype: 'A', plan, device: count === 1, mac: a.mac,
         previewed: reply.fixed_address.address, wantDns: (applying) => !!dnsName && (!applying || plan.dnsOn),

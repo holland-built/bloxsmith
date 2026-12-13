@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
+import { detailsTitle, expectStep, nextStep, pickNetwork, resultTitle, startJob, wizard } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
 const ACCOUNT = 'wizard-account/-';
@@ -11,7 +11,7 @@ const SUBNET = 'ipam/subnet/wizard';
 const ZONE = 'dns/auth_zone/wizard';
 const TEMPLATE = 'amer/lab/wizard.yaml';
 const jobs = [
-  ['ip', 'Reserve an IP', 'Get the address'],
+  ['ip', 'Reserve an IP', 'Reserve an IP'],
   ['dns', 'Add a DNS record', 'Create'],
   ['network', 'Create a network', 'Build it'],
   ['branch', 'Build a site', 'Build it'],
@@ -31,9 +31,13 @@ test.beforeEach(async ({ page }) => {
 
 async function details(page: Page, id = 'network') {
   const box = await startJob(page, id);
+  if (id === 'ip') {
+    await pickNetwork(box, SPACE, SUBNET);
+    await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('test-printer');
+    return box;
+  }
   if (id === 'dns') await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
   else await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
-  if (id === 'ip') await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
   if (id === 'network') await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
   await nextStep(box, 3, 'Details');
   if (id === 'dns') {
@@ -69,6 +73,7 @@ for (const [id, label, apply] of jobs) {
     });
     const box = await details(page, id);
     await expect(box.getByRole('combobox', { name: 'IP space', exact: true })).toHaveCount(0);
+    await expect(box.getByRole('group', { name: 'IP space', exact: true })).toHaveCount(0);
     expect(posts).toEqual([]);
     await nextStep(box, 4, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toBeVisible();
@@ -76,7 +81,7 @@ for (const [id, label, apply] of jobs) {
     expect(posts[0]).toMatchObject({ dry: true });
     await expect(box.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
     await box.getByRole('button', { name: apply, exact: true }).click();
-    await expectStep(box, 5, 'Built');
+    await expectStep(box, 5, resultTitle(id));
     expect(posts).toHaveLength(2);
     expect(posts[1]).toMatchObject({ dry: false });
     await expect(box.getByRole('link', { name: 'Remove what was made' })).toHaveAttribute('href', '#made');
@@ -95,8 +100,8 @@ test('Built keeps partial-failure warnings and the reply’s write route', async
   const box = await details(page, 'ip');
   await nextStep(box, 4, 'Check what will be made');
   await expect(box.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
-  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
-  await expectStep(box, 5, 'Built');
+  await box.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
+  await expectStep(box, 5, 'Address reserved');
   await expect(box.getByRole('status')).toHaveText('Done. 10.30.1.9 is yours. Note: The name could not be set.');
   await expect(box.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
 });
@@ -142,16 +147,18 @@ test('address-block filtering and automatic choice use the network shown in the 
     return r.fulfill({ json: result(body) });
   });
   const box = await startJob(page, 'ip');
-  await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+  await box.getByText('Show one address block only').click();
   await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
   await expect.poll(() => networkReads).toContain(BLOCK);
-  await expect(box.getByRole('combobox', { name: 'Network', exact: true })).toHaveValue('');
-  await expect(box).toContainText('Any network with room (now 10.30.2.0/24)');
-  await nextStep(box, 3, 'Details');
+  const any = box.getByRole('group', { name: 'Network', exact: true }).locator('[aria-pressed="true"]');
+  await expect(any).toContainText('Any network with room');
+  await expect(any).toContainText('now 10.30.2.0/24');
+  await nextStep(box, 2, 'How many addresses?');
   await box.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
+  await nextStep(box, 3, 'Name the device');
   await nextStep(box, 4, 'Check what will be made');
-  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
-  await expectStep(box, 5, 'Built');
+  await box.getByRole('button', { name: 'Reserve 2 IPs', exact: true }).click();
+  await expectStep(box, 5, 'Address reserved'); // the made-up reply names one
   expect(requests).toEqual([
     { dry: true, subnet_id: SUBNET, count: 2, name: '' },
     { dry: false, subnet_id: SUBNET, count: 2, name: '' },
@@ -160,12 +167,11 @@ test('address-block filtering and automatic choice use the network shown in the 
 
 test('the Details step links a bad MAC to its explanation and shows the cloud size limit', async ({ page }) => {
   const address = await details(page, 'ip');
-  await address.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   const mac = address.getByRole('textbox', { name: 'Device MAC address' });
   await mac.fill('aa:bb');
   await expect(mac).toHaveAttribute('aria-invalid', 'true');
   await expect(mac).toHaveAccessibleDescription('Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.');
-  await expect(address.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await expect(address.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
   const network = await details(page, 'network');
   await network.getByRole('radio', { name: 'AWS', exact: true }).check();
   await expect(network).toContainText('AWS does not allow a network smaller than /28');
@@ -180,21 +186,18 @@ for (const restart of ['browser Back', 'Start another']) {
     });
     const box = await details(page, 'ip');
     await nextStep(box, 4, 'Check what will be made');
-    await box.getByRole('button', { name: 'Get the address', exact: true }).click();
-    await expectStep(box, 5, 'Built');
+    await box.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
+    await expectStep(box, 5, 'Address reserved');
     if (restart === 'browser Back') await page.goBack();
     else await box.getByRole('button', { name: 'Start another', exact: true }).click();
-    await expectStep(wizard(page), 1, 'What do you want to do');
-    await expect(wizard(page).getByRole('button', { name: 'Get the address', exact: true })).toHaveCount(0);
+    await expectStep(wizard(page), 1, 'Choose a network');
+    await expect(wizard(page).getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
     await expect(wizard(page).locator('[data-write-preview]')).toHaveCount(0);
     expect(posts.map((p) => p.dry)).toEqual([true, false]);
     await page.goBack();
-    await expectStep(wizard(page), 1, 'What do you want to do');
+    await expectStep(wizard(page), 1, 'Choose a network');
     expect(posts).toHaveLength(2);
-    await nextStep(wizard(page), 2, 'Where');
-    await pickOption(wizard(page).getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
-    await pickOption(wizard(page).getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
-    await nextStep(wizard(page), 3, 'Details');
+    await pickNetwork(wizard(page), SPACE, SUBNET);
     await expect(wizard(page).getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('');
   });
 }
@@ -207,10 +210,10 @@ test('reloading Built starts at the first step and never previews the finished j
   });
   const box = await details(page, 'ip');
   await nextStep(box, 4, 'Check what will be made');
-  await box.getByRole('button', { name: 'Get the address', exact: true }).click();
-  await expectStep(box, 5, 'Built');
+  await box.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
+  await expectStep(box, 5, 'Address reserved');
   await page.reload();
-  await expectStep(wizard(page), 1, 'What do you want to do');
+  await expectStep(wizard(page), 1, 'Choose a network');
   expect(posts.map((p) => p.dry)).toEqual([true, false]);
 });
 
@@ -235,7 +238,7 @@ test('More options carries the network answers to the longer form', async ({ pag
 
 test('Other things you can do opens Describe, Give back and Edit DNS record', async ({ page }) => {
   for (const [id, label] of [['describe', 'Describe a job'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record']]) {
-    await page.goto('/#automate?job=ip');
+    await page.goto('/#automate?job=network');
     await wizard(page).getByRole('navigation', { name: 'Other things you can do' }).getByRole('link', { name: label }).click();
     await expect(page.locator(`[data-automate-job="${id}"]`)).toBeVisible();
   }
@@ -271,11 +274,11 @@ for (const theme of ['light', 'dark']) {
 }
 
 test('step counts, keyboard focus, and the missing-answer reason follow the current step', async ({ page }) => {
-  await page.goto('/#automate?job=ip');
+  await page.goto('/#automate?job=network');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
   await expect(box.getByRole('radio')).toHaveCount(5);
-  await expect(box.getByRole('radio', { name: 'Reserve an IP' })).toBeChecked();
+  await expect(box.getByRole('radio', { name: 'Create a network' })).toBeChecked();
   const bar = box.getByRole('list', { name: 'Steps', exact: true });
   for (const button of await bar.getByRole('button').all()) await expect(button).toBeDisabled();
   await box.getByRole('button', { name: 'Next', exact: true }).focus();
@@ -284,7 +287,7 @@ test('step counts, keyboard focus, and the missing-answer reason follow the curr
   await expect(box.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
   const next = box.getByRole('button', { name: 'Next', exact: true });
   await expect(next).toBeDisabled();
-  await expect(next).toHaveAccessibleDescription('To preview, pick an IP space and pick a network.');
+  await expect(next).toHaveAccessibleDescription('To preview, pick an IP space and pick an address block.');
   await expect(bar.getByRole('button').nth(0)).toBeEnabled();
   await expect(bar.getByRole('button').nth(2)).toBeDisabled();
   await bar.getByRole('button').nth(0).focus();
@@ -432,22 +435,25 @@ test('a failed Preview uses plain words and offers a fresh Preview without writi
   await expect.poll(() => posts).toBe(2);
 });
 
-for (const option of ['Lock to one device (MAC address)', 'Also give it a DNS name']) {
-  test(`two addresses ignore the hidden ${option} fields, including after reload`, async ({ page }) => {
+for (const option of ['a device', 'a DNS name']) {
+  test(`two addresses leave out ${option} typed before, including after reload`, async ({ page }) => {
     const posts: Record<string, unknown>[] = [];
     await page.route('**/api/selfservice/allocate', (r) => {
       const body = r.request().postDataJSON(); posts.push(body);
       return r.fulfill({ json: result(body) });
     });
     const box = await details(page, 'ip');
-    await box.getByRole('checkbox', { name: option, exact: true }).check();
-    await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    if (option === 'a device') await box.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:01');
+    else await box.getByRole('checkbox', { name: 'Also give it a DNS name', exact: true }).check();
+    await expect(box.getByRole('button', { name: 'Preview', exact: true })).toBeEnabled({ enabled: option === 'a device' });
+    await box.getByRole('button', { name: 'Change how many' }).click();
     await box.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
-    await expect(box.getByRole('checkbox', { name: option, exact: true })).toBeDisabled();
-    await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+    await nextStep(box, 3, 'Name the device');
+    await expect(box.getByRole('checkbox', { name: 'Also give it a DNS name', exact: true })).toHaveCount(0);
+    await expect(box.getByRole('button', { name: 'Preview', exact: true })).toBeEnabled();
     await expect.poll(() => page.evaluate((account) => JSON.parse(localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(account)}:job-ip`) || '{}').count, ACCOUNT)).toBe('2');
     await page.reload();
-    await expectStep(box, 3, 'Details');
+    await expectStep(box, 3, 'Name the device');
     await expect(box.getByRole('textbox', { name: 'Device MAC address' })).toHaveCount(0);
     await expect(box.getByRole('combobox', { name: 'Zone', exact: true })).toHaveCount(0);
     await nextStep(box, 4, 'Check what will be made');
@@ -458,19 +464,19 @@ for (const option of ['Lock to one device (MAC address)', 'Also give it a DNS na
 
 test('Back twice after choosing a different job reopens the saved Details step', async ({ page }) => {
   const posts: Record<string, unknown>[] = [];
-  await page.route('**/api/selfservice/allocate', (r) => {
+  await page.route('**/api/desk/run', (r) => {
     const body = r.request().postDataJSON(); posts.push(body);
     return r.fulfill({ json: result(body) });
   });
-  const box = await details(page, 'ip');
+  const box = await details(page, 'network');
   await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
   await expectStep(wizard(page), 1, 'What do you want to do');
   await wizard(page).getByRole('radio', { name: 'Add a DNS record', exact: true }).click();
   await expect(page).toHaveURL(/job=dns&step=2$/);
   await page.goBack();
-  await expect(page).toHaveURL(/job=ip&step=1$/);
+  await expect(page).toHaveURL(/job=network&step=1$/);
   await page.goBack();
-  await expect(page).toHaveURL(/job=ip&step=3$/);
+  await expect(page).toHaveURL(/job=network&step=3$/);
   await expectStep(box, 3, 'Details');
   await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
   await nextStep(box, 4, 'Check what will be made');
@@ -488,16 +494,16 @@ for (const id of ['ip', 'dns']) for (const earlier of [2, 3]) {
     });
     const box = await details(page, id);
     await nextStep(box, 4, 'Check what will be made');
-    await box.getByRole('button', { name: id === 'ip' ? 'Get the address' : 'Create', exact: true }).click();
-    await expectStep(box, 5, 'Built');
+    await box.getByRole('button', { name: id === 'ip' ? 'Reserve an IP' : 'Create', exact: true }).click();
+    await expectStep(box, 5, resultTitle(id));
     await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(earlier - 1).click();
-    await expectStep(wizard(page), 1, 'What do you want to do');
-    await nextStep(wizard(page), 2, 'Where');
-    if (id === 'ip') {
-      await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
-      await pickOption(box.getByRole('combobox', { name: 'Network', exact: true }), SUBNET);
-    } else await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
-    await nextStep(box, 3, 'Details');
+    if (id === 'ip') await pickNetwork(wizard(page), SPACE, SUBNET);
+    else {
+      await expectStep(wizard(page), 1, 'What do you want to do');
+      await nextStep(wizard(page), 2, 'Where');
+      await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
+      await nextStep(box, 3, 'Details');
+    }
     if (id === 'dns') await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.8');
     await nextStep(box, 4, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toBeVisible();
@@ -542,9 +548,9 @@ for (const id of jobs.map(([id]) => id)) {
     };
     await fits();
     await box.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectStep(box, 2, 'Where');
+    await expectStep(box, 2, id === 'ip' ? 'How many addresses?' : 'Where');
     await fits();
-    await nextStep(box, 3, 'Details');
+    await nextStep(box, 3, detailsTitle(id));
     await nextStep(box, 4, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toBeVisible();
     await fits();

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { nextStep, wizard } from './wizard-helpers';
+import { nextStep, wizard, toDevice } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
 // The shared list beside one detail (components/EvidenceList.jsx) and the
@@ -330,8 +330,7 @@ for (const writable of [true, false]) test(`looking sends no change, and Reserve
   await detail(page).getByRole('link', { name: 'Reserve an IP', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=ip&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
   expect(writes).toEqual([]);
-  await nextStep(wizard(page), 2, 'Where');
-  await nextStep(wizard(page), 3, 'Details');
+  await toDevice(wizard(page));
   await nextStep(wizard(page), 4, 'Check what will be made');
   await expect.poll(() => posts.length).toBeGreaterThan(0);
   expect(posts[0]).toMatchObject({ dry: true, subnet_id: 'ipam/subnet/baseline-3' });

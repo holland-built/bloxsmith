@@ -30,8 +30,9 @@ const PICKED_CLS = 'bg-pick-bg'
 // One box for a long list: it reads as a text box, shows the pick when closed,
 // and opens a list that typing narrows (a WAI-ARIA combobox). Only a click on a
 // row, or Enter on the marked row, picks anything; leaving any other way puts
-// the pick back. An option may carry a `note`, shown on the right of its row.
-export default function FilterSelect({ label, value, onChange, options, placeholder, disabled }) {
+// the pick back. An option may carry a `note`, shown on the right of its row. `search` draws
+// the box for a shorter list too.
+export default function FilterSelect({ label, value, onChange, options, placeholder, disabled, search }) {
   const id = useId()
   const rootRef = useRef(null)
   const inputRef = useRef(null)
@@ -45,7 +46,7 @@ export default function FilterSelect({ label, value, onChange, options, placehol
   // mark is dropped rather than landing on a different row.
   const [active, setActive] = useState(null)
 
-  const searchable = options.length >= SEARCH_FROM
+  const searchable = search || options.length >= SEARCH_FROM
   const close = () => { setOpen(false); setQ(null); setActive(null) }
   if (open && (disabled || !searchable)) close()
 

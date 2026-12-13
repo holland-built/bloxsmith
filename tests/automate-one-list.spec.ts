@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { expectStep, nextStep, wizard } from './wizard-helpers';
+import { expectStep, nextStep, pickNetwork, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
@@ -38,7 +38,10 @@ for (const [from, job, title] of OLD) {
     await page.goto(from);
     await expect(page).toHaveURL(new RegExp(`#automate\\?job=${job}(&|$)`));
     await expect(shownJob(page)).toHaveAttribute('data-automate-job', job);
-    if (job === 'ip' || job === 'dns') {
+    if (job === 'ip') {
+      await expect(page.locator('main h1')).toHaveText(title);
+      await expectStep(shownJob(page), 1, 'Choose a network');
+    } else if (job === 'dns') {
       await expectStep(shownJob(page), 1, 'What do you want to do');
       await expect(shownJob(page).getByRole('radio', { name: title, exact: true })).toBeChecked();
     } else if (job === 'edit') {
@@ -139,18 +142,15 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
     await page.goto('/#overview');
     await page.goto('/#automate');
     job = await openJob(page, 'Reserve an IP');
-    await pickOption(job.getByRole('combobox', { name: 'IP space' }), SPACE);
-    await pickOption(job.getByRole('combobox', { name: 'Network' }), SUBNET);
-    await nextStep(job, 3, 'Details');
-    await job.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
+    await pickNetwork(job, SPACE, SUBNET);
   } else {
     await page.goto('about:blank');
     await page.goto(`/#selfservice?space=${encodeURIComponent(SPACE)}&subnet=${encodeURIComponent(SUBNET)}&network=10.0.42.0%2F24&reserve=1`);
     job = shownJob(page);
-    await nextStep(job, 2, 'Where');
-    await expect(job.getByRole('combobox', { name: 'Network' })).toHaveValue(SUBNET);
-    await nextStep(job, 3, 'Details');
-    await expect(job.getByRole('checkbox', { name: 'Lock to one device (MAC address)' })).toBeChecked();
+    await expect(job.getByRole('group', { name: 'Network', exact: true }).locator('[aria-pressed="true"]')).toHaveAttribute('data-value', SUBNET);
+    await nextStep(job, 2, 'How many addresses?');
+    await nextStep(job, 3, 'Name the device');
+    await expect(job.getByText('This address is for one device, so its MAC address is needed.')).toBeVisible();
   }
   await job.getByPlaceholder('host-01').fill('printer-3');
   await job.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:01');

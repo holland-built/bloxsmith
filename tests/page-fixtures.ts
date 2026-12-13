@@ -1261,6 +1261,10 @@ export async function openJob(page: Page, title: string) {
   if (quick) {
     await page.evaluate((job) => { window.location.hash = `automate?job=${job}&step=1`; }, quick);
     const box = page.locator(`[data-wizard="job-${quick}"]:visible`);
+    if (quick === 'ip') {
+      await box.getByRole('heading', { name: 'Choose a network', exact: true }).waitFor();
+      return page.locator('[data-automate-job="ip"]:visible');
+    }
     await box.getByRole('heading', { name: 'What do you want to do', exact: true }).waitFor();
     await box.getByRole('radio', { name: title, exact: true }).check();
     await box.getByRole('button', { name: 'Next', exact: true }).click();
