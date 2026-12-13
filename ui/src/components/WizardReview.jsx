@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { FOCUS_RING, PreviewApply } from './ui.jsx'
 import WizardAccess from './WizardAccess.jsx'
+import './wizard-review.css'
 
 // The review of a step-by-step job's write (Wizard.jsx): the permission, the
 // preview and its outcome. Its own file, so the job chooser does not load it.
