@@ -43,7 +43,7 @@ function FindOther({ ro }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const asked = useRef(0) // the newest search; an older reply is dropped
-  const last = useRef(null) // the search whose results are listed
+  const last = useRef(null) // the newest search asked for, which a refresh runs again
   const [gone, setGone] = useState('')
   const [turns, pick] = useOneCheck()
 
@@ -65,6 +65,7 @@ function FindOther({ ro }) {
 
   async function search(url, again = false) {
     const mine = ++asked.current
+    last.current = url
     setBusy(true)
     setError(null)
     const r = await authFetch(url)
@@ -72,7 +73,6 @@ function FindOther({ ro }) {
     setBusy(false)
     // A refresh that fails keeps the rows: one may hold the result of a delete.
     if (!r.ok) { if (!again) setFound(null); setError(r.data?.error || failureText(r.status, 'find that item')); return }
-    last.current = url
     setFound(r.data?.results ?? [])
   }
 

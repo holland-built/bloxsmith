@@ -42,12 +42,16 @@ test('a button beside a text box is as tall as the text box', async ({ page }) =
   await page.goto('/#audit');
   const box = page.getByRole('textbox', { name: 'Search user or resource', exact: true });
   const search = page.getByRole('button', { name: 'Search', exact: true });
+  // The real button, not the stand-in shown until its file arrives: the swap
+  // replaces the element, so a box read during it is empty.
   await expect(search).toHaveClass(/\bax-button\b/);
+  await expect(search).not.toHaveClass(/ax-button-plain/);
   const [b, f] = await Promise.all([search.boundingBox(), box.boundingBox()]);
   expect(Math.abs(b!.height - f!.height), `button ${b!.height}px, field ${f!.height}px`).toBeLessThanOrEqual(1);
   await page.goto('/#made?other=1');
   const find = page.getByRole('button', { name: 'Find item', exact: true });
   await expect(find).toHaveClass(/\bax-button\b/);
+  await expect(find).not.toHaveClass(/ax-button-plain/);
   const field = page.getByRole('textbox', { name: 'Name or address', exact: true });
   const [fb, ff] = await Promise.all([find.boundingBox(), field.boundingBox()]);
   expect(Math.abs(fb!.height - ff!.height), `button ${fb!.height}px, field ${ff!.height}px`).toBeLessThanOrEqual(1);

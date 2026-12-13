@@ -304,6 +304,25 @@ for (const way of ['Refresh the list', 'Close']) {
   });
 }
 
+test('Refresh the list during a newer search keeps the newer search', async ({ page }) => {
+  await world(page);
+  await page.goto('/#made?other=1');
+  await pickOption(page.getByRole('combobox', { name: 'What' }), 'ip_space');
+  await find(page, 'lab');
+  const space = row(page, SPACE.id);
+  await space.getByRole('button', { name: /^Delete/ }).click();
+  await space.getByRole('button', { name: 'Delete what is inside, then this IP space' }).click();
+  await space.getByRole('button', { name: 'Delete 3 items' }).click();
+  await expect(space).toContainText('Done: 3 deleted');
+  const asked: string[] = [];
+  await page.route('**/api/made/find*', (r) => { asked.push(new URL(r.request().url()).searchParams.get('q')!); });
+  await page.getByRole('textbox', { name: 'Name or address', exact: true }).fill('branch');
+  await page.getByRole('button', { name: 'Find item', exact: true }).click();
+  await expect.poll(() => asked).toEqual(['branch']);
+  await space.getByRole('button', { name: 'Refresh the list' }).click();
+  await expect.poll(() => asked).toEqual(['branch', 'branch']);
+});
+
 test('an item someone else deleted after the check is said to be already gone', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#made?other=1');

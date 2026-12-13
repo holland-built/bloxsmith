@@ -22,6 +22,9 @@ async function failReads(page: Page) {
 // A disabled button must look disabled: not the bright accent fill, and the
 // not-allowed pointer. Its words must stay readable (3:1 against its fill).
 async function looksDisabled(btn: Locator) {
+  // Not the stand-in shown until the button's file arrives: the swap replaces
+  // the element, and a style read during it is empty.
+  await expect(btn).not.toHaveClass(/ax-button-plain/);
   await expect(btn).toBeDisabled();
   const s = await btn.evaluate((el) => {
     const cs = getComputedStyle(el);
