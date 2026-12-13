@@ -103,6 +103,7 @@ for (const link of ['Check readiness', 'Present a demo']) {
     const bar = page.getByRole('region', { name: 'Presenter controls' });
     const open = async () => {
       await page.goto('/#demos');
+      await page.clock.runFor('00:01'); // the stopped clock also holds a page that is still loading
       await page.locator('main').getByRole('link', { name: new RegExp(link) }).click();
     };
     await open();

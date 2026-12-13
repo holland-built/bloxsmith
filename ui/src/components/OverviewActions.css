@@ -17,4 +17,4 @@
   .ov-actions a { min-height: 52px; padding: 11px 8px; gap: 7px; font-size: var(--text-label); }
   .ov-actions svg { width: 17px; height: 17px; }
 }
-@media (max-width: 340px) { .ov-actions a { padding-inline: 5px; gap: 5px; } }
+@media (max-width: 340px) { .ov-actions a { padding-inline: 5px; gap: 5px; font-size: var(--text-note); } }

@@ -341,7 +341,9 @@ test('7: Demos keeps samples apart from real work and starts nothing itself', as
   const real = index(page).getByRole('region', { name: 'Prepare a demo account' });
   await expect(real).toContainText('Real changes. These jobs create and delete real items in the connected account.');
   await expect(index(page).getByRole('region', { name: 'Samples only' })).not.toContainText('Real changes');
-  await expect(page.locator('main')).not.toContainText('Present a demo');
+  // The customer demo is made-up data, so it never sits with the real work.
+  await expect(index(page).locator('a[href^="present.html"]')).toHaveCount(2);
+  await expect(real.locator('a[href^="present.html"]')).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(calls).toEqual([]);
   await page.route('**/api/protected-names**', (r) => json(r, { ok: true, groups: [], policies: [], errors: [], tiles: {} }));
