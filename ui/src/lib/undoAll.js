@@ -100,7 +100,7 @@ export function rowFor(it, r) {
   // the id (an item already gone), the name saved on the run is shown.
   const given = r.data.label && r.data.label !== it.id ? r.data.label : ''
   const label = fate === 'gone' ? it.label || given : given || it.label
-  return { ...it, label, fate, why, code: r.data.confirm || '', inGrid: GRID_KINDS.has(it.kind), inside, more, moreAtLeast }
+  return { ...it, label, fate, why, code: r.data.confirm || '', account: r.data.account, inGrid: GRID_KINDS.has(it.kind), inside, more, moreAtLeast }
 }
 
 // The words a row shows: the kind and the name, never the id. An item whose run
@@ -118,7 +118,7 @@ export function shownName(r) {
 // { ok: true } or { ok: false, why }.
 async function recordOne(row, code, del) {
   try {
-    const r = await del(row.kind, row.id, code)
+    const r = await del(row.kind, row.id, { confirm: code, account: row.account })
     if (r.ok && r.data && r.data.ok !== false) {
       return r.data.already_gone ? { ok: true } : { ok: false, why: 'The server deleted it instead of finding it gone. Refresh the list and check.' }
     }
@@ -199,7 +199,7 @@ export async function runBatch(rows, { check, del, canWrite, sameAccount, onRow,
         continue
       }
       if (await guard()) { set(i, { result: 'skipped', note: stop }); continue }
-      const r = await del(out[i].kind, out[i].id, out[i].code)
+      const r = await del(out[i].kind, out[i].id, { confirm: out[i].code, account: out[i].account })
       if (r.ok && r.data && r.data.ok !== false) {
         set(i, r.data.already_gone ? { result: 'gone', note: 'Already gone from Infoblox. The list is updated.' } : { result: 'deleted', note: '' })
       } else {

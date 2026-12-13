@@ -421,7 +421,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	}
 	// The confirm code is bound to the account too; this says so before anything is read.
 	if checked, sent := b["account"]; sent && real && anyStr(checked) != tenant {
-		refuse(409, "This was checked on another Infoblox account, so nothing was deleted. Press Delete again to check it on this one.", nil)
+		refuse(409, "This was checked on another Infoblox account, so nothing was deleted. Check again to see it on this one.", nil)
 		return
 	}
 	var run runs.Run
@@ -493,7 +493,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 		refuse(409, st.blocked, out)
 		return
 	case anyStr(b["confirm"]) != confirm:
-		refuse(409, "It changed since the check, or it was not checked first. Nothing was deleted. Press Delete again to check it afresh.", out)
+		refuse(409, "It changed since the check, or it was not checked first. Nothing was deleted. Check again to see it as it is now.", out)
 		return
 	}
 

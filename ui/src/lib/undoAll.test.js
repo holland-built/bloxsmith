@@ -139,7 +139,7 @@ function fakeNet(state) {
       if (s.checkFail) return { ok: false, status: 502, data: { error: 'x' } }
       return { ok: true, status: 200, data: { ok: true, made: true, gone: !!s.gone, blocked: s.blocked || '', label: id, confirm: s.code } }
     },
-    del: async (kind, id, code) => {
+    del: async (kind, id, { confirm: code }) => {
       calls.push(['del', id, code])
       active++
       net.maxActive = Math.max(net.maxActive, active)
@@ -300,7 +300,7 @@ test('runBatch: a thrown error keeps results, marks the item, and the rest are n
 const goneRow = (id, extra = {}) => ({ kind: 'dns_record', id, label: id, fate: 'gone', code: `code-${id}`, ...extra })
 const recorder = (answers = {}) => {
   const calls = []
-  return { calls, del: async (k, id, code) => { calls.push([id, code]); return answers[id] || { ok: true, status: 200, data: { ok: true, already_gone: true } } }, canWrite: async () => true, sameAccount: async () => true }
+  return { calls, del: async (k, id, { confirm: code }) => { calls.push([id, code]); return answers[id] || { ok: true, status: 200, data: { ok: true, already_gone: true } } }, canWrite: async () => true, sameAccount: async () => true }
 }
 
 test('recordGone: each gone item is recorded with its own code, and only gone items', async () => {
