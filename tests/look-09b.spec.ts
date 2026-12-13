@@ -155,15 +155,26 @@ test('3: a network whose held address is not certain lists it apart, and the hea
   await expect(part(box, 'Created').getByRole('listitem')).toHaveText(['10.0.60.0/28']);
   await expect(part(box, 'May be left behind').getByRole('listitem')).toHaveText(['10.0.60.1']);
 });
-const FAILED: [string, object | null, (string | RegExp)[], string[]][] = [
-  ['a failed clean-up', { status: 200, json: { ok: false, error: 'Infoblox refused the second network.', run: { objects: [SITE_MADE[0]], note: 'Some parts could not be taken out again.' }, result: { rollback: { outcome: 'incomplete', residual: [{ id: 'ipam/subnet/1' }, { label: 'zone dallas.example' }] } } } },
-    ['Infoblox refused the second network.', 'May be left behind', 'Network 10.0.50.0/24, dallas-users', 'Zone dallas.example', 'Some parts could not be taken out again.', 'Check it under Undo a job'], ['Everything it had made was taken out again.']],
-  ['a full clean-up', { status: 200, json: { ok: false, error: 'Infoblox refused the second network.', result: { rollback: { outcome: 'complete', attempted: 1, deleted: 1, residual: [] } } } },
-    ['Infoblox refused the second network.', 'Everything it had made was taken out again.'], ['May be left behind']],
-  ['a cut connection', null, [/may or may not have happened/, 'Check it under Undo a job'], ['Everything it had made was taken out again.']],
-  ['an answer cut short', { status: 200, body: '{"ok":tr', contentType: 'application/json' }, [/may or may not have happened/, 'Check it under Undo a job'], ['Everything it had made was taken out again.']],
+// A failed site is a 502 whose reply carries its own clean-up report (go/internal/server/desk_site.go, desk.go).
+const failed = (error: string, rollback: object, run: object = {}) => ({ status: 502, json: { ok: false, error, run: { id: 'r3', status: 'failed', objects: [], ...run }, result: { ok: false, error, rollback: { attempted: 0, deleted: 0, residual: [], ...rollback } } } });
+const REFUSED = 'Failed to create subnet dallas-voice: status 400 map[error:[map[message:The block is full.]]]';
+const NO_ANSWER = 'No clear answer to create host web (status 502), so it may or may not have happened. Check it under Create or edit an item before trying again';
+const NOTE = 'Cleanup removed 2 object(s) it had created. The last create got no clear answer, so it may exist. Check it under Create or edit an item before trying again.';
+const NOT_SAVED = (labels: string) => `The change was made (${labels}) but Bloxsmith could not save its record, so it cannot be removed from here: write runs.json: no space left on device`;
+const CLEANED = 'Everything it had made was taken out again.', UNDO = 'Check it under Undo a job', BY_HAND = 'Check it under Create or edit an item', NOBODY = /did not get an answer/;
+const DOUBT = 'The last try may have worked. Check before you make it again.';
+const FAILED: [string, object | null, (string | RegExp)[], (string | RegExp)[], boolean][] = [
+  ['a failed clean-up', failed(REFUSED, { outcome: 'incomplete', attempted: 2, deleted: 0, residual: [{ id: 'ipam/subnet/1' }, { label: 'zone dallas.example' }] }, { objects: [SITE_MADE[0]], note: 'Some parts could not be taken out again.' }),
+    [REFUSED, 'May be left behind', 'Network 10.0.50.0/24, dallas-users', 'Zone dallas.example', 'Some parts could not be taken out again.', UNDO], [CLEANED, NOBODY], false],
+  ['a full clean-up', failed(REFUSED, { outcome: 'complete', attempted: 1, deleted: 1 }), [REFUSED, CLEANED], ['May be left behind', UNDO, NOBODY], false],
+  ['a site that made nothing', failed('IP space not found: Branch offices', { outcome: 'not_needed' }), ['IP space not found: Branch offices'], ['May be left behind', CLEANED, UNDO, NOBODY], false],
+  ['a last part with no clear answer', failed(NO_ANSWER, { outcome: 'unknown', attempted: 2, deleted: 2, note: NOTE }), [NO_ANSWER, NOTE, BY_HAND], [CLEANED, UNDO], true],
+  ['a clean-up that was not recorded', { status: 500, json: { ok: false, error: NOT_SAVED('10.0.50.0/24'), result: { ok: false, error: REFUSED, rollback: { outcome: 'incomplete', attempted: 1, deleted: 0, residual: [{ kind: 'subnet', id: 'ipam/subnet/1', label: '10.0.50.0/24' }] } } } },
+    [REFUSED, 'May be left behind', '10.0.50.0/24', BY_HAND], [CLEANED, UNDO, 'The change was made'], false],
+  ['a cut connection', null, [/may or may not have happened/, UNDO], [CLEANED], true],
+  ['an answer cut short', { status: 200, body: '{"ok":tr', contentType: 'application/json' }, [/may or may not have happened/, UNDO], [CLEANED], true],
 ];
-for (const [what, reply, says, never] of FAILED) test(`3: ${what} is never called built, and says what is known`, async ({ page }) => {
+for (const [what, reply, says, never, unclear] of FAILED) test(`3: ${what} is never called built, and says what is known`, async ({ page }) => {
   await world(page);
   let sent = 0;
   await page.route('**/api/desk/run', (r) => { if (r.request().postDataJSON().dry) return r.fallback(); sent++; return reply ? r.fulfill(reply) : r.abort(); });
@@ -174,10 +185,86 @@ for (const [what, reply, says, never] of FAILED) test(`3: ${what} is never calle
   await expectStep(box, 4, 'Check what will be made');
   await expect(foot(box, SITE)).toHaveCount(0);
   expect(sent).toBe(1);
+  // What may already be made is said beside the button, before and after the fresh preview it needs.
+  const doubt = box.locator('.wizard-nav').getByText(DOUBT);
+  await expect(doubt).toHaveCount(unclear ? 1 : 0);
   // A new preview is a new start: the old failure leaves with it.
   await foot(box, 'Preview').click();
   await expect(foot(box, SITE)).toBeEnabled();
   await expect(box.getByText('May be left behind')).toHaveCount(0);
+  await expect(doubt).toHaveCount(unclear ? 1 : 0);
+  expect(sent).toBe(1);
+});
+const LOST = {
+  network: { ok: false, error: NOT_SAVED('10.0.60.0/28, lab'), result: { ok: true, subnet: { id: 'ipam/subnet/9', address: '10.0.60.0', cidr: 28, name: 'lab' } } },
+  branch: { ok: false, error: NOT_SAVED('network 10.0.50.0/24, dallas-users'), result: { ok: true, ...SITE_PARTS, subnets: SITE_PARTS.subnets.map((n, i) => ({ ...n, id: `ipam/subnet/${i + 1}` })) } },
+};
+for (const id of IDS) for (const then of ['Back', 'a reload', 'Start another'] as const) test(`7: ${id}: one that was made but not recorded is sent once, through a double press and ${then}`, async ({ page }) => {
+  const posts = await world(page);
+  await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); if (b.dry) return r.fallback(); posts.push(b); return r.fulfill({ status: 500, json: LOST[id] }); });
+  const box = await reviewed(page, id);
+  await foot(box, JOB[id].apply).dblclick();
+  await expectStep(box, 5, `${JOB[id].done}, but check it`);
+  await expect(box.getByText(LOST[id].error)).toBeVisible();
+  await expect(part(box, 'Created').getByRole('listitem').first()).toHaveText(id === 'network' ? 'Network 10.0.60.0/28, lab' : 'Network 10.0.50.0/24, dallas-users');
+  await expect(box.locator('a[href="#made"]')).toHaveCount(0);
+  await expect(box.getByRole('link', { name: 'Open Create or edit an item' })).toHaveAttribute('href', '#automate?job=edit');
+  if (then === 'Back') await page.goBack(); else if (then === 'a reload') await page.reload(); else await foot(box, then).click();
+  await expectStep(wizard(page), 1, JOB[id].first);
+  // Nothing of the old answers is left to send again.
+  await expect(chosen(box, 'IP space')).toHaveCount(0);
+  await expect(foot(box, 'Next')).toBeDisabled();
+  expect(posts.map((p) => p.dry)).toEqual([true, false]);
+});
+test('7: Build a demo that was made but not recorded says so, with no way back through History', async ({ page }) => {
+  const posts = await world(page);
+  await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); if (b.dry) return r.fallback(); posts.push(b); return r.fulfill({ status: 500, json: LOST.branch }); });
+  await page.goto('/#automate?job=demo');
+  const box = wizard(page);
+  await expectStep(box, 2, 'Where');
+  await pickOption(box.getByRole('combobox', { name: 'IP space' }), { value: BRANCH });
+  await nextStep(box, 3, 'Details');
+  await box.getByRole('textbox', { name: 'Customer or call name' }).fill('acme');
+  await check(box);
+  await foot(box, 'Build it').dblclick();
+  await expectStep(box, 5, 'Built');
+  await expect(box.getByText(LOST.branch.error)).toBeVisible();
+  await expect(box.locator('a[href="#made"]')).toHaveCount(0);
+  await expect(box.getByRole('link', { name: 'Open Create or edit an item' })).toBeVisible();
+  expect(posts.map((p) => p.dry)).toEqual([true, false]);
+});
+
+// ---------- the review of this step ----------
+test('3: hosts that were there already or never came are named, and the heading says to check', async ({ page }) => {
+  const at = (fqdn: string, id: string) => ({ fqdn, id, ip: '10.0.50.10' });
+  await world(page, { reply: (b) => b.dry ? { ...answer(b), hosts: ['web', 'dns', 'ntp'].map((n) => at(`${n}.dallas.example`, '(dry-run)')) }
+    : { ok: true, run: { objects: SITE_MADE }, result: { ...SITE_PARTS, hosts: [at('web.dallas.example', 'ipam/host/1'), at('dns.dallas.example', '(exists)')] } } });
+  const box = await reviewed(page, 'branch');
+  await foot(box, SITE).click();
+  await expectStep(box, 5, 'Site built, but check it');
+  await expect(part(box, 'Skipped').getByRole('listitem')).toHaveText(['Host dns.dallas.example was already there, so it was not made again.', 'Host ntp.dallas.example was in the preview but was not made.']);
+});
+test('3: a network made at another address than the preview offered says so', async ({ page }) => {
+  await world(page, { reply: (b) => b.dry ? answer(b) : { ok: true, run: { objects: [{ ...NET_MADE[0], label: '10.0.61.0/28, lab' }] }, result: { ok: true, subnet: { id: 'ipam/subnet/9', address: '10.0.61.0', cidr: 28 } } } });
+  const box = await reviewed(page, 'network');
+  await foot(box, NETWORK).click();
+  await expectStep(box, 5, 'Network created, but check it');
+  await expect(box.getByText('The preview offered 10.0.60.0/28. Infoblox gave 10.0.61.0/28 instead.')).toBeVisible();
+});
+for (const scheme of ['light', 'dark'] as const) test(`12: a card under the mouse does not look picked (${scheme})`, async ({ page }) => {
+  await world(page);
+  await page.addInitScript((v) => localStorage.setItem('theme', v), scheme);
+  const box = await open(page, 'network');
+  const cards = box.getByRole('group', { name: 'IP space', exact: true }).getByRole('button');
+  await cards.nth(0).click();
+  await cards.nth(1).hover();
+  const look = (n: number) => cards.nth(n).evaluate((e) => getComputedStyle(e).backgroundColor);
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  expect(await look(1)).not.toBe(await look(0));
+  await page.mouse.move(0, 0);
+  const rest = await look(1);
+  await cards.nth(1).hover();
+  expect(await look(1), 'the mouse still shows').not.toBe(rest);
 });
 
 // ---------- 4: permission and reference ----------

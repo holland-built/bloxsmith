@@ -5,6 +5,9 @@ import { authFetch } from './authFetch.js'
 // safe thing to say is that nobody knows.
 const UNREAD = 'No clear answer came back. Check Undo a job before trying again.'
 
+// Said beside the button until a later try gets through.
+const DOUBT = 'The last try may have worked. Check before you make it again.'
+
 // Preview and Build for one job. Preview posts dry:true and records nothing;
 // Build posts the same input with dry:false. Changing any answer clears the
 // preview, so a Build always matches what was last shown. The Build carries the
@@ -20,6 +23,7 @@ export function useDeskFlow(job, onBuilt) {
   // is still there. `unclear`: no answer came back, so it may have happened.
   const [reply, setReply] = useState(null)
   const [left, setLeft] = useState(null)
+  const [doubt, setDoubt] = useState(null)
   // Bumped whenever an answer changes. A reply to an older request is dropped,
   // so a slow Preview cannot show results for answers that are no longer there.
   const gen = useRef(0)
@@ -42,9 +46,13 @@ export function useDeskFlow(job, onBuilt) {
     const r = await authFetch('/api/desk/run', { method: 'POST', body: JSON.stringify({ job, input, dry, account }) })
     const j = r.data || {}
     if (mine !== gen.current && dry) return null
+    // Infoblox made it, even when Bloxsmith could not save its record (a 500 with
+    // no run): it ends as made, so the same change is never offered again.
+    if (!dry && j.result?.ok === true) return j
     if (!r.ok || j.ok === false || (j.error && !j.run) || (!dry && r.data == null)) {
       const why = await import('./deskFailure.js').then((m) => m.deskFailure(r, j, dry), () => ({ error: UNREAD, left: dry ? null : { unclear: true } }))
       setLeft(why.left)
+      if (why.left?.unclear) setDoubt(DOUBT)
       setError(why.error)
       setStatus('idle')
       setPreview(null)
@@ -55,7 +63,7 @@ export function useDeskFlow(job, onBuilt) {
   }
 
   return {
-    status, applying: live && status === 'busy', preview, account: preview?.account, message, error, reset, via, reply, left,
+    status, applying: live && status === 'busy', preview, account: preview?.account, message, error, reset, via, reply, left, doubt,
     async runPreview(input) {
       const j = await post(input, true)
       if (!j) return
@@ -63,13 +71,16 @@ export function useDeskFlow(job, onBuilt) {
       setStatus('previewed')
     },
     async runBuild(input, doneMsg) {
-      const j = await post(input, false, preview?.account)
-      if (!j) return
+      const answer = await post(input, false, preview?.account)
+      if (!answer) return
+      // With what its preview promised, so the result can name any difference.
+      const j = { ...answer, previewed: preview }
+      setDoubt(null)
       setPreview(null)
       setVia(j._via ?? null)
       setReply(j)
       setStatus('applied')
-      setMessage(doneMsg(j))
+      setMessage(j.ok === false && j.error ? j.error : doneMsg(j))
       onBuilt?.()
     },
   }

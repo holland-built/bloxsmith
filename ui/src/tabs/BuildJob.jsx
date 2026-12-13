@@ -54,11 +54,13 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
   const [settled, setSettled] = useState(!linked)
   const [missed, setMissed] = useState('')
   const [gone, setGone] = useState('') // what was picked and is no longer listed
+  // A region in the link picks its template once; nothing that went is swapped for it.
+  const [region, setRegion] = useState(start.template ? '' : start.region)
   const flow = useDeskFlow(job, onBuilt)
   if (sending) sending.current = flow.applying
   // The answers of a change on its way, or made, are not asked for again.
   const kept = flow.applying || flow.status === 'applied'
-  const change = (values) => { setA((v) => ({ ...v, ...values })); flow.reset() }
+  const change = (values) => { setA((v) => ({ ...v, ...values })); if ('template' in values) setRegion(''); flow.reset() }
   useEffect(() => { saveDraft(localStorage, draftId, account, { ...a, completed: flow.status === 'applied' }) }, [a, account, draftId, flow.status])
 
   const spacesApi = useApi('/api/desk/spaces')
@@ -68,6 +70,8 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
   const blocks = blocksApi.data?.blocks
   const templates = Array.isArray(tplApi.data) ? tplApi.data.filter((t) => t.type === 'site' && t.valid) : null
   const space = spaces?.find((s) => s.id === a.space)
+  // The name it has now; the saved one only until the list is here.
+  const spaceName = space ? space.name || '' : a.spaceName
   const block = blocks?.find((b) => b.id === a.block)
   const template = templates?.find((t) => t.name === a.template)
 
@@ -92,11 +96,16 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
   useEffect(() => {
     if (lost) {
       setGone(lost === 'space' ? a.spaceName || 'The IP space you picked' : lost === 'block' ? 'The address block you picked' : 'The site template you picked')
+      setRegion('')
       change({ [lost]: '', ...(lost === 'space' ? { spaceName: '', block: '' } : {}) })
       if (flow.status !== 'idle') goTo(lost === 'template' ? 2 : 1)
     } else if (unset && usual) setA((v) => ({ ...v, space: usual.id, spaceName: usual.name || '' }))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lost, unset, usual])
+  // A space renamed since the preview: what was reviewed is not what would be sent.
+  const renamed = settled && !kept && a.spaceName !== spaceName
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (renamed) change({ spaceName }) }, [renamed, spaceName])
   const pickSpace = (id) => {
     setSettled(true); setMissed(''); setGone('')
     if (id !== a.space) change({ space: id, spaceName: spaces.find((s) => s.id === id)?.name || '', block: '' })
@@ -109,12 +118,12 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
   }
 
   // The site's builder finds its space by name, so one without a name cannot be sent.
-  const placeNeeds = [!a.space && 'pick an IP space', a.space && !spaces && 'wait for the IP spaces to load', site && space && !a.spaceName && 'pick an IP space that has a name',
+  const placeNeeds = [!a.space && 'pick an IP space', a.space && !spaces && 'wait for the IP spaces to load', site && space && !spaceName && 'pick an IP space that has a name',
     !site && a.space && !settled && 'wait until the address block in the link is found', !site && a.space && settled && !block && 'pick an address block']
   const secondNeeds = site ? [!template && 'pick a site template'] : sizeNeeds(a)
   const thirdNeeds = site ? siteNameNeeds(a) : []
   const ready = ![...placeNeeds, ...secondNeeds, ...thirdNeeds].some(Boolean)
-  const input = () => (site ? { space: a.space, space_name: a.spaceName, template: a.template, site: a.site }
+  const input = () => (site ? { space: a.space, space_name: spaceName, template: a.template, site: a.site }
     : { space: a.space, block_id: a.block, cidr: Number(a.cidr), name: a.name.trim(), ...(a.cloud ? { cloud: a.cloud } : {}) })
   const onPreview = () => { if (ready) flow.runPreview(input()) }
   const onApply = () => {
@@ -144,7 +153,7 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
     </>}
   </>
 
-  const shared = { site, a, change, spaceName: a.spaceName || a.space, block, template }
+  const shared = { site, a, change, spaceName: spaceName || a.space, block, template }
   const later = (body) => <Suspense fallback={WAIT}>{body}</Suspense>
   const applyLabel = site ? 'Build site and networks' : 'Create network'
   return <Wizard id={draftId} title="Do a job" route="automate" job={job} tenant={tenant} openAt={1} maxStep={flow.status === 'applied' ? 5 : 4}
@@ -155,7 +164,7 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
     steps={[
       { title: site ? 'Choose an IP space' : 'Choose an address block', short: site ? 'IP space' : 'Address block', needs: kept ? [] : placeNeeds, body: place },
       { title: site ? 'Choose a template' : 'How big should it be?', short: site ? 'Site template' : 'Size', needs: kept ? [] : secondNeeds,
-        body: later(<Second {...shared} note={goneNote} templates={templates} region={start.template ? '' : start.region} api={tplApi} onPick={pick('template')} Pick={Pick} />) },
+        body: later(<Second {...shared} note={goneNote} templates={templates} region={region} api={tplApi} onPick={pick('template')} Pick={Pick} />) },
       { title: site ? 'Name your site' : 'Name the network', short: site ? 'Site name' : 'Name', needs: kept ? [] : thirdNeeds, body: later(<Third {...shared} />), next: 'Preview' },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },
       { title: flow.status === 'applied' && needsLook(flow.reply) ? `${site ? 'Site built' : 'Network created'}, but check it` : site ? 'Site built' : 'Network created', short: 'Result', body: later(<Result {...shared} flow={flow} />) },

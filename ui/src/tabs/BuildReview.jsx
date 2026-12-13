@@ -14,6 +14,8 @@ import ViaLine from '../components/ViaLine.jsx'
 
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 const LINK = `text-copy text-link underline underline-offset-2 ${FOCUS_RING}`
+// Where something History does not list is found and removed.
+const EDIT = '#automate?job=edit'
 const cloudName = (a) => CLOUDS.find((c) => c.value === a.cloud)?.name
 
 function Items({ title, items, children }) {
@@ -23,11 +25,12 @@ function Items({ title, items, children }) {
 
 // After a Build that failed: what may still be in Infoblox.
 function Left({ left }) {
-  const { still, note, cleaned, unclear } = leftParts(left)
+  const { still, notes, cleaned, inUndo, byHand } = leftParts(left)
   return <>
     {cleaned && <p>Everything it had made was taken out again.</p>}
-    {(still.length > 0 || note) && <Items title="May be left behind" items={still}>{note && <p>{note}</p>}</Items>}
-    {(still.length > 0 || note || unclear) && <p><a className={LINK} href="#made">Check it under Undo a job</a></p>}
+    {(still.length > 0 || notes.length > 0) && <Items title="May be left behind" items={still}>{notes.map((n) => <p key={n}>{n}</p>)}</Items>}
+    {inUndo && <p><a className={LINK} href="#made">Check it under Undo a job</a></p>}
+    {byHand && <p><a className={LINK} href={EDIT}>Check it under Create or edit an item</a></p>}
   </>
 }
 
@@ -55,7 +58,7 @@ export function Review({ site, a, spaceName, block, template, flow, apply, goTo,
 }
 
 export function Result({ site, a, spaceName, block, template, flow }) {
-  const { made, skipped, left, notes } = builtParts(flow.reply)
+  const { made, skipped, left, notes, unsaved } = builtParts(flow.reply)
   return <>
     <p role="status">{flow.message}</p>
     {notes.map((n) => <p key={n} className="text-warn">{n}</p>)}
@@ -66,8 +69,10 @@ export function Result({ site, a, spaceName, block, template, flow }) {
       <p>{site ? 'See its networks and reserve addresses for the office’s devices.' : 'Reserve addresses in it for your devices.'}</p>
       <a className={LINK} href="#network">Open Networks and DHCP</a></div>
     <div className="ip-next"><h3>How to undo this job</h3>
-      <p>In History, check what will be removed before you confirm.</p>
-      <a className={LINK} href="#made">Open history</a></div></div>
+      {unsaved ? <><p>History has no record of it. Remove it by hand under Create or edit an item.</p>
+        <a className={LINK} href={EDIT}>Open Create or edit an item</a></>
+        : <><p>In History, check what will be removed before you confirm.</p>
+          <a className={LINK} href="#made">Open history</a></>}</div></div>
     <Items title="Created" items={made} />
     <Facts rows={site ? [['Template', template?.site || a.template], ['IP space', spaceName]] : [['IP space', spaceName], ['Address block', block && blockLabel(block)]]} />
     <ViaLine text={writeAfter(flow.via ?? (site ? { mcp: 0, api: 1, why: WRITE_WHY } : null))} />

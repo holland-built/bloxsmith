@@ -17,6 +17,7 @@ export default function WizardReview({ id, flow, applyLabel, foot, action, accou
     {action === 'unread' && line('Could not check whether this account allows changes.', { role: 'alert' })}
     {action === 'off' && line(<>This account is look only.{' '}
       <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={showAccess}>Allow changes for {account || 'this account'}</button></>, { id: `${id}-off` })}
+    {flow.doubt && flow.status !== 'applied' && line(flow.doubt)}
     {flow.readOnly && <WizardAccess again />}
     {granted && flow.status === 'idle' && !flow.error && <p role="status">{granted} Preview again before you apply.</p>}
     <PreviewApply {...flow} applyLabel={applyLabel} applyDisabled={flow.readOnly || flow.applyDisabled} part="outcome"
