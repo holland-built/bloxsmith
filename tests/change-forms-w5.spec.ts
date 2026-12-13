@@ -184,7 +184,7 @@ test('D19: a failed Plan it is announced', async ({ page }) => {
 });
 
 test('the IP space question is one control, with no suggestion buttons over it', async ({ page }) => {
-  await startJob(page, 'network');
+  await startJob(page, 'demo');
   const field = page.locator('[data-automate-job]:not([hidden])').getByRole('group', { name: 'IP space', exact: true });
   await expect(field.getByRole('combobox', { name: 'IP space' })).toBeVisible({ timeout: 20_000 });
   await expect(field.getByRole('button')).toHaveCount(0);
@@ -285,7 +285,7 @@ test('D6: the retained address form says its button appears after Preview', asyn
 
 test('D16: the shared greyed Next is readable in the light theme', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await startJob(page, 'network');
+  await startJob(page, 'demo');
   await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Next', exact: true }));
 });
 

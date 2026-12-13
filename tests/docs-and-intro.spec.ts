@@ -121,7 +121,7 @@ test('typed and palette demo shortcuts open the demo job with its own introducti
   await expect(page).toHaveURL(/#automate\?job=demo$/);
   await expect(page.locator('main h1')).toHaveText('Build a demo');
   await expect(page.locator('[data-about-page]')).toHaveAttribute('data-about-page', 'Build a demo');
-  await expect(page.getByRole('radio', { name: 'Build a demo', exact: true })).toBeChecked();
+  await expect(page.locator('[data-wizard="job-demo"]').getByRole('heading', { name: 'Where', exact: true })).toBeVisible();
   await page.goto('/#overview');
   await page.keyboard.press('ControlOrMeta+k');
   const palette = page.getByRole('dialog');

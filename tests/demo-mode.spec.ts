@@ -259,8 +259,8 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /guest-wifi/ }).click();
   const net = shownJob(page);
-  await expect.poll(() => picked(net.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await expect.poll(() => picked(net.getByRole('combobox', { name: 'Address block' }))).toContain('10.250.0.0');
+  await expect(chosen(net, 'IP space')).toContainText(DEMO_SPACE.name);
+  await expect(chosen(net, 'Address block')).toContainText('10.250.0.0');
   expect(calls.writes.length).toBe(1);
 });
 

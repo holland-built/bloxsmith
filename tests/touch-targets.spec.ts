@@ -96,7 +96,9 @@ async function survey(page: import('@playwright/test').Page, width: number, tab:
       const subject = els.filter((el) => {
         if (el.closest('table') || el.closest('svg') || el.closest('[data-inline-control]')) return false;
         const b = el.getBoundingClientRect();
-        return b.width > 0 && b.height > 0; // skip hidden controls
+        // Skip hidden controls, and one clipped to 1px until the keyboard reaches
+        // it ("Back to the list" on a wide screen): a finger cannot press either.
+        return b.width > 1 && b.height > 1;
       });
       const under = subject
         .map((el) => ({ el, b: el.getBoundingClientRect() }))

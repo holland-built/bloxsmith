@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { nextStep, startJob } from './wizard-helpers';
+import { NETWORK, nextStep, pickBlock, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 import { dataPayload, installBaselineWorld, openTask } from './page-fixtures';
@@ -238,10 +238,9 @@ test('an empty 403 on a create says nothing was changed', async ({ page }) => {
 async function fillNetwork(page: Page) {
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] } }));
   const job = await startJob(page, 'network');
-  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
-  await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
-  await nextStep(job, 3, 'Details');
+  await pickBlock(job, 'ipam/ip_space/a', 'ipam/address_block/b1');
   await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
+  await nextStep(job, 3, 'Name the network');
   return job;
 }
 
@@ -256,7 +255,7 @@ async function automateBuild(page: Page, reply: Reply) {
   // address's form since 2026-12-01).
   const job = await fillNetwork(page);
   await nextStep(job, 4, 'Check what will be made');
-  await job.getByRole('button', { name: 'Build it', exact: true }).click();
+  await job.getByRole('button', { name: NETWORK, exact: true }).click();
   return job;
 }
 

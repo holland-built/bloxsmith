@@ -2,7 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { nextStep, startJob, wizard } from './wizard-helpers';
+import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
 
 // Step 4b of the new look: the index pages Investigate, Demos and Reports, and
 // Ask AI beside Search. The number on each test is its check in checks-4b.md.
@@ -415,7 +415,7 @@ for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos
   await index(page).locator('a[href="#automate?job=demo"]').click();
   await expect(wizard(page)).toBeVisible();
   expect(sent, 'opening the link sends nothing').toEqual([]);
-  await wizard(page).getByRole('button', { name: 'Next', exact: true }).click();
+  await expectStep(wizard(page), 2, 'Where');
   expect(await build()).toEqual(before);
   expect(before.map((c) => (c as { body: { job: string; dry: boolean } }).body.dry)).toEqual(writable ? [true, false] : [true]);
   expect((before[0] as { body: { job: string } }).body.job).toBe('demo');

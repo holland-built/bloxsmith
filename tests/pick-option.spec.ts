@@ -102,7 +102,7 @@ test.describe('FilterSelect', () => {
     await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
     await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces })));
     await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces })));
-    await startJob(page, 'network');
+    await startJob(page, 'demo');
     const field = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
     await expect(field).toHaveValue('lab-IP-Space');
     return field;

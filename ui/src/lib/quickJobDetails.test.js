@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { quickDetailsNeeds } from './quickJobDetails.js'
+import { quickDetailsNeeds, siteNameNeeds, sizeNeeds } from './quickJobDetails.js'
 import { reserveNeeds } from './reserveNeeds.js'
 import { readDraft, saveDraft } from './wizardState.js'
 
@@ -36,8 +36,11 @@ test('A: visible requirements still reject a bad MAC, missing DNS zone and inval
 test('DNS, network, branch and demo keep their existing Details requirements', () => {
   assert.deepEqual(quickDetailsNeeds('dns', { ...answers, value: '10.0.0.8', ttl: '0' }).filter(Boolean), [])
   assert.equal(quickDetailsNeeds('dns', { ...answers, ttl: '-1' }).filter(Boolean).length, 2)
-  assert.equal(quickDetailsNeeds('network', { ...answers, cidr: '' }).filter(Boolean).length, 1)
-  assert.equal(quickDetailsNeeds('branch', { ...answers, template: '', site: '' }).filter(Boolean).length, 2)
+  assert.deepEqual(sizeNeeds({ cidr: '' }).filter(Boolean), ['enter how many devices need an address'])
+  assert.deepEqual(sizeNeeds({ cidr: '28' }).filter(Boolean), [])
+  // The template is a step of its own now; wizardNavigation.test.js holds it.
+  for (const site of ['', 'a']) assert.deepEqual(siteNameNeeds({ site }).filter(Boolean), ['type the site name (2 letters or more)'])
+  assert.deepEqual(siteNameNeeds({ site: 'ab' }).filter(Boolean), [])
   assert.equal(quickDetailsNeeds('demo', { ...answers, customer: '' }).filter(Boolean).length, 1)
 })
 

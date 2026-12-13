@@ -301,13 +301,14 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
     {got.length > 0 && <p className="ip-got">{got.join(', ')}</p>}
     <p role="status">{flow.message}</p>
     {moved && <p className="text-warn">The preview offered {made.offered.join(', ')}. Infoblox gave {got.join(', ')} instead.</p>}
-    {made && <Facts rows={[['Network', made.network], ['IP space', made.space], ['Name', made.name], ['DNS name', made.dnsMade ? made.dnsName : '']]} />}
+    {/* Before the facts, so undo is on screen without a scroll. */}
     <div className="ip-nexts"><div className="ip-next"><h3>What to do next</h3>
       <p>{made?.mac ? `Set the device to get its address automatically (DHCP). It gets ${got[0] || 'this address'} the next time it asks.`
         : got.length > 1 ? 'Type one of these addresses into each device’s own network settings.' : 'Type this address into the device’s own network settings.'}</p></div>
     <div className="ip-next"><h3>How to undo this job</h3>
       <p>In History, check what will be removed before you confirm.</p>
       <a className={LINK} href="#made">Open history</a></div></div>
+    {made && <Facts rows={[['Network', made.network], ['IP space', made.space], ['Name', made.name], ['DNS name', made.dnsMade ? made.dnsName : '']]} />}
     <ViaLine text={writeAfter(flow.via)} />
   </>
 

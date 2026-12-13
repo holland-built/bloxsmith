@@ -14,6 +14,10 @@ export function saveDraft(storage, id, account, answers) {
   if (!account) return
   try { storage.setItem(draftKey(id, account), JSON.stringify(cleanAnswers(answers))) } catch { /* Private browsing may refuse storage. */ }
 }
+// A finished job's answers are not the next one's.
+export function dropFinished(storage, job, account) {
+  if (readDraft(storage, `job-${job}`, account).completed) saveDraft(storage, `job-${job}`, account, {})
+}
 // Account data can arrive before the tenant-change event. Drop the old forms
 // before rendering a new account, so their answers cannot enter its drafts.
 export function scopeWizardAccount(state, account) {
@@ -95,4 +99,13 @@ export function plainJobError(error) {
   const text = typeof error === 'string' ? error : error?.message || ''
   if (/HTTP\s*5\d\d|request failed|network error|failed to fetch/i.test(text)) return 'Bloxsmith could not reach the service. Check your connection. Try again.'
   return text
+}
+export function moreOptionsHref(job) {
+  return ['network', 'branch', 'demo'].includes(job) ? `#automate?job=${job}&more=1` : ''
+}
+
+// Wait for vault status before falling back to the runs account. Otherwise a
+// faster runs reply can mount a draft that the vault reply immediately replaces.
+export function quickJobAccount(vault, runs) {
+  return vault ? vault.active || runs?.tenant || '' : ''
 }

@@ -4,8 +4,9 @@ import TextInput from '../components/ax/TextInput.jsx'
 // them is AutomatePage.jsx. Every Build is recorded with the exact Infoblox IDs
 // it made, so Made with Bloxsmith can remove exactly that.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { failureText, useApi } from '../lib/api.js'
-import { authFetch } from '../lib/authFetch.js'
+import { useApi } from '../lib/api.js'
+import { CLOUDS, SIZE_MAX, SIZE_MIN, siteText } from '../lib/buildChoices.js'
+import { useDeskFlow } from '../lib/deskFlow.js'
 import { DevicesInput } from '../components/kit.jsx'
 import { FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -17,10 +18,11 @@ const DemoNote = lazy(() => import('../components/DemoNote.jsx'))
 const DemoReview = lazy(() => import('../components/DemoReview.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
-import { sizeWords, withSize } from '../lib/sizes.js'
+import { blockLabel, sizeWords } from '../lib/sizes.js'
 import { findRange, findSpace } from '../lib/prefill.js'
 import { firstStep } from '../lib/automateJobs.js'
-import Wizard, { JobChoices, MoreJobOptions } from '../components/Wizard.jsx'
+import JobChoices from '../components/JobChoices.jsx'
+import Wizard, { MoreJobOptions } from '../components/Wizard.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { cleanAnswers, plainJobError, readDraft, saveDraft } from '../lib/wizardState.js'
@@ -39,77 +41,6 @@ const REGIONS = [
   { value: 'emea', label: 'Europe' },
   { value: 'apac', label: 'Asia Pacific' },
 ]
-
-// Site and customer names become a DNS label, so the box lowercases as you type.
-const siteText = (v) => v.toLowerCase().replace(/[^a-z0-9-]/g, '-')
-
-// The Create a network job offers /24 (254 devices) down to /29 (6 devices).
-const SIZE_MIN = 24
-const SIZE_MAX = 29
-
-// Preview and Build for one job. Preview posts dry:true and records nothing;
-// Build posts the same input with dry:false. Changing any answer clears the
-// preview, so a Build always matches what was last shown. The Build carries the
-// account its preview was made for, and the server refuses it on any other.
-function useDeskFlow(job, onBuilt) {
-  const [status, setStatus] = useState('idle')
-  const [live, setLive] = useState(false) // the request under way is the change itself
-  const [preview, setPreview] = useState(null)
-  const [message, setMessage] = useState(null)
-  const [via, setVia] = useState(null)
-  const [error, setError] = useState(null)
-  // Bumped whenever an answer changes. A reply to an older request is dropped,
-  // so a slow Preview cannot show results for answers that are no longer there.
-  const gen = useRef(0)
-
-  const reset = useCallback(() => {
-    gen.current++
-    setStatus('idle')
-    setPreview(null)
-    setMessage(null)
-  }, [])
-
-  async function post(input, dry, account) {
-    const mine = ++gen.current
-    setStatus('busy')
-    setLive(!dry)
-    setError(null)
-    setMessage(null)
-    const r = await authFetch('/api/desk/run', { method: 'POST', body: JSON.stringify({ job, input, dry, account }) })
-    const j = r.data || {}
-    if (mine !== gen.current && dry) return null
-    if (!r.ok || j.ok === false || (j.error && !j.run) || (!dry && r.data == null)) {
-      const notAllowed = !j.error && r.tokenRequired ? 'Not allowed: set the dashboard token in Settings.' : null
-      // Only a failed Build needs the write-failure wording, so it is fetched then.
-      const failed = dry ? null : (await import('../lib/writeFailure.js')).writeFailureText(r.status, r.data, 'run this job')
-      setError(plainJobError(notAllowed || (dry ? j.error || failureText(r.status, 'run this job') : failed)))
-      setStatus('idle')
-      setPreview(null)
-      if (j.run) onBuilt?.()
-      return null
-    }
-    return j
-  }
-
-  return {
-    status, applying: live && status === 'busy', preview, account: preview?.account, message, error, reset, via,
-    async runPreview(input) {
-      const j = await post(input, true)
-      if (!j) return
-      setPreview(j)
-      setStatus('previewed')
-    },
-    async runBuild(input, doneMsg) {
-      const j = await post(input, false, preview?.account)
-      if (!j) return
-      setPreview(null)
-      setVia(j._via ?? null)
-      setStatus('applied')
-      setMessage(doneMsg(j))
-      onBuilt?.()
-    },
-  }
-}
 
 function Field({ label, children }) {
   return (
@@ -306,18 +237,6 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
   )
 }
 
-// "This network is for": a cloud keeps a few addresses of every network for
-// itself, and Build holds them back so nobody hands one out by mistake.
-// AWS allows no network smaller than /28.
-const CLOUDS = [
-  { value: '', label: 'None' },
-  { value: 'aws', label: 'AWS', name: 'AWS', maxPrefix: 28, held: 3 },
-  { value: 'azure', label: 'Azure', name: 'Azure', held: 3 },
-  { value: 'gcp', label: 'Google Cloud', name: 'Google Cloud', held: 2 },
-]
-
-const blockLabel = (b) => withSize((b.address || '') + (b.cidr ? `/${b.cidr}` : '')) + (b.name ? `, ${b.name}` : '')
-
 export function NetworkJob({ onBuilt, ro, start = {}, more }) {
   const [space, setSpace] = useState('')
   const blocksApi = useApi(space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
@@ -450,14 +369,17 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const reply = direct.status === 'previewed' && !direct.stale ? direct.previewReply : null
   const plan = recordLines({ reply, type: a.type, owner, value: a.value.trim(), zone, ticks })
   // Resolve old deep links by name as well as id once the lists arrive.
+  const zoneNamed = useRef(start.zone_name || '')
   useEffect(() => {
     if (job === 'network' && blocks.length && !blocks.some((b) => b.id === a.block)) {
       const wanted = findRange(blocks, a.block)
       if (wanted) setA((v) => ({ ...v, block: wanted.id }))
     }
-    if (job === 'dns' && !a.zone && start.zone_name && zones.length) {
-      const wanted = zones.find((z) => String(z.fqdn || z.name).replace(/\.$/, '') === start.zone_name.replace(/\.$/, ''))
-      if (wanted) setA((v) => ({ ...v, zone: wanted.id }))
+    // Once, so the link's zone wins over a remembered one and not over a later pick.
+    if (job === 'dns' && !start.zone_id && zoneNamed.current && zones.length) {
+      const wanted = zones.find((z) => String(z.fqdn || z.name).replace(/\.$/, '') === zoneNamed.current.replace(/\.$/, ''))
+      zoneNamed.current = ''
+      setA((v) => ({ ...v, zone: wanted?.id || '' }))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocksApi.data, zonesApi.data])

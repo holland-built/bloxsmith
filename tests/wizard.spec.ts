@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { detailsTitle, expectStep, nextStep, pickNetwork, resultTitle, startJob, wizard } from './wizard-helpers';
+import { chosen, detailsTitle, expectStep, NETWORK, nextStep, pickBlock, pickNetwork, pickTemplate, resultTitle, SITE, startJob, wizard } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
 const ACCOUNT = 'wizard-account/-';
@@ -13,8 +13,8 @@ const TEMPLATE = 'amer/lab/wizard.yaml';
 const jobs = [
   ['ip', 'Reserve an IP', 'Reserve an IP'],
   ['dns', 'Add a DNS record', 'Create'],
-  ['network', 'Create a network', 'Build it'],
-  ['branch', 'Build a site', 'Build it'],
+  ['network', 'Create a network', NETWORK],
+  ['branch', 'Build a site', SITE],
   ['demo', 'Build a demo', 'Build it'],
 ] as const;
 
@@ -36,16 +36,18 @@ async function details(page: Page, id = 'network') {
     await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('test-printer');
     return box;
   }
+  if (id === 'branch') {
+    await pickTemplate(box, SPACE, TEMPLATE);
+    await box.getByRole('textbox', { name: 'Site name' }).fill('test-branch');
+    return box;
+  }
   if (id === 'dns') await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
+  else if (id === 'network') await pickBlock(box, SPACE, BLOCK);
   else await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
-  if (id === 'network') await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
-  await nextStep(box, 3, 'Details');
+  await nextStep(box, 3, detailsTitle(id));
   if (id === 'dns') {
     await box.getByRole('textbox', { name: 'Name', exact: true }).fill('printer');
     await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.7');
-  } else if (id === 'branch') {
-    await pickOption(box.getByRole('combobox', { name: 'Site template' }), TEMPLATE);
-    await box.getByRole('textbox', { name: 'Site name' }).fill('test-branch');
   } else if (id === 'demo') {
     await box.getByRole('textbox', { name: 'Customer or call name' }).fill('test-call');
     await box.getByRole('checkbox', { name: /Include a demo DNS server/ }).uncheck();
@@ -85,7 +87,7 @@ for (const [id, label, apply] of jobs) {
     await expectStep(box, 5, resultTitle(id));
     expect(posts).toHaveLength(2);
     expect(posts[1]).toMatchObject({ dry: false });
-    await expect(box.getByRole('link', { name: id === 'ip' ? 'Open history' : 'Remove what was made' })).toHaveAttribute('href', '#made');
+    await expect(box.getByRole('link', { name: ['ip', 'network', 'branch'].includes(id) ? 'Open history' : 'Remove what was made' })).toHaveAttribute('href', '#made');
     await expect(box.getByRole('button', { name: 'Start another', exact: true })).toBeVisible();
   });
 }
@@ -166,14 +168,15 @@ test('address-block filtering and automatic choice use the network shown in the 
   ]);
 });
 
-test('the Details step links a bad MAC to its explanation and shows the cloud size limit', async ({ page }) => {
+test('a bad MAC is linked to its explanation, and the size step shows the cloud size limit', async ({ page }) => {
   const address = await details(page, 'ip');
   const mac = address.getByRole('textbox', { name: 'Device MAC address' });
   await mac.fill('aa:bb');
   await expect(mac).toHaveAttribute('aria-invalid', 'true');
   await expect(mac).toHaveAccessibleDescription('Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.');
   await expect(address.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
-  const network = await details(page, 'network');
+  const network = await startJob(page, 'network');
+  await pickBlock(network, SPACE, BLOCK);
   await network.getByRole('radio', { name: 'AWS', exact: true }).check();
   await expect(network).toContainText('AWS does not allow a network smaller than /28');
 });
@@ -221,7 +224,7 @@ test('reloading Built starts at the first step and never previews the finished j
 for (const id of ['network', 'branch', 'demo']) {
   test(`${id}: More options reaches the longer form from the first step`, async ({ page }) => {
     await page.goto(`/#automate?job=${id}`);
-    await expectStep(wizard(page), 1, 'What do you want to do');
+    await expectStep(wizard(page), id === 'demo' ? 2 : 1, id === 'demo' ? 'Where' : id === 'network' ? 'Choose an address block' : 'Choose an IP space');
     await wizard(page).getByRole('link', { name: 'More options', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#automate\\?job=${id}&more=1$`));
     await expect(page.locator(`[data-automate-job="${id}"] [data-provision-page]`)).toBeVisible();
@@ -239,7 +242,7 @@ test('More options carries the network answers to the longer form', async ({ pag
 
 test('Other things you can do opens Describe, Give back and Edit DNS record', async ({ page }) => {
   for (const [id, label] of [['describe', 'Describe a job'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record']]) {
-    await page.goto('/#automate?job=network');
+    await page.goto('/#automate?job=dns');
     await wizard(page).getByRole('navigation', { name: 'Other things you can do' }).getByRole('link', { name: label }).click();
     await expect(page.locator(`[data-automate-job="${id}"]`)).toBeVisible();
   }
@@ -275,11 +278,11 @@ for (const theme of ['light', 'dark']) {
 }
 
 test('step counts, keyboard focus, and the missing-answer reason follow the current step', async ({ page }) => {
-  await page.goto('/#automate?job=network');
+  await page.goto('/#automate?job=dns');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
   await expect(box.getByRole('radio')).toHaveCount(5);
-  await expect(box.getByRole('radio', { name: 'Create a network' })).toBeChecked();
+  await expect(box.getByRole('radio', { name: 'Add a DNS record' })).toBeChecked();
   const bar = box.getByRole('list', { name: 'Steps', exact: true });
   for (const button of await bar.getByRole('button').all()) await expect(button).toBeDisabled();
   await box.getByRole('button', { name: 'Next', exact: true }).focus();
@@ -288,13 +291,19 @@ test('step counts, keyboard focus, and the missing-answer reason follow the curr
   await expect(box.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
   const next = box.getByRole('button', { name: 'Next', exact: true });
   await expect(next).toBeDisabled();
-  await expect(next).toHaveAccessibleDescription('To preview, pick an IP space and pick an address block.');
+  await expect(next).toHaveAccessibleDescription('To preview, pick a DNS zone.');
   await expect(bar.getByRole('button').nth(0)).toBeEnabled();
   await expect(bar.getByRole('button').nth(2)).toBeDisabled();
   await bar.getByRole('button').nth(0).focus();
   await page.keyboard.press('Enter');
   await expectStep(box, 1, 'What do you want to do');
   await expect(box.getByRole('heading', { name: 'What do you want to do' })).toBeFocused();
+  // A job with its own first question opens there, with both answers still needed.
+  await page.goto('/#automate?job=network');
+  await expectStep(box, 1, 'Choose an address block');
+  await box.getByRole('group', { name: 'IP space', exact: true }).getByRole('button').click();
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveAccessibleDescription('To preview, pick an address block.');
 });
 
 test('Back clears Preview and changing an answer requires a fresh Preview', async ({ page }) => {
@@ -305,14 +314,14 @@ test('Back clears Preview and changing an answer requires a fresh Preview', asyn
   });
   const box = await details(page);
   await nextStep(box, 4, 'Check what will be made');
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toBeVisible();
   await box.getByRole('button', { name: 'Back', exact: true }).click();
-  await expectStep(box, 3, 'Details');
+  await expectStep(box, 3, 'Name the network');
   await expect(box.locator('[data-write-preview]')).toHaveCount(0);
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
   await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('changed-printer');
   await nextStep(box, 4, 'Check what will be made');
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeVisible();
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toBeVisible();
   expect(posts.map((p) => p.input.name)).toEqual(['test-printer', 'changed-printer']);
   expect(posts.every((p) => p.dry)).toBe(true);
   const draft = await page.evaluate(() => JSON.stringify(localStorage));
@@ -373,7 +382,7 @@ test('a read-only Preview offers Allow changes in place and confirms the named a
   const box = await details(page);
   await nextStep(box, 4, 'Check what will be made');
   await expect(box.getByRole('button', { name: 'Preview only, changes are off', exact: true })).toBeDisabled();
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
   const allow = box.getByRole('switch', { name: 'Allow changes' });
   await expect(allow).toHaveAttribute('aria-checked', 'false');
   await allow.click();
@@ -385,9 +394,9 @@ test('a read-only Preview offers Allow changes in place and confirms the named a
   // Allowing changes throws the look-only review away: Apply needs a fresh one.
   const again = box.getByRole('button', { name: 'Preview', exact: true });
   await expect(again).toBeEnabled();
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
   await again.click();
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toBeEnabled();
   expect(permissions).toEqual([{ id: ACCOUNT, writable: true }]);
   expect(writes).toEqual([]);
 });
@@ -397,13 +406,16 @@ test('safe answers survive reload, resume at the address step, and stay with the
   await expect(page).toHaveURL(/#automate\?job=network&step=3$/);
   await expect.poll(() => page.evaluate((account) => localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(account)}:job-network`), ACCOUNT)).toContain('test-printer');
   await page.reload();
-  await expectStep(box, 3, 'Details');
+  await expectStep(box, 3, 'Name the network');
   await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
   await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'other-account', tenants: [] } }));
   await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: 'other-account', runs: [] } }));
   await page.reload();
-  await expectStep(box, 2, 'Where');
-  await expect(box.getByRole('combobox', { name: 'IP space', exact: true })).toHaveValue('');
+  await expectStep(box, 1, 'Choose an address block');
+  // This account has one space, so it is picked again; the block and the name are not carried over.
+  await expect(box.getByRole('group', { name: 'Address block', exact: true })).toBeVisible();
+  await expect(chosen(box, 'Address block')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('bloxsmith:wizard:other-account:job-network'))).not.toContain('test-printer');
 });
 
 test('an empty IP space list gives a next step and keeps Next disabled', async ({ page }) => {
@@ -431,7 +443,7 @@ test('a failed Preview uses plain words and offers a fresh Preview without writi
   await nextStep(box, 4, 'Check what will be made');
   await expect(box.getByRole('alert')).toHaveText('Bloxsmith could not reach the service. Check your connection. Try again.');
   await expect(box).not.toContainText('HTTP 502');
-  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
   await box.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect.poll(() => posts).toBe(2);
 });
@@ -471,14 +483,15 @@ test('Back twice after choosing a different job reopens the saved Details step',
   });
   const box = await details(page, 'network');
   await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
-  await expectStep(wizard(page), 1, 'What do you want to do');
-  await wizard(page).getByRole('radio', { name: 'Add a DNS record', exact: true }).click();
+  await expectStep(wizard(page), 1, 'Choose an address block');
+  await page.evaluate(() => { location.hash = '#automate?job=dns&step=2'; });
+  await expectStep(wizard(page), 2, 'Where');
   await expect(page).toHaveURL(/job=dns&step=2$/);
   await page.goBack();
   await expect(page).toHaveURL(/job=network&step=1$/);
   await page.goBack();
   await expect(page).toHaveURL(/job=network&step=3$/);
-  await expectStep(box, 3, 'Details');
+  await expectStep(box, 3, 'Name the network');
   await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
   await nextStep(box, 4, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toBeVisible();
@@ -519,7 +532,7 @@ test('ip: a late check and browser Back keep the answers, and the saved device s
   } finally { release(); }
 });
 
-for (const [id, path, apply] of [['ip', '/api/selfservice/allocate', 'Reserve an IP'], ['network', '/api/desk/run', 'Build it'], ['dns', '/api/dns/records', 'Create']] as const)
+for (const [id, path, apply] of [['ip', '/api/selfservice/allocate', 'Reserve an IP'], ['network', '/api/desk/run', NETWORK], ['dns', '/api/dns/records', 'Create']] as const)
 for (const way of ['one step back', 'back to the start', 'the menu']) {
   test(`${id}: ${way} while the change is sent keeps the step, and its result shows once`, async ({ page }) => {
     const posts: { dry: boolean }[] = [];
@@ -554,15 +567,22 @@ for (const id of ['dns', 'network']) test(`${id}: a link opened after a finished
   await page.route('**/api/desk/run', (r) => r.fulfill({ json: result(r.request().postDataJSON()) }));
   const box = await details(page, id);
   await nextStep(box, 4, 'Check what will be made');
-  await box.getByRole('button', { name: id === 'dns' ? 'Create' : 'Build it', exact: true }).click();
-  await expectStep(box, 5, 'Built');
+  await box.getByRole('button', { name: id === 'dns' ? 'Create' : NETWORK, exact: true }).click();
+  await expectStep(box, 5, resultTitle(id));
   await page.goto('/#overview');
   await expect(page.locator('main h1').first()).toHaveText('Overview');
   await page.goto(id === 'dns' ? '/#automate?job=dns&zone=wizard.example' : `/#automate?job=network&space=${encodeURIComponent(SPACE)}&block=${encodeURIComponent(BLOCK)}`);
-  await expectStep(wizard(page), 1, 'What do you want to do');
-  await nextStep(wizard(page), 2, 'Where');
-  await expect(wizard(page).getByRole('combobox', { name: id === 'dns' ? 'Zone' : 'Address block', exact: true })).toHaveValue(id === 'dns' ? ZONE : BLOCK);
-  await nextStep(wizard(page), 3, 'Details');
+  if (id === 'dns') {
+    await expectStep(wizard(page), 1, 'What do you want to do');
+    await nextStep(wizard(page), 2, 'Where');
+    await expect(wizard(page).getByRole('combobox', { name: 'Zone', exact: true })).toHaveValue(ZONE);
+  } else {
+    await expectStep(wizard(page), 1, 'Choose an address block');
+    await expect(chosen(wizard(page), 'IP space')).toHaveAttribute('data-value', SPACE);
+    await expect(chosen(wizard(page), 'Address block')).toHaveAttribute('data-value', BLOCK);
+    await nextStep(wizard(page), 2, 'How big should it be?');
+  }
+  await nextStep(wizard(page), 3, detailsTitle(id));
   await expect(wizard(page).getByRole('textbox', { name: /^Name/ })).toHaveValue('');
 });
 
@@ -614,7 +634,7 @@ test('a later runs reply for a different account name does not replace the open 
     const name = await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).elementHandle();
     release();
     await expect.poll(() => arrived).toBe(true);
-    await expectStep(box, 3, 'Details');
+    await expectStep(box, 3, 'Name the network');
     await expect(box.getByRole('textbox', { name: 'Name (optional)', exact: true })).toHaveValue('test-printer');
     expect(await name!.evaluate(el => el.isConnected)).toBe(true);
   } finally { release(); }
@@ -636,7 +656,7 @@ for (const id of jobs.map(([id]) => id)) {
     };
     await fits();
     await box.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectStep(box, 2, id === 'ip' ? 'How many addresses?' : 'Where');
+    await expectStep(box, 2, { ip: 'How many addresses?', network: 'How big should it be?', branch: 'Choose a template' }[id as string] ?? 'Where');
     await fits();
     await nextStep(box, 3, detailsTitle(id));
     await nextStep(box, 4, 'Check what will be made');

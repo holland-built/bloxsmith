@@ -21,9 +21,13 @@ export const JOB_GROUPS = [
 export const DESCRIBE = ['describe', 'Describe a job']
 export const JOB_TITLES = Object.fromEntries([DESCRIBE, ...JOB_GROUPS.flatMap(([, jobs]) => jobs)])
 
-// Where a picked job opens: step 1 is What do you want to do, which Reserve an
-// IP does not have.
-export const firstStep = (job) => (job === 'ip' ? 1 : 2)
+// Where a picked job opens: step 1 is What do you want to do, which the jobs
+// that start with a question of their own do not have.
+const OWN_FIRST = new Set(['ip', 'network', 'branch'])
+export const firstStep = (job) => (OWN_FIRST.has(job) ? 1 : 2)
+// Where a job's own address opens. Build a demo goes straight to its first
+// question too: the job is already named, so step 1 stands as answered.
+export const opensAt = (job) => (job === 'demo' ? 2 : 1)
 
 /** The page's title, about block and Help heading while this job is open. */
 export const jobPageTitle = (job) => (Object.hasOwn(JOB_TITLES, job ?? '') ? JOB_TITLES[job] : 'Make a change')

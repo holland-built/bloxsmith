@@ -445,10 +445,10 @@ If a change reaches the server without a valid number, the server refuses it and
 
 ### How do I run a job?
 
-1. **What do you want to do:** choose a job and press Next. Reserve an IP skips this step when you open it by name, and has steps of its own.
-2. **Where:** choose the IP space, network, address block or DNS zone.
+1. **What do you want to do:** choose a job and press Next. Reserve an IP, Create a network and Build a site skip this step when you open them by name, and have steps of their own.
+2. **Where:** choose the IP space or DNS zone.
 3. **Details:** fill in the name and other answers, then press Next.
-4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing Reserve an IP, Create or Build it.
+4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing the last button, which is named after the job.
 5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
 
 Numbered steps stand beside the question on a wide screen and above it on a narrow one. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
@@ -528,11 +528,11 @@ What it can change: Changes your Infoblox. It makes one network, and a DNS zone 
 
 ### How do I create a network?
 
-1. Choose Create a network on the first step.
-2. In Where, pick the IP space and the address block.
-3. In Details, choose the network size and name.
-4. Press Next to see the plan before pressing Build it.
-5. Read the Built result. Press Start another to begin again.
+1. **Choose an address block:** pick an IP space, then the block to take the network from. Your only or usual IP space is already picked, and the page says why.
+2. **How big should it be?** Say how many devices need an address, and whether the network is for AWS, Azure or Google Cloud. Those keep a few addresses for themselves, so Bloxsmith holds them back.
+3. **Name the network:** a name is optional. Press Preview.
+4. **Check what will be made:** read the network you would get, then press Create network. If the block has no free network of that size, pick another block or a smaller size.
+5. **Network created:** read what was made and how to undo it. Start another opens a fresh job.
 
 More options opens the full form, with any size, a comment or a matching DNS zone. The full form checks the plan again when you apply it. To set up a whole office, use Build a site.
 
@@ -544,11 +544,13 @@ What it can change: Changes your Infoblox. It can make networks, DNS zones, DHCP
 
 ### How do I build a site?
 
-1. Choose Build a site on the first step.
-2. In Where, pick the IP space.
-3. In Details, choose the site template and the site name.
-4. Press Next to see the plan before pressing Build it.
-5. Read the Built result. Press Start another to begin again.
+1. **Choose an IP space:** your only or usual one is already picked, and the page says why.
+2. **Choose a template:** pick the saved site template to follow.
+3. **Name your site:** use small letters, numbers and hyphens. Press Preview.
+4. **Check what will be made:** read every network, zone, DHCP range and host, then press Build site and networks.
+5. **Site built:** the page lists what was created, what was skipped and why, and anything that may be left behind. It also says how to undo the job. Start another opens a fresh job.
+
+If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Undo a job.
 
 Existing items are skipped where the template allows it. More options opens the full form, which can build a template as it is. The full form checks the plan again when you apply it.
 
@@ -727,7 +729,7 @@ What it can change: Changes your Infoblox. It creates a network and DNS names, a
 
 ### How do I prepare a customer demo?
 
-1. Choose Build a demo on the first step and press Next.
+1. Open Build a demo. It opens on Where.
 2. In Where, choose the IP space for the demo.
 3. In Details, enter the customer name and region. The demo server is off until you tick it.
 4. Press Next to read the account and the proposed work, then press Build it.

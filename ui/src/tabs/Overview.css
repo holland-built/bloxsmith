@@ -172,3 +172,5 @@
 @media (min-width: 700px) and (max-width: 1180px) {
   .ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"])[class] { grid-column: span 1 / span 1 }
 }
+/* A finger gets the whole 44px: min-height does nothing on a link in the line. */
+@media (pointer: coarse) { [data-unsure-hosts] a { display: inline-flex; align-items: center } }

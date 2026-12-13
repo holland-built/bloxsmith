@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask, installBaselineWorld } from './page-fixtures';
-import { expectStep, nextStep, startJob } from './wizard-helpers';
+import { expectStep, nextStep, pickNetwork, startJob } from './wizard-helpers';
 
 // These checks need every page available and a writable, synthetic account.
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
@@ -88,29 +88,32 @@ test('Reserve an IP can give the address its DNS name in the same step', async (
     return r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.0.42.1' }], record: { dry_run: true } }));
   });
   const panel = await startJob(page, 'ip');
-  await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
-  await pickOption(panel.getByRole('combobox', { name: 'Network', exact: true }), 'ipam/subnet/1');
-  await nextStep(panel, 3, 'Details');
+  await pickNetwork(panel, 'ipam/ip_space/1', 'ipam/subnet/1');
   const dnsBox = panel.getByRole('checkbox', { name: 'Also give it a DNS name' });
 
   // One address gets one name: with a count of 2 the option is off.
+  await panel.getByRole('button', { name: 'Change how many', exact: true }).click();
+  await expectStep(panel, 2, 'How many addresses?');
   await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
+  await nextStep(panel, 3, 'Name the device');
   await expect(dnsBox).toBeDisabled();
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
   await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('1');
+  await nextStep(panel, 3, 'Name the device');
 
   await dnsBox.check();
-  await panel.getByPlaceholder('host-01').fill('printer-3');
+  await panel.getByRole('textbox', { name: 'Name (optional)' }).fill('printer-3');
   // Preview waits for a zone, so a half-filled DNS name is never sent.
-  await expect(panel.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await nextStep(panel, 4, 'Check what will be made');
+  await expect(panel.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
+  await pickOption(panel.getByRole('combobox', { name: 'Zone', exact: true }), 'dns/auth_zone/z1');
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   const preview = panel.locator('[data-write-preview]');
   await expect(preview).toContainText('Take 10.0.42.1 and name it printer-3');
   await expect(preview).toContainText('Add DNS name printer-3.example.com pointing to 10.0.42.1');
   expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A' } });
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ }).check();
-  await panel.getByRole('button', { name: 'Get the address', exact: true }).click();
-  await expectStep(panel, 5, 'Built');
+  await panel.locator('.wizard-nav').getByRole('button', { name: 'Reserve an IP', exact: true }).click();
+  await expectStep(panel, 5, 'Address reserved');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A', create_ptr: true } });
 });

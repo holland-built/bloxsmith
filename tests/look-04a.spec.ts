@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { nextStep, wizard } from './wizard-helpers';
+import { expectStep, nextStep, pickBlock, wizard } from './wizard-helpers';
 
 // New look, step 4a: every destination has one everyday name, in six groups.
 // Each row of the plan's old-address table opens cold, from an open page and by
@@ -192,10 +192,9 @@ test('Create a network in search opens the guided form, and its Preview posts th
   await search.getByRole('option', { name: 'Create a network', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=network$/);
   const box = wizard(page);
-  await nextStep(box, 2, 'Where');
-  await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), 's1');
-  await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), 'b1');
-  await nextStep(box, 3, 'Details');
+  await expectStep(box, 1, 'Choose an address block');
+  await pickBlock(box, 's1', 'b1');
+  await nextStep(box, 3, 'Name the network');
   await nextStep(box, 4, 'Check what will be made');
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0]).toMatchObject({ job: 'network', dry: true, input: { space: 's1', block_id: 'b1' } });

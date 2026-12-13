@@ -1,3 +1,6 @@
+// Asked for by every job page, so they live with the steps and not with the result's words.
+export { moreOptionsHref, quickJobAccount } from './wizardState.js'
+
 // Result wording shared by the quick-job steps.
 export function quickJobMessage(job, reply, { owner, value = '', dnsName, ptr = false } = {}) {
   let message
@@ -15,16 +18,6 @@ export function quickJobMessage(job, reply, { owner, value = '', dnsName, ptr = 
     message = `Done. ${owner} now points to ${value.trim()}${reverseMade ? ', and its reverse record is made' : ''}.`
   }
   return reply.warning ? `${message} Note: ${reply.warning}${/[.!?]$/.test(reply.warning) ? '' : '.'}` : message
-}
-
-export function moreOptionsHref(job) {
-  return ['network', 'branch', 'demo'].includes(job) ? `#automate?job=${job}&more=1` : ''
-}
-
-// Wait for vault status before falling back to the runs account. Otherwise a
-// faster runs reply can mount a draft that the vault reply immediately replaces.
-export function quickJobAccount(vault, runs) {
-  return vault ? vault.active || runs?.tenant || '' : ''
 }
 
 export function networkWithRoom(networks, picked, count) {

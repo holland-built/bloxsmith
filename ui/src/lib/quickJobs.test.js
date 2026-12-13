@@ -63,12 +63,15 @@ test('5: automatic network selection uses room, respects an explicit choice, and
 test('5: the wizard restores examples, related jobs, MAC errors, cloud notes and write-route lines', () => {
   const page = read('../tabs/AutomatePage.jsx').split('if (quick &&')[1].split('\n  return (')[0]
   assert.match(page, /<DemoExamples/)
-  const wizard = read('../components/Wizard.jsx')
+  const wizard = read('../components/JobChoices.jsx')
   assert.ok(wizard.includes('Other things you can do'))
   assert.match(wizard, /\['describe', 'giveback', 'records'\][\s\S]*?\{JOB_TITLES\[id\]\}/)
   assert.deepEqual(['describe', 'giveback', 'records'].map((id) => JOB_TITLES[id]), ['Describe a job', 'Return an IP', 'Edit DNS record'])
   for (const text of ['FieldError', 'aria-invalid', 'mcpWrite', 'writeAfter']) assert.ok(read('../tabs/ReserveIp.jsx').includes(text), text)
-  for (const text of ['does not allow a network smaller than', 'mcpWrite', 'writeAfter']) assert.ok(quick().includes(text), text)
+  for (const text of ['mcpWrite', 'writeAfter']) assert.ok(quick().includes(text), text)
+  assert.ok(read('../tabs/BuildSteps.jsx').includes('does not allow a network smaller than'))
+  assert.ok(read('../tabs/BuildJob.jsx').includes('mcpWrite: !site'), 'a network can go through MCP and a site cannot')
+  assert.ok(read('../tabs/BuildReview.jsx').includes('writeAfter'))
 })
 test('8: a working connection never blocks the app for optional setup steps', () => {
   for (const setupStep of [undefined, 3, 4, 5]) assert.equal(setupRequired({ ready: true }, { setupStep }), false)

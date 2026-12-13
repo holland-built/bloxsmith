@@ -101,7 +101,7 @@ const ONE_COL = ''
 
 export function AllocatePanel({ start = {}, ro = false }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
-  const spaceOpts = useSpaceOptions()
+  const spaceOpts = useSpaceOptions(spacesApi)
   const [space, setSpace] = useState('')
   const blocksApi = useApi(space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
   const [block, setBlock] = useState('')
