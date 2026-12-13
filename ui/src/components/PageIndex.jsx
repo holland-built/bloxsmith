@@ -1,7 +1,18 @@
-import { PAGE_INDEXES, PAGE_LINES, PAGE_NAMES } from '../lib/pageNames.js'
+import { PAGE_INDEXES, PAGE_LINES } from '../lib/pageIndexes.js'
+import { PAGE_NAMES } from '../lib/pageNames.js'
 import { PageTitle } from './kit.jsx'
 import { NavIcon } from './JobNav.jsx'
 import './PageIndex.css'
+
+// Drawn on the menu icons' 16 by 16 grid. The other signs are menu icons.
+const PATHS = {
+  network: 'M6 2h4v3.5H6zM8 5.5V8M3.5 10.5V8h9v2.5M1.5 10.5h4V14h-4zM10.5 10.5h4V14h-4z',
+  dns: 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM2 8h12M8 2c2.2 1.8 2.2 10.2 0 12M8 2c-2.2 1.8-2.2 10.2 0 12',
+  incident: 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM8 4.5V8l2.5 1.5',
+}
+const Sign = ({ name }) => PATHS[name] ? (
+  <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
+) : <NavIcon name={name} size={18} />
 
 const SIGNS = { network: 'network', dns: 'dns', assets: 'search', infra: 'inventory', security: 'risk', incidents: 'incident', 'protected-names': 'dns' }
 
@@ -24,7 +35,7 @@ export default function PageIndex({ page, pages, title }) {
               {c.pages.map((p) => (
                 <li key={p.id}>
                   <a href={p.href || `#${p.id}`}>
-                    {SIGNS[p.id] && <span className="page-index-sign"><NavIcon name={SIGNS[p.id]} size={18} /></span>}
+                    {SIGNS[p.id] && <span className="page-index-sign"><Sign name={SIGNS[p.id]} /></span>}
                     <span className="page-index-text"><strong>{PAGE_NAMES[p.id]}</strong><span>{PAGE_LINES[p.id]}</span></span>
                     <span className="page-index-next"><NavIcon name="caret" size={14} /></span>
                   </a>

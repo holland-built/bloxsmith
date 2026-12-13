@@ -53,7 +53,7 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 // to be opened.
 import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
-import { JOB_WORDS, PAGE_INDEXES, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
+import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
@@ -163,7 +163,7 @@ const GROUPS = [
 
 // Investigate, Demos and Reports each have a page that lists what is in them
 // (components/PageIndex.jsx), at the group's own id and under its own name.
-const INDEX_PAGES = GROUPS.filter((g) => PAGE_INDEXES[g.id]).map((g) => ({ id: g.id, label: g.label, el: PageIndex }))
+const INDEX_PAGES = GROUPS.filter((g) => INDEX_IDS.includes(g.id)).map((g) => ({ id: g.id, label: g.label, el: PageIndex }))
 const PAGES = [...TABS, ...HIDDEN_PAGES, ...INDEX_PAGES]
 
 // Dev-only completeness check. A tab missing from every group is unreachable
@@ -399,7 +399,7 @@ export default function App() {
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
-  const shownGroups = GROUPS.map((g) => ({ ...g, href: PAGE_INDEXES[g.id] && `#${g.id}`, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
+  const shownGroups = GROUPS.map((g) => ({ ...g, href: INDEX_IDS.includes(g.id) && `#${g.id}`, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
   const shownIndexes = INDEX_PAGES.filter((p) => allowed(p.id)).map((p) => ({ ...p, words: '' }))
   // With Product off, a plain address lands on the first page there is.

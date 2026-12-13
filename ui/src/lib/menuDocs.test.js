@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES, movedAddress } from './automateJobs.js'
-import { JOB_WORDS, PAGE_INDEXES, PAGE_LINES, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
+import { PAGE_INDEXES, PAGE_LINES } from './pageIndexes.js'
+import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
 import { navPages } from './navPages.js'
 import * as help from './panelHelp.js'
 
@@ -103,6 +104,7 @@ test('each group holds exactly its own pages, in the picked order, and none is h
 
 test('Investigate, Demos and Reports each list exactly their group, with a line for every page', () => {
   assert.deepEqual(Object.keys(PAGE_INDEXES), ['investigate', 'demos', 'reports'])
+  assert.deepEqual(INDEX_IDS, Object.keys(PAGE_INDEXES))
   for (const [id, columns] of Object.entries(PAGE_INDEXES)) {
     const group = groups.find((g) => g.id === id)
     assert.equal(columns.length, 2, id)
