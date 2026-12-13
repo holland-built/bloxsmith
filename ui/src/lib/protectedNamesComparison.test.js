@@ -1,3 +1,4 @@
+import { PAGE_NAMES } from './pageNames.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -200,8 +201,10 @@ test('names checked leaves out names whose record read failed', async () => {
 test('production search and demo sandbox are separate pages', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
   const source = readFileSync(new URL('../tabs/ProtectedNames.jsx', import.meta.url), 'utf8')
-  assert.match(app, /id: 'protected-names', label: 'Check risky names'/)
-  assert.match(app, /id: 'protected-demo', label: 'Practise with a risky name'/)
+  assert.match(app, /id: 'protected-names', label: PAGE_NAMES\['protected-names'\]/)
+  assert.match(app, /id: 'protected-demo', label: PAGE_NAMES\['protected-demo'\]/)
+  assert.equal(PAGE_NAMES['protected-names'], 'Check risky names')
+  assert.equal(PAGE_NAMES['protected-demo'], 'Practise with a risky name')
   assert.match(source, /export function ProtectedNamesDemo\(/)
   assert.doesNotMatch(source, /role="tablist"|Production check/)
   assert.match(source, /demo=1/)

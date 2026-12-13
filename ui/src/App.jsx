@@ -52,7 +52,7 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 // to be opened.
 import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
-import { JOB_WORDS, PAGE_WORDS } from './lib/pageNames.js'
+import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
@@ -74,42 +74,42 @@ const DemoData = () => (
 )
 
 const TABS = [
-  { id: 'overview', label: 'Overview', el: Overview },
-  { id: 'daily', label: 'Morning review', el: Daily },
-  { id: 'best-practices', label: 'Check setup', el: BestPractices },
-  { id: 'health-report', label: 'Grid health report', el: HealthReport },
-  { id: 'value', label: 'Monthly results', el: Value },
-  { id: 'visibility', label: 'Coverage gaps', el: Visibility },
-  { id: 'network', label: 'Networks and DHCP', el: Network },
-  { id: 'dns', label: 'DNS', el: Dns },
-  { id: 'security', label: 'Security events', el: Security },
-  { id: 'infra', label: 'Servers and services', el: Infra },
+  { id: 'overview', label: PAGE_NAMES.overview, el: Overview },
+  { id: 'daily', label: PAGE_NAMES.daily, el: Daily },
+  { id: 'best-practices', label: PAGE_NAMES['best-practices'], el: BestPractices },
+  { id: 'health-report', label: PAGE_NAMES['health-report'], el: HealthReport },
+  { id: 'value', label: PAGE_NAMES.value, el: Value },
+  { id: 'visibility', label: PAGE_NAMES.visibility, el: Visibility },
+  { id: 'network', label: PAGE_NAMES.network, el: Network },
+  { id: 'dns', label: PAGE_NAMES.dns, el: Dns },
+  { id: 'security', label: PAGE_NAMES.security, el: Security },
+  { id: 'infra', label: PAGE_NAMES.infra, el: Infra },
   // Assets sits after Infra, not at the end: Infra's "Asset Discovery" tile is
   // where an operator first sees an asset count, and this is the tab that
   // answers the next question. A read-only tab appended after the write-capable
   // ones would also break the read-then-write ordering the nav already has.
-  { id: 'assets', label: 'Devices and IP history', el: Assets },
-  { id: 'incidents', label: 'Incidents', el: Incidents },
-  { id: 'audit', label: 'Activity', el: Audit },
+  { id: 'assets', label: PAGE_NAMES.assets, el: Assets },
+  { id: 'incidents', label: PAGE_NAMES.incidents, el: Incidents },
+  { id: 'audit', label: PAGE_NAMES.audit, el: Audit },
   // Changes reads the same CSPAudit feed Audit does, windowed to the last 24
   // hours and grouped by what was touched — so it sits next to its source, not
   // with the write-capable tabs whose name it shares.
-  { id: 'changes', label: 'Changes by item', el: Changes },
-  { id: 'automate', label: 'Make a change', el: Automate },
-  { id: 'selfservice', label: 'Reserve an IP', el: Automate, href: '#automate?job=ip', gate: 'network' },
-  { id: 'provision', label: 'Create a network', el: Automate, href: '#automate?job=network&more=1', gate: 'network' },
-  { id: 'editor', label: 'Create or edit an item', el: Automate, href: '#automate?job=edit', gate: 'network' },
-  { id: 'demo-data', label: 'Regional sites', el: DemoData, gate: 'demo' },
-  { id: 'demo-ready', label: 'Build a demo', el: Automate, href: '#automate?job=demo', gate: 'demo' },
-  { id: 'drift', label: 'Compare a site', el: Drift },
-  { id: 'lists', label: 'Block or allow websites', el: SiteLists },
-  { id: 'protected-names', label: 'Check risky names', el: ProtectedNames },
-  { id: 'protected-demo', label: 'Practise with a risky name', el: ProtectedNames },
-  { id: 'made', label: 'Undo a job', el: Made },
-  { id: 'demo', label: 'Server', el: DemoServer },
-  { id: 'lab', label: 'Build a lab', el: Lab },
-  { id: 'ai', label: 'Ask AI', el: Ai },
-  { id: 'chart', label: 'Build a chart', el: ChartBuilder },
+  { id: 'changes', label: PAGE_NAMES.changes, el: Changes },
+  { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
+  { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'network' },
+  { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'network' },
+  { id: 'editor', label: PAGE_NAMES.editor, el: Automate, href: '#automate?job=edit', gate: 'network' },
+  { id: 'demo-data', label: PAGE_NAMES['demo-data'], el: DemoData, gate: 'demo' },
+  { id: 'demo-ready', label: PAGE_NAMES['demo-ready'], el: Automate, href: '#automate?job=demo', gate: 'demo' },
+  { id: 'drift', label: PAGE_NAMES.drift, el: Drift },
+  { id: 'lists', label: PAGE_NAMES.lists, el: SiteLists },
+  { id: 'protected-names', label: PAGE_NAMES['protected-names'], el: ProtectedNames },
+  { id: 'protected-demo', label: PAGE_NAMES['protected-demo'], el: ProtectedNames },
+  { id: 'made', label: PAGE_NAMES.made, el: Made },
+  { id: 'demo', label: PAGE_NAMES.demo, el: DemoServer },
+  { id: 'lab', label: PAGE_NAMES.lab, el: Lab },
+  { id: 'ai', label: PAGE_NAMES.ai, el: Ai },
+  { id: 'chart', label: PAGE_NAMES.chart, el: ChartBuilder },
 ]
 
 // Pages that are routable but are NOT in the nav and NOT in the palette's

@@ -621,7 +621,7 @@ func (d *SiteDecommissioner) Decommission() (M, error) {
 			}
 		}
 		result["unconfirmed"] = d.unconfirmed
-		result["unconfirmed_note"] = fmt.Sprintf("%d item(s) may or may not have been deleted: %s. Check them under Edit anything else on Automate.",
+		result["unconfirmed_note"] = fmt.Sprintf("%d item(s) may or may not have been deleted: %s. Check them under Create or edit an item.",
 			len(labels), strings.Join(labels, ", "))
 	}
 	return result, nil

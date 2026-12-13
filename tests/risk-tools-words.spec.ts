@@ -116,7 +116,7 @@ test('E8: Made, AI and Site lists say who and what in plain words', async ({ pag
 
 test('E8 E10: Demo server says its settings in plain words with e.g. hints', async ({ page }) => {
   await page.goto('/#demo');
-  await expect(page.getByRole('heading', { level: 1, name: 'Server' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Demo server' })).toBeVisible();
   // Open the form, which is folded when settings are saved and ready.
   await page.getByRole('button', { name: 'Show all settings' }).click();
   await expect(page.getByLabel('Disk (GB)')).toBeVisible();

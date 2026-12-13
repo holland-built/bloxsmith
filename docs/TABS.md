@@ -49,7 +49,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Activity | Read only |
 | Undo a job | Changes your Infoblox |
 | Build a demo | Changes your Infoblox |
-| Server | Changes your Infoblox |
+| Demo server | Changes your Infoblox |
 | Regional sites | Changes your Infoblox |
 | Build a lab | Changes your Infoblox |
 | Practise with a risky name | Read only |
@@ -485,6 +485,8 @@ What it is for: Make one new network from free space.
 When to use it: Use it when devices need a network of their own.
 What it can change: Changes your Infoblox. It makes one network, and a DNS zone if you ask for one.
 
+<a id="how-do-i-build-a-network-or-site"></a>
+
 ### How do I create a network?
 
 1. Choose Create a network on the first step.
@@ -571,6 +573,8 @@ What it is for: Add websites to a policy in five steps.
 When to use it: Use it to block, allow or record visits to a list of websites.
 What it can change: Changes your Infoblox. Preview comes before Apply. Added websites affect every policy that uses the list.
 
+<a id="how-do-i-add-sites-to-a-policy"></a>
+
 ### How do I add websites to a policy?
 
 1. Choose Top sites, a CSV file or Paste them in.
@@ -619,9 +623,7 @@ It gets a new ID. Anything that pointed at the old one will not point at this on
 
 A read-only account can preview, but Restore it stays off. If the preview is refused, its reason appears with no Restore it button. If Infoblox refuses the change, the result says Nothing was restored and gives the reason. If the answer is uncertain or the item was created but its history could not be saved, check the stated result in Infoblox before trying again. Escape closes the card.
 
-<a id="demo-server"></a>
-
-## Server
+## Demo server
 
 What it is for: Set up and build a demo DNS server in five steps.
 When to use it: Use it to show a Proxmox server being built and answering a DNS lookup.
@@ -676,9 +678,9 @@ What it can change: Changes your Infoblox. It creates a network, DNS names and a
 4. Press Next to read the proposed work, then press Build it.
 5. Read the Built result. Start another opens a fresh job.
 
-More options opens the longer form for several regions or clouds, or for tearing demo data down. The demo server uses the settings saved on Server.
+More options opens the longer form for several regions or clouds, or for tearing demo data down. The demo server uses the settings saved on Demo server.
 
-The job can take about 15 minutes. It keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Server. Remove the failed demo before building it again.
+The job can take about 15 minutes. It keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
 
 <a id="visibility"></a>
 

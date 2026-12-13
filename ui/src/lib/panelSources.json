@@ -915,7 +915,7 @@
   },
   {
     "id": "demo-code",
-    "page": "Server",
+    "page": "Demo server",
     "name": "The Infoblox code",
     "kind": "local",
     "source": "the app's own files",
@@ -924,7 +924,7 @@
   },
   {
     "id": "demo-runs",
-    "page": "Server",
+    "page": "Demo server",
     "name": "Runs",
     "kind": "local",
     "source": "the app's own run records",

@@ -26,6 +26,7 @@ export const NavIcon = ({ name, size = 16 }) => (
 // The menu had three groups until 2026-12-13. A group someone left open then
 // opens the groups its pages moved to; a name nobody knows is ignored. A group
 // that is switched off in Settings keeps its saved choice until it is back.
+// With nothing readable saved, as on a first visit, every group is open.
 const OPEN_KEY = 'bloxsmith.nav.open'
 const GROUP_IDS = ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']
 const MOVED_GROUPS = {
@@ -36,11 +37,12 @@ const MOVED_GROUPS = {
 // eslint-disable-next-line react/only-export-components
 export function readOpen() {
   try {
-    const saved = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')
-    const now = (Array.isArray(saved) ? saved : []).flatMap((id) => (Object.hasOwn(MOVED_GROUPS, id) ? MOVED_GROUPS[id] : [id]))
+    const saved = JSON.parse(localStorage.getItem(OPEN_KEY))
+    if (!Array.isArray(saved)) return new Set(GROUP_IDS)
+    const now = saved.flatMap((id) => (Object.hasOwn(MOVED_GROUPS, id) ? MOVED_GROUPS[id] : [id]))
     return new Set(now.filter((id) => GROUP_IDS.includes(id)))
   } catch {
-    return new Set()
+    return new Set(GROUP_IDS)
   }
 }
 

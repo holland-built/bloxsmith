@@ -45,4 +45,4 @@ The three lines under each page title explain its purpose, when to use it and wh
 
 Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make read-only turns changes off again.
 
-Use a demo account for Build a demo, Server and Regional sites. They make real items.
+Use a demo account for Build a demo, Demo server and Regional sites. They make real items.

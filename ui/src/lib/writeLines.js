@@ -153,8 +153,8 @@ export function siteLines({ res, server = false }) {
   }
   if (server && res.server) {
     lines.push({ key: 'server', fixed: true, title: 'Build a demo DNS server', sub: 'It joins the Infoblox Portal. Takes about 15 minutes.',
-      warn: res.server.ready ? undefined : `It cannot start yet: ${res.server.why} Turn it off on the form, or fix that on Demos > Server.` })
-    tech.push('Start a demo DNS server with the settings on Demos > Server')
+      warn: res.server.ready ? undefined : `It cannot start yet: ${res.server.why} Turn it off on the form, or fix that on Demos > Demo server.` })
+    tech.push('Start a demo DNS server with the settings on Demos > Demo server')
   }
   return { lines, tech }
 }

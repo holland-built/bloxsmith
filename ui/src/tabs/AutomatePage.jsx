@@ -18,7 +18,7 @@ import { quickJobAccount } from '../lib/quickJobs.js'
 import { saveDraft, scopeWizardAccount } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
-import { focusPageHeading } from '../lib/focusTrap.js'
+import { focusPageHeading, visibleJobHeading } from '../lib/focusTrap.js'
 import { COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
@@ -194,7 +194,7 @@ export default function AutomatePage() {
   // The list is always there from 768px up; on a phone it opens on request.
   const [listOpen, setListOpen] = useState(false)
 
-  const focusJob = (id) => focusPageHeading(document.getElementById(`automate-job-${id}`))
+  const focusJob = (id) => focusPageHeading(visibleJobHeading(document.getElementById(`automate-job-${id}`), document.getElementById('automate-page-title')))
   // The heading of a newly picked job takes focus, so it is read out.
   const shown = useRef(job)
   useEffect(() => {
@@ -233,7 +233,7 @@ export default function AutomatePage() {
   return (
     <div className={`w-full ${quickForm ? 'px-4 sm:px-6' : 'px-6'} py-5 flex flex-col gap-4`}>
       <div>
-        <PageTitle className="mb-1">{pageTitle}</PageTitle>
+        <PageTitle id="automate-page-title" className="mb-1">{pageTitle}</PageTitle>
         <AboutPage page={pageTitle} />
       </div>
       {quickForm}
@@ -280,7 +280,7 @@ export default function AutomatePage() {
                 {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there.
                     Not drawn twice when the page title already says it. */}
                 <h2 hidden={id === 'edit'} id={`automate-job-${id}`} tabIndex={-1}
-                  className={pageTitle === JOB_TITLES[id] ? 'sr-only' : 'text-copy font-semibold mb-3 focus:outline-none'}>{JOB_TITLES[id]}</h2>
+                  className={pageTitle === JOB_TITLES[id] ? 'sr-only' : 'text-copy font-semibold mb-3'}>{JOB_TITLES[id]}</h2>
                 {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
                 {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
                 {!jobOn(switches, id)

@@ -17,7 +17,7 @@ for (const [id, ready] of [
   ['best-practices', 'Grid Masters with no HA'],
   ['value', 'DNS lookups blocked'],
   ['lists', 'Block or allow websites'],
-  ['demo', 'Server'],
+  ['demo', 'Demo server'],
 ] as const) {
   test(`the test data answers every request "${id}" makes on load`, async ({ page }) => {
     const fx = await installBaselineWorld(page);

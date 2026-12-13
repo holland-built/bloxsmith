@@ -17,6 +17,7 @@ func TestPanelSources_PlainPageNames(t *testing.T) {
 		"automate-recent":   "Make a change",
 		"made-all":          "Undo a job",
 		"value-security":    "Monthly results",
+		"demo-runs":         "Demo server",
 	}
 	for _, p := range PanelSources() {
 		if name, ok := want[p.ID]; ok && p.Page != name {

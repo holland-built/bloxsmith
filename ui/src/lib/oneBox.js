@@ -1,6 +1,8 @@
 import { classifyIndicator, isBadNetwork, isIPv4 } from './indicator.js'
 
-const WANTS_ADDRESS = /\b(give|get|need|allocate|reserve|assign)\b.*\baddress(es)?\b/i
+// "Reserve an IP" is asked for the same way as an address. "IP 10.0.0.1" and
+// "IP spaces" are about something else, so they stay questions.
+const WANTS_ADDRESS = /\b(give|get|need|allocate|reserve|assign)\b.*\b(address(es)?|ips?(?![\s-]+(\d|(space|range|block|histor|conflict|usage)\w*)))\b/i
 const WANTS_CHART = /\b(chart|graph|plot)\b/i
 
 // One word of letters, digits, hyphens and underscores, with a digit or an

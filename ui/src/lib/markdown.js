@@ -153,20 +153,20 @@ export function parseBlocks(src) {
 }
 
 // One `## section` of a document, heading included, up to the next `##` of the
-// same level. Returns null when the slug names nothing, which the caller shows
+// same level. An old anchor can also sit on a `###` heading, and opens that part. Returns null when the slug names nothing, which the caller shows
 // as the whole document rather than as an error — a missing anchor is a doc
 // that has been reorganised, not a failure the reader can act on.
 export function sectionFor(src, slug) {
   if (!slug) return null
   const blocks = parseBlocks(src)
-  const named = (match) => blocks.findIndex((b) => b.type === 'heading' && b.level === 2 && match(b))
+  const named = (match) => blocks.findIndex((b) => b.type === 'heading' && match(b))
   // Today's heading first: "Coverage gaps" must never lose to an older name.
-  let start = named((b) => b.slug === slug)
+  let start = named((b) => b.level === 2 && b.slug === slug)
   if (start < 0) start = named((b) => b.anchors?.includes(slug))
   if (start < 0) return null
   let end = blocks.length
   for (let n = start + 1; n < blocks.length; n++) {
-    if (blocks[n].type === 'heading' && blocks[n].level <= 2) { end = n; break }
+    if (blocks[n].type === 'heading' && blocks[n].level <= blocks[start].level) { end = n; break }
   }
   return blocks.slice(start, end)
 }

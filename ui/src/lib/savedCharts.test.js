@@ -1,4 +1,5 @@
 // Run with: npm test  (node --test, no test framework dependency)
+import { PAGE_NAMES } from './pageNames.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -22,7 +23,8 @@ function fakeFetch(routes) {
 
 test('the pages a chart can go on, with their plain names', () => {
   assert.deepEqual(SAVED_CHART_PAGES.map((p) => p.id), ['overview', 'dns', 'security', 'network', 'infra'])
-  assert.deepEqual(SAVED_CHART_PAGES.map((p) => p.name), ['Overview', 'DNS', 'Security', 'Network', 'Infra'])
+  assert.deepEqual(SAVED_CHART_PAGES.map((p) => p.name), ['overview', 'dns', 'security', 'network', 'infra'].map((id) => PAGE_NAMES[id]))
+  assert.equal(SAVED_CHART_PAGES.at(-1).name, 'Servers and services')
 })
 
 test('a new id is random lower-case letters and digits, never the title', () => {

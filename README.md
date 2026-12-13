@@ -35,7 +35,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ![Ask AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
 
-**On a phone.** The same pages work on a phone, with the menu along the bottom.
+**On a phone.** The same pages work on a phone, with the menu behind the **All pages** button at the top.
 
 <img src="docs/screenshots/phone-overview.png" alt="Overview page on a phone, showing the key numbers and the items needing action" width="300">
 
@@ -47,18 +47,18 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ## What people use it for
 
-Every page is in the menu down the left side: the everyday ones on top, the rest in groups you can open and close. Pages that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**.
+Every page is in the menu down the left side, in six groups you can open and close. Pages that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**.
 
 | You want to | Open | Then |
 |---|---|---|
-| Check the network first thing in the morning | **Overview**, then **Daily report** | Look for subnets running out of addresses, DNS errors and new security hits |
-| Find a device | **Assets** | Type part of its name, address or MAC, or pick a type |
-| Get an IP address, a DNS name, a new network, a branch office or a demo, and undo it later | **Automate** | Pick a job, press **Preview**, then **Build it**. **Made with Bloxsmith** removes exactly what was built |
-| Give someone an address or a DNS record | **Automate** (Get an IP address, Add a DNS name) | Fill in the form, press **Preview**, read what it will take, press **Apply** |
-| See who changed what today | **Changes** | Recent changes, grouped by what was touched. **Audit** goes further back |
-| Keep a block or allow list filled with the most popular sites | **Site lists** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
-| See what Bloxsmith made, and delete it | **Made with Bloxsmith** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
-| Make your own chart | **Build a chart** | Pick DNS, security or DHCP data from the menus, then add the chart to the Overview, Network, DNS, Security or Infra page |
+| Check the network first thing in the morning | **Overview**, then **Morning review** | Look for subnets running out of addresses, DNS errors and new security hits |
+| Find a device | **Devices and IP history** | Type part of its name, address or MAC, or pick a type |
+| Reserve an IP, add a DNS record, create a network, build a site or a demo, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Undo a job** removes exactly what was built |
+| Give someone an address or a DNS record | **Make a change** (choose Reserve an IP or Add a DNS record) | Fill in the form, press **Next**, read what it will take, then press **Get the address** or **Create** |
+| See who changed what today | **Changes by item** | Recent changes, grouped by what was touched. **Activity** goes further back |
+| Keep a block or allow list filled with the most popular sites | **Block or allow websites** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
+| See what Bloxsmith made, and delete it | **Undo a job** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
+| Make your own chart | **Build a chart** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks and DHCP, DNS, Security events or Servers and services |
 | Show a customer what automation looks like | **Demo server** | Builds a NIOS-X server on Proxmox, then removes it. See [Demo server](#demo-server) below |
 
 [What each tab does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/REFERENCE.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
@@ -112,7 +112,7 @@ See **Code signing** below.
 |---|---|
 | Your computer | macOS, Windows or Linux |
 | Infoblox | A Portal login that can create a User API key |
-| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Infra**. Your Infoblox account admin adds it. Everything else works without it |
+| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Servers and services**. Your Infoblox account admin adds it. Everything else works without it |
 | Network | Outbound HTTPS to csp.infoblox.com, and to github.com for updates |
 | Port | 8080 free on your computer, or start it with `bloxsmith --port 9090` |
 

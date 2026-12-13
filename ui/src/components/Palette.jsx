@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { oneBoxTarget } from '../lib/oneBox.js'
+import { searchRows } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -54,16 +55,11 @@ export default function Palette({ tabs, jobs = [], onPick }) {
   const target = oneBoxTarget(q)
   const hits = useMemo(() => {
     const raw = q.trim()
-    const s = raw.toLowerCase()
-    const tabHits = tabs.filter((t) => !s || t.label.toLowerCase().includes(s) || t.id.includes(s) || t.words?.includes(s))
-    const jobHits = s ? jobs.filter((j) => (j.label.toLowerCase().includes(s) || j.words.includes(s))
-      // A job with its own menu page (Reserve an IP) is one destination, so one row.
-      && !tabHits.some((t) => t.label === j.label)) : []
+    const rows = searchRows(tabs, jobs, raw)
     const to = oneBoxTarget(raw)
-    if (!to?.hash) return [...tabHits, ...jobHits]
+    if (!to?.hash) return rows
     return [
-      ...tabHits,
-      ...jobHits,
+      ...rows,
       {
         id: 'search-everything',
         label: to.hash.startsWith('dossier?') ? `Search everything for ${raw}` : raw,

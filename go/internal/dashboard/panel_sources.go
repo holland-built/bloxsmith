@@ -218,8 +218,8 @@ var panelSources = []PanelSource{
 	{ID: "vis-dns-missing", Page: "Coverage gaps", Name: "Missing DNS records", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
 
 	// ---- Demo server ----
-	{ID: "demo-code", Page: "Server", Name: "The Infoblox code", Kind: "local", Source: "the app's own files", Builder: "no", Why: "it is code, not a chart"},
-	{ID: "demo-runs", Page: "Server", Name: "Runs", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
+	{ID: "demo-code", Page: "Demo server", Name: "The Infoblox code", Kind: "local", Source: "the app's own files", Builder: "no", Why: "it is code, not a chart"},
+	{ID: "demo-runs", Page: "Demo server", Name: "Runs", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
 	// ---- AI ----
 	{ID: "ai-ask", Page: "Ask AI", Name: "Ask AI", Kind: "local", Source: "the AI model, reading the Infoblox API",

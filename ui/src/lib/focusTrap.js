@@ -49,3 +49,11 @@ export function focusPageHeading(heading) {
   heading.tabIndex = -1
   heading.focus()
 }
+
+// The heading focus goes to when a job opens: the job's own, or the page title
+// when the job's own is not drawn because the title already says it. None while
+// the job's section is hidden: its step-by-step form moves focus itself.
+export function visibleJobHeading(own, pageTitle) {
+  if (!own || own.closest('section')?.hidden) return null
+  return own.hidden || own.classList.contains('sr-only') ? pageTitle : own
+}

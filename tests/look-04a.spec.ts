@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { pickOption } from './pick-option';
+import { nextStep, wizard } from './wizard-helpers';
 
 // New look, step 4a: every destination has one everyday name, in six groups.
 // Each row of the plan's old-address table opens cold, from an open page and by
@@ -52,7 +54,7 @@ const ROWS: Row[] = [
   ['#lists', '#lists', 'Block or allow websites', 'Make a change', 'Block or allow websites'],
   ['#protected-names', '#protected-names', 'Check risky names', 'Investigate', 'Check risky names'],
   ['#protected-demo', '#protected-demo', 'Practise with a risky name', 'Demos', 'Practise with a risky name'],
-  ['#demo', '#demo', 'Server', 'Demos', 'Server'],
+  ['#demo', '#demo', 'Demo server', 'Demos', 'Demo server'],
   ['#demo-data', '#demo-data', 'Regional sites', 'Demos', 'Regional sites'],
   ['#lab', '#lab', 'Build a lab', 'Demos', 'Build a lab'],
 ];
@@ -148,7 +150,7 @@ test('Create a network and Build a site have different titles, Help and forms', 
 for (const [typed, name, to] of [
   ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
   ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'Changes by item', /#changes$/],
-  ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'Server', /#demo$/],
+  ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'Demo server', /#demo$/],
   ['branch office', 'Build a site', /#automate\?job=branch$/], ['protected names', 'Check risky names', /#protected-names$/],
   ['health check report', 'Grid health report', null], ['compare a site', 'Compare a site', /#drift$/],
 ] as const) {
@@ -172,7 +174,61 @@ for (const [typed, name, to] of [
   });
 }
 
-test('"provision" offers both Create a network and Build a site', async ({ page }) => {
+test('Create a network in search opens the guided form, and its Preview posts the network job', async ({ page }) => {
+  await world(page);
+  const runs: unknown[] = [];
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'look-account/-', tenants: [] } }));
+  await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: 'look-account/-', runs: [] } }));
+  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ json: { spaces: [{ id: 's1', name: 'Example space' }] } }));
+  await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: 'b1', address: '10.30.0.0', cidr: 16, space: 's1' }] } }));
+  await page.route('**/api/desk/run', (r) => { runs.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.30.1.0', cidr: 26 } } }); });
+  const streams: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/provision/stream')) streams.push(r.url()); });
+  await page.goto('/#overview');
+  await expect(page.locator('main h1').first()).toHaveText('Overview');
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('dialog');
+  await search.getByRole('combobox').fill('make a new network');
+  await search.getByRole('option', { name: 'Create a network', exact: true }).click();
+  await expect(page).toHaveURL(/#automate\?job=network$/);
+  const box = wizard(page);
+  await nextStep(box, 2, 'Where');
+  await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), 's1');
+  await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), 'b1');
+  await nextStep(box, 3, 'Details');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({ job: 'network', dry: true, input: { space: 's1', block_id: 'b1' } });
+  expect(streams).toEqual([]);
+});
+
+test('opening Describe a job with the keyboard puts a visible focus ring on the page title', async ({ page }) => {
+  await world(page);
+  await page.goto('/#automate');
+  await page.getByRole('link', { name: 'Describe a job', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const title = page.locator('main h1');
+  await expect(title).toHaveText('Describe a job');
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((el) => { const css = getComputedStyle(el); return css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 1; })).toBe(true);
+});
+
+test('a first visit shows every group open', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  for (const name of ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports']) {
+    await expect(page.getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
+  }
+});
+
+test('Add to a page names the pages as the menu does', async ({ page }) => {
+  await world(page);
+  await page.goto('/#chart');
+  await page.getByRole('button', { name: 'Add to a page', exact: true }).click();
+  await expect(page.locator('#chart-save-tab option')).toHaveText(['Overview', 'DNS', 'Security events', 'Networks and DHCP', 'Servers and services']);
+});
+
+test('"provision" offers the long form, Create a network and Build a site', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
   await expect(page.locator('main h1').first()).toHaveText('Overview');

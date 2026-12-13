@@ -93,7 +93,7 @@ rm /etc/sudoers.d/bloxsmith-demo
 
 ## Run the demo, step by step
 
-1. In the menu on the left, open **Demo** and click **Demo server**.
+1. In the menu on the left, open **Demos** and click **Demo server**.
 2. Fill in **Settings** and press **Save settings**. You do this once. The join token is kept encrypted and is never shown again.
 3. Press **Preview**. It checks your settings, the API key, OpenTofu, the image, SSH to Proxmox and the bridge. Nothing is created yet. Fix anything marked as failed, then press **Preview** again.
 4. Show the customer **The Infoblox code** panel. Its tabs (**Network**, **Next free IP**, **DNS**) hold the Terraform each step will run. The panel clears when the build finishes, so show it now or press **Preview** again afterwards.
@@ -109,4 +109,4 @@ Every run gets an ID like `c-20261030-150000`. The ID is tagged on the address, 
 | Proxmox has qm, genisoimage, dig and flock | On Proxmox: `apt install -y genisoimage dnsutils` |
 | The demo bridge is up | Do **Set up Proxmox once** above, with the bridge and gateway from your Settings |
 | Bloxsmith knows who is signed in | Infoblox did not say whose API key this is. The demo IP space is named after that person (`bloxsmith-demo-<login>`), so check the key in Settings |
-| The bloxsmith-demo-&lt;login&gt; IP space can be checked | Infoblox did not answer the IP space list. Try again in a moment. A space with that name that is already there (made by Set up demo data on Automate) is used, not made twice |
+| The bloxsmith-demo-&lt;login&gt; IP space can be checked | Infoblox did not answer the IP space list. Try again in a moment. A space with that name that is already there (made by Set up demo data on Make a change) is used, not made twice |

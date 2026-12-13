@@ -13,7 +13,7 @@ const PAGES: [string, string][] = [
   ['automate?job=branch', 'Build a site'], ['automate?job=dns', 'Add a DNS record'], ['automate?job=describe', 'Describe a job'],
   ['automate?job=giveback', 'Return an IP'], ['automate?job=records', 'Edit DNS record'], ['automate?job=network', 'Create a network'],
   ['lists', 'Block or allow websites'], ['made', 'Undo a job'],
-  ['demo', 'Server'], ['demo-data', 'Regional sites'], ['automate?job=demo', 'Build a demo'],
+  ['demo', 'Demo server'], ['demo-data', 'Regional sites'], ['automate?job=demo', 'Build a demo'],
   ['visibility', 'Coverage gaps'], ['protected-names', 'Check risky names'],
   ['protected-demo', 'Practise with a risky name'], ['lab', 'Build a lab'],
 ];

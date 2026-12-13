@@ -9,7 +9,7 @@ const PAGES: Record<string, string[]> = {
   Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
   'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
   History: ['Changes by item', 'Activity', 'Undo a job'],
-  Demos: ['Build a demo', 'Server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
+  Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
 const rail = (page: Page) => page.locator('.frame-rail');
@@ -97,11 +97,16 @@ test('each group opens and closes in place without changing the page', async ({ 
 
 test('saved groups survive a reload and a new page opens its own group', async ({ page }) => {
   await page.goto('/#overview');
-  await group(page, 'Demos').click();
-  await group(page, 'Overview').click();
+  // A first visit: every group is open.
+  for (const name of GROUPS) await expect(group(page, name)).toHaveAttribute('aria-expanded', 'true');
+  // Fold them all.
+  for (const name of GROUPS) await group(page, name).click();
   await page.reload();
-  // The current page's group always opens; the unrelated Demos preference stays.
+  // All folded stays as saved; only the current page's group opens.
   await expect(group(page, 'Overview')).toHaveAttribute('aria-expanded', 'true');
+  for (const name of GROUPS.slice(1)) await expect(group(page, name)).toHaveAttribute('aria-expanded', 'false');
+  await group(page, 'Demos').click();
+  await page.reload();
   await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'true');
   await expect(group(page, 'Make a change')).toHaveAttribute('aria-expanded', 'false');
   await page.goto('/#automate?job=edit');
@@ -111,8 +116,9 @@ test('saved groups survive a reload and a new page opens its own group', async (
 
 const MOVED: [string, string[]][] = [
   ['["status","inventory","risk","change","ask"]', ['overview']],
-  ['{"dashboard":true}', ['overview']],
-  ['broken', ['overview']],
+  // Not a list of groups, so nothing is saved and every group is open.
+  ['{"dashboard":true}', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
+  ['broken', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
   ['[]', ['overview']],
   ['["dashboard"]', ['overview', 'investigate', 'history', 'reports']],
   ['["automate"]', ['make-a-change', 'history', 'overview']],
@@ -150,8 +156,10 @@ test('the menu still works when this browser blocks saved settings', async ({ pa
     };
   });
   await page.goto('/#overview');
-  await group(page, 'Demos').click();
   await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'true');
+  await group(page, 'Demos').click();
+  await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'false');
+  await group(page, 'Demos').click();
   await nav(page).getByRole('link', { name: 'Regional sites', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
   expect(errors).toEqual([]);
@@ -159,6 +167,7 @@ test('the menu still works when this browser blocks saved settings', async ({ pa
 
 for (const key of ['Enter', 'Space']) {
   test(`${key} toggles a group; Tab reaches its pages and Enter opens one`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', '[]'));
     await page.goto('/#overview');
     const button = group(page, 'Make a change');
     await button.focus();
@@ -184,6 +193,7 @@ for (const key of ['Enter', 'Space']) {
 test.describe('touch', () => {
   test.use({ hasTouch: true });
   test('a tap opens or closes a group, and a page tap navigates', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', '[]'));
     await page.goto('/#overview');
     await group(page, 'Make a change').tap();
     await expect(group(page, 'Make a change')).toHaveAttribute('aria-expanded', 'true');

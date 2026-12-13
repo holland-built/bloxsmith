@@ -168,8 +168,8 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Coverage gaps | CMDB gaps | Infoblox's asset records and discovery connections | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Subnet use | the subnet list | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Missing DNS records | Infoblox's asset records | No | it counts the Visibility Assessment's findings, worked out in the app |
-| Server | The Infoblox code | the app's own files | No | it is code, not a chart |
-| Server | Runs | the app's own run records | No | it is a list, not a chart |
+| Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
+| Demo server | Runs | the app's own run records | No | it is a list, not a chart |
 | Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
 <!-- panel-sources:end -->
 

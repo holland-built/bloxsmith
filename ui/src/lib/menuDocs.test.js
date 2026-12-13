@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES, movedAddress } from './automateJobs.js'
-import { JOB_WORDS, PAGE_WORDS } from './pageNames.js'
+import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
 import { navPages } from './navPages.js'
 import * as help from './panelHelp.js'
 
@@ -10,7 +10,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const app = read('../App.jsx')
 // Read the literal list without mounting the app or making API requests.
 const groups = Function(`return ${app.match(/(?:export )?const GROUPS = (\[[\s\S]*?\n\])/)[1]}`)()
-const tabs = [...app.match(/(?:export )?const TABS = \[([\s\S]*?)\n\]/)[1].matchAll(/\{ id: '([^']+)', label: '([^']+)'/g)].map(([, id, label]) => ({ id, label }))
+const tabs = [...app.match(/(?:export )?const TABS = \[([\s\S]*?)\n\]/)[1].matchAll(/\{ id: '([^']+)', label: PAGE_NAMES(?:\.(\w+)|\['([^']+)'\])/g)].map(([, id, dot, quoted]) => ({ id, label: PAGE_NAMES[dot || quoted] }))
 const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
@@ -90,7 +90,7 @@ test('each group holds exactly its own pages, in the picked order, and none is h
     ['Investigate', ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names']],
     ['Make a change', ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites']],
     ['History', ['Changes by item', 'Activity', 'Undo a job']],
-    ['Demos', ['Build a demo', 'Server', 'Regional sites', 'Build a lab', 'Practise with a risky name']],
+    ['Demos', ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name']],
     ['Reports', ['Check setup', 'Grid health report', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps']],
   ])
   assert.doesNotMatch(app, /hidden: true/)
@@ -120,8 +120,8 @@ test('every job has a Help section named like its title', () => {
 
 test('Regional sites reuses the seed form and the demo shortcut uses the existing job parameter', () => {
   assert.match(app, /const DemoData = [\s\S]*?<AboutPage page="Regional sites" title\s*\/>\s*<Provision mode="seed"\s*\/>/)
-  assert.match(app, /id: 'demo-data', label: 'Regional sites', el: DemoData, gate: 'demo'/)
-  assert.match(app, /id: 'demo-ready', label: 'Build a demo', el: Automate, href: '#automate\?job=demo', gate: 'demo'/)
+  assert.match(app, /id: 'demo-data', label: PAGE_NAMES\['demo-data'\], el: DemoData, gate: 'demo'/)
+  assert.match(app, /id: 'demo-ready', label: PAGE_NAMES\['demo-ready'\], el: Automate, href: '#automate\?job=demo', gate: 'demo'/)
   const provision = read('../tabs/Provision.jsx')
   assert.match(provision, /mode === 'subnet'[\s\S]*mode === 'site'[\s\S]*<SeedMode/)
 })
@@ -132,15 +132,17 @@ test('saved menu state moves old groups to the new ones and ignores unknown name
   const code = source.slice(start, source.indexOf('export function JobRail')).replace('export function', 'return function')
   const open = (getItem) => [...Function('localStorage', code)({ getItem })()]
   const ALL = groups.map((g) => g.id)
-  for (const saved of ['["status","inventory","risk","change","ask"]', 'null', '{}', 'broken', '[]', '[null,7,"toString"]']) {
+  for (const saved of ['["status","inventory","risk","change","ask"]', '[]', '[null,7,"toString"]']) {
     assert.deepEqual(open(() => saved), [], saved)
   }
+  // Nothing readable is saved, so it is a first visit: every group is open.
+  for (const saved of [null, 'null', '{}', 'broken']) assert.deepEqual(open(() => saved), ALL, String(saved))
   assert.deepEqual(open(() => '["dashboard"]'), ['overview', 'investigate', 'history', 'reports'])
   assert.deepEqual(open(() => '["automate"]'), ['make-a-change', 'history'])
   assert.deepEqual(open(() => '["demo"]'), ['demos'])
   assert.deepEqual(open(() => '["demo","unknown","reports","demo"]'), ['demos', 'reports'])
   assert.deepEqual(open(() => JSON.stringify(ALL)), ALL)
-  assert.deepEqual(open(() => { throw new Error('blocked') }), [])
+  assert.deepEqual(open(() => { throw new Error('blocked') }), ALL)
 })
 
 test('the menu has one group list, without a repeated shortcut row or hover popovers', () => {
@@ -156,7 +158,7 @@ test('every page renders the shared about block with its own name', () => {
     Assets: 'Devices and IP history', Infra: 'Servers and services', Security: 'Security events', Incidents: 'Incidents',
     Changes: 'Changes by item', Audit: 'Activity', BestPractices: 'Check setup',
     Value: 'Monthly results', Drift: 'Compare a site', ChartBuilder: 'Build a chart', Ai: 'Ask AI',
-    SiteLists: 'Block or allow websites', Made: 'Undo a job', DemoServer: 'Server',
+    SiteLists: 'Block or allow websites', Made: 'Undo a job', DemoServer: 'Demo server',
     Visibility: 'Coverage gaps', Lab: 'Build a lab',
   }
   for (const [file, name] of Object.entries(pages)) {
@@ -198,4 +200,38 @@ test('panel help uses the renamed pages and current Seen behaviour', () => {
   assert.match(help.PANEL_HELP['incidents-triage'].look, /Seen/)
   assert.match(help.PANEL_HELP['incidents-triage'].look, /14 days/)
   assert.match(help.builtLine({ source: 'records', builder: 'exact' }), /Build a chart can redraw this\./)
+})
+
+test('every page name in the app comes from the one list', () => {
+  const ids = [...app.match(/const TABS = \[([\s\S]*?)\n\]/)[1].matchAll(/\{ id: '([^']+)'/g)].map((m) => m[1])
+  assert.deepEqual(tabs.map((t) => t.id), ids)
+  assert.deepEqual(Object.keys(PAGE_NAMES).toSorted(), ids.toSorted())
+})
+
+// Bold page names the menu no longer has. The demo guide also has a code tab
+// called Network, so these are looked for in the README only.
+const OLD_BOLD = /\*\*(Assets|Audit|Changes|Infra|Network|Security|Server|Demo)\*\*/
+const OLD_NAMES = /Daily report|Quick jobs|Automate\b|Site lists|Made with Bloxsmith|Undo and history|Edit anything else|Edit one item|Get an IP address|Add a DNS name|Demos? (?:>|&gt;|→) Server|Infra page/
+
+test('the README and the Help directions name pages as the menu does', () => {
+  const names = new Set([...tabs.map((t) => t.label), ...Object.values(JOB_TITLES)])
+  const readme = read('../../../README.md')
+  const rows = readme.split('| You want to | Open | Then |')[1].split('\n\n')[0].split('\n').slice(2)
+  assert.ok(rows.length >= 8)
+  for (const row of rows) {
+    for (const [, name] of row.split('|')[2].matchAll(/\*\*([^*]+)\*\*/g)) assert.ok(names.has(name), `README: ${name}`)
+    assert.doesNotMatch(row, OLD_NAMES)
+    assert.doesNotMatch(row, OLD_BOLD)
+  }
+  assert.match(readme, /host settings on \*\*Servers and services\*\*/)
+  for (const file of ['DEMO_SERVER', 'TABS', 'GETTING_STARTED', 'TROUBLESHOOTING']) assert.doesNotMatch(read(`../../../docs/${file}.md`), OLD_NAMES, file)
+  assert.match(read('../../../docs/DEMO_SERVER.md'), /open \*\*Demos\*\* and click \*\*Demo server\*\*/)
+})
+
+test('a finished job says where to undo it in the menu\'s own words', () => {
+  for (const file of ['../tabs/Automate.jsx', './quickJobs.js', './writeLines.js', '../components/RunRow.jsx']) {
+    const said = read(file).split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
+    assert.doesNotMatch(said, /Made with Bloxsmith|Edit anything else|Demos (?:>|&gt;) Server/, file)
+  }
+  assert.match(read('../tabs/Automate.jsx'), /is made\. Remove it any time from Undo a job\./)
 })

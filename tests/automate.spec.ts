@@ -86,7 +86,7 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
 
   await job.getByRole('button', { name: 'Build it', exact: true }).click();
-  await expect(job.getByText('Done. 10.9.4.0/26 is made. Remove it any time from Made with Bloxsmith.')).toBeVisible();
+  await expect(job.getByText('Done. 10.9.4.0/26 is made. Remove it any time from Undo a job.')).toBeVisible();
   expect(posted[1]).toMatchObject({ job: 'network', dry: false });
 
   const made = await madeList(page);

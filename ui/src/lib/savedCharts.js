@@ -1,6 +1,7 @@
 import { chartAppearance } from './chartLink.js'
 import { tokenFetch } from './authFetch.js'
 import { loadLayout, saveLayout } from './layout.js'
+import { PAGE_NAMES } from './pageNames.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 
 // Charts saved from Build a chart onto a page (savedCharts.test.js).
@@ -11,13 +12,7 @@ import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 // refuses anything else, the same list the menus are built from. The store is
 // shared across tenants, the same as layouts.
 
-export const SAVED_CHART_PAGES = [
-  { id: 'overview', name: 'Overview' },
-  { id: 'dns', name: 'DNS' },
-  { id: 'security', name: 'Security' },
-  { id: 'network', name: 'Network' },
-  { id: 'infra', name: 'Infra' },
-]
+export const SAVED_CHART_PAGES = ['overview', 'dns', 'security', 'network', 'infra'].map((id) => ({ id, name: PAGE_NAMES[id] }))
 
 const PREFIX = '__chart_'
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789'

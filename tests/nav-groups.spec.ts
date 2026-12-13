@@ -35,7 +35,7 @@ const TAB_HEADINGS: [string, string][] = [
   ['protected-names', 'Check risky names'],
   ['protected-demo', 'Practise with a risky name'],
   ['made', 'Undo a job'],
-  ['demo', 'Server'],
+  ['demo', 'Demo server'],
   ['lab', 'Build a lab'],
   ['ai', 'Ask AI'],
   ['chart', 'Build a chart'],
@@ -54,7 +54,7 @@ const GROUP_TABS: Record<string, string[]> = {
   Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
   'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
   History: ['Changes by item', 'Activity', 'Undo a job'],
-  Demos: ['Build a demo', 'Server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
+  Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
 const MENU_HREFS = [
@@ -373,12 +373,11 @@ test('a group folds, stays as you left it after a reload, and opens for its curr
   await page.goto('/#overview');
   const nav = page.locator('nav[aria-label="Pages"]');
   const demo = nav.getByRole('button', { name: 'Demos pages' });
-  await expect(demo).toHaveAttribute('aria-expanded', 'false');
-  await demo.click();
-  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toBeVisible();
-  await page.reload();
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toBeVisible();
   await demo.click();
+  await page.reload();
+  await expect(demo).toHaveAttribute('aria-expanded', 'false');
   await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toHaveCount(0);
   await page.goto('/#demo-data');
   await expect(demo).toHaveAttribute('aria-expanded', 'true');

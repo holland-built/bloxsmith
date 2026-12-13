@@ -57,9 +57,9 @@ func TestCheckJob_FillsKnownAnswersAndRefusesTheRest(t *testing.T) {
 		want    string
 	}{
 		{"delete_everything", nil, "Bloxsmith has no job like that, so no form was filled in."},
-		{"dns", map[string]any{"type": "MX"}, `Add a DNS name cannot take "MX" as its Type, so the form was not filled in.`},
-		{"dns", map[string]any{"zone_id": "dns/auth_zone/x"}, "Add a DNS name has no field like that, so the form was not filled in."},
-		{"network", map[string]any{"cidr": 16.0}, `Make a new network cannot take "16" as its Size, so the form was not filled in.`},
+		{"dns", map[string]any{"type": "MX"}, `Add a DNS record cannot take "MX" as its Type, so the form was not filled in.`},
+		{"dns", map[string]any{"zone_id": "dns/auth_zone/x"}, "Add a DNS record has no field like that, so the form was not filled in."},
+		{"network", map[string]any{"cidr": 16.0}, `Create a network cannot take "16" as its Size, so the form was not filled in.`},
 	} {
 		got, why := checkJob(c.job, c.answers)
 		if got != nil || why != c.want {

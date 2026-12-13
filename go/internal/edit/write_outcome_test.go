@@ -31,8 +31,8 @@ func TestAllocate_StillReservedAddressesAreCounted(t *testing.T) {
 			if strings.Contains(msg, "released") {
 				t.Fatalf("says released while one is still reserved: %q", msg)
 			}
-			if !strings.Contains(msg, "1 address(es) may still be reserved") || !strings.Contains(msg, "Edit anything else") {
-				t.Fatalf("must count what is still reserved and name Edit anything else: %q", msg)
+			if !strings.Contains(msg, "1 address(es) may still be reserved") || !strings.Contains(msg, "Create or edit an item") {
+				t.Fatalf("must count what is still reserved and name Create or edit an item: %q", msg)
 			}
 		})
 	}

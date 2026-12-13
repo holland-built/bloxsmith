@@ -137,7 +137,7 @@ test('an old Help link opens the renamed section, and its anchor is never shown'
     results: 'Monthly results', 'compare-to-template': 'Compare a site', charts: 'Build a chart',
     'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP', 'build-a-network-or-site': 'Create a network',
     'edit-one-item': 'Create or edit an item', 'block-or-allow-sites': 'Block or allow websites',
-    'undo-and-history': 'Undo a job', 'demo-server': 'Server', 'demo-data': 'Regional sites',
+    'undo-and-history': 'Undo a job', 'demo-server': 'Demo server', 'demo-data': 'Regional sites',
     'get-a-demo-ready': 'Build a demo', visibility: 'Coverage gaps', 'protected-names': 'Check risky names',
     'demo-sandbox': 'Practise with a risky name',
   }
@@ -147,4 +147,21 @@ test('an old Help link opens the renamed section, and its anchor is never shown'
     assert.deepEqual(section, sectionFor(TABS, slugify(name)), old)
   }
   assert.ok(!JSON.stringify(parseBlocks(TABS)).includes('<a id'))
+})
+
+test('every How do I bookmark from before the rename still reaches its steps', () => {
+  for (const old of ['find-what-needs-attention', 'do-a-morning-check', 'find-a-network', 'check-a-dns-problem', 'find-a-device', 'check-a-server',
+    'review-a-threat', 'work-through-incidents', 'trace-a-recent-change', 'trace-an-action', 'review-the-findings', 'save-a-monthly-report',
+    'compare-a-site', 'make-a-chart', 'ask-a-question', 'run-a-job', 'take-an-address', 'build-a-network-or-site', 'change-one-item',
+    'add-sites-to-a-policy', 'remove-something-bloxsmith-made', 'build-a-demo-server', 'fill-a-demo-account', 'prepare-a-customer-demo',
+    'review-the-assessment', 'check-risky-names', 'try-the-sample-check', 'build-the-lab', 'read-a-report']) {
+    const slug = `how-do-i-${old}`
+    assert.ok(parseBlocks(TABS).some((b) => b.slug === slug || b.anchors?.includes(slug)), slug)
+  }
+  for (const [old, name] of [['how-do-i-build-a-network-or-site', 'How do I create a network?'], ['how-do-i-add-sites-to-a-policy', 'How do I add websites to a policy?']]) {
+    const section = sectionFor(TABS, old)
+    assert.equal(section?.[0].text, name)
+    assert.ok(section.some((b) => b.type === 'ol'), old)
+    assert.ok(section.slice(1).every((b) => b.type !== 'heading' || b.level > 3), old)
+  }
 })
