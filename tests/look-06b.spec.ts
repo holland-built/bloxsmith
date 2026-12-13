@@ -686,14 +686,18 @@ for (const width of [1440, 390]) test(`R3-3: ${width}px: each group's name opens
     if (width === 1440) await expect(rail(page).locator('nav [aria-current="page"]')).toHaveText([name]);
   }
   if (width === 390) return;
-  // The square that marks the page stands clear of the longest name, at both menu widths.
+  // The mark for the page you are on stands clear of the longest name, at both menu widths.
   for (const wide of [1440, 1000]) {
     await page.setViewportSize({ width: wide, height: 900 });
     await page.goto('/#automate');
     const marked = rail(page).getByRole('link', { name: 'Make a change', exact: true });
     await expect(marked).toHaveAttribute('aria-current', 'page');
-    const gap = await marked.evaluate((a) => { const r = document.createRange(); r.selectNodeContents(a); const m = getComputedStyle(a, '::after'); return a.getBoundingClientRect().right - parseFloat(m.right) - parseFloat(m.width) - r.getBoundingClientRect().right; });
-    expect(gap, `${wide}px`).toBeGreaterThanOrEqual(3);
+    const [from, to, left, right] = await marked.evaluate((a) => {
+      const r = document.createRange(); r.selectNodeContents(a);
+      const words = r.getBoundingClientRect(), row = a.getBoundingClientRect(), m = getComputedStyle(a, '::after');
+      return [parseFloat(m.left), parseFloat(m.left) + parseFloat(m.width), words.left - row.left, words.right - row.left];
+    });
+    expect(to <= left - 3 || from >= right + 3, `${wide}px: mark ${from} to ${to}, words ${left} to ${right}`).toBe(true);
     expect((await marked.boundingBox())!.height, 'on one line').toBeLessThan(45);
   }
   await page.goto('/#reports');

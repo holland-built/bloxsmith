@@ -207,10 +207,10 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-rail .menu-group [role='group'] .menu-page { padding-inline-start: 27px; font-size: var(--text-label); }
 .frame-rail .menu-group-link { display: flex; align-items: center; gap: 12px; }
 .frame-rail .menu-group-link { padding-inline-end: 0; }
-.frame-rail .menu-group-link[aria-current='page']::after { inset-inline-end: 0; }
 .frame-rail :is(.menu-group-note, .menu-subheading) { padding-inline-start: 27px; }
 .frame-rail .menu-page[aria-current='page'] { position: relative; background: var(--color-rail-active); color: var(--color-on-rail); }
 .frame-rail .menu-page[aria-current='page']::after { content: ''; position: absolute; inset-inline-end: 8px; top: calc(50% - 4px); width: 8px; height: 8px; background: var(--color-rail-mark); }
+.frame-rail .menu-group-link[aria-current='page']::after { inset-inline-end: 4px; }
 @media (hover: hover) { .frame-rail :is(.menu-group-heading, .menu-page):hover { background: var(--color-rail-active); color: var(--color-on-rail); } }
 @media (forced-colors: active) {
   .frame-rail .menu-page[aria-current='page']::after { background: Highlight; }
@@ -235,6 +235,8 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-rail [role='group'] .menu-page { padding-inline-end: 18px; }
   .frame-rail .menu-group-heading { width: 24px; padding-inline-end: 4px; }
   .frame-rail .menu-group-link { gap: 8px; }
+  /* No room beside the longest name, so the mark is a bar at the left edge. */
+  .frame-rail .menu-group-link[aria-current='page']::after { inset-inline: 0 auto; top: calc(50% - 9px); width: 3px; height: 18px; }
 }
 /* Narrower still: the purposes have the row, the account starts the next. */
 @media (min-width: 768px) and (max-width: 940px) { .frame-where { flex-basis: calc(100% - 240px); } .frame-purpose + .frame-where { padding-inline-start: 0; background: none; } .frame-context > .frame-where { min-height: 40px; } }
