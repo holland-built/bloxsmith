@@ -23,7 +23,7 @@
           - button "4. Preview" [disabled]
         - listitem:
           - button "5. Result" [disabled]
-      - region "Step 1: What do you want to do":
+      - 'region "Step 1: What do you want to do"':
         - text: Step
         - strong: 1 of 5
         - heading "What do you want to do" [level=2]

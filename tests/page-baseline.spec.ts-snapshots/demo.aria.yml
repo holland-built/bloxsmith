@@ -25,7 +25,7 @@
         - button "4. Preview" [disabled]
       - listitem:
         - button "5. Build" [disabled]
-    - region "Step 1: Your Proxmox host":
+    - 'region "Step 1: Your Proxmox host"':
       - text: Step
       - strong: 1 of 5
       - heading "Your Proxmox host" [level=2]

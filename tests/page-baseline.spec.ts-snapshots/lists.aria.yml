@@ -22,7 +22,7 @@
         - button "4. Preview" [disabled]
       - listitem:
         - button "5. Result" [disabled]
-    - region "Step 1: Where the sites come from":
+    - 'region "Step 1: Where the sites come from"':
       - text: Step
       - strong: 1 of 5
       - heading "Where the sites come from" [level=2]
