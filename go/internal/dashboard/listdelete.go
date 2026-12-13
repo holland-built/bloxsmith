@@ -189,6 +189,55 @@ func (s *Service) ListItemState(id int, domain string) (name string, present boo
 	return fmt.Sprint(l["name"]), itemSet(l)[canonDomain(domain)], usedBy, listVer(l), 200, nil
 }
 
+// BlockListCheck reads the block list once and says what blocking site on it
+// would mean: the list's name, the policies that use it, and whether the site is
+// on it. policies and listed are nil when Infoblox's answer does not tell, which
+// is never the same as none or no. covered_by is the closest name above site that
+// is on the list, because an entry covers every name under it; it is left out when
+// none was seen. id is BLOCK_LIST_ID, already a plain word.
+func (s *Service) BlockListCheck(id, site string) (map[string]any, int, error) {
+	if !blockListRE.MatchString(id) {
+		return nil, 400, fmt.Errorf("the block list set up for Bloxsmith is not a valid one")
+	}
+	site = canonDomain(site)
+	if !isFQDN(site) {
+		return nil, 400, fmt.Errorf("that is not a website")
+	}
+	body, st, err := s.Rest.GetEx(atcfw+"/named_lists/"+id, nil)
+	if err != nil || st != 200 {
+		return nil, st, fmt.Errorf("could not read the list (%s)", httpWord(st))
+	}
+	m := asMap(body)
+	l := asMap(m["results"])
+	if len(l) == 0 {
+		l = asMap(m["result"])
+	}
+	if len(l) == 0 {
+		return nil, 502, fmt.Errorf("the list came back empty")
+	}
+	out := map[string]any{"list": id, "name": l["name"], "policies": nil, "listed": nil}
+	if used, ok := l["policies"].([]any); ok {
+		out["policies"] = used
+	}
+	if items, ok := l["items"].([]any); ok {
+		have := itemSet(l)
+		on := have[site]
+		for _, up, more := strings.Cut(site, "."); more; _, up, more = strings.Cut(up, ".") {
+			if have[up] {
+				out["covered_by"] = up
+				break
+			}
+		}
+		total, counted := intOf(l["item_count"])
+		if on || !counted || total <= len(items) {
+			out["listed"] = on
+		}
+	} else if total, counted := intOf(l["item_count"]); counted && total == 0 {
+		out["listed"] = false
+	}
+	return out, 200, nil
+}
+
 // RemoveListItem takes one site out of a custom list and reads the list back
 // to see that it went. A list that is already gone counts as done.
 func (s *Service) RemoveListItem(id int, domain string) (map[string]any, int) {
@@ -215,7 +264,7 @@ func (s *Service) RemoveListItems(id int, domains []string) (map[string]any, int
 		case rest.NoClearAnswer(st):
 			return map[string]any{"ok": false, "error": rest.OutcomeUnknown}, statusOr(st)
 		case st < 200 || st > 299:
-			return map[string]any{"ok": false, "error": fmt.Sprintf("Infoblox refused to remove the sites (%s): %v", httpWord(st), resp)}, statusOr(st)
+			return map[string]any{"ok": false, "error": fmt.Sprintf("Infoblox refused to remove the websites (%s): %v", httpWord(st), resp)}, statusOr(st)
 		}
 	}
 	l, _, err := s.readList(id)

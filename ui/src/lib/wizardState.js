@@ -1,5 +1,7 @@
 // An explicit list keeps secrets out of both saved drafts and addresses.
-const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'server', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed'])
+const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'server', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed',
+  // Block or allow websites (SiteLists.jsx).
+  'pasted', 'listMode', 'listName', 'listId', 'policyId', 'action', 'redirect', 'position'])
 export function cleanAnswers(answers = {}) {
   return Object.fromEntries(Object.entries(answers).filter(([k, v]) => SAFE.has(k) && ['string', 'number', 'boolean'].includes(typeof v)))
 }
@@ -93,7 +95,4 @@ export function plainJobError(error) {
   const text = typeof error === 'string' ? error : error?.message || ''
   if (/HTTP\s*5\d\d|request failed|network error|failed to fetch/i.test(text)) return 'Bloxsmith could not reach the service. Check your connection. Try again.'
   return text
-}
-export function blockAction(domain, preview) {
-  return preview?.domain === domain && ['block', 'unblock'].includes(preview.action) ? { action: preview.action, domain } : null
 }

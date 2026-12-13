@@ -81,7 +81,7 @@ func (d *Deps) listsApply(w http.ResponseWriter, r *http.Request, b map[string]a
 	var leftOut []string
 	p.Domains, leftOut = dashboard.NeverAdd(p.Domains, never)
 	if len(p.Domains) == 0 {
-		d.json(w, r, 400, map[string]any{"ok": false, "error": "every site is on the never-add list"})
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "every website is on the never-add list"})
 		return
 	}
 	p.WantSites = !p.Dry // the sites that went in are recorded below
@@ -194,7 +194,7 @@ func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[st
 		return
 	}
 	if len(raw) > sitelists.MaxNeverAdd {
-		d.json(w, r, 400, map[string]any{"ok": false, "error": fmt.Sprintf("at most %d sites", sitelists.MaxNeverAdd)})
+		d.json(w, r, 400, map[string]any{"ok": false, "error": fmt.Sprintf("at most %d websites", sitelists.MaxNeverAdd)})
 		return
 	}
 	sites := make([]string, 0, len(raw))
@@ -224,8 +224,13 @@ func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[st
 
 // listsItems is GET /api/lists/items?id=N: one custom list's sites, for
 // removing them one at a time through the Made with Bloxsmith delete check.
+// With id=blocked and site=, it is the check before Block this website instead.
 func (d *Deps) listsItems(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/lists/items")
+	if r.URL.Query().Get("id") == "blocked" {
+		d.blockListCheck(w, r, strings.TrimSpace(r.URL.Query().Get("site")))
+		return
+	}
 	n, err := strconv.Atoi(r.URL.Query().Get("id"))
 	if err != nil || n <= 0 {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick a list"})
@@ -237,5 +242,34 @@ func (d *Deps) listsItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res["ok"] = true
+	d.json(w, r, 200, res)
+}
+
+// blockListCheck is the preview of Block this website: the list BLOCK_LIST_ID
+// names, the policies that use it, whether the site is on it or covered by a
+// name above it that is, and whether the
+// account keeps the site on its never-add list. It is one read of that list and
+// changes nothing. The account and the list's id go back with the change, so a
+// preview made for another one is refused (refuseBlockPreview).
+func (d *Deps) blockListCheck(w http.ResponseWriter, r *http.Request, site string) {
+	if site == "" {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick a website"})
+		return
+	}
+	if d.Cfg.BlockListID == "" {
+		d.json(w, r, 200, map[string]any{"ok": true, "configured": false})
+		return
+	}
+	res, st, err := d.dash(r).BlockListCheck(d.Cfg.BlockListID, site)
+	if err != nil {
+		d.json(w, r, statusOr502(st), map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	res["ok"], res["configured"] = true, true
+	d.namePreviewed(r, true, res)
+	if never, err := d.neverAdd(r); err == nil {
+		_, left := dashboard.NeverAdd([]string{dashboard.CanonDomain(site)}, never)
+		res["never_add"] = len(left) > 0
+	}
 	d.json(w, r, 200, res)
 }

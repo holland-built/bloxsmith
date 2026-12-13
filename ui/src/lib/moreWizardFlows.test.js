@@ -8,7 +8,7 @@ import { wizardStep } from './wizardState.js'
 import * as wizardState from './wizardState.js'
 import { focusPageHeading } from './focusTrap.js'
 import { editorLines, changesLabel, tickedCount } from './writeLines.js'
-import { compareTop, neverAdd, parseCsv, parsePasted } from './siteList.js'
+import { compareTop, neverAdd, parseCsv, parsePasted, partialRun } from './siteList.js'
 import * as siteList from './siteList.js'
 import { JOB_TITLES } from './automateJobs.js'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
@@ -73,7 +73,7 @@ const settle = async (page) => { await new Promise(resolve => setImmediate(resol
 
 test('failed policies keep both the wizard and daily proposals waiting for policies', () => {
   const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
-    ...base, compareTop, neverAdd, parseCsv, parsePasted, changesLabel, tickedCount,
+    ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
     useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => ({ status: 'idle' }),
     useApi: path => path.endsWith('targets') ? { error: { message: 'offline' } } : { data: { sites: [] } },
     PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
@@ -224,7 +224,7 @@ test('sites require every step before Preview, keep threat choices stale, and re
   const flow = { status: 'idle', stale: false, reset() { this.status = 'idle' }, markStale() { this.stale = true },
     runPreview: (body) => calls.push({ dry: true, body }), runApply: (body) => calls.push({ dry: false, body }) }
   const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
-    ...base, compareTop, neverAdd, parseCsv, parsePasted, changesLabel, tickedCount,
+    ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
     useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => flow,
     useApi: (path) => ({ data: path.endsWith('targets') ? { lists: [], policies: [{ id: 7, name: 'Office', rules: [] }] } : { sites: [] } }),
     PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
@@ -233,8 +233,8 @@ test('sites require every step before Preview, keep threat choices stale, and re
   const getWizard = () => nodes(page.current, n => n.type === 'wizard')[0]
   let w = getWizard()
   w.props.flow.onPreview(); assert.equal(calls.length, 0)
-  nodes(w.props.steps[0].body, n => n.props.value === 'paste')[0].props.onChange('paste'); page.render()
-  w = getWizard()
+  // It starts with paste: the box is there without a choice.
+  assert.equal(nodes(w.props.steps[0].body, n => n.props.value === 'paste')[0].props.checked, true)
   nodes(w.props.steps[0].body, n => n.type === 'textarea' && n.props.rows === 6)[0].props.onChange({ target: { value: 'example.com' } }); page.render()
   w = getWizard()
   nodes(w.props.steps[1].body, n => n.type === 'input')[0].props.onChange({ target: { value: 'test-sites' } }); page.render()
@@ -494,5 +494,5 @@ test('site-list entry and wizard use one shared 50,000-site limit', () => {
   }
   const options = { source: 'paste', listMode: 'new', listName: 'sites', policyId: '1', policy: { rules: [] }, position: '0' }
   assert.equal(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES).fill('example.com') })[0].length, 0)
-  assert.deepEqual(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES + 1).fill('example.com') })[0], ['use at most 50,000 sites'])
+  assert.deepEqual(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES + 1).fill('example.com') })[0], ['use at most 50,000 websites'])
 })

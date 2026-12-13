@@ -28,6 +28,9 @@ func (d *Deps) blockDomain(w http.ResponseWriter, r *http.Request, b map[string]
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "domain required"})
 		return
 	}
+	if d.refuseBlockPreview(w, r, b) {
+		return
+	}
 	result := d.dash(r).BlockDomain(r.Context(), domain, d.Cfg.BlockListID)
 	d.json(w, r, outcomeStatus(result), result)
 	d.auditOutcome("block-domain", r, domain, result)
@@ -44,9 +47,27 @@ func (d *Deps) unblockDomain(w http.ResponseWriter, r *http.Request, b map[strin
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "domain required"})
 		return
 	}
+	if d.refuseBlockPreview(w, r, b) {
+		return
+	}
 	result := d.dash(r).UnblockDomain(r.Context(), domain, d.Cfg.BlockListID)
 	d.json(w, r, outcomeStatus(result), result)
 	d.auditOutcome("unblock-domain", r, domain, result)
+}
+
+// refuseBlockPreview refuses a block or unblock whose preview was made for
+// another account, or for another list than the one set up now. Nothing has been
+// sent by then. A caller that names neither runs as before.
+func (d *Deps) refuseBlockPreview(w http.ResponseWriter, r *http.Request, b map[string]any) bool {
+	if d.refusePreviewed(w, r, b) {
+		return true
+	}
+	if list, sent := b["list"]; sent && anyStr(list) != d.Cfg.BlockListID {
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent",
+			"error": "Bloxsmith now uses another block list than the one in the preview, so nothing was sent. Press Preview again."})
+		return true
+	}
+	return false
 }
 
 // auditOutcome records a block/unblock attempt unless the request provably

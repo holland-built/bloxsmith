@@ -273,6 +273,70 @@ func TestPreviewNamesOtherPoliciesUsingTheList(t *testing.T) {
 	if used := asMap(res["list"])["also_used_by"].([]any); len(used) != 1 || used[0] != "Lab" {
 		t.Fatalf("preview should warn that Lab uses this list too: %v", used)
 	}
+	if used, _ := asMap(res["list"])["used_by"].([]any); len(used) != 2 {
+		t.Fatalf("preview names every policy that uses the list, got %v", used)
+	}
+}
+
+// What Infoblox does not say about a list is not known, never "no policy".
+func TestPreviewTellsNoPolicyFromNotKnown(t *testing.T) {
+	ask := func(policies any, known bool) any {
+		f := newFakeTenant()
+		delete(f.lists[5], "policies")
+		if known {
+			f.lists[5]["policies"] = policies
+		}
+		b := map[string]any{"domains": []any{"b.com"}, "list": map[string]any{"id": 5.0}, "policy_id": 7.0,
+			"action": "action_allow", "position": 0.0, "dry": true}
+		res, _ := f.serve(t).ApplyList(plan(t, b))
+		raw, _ := json.Marshal(asMap(res["list"])["used_by"])
+		return string(raw)
+	}
+	if got := ask(nil, false); got != "null" {
+		t.Fatalf("without a policies field used_by = %v, want null", got)
+	}
+	if got := ask([]any{}, true); got != "[]" {
+		t.Fatalf("with no policies used_by = %v, want []", got)
+	}
+}
+
+// A policy that starts, or stops, using the list after the preview changes who
+// the new sites reach, so Apply is refused. The same answer again is not a
+// change: in another order, or not told both times.
+func TestApplyRefusesWhenAnotherPolicyUsesTheListSinceThePreview(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before, after any
+		want          int
+	}{
+		"one more":         {[]any{"Office", "Lab"}, []any{"Office", "Lab", "Guests"}, 409},
+		"one fewer":        {[]any{"Office", "Lab"}, []any{"Office"}, 409},
+		"the first one":    {[]any{}, []any{"Lab"}, 409},
+		"known, then not":  {[]any{"Office"}, nil, 409},
+		"the same":         {[]any{"Office", "Lab"}, []any{"Office", "Lab"}, 200},
+		"in another order": {[]any{"Office", "Lab"}, []any{"Lab", "Office"}, 200},
+		"not known, twice": {nil, nil, 200},
+		"no policy, twice": {[]any{}, []any{}, 200},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeTenant()
+			set := func(v any) {
+				if f.lists[5]["policies"] = v; v == nil {
+					delete(f.lists[5], "policies")
+				}
+			}
+			set(tc.before)
+			b := map[string]any{"domains": []any{"b.com"}, "list": map[string]any{"id": 5.0}, "policy_id": 7.0,
+				"action": "action_allow", "position": 0.0, "dry": true}
+			s := f.serve(t)
+			pre, _ := s.ApplyList(plan(t, b))
+			set(tc.after)
+			b["dry"], b["fingerprint"] = false, pre["fingerprint"]
+			res, status := s.ApplyList(plan(t, b))
+			if status != tc.want || (tc.want == 409) != (len(f.writes) == 0) {
+				t.Fatalf("apply = %d %v after writes %v, want %d", status, res["error"], f.writes, tc.want)
+			}
+		})
+	}
 }
 
 func TestADifferentActionOnTheSameListIsRefusedBeforeAnyWrite(t *testing.T) {

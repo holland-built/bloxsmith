@@ -25,14 +25,16 @@ function collect(cells) {
   const seen = new Set()
   const domains = []
   const bad = []
+  const again = [] // every repeat, so the page can say it was counted once
   for (const c of cells) {
     const d = clean(c)
     if (!d) continue
     if (isDomain(d)) {
-      if (!seen.has(d)) { seen.add(d); domains.push(d) }
+      if (seen.has(d)) again.push(d)
+      else { seen.add(d); domains.push(d) }
     } else bad.push(String(c).trim())
   }
-  return { domains, bad }
+  return { domains, bad, again }
 }
 
 export function parsePasted(text) {
@@ -66,4 +68,28 @@ export function compareTop(a, b) {
   const inA = new Set(a)
   const inB = new Set(b)
   return { both: a.filter((d) => inB.has(d)), onlyA: a.filter((d) => !inB.has(d)), onlyB: b.filter((d) => !inA.has(d)) }
+}
+
+// What a run that stopped part way did, from the server's reply to it
+// (go/internal/dashboard/lists.go, ApplyList), or null when the reply does not
+// say. The sites went in the order of `to_add`, up to a thousand at a time, so
+// the ones before the stop landed. The rest were refused (`refused`), or got no
+// clear answer and are not called either way. `rule` is the policy's part.
+export function partialRun(reply) {
+  const list = reply?.steps?.list
+  const sites = reply?.to_add
+  if (!list || !Array.isArray(sites) || !['partial', 'refused', 'rejected', 'unknown', 'unverified'].includes(reply.outcome)) return null
+  const stopped = Number.isInteger(list.added_before_failure)
+  if (!stopped && !Number.isInteger(list.added)) return null
+  const landed = stopped ? list.added_before_failure : list.added
+  // Neither Infoblox's answer nor a place: the policy had changed, so the rule was never sent.
+  const step = reply.steps.policy
+  const sent = !!step && (step.ok || step.status !== undefined || step.position !== undefined)
+  const rule = !reply.policy?.adds_rule ? 'none' : !sent ? 'not-tried' : step.ok && step.checked !== false ? 'made' : 'not-made'
+  return {
+    name: reply.list?.name ?? '', listId: Number.isInteger(reply.list?.id) ? reply.list.id : null,
+    landed: stopped || landed === sites.length ? sites.slice(0, landed) : null, landedCount: landed,
+    rest: stopped ? sites.slice(landed) : landed === sites.length ? [] : null, restCount: sites.length - landed,
+    sure: stopped && reply.refused === true, rule, policy: reply.policy?.name ?? '',
+  }
 }

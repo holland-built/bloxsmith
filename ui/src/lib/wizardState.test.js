@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, blockAction, stepName, wizardAction, needsFreshPreview, dropWaiting, holdPage, whenFree } from './wizardState.js'
+import { cleanAnswers, draftKey, readDraft, saveDraft, resumeStep, opensJobStep, wizardStep, stepItems, goBack, setupSteps, plainJobError, stepName, wizardAction, needsFreshPreview, dropWaiting, holdPage, whenFree } from './wizardState.js'
 
 test('only named safe answers are saved; secrets and previews never survive', () => {
   const store = new Map()
@@ -30,11 +30,6 @@ test('Back clears the preview before returning to a previous step', () => {
 test('Get started keeps its five steps; AI is optional and cannot block Done', () => {
   assert.deepEqual(setupSteps, ['Choose a passphrase', 'Paste your Infoblox key', 'Look only, or allow changes', 'AI answers', 'Done'])
   assert.equal(resumeStep('5', [[], [], [], [], []], 5), 5)
-})
-test('a domain action is inert until Apply confirms the exact domain', () => {
-  assert.equal(blockAction('example.test', null), null)
-  assert.equal(blockAction('example.test', { domain: 'old.test', action: 'block' }), null)
-  assert.deepEqual(blockAction('example.test', { domain: 'example.test', action: 'block' }), { action: 'block', domain: 'example.test' })
 })
 test('transport errors explain what to try without exposing HTTP jargon', () => {
   for (const e of ['HTTP 502', 'request failed', 'network error']) assert.match(plainJobError(e), /Try again/)

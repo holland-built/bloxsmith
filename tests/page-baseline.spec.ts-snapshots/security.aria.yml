@@ -53,7 +53,7 @@
         - cell "Blocked"
         - cell /Jan 1, \d+, \d+:\d+ AM/
         - cell "Blocked"
-      - row /Mark watch\.baseline\.example as seen Medium watch\.baseline\.example Logged Jan 1, \d+, 8:\d+ AM Block/:
+      - row /Mark watch\.baseline\.example as seen Medium watch\.baseline\.example Logged Jan 1, \d+, 8:\d+ AM Block watch\.baseline\.example/:
         - cell "Mark watch.baseline.example as seen":
           - checkbox "Mark watch.baseline.example as seen"
         - cell "Medium"
@@ -62,8 +62,8 @@
             - /url: "#dossier?kind=address&q=watch.baseline.example"
         - cell "Logged"
         - cell /Jan 1, \d+, 8:\d+ AM/
-        - cell "Block":
-          - button "Block"
+        - cell "Block watch.baseline.example":
+          - button "Block watch.baseline.example"
   - text: /Showing the newest 2 of \d+ events\./
   - heading "Response summary" [level=2]
   - 'button "About: Response summary"': "About: ⓘ"

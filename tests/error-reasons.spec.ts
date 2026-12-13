@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 import { installBaselineWorld } from './page-fixtures';
 import type { Route } from '@playwright/test';
 
@@ -51,7 +52,7 @@ test('Threat lookup: a refused search names the reason, and Look up again runs i
   expect(calls).toBe(2);
 });
 
-test('Block on the search result: a timed-out write says to check first, and only a click sends it again', async ({ page }) => {
+test('Block on the search result: a timed-out write says to check the list, and only a new check and confirm sends it again', async ({ page }) => {
   await page.route('**/api/threat-lookup*', (route) => json(route, { entities: [], availability: 'ok' }));
   let writes = 0;
   await page.route('**/api/block-domain', (route) => {
@@ -62,23 +63,26 @@ test('Block on the search result: a timed-out write says to check first, and onl
     }, 502);
   });
 
+  const checks = await stubBlockCheck(page, () => ({ account: 'baseline-tenant/-' }));
   await page.goto('/#dossier?q=bad.example.com');
-  const lookup = page.locator('[data-threat-lookup]');
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
+  const box = siteReview(page);
+  await page.getByRole('button', { name: 'Block this website' }).click();
   expect(writes).toBe(0);
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByText(/did not answer within 12s/)).toBeVisible();
+  await confirmSite(page);
+  await expect(box.getByText(/did not answer within 12s/)).toBeVisible();
 
   // Nothing sends it a second time on its own.
   await page.waitForTimeout(1000);
   expect(writes).toBe(1);
 
-  // The button says what it does: it sends the block again.
-  await expect(lookup.getByRole('button', { name: 'Re-check' })).toHaveCount(0);
-  await expect(lookup.getByText(/refresh and re-check before retrying/)).toBeVisible();
-  await lookup.getByRole('button', { name: 'Send the block again' }).click();
+  // Nothing there repeats it blindly: the list is read first, and it is not on it.
+  await expect(box.getByText(/Infoblox may have added it. Check the list./)).toBeVisible();
+  await expect(box.getByRole('button', { name: /again|Retry/ })).toHaveCount(0);
+  await box.getByRole('button', { name: 'Check the list' }).click();
+  await expect(box).toContainText('Nothing has changed yet.');
+  expect(checks).toHaveLength(2);
   expect(writes).toBe(1);
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
+  await confirmSite(page);
   await expect.poll(() => writes).toBe(2);
 });
 
@@ -88,44 +92,54 @@ const UNCONFIRMED = {
   error: 'Infoblox did not answer within 12s. The change may already have applied: refresh and re-check before retrying.',
 };
 
-test('Unblock on the search result: the button after a timeout says it sends the unblock again', async ({ page }) => {
+test('Unblock on the search result: after a timeout the list is checked before the unblock can be sent again', async ({ page }) => {
   await page.route('**/api/threat-lookup*', (route) => json(route, { entities: [], availability: 'ok' }));
-  await page.route('**/api/block-domain', (route) => json(route, { ok: true }));
   let unblocks = 0;
   await page.route('**/api/unblock-domain', (route) => { unblocks += 1; return json(route, UNCONFIRMED, 502); });
 
+  await stubBlockCheck(page, () => ({ account: 'baseline-tenant/-', listed: true }));
   await page.goto('/#dossier?q=bad.example.com');
-  const lookup = page.locator('[data-threat-lookup]');
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
-  await lookup.getByRole('button', { name: 'Unblock' }).click();
+  const box = siteReview(page);
+  await page.getByRole('button', { name: 'Block this website' }).click();
+  await box.getByRole('button', { name: 'Unblock this website' }).click();
   expect(unblocks).toBe(0);
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByText(/refresh and re-check before retrying/)).toBeVisible();
-  await lookup.getByRole('button', { name: 'Send the unblock again' }).click();
+  await confirmSite(page, 'unblock');
+  await expect(box.getByText(/Infoblox may have removed it. Check the list./)).toBeVisible();
+  await box.getByRole('button', { name: 'Check the list' }).click();
+  await expect(box).toContainText('Nothing has changed yet.');
   expect(unblocks).toBe(1);
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
+  await confirmSite(page, 'unblock');
   await expect.poll(() => unblocks).toBe(2);
 });
 
-test('Security: the button after a timeout names the block or unblock it sends again', async ({ page }) => {
+test('Security: after a timeout the row says Not confirmed, and the list is checked before either change is sent again', async ({ page }) => {
   await page.route('**/api/vault/write-target*', (route) => json(route, WRITABLE));
   let blocks = 0;
   let unblocks = 0;
+  let listed = false;
+  await stubBlockCheck(page, () => ({ listed }));
   await page.route('**/api/block-domain', (route) => {
     blocks += 1;
+    if (blocks === 2) listed = true;
     return blocks === 1 ? json(route, UNCONFIRMED, 502) : json(route, { ok: true, outcome: 'verified' });
   });
   await page.route('**/api/unblock-domain', (route) => { unblocks += 1; return json(route, UNCONFIRMED, 502); });
 
   await page.goto('/#security');
-  await page.locator('button.sec-block').first().click({ force: true });
-  await expect(page.getByText(/refresh and re-check before retrying/).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Re-check' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Send the block again' }).first().click();
+  const inbox = page.locator('[data-panel-id="security-triage-inbox"]');
+  await inbox.locator('button.sec-block').first().click();
+  expect(blocks).toBe(0);
+  await confirmSite(page);
+  await siteReview(page).getByRole('button', { name: 'Close' }).click();
+  await expect(inbox.getByText('Not confirmed')).toBeVisible();
+  await inbox.getByRole('button', { name: /^Check the list/ }).click();
+  await confirmSite(page);
   await expect.poll(() => blocks).toBe(2);
+  await siteReview(page).getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'Unblock' }).first().click();
-  await page.getByRole('button', { name: 'Send the unblock again' }).first().click();
+  await inbox.getByRole('button', { name: /^Unblock/ }).click();
+  await confirmSite(page, 'unblock');
+  await siteReview(page).getByRole('button', { name: 'Check the list' }).click();
+  await confirmSite(page, 'unblock');
   await expect.poll(() => unblocks).toBe(2);
 });

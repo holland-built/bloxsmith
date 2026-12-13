@@ -130,7 +130,7 @@ test('a native field keeps focus, selection, autocomplete, Enter and its error',
   await page.goto('/#lists');
   await page.reload();
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  const area = page.getByRole('textbox', { name: 'One site per line, or separated by commas' });
+  const area = page.getByRole('textbox', { name: 'One website per line, or separated by commas' });
   await expect(area).toHaveClass(/\bax-textarea\b/);
   await area.fill('example.com\nexample.org');
   await area.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 7));

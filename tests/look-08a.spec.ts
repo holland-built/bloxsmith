@@ -376,7 +376,7 @@ test('1, 2: Block or allow websites starts afresh when the account is switched i
   await page.goto('/#lists');
   const box = wizard(page);
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
   await nextStep(box, 2, 'Which list');
   await page.getByRole('textbox', { name: 'New list name' }).fill('look');
   await nextStep(box, 3, 'Which policy');
@@ -386,7 +386,7 @@ test('1, 2: Block or allow websites starts afresh when the account is switched i
   await expect(box.locator('.wizard-account')).toHaveText(NAME);
   await server.switch();
   await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
-  await expectStep(box, 1, 'Where the sites come from');
+  await expectStep(box, 1, 'Where the websites come from');
   await expect(page.locator('[data-write-preview]')).toHaveCount(0);
   expect(posts.map((p) => p.dry)).toEqual([true]);
 });
@@ -432,7 +432,7 @@ const BOUND: Record<string, { url: string; reply: (b: Body) => object; open: (pa
     await page.goto('/#lists');
     const box = wizard(page);
     await page.getByRole('radio', { name: 'Paste them in' }).check();
-    await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+    await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
     await nextStep(box, 2, 'Which list');
     await page.getByRole('textbox', { name: 'New list name' }).fill('look');
     await nextStep(box, 3, 'Which policy');
@@ -555,12 +555,12 @@ test('1, 2: an approved daily proposal on its way keeps its result through an ac
     await server.switch();
     await page.waitForTimeout(300);
     release();
-    await expect(row).toContainText('Done. vip: 1 site added');
+    await expect(row).toContainText('Done. vip: 1 website added');
     await page.waitForTimeout(300);
-    await expect(row).toContainText('Done. vip: 1 site added');
+    await expect(row).toContainText('Done. vip: 1 website added');
     expect(reads).toBe(before);
     await page.getByRole('radio', { name: 'Paste them in' }).click();
-    await expect(page.getByText('Done. vip: 1 site added')).toHaveCount(0);
+    await expect(page.getByText('Done. vip: 1 website added')).toHaveCount(0);
     await expect.poll(() => reads).toBeGreaterThan(before);
     expect(sent).toBe(1);
   } finally { release(); }

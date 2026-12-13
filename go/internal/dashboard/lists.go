@@ -29,6 +29,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -147,6 +148,9 @@ type ListPlan struct {
 	// checked is what the threat check found, set by screen, so the
 	// fingerprint covers it.
 	checked string
+	// usedBy is which policies use the list, set by ApplyList for the same
+	// reason: the new sites take effect in each of them.
+	usedBy string
 }
 
 // MaxCustomLists is Infoblox's limit on custom lists in one tenant. Seen live
@@ -238,16 +242,45 @@ func intOf(v any) (int, bool) {
 
 // ruleView is a rule the way the preview shows it.
 func ruleView(r map[string]any) map[string]any {
-	return map[string]any{"type": r["type"], "data": r["data"], "action": r["action"]}
+	v := map[string]any{"type": r["type"], "data": r["data"], "action": r["action"]}
+	if to, _ := r["redirect_name"].(string); to != "" {
+		v["redirect_name"] = to
+	}
+	return v
+}
+
+// firstSites is what a preview names of a long list of sites.
+func firstSites(sites []string) []string {
+	if len(sites) > 50 {
+		return sites[:50]
+	}
+	return sites
 }
 
 // fingerprint identifies a policy's rules exactly, in order, together with
 // what was asked for, so Apply writes only what the preview showed: different
-// domains, list, action or position after the preview is refused too.
+// domains, list, action or position after the preview is refused too, and so is
+// a list that other policies have started or stopped using.
 func fingerprint(rules []any, p ListPlan) string {
-	raw, _ := json.Marshal([]any{rules, p.PolicyID, p.Domains, p.ListID, p.ListName, p.Action, p.RedirectName, p.Position, p.checked})
+	raw, _ := json.Marshal([]any{rules, p.PolicyID, p.Domains, p.ListID, p.ListName, p.Action, p.RedirectName, p.Position, p.checked, p.usedBy})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:8])
+}
+
+// policiesKey is the policies a list names, whatever order they come in. Not
+// told is its own answer, so a list that never says does not look changed.
+func policiesKey(list map[string]any) string {
+	used, ok := list["policies"].([]any)
+	if !ok {
+		return "not known"
+	}
+	names := make([]string, 0, len(used))
+	for _, u := range used {
+		names = append(names, fmt.Sprint(u))
+	}
+	sort.Strings(names)
+	raw, _ := json.Marshal(names)
+	return string(raw)
 }
 
 // readPolicy gets one policy as the object PUT will send back.
@@ -325,7 +358,8 @@ type planned struct {
 	list      map[string]any // nil for a new list
 	toAdd     []string
 	already   int
-	ruleAt    int // index of an existing rule for this list, -1 when none
+	inList    []string // the sites already in the list
+	ruleAt    int      // index of an existing rule for this list, -1 when none
 	needsRule bool
 }
 
@@ -356,7 +390,7 @@ func (s *Service) plan(p ListPlan) (*planned, int, error) {
 			return nil, 409, fmt.Errorf("a list called %q already exists. Pick it under Add to a list I have", p.ListName)
 		}
 		if custom >= MaxCustomLists {
-			return nil, 409, fmt.Errorf("this tenant already has %d site lists, the most Infoblox allows. Add to a list you have, or delete one you no longer need", MaxCustomLists)
+			return nil, 409, fmt.Errorf("this tenant already has %d website lists, the most Infoblox allows. Add to a list you have, or delete one you no longer need", MaxCustomLists)
 		}
 		pl.listName = p.ListName
 	}
@@ -368,6 +402,7 @@ func (s *Service) plan(p ListPlan) (*planned, int, error) {
 	for _, d := range p.Domains {
 		if have[d] {
 			pl.already++
+			pl.inList = append(pl.inList, d)
 		} else {
 			pl.toAdd = append(pl.toAdd, d)
 		}
@@ -462,22 +497,25 @@ func (s *Service) ApplyList(p ListPlan) (map[string]any, int) {
 		return map[string]any{"ok": false, "error": err.Error()}, st
 	}
 	threats := s.screen(pl, &p)
+	p.usedBy = policiesKey(pl.list)
 	fp := fingerprint(pl.rules, p)
 	newList := pl.list == nil
-	var alsoUsedBy []any
-	if !newList {
+	// nil is not known: Infoblox did not say which policies use the list.
+	var alsoUsedBy, usedBy []any
+	if newList {
+		usedBy = []any{}
+	} else {
+		usedBy, _ = pl.list["policies"].([]any)
 		for _, name := range asSlice(pl.list["policies"]) {
 			if fmt.Sprint(name) != fmt.Sprint(pl.policy["name"]) {
 				alsoUsedBy = append(alsoUsedBy, name)
 			}
 		}
 	}
-	sample := pl.toAdd
-	if len(sample) > 50 {
-		sample = sample[:50]
-	}
+	sample := firstSites(pl.toAdd)
 	summary := map[string]any{
-		"list":    map[string]any{"name": pl.listName, "new": newList, "will_add": len(pl.toAdd), "already_there": pl.already, "also_used_by": alsoUsedBy},
+		"list": map[string]any{"name": pl.listName, "new": newList, "will_add": len(pl.toAdd), "already_there": pl.already,
+			"already_sites": firstSites(pl.inList), "used_by": usedBy, "also_used_by": alsoUsedBy},
 		"policy":  map[string]any{"id": p.PolicyID, "name": pl.policy["name"], "adds_rule": pl.needsRule, "existing_rule": pl.ruleAt + 1, "before": views(pl.rules), "after": views(pl.after(p))},
 		"sample":  sample,
 		"threats": threats,
@@ -491,7 +529,7 @@ func (s *Service) ApplyList(p ListPlan) (map[string]any, int) {
 	}
 
 	if p.Fingerprint == "" || p.Fingerprint != fp {
-		return map[string]any{"ok": false, "error": "the policy changed since the preview. Preview again"}, 409
+		return map[string]any{"ok": false, "error": "the policy, or which policies use this list, changed since the preview. Preview again"}, 409
 	}
 	if len(pl.toAdd) == 0 && !pl.needsRule {
 		summary["ok"], summary["outcome"], summary["nothing_to_do"] = true, "verified", true

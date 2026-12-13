@@ -19,6 +19,8 @@ export function useWriteFlow(url) {
   const account = previewReply?.account
   const [message, setMessage] = useState(null)
   const [error, setError] = useState(null)
+  // The whole reply to a change that did not finish, for what did land.
+  const [failed, setFailed] = useState(null)
   // Which way the change went (the reply's `_via`), for the line after it.
   const [via, setVia] = useState(null)
   // An edit made while Preview is still loading must leave that preview stale,
@@ -35,6 +37,7 @@ export function useWriteFlow(url) {
     setPreviewReply(null)
     setMessage(null)
     setError(null)
+    setFailed(null)
     setVia(null)
   }
 
@@ -49,6 +52,7 @@ export function useWriteFlow(url) {
     setStatus('busy')
     setLive(!dry)
     setError(null)
+    setFailed(null)
     setMessage(null)
     return tokenFetch(url, {
       method: 'POST',
@@ -62,6 +66,7 @@ export function useWriteFlow(url) {
         if (!r.ok || j.error || j.ok === false || (!dry && data === null)) {
           // A preview changes nothing, so only a real write can have an unknown outcome.
           setError(dry ? j.error || failureText(r.status, 'complete this change') : writeFailureText(r.status, data, 'complete this change'))
+          if (!dry) setFailed(data)
           setStatus('idle')
           setPreview(null)
           return null
@@ -101,5 +106,5 @@ export function useWriteFlow(url) {
     })
   }
 
-  return { status, applying: live && status === 'busy', stale, preview, previewReply, account, message, error, via, reset, markStale, runPreview, runApply }
+  return { status, applying: live && status === 'busy', stale, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply }
 }

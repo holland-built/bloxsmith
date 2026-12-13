@@ -127,9 +127,9 @@ test('every write failure goes through the shared helper', () => {
     '../components/SavedChart.jsx': "'save the layout'",
     '../components/DemoSettingsForm.jsx': "'save the demo settings'",
     '../components/TenantManager.jsx': "'switch account'",
-    '../tabs/Security.jsx': "'apply this change'",
+    // Block this website, on Search and Security both.
+    './websiteBlock.js': "'change this list'",
     '../tabs/SiteLists.jsx': "'save the watch setting'",
-    '../components/DossierPage.jsx': "'apply this action'",
     '../tabs/Incidents.jsx': "'update this action'",
     '../components/RunRow.jsx': "'remove these items'",
     '../tabs/Editor.jsx': "'complete this change'",

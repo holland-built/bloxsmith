@@ -421,7 +421,7 @@ Add an AI key through Settings > Integrations > AI provider. Questions and the r
 
 A request to do a job can open a filled form. Check the answers and press Preview before using its write button. The AI does not run the job on its own.
 
-Use Search at the top to look up a domain, address or device. Block domain and Unblock on a search result change your Infoblox blocking policy.
+Use Search at the top to look up a domain, address or device. **Block this website** on a search result checks your block list first: it names the list, the policies that use it and the account, and nothing changes until you press **Add it to the list**. **Unblock this website** works the same way.
 
 If Infoblox refuses access, ask your Infoblox account administrator to check your permissions. Settings > Connections > Test MCP checks the connection. An administrator may need to add the Portal user behind your key to the ib-mcp-server-user group for reading, or the ib-mcp-server-admin group for changes.
 
@@ -616,13 +616,13 @@ What it can change: Changes your Infoblox. Preview comes before Apply. Added web
 
 ### How do I add websites to a policy?
 
-1. Choose Top sites, a CSV file or Paste them in.
+1. Paste the websites in, or choose a CSV file or Top websites.
 2. Choose an existing list or name a new one.
 3. Choose the policy, action and rule position.
 4. In Check, review the Preview and any threat choices, then press the button under the preview.
 5. Read the result in Done.
 
-Top sites compares Infoblox's popular-site list with websites used by your network. Sites never to add excludes names from every source. Save never-add list saves it for this account.
+Top websites compares Infoblox's popular-website list with websites used by your network; you pick which go in. Repeats, lines that are not a website and names left out are counted, and each count opens to the names. Websites never to add excludes names from every source. Save never-add list saves it for this account.
 
 Threat checks leave out dangerous websites and websites they could not check. The preview explains the choices for including them. Adding websites affects every policy that uses the list. A changed policy stops the write and requires another preview.
 
