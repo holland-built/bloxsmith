@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect, type APIRequestContext, type Page } from './fixtures';
+import { test, expect, type APIRequestContext, type Page } from './real-views';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
 // "Add to a page": a chart made in Build a chart, saved onto a page, kept

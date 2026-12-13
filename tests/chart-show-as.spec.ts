@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page } from './real-views';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
 const rows = [
