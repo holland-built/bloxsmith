@@ -14,11 +14,16 @@ const WizardReview = lazy(() => import('./WizardReview.jsx'))
 const ReserveIp = lazy(() => import('../tabs/ReserveIp.jsx'))
 const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ default: m.QuickJob })))
 
+// A finished job's answers are not the next one's.
+const dropFinished = (job, account) => {
+  if (readDraft(localStorage, `job-${job}`, account).completed) saveDraft(localStorage, `job-${job}`, account, {})
+}
+
 export function JobChoices({ job, account, onPick, allowed = () => true }) {
   return <><fieldset className="wizard-choices"><legend className="sr-only">What do you want to do</legend>
     {JOB_GROUPS[0][1].filter(([id]) => allowed(id)).map(([id, label]) => <label className="wizard-choice" key={id}>
       <input type="radio" className="ax-choice" name="wizard-job" checked={job === id} onChange={() => {
-        if (readDraft(localStorage, `job-${id}`, account).completed) saveDraft(localStorage, `job-${id}`, account, {})
+        dropFinished(id, account)
         onPick(id)
       }} />{label}
     </label>)}
@@ -39,23 +44,27 @@ export function MoreJobOptions({ job, onOpen }) {
 // step two, keeping the chart-free route within its download budget.
 export function JobWizardStart({ job, start, allowed, account, onMore, ...props }) {
   const hp = useHashParams()
-  const [fresh, setFresh] = useState(() => !!readDraft(localStorage, `job-${job}`, account).completed)
-  const [started, setStarted] = useState(!fresh)
-  const opened = opensJobStep(hp.step, started)
+  const [started, setStarted] = useState(() => !readDraft(localStorage, `job-${job}`, account).completed)
+  // Start another leaves behind what a link or a plan filled in. A finished
+  // job does not: a link opened after it still says where.
+  const [again, setAgain] = useState(false)
+  // Set by the form while its change is on its way: it stays until the result.
+  const sending = useRef(false)
   const restart = () => {
     saveDraft(localStorage, `job-${job}`, account, {})
-    setFresh(true)
+    setAgain(true)
     setStarted(false)
     setHashParams('automate', { job, step: 1 })
   }
   const go = (id) => setHashParams('automate', { job: id, step: firstStep(id) })
-  const ip = job === 'ip' && hp.job
+  const ip = job === 'ip'
   const Form = ip ? ReserveIp : QuickJob
-  if (opened || ip) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={job} job={job} start={fresh ? {} : start} account={account}
-    allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
+  // An address that names no job asks which one, whatever step it names.
+  if (sending.current || (hp.job && (ip || opensJobStep(hp.step, started)))) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={job} job={job} start={again ? {} : start} account={account}
+    sending={sending} allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
     { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={go} />,
-      onNext: () => { if (fresh && !started) saveDraft(localStorage, `job-${job}`, account, {}); go(job); setStarted(true); return false } },
+      onNext: () => { dropFinished(job, account); go(job); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
   ]} />
 }
@@ -98,6 +107,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const tenant = named.current
   const flowRef = useRef(flow)
   flowRef.current = flow
+  const clear = () => flowRef.current?.reset?.()
   const preview = () => { setGranted(''); flowRef.current?.onPreview?.() }
   const stepsRef = useRef(steps)
   stepsRef.current = steps
@@ -107,10 +117,13 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   }
   useEffect(() => {
     if (!active || !asked) return
+    // Going back while the change is on its way would hide its result, so the
+    // address goes back to this step instead.
+    if (sending) { move(step); return }
     const completed = flowRef.current?.status === 'applied' && entered.current === stepsRef.current.length
     const next = wizardStep(asked, stepsRef.current, maxStep, flowRef.current?.status, completed)
-    if (completed && next === 1 && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
-    if (next < entered.current) flowRef.current?.reset?.()
+    if (completed && next === 1 && onRestart) { clear(); onRestart(); return }
+    if (next < entered.current) clear()
     setStep(completed ? next : asked)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, asked, maxStep])
@@ -137,7 +150,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     const was = reviewedFor.current, now = { id: tenant?.id, readOnly: !!flow?.readOnly }
     reviewedFor.current = now
     if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status, sending)) return
-    flowRef.current?.reset?.()
+    clear()
     setGranted(was.id === now.id && tenant?.writable ? 'Changes are allowed now.' : '')
     focusPageHeading(panel.current?.querySelector('h2'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -148,13 +161,13 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const moved = !!flow?.account && !!tenant?.id && flow.account !== tenant.id
   useEffect(() => {
     if (!tenant || !active || !isWrite || !(flow?.error || (moved && tenant.read === 'known' && flow.status === 'previewed'))) return
-    if (!flow.error) { flowRef.current?.reset?.(); setGranted('The account was switched.') }
+    if (!flow.error) { clear(); setGranted('The account was switched.') }
     window.dispatchEvent(new Event('bx:write-target'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, isWrite, flow?.error, flow?.status, moved, tenant?.read])
   const back = (n = step - 1) => {
-    if (flowRef.current?.status === 'applied' && onRestart) { flowRef.current?.reset?.(); onRestart(); return }
-    goBack(step, () => { flowRef.current?.reset?.(); flowRef.current?.markStale?.() })
+    if (flowRef.current?.status === 'applied' && onRestart) { clear(); onRestart(); return }
+    goBack(step, () => { clear(); flowRef.current?.markStale?.() })
     move(n)
   }
   const next = async () => {

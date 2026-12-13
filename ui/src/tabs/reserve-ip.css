@@ -23,7 +23,11 @@ main .pick-cards button[aria-pressed][data-value] { border-radius:var(--radius-c
 .ip-sum { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; }
 .ip-tick { display:flex; align-items:center; gap:10px; font-size:var(--text-copy); }
 
-.ip-got { font-size:var(--text-figure); line-height:1.2; font-weight:600; font-variant-numeric:tabular-nums; }
+.ip-got, .ip-offer { font-size:var(--text-figure); line-height:1.2; font-weight:600; font-variant-numeric:tabular-nums; }
+/* The review: closer rows, so the address and all it asks for are in view. */
+.wizard-preview .ip-facts { margin-bottom:12px; }
+.wizard-preview .ip-facts > div { padding:6px 0; }
+.wizard-preview > .ip-offer { margin-bottom:4px; }
 .wizard-body > .ip-got { color:var(--color-txt); }
 /* Side by side where there is room, so undo is on screen without a scroll. */
 .ip-nexts { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:8px; }

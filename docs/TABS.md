@@ -495,7 +495,7 @@ What it can change: Changes your Infoblox. It can reserve addresses and add DNS 
 1. **Choose a network:** pick an IP space, then a network. Your only or usual IP space is already picked, and the page says why. Any network with room lets Bloxsmith choose one.
 2. **How many addresses?** This starts at 1 and is skipped when you pick a network. Press Change how many to ask for up to 64.
 3. **Name the device:** everything here is optional. Type a name, the device's MAC address to keep the address for that device only, or add a DNS name.
-4. **Check what will be made:** read the proposed address, then press Reserve an IP.
+4. **Check what will be made:** read the network, IP space, device and number of addresses, then the proposed address, and press Reserve an IP. If the network has too few free addresses, the page says so and reserves nothing.
 5. **Address reserved:** read the address you got, what to do next and how to undo it. Start another opens a fresh job.
 
 A reverse DNS record is offered only when a reverse zone covers the address. If someone takes an address after your preview, the job stops and asks you to preview again. A reservation stays in place if its DNS record fails.

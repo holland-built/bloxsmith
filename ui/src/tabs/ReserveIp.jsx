@@ -37,7 +37,7 @@ const freeWords = (n) => (leftIn(n) == null ? 'Free: not known' : `${leftIn(n).t
 const rangeLabel = (r) => withSize(cidrText(r)) + (r.name ? `, ${r.name}` : '')
 
 function Facts({ rows }) {
-  return <dl className="ip-facts">{rows.filter(([, v]) => v !== '' && v != null).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+  return <dl className="ip-facts">{rows.filter(([, v]) => v || v === 0).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }
 
 // Up to six choices are cards; more are one box to search.
@@ -48,20 +48,35 @@ function Pick({ label, value, options, onPick, placeholder, cards = options.leng
       <FilterSelect label={label} value={value || ''} options={options} onChange={onPick} placeholder={placeholder} search /></div>
 }
 
+// A press on a card shows the next question, so the second click of a
+// double-click lands on whatever is there by then. It does nothing.
+function ignoreSecond() {
+  const at = Date.now()
+  window.addEventListener('click', (e) => {
+    if (e.detail > 1 || (e.detail && e.pointerType !== 'mouse' && Date.now() - at < 400)) { e.stopPropagation(); e.preventDefault() }
+  }, { capture: true, once: true })
+}
+const namesPlace = () => /[?&](space|subnet|network|block)=/.test(window.location.hash)
+
 /** Every new link, and Start another, opens a form of its own, so no review or
- *  answer of the job before it is left behind. */
-export default function ReserveIp({ start = {}, account, ...props }) {
+ *  answer of the job before it is left behind. One that is sending a change
+ *  stays, so its result is seen. */
+export default function ReserveIp({ start = {}, account, sending, ...props }) {
   const link = JSON.stringify(start)
-  const [used, setUsed] = useState({ n: 0, link: null })
+  // link: the newest one seen. start: what the form on screen opened with.
+  const [form, setForm] = useState({ n: 0, link, start })
+  if (form.link !== link) setForm(sending?.current ? { ...form, link } : { n: form.n + 1, link, start })
   const restart = () => {
     saveDraft(localStorage, DRAFT, account, {})
-    setUsed((u) => ({ n: u.n + 1, link }))
-    setHashParams('automate', { job: 'ip' })
+    // A link pressed after the job finished is where the next one starts.
+    const linked = namesPlace()
+    setForm((f) => ({ n: f.n + 1, link, start: linked ? start : {} }))
+    if (!linked) setHashParams('automate', { job: 'ip' })
   }
-  return <ReserveForm key={`${used.n}:${link}`} start={used.link === link ? {} : start} account={account} {...props} onRestart={restart} />
+  return <ReserveForm key={form.n} start={form.start} account={account} sending={sending} {...props} onRestart={restart} />
 }
 
-export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) {
+export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, sending }) {
   const linked = !!(start.space || start.subnet || start.network || start.block)
   const [a, setA] = useState(() => {
     const draft = readDraft(localStorage, DRAFT, account)
@@ -77,13 +92,17 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
   const [forDevice, setForDevice] = useState(!!start.reserve || (a.device && !a.mac))
   // What the link names is looked up first; until then nothing is picked.
   const [settled, setSettled] = useState(!linked)
-  const [missed, setMissed] = useState(false)
+  const [missed, setMissed] = useState('')
+  const [gone, setGone] = useState('') // the IP space that was picked and is no longer listed
   const [auto, setAuto] = useState('') // the network a review was made for, when none was picked
   const [ticks, setTicks] = useState({ dns: true, ptr: false })
   const ticked = useRef('') // the answers those ticks were made for
   const [made, setMade] = useState(null)
   const link = useNetworkPrefill(start)
   const flow = useWriteFlow('/api/selfservice/allocate')
+  if (sending) sending.current = flow.applying
+  // The answers of a change on its way, or made, are not asked for again.
+  const kept = flow.applying || flow.status === 'applied'
   const change = (values) => { setA((v) => ({ ...v, ...values })); setAuto(''); flow.markStale() }
 
   useEffect(() => { saveDraft(localStorage, DRAFT, account, { ...a, completed: flow.status === 'applied' }) }, [a, account, flow.status])
@@ -99,10 +118,11 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
   const subnets = subnetsApi.data?.subnets
   const zones = zonesApi.data?.zones || []
 
-  // The link first. Anything it names that is not here is said, not guessed.
+  // The link first. Anything it names that is not here is said, not guessed,
+  // and a lookup that failed is waited for.
   useEffect(() => {
-    if (settled || link.pending) return
-    const done = (found) => { setSettled(true); setMissed(!found) }
+    if (settled || link.pending || link.error) return
+    const done = (found) => { setSettled(true); setMissed(found ? '' : link.many ? 'many' : 'none') }
     if (!a.space) {
       if (!spaces) return
       const s = findSpace(spaces, link.space)
@@ -117,27 +137,36 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
     setA((v) => ({ ...v, block: block?.id || '', subnet: net?.id || '' }))
     done((!start.block || block) && (!wantNet || net))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled, link.pending, link.space, link.subnet, a.space, spaces, blocks, subnets])
-  // Then the only space, or the one this person used last (the server puts
-  // yours first and says why). A remembered space that is gone is dropped.
+  }, [settled, link.pending, link.error, link.space, link.subnet, a.space, spaces, blocks, subnets])
+  // Then the only space, or the one the server marks as yours: where you built
+  // before, with the reason to show. A picked or remembered space that is no
+  // longer listed is never swapped for another: the person picks again.
   const usual = spaces?.[0] && (spaces[0].yours || spaces.length === 1) ? spaces[0] : null
   useEffect(() => {
-    if (!settled || linked || !spaces?.length || spaces.some((s) => s.id === a.space)) return
-    if (usual || a.space) setA((v) => ({ ...v, space: usual?.id || '', spaceName: usual?.name || '', subnet: '', block: '' }))
-  }, [settled, linked, spaces, a.space, usual])
+    if (!settled || kept || !spaces || spaces.some((s) => s.id === a.space)) return
+    if (a.space) {
+      setGone(a.spaceName || 'The IP space you picked')
+      change({ space: '', spaceName: '', subnet: '', block: '' })
+      if (flow.status !== 'idle') goTo(1)
+    } else if (usual && !gone && !linked) setA((v) => ({ ...v, space: usual.id, spaceName: usual.name || '', subnet: '', block: '' }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, kept, linked, spaces, a.space, usual, gone])
 
   const count = Number(a.count)
   const single = count === 1
   const subnet = settled ? networkWithRoom(subnets || [], a.subnet || auto, count) : undefined
   // Step 1 only needs a network to take one address from; step 2 says when
   // there is no room for more, so typing a number never jumps back a step.
-  const anyNet = settled && !a.subnet ? networkWithRoom(subnets || [], '', 1) : undefined
+  const anyNet = settled ? networkWithRoom(subnets || [], '', 1) : undefined
   const zone = zones.find((z) => z.id === a.dnsZone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const name = a.name.trim()
   const dnsName = a.dnsOn && single && name && zone ? `${name}.${fqdn}` : ''
   const rtype = String(subnet?.address || '').includes(':') ? 'AAAA' : 'A'
   const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
+  const offered = (reply?.addresses || []).map((v) => v.address).filter(Boolean)
+  // Infoblox lists what is left, so a full network answers with fewer, or none.
+  const short = !!reply && offered.length < count
   const plan = allocateLines({ reply, subnet, name, dnsName, zone, rtype, ticks, spaceName: a.spaceName })
   const mac = a.mac.trim()
   const macBad = mac !== '' && !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac)
@@ -153,14 +182,15 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
   const ready = ![...netNeeds, ...countNeeds, ...deviceNeeds].some(Boolean)
 
   const pickSpace = (id) => {
-    setSettled(true); setMissed(false); setAuto('')
+    setSettled(true); setMissed(''); setGone(''); setAuto('')
     setA((v) => (v.space === id ? v : { ...v, space: id, spaceName: spaces?.find((s) => s.id === id)?.name || '', subnet: '', block: '' }))
     flow.markStale()
   }
   // Picking a network moves on. One address is already filled in, so the next
   // question is the device; Addresses stays one press back.
   const pickNetwork = (id) => {
-    setSettled(true); setMissed(false)
+    ignoreSecond()
+    setSettled(true); setMissed('')
     change({ subnet: id })
     if (id || anyNet) goTo(single ? 3 : 2)
   }
@@ -170,9 +200,15 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
   const netCards = netOptions.length <= CARDS_MAX
   const chosenSpace = spaces?.find((s) => s.id === a.space)
   const usualNote = usual && chosenSpace === usual && !linked
-    ? `${spaces.length === 1 ? 'Picked for you: it is your only IP space.' : `Picked for you: ${usual.reason || 'you used it before'}.`}` : ''
+    ? `${spaces.length === 1 ? 'Picked for you: it is your only IP space.' : `Picked for you: ${usual.reason || 'you built here before'}.`}` : ''
   const netStep = <>
-    {missed && <p role="status" className="text-warn">What the link points to could not be found in this account. Pick a network below.</p>}
+    {missed && <p role="status" className="text-warn">{missed === 'many' ? 'The network in the link is in more than one IP space. Pick the IP space, then the network.'
+      : 'What the link points to could not be found in this account. Pick a network below.'}</p>}
+    {!settled && link.error && <><FetchError error={link.error} what="the network in the link" />
+      <p>Could not check where the link points, so nothing is picked yet. Wait for the answer, or pick the network yourself.</p>
+      {/* A failed read that came back as an answer is not asked again by itself. */}
+      {typeof link.error === 'string' && <p><button type="button" className={LINK} onClick={() => link.retry()}>Check the link again</button></p>}</>}
+    {gone && <p role="status" className="text-warn">{gone} is no longer in this account’s list of IP spaces. Pick another one.</p>}
     {!spaces && !spacesApi.error && <p role="status">Loading IP spaces…</p>}
     <FetchError error={spacesApi.error} stale={!!spaces?.length} what="IP spaces" />
     {spaces?.length === 0 && !spacesApi.error && <p>You have no IP spaces yet. Create one in Infoblox first, then come back.</p>}
@@ -231,20 +267,31 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
     flow.runPreview(body(), 'reserve it')
   }
   const onApply = () => {
-    if (ro || flow.status !== 'previewed' || flow.stale || !ready) return
-    const offered = (reply?.addresses || []).map((v) => v.address).filter(Boolean)
-    const asked = { offered, network: rangeLabel(subnet), space: a.spaceName, name, dnsName: plan.dnsOn ? dnsName : '' }
+    if (ro || flow.status !== 'previewed' || flow.stale || !ready || short) return
+    const asked = { offered, network: rangeLabel(subnet), space: a.spaceName, dnsName: plan.dnsOn ? dnsName : '' }
     flow.runApply(body(true), (j) => {
       const got = (j.addresses || []).map((v) => v.address).filter(Boolean)
-      setMade({ ...asked, got, mac: j.fixed_address?.mac || '', dnsMade: !!asked.dnsName && !!j.record?.ok })
+      setMade({ ...asked, got, mac: j.fixed_address?.mac || '', dnsMade: !!asked.dnsName && !!j.record?.ok,
+        // The server's warning names a name that was refused, or may have been.
+        name: /the name "/.test(j.warning || '') ? '' : name })
       return quickJobMessage('ip', j, { dnsName: asked.dnsName })
     })
   }
   const applyLabel = single ? 'Reserve an IP' : `Reserve ${count} IPs`
-  const renderPreview = (apply) => reply && <Suspense><WritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
-    onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)}
-    back={{ label: 'Change the form', onClick: () => goTo(3) }} /></Suspense>
-  const recipe = quickRecipe('ip', { ...a, count, subnet: subnet?.id }, plan)
+  // Read from the request itself, so the review cannot name anything else.
+  const review = () => {
+    const { name: called, dhcp, count: many } = body()
+    return <Facts rows={[['Network', rangeLabel(subnet)], ['IP space', a.spaceName || a.space], ['Device name', called.trim() || 'None'],
+      ['MAC address', single && (dhcp?.mac || 'Any device')], ['Addresses', many]]} />
+  }
+  const renderPreview = (apply) => reply && (short ? <>{review()}
+    <p role="status" className="text-warn">{offered.length ? `Only ${offered.length} of the ${count} addresses you asked for ${offered.length === 1 ? 'is' : 'are'} free in this network.` : 'This network has no free address.'} Nothing was reserved.</p>
+    <p className="ip-sum"><button type="button" className={LINK} onClick={() => goTo(1)}>Pick another network</button>
+      {offered.length > 0 && <button type="button" className={LINK} onClick={() => goTo(2)}>Change how many</button>}</p></>
+    : <><p className="ip-offer">{offered[0]}{offered.length > 1 && ` and ${offered.length - 1} more`}</p>{review()}<Suspense><WritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
+      onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)}
+      back={{ label: 'Change the form', onClick: () => goTo(3) }} /></Suspense></>)
+  const recipe = !short && quickRecipe('ip', { ...a, count, subnet: subnet?.id }, plan)
 
   const got = made?.got || []
   const moved = got.length > 0 && made.offered.length > 0 && got.join() !== made.offered.join()
@@ -267,9 +314,9 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart }) 
     flow={{ ...flow, mcpWrite: true, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(flow.error),
       recipe: recipe && <Suspense><CopyRecipe job="ip" input={recipe} /></Suspense> }}
     steps={[
-      { title: 'Choose a network', short: 'Network', needs: netNeeds, body: netStep },
-      { title: 'How many addresses?', short: 'Addresses', needs: countNeeds, body: countStep },
-      { title: 'Name the device', short: 'Device', needs: deviceNeeds, body: deviceStep, next: 'Preview' },
+      { title: 'Choose a network', short: 'Network', needs: kept ? [] : netNeeds, body: netStep },
+      { title: 'How many addresses?', short: 'Addresses', needs: kept ? [] : countNeeds, body: countStep },
+      { title: 'Name the device', short: 'Device', needs: kept ? [] : deviceNeeds, body: deviceStep, next: 'Preview' },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },
       { title: got.length > 1 ? 'Addresses reserved' : 'Address reserved', short: 'Result', body: result },
     ]} />

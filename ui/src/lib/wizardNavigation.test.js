@@ -159,7 +159,7 @@ for (const job of ['ip', 'network', 'branch', 'demo']) {
       page.render()
     }
     const preview = page.current.props.flow.renderPreview(() => 'apply')
-    const props = job === 'ip' ? preview.props.children[0].props
+    const props = job === 'ip' ? nodes(preview, (n) => n.props.lines)[0].props
       : mount('../components/DeskPreview.jsx', 'DeskPreview', { WritePreview: 'preview', networkLines, siteLines, usableCount: () => 254 }, preview.props).current.props
     const tree = writePreview(props)
     const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
@@ -195,16 +195,16 @@ for (const [job, path, noun] of [
 }
 
 test('B: a kept chooser follows Back to Details without a remount', () => {
-  let hp = { step: '1' }
-  const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: 'ip', account: 'a' })
+  let hp = { job: 'dns', step: '1' }
+  const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: 'dns', account: 'a' })
   assert.notEqual(page.current.type, 'suspense')
-  hp = { step: '3' }
+  hp = { job: 'dns', step: '3' }
   page.render()
   assert.equal(page.current.type, 'suspense', 'the address must open the full job, not keep the chooser')
-  hp = { step: '1' }
+  hp = { job: 'dns', step: '1' }
   page.render()
   assert.notEqual(page.current.type, 'suspense')
-  hp = { step: '4' }
+  hp = { job: 'dns', step: '4' }
   page.render()
   assert.equal(page.current.type, 'suspense')
 })
@@ -520,6 +520,105 @@ test('Reserve an IP opens its network step from a named link, and the chooser wi
     const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: hp.job || 'ip', account: 'a' })
     assert.equal(page.current.type !== 'suspense', chooser, JSON.stringify(hp))
   }
+})
+
+test('an address that names a step but no job asks which job', () => {
+  for (const job of ['ip', 'dns']) for (const step of ['2', '4']) {
+    const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => ({ step }) }, { job, account: 'a' })
+    assert.equal(page.current.props.steps?.[0].title, 'What do you want to do', `${job} ${step}`)
+  }
+})
+
+// The form JobWizardStart opened, or undefined while it still asks which job.
+const opened = (page) => nodes(page.current, (n) => n.props.start && n.props.onRestart)[0]
+for (const [job, start] of [['ip', { subnet: 'n2' }], ['dns', { zone_name: 'example.com' }], ['network', { space: 's2', block: 'b2' }]]) {
+  test(`${job}: a link after a finished job still says where, and Start another leaves it behind`, () => {
+    let hp = { job, ...start }
+    const values = new Map([[wizardState.draftKey(`job-${job}`, 'a'), JSON.stringify({ completed: true, name: 'last-job' })]])
+    const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
+    const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
+      useHashParams: () => hp, localStorage: storage, setHashParams: (_route, params) => { hp = params },
+    }, { job, account: 'a', start })
+    if (job !== 'ip') {
+      assert.equal(opened(page), undefined)
+      page.current.props.steps[0].onNext()
+      page.render()
+      assert.equal(wizardState.readDraft(storage, `job-${job}`, 'a').name, undefined, 'the finished answers are dropped')
+    }
+    assert.deepEqual({ ...opened(page).props.start }, start)
+    opened(page).props.onRestart()
+    hp = { job, step: '2' }
+    page.render()
+    if (job !== 'ip') { page.current.props.steps?.[0].onNext(); page.render() }
+    assert.deepEqual({ ...opened(page).props.start }, {})
+  })
+}
+
+test('Reserve an IP opens a new form for every link, and never swaps the form that is sending', () => {
+  const at = { hash: '' }
+  const sending = { current: false }
+  const page = addressPage({ window: { location: at } }, { start: { subnet: 'n1' }, sending }, 'ReserveIp')
+  const form = () => [page.current.props.key, page.current.props.start.subnet]
+  const first = form()
+  page.current.props.onRestart()
+  assert.deepEqual([page.render().props.start.subnet], [undefined], 'Start another leaves the link behind')
+  page.render({ account: 'a', sending, start: { clear: 1 } })
+  page.render({ account: 'a', sending, start: { subnet: 'n1' } })
+  assert.equal(form()[1], 'n1', 'the same link opened again is followed')
+  assert.notEqual(form()[0], first[0])
+  at.hash = '#automate?job=ip&subnet=n1'
+  page.current.props.onRestart()
+  assert.equal(page.render().props.start.subnet, 'n1', 'the same link pressed on the result is followed too')
+  const before = form()
+  sending.current = true
+  page.render({ account: 'a', sending, start: { subnet: 'n2' } })
+  assert.deepEqual(form(), before, 'a change on its way keeps its form')
+  sending.current = false
+  assert.deepEqual([page.render().props.key, page.current.props.start.subnet], before, 'and its result')
+})
+
+test('a picked IP space that is no longer listed voids the review and is not swapped', () => {
+  let spaces = [{ id: 'a', name: 'Usual', yours: true, reason: 'You built here Dec 2' }, { id: 'b', name: 'Picked' }], stale = 0, hp
+  const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 24, utilization: { free: 9 } }]
+  const flow = { status: 'idle', reset() {}, markStale: () => stale++ }
+  const page = addressPage({ useWriteFlow: () => flow, setHashParams: (_route, params) => { hp = params },
+    useApi: (path) => ({ data: path === '/api/desk/spaces' ? { spaces } : path?.startsWith('/api/ipam/subnets') ? { subnets } : null, loading: false }) })
+  const step = () => page.current.props.steps[0]
+  picks(step().body, 'IP space').props.onPick('b')
+  page.render()
+  assert.equal(picks(step().body, 'IP space').props.value, 'b')
+  flow.status = 'previewed'
+  page.render()
+  const before = stale
+  spaces = [spaces[0]]
+  page.render()
+  assert.equal(picks(step().body, 'IP space').props.value, '', 'the usual space must not take its place')
+  assert.ok(stale > before, 'the review is void')
+  assert.equal(hp.step, 1)
+  assert.match(words(step().body), /Picked\s+is no longer in this account’s list of IP spaces\. Pick another one\./)
+  assert.match(step().needs.filter(Boolean).join(), /pick an IP space/)
+  // A change already on its way, or made, keeps its step whatever the list says.
+  for (const [status, applying] of [['busy', true], ['applied', false]]) {
+    Object.assign(flow, { status, applying })
+    page.render()
+    assert.equal([...page.current.props.steps].flatMap((s) => [...(s.needs || [])]).filter(Boolean).join(), '')
+  }
+})
+
+test('a link lookup that failed is not called missing, and one in two spaces says so', () => {
+  const read = (api) => mount('./prefill.js', 'useNetworkPrefill', { useApi: () => api }, { network: '10.0.2.0/24' }).current
+  assert.equal(read({ error: new Error('HTTP 503'), data: null }).error.message, 'HTTP 503')
+  assert.equal(read({ data: { availability: 'error', reason: 'Infoblox did not answer.', rows: [] } }).error, 'Infoblox did not answer.')
+  const two = read({ data: { availability: 'ok', rows: [{ id: 'n1', space: 'a' }, { id: 'n2', space: 'b' }] } })
+  assert.deepEqual([two.many, two.error, two.space, two.subnet], [true, null, '', ''])
+  let link = { space: '', subnet: '', pending: false, error: new Error('HTTP 503') }
+  const page = addressPage({ useNetworkPrefill: () => link, useApi: (path) => ({ data: path === '/api/desk/spaces' ? { spaces: [{ id: 's', name: 'S' }, { id: 't', name: 'T' }] } : QUICK_APIS[path + '&block=b'] || null }) }, { start: { network: '10.0.0.0/24' } })
+  const body = () => page.current.props.steps[0].body
+  assert.match(words(body()), /Could not check where the link points/)
+  assert.doesNotMatch(words(body()), /could not be found in this account/)
+  link = { space: 's', subnet: 'n', pending: false, error: null }
+  page.render()
+  assert.equal(picks(body(), 'Network').props.value, 'n', 'the later good answer is used')
 })
 
 test('picking a different job opens Where immediately', () => {
