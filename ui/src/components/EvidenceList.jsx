@@ -146,9 +146,25 @@ export default function EvidenceList({
   // picked until somebody picks another.
   const picked = renderDetail ? rows.find((r) => r.id === (open ? openId : pickedId)) ?? rows.find((r) => r.id === heldId) ?? matching[0] ?? null : null
   const pickedRowId = picked?.id ?? null
-  useEffect(() => { if (hold) setHeldId(pickedRowId) }, [hold, pickedRowId])
+  // Also after a search or filter let go of it, though the same row is first again.
+  useEffect(() => { if (hold && heldId !== pickedRowId) setHeldId(pickedRowId) }, [hold, heldId, pickedRowId])
   const keptId = pickedId ?? heldId
   useEffect(() => { onShown?.(keptId) }, [onShown, keptId])
+  // A clicked row that has gone is forgotten, so it cannot take the details back
+  // later. Only after a second look: onShown may make the caller list it again.
+  const [missingId, setMissingId] = useState(null)
+  const lost = hold && pickedId !== null && !rows.some((r) => r.id === pickedId)
+  useEffect(() => {
+    if (!lost) setMissingId(null)
+    else if (missingId === pickedId) setPickedId(null)
+    else setMissingId(pickedId)
+  }, [lost, missingId, pickedId])
+  // What was read or clicked for one Infoblox account is not the next one's.
+  useEffect(() => {
+    const changed = () => { setPickedId(null); setHeldId(null) }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [])
 
   useEffect(() => {
     if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort, shown, pickedId })
