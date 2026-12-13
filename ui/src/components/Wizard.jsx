@@ -68,9 +68,6 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   // Changes were just allowed for this account, so its review is made again.
   const [granted, setGranted] = useState(false)
   const reviewedFor = useRef(null)
-  // A check (never a live change) is on its way, so Back may leave it: a late
-  // answer is dropped. The demo server's check has no such guard, nor a tenant.
-  const checking = useRef(false)
   const lastPress = useRef(0)
   const panel = useRef(null)
   const entered = useRef(0)
@@ -79,10 +76,9 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const isWrite = !!current.write
   const why = needsSentence(current.needs)
   const flowBusy = flow?.status === 'busy'
-  if (!flowBusy) checking.current = false
   const flowRef = useRef(flow)
   flowRef.current = flow
-  const preview = () => { checking.current = !!tenant; setGranted(false); flowRef.current?.onPreview?.() }
+  const preview = () => { setGranted(false); flowRef.current?.onPreview?.() }
   const stepsRef = useRef(steps)
   stepsRef.current = steps
   const move = (n) => {
@@ -158,7 +154,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
         {account && <p className="wizard-fact"><span>Account</span> <strong>{account}</strong></p>}</div>
       <ol className="wizard-bar" aria-label="Steps">
         {stepItems(steps.length, step).map(({ number, current: now, clickable }) => <li key={number} aria-current={now ? 'step' : undefined}>
-          <button type="button" disabled={!clickable || busy || (flowBusy && !checking.current)} onClick={() => back(number)} className={FOCUS_RING}
+          <button type="button" disabled={!clickable || busy || flowBusy} onClick={() => back(number)} className={FOCUS_RING}
             aria-label={`${number}. ${stepName(steps[number - 1])}${now ? ', current step' : ''}`}>
             <span className="wizard-num" aria-hidden="true">{number}</span><span className="wizard-step-name">{stepName(steps[number - 1])}</span></button>
         </li>)}
@@ -171,14 +167,14 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
           {account && <p className="wizard-account">{account}{tenant.readOnly ? ' · Look only' : ''}</p>}
           {current.body}</div>
         {isWrite && flow && <div className="wizard-preview"><Suspense fallback={<p role="status">Loading the check…</p>}>
-          <WizardReview {...{ id, applyLabel, flow: { ...flow, onApply: () => { checking.current = false; flow.onApply() } }, foot, action, account, granted }} /></Suspense></div>}
+          <WizardReview {...{ id, applyLabel, flow, foot, action, account, granted }} /></Suspense></div>}
         {step < steps.length && footer && <div className="wizard-extra">{footer}</div>}
       </div>
       <div className="wizard-nav" ref={setFoot}>
         <div className="wizard-lines" />
         {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
         {done ? again && press('back', finishLabel, onFinish)
-          : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || (flowBusy && !checking.current) || (isWrite && flow?.status === 'applied') })}
+          : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
         <div className="wizard-next">
           {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
           {action === 'next' && press('primary', busy ? 'Saving…' : 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}

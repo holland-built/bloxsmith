@@ -85,7 +85,7 @@ test('1: one look and one confirmed change send exactly the reviewed answers, ev
   await expect(footer(box).getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('href', '#overview');
 });
 
-for (const reply of ['success', 'error']) for (const leave of ['Back', 'browser Back', 'another job', 'another account']) {
+for (const reply of ['success', 'error']) for (const leave of ['an earlier step\'s address', 'browser Back', 'another job', 'another account']) {
   test(`2: a late ${reply} reply after ${leave} never brings the review or Apply back`, async ({ page }) => {
     await world(page);
     let release = () => {}, sent = 0, answered = false;
@@ -103,9 +103,8 @@ for (const reply of ['success', 'error']) for (const leave of ['Back', 'browser 
       await expect.poll(() => sent).toBe(1);
       await expect(button(box, 'Build it')).toHaveCount(0);
       if (leave === 'browser Back') await page.goBack();
-      else if (leave === 'Back') {
-        await button(box, 'Back').click();
-      } else if (leave === 'another job') await page.evaluate(() => { location.hash = '#automate?job=dns&step=2'; });
+      else if (leave.includes('address')) await page.evaluate(() => { location.hash = '#automate?job=network&step=3'; });
+      else if (leave === 'another job') await page.evaluate(() => { location.hash = '#automate?job=dns&step=2'; });
       else { account = 'other-tenant/-'; await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); }
       const open = wizard(page);
       await expect(open.locator('.wizard-count strong')).toHaveText(leave.includes('another') ? '2 of 5' : '3 of 5');
@@ -120,6 +119,38 @@ for (const reply of ['success', 'error']) for (const leave of ['Back', 'browser 
     } finally { release(); }
   });
 }
+
+for (const reply of ['success', 'error']) test(`2: Back waits for a running check, then takes a late ${reply} reply away for good`, async ({ page }) => {
+  await world(page);
+  let release = () => {}, sent = 0;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route('**/api/desk/run', async (r) => {
+    sent++; await held;
+    await r.fulfill(reply === 'success' ? { json: answer({ dry: true }) } : { status: 502, json: { ok: false, error: 'late failure' } });
+  });
+  try {
+    const box = await details(page, 'network');
+    await check(box);
+    await expect.poll(() => sent).toBe(1);
+    const back = button(box, 'Back');
+    // A real press on the button where it stands, while the check is running.
+    await expect(back).toBeDisabled();
+    await back.scrollIntoViewIfNeeded();
+    const spot = (await back.boundingBox())!;
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expectStep(box, 4, 'Check what will be made');
+    release();
+    if (reply === 'success') await expect(button(box, 'Build it')).toBeEnabled();
+    else await expect(box.getByRole('alert')).toBeVisible();
+    await back.click();
+    await expectStep(box, 3, 'Details');
+    await page.waitForTimeout(300);
+    await expectStep(box, 3, 'Details');
+    await expect(page.locator('[data-write-preview]')).toHaveCount(0);
+    await expect(button(box, 'Build it')).toHaveCount(0);
+    expect(sent).toBe(1);
+  } finally { release(); }
+});
 
 test('2, 12: Change the form returns to the question, and a changed answer is checked afresh', async ({ page }) => {
   await world(page);
@@ -373,8 +404,8 @@ test('2, 4: a change reference typed for one account is not used for the next', 
   await pickOption(again.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
   await nextStep(again, 3, 'Details');
   await check(again);
-  await expect(again.locator('.wizard-account')).toHaveText(OTHER.label);
   await expect(footer(again).getByLabel('Change reference', { exact: true })).toHaveValue('');
+  await expect(again.locator('.wizard-account')).toHaveText(OTHER.label);
   await expect(button(again, 'Build it')).toBeDisabled();
   expect(posts.map((p) => p.dry)).toEqual([true, true]);
 });
