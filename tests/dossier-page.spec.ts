@@ -187,7 +187,7 @@ test.describe('palette: indicator search', () => {
     // The 28 named pages include full-form shortcuts and hidden tools.
     // Search result itself stays outside the page list.
     await expect(dialog.getByRole('option')).toHaveCount(28);
-    await expect(dialog.getByRole('option', { name: 'Protected names', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: 'Check risky names', exact: true })).toBeVisible();
     await expect(dialog.getByText(/Search everything for/)).toHaveCount(0);
     await expect(dialog.getByRole('option', { name: /^Dossier$/ })).toHaveCount(0);
   });

@@ -56,11 +56,11 @@ function card(page: Page, title: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Quick jobs — network Where step (spaces + blocks). The space picker now
+// Make a change — network Where step (spaces + blocks). The space picker now
 // reads /api/desk/spaces; the old #provision address opens More options.
 // ---------------------------------------------------------------------------
 
-test.describe('Quick jobs / Network — failed read vs genuine empty', () => {
+test.describe('Make a change / Network — failed read vs genuine empty', () => {
   const spaces = '**/api/desk/spaces*';
   const noSpaces = 'You have no IP spaces yet. Create one in Infoblox first, then come back.';
   const noBlocks = 'You have no address blocks here yet. Create one in Infoblox first, then come back.';

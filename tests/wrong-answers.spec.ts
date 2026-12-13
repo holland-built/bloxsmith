@@ -133,7 +133,7 @@ test('Security: a supplier with no credential count shows a dash and the tab sti
   // The tab is still there: the throw used to replace all of it with the
   // "This tab could not load" box.
   await expect(page.getByText('This tab could not load')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Security', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Security events', level: 1 })).toBeVisible();
 });
 
 test('addresses sort by their numbers when the Network heading is clicked', async ({ page }) => {

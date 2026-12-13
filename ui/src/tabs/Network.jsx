@@ -122,11 +122,11 @@ export default function Network() {
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head net-h1">
-          <PageTitle>Network</PageTitle>
+          <PageTitle>Networks and DHCP</PageTitle>
           <UpdatedPill api={data} tip="When the subnet inventory last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
-      <AboutPage page="Network" />
+      <AboutPage page="Networks and DHCP" />
       {/* The shared strip, as on Infra and Assets (GUI audit B9). */}
       <HeadlineStrip label="Headline numbers" items={headlines(subnets, totals, subnetsStatus, dhcp)} />
       {/* Every direct child of a grid with a layoutKey carries its own panelId,
@@ -351,7 +351,7 @@ function spacePortalUrl(base, id) {
   return `${host}/#/perspective/ipam/address_space/ipam/ip_space/${encodeURIComponent(uuid)}`
 }
 
-// A range in Automate's Edit anything else, with its block or subnet picked.
+// A range in Create or edit an item, with its block or subnet picked.
 const editorUrl = (r) =>
   `#automate?job=edit&type=${r.kind}&id=${encodeURIComponent(r.id)}&q=${encodeURIComponent(r.prefix.split('/')[0])}`
 const KIND_WORD = { address_block: 'address block', subnet: 'subnet' }
@@ -434,9 +434,9 @@ function Overlaps({ panelId, overlaps, only, hp }) {
                               {j > 0 && <span className="text-muted">, </span>}
                               {r.kind === 'address_block' ? (
                                 // An address block has its own menu (right-click or Shift+F10).
-                                <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in Edit anything else`} className="underline">{withSize(r.prefix)}</ItemLink>
+                                <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in Create or edit an item`} className="underline">{withSize(r.prefix)}</ItemLink>
                               ) : (
-                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in Edit anything else`} className="text-link underline">{withSize(r.prefix)}</a>
+                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in Create or edit an item`} className="text-link underline">{withSize(r.prefix)}</a>
                               )}
                             </span>
                           ))}

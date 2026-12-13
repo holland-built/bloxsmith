@@ -17,11 +17,6 @@ export function quickJobMessage(job, reply, { owner, value = '', dnsName, ptr = 
   return reply.warning ? `${message} Note: ${reply.warning}${/[.!?]$/.test(reply.warning) ? '' : '.'}` : message
 }
 
-export function quickPageTitle(job) {
-  const titles = { ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', demo: 'Get a demo ready', edit: 'Edit one item' }
-  return Object.hasOwn(titles, job) ? titles[job] : 'Quick jobs'
-}
-
 export function moreOptionsHref(job) {
   return ['network', 'branch', 'demo'].includes(job) ? `#automate?job=${job}&more=1` : ''
 }

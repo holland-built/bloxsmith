@@ -142,11 +142,11 @@ export default function Audit() {
     <div data-layout="record" className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">
-          <PageTitle>Activity log</PageTitle>
+          <PageTitle>Activity</PageTitle>
           <UpdatedPill api={chain} tip="When Bloxsmith's change record last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
-      <AboutPage page="Activity log" />
+      <AboutPage page="Activity" />
       <TrustStrip chain={chain} entries={entries} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

@@ -26,14 +26,14 @@ test('R2-E1: Demo server says the settings could not be read, and offers no blan
 });
 
 // R2-D1: each load error sits under the box it is about.
-test('R2-D1: Get an address puts "Could not load IP spaces" inside the IP space box', async ({ page }) => {
+test('R2-D1: Reserve an IP puts "Could not load IP spaces" inside the IP space box', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ error: 'x' }, 502)));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await expect(card.getByRole('group', { name: 'IP space', exact: true }).getByText(/Could not load IP spaces/)).toBeVisible();
 });
 
-test('R2-D1: Compare to template puts each load error inside its own box', async ({ page }) => {
+test('R2-D1: Compare a site puts each load error inside its own box', async ({ page }) => {
   await page.route('**/api/templates*', (r) => r.fulfill(json({ error: 'x' }, 500)));
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ error: 'x' }, 502)));
   await page.goto('/#drift');
@@ -44,9 +44,9 @@ test('R2-D1: Compare to template puts each load error inside its own box', async
 });
 
 // R2-D2: plain name for the Drift page.
-test('R2-D2: the Drift page is called "Compare to template", with a Compare button', async ({ page }) => {
+test('R2-D2: the Drift page is called "Compare a site", with a Compare button', async ({ page }) => {
   await page.goto('/#drift');
-  await expect(page.locator('h1').first()).toHaveText(/^Compare to template/);
+  await expect(page.locator('h1').first()).toHaveText(/^Compare a site/);
   await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
   await expect(page.getByText(/drift/i)).toHaveCount(0);
 });
@@ -78,7 +78,7 @@ test('R2-D3: Editor Tags picks the site template and site from lists', async ({ 
 });
 
 // R2-D4 and D6: one name per thing.
-test('R2-D4: Get an address and Provision label the box "IP space"', async ({ page }) => {
+test('R2-D4: Reserve an IP and Provision label the box "IP space"', async ({ page }) => {
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await expect(card.getByRole('combobox', { name: 'IP space', exact: true })).toBeVisible();

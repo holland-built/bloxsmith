@@ -19,7 +19,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await expect(sheet.locator('.astryx-switch:visible')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);
     if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/fix-${phase}-${theme}-${width}-tenant.png` });
-    for (const name of ['Show the Health Check report', 'Ask for a change reference']) {
+    for (const name of ['Show the Grid health report', 'Ask for a change reference']) {
       await expect(sheet.getByRole('switch', { name, exact: true })).toBeVisible();
     }
     await sheet.getByRole('button', { name: 'Pages', exact: true }).click();

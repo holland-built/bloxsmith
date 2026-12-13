@@ -46,14 +46,14 @@ async function addToInfra(page: Page) {
   // The name starts as the chart's own sentence.
   await expect(page.getByLabel('Name on the page')).toHaveValue('Top 10 kinds of change by DHCP lease changes, last 7 days');
   await page.getByLabel('Name on the page').fill(NAME);
-  await pickOption(page.getByLabel('Page', { exact: true }), { label: 'Infra' });
+  await pickOption(page.getByLabel('Page', { exact: true }), { label: 'Servers and services' });
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added to Infra.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Added to Servers and services.' })).toBeVisible();
 }
 
 test('a chart added to a page shows there as a panel, and stays after a reload', async ({ page }) => {
   await addToInfra(page);
-  await page.getByRole('link', { name: 'Open Infra' }).click();
+  await page.getByRole('link', { name: 'Open Servers and services' }).click();
   await expect(page).toHaveURL(/#infra$/);
   await expect(saved(page)).toHaveCount(1);
   await expect(saved(page).locator('h2')).toHaveText(NAME);
@@ -101,7 +101,7 @@ test('Remove in the About takes it off the page for good', async ({ page }) => {
   await addToInfra(page);
   await page.goto('/#infra');
   await page.getByRole('button', { name: `About: ${NAME}`, exact: true }).click();
-  await expect(page.getByText('A chart you made in Charts and added to this page.')).toBeVisible();
+  await expect(page.getByText('A chart you made in Build a chart and added to this page.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove from this page' }).click();
   await expect(saved(page)).toHaveCount(0);
   await page.reload();

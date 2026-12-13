@@ -130,7 +130,7 @@ function useRole() {
 }
 
 // The full form under More options on Automate: mode is 'subnet' (Make a new
-// network), 'site' (Set up a branch office) or 'seed' (Get a demo ready). seed
+// network), 'site' (Build a site) or 'seed' (Build a demo). seed
 // is what was typed on the short form.
 export default function Provision({ mode, seed }) {
   const role = useRole()

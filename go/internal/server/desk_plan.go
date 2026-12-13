@@ -97,8 +97,8 @@ func parsePlan(raw string) ([]map[string]any, string) {
 // jobTitles and answerLabels are the words on the Automate page
 // (ui/src/lib/automateJobs.js and each job's form), for checkJob's sentences.
 var jobTitles = map[string]string{
-	"ip": "Get an IP address", "dns": "Add a DNS name", "network": "Make a new network",
-	"branch": "Set up a branch office", "demo": "Get a demo ready",
+	"ip": "Reserve an IP", "dns": "Add a DNS record", "network": "Create a network",
+	"branch": "Build a site", "demo": "Build a demo",
 }
 
 var answerLabels = map[string]string{

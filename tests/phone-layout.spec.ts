@@ -132,7 +132,7 @@ test('Do a job on a desktop: one 560px column contains the steps and choices', a
   expect(form.x - container.x).toBeCloseTo((container.width - form.width) / 2, 0);
   await expect(job.getByRole('list', { name: 'Steps' })).toBeVisible();
   await expect(job.getByRole('radio')).toHaveCount(5);
-  await expect(page.getByRole('navigation', { name: 'Automate jobs' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Jobs' })).toHaveCount(0);
 });
 
 test('the phone logo and the setup close button keep their size', async ({ page }) => {

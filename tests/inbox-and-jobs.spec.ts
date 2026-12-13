@@ -155,16 +155,16 @@ test('the side menu lists jobs once and marks a bookmarked address job', async (
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#selfservice');
   const rail = page.locator('[data-job-rail]');
-  await expect(rail.getByRole('button', { name: 'Automate pages' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(rail.getByRole('group', { name: 'Automate', exact: true }).getByRole('link')).toHaveText([
-    'Quick jobs', 'Get an address', 'Build a network or site', 'Edit one item', 'Block or allow sites', 'Undo and history',
+  await expect(rail.getByRole('button', { name: 'Make a change pages' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(rail.getByRole('group', { name: 'Make a change', exact: true }).getByRole('link')).toHaveText([
+    'Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites',
   ]);
-  await expect(rail.getByRole('link', { name: 'Get an address', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('link', { name: 'Reserve an IP', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(rail.locator(':scope > a')).toHaveCount(0);
-  await expect(page.locator('main h1')).toHaveText('Get an address');
+  await expect(page.locator('main h1')).toHaveText('Reserve an IP');
 });
 
-test('on a phone All pages holds the three groups without a duplicate bottom bar', async ({ page }) => {
+test('on a phone All pages holds the six groups without a duplicate bottom bar', async ({ page }) => {
   await installBaselineWorld(page);
   await feeds(page, {});
   await page.setViewportSize({ width: 390, height: 844 });
@@ -173,10 +173,10 @@ test('on a phone All pages holds the three groups without a duplicate bottom bar
   await expect(page.locator('[data-job-rail]')).toBeHidden();
   await page.getByRole('button', { name: 'All pages', exact: true }).click();
   const menu = page.getByRole('menu', { name: 'All pages' });
-  await expect(menu.getByRole('group')).toHaveCount(3);
-  await expect(menu.getByRole('menuitem')).toHaveCount(24);
-  await expect(menu.getByRole('menuitem', { name: 'Demo data', exact: true })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Protected names', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('group')).toHaveCount(6);
+  await expect(menu.getByRole('menuitem')).toHaveCount(28);
+  await expect(menu.getByRole('menuitem', { name: 'Regional sites', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Check risky names', exact: true })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

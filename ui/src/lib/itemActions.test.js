@@ -20,11 +20,11 @@ test('a zone is edited as a DNS zone, searched without its root dot', () => {
 })
 
 test('each kind offers exactly the menu words, in order', () => {
-  assert.deepEqual(labels(itemActions({ kind: 'space', q: 'Corp', id: 'ipam/ip_space/s1' })), ['Open', 'Add a network here', 'Build a site here', 'Show overlaps'])
-  assert.deepEqual(labels(itemActions({ kind: 'block', q: '10.0.0.0/8', id: 'ipam/address_block/b1', space: 'ipam/ip_space/s1' })), ['Open', 'Add a network inside', 'Copy'])
-  assert.deepEqual(labels(itemActions({ kind: 'network', q: '10.1.0.0/24', id: 'ipam/subnet/n1' })), ['Open', 'Get a free address', 'Reserve an address', 'Add a DHCP range', 'Edit', 'Copy'])
+  assert.deepEqual(labels(itemActions({ kind: 'space', q: 'Corp', id: 'ipam/ip_space/s1' })), ['Open', 'Create a network here', 'Build a site here', 'Show overlaps'])
+  assert.deepEqual(labels(itemActions({ kind: 'block', q: '10.0.0.0/8', id: 'ipam/address_block/b1', space: 'ipam/ip_space/s1' })), ['Open', 'Create a network inside', 'Copy'])
+  assert.deepEqual(labels(itemActions({ kind: 'network', q: '10.1.0.0/24', id: 'ipam/subnet/n1' })), ['Open', 'Reserve an IP', 'Reserve an IP for one device', 'Add a DHCP range', 'Edit', 'Copy'])
   assert.deepEqual(labels(itemActions({ kind: 'address', q: '10.1.0.5' })), ['Open', 'Reserve it', 'Copy'])
-  assert.deepEqual(labels(itemActions({ kind: 'zone', q: 'acme.corp.' })), ['Open', 'Add a record', 'Edit', 'Copy'])
+  assert.deepEqual(labels(itemActions({ kind: 'zone', q: 'acme.corp.' })), ['Open', 'Add a DNS record', 'Edit', 'Copy'])
 })
 
 test('an IP space carries itself into each job, by id when it has one', () => {
@@ -37,7 +37,7 @@ test('an IP space carries itself into each job, by id when it has one', () => {
   assert.equal(hrefOf(itemActions({ kind: 'space', q: 'Corp' }), 'network'), '#automate?job=network&space=Corp')
 })
 
-test('an address block opens in the Editor and carries its space and id into Make a new network', () => {
+test('an address block opens in the Editor and carries its space and id into Create a network', () => {
   const a = itemActions({ kind: 'block', q: '10.0.0.0/8', id: 'ipam/address_block/b1', space: 'ipam/ip_space/s1' })
   assert.equal(hrefOf(a, 'open'), '#automate?job=edit&type=address_block&id=ipam%2Faddress_block%2Fb1&q=10.0.0.0')
   assert.equal(hrefOf(a, 'network'), '#automate?job=network&space=ipam%2Fip_space%2Fs1&block=ipam%2Faddress_block%2Fb1')

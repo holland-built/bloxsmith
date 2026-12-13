@@ -17,7 +17,7 @@ test('each page is in its group and no other', () => {
   assert.ok(pageOn(only('health'), 'dossier'))
 })
 
-test('Get a demo ready is Demo; branch office is Product', () => {
+test('Build a demo is Demo; Build a site is Product', () => {
   assert.ok(jobOn(only('demo'), 'demo'))
   assert.ok(!jobOn(only('product'), 'demo'))
   assert.ok(jobOn(only('product'), 'branch'))

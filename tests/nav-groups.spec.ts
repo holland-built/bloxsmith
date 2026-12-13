@@ -5,7 +5,7 @@ import { installBaselineWorld } from './page-fixtures';
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Every page stays reachable. Since 2026-11-09 the page menu down the left
-// side holds one list in three collapsible groups, and the header's "All pages" menu is for phones only. The
+// side holds one list in six collapsible groups, and the header's "All pages" menu is for phones only. The
 // All pages tests below therefore run at phone width.
 //
 //   (a) every hash id still renders its own tab, unchanged
@@ -17,47 +17,51 @@ test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 // without this spec dictating copy.
 const TAB_HEADINGS: [string, string][] = [
   ['overview', 'Overview'],
-  ['daily', 'Daily report'],
-  ['best-practices', 'Health check'],
-  ['value', 'Results'],
-  ['visibility', 'Visibility'],
-  ['network', 'Network'],
+  ['daily', 'Morning review'],
+  ['best-practices', 'Check setup'],
+  ['value', 'Monthly results'],
+  ['visibility', 'Coverage gaps'],
+  ['network', 'Networks and DHCP'],
   ['dns', 'DNS'],
-  ['security', 'Security'],
-  ['infra', 'Servers'],
-  ['assets', 'Devices'],
+  ['security', 'Security events'],
+  ['infra', 'Servers and services'],
+  ['assets', 'Devices and IP history'],
   ['incidents', 'Incidents'],
-  ['audit', 'Activity log'],
-  ['changes', 'What changed'],
-  ['automate', 'Quick jobs'],
-  ['drift', 'Compare to template'],
-  ['lists', 'Block or allow sites'],
-  ['protected-names', 'Protected names'],
-  ['protected-demo', 'Demo sandbox'],
-  ['made', 'Undo and history'],
+  ['audit', 'Activity'],
+  ['changes', 'Changes by item'],
+  ['automate', 'Make a change'],
+  ['drift', 'Compare a site'],
+  ['lists', 'Block or allow websites'],
+  ['protected-names', 'Check risky names'],
+  ['protected-demo', 'Practise with a risky name'],
+  ['made', 'Undo a job'],
   ['demo', 'Demo server'],
   ['lab', 'Build a lab'],
   ['ai', 'Ask AI'],
-  ['chart', 'Charts'],
-  ['selfservice', 'Get an address'],
-  ['provision', 'Build a network or site'],
-  ['editor', 'Edit one item'],
-  ['demo-data', 'Demo data'],
-  ['automate?job=demo', 'Get a demo ready'],
+  ['chart', 'Build a chart'],
+  ['selfservice', 'Reserve an IP'],
+  ['provision', 'Create a network'],
+  ['editor', 'Create or edit an item'],
+  ['demo-data', 'Regional sites'],
+  ['automate?job=demo', 'Build a demo'],
 ];
 
-const GROUP_LABELS = ['Dashboard', 'Automate', 'Demo'];
+const GROUP_LABELS = ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'];
 
-// These are the visible menu choices. Older hidden routes are tested above.
+// These are the visible menu choices. Search result is the only hidden page.
 const GROUP_TABS: Record<string, string[]> = {
-  Dashboard: ['Overview', 'Daily report', 'Network', 'DNS', 'Devices', 'Servers', 'Security', 'Incidents', 'What changed', 'Activity log', 'Health check', 'Results', 'Compare to template', 'Charts', 'Ask AI'],
-  Automate: ['Quick jobs', 'Get an address', 'Build a network or site', 'Edit one item', 'Block or allow sites', 'Undo and history'],
-  Demo: ['Demo server', 'Demo data', 'Get a demo ready'],
+  Overview: ['Overview', 'Morning review', 'Ask AI'],
+  Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
+  'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
+  History: ['Changes by item', 'Activity', 'Undo a job'],
+  Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
+  Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
 const MENU_HREFS = [
-  '#overview', '#daily', '#network', '#dns', '#assets', '#infra', '#security', '#incidents', '#changes', '#audit',
-  '#best-practices', '#value', '#drift', '#chart', '#ai', '#automate', '#automate?job=ip',
-  '#automate?job=network&more=1', '#automate?job=edit', '#lists', '#made', '#demo', '#demo-data', '#automate?job=demo',
+  '#overview', '#daily', '#ai', '#network', '#dns', '#assets', '#infra', '#security', '#incidents', '#protected-names',
+  '#automate', '#automate?job=ip', '#automate?job=network&more=1', '#automate?job=edit', '#lists',
+  '#changes', '#audit', '#made', '#automate?job=demo', '#demo', '#demo-data', '#lab', '#protected-demo',
+  '#best-practices', '#value', '#drift', '#chart', '#visibility',
 ];
 
 const MENU = 'header button[data-menu]';
@@ -246,12 +250,12 @@ test('the open menu owns focus, and arrow keys move within it instead of scrolli
   await page.keyboard.press('ArrowDown');
   expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#daily' });
   await page.keyboard.press('End');
-  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#automate?job=demo' });
+  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#visibility' });
   // Wraps both ways.
   await page.keyboard.press('ArrowDown');
   expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#overview' });
   await page.keyboard.press('ArrowUp');
-  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#automate?job=demo' });
+  expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#visibility' });
   await page.keyboard.press('Home');
   expect(await focusedHref()).toEqual({ role: 'menuitem', href: '#overview' });
 
@@ -286,13 +290,13 @@ test('activating a menu item moves focus into the new tab and announces it', asy
 });
 
 // role="menu" may own menuitems, groups and separators — not bare divs.
-test('the menu keeps the three groups as real groups', async ({ page }) => {
+test('the menu keeps the six groups as real groups', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?cb=groups-390#overview');
   await page.locator(MENU).click();
 
   const groups = page.locator('header [role="menu"] > [role="group"]');
-  await expect(groups).toHaveCount(3);
+  await expect(groups).toHaveCount(6);
   expect(await groups.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(GROUP_LABELS);
   for (const label of GROUP_LABELS) {
     await expect(
@@ -348,7 +352,7 @@ test('the settings sheet is a real modal dialog: focus, trap, Escape, return', a
 });
 
 // ---------------------------------------------------------------------------
-// The side menu is the same three groups, with no repeated shortcut row.
+// The side menu is the same six groups, with no repeated shortcut row.
 test('the page menu reaches every visible page, and lists each once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
@@ -368,17 +372,16 @@ test('a group folds, stays as you left it after a reload, and opens for its curr
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const nav = page.locator('nav[aria-label="Pages"]');
-  const demo = nav.getByRole('button', { name: 'Demo pages' });
-  await expect(demo).toHaveAttribute('aria-expanded', 'false');
-  await demo.click();
-  await expect(nav.getByRole('link', { name: 'Demo data', exact: true })).toBeVisible();
-  await page.reload();
+  const demo = nav.getByRole('button', { name: 'Demos pages' });
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toBeVisible();
   await demo.click();
-  await expect(nav.getByRole('link', { name: 'Demo data', exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(demo).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toHaveCount(0);
   await page.goto('/#demo-data');
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'Demo data', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('widening the window past phone size closes an open All pages menu and keeps focus visible', async ({ page }) => {

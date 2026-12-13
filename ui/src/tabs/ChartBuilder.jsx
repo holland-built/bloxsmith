@@ -568,10 +568,10 @@ export default function ChartBuilder() {
   return (
     <div className="w-full px-6 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-1">
-        <PageTitle>Charts</PageTitle>
+        <PageTitle>Build a chart</PageTitle>
         <Switch checked={cube} onChange={setCubeNames} label="Show technical names" />
       </div>
-      <AboutPage page="Charts" />
+      <AboutPage page="Build a chart" />
       {options.loading ? <Skeleton h={220} /> : options.error || !options.data?.combos ? (
         <FeedUnavailable label="The chart menus could not be loaded" />
       ) : (

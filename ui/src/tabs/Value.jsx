@@ -52,8 +52,8 @@ export default function Value() {
     <div className="vl-page">
       <header className="vl-head">
         <div>
-          <PageTitle className="mb-1">Results</PageTitle>
-          <AboutPage page="Results" />
+          <PageTitle className="mb-1">Monthly results</PageTitle>
+          <AboutPage page="Monthly results" />
           {m.range && <p className="vl-range">{m.range}{[security, platform, daily, runs, vault, audit].some((f) => f.error && f.data) ? ' · last check failed for some data; showing the readings from before' : ''}</p>}
         </div>
         <span className="inline-flex flex-wrap items-center gap-2">

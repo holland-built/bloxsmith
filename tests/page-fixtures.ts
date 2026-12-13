@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { expect } from '@playwright/test';
 import CHART_OPTIONS from './chart-options.json';
 
 // Synthetic API responses for tests/page-baseline.spec.ts (tier 2 of
@@ -903,7 +904,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
     { method: 'GET', path: '/api/templates', body: TEMPLATES, required: true },
   ],
-  // Automate opens on Get an IP address (2026-12-01): Get an address,
+  // Automate opens on Reserve an IP (2026-12-01): Reserve an IP,
   // Provision and the Editor are jobs on it now, and their addresses open it.
   automate: [
     // The wizard reads the IP spaces only when the Where step opens, so the first
@@ -953,7 +954,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/lists/never-add', body: { ok: true, sites: [] }, required: true },
     { method: 'GET', path: '/api/lists/watches', body: { ok: true, watches: {} }, required: true },
     { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
-    // The "Made here" list under the form, as on Get an address.
+    // The "Made here" list under the form, as on Reserve an IP.
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
   ],
   demo: [{ method: 'GET', path: '/api/demo/status', body: DEMO_STATUS, required: true }],
@@ -1226,10 +1227,10 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
 // automate-one-list.spec.ts. Keep this helper on the full-form address so a
 // field/preview regression is still tested in its original shared component.
 const TASK_JOB = {
-  address: ['ip', 'Get an IP address'],
-  record: ['dns', 'Add a DNS name'],
-  records: ['records', 'Change a DNS record'],
-  addresses: ['giveback', 'Give back an address'],
+  address: ['ip', 'Reserve an IP'],
+  record: ['dns', 'Add a DNS record'],
+  records: ['records', 'Edit DNS record'],
+  addresses: ['giveback', 'Return an IP'],
 } as const;
 export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
   const [job, title] = TASK_JOB[task];
@@ -1250,8 +1251,8 @@ export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
 }
 
 const QUICK_JOB: Record<string, string> = {
-  'Get an IP address': 'ip', 'Add a DNS name': 'dns', 'Make a new network': 'network',
-  'Set up a branch office': 'branch', 'Get a demo ready': 'demo',
+  'Reserve an IP': 'ip', 'Add a DNS record': 'dns', 'Create a network': 'network',
+  'Build a site': 'branch', 'Build a demo': 'demo',
 };
 
 /** Picks a quick job and opens Where, or opens one of the existing full forms. */
@@ -1268,7 +1269,7 @@ export async function openJob(page: Page, title: string) {
   }
   // Full forms still have their own links. They can also be opened from a
   // quick wizard via the same public job address used by the main side list.
-  const full = { 'Describe a job': 'describe', 'Give back an address': 'giveback', 'Change a DNS record': 'records', 'Edit anything else': 'edit' }[title];
+  const full = { 'Describe a job': 'describe', 'Return an IP': 'giveback', 'Edit DNS record': 'records', 'Create or edit an item': 'edit' }[title];
   if (full) {
     await page.evaluate((job) => { window.location.hash = `automate?job=${job}${job === 'edit' ? '&step=1' : ''}`; }, full);
     const form = page.locator(`[data-automate-job="${full}"]:visible`);
@@ -1276,7 +1277,7 @@ export async function openJob(page: Page, title: string) {
     await form.getByRole('heading', { level: 2, name: full === 'edit' ? 'What kind of thing' : title, exact: true }).waitFor();
     return form;
   }
-  const nav = page.getByRole('navigation', { name: 'Automate jobs' });
+  const nav = page.getByRole('navigation', { name: 'Jobs' });
   // The page loads after the app shell, so wait for the list to exist. On a
   // phone it opens on request.
   await page.locator('#automate-jobs').waitFor({ state: 'attached' });
@@ -1289,6 +1290,15 @@ export async function openJob(page: Page, title: string) {
 
 // Provision's three modes are the full forms under More options on three of
 // Automate's jobs (2026-12-01).
+// Opens a group of the side menu, and leaves one that is already open alone.
+// Every group starts open on a first visit (2026-12-13).
+export async function openMenuGroup(page: Page, name: string) {
+  const button = page.locator('[data-job-rail]').getByRole('button', { name: `${name} pages`, exact: true });
+  await expect(button).toBeVisible();
+  if (await button.getAttribute('aria-expanded') === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
 const MODE_JOB = { Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as const;
 /** Opens the full form a Provision mode became, as a link would. */
 export async function openMode(page: Page, mode: keyof typeof MODE_JOB) {

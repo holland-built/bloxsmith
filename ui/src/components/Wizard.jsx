@@ -3,7 +3,7 @@ import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence, PreviewApply } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems } from '../lib/wizardState.js'
-import { JOB_GROUPS } from '../lib/automateJobs.js'
+import { JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { moreOptionsHref } from '../lib/quickJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
@@ -23,8 +23,8 @@ export function JobChoices({ job, account, onPick, allowed = () => true }) {
   </fieldset>
     <nav aria-label="Other things you can do" className="flex flex-col gap-2 text-copy">
       <p>Other things you can do</p>
-      {[['describe', 'Describe a job'], ['giveback', 'Give back an address'], ['records', 'Change a DNS record']].filter(([id]) => allowed(id)).map(([id, label]) =>
-        <a key={id} className={`text-link underline ${FOCUS_RING}`} href={`#automate?job=${id}`}>{label}</a>)}
+      {['describe', 'giveback', 'records'].filter((id) => allowed(id)).map((id) =>
+        <a key={id} className={`text-link underline ${FOCUS_RING}`} href={`#automate?job=${id}`}>{JOB_TITLES[id]}</a>)}
     </nav></>
 }
 

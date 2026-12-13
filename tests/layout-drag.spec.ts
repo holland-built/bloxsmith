@@ -707,7 +707,7 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   incidents: 5,
   audit: 3,
   changes: 2,
-  // Provision's Subnet form, under More options on Make a new network since
+  // Provision's Subnet form, under More options on Create a network since
   // 2026-12-01: its two panels, plus Automate's made list below the job.
   'automate?job=network&more=1': 3,
   'demo-data': 4, // The reused seed form, before any preview or run.

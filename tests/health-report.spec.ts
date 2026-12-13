@@ -10,7 +10,7 @@ async function world(page: Page, { on = true, health = true } = {}) {
   const writes: unknown[] = [];
   await page.addInitScript(() => {
     localStorage.setItem('bloxsmith.nav.full', '1');
-    localStorage.setItem('bloxsmith.nav.open', '["dashboard"]');
+    localStorage.setItem('bloxsmith.nav.open', '["reports"]');
   });
   await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { product: true, health, demo: true } }));
   await page.route('**/api/vault/write-target', r => json(r, { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: enabled }));
@@ -29,7 +29,7 @@ const map = (p: Page) => report(p).getByRole('button', { name: 'Download network
 for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account'}) hides menu and names its switch without a data call`, async ({ page }) => {
   const w = await world(page, { on: groupOff, health: !groupOff });
   await page.goto('/#health-report');
-  await expect(report(page)).toContainText(groupOff ? 'Turn on the “Health check” group' : 'Turn on “Show the Health Check report”');
+  await expect(report(page)).toContainText(groupOff ? 'Turn on the “Health check” group' : 'Turn on “Show the Grid health report”');
   await expect(page.locator('a[href="#health-report"]')).toHaveCount(0);
   await expect(print(page)).toBeDisabled(); await expect(map(page)).toBeDisabled(); expect(w.calls()).toBe(0);
 });
@@ -88,10 +88,10 @@ test('read-only account can flip the setting using the keyboard', async ({ page 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
-  const toggle = dialog.getByRole('switch', { name: 'Show the Health Check report' });
+  const toggle = dialog.getByRole('switch', { name: 'Show the Grid health report' });
   await expect(toggle).toBeVisible(); await expect(dialog).toContainText('Read-only');
   await toggle.focus(); await page.keyboard.press('Space'); await expect(toggle).toBeChecked();
-  await expect(dialog).toContainText('On: the Health Check report page shows in the menu.');
+  await expect(dialog).toContainText('On: the Grid health report page shows in the menu.');
   expect(w.writes).toEqual([{ health_report: true }]);
   await toggle.click(); await expect(toggle).not.toBeChecked();
   expect(w.writes).toEqual([{ health_report: true }, { health_report: false }]);
@@ -232,7 +232,7 @@ for (const role of ['viewer', 'operator']) test(`${role} cannot change the repor
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
-  await expect(dialog.getByRole('switch', { name: 'Show the Health Check report' })).toBeDisabled();
+  await expect(dialog.getByRole('switch', { name: 'Show the Grid health report' })).toBeDisabled();
   await expect(dialog).toContainText('Only an admin can change this');
   expect(w.writes).toEqual([]);
 });
@@ -240,7 +240,7 @@ for (const role of ['viewer', 'operator']) test(`${role} cannot change the repor
 test('Open Settings selects the relevant settings area', async ({ page }) => {
   await world(page, { on: false }); await page.goto('/#health-report');
   await report(page).getByRole('button', { name: 'Open Settings', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('switch', { name: 'Show the Health Check report' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('switch', { name: 'Show the Grid health report' })).toBeVisible();
 });
 const factSections = ['services', 'service_inventory', 'portal_licences', 'overlaps', 'ip_space_utilization', 'fullest_subnets'];
 const factNames = ['Service rollup', 'Service inventory', 'Portal licences', 'Overlapping address space', 'IP space use', 'Fullest subnets'];

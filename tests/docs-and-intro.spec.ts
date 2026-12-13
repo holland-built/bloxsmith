@@ -4,16 +4,18 @@ import { installBaselineWorld } from './page-fixtures';
 
 const docs = readFileSync('docs/TABS.md', 'utf8');
 const PAGES: [string, string][] = [
-  ['overview', 'Overview'], ['daily', 'Daily report'], ['network', 'Network'], ['dns', 'DNS'],
-  ['assets', 'Devices'], ['infra', 'Servers'], ['security', 'Security'], ['incidents', 'Incidents'],
-  ['changes', 'What changed'], ['audit', 'Activity log'], ['best-practices', 'Health check'],
-  ['value', 'Results'], ['drift', 'Compare to template'], ['chart', 'Charts'], ['ai', 'Ask AI'],
-  ['automate', 'Quick jobs'], ['automate?job=ip', 'Get an address'],
-  ['automate?job=network&more=1', 'Build a network or site'], ['automate?job=edit', 'Edit one item'],
-  ['lists', 'Block or allow sites'], ['made', 'Undo and history'],
-  ['demo', 'Demo server'], ['demo-data', 'Demo data'], ['automate?job=demo', 'Get a demo ready'],
-  ['visibility', 'Visibility'], ['protected-names', 'Protected names'],
-  ['protected-demo', 'Demo sandbox'], ['lab', 'Build a lab'],
+  ['overview', 'Overview'], ['daily', 'Morning review'], ['network', 'Networks and DHCP'], ['dns', 'DNS'],
+  ['assets', 'Devices and IP history'], ['infra', 'Servers and services'], ['security', 'Security events'], ['incidents', 'Incidents'],
+  ['changes', 'Changes by item'], ['audit', 'Activity'], ['best-practices', 'Check setup'],
+  ['value', 'Monthly results'], ['drift', 'Compare a site'], ['chart', 'Build a chart'], ['ai', 'Ask AI'],
+  ['automate', 'Make a change'], ['automate?job=ip', 'Reserve an IP'],
+  ['automate?job=network&more=1', 'Create a network'], ['automate?job=edit', 'Create or edit an item'],
+  ['automate?job=branch', 'Build a site'], ['automate?job=dns', 'Add a DNS record'], ['automate?job=describe', 'Describe a job'],
+  ['automate?job=giveback', 'Return an IP'], ['automate?job=records', 'Edit DNS record'], ['automate?job=network', 'Create a network'],
+  ['lists', 'Block or allow websites'], ['made', 'Undo a job'],
+  ['demo', 'Demo server'], ['demo-data', 'Regional sites'], ['automate?job=demo', 'Build a demo'],
+  ['visibility', 'Coverage gaps'], ['protected-names', 'Check risky names'],
+  ['protected-demo', 'Practise with a risky name'], ['lab', 'Build a lab'],
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -21,12 +23,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [route, name] of PAGES) {
-  test(`${name}: title, about block and Help use the same words`, async ({ page }) => {
+  test(`#${route} ${name}: title, about block and Help use the same words`, async ({ page }) => {
     const section = docs.split(`\n## ${name}\n`)[1]?.split('\n## ')[0];
     expect(section, 'the menu name must match a page heading in TABS.md').toBeTruthy();
     const lead = section!.trimStart().split('\n').slice(0, 3).map((line) => line.slice(line.indexOf(': ') + 2));
     await page.goto(`/#${route}`);
     await expect(page.locator('main h1').first()).toHaveText(name);
+    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
     const about = page.locator('main [data-about-page]');
     await expect(about).toHaveCount(1);
     await expect(about).toHaveAttribute('data-about-page', name);
@@ -61,12 +64,12 @@ for (const [route, name] of PAGES) {
   });
 }
 
-for (const name of ['Security', 'Incidents']) {
-  test(`${name} stays in Dashboard and names its write risk in words`, async ({ page }) => {
+for (const [id, name] of [['security', 'Security events'], ['incidents', 'Incidents']]) {
+  test(`${name} is in Investigate and names its write risk in words`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/#${name.toLowerCase()}`);
-    const dashboard = page.locator('[data-job-rail]').getByRole('group', { name: 'Dashboard', exact: true });
-    await expect(dashboard.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.goto(`/#${id}`);
+    const investigate = page.locator('[data-job-rail]').getByRole('group', { name: 'Investigate', exact: true });
+    await expect(investigate.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator(`[data-about-page="${name}"] dd`).nth(2)).toContainText('Changes your Infoblox');
   });
 }
@@ -115,14 +118,14 @@ test('Demo server Help opens its setup guide without leaving the app', async ({ 
 test('typed and palette demo shortcuts open the demo job with its own introduction', async ({ page }) => {
   await page.goto('/#demo-ready');
   await expect(page).toHaveURL(/#automate\?job=demo$/);
-  await expect(page.locator('main h1')).toHaveText('Get a demo ready');
-  await expect(page.locator('[data-about-page]')).toHaveAttribute('data-about-page', 'Get a demo ready');
-  await expect(page.getByRole('radio', { name: 'Get a demo ready', exact: true })).toBeChecked();
+  await expect(page.locator('main h1')).toHaveText('Build a demo');
+  await expect(page.locator('[data-about-page]')).toHaveAttribute('data-about-page', 'Build a demo');
+  await expect(page.getByRole('radio', { name: 'Build a demo', exact: true })).toBeChecked();
   await page.goto('/#overview');
   await page.keyboard.press('ControlOrMeta+k');
   const palette = page.getByRole('dialog');
-  await palette.getByRole('combobox').fill('Get a demo ready');
-  await palette.getByRole('option', { name: /Get a demo ready/ }).first().click();
+  await palette.getByRole('combobox').fill('Build a demo');
+  await palette.getByRole('option', { name: /Build a demo/ }).first().click();
   await expect(page).toHaveURL(/#automate\?job=demo$/);
   await expect(page.locator('[data-automate-job="demo"]')).toBeVisible();
 });

@@ -1,5 +1,5 @@
-- main "Daily report page":
-  - heading "Daily report" [level=1]
+- main "Morning review page":
+  - heading "Morning review" [level=1]
   - text: /Updated \d+:\d+ PM/
   - term: What it is for
   - definition: See the issues to review today.

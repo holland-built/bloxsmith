@@ -69,12 +69,12 @@ test('the scan reads what follows a comment on the same line, and nothing inside
   assert.deepEqual(hits, [1, 4], 'the word after a comment on lines 1 and 4 must be seen, and no comment text')
 })
 
-test('the menu groups are Dashboard, Automate, Demo', () => {
+test('the menu has the six groups, in order', () => {
   const app = fs.readFileSync(path.join(SRC, 'App.jsx'), 'utf8')
   const block = /const GROUPS = \[([\s\S]*?)\n\]/.exec(app)
   assert.ok(block, 'App.jsx no longer declares the menu as `const GROUPS = [`')
   const labels = [...block[1].matchAll(/label: '([^']+)'/g)].map((m) => m[1])
-  assert.deepEqual(labels, ['Dashboard', 'Automate', 'Demo'])
+  assert.deepEqual(labels, ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'])
 })
 
 test('no sentence, label or message in the app says "estate"', () => {

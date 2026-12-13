@@ -94,7 +94,7 @@
   },
   {
     "id": "daily-open-issues",
-    "page": "Daily report",
+    "page": "Morning review",
     "name": "Open Issues",
     "kind": "rest",
     "source": "the subnet, host and zone lists",
@@ -103,7 +103,7 @@
   },
   {
     "id": "daily-security-today",
-    "page": "Daily report",
+    "page": "Morning review",
     "name": "Security Today",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -112,7 +112,7 @@
   },
   {
     "id": "daily-top-capacity-risks",
-    "page": "Daily report",
+    "page": "Morning review",
     "name": "Top Capacity Risks",
     "kind": "rest",
     "source": "the subnet list",
@@ -121,7 +121,7 @@
   },
   {
     "id": "daily-hosts-attention",
-    "page": "Daily report",
+    "page": "Morning review",
     "name": "Hosts Needing Attention",
     "kind": "rest",
     "source": "the host list",
@@ -130,7 +130,7 @@
   },
   {
     "id": "daily-dns-zone-issues",
-    "page": "Daily report",
+    "page": "Morning review",
     "name": "DNS Zone Issues",
     "kind": "rest",
     "source": "the DNS zone list",
@@ -139,7 +139,7 @@
   },
   {
     "id": "network-utilization-distribution",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "Utilization Distribution",
     "kind": "rest",
     "source": "the subnet list",
@@ -148,7 +148,7 @@
   },
   {
     "id": "network-ipam-spaces",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "IPAM Spaces — Top Used",
     "kind": "rest",
     "source": "the IP space tree",
@@ -157,7 +157,7 @@
   },
   {
     "id": "network-overlaps",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "Overlapping ranges",
     "kind": "rest",
     "source": "the address block list and the subnets not inside a block",
@@ -166,7 +166,7 @@
   },
   {
     "id": "network-cloud-plan",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "Cloud: planned vs built",
     "kind": "rest",
     "source": "the subnet list and the IP space list",
@@ -175,7 +175,7 @@
   },
   {
     "id": "network-dhcp-leases",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "DHCP Leases",
     "kind": "rest",
     "source": "the DHCP lease list",
@@ -184,7 +184,7 @@
   },
   {
     "id": "network-dhcp-requests",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "DHCP Requests",
     "kind": "cube",
     "source": "Infoblox's DHCP server metrics",
@@ -193,7 +193,7 @@
   },
   {
     "id": "network-exhaustion",
-    "page": "Network",
+    "page": "Networks and DHCP",
     "name": "Which Subnets Run Out First?",
     "kind": "rest",
     "source": "the subnet list",
@@ -305,7 +305,7 @@
   },
   {
     "id": "security-threat-events",
-    "page": "Security",
+    "page": "Security events",
     "name": "Threat Events by hour",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -314,7 +314,7 @@
   },
   {
     "id": "security-response-summary",
-    "page": "Security",
+    "page": "Security events",
     "name": "Response Summary",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -323,7 +323,7 @@
   },
   {
     "id": "security-triage-inbox",
-    "page": "Security",
+    "page": "Security events",
     "name": "Triage Inbox",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -332,7 +332,7 @@
   },
   {
     "id": "security-inventory",
-    "page": "Security",
+    "page": "Security events",
     "name": "Security Inventory",
     "kind": "rest",
     "source": "the security policy, feed and service lists",
@@ -341,7 +341,7 @@
   },
   {
     "id": "security-lookalike-domains",
-    "page": "Security",
+    "page": "Security events",
     "name": "Lookalike Domains",
     "kind": "rest",
     "source": "Infoblox's lookalike domain service",
@@ -350,7 +350,7 @@
   },
   {
     "id": "security-axur-incidents",
-    "page": "Security",
+    "page": "Security events",
     "name": "Axur Supplier Risk",
     "kind": "vendor",
     "source": "Axur's supplier risk service",
@@ -359,7 +359,7 @@
   },
   {
     "id": "security-ctem-exposure",
-    "page": "Security",
+    "page": "Security events",
     "name": "CTEM Exposure",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -368,7 +368,7 @@
   },
   {
     "id": "security-threat-feed-activity",
-    "page": "Security",
+    "page": "Security events",
     "name": "Threat Feed Activity",
     "kind": "cube",
     "source": "Infoblox's security hit records",
@@ -384,7 +384,7 @@
   },
   {
     "id": "security-soc-insights",
-    "page": "Security",
+    "page": "Security events",
     "name": "Threat insights",
     "kind": "rest",
     "source": "Infoblox IQ for Threat Defense insights",
@@ -393,7 +393,7 @@
   },
   {
     "id": "security-asset-insights",
-    "page": "Security",
+    "page": "Security events",
     "name": "Asset Insights",
     "kind": "cube",
     "source": "Infoblox's asset insight records",
@@ -402,7 +402,7 @@
   },
   {
     "id": "security-exposures",
-    "page": "Security",
+    "page": "Security events",
     "name": "Exposures",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -411,7 +411,7 @@
   },
   {
     "id": "security-asset-risk",
-    "page": "Security",
+    "page": "Security events",
     "name": "Asset Risk",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -420,7 +420,7 @@
   },
   {
     "id": "security-exposed-surface",
-    "page": "Security",
+    "page": "Security events",
     "name": "Exposed Surface",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -429,7 +429,7 @@
   },
   {
     "id": "security-ctem-assets",
-    "page": "Security",
+    "page": "Security events",
     "name": "CTEM Assets",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -438,7 +438,7 @@
   },
   {
     "id": "infra-host-inventory",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "Host Inventory",
     "kind": "rest",
     "source": "the host list",
@@ -447,7 +447,7 @@
   },
   {
     "id": "infra-host-status",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "Host Status",
     "kind": "rest",
     "source": "the host list",
@@ -456,7 +456,7 @@
   },
   {
     "id": "infra-host-triage",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "Hosts to look at first",
     "kind": "rest",
     "source": "the host list, service list and host metrics",
@@ -465,7 +465,7 @@
   },
   {
     "id": "infra-service-health",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "Service Health",
     "kind": "rest",
     "source": "the service list",
@@ -474,7 +474,7 @@
   },
   {
     "id": "infra-onprem-hosts",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "Host Apps",
     "kind": "rest",
     "source": "the on-prem host list",
@@ -483,7 +483,7 @@
   },
   {
     "id": "infra-jobs",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "Jobs",
     "kind": "rest",
     "source": "the job list",
@@ -492,7 +492,7 @@
   },
   {
     "id": "infra-dfp-services",
-    "page": "Infra",
+    "page": "Servers and services",
     "name": "DFP Services",
     "kind": "rest",
     "source": "the DNS forwarding proxy list",
@@ -501,7 +501,7 @@
   },
   {
     "id": "assets-coverage",
-    "page": "Devices",
+    "page": "Devices and IP history",
     "name": "Coverage gaps",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -510,7 +510,7 @@
   },
   {
     "id": "assets-connectors",
-    "page": "Devices",
+    "page": "Devices and IP history",
     "name": "Discovery connections",
     "kind": "rest",
     "source": "the discovery connection list",
@@ -519,7 +519,7 @@
   },
   {
     "id": "assets-filter-bar",
-    "page": "Devices",
+    "page": "Devices and IP history",
     "name": "Asset Inventory",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -528,7 +528,7 @@
   },
   {
     "id": "assets-list",
-    "page": "Devices",
+    "page": "Devices and IP history",
     "name": "Assets",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -537,7 +537,7 @@
   },
   {
     "id": "assets-detail",
-    "page": "Devices",
+    "page": "Devices and IP history",
     "name": "Asset detail",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -591,7 +591,7 @@
   },
   {
     "id": "audit-activity-summary",
-    "page": "Activity log",
+    "page": "Activity",
     "name": "Activity Summary",
     "kind": "local",
     "source": "this app's own audit log",
@@ -600,7 +600,7 @@
   },
   {
     "id": "audit-log",
-    "page": "Activity log",
+    "page": "Activity",
     "name": "Audit Log",
     "kind": "local",
     "source": "this app's own audit log",
@@ -609,7 +609,7 @@
   },
   {
     "id": "audit-csp-portal",
-    "page": "Activity log",
+    "page": "Activity",
     "name": "Infoblox Portal Audit",
     "kind": "rest",
     "source": "the Infoblox audit log",
@@ -618,7 +618,7 @@
   },
   {
     "id": "changes-notability",
-    "page": "Changes",
+    "page": "Changes by item",
     "name": "Worth a look",
     "kind": "rest",
     "source": "the Infoblox audit log",
@@ -627,7 +627,7 @@
   },
   {
     "id": "changes-changed-objects",
-    "page": "Changes",
+    "page": "Changes by item",
     "name": "Changed objects",
     "kind": "rest",
     "source": "the Infoblox audit log",
@@ -636,8 +636,8 @@
   },
   {
     "id": "provision-subnet-request",
-    "page": "Quick jobs",
-    "name": "Make a new network: Request",
+    "page": "Make a change",
+    "name": "Create a network: Request",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -645,8 +645,8 @@
   },
   {
     "id": "provision-subnet-log",
-    "page": "Quick jobs",
-    "name": "Make a new network: Live log",
+    "page": "Make a change",
+    "name": "Create a network: Live log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -654,8 +654,8 @@
   },
   {
     "id": "provision-subnet-result",
-    "page": "Quick jobs",
-    "name": "Make a new network: Result",
+    "page": "Make a change",
+    "name": "Create a network: Result",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -663,8 +663,8 @@
   },
   {
     "id": "provision-site-request",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: Request",
+    "page": "Make a change",
+    "name": "Build a site: Request",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -672,8 +672,8 @@
   },
   {
     "id": "provision-site-log",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: Live log",
+    "page": "Make a change",
+    "name": "Build a site: Live log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -681,8 +681,8 @@
   },
   {
     "id": "provision-site-dhcp-skips",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: DHCP ranges not created",
+    "page": "Make a change",
+    "name": "Build a site: DHCP ranges not created",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -690,8 +690,8 @@
   },
   {
     "id": "provision-site-result",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: Result",
+    "page": "Make a change",
+    "name": "Build a site: Result",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -699,8 +699,8 @@
   },
   {
     "id": "provision-site-teardown",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: Tear down this site",
+    "page": "Make a change",
+    "name": "Build a site: Tear down this site",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -708,8 +708,8 @@
   },
   {
     "id": "provision-site-teardown-log",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: Teardown log",
+    "page": "Make a change",
+    "name": "Build a site: Teardown log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -717,8 +717,8 @@
   },
   {
     "id": "provision-site-teardown-result",
-    "page": "Quick jobs",
-    "name": "Set up a branch office: Teardown result",
+    "page": "Make a change",
+    "name": "Build a site: Teardown result",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -726,8 +726,8 @@
   },
   {
     "id": "provision-seed-request",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Request",
+    "page": "Make a change",
+    "name": "Build a demo: Request",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -735,8 +735,8 @@
   },
   {
     "id": "provision-seed-progress",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Progress",
+    "page": "Make a change",
+    "name": "Build a demo: Progress",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -744,8 +744,8 @@
   },
   {
     "id": "provision-seed-log",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Log",
+    "page": "Make a change",
+    "name": "Build a demo: Log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -753,8 +753,8 @@
   },
   {
     "id": "provision-seed-summary",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Summary",
+    "page": "Make a change",
+    "name": "Build a demo: Summary",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -762,8 +762,8 @@
   },
   {
     "id": "provision-seed-teardown",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Tear down demo",
+    "page": "Make a change",
+    "name": "Build a demo: Tear down demo",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -771,8 +771,8 @@
   },
   {
     "id": "provision-seed-teardown-progress",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Teardown progress",
+    "page": "Make a change",
+    "name": "Build a demo: Teardown progress",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -780,8 +780,8 @@
   },
   {
     "id": "provision-seed-teardown-log",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Teardown log",
+    "page": "Make a change",
+    "name": "Build a demo: Teardown log",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -789,8 +789,8 @@
   },
   {
     "id": "provision-seed-teardown-summary",
-    "page": "Quick jobs",
-    "name": "Get a demo ready: Teardown summary",
+    "page": "Make a change",
+    "name": "Build a demo: Teardown summary",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -798,7 +798,7 @@
   },
   {
     "id": "automate-recent",
-    "page": "Quick jobs",
+    "page": "Make a change",
     "name": "Made with Bloxsmith on this page",
     "kind": "local",
     "source": "the app's own run records",
@@ -807,7 +807,7 @@
   },
   {
     "id": "made-all",
-    "page": "Undo and history",
+    "page": "Undo a job",
     "name": "What Bloxsmith made and deleted",
     "kind": "local",
     "source": "the app's own run records",
@@ -816,8 +816,8 @@
   },
   {
     "id": "made-find",
-    "page": "Undo and history",
-    "name": "Delete something else",
+    "page": "Undo a job",
+    "name": "Delete another item",
     "kind": "rest",
     "source": "the Infoblox API",
     "builder": "no",
@@ -825,7 +825,7 @@
   },
   {
     "id": "bp-checks",
-    "page": "Best practices",
+    "page": "Check setup",
     "name": "Checks",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -834,7 +834,7 @@
   },
   {
     "id": "value-security",
-    "page": "Results",
+    "page": "Monthly results",
     "name": "Security results — 30 days",
     "kind": "cube",
     "source": "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records",
@@ -843,7 +843,7 @@
   },
   {
     "id": "value-platform",
-    "page": "Results",
+    "page": "Monthly results",
     "name": "Platform performance — 30 days",
     "kind": "cube",
     "source": "Infoblox host metrics and endpoint records",
@@ -852,7 +852,7 @@
   },
   {
     "id": "value-work",
-    "page": "Results",
+    "page": "Monthly results",
     "name": "Bloxsmith activity — 30 days",
     "kind": "local",
     "source": "Bloxsmith's own record of what it made",
@@ -861,7 +861,7 @@
   },
   {
     "id": "vis-dns-risk",
-    "page": "Visibility",
+    "page": "Coverage gaps",
     "name": "High-risk DNS records",
     "kind": "cube",
     "source": "Infoblox's DNS record classifications and DNS zones",
@@ -870,7 +870,7 @@
   },
   {
     "id": "vis-noncompliant",
-    "page": "Visibility",
+    "page": "Coverage gaps",
     "name": "Non-compliant assets",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -879,7 +879,7 @@
   },
   {
     "id": "vis-zombie",
-    "page": "Visibility",
+    "page": "Coverage gaps",
     "name": "Zombie cloud assets",
     "kind": "cube",
     "source": "Infoblox's asset records",
@@ -888,7 +888,7 @@
   },
   {
     "id": "vis-cmdb",
-    "page": "Visibility",
+    "page": "Coverage gaps",
     "name": "CMDB gaps",
     "kind": "cube",
     "source": "Infoblox's asset records and discovery connections",
@@ -897,7 +897,7 @@
   },
   {
     "id": "vis-subnets",
-    "page": "Visibility",
+    "page": "Coverage gaps",
     "name": "Subnet use",
     "kind": "rest",
     "source": "the subnet list",
@@ -906,7 +906,7 @@
   },
   {
     "id": "vis-dns-missing",
-    "page": "Visibility",
+    "page": "Coverage gaps",
     "name": "Missing DNS records",
     "kind": "cube",
     "source": "Infoblox's asset records",

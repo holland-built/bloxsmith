@@ -1,3 +1,4 @@
+import { PAGE_NAMES } from './pageNames.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -9,7 +10,7 @@ import { sectionFor, slugify } from './markdown.js'
 test('every page name in App.jsx has its own Help section', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
   const tabs = app.slice(app.indexOf('const TABS = ['), app.indexOf('\n]', app.indexOf('const TABS = [')))
-  const labels = [...tabs.matchAll(/label: '([^']+)'/g)].map((m) => m[1])
+  const labels = [...tabs.matchAll(/\{ id: '([^']+)'/g)].map((m) => PAGE_NAMES[m[1]])
   assert.ok(labels.length > 10)
   const doc = readFileSync(new URL('../../../docs/TABS.md', import.meta.url), 'utf8')
   assert.deepEqual(labels.filter((l) => !sectionFor(doc, slugify(l))), [])

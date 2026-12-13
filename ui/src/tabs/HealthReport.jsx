@@ -189,7 +189,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   }
   return <article className="health-report" data-health-report="" aria-busy={loading}>
     <header className="hr-header">
-      <div><PageTitle>Health Check report</PageTitle><p className="hr-muted">Reads your Infoblox Portal. Changes nothing.</p>
+      <div><PageTitle>Grid health report</PageTitle><p className="hr-muted">Reads your Infoblox Portal. Changes nothing.</p>
         <p className="hr-muted">{setting?.name || 'Checking account…'}{ready && <> · Read <time dateTime={result.read_at}>{new Date(result.read_at).toLocaleString()}</time></>}</p></div>
       <div className="hr-actions">
         <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
@@ -198,7 +198,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
     </header>
     {mapError && <p role="alert">{mapError}</p>}
     {loading ? <div role="status"><div className="hr-tiles" aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <Skeleton key={n} h={84} />)}</div><p>Reading your Infoblox Portal…</p><Skeleton h={180} /></div>
-      : off ? <div className="hr-card"><h2>The Health Check report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Health Check report” in Settings > Write access for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.health ? 'write' : 'pages')}>Open Settings</button></div>
+      : off ? <div className="hr-card"><h2>The Grid health report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Grid health report” in Settings > Write access for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.health ? 'write' : 'pages')}>Open Settings</button></div>
       : failure ? <div className="hr-card" role="alert"><h2>The report could not be read</h2><p>{failure}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => { if (setting?.error) window.dispatchEvent(new Event('bx:write-target')); else setAttempt(n => n + 1) }}>Try again</button></div>
       : ready && <>
         {state === 'empty' ? <div className="hr-card"><h2>No NIOS grids are connected to this account</h2><p className="hr-muted">The report reads NIOS grids. When one is connected to {setting.name}, it shows up here.</p><p id="hr-no-map" className="hr-muted">The map button is off because there is no grid to draw.</p></div> : <>

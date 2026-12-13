@@ -1,13 +1,16 @@
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// A1: one fixed-width side list, three collapsible groups, no hover menus or
+// A1: one fixed-width side list, six collapsible groups, no hover menus or
 // duplicate shortcuts. Group state is saved; visiting a page opens its group.
-const GROUPS = ['Dashboard', 'Automate', 'Demo'];
+const GROUPS = ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'];
 const PAGES: Record<string, string[]> = {
-  Dashboard: ['Overview', 'Daily report', 'Network', 'DNS', 'Devices', 'Servers', 'Security', 'Incidents', 'What changed', 'Activity log', 'Health check', 'Results', 'Compare to template', 'Charts', 'Ask AI'],
-  Automate: ['Quick jobs', 'Get an address', 'Build a network or site', 'Edit one item', 'Block or allow sites', 'Undo and history'],
-  Demo: ['Demo server', 'Demo data', 'Get a demo ready'],
+  Overview: ['Overview', 'Morning review', 'Ask AI'],
+  Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
+  'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
+  History: ['Changes by item', 'Activity', 'Undo a job'],
+  Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
+  Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
 const rail = (page: Page) => page.locator('.frame-rail');
 const nav = (page: Page) => page.locator('nav[data-job-rail]');
@@ -48,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/#overview');
     await openGroups(page);
     await expect(nav(page).getByRole('link')).toHaveText(Object.values(PAGES).flat());
-    await expect(nav(page).locator('.menu-subheading')).toHaveText(['Today', 'What we have', 'Are we safe', 'Reports']);
+    await expect(nav(page).locator('.menu-subheading')).toHaveText(['Prepare a demo account', 'Samples only']);
     for (const link of await nav(page).getByRole('link').all()) {
       await link.scrollIntoViewIfNeeded();
       const size = await link.evaluate((el) => ({
@@ -94,26 +97,46 @@ test('each group opens and closes in place without changing the page', async ({ 
 
 test('saved groups survive a reload and a new page opens its own group', async ({ page }) => {
   await page.goto('/#overview');
-  await group(page, 'Demo').click();
-  await group(page, 'Dashboard').click();
+  // A first visit: every group is open.
+  for (const name of GROUPS) await expect(group(page, name)).toHaveAttribute('aria-expanded', 'true');
+  // Fold them all.
+  for (const name of GROUPS) await group(page, name).click();
   await page.reload();
-  // The current page's group always opens; the unrelated Demo preference stays.
-  await expect(group(page, 'Dashboard')).toHaveAttribute('aria-expanded', 'true');
-  await expect(group(page, 'Demo')).toHaveAttribute('aria-expanded', 'true');
-  await expect(group(page, 'Automate')).toHaveAttribute('aria-expanded', 'false');
+  // All folded stays as saved; only the current page's group opens.
+  await expect(group(page, 'Overview')).toHaveAttribute('aria-expanded', 'true');
+  for (const name of GROUPS.slice(1)) await expect(group(page, name)).toHaveAttribute('aria-expanded', 'false');
+  await group(page, 'Demos').click();
+  await page.reload();
+  await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'true');
+  await expect(group(page, 'Make a change')).toHaveAttribute('aria-expanded', 'false');
   await page.goto('/#automate?job=edit');
-  await expect(group(page, 'Automate')).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav(page).getByRole('link', { name: 'Edit one item', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(group(page, 'Make a change')).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav(page).getByRole('link', { name: 'Create or edit an item', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
-for (const saved of ['["status","inventory","risk","change","ask"]', '{"dashboard":true}', 'broken']) {
-  test(`old or malformed saved groups reset cleanly: ${saved}`, async ({ page }) => {
+const MOVED: [string, string[]][] = [
+  ['["status","inventory","risk","change","ask"]', ['overview']],
+  // Not a list of groups, so nothing is saved and every group is open.
+  ['{"dashboard":true}', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
+  ['broken', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
+  ['[]', ['overview']],
+  ['["dashboard"]', ['overview', 'investigate', 'history', 'reports']],
+  ['["automate"]', ['make-a-change', 'history', 'overview']],
+  ['["demo"]', ['demos', 'overview']],
+  ['["demo","unknown","reports"]', ['demos', 'reports', 'overview']],
+];
+for (const [saved, open] of MOVED) {
+  test(`saved groups ${saved} open ${open.join(', ')}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript((value) => localStorage.setItem('bloxsmith.nav.open', value), saved);
     await page.goto('/#overview');
-    await expect(group(page, 'Dashboard')).toHaveAttribute('aria-expanded', 'true');
-    await expect(group(page, 'Automate')).toHaveAttribute('aria-expanded', 'false');
-    await expect(group(page, 'Demo')).toHaveAttribute('aria-expanded', 'false');
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bloxsmith.nav.open')!))).toEqual(['dashboard']);
+    const ids = ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports'];
+    for (const [i, name] of GROUPS.entries()) {
+      await expect(group(page, name)).toHaveAttribute('aria-expanded', String(open.includes(ids[i])));
+    }
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bloxsmith.nav.open')!))).toEqual(open);
+    expect(errors).toEqual([]);
   });
 }
 
@@ -133,22 +156,25 @@ test('the menu still works when this browser blocks saved settings', async ({ pa
     };
   });
   await page.goto('/#overview');
-  await group(page, 'Demo').click();
-  await expect(group(page, 'Demo')).toHaveAttribute('aria-expanded', 'true');
-  await nav(page).getByRole('link', { name: 'Demo data', exact: true }).click();
+  await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'true');
+  await group(page, 'Demos').click();
+  await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'false');
+  await group(page, 'Demos').click();
+  await nav(page).getByRole('link', { name: 'Regional sites', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
   expect(errors).toEqual([]);
 });
 
 for (const key of ['Enter', 'Space']) {
   test(`${key} toggles a group; Tab reaches its pages and Enter opens one`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', '[]'));
     await page.goto('/#overview');
-    const button = group(page, 'Automate');
+    const button = group(page, 'Make a change');
     await button.focus();
     await page.keyboard.press(key);
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await expect(button).toBeFocused();
-    for (const name of PAGES.Automate) {
+    for (const name of PAGES['Make a change']) {
       await page.keyboard.press('Tab');
       const link = nav(page).getByRole('link', { name, exact: true });
       await expect(link).toBeFocused();
@@ -159,7 +185,7 @@ for (const key of ['Enter', 'Space']) {
       expect(ring).toBe(true);
     }
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#made$/);
+    await expect(page).toHaveURL(/#lists$/);
     await expect(page.locator('main')).toBeFocused();
   });
 }
@@ -167,22 +193,23 @@ for (const key of ['Enter', 'Space']) {
 test.describe('touch', () => {
   test.use({ hasTouch: true });
   test('a tap opens or closes a group, and a page tap navigates', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', '[]'));
     await page.goto('/#overview');
-    await group(page, 'Automate').tap();
-    await expect(group(page, 'Automate')).toHaveAttribute('aria-expanded', 'true');
-    await group(page, 'Automate').tap();
-    await expect(group(page, 'Automate')).toHaveAttribute('aria-expanded', 'false');
-    await group(page, 'Automate').tap();
-    await nav(page).getByRole('link', { name: 'Block or allow sites', exact: true }).tap();
+    await group(page, 'Make a change').tap();
+    await expect(group(page, 'Make a change')).toHaveAttribute('aria-expanded', 'true');
+    await group(page, 'Make a change').tap();
+    await expect(group(page, 'Make a change')).toHaveAttribute('aria-expanded', 'false');
+    await group(page, 'Make a change').tap();
+    await nav(page).getByRole('link', { name: 'Block or allow websites', exact: true }).tap();
     await expect(page).toHaveURL(/#lists$/);
-    await expect(nav(page).getByRole('link', { name: 'Block or allow sites', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav(page).getByRole('link', { name: 'Block or allow websites', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 });
 
 test('reduced motion: folding a group does not animate the menu width', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#overview');
-  await group(page, 'Demo').click();
+  await group(page, 'Demos').click();
   const duration = await rail(page).evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(duration.split(',').every((value) => parseFloat(value) === 0)).toBe(true);
   expect(await railWidth(page)).toBe(256);
@@ -202,7 +229,7 @@ test('on a short window the menu scrolls to its last page without moving the pag
   await page.setViewportSize({ width: 961, height: 480 });
   await page.goto('/#overview');
   await openGroups(page);
-  const last = nav(page).getByRole('link', { name: 'Get a demo ready', exact: true });
+  const last = nav(page).getByRole('link', { name: 'Coverage gaps', exact: true });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
   expect(await nav(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);

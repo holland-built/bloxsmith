@@ -34,7 +34,7 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
 
 // A12, D13, E3. All pages replaces the phone bottom bar. The current
 // page is named in words and is the only menu entry marked current.
-for (const [id, name] of [['value', 'Results'], ['provision', 'Build a network or site'], ['lists', 'Block or allow sites'], ['made', 'Undo and history']] as const) {
+for (const [id, name] of [['value', 'Monthly results'], ['provision', 'Create a network'], ['lists', 'Block or allow websites'], ['made', 'Undo a job']] as const) {
   test(`on a phone All pages names the current page on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#${id}`);
@@ -63,9 +63,9 @@ test('on a phone a page is marked once in All pages', async ({ page }) => {
   await page.goto('/#daily');
   await page.getByRole('button', { name: 'All pages', exact: true }).click();
   const bar = page.getByRole('menu', { name: 'All pages' });
-  await expect(bar.getByRole('menuitem', { name: 'Daily report', exact: true })).toHaveCount(1);
-  await expect(bar.getByRole('menuitem', { name: 'Daily report', exact: true })).toHaveAttribute('href', '#daily');
-  await expect(bar.locator('[aria-current="page"]')).toHaveAccessibleName('Daily report');
+  await expect(bar.getByRole('menuitem', { name: 'Morning review', exact: true })).toHaveCount(1);
+  await expect(bar.getByRole('menuitem', { name: 'Morning review', exact: true })).toHaveAttribute('href', '#daily');
+  await expect(bar.locator('[aria-current="page"]')).toHaveAccessibleName('Morning review');
   await expect(bar.locator('[aria-current]')).toHaveCount(1);
 });
 

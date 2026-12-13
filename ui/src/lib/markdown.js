@@ -72,16 +72,23 @@ export function parseBlocks(src) {
   }
 
   let para = []
+  let anchors = []
   while (i < lines.length) {
     const line = lines[i]
     const trimmed = line.trim()
 
     if (trimmed === '') { flushPara(para); para = []; i++; continue }
 
+    // An old heading's anchor, kept above the renamed heading so a link made
+    // before the rename still finds the section. It is never shown.
+    const anchor = /^<a id="([a-z0-9-]+)"><\/a>$/.exec(trimmed)
+    if (anchor) { flushPara(para); para = []; anchors.push(anchor[1]); i++; continue }
+
     const h = /^(#{1,6})\s+(.*)$/.exec(trimmed)
     if (h) {
       flushPara(para); para = []
-      blocks.push({ type: 'heading', level: h[1].length, text: h[2], slug: slugify(h[2]) })
+      blocks.push({ type: 'heading', level: h[1].length, text: h[2], slug: slugify(h[2]), ...(anchors.length ? { anchors } : {}) })
+      anchors = []
       i++
       continue
     }
@@ -146,17 +153,20 @@ export function parseBlocks(src) {
 }
 
 // One `## section` of a document, heading included, up to the next `##` of the
-// same level. Returns null when the slug names nothing, which the caller shows
+// same level. An old anchor can also sit on a `###` heading, and opens that part. Returns null when the slug names nothing, which the caller shows
 // as the whole document rather than as an error — a missing anchor is a doc
 // that has been reorganised, not a failure the reader can act on.
 export function sectionFor(src, slug) {
   if (!slug) return null
   const blocks = parseBlocks(src)
-  const start = blocks.findIndex((b) => b.type === 'heading' && b.level === 2 && b.slug === slug)
+  const named = (match) => blocks.findIndex((b) => b.type === 'heading' && match(b))
+  // Today's heading first: "Coverage gaps" must never lose to an older name.
+  let start = named((b) => b.level === 2 && b.slug === slug)
+  if (start < 0) start = named((b) => b.anchors?.includes(slug))
   if (start < 0) return null
   let end = blocks.length
   for (let n = start + 1; n < blocks.length; n++) {
-    if (blocks[n].type === 'heading' && blocks[n].level <= 2) { end = n; break }
+    if (blocks[n].type === 'heading' && blocks[n].level <= blocks[start].level) { end = n; break }
   }
   return blocks.slice(start, end)
 }

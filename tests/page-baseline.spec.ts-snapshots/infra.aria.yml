@@ -1,5 +1,5 @@
-- main "Servers page":
-  - heading "Servers" [level=1]
+- main "Servers and services page":
+  - heading "Servers and services" [level=1]
   - text: /Updated \d+:\d+ PM/
   - term: What it is for
   - definition: Check the servers and services running Infoblox.

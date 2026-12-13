@@ -33,7 +33,7 @@ export function ptrLine({ address, name, kind, on }) {
       ...line,
       on: false,
       off: `No reverse zone covers ${address} yet, so this cannot be made. ` +
-        `To offer it, add the reverse zone${zone ? ` ${zone}` : ''} under Edit anything else, then preview again.`,
+        `To offer it, add the reverse zone${zone ? ` ${zone}` : ''} under Create or edit an item, then preview again.`,
     }
   }
   if (kind === 'unknown') {
@@ -148,13 +148,13 @@ export function siteLines({ res, server = false }) {
   }
   if (samples.length) {
     lines.push({ key: 'sample-ptr', title: 'Add the reverse records (PTR) for the sample names', on: false,
-      off: 'Get a demo ready cannot make reverse records for its sample names yet: its lab template makes no reverse zone.' })
+      off: 'Build a demo cannot make reverse records for its sample names yet: its lab template makes no reverse zone.' })
     tech.push(`Create ${plural(samples.length, 'DNS A record')} in ${zone} for the sample names`)
   }
   if (server && res.server) {
     lines.push({ key: 'server', fixed: true, title: 'Build a demo DNS server', sub: 'It joins the Infoblox Portal. Takes about 15 minutes.',
-      warn: res.server.ready ? undefined : `It cannot start yet: ${res.server.why} Turn it off on the form, or fix that on the Demo server page.` })
-    tech.push('Start a demo DNS server with the Demo server settings')
+      warn: res.server.ready ? undefined : `It cannot start yet: ${res.server.why} Turn it off on the form, or fix that on Demos > Demo server.` })
+    tech.push('Start a demo DNS server with the settings on Demos > Demo server')
   }
   return { lines, tech }
 }

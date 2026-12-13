@@ -6,7 +6,7 @@ import { expectStep, nextStep, startJob } from './wizard-helpers';
 // These checks need every page available and a writable, synthetic account.
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-// Get an address can lock the address to one device: a DHCP reservation
+// Reserve an IP can lock the address to one device: a DHCP reservation
 // (owner, 2026-11-12). Preview names the address and the MAC; Reserve sends
 // back the exact previewed address, so what is reserved is what was shown.
 
@@ -25,7 +25,7 @@ async function openAddress(page: import('@playwright/test').Page) {
   return panel;
 }
 
-test('Get an address can reserve the address for one device', async ({ page }) => {
+test('Reserve an IP can reserve the address for one device', async ({ page }) => {
   const sent: Record<string, any>[] = [];
   await page.route('**/api/selfservice/allocate', (r) => {
     const b = r.request().postDataJSON();

@@ -77,7 +77,7 @@ export function DemoServerLine({ o, info }) {
       {o.error ? ` (${o.error})` : ''}
       {joinFailed(info) && (
         <span className="block" style={{ color: COLORS.warn }}>
-          If the join token has expired, paste a new one on the <a className="underline" href="#demo">Demo server</a> page, then Remove this and build it again.
+          If the join token has expired, paste a new one on <a className="underline" href="#demo">Demos &gt; Demo server</a>, then Remove this and build it again.
         </span>
       )}
     </li>
@@ -90,7 +90,7 @@ function removeOff(run, tenant, olderDemo, demoLeft) {
   if (!run.tenant) {
     // A demo server with no recorded account stays removable, never stranded.
     if (olderDemo) return ''
-    return demoLeft ? 'Account not recorded. Tear down its demo server on the Demo server page.' : 'Account not recorded. Remove it in the Infoblox Portal.'
+    return demoLeft ? 'Account not recorded. Tear down its demo server on Demos > Demo server.' : 'Account not recorded. Remove it in the Infoblox Portal.'
   }
   return run.tenant === tenant ? '' : 'Made on another account'
 }
@@ -275,7 +275,7 @@ export function OlderDemos({ api, ro }) {
   if (older.length === 0) return null
   return (
     <div data-older-demos="" className="mt-3">
-      <h3 className="text-copy font-medium px-3">Demo servers made on the Demo server page</h3>
+      <h3 className="text-copy font-medium px-3">Demo servers made on Demos &gt; Demo server</h3>
       <p className="text-note text-muted px-3">Still running. Each is removed only when you press Remove.</p>
       <ul>
         {older.map((d) => (

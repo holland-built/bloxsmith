@@ -1016,7 +1016,7 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 		if nameUnclear > 0 {
 			parts = append(parts, fmt.Sprintf("%s may or may not have been set on %d of them", what, nameUnclear))
 		}
-		out["warning"] = "the address is reserved, but " + strings.Join(parts, " and ") + ". Check it under Edit anything else on Automate"
+		out["warning"] = "the address is reserved, but " + strings.Join(parts, " and ") + ". Check it under Create or edit an item"
 	}
 
 	if dns != nil && len(addresses) > 0 {
@@ -1057,7 +1057,7 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 			}
 			out["error"] = "dns record creation failed; reserved address(es) released"
 			if len(orphaned) > 0 {
-				out["error"] = fmt.Sprintf("dns record creation failed, but %d address(es) may still be reserved. Check them under Edit anything else on Automate and remove any that remain", len(orphaned))
+				out["error"] = fmt.Sprintf("dns record creation failed, but %d address(es) may still be reserved. Check them under Create or edit an item and remove any that remain", len(orphaned))
 			}
 			return out, 502
 		}
@@ -1112,11 +1112,11 @@ func (c *Client) releaseAddresses(addresses []any) (released, orphaned []any, un
 func releaseNote(left, unclear int) string {
 	switch {
 	case unclear == 0:
-		return fmt.Sprintf("%d address(es) could not be released; remove them under Edit anything else on Automate", left)
+		return fmt.Sprintf("%d address(es) could not be released; remove them under Create or edit an item", left)
 	case unclear == left:
-		return fmt.Sprintf("%d address(es) may or may not have been released. Check them under Edit anything else on Automate", left)
+		return fmt.Sprintf("%d address(es) may or may not have been released. Check them under Create or edit an item", left)
 	}
-	return fmt.Sprintf("%d address(es) could not be released and %d may or may not have been released. Check them under Edit anything else on Automate",
+	return fmt.Sprintf("%d address(es) could not be released and %d may or may not have been released. Check them under Create or edit an item",
 		left-unclear, unclear)
 }
 
@@ -1149,9 +1149,9 @@ func unclearStatus(status int) int {
 // not plainly succeed.
 func cleanupLeft(status int) string {
 	if rest.UnclearFailure(status) {
-		return "it may or may not have been removed. Check it under Edit anything else on Automate"
+		return "it may or may not have been removed. Check it under Create or edit an item"
 	}
-	return fmt.Sprintf("it could not be removed (%s). Remove it under Edit anything else on Automate", statusPhrase(status))
+	return fmt.Sprintf("it could not be removed (%s). Remove it under Create or edit an item", statusPhrase(status))
 }
 
 // validateRecord checks an allocation's optional DNS payload before anything is

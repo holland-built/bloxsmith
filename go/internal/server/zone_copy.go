@@ -523,7 +523,7 @@ func (d *Deps) zoneCopyExecute(r *http.Request, p *zoneCopyPlan, dest *rest.Clie
 		p.at = time.Now()
 		p.mu.Unlock()
 		d.auditAppend("zone-copy", httpx.Actor(r), map[string]any{"run_id": runID, "tenant": p.destID, "made": made, "verified": verified, "failed": failed})
-		emit(map[string]any{"ok": len(failed) == 0, "run_id": runID, "made": made, "already": already, "failed": failed, "verified": verified, "differences": differences, "undo_hint": "Switch to " + p.destLabel + " to undo what was made on Made with Bloxsmith."})
+		emit(map[string]any{"ok": len(failed) == 0, "run_id": runID, "made": made, "already": already, "failed": failed, "verified": verified, "differences": differences, "undo_hint": "Switch to " + p.destLabel + " to undo what was made, under Undo a job."})
 	}()
 	metadata, err := zoneCopyObject(source, p.zone)
 	if err != nil {

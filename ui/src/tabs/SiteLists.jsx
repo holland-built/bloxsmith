@@ -563,8 +563,8 @@ export default function SiteLists() {
 
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Block or allow sites</PageTitle>
-      <AboutPage page="Block or allow sites" />
+      <PageTitle className="mb-1">Block or allow websites</PageTitle>
+      <AboutPage page="Block or allow websites" />
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
       <Wizard id="site-lists" title="Add websites to a policy" route="lists"
         applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.readOnly,

@@ -40,7 +40,7 @@
 export const CONTROL_HELP = {
   'all-pages': {
     label: 'All pages',
-    what: 'On a phone, every page in the app, in three groups: Dashboard, Automate and Demo. On a wider screen every page is in the menu down the left side instead.',
+    what: 'On a phone, every page in the app, in six groups: Overview, Investigate, Make a change, History, Demos and Reports. On a wider screen every page is in the menu down the left side instead.',
   },
   'search-box': {
     label: 'Search or ask',

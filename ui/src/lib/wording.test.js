@@ -51,8 +51,8 @@ test('date helpers accept API values and show a dash for a bad one', () => {
 
 test('the Value row does not repeat a word', () => {
   const row = new Map(SOURCES.map(([s, ...rest]) => [s, rest]))
-  assert.deepEqual(row.get('address'), ['Get an IP address', 'item'])
-  assert.deepEqual(row.get('dns'), ['Add a DNS name', 'DNS name'])
+  assert.deepEqual(row.get('address'), ['Reserve an IP', 'item'])
+  assert.deepEqual(row.get('dns'), ['Add a DNS record', 'DNS name'])
   for (const [, label] of SOURCES) assert.ok(!label.includes(':'), `${label} has its own colon, so the line would have two`)
 })
 

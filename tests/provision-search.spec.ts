@@ -110,7 +110,7 @@ test('on a wide screen the caption sits beside its field; on a phone it sits abo
   expect(g.ctl.y).toBeGreaterThan(g.cap.y + g.cap.height - 1);
 });
 
-// Edit anything else on Automate (the Editor until 2026-12-01) sits in the
+// Create or edit an item on Automate (the Editor until 2026-12-01) sits in the
 // job column beside the job list, one column: captions above their fields, as
 // in the picked mockup, and the preview under the form.
 test('Editor on a wide screen keeps its fields in the picked 560px wizard', async ({ page }) => {

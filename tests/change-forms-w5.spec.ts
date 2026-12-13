@@ -4,7 +4,7 @@ import { goToWizardStep, newEditorItem, checkWizard, wizard, startJob } from './
 import { test, expect, type Page, type Locator } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The change forms (Editor, Provision, Automate, Made, Drift, Get an address),
+// The change forms (Editor, Provision, Automate, Made, Drift, Reserve an IP),
 // from the 2026-11-25 screen audit. Each test names its finding (D1-D19, E7,
 // E11; "codex" for the extras from the second reviewer).
 
@@ -110,7 +110,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
   const held = new Promise<void>((res) => { answer = res; });
   await page.route('**/api/whoami', async (r) => { await held; return r.fulfill({ json: { actor: 'a', role: 'admin', tenant: 't', token_auth: false } }); });
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Build a network or site');
+  await expect(page.locator('main h1')).toHaveText('Create a network');
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
   answer!();
   const badge = page.locator('[data-role-badge]');
@@ -122,7 +122,7 @@ test('D3: Provision shows no role until it is known, and then in sentence case',
 test('D3: a failed role check never shows Viewer', async ({ page }) => {
   await page.route('**/api/whoami', (r) => r.fulfill({ status: 502, json: { error: 'x' } }));
   await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Build a network or site');
+  await expect(page.locator('main h1')).toHaveText('Create a network');
   await page.waitForTimeout(500);
   await expect(page.getByText(/viewer/i)).toHaveCount(0);
 });
@@ -220,7 +220,7 @@ test('E11: Made\'s find fields line up with the panel title', async ({ page }) =
 
 // ---------- Drift ----------
 
-test('D12: Compare to template says why Compare is greyed', async ({ page }) => {
+test('D12: Compare a site says why Compare is greyed', async ({ page }) => {
   await page.goto('/#drift');
   await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeDisabled();
   await expect(page.getByText('To compare, pick a template.')).toBeVisible();
@@ -234,7 +234,7 @@ test('D16: the greyed Compare is readable in the light theme', async ({ page }) 
 
 test('codex D13: the Drift intro is a plain sentence', async ({ page }) => {
   await page.goto('/#drift');
-  await expect(page.locator('[data-about-page="Compare to template"]').getByText('Compare a saved template with what exists in Infoblox.')).toBeVisible();
+  await expect(page.locator('[data-about-page="Compare a site"]').getByText('Compare a saved template with what exists in Infoblox.')).toBeVisible();
 });
 
 test('D14: Drift results use plain sentence-case words', async ({ page }) => {
@@ -260,7 +260,7 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
   await expect(page.getByText(/in-sync|no drift items/)).toHaveCount(0);
 });
 
-// ---------- Get an address ----------
+// ---------- Reserve an IP ----------
 
 test('D11: a bad MAC address in the retained full form gets a red FieldError linked to the box', async ({ page }) => {
   await page.goto('/#automate?job=ip&more=1');

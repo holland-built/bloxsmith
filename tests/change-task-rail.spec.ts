@@ -70,7 +70,7 @@ for (const tab of ['drift', 'chart']) {
   });
 }
 
-// Get an address and the Editor are jobs on Automate since 2026-12-01: still
+// Reserve an IP and the Editor are jobs on Automate since 2026-12-01: still
 // forms, still no rail.
 for (const tab of ['selfservice', 'editor']) {
   test(`#${tab}: Automate's job shows no rail`, async ({ page }) => {

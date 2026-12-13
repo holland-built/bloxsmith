@@ -1,5 +1,5 @@
-- main "Charts page":
-  - heading "Charts" [level=1]
+- main "Build a chart page":
+  - heading "Build a chart" [level=1]
   - switch "Show technical names"
   - text: Show technical names
   - term: What it is for

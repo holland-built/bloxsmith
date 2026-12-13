@@ -54,7 +54,7 @@ test('Provision seed preview lists the first 3 skips and says how many more', as
   await expect(box).toContainText('And 2 more.');
 });
 
-test('Automate: Get an IP address preview says what it checked and what it skipped', async ({ page }) => {
+test('Automate: Reserve an IP preview says what it checked and what it skipped', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.route('**/api/desk/spaces', (route) => json(route, { spaces: [
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' } ] }));
@@ -83,7 +83,7 @@ test('Editor: a subnet create preview says what it checked and what it skipped',
   await expectChecked(wizard(page).locator('.wizard-preview'));
 });
 
-test('Get an address: the preview says what it checked, and a fresh read gives no age', async ({ page }) => {
+test('Reserve an IP: the preview says what it checked, and a fresh read gives no age', async ({ page }) => {
   await page.route('**/api/desk/spaces*', (route) => route.fulfill({ status: 404, body: '{}' }));
   await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] }));
   await page.route('**/api/ipam/blocks*', (r) => json(r, { blocks: [] }));
@@ -125,7 +125,7 @@ test('Provision subnet preview warns when another IP space also uses the network
     'Nothing in this IP space uses 10.4.0.0/24: no network, DHCP range, reservation or host overlaps it.');
 });
 
-test('Get an address preview warns when another IP space also uses the address', async ({ page }) => {
+test('Reserve an IP preview warns when another IP space also uses the address', async ({ page }) => {
   await page.route('**/api/desk/spaces*', (route) => route.fulfill({ status: 404, body: '{}' }));
   await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] }));
   await page.route('**/api/ipam/blocks*', (r) => json(r, { blocks: [] }));

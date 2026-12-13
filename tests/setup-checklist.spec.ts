@@ -84,7 +84,7 @@ test('site templates opens the branch job without creating anything', async ({ p
   await page.route('**/api/desk/run', (r) => { writes.push(r.request().postDataJSON()); return json(r, {}); });
   await openChecklist(page);
   await item(page, 'templates').getByRole('button', { name: /Set up|Change/ }).click();
-  await item(page, 'templates').getByRole('link', { name: 'Open Set up a branch office' }).click();
+  await item(page, 'templates').getByRole('link', { name: 'Open Build a site' }).click();
   await expect(checklist(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#automate\?job=branch$/);
   await expect(page.locator('[data-wizard="job-branch"] .wizard-count strong')).toHaveText('1 of 5');

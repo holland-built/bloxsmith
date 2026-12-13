@@ -96,8 +96,8 @@ export function HeadlineStrip({ items, label }) {
 // drifted to 26px, 20px and 14px). The size is .page-title in index.css, marked
 // important so no page's own stylesheet can move it again; spacing stays the
 // page's (className).
-export function PageTitle({ children, className = '' }) {
-  return <h1 className={`page-title ${className}`}>{children}</h1>
+export function PageTitle({ children, className = '', id }) {
+  return <h1 id={id} className={`page-title ${className}`}>{children}</h1>
 }
 
 // The Change tabs' task rail: a list of the panels on the page, beside them,

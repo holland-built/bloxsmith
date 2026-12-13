@@ -51,7 +51,8 @@ const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
 // late, it has to be asked for here or a saved Compact would wait for Settings
 // to be opened.
 import './lib/density.js'
-import { JOB_TITLES } from './lib/automateJobs.js'
+import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
+import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import AboutPage from './components/AboutPage.jsx'
 import { useHashParams } from './lib/hash.js'
@@ -67,48 +68,48 @@ import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js
 const Provision = lazy(() => import('./tabs/Provision.jsx'))
 const DemoData = () => (
   <div className="px-6 py-5">
-    <AboutPage page="Demo data" title />
+    <AboutPage page="Regional sites" title />
     <Provision mode="seed" />
   </div>
 )
 
 const TABS = [
-  { id: 'overview', label: 'Overview', el: Overview },
-  { id: 'daily', label: 'Daily report', el: Daily },
-  { id: 'best-practices', label: 'Health check', el: BestPractices },
-  { id: 'health-report', label: 'Health Check report', el: HealthReport },
-  { id: 'value', label: 'Results', el: Value },
-  { id: 'visibility', label: 'Visibility', el: Visibility, hidden: true },
-  { id: 'network', label: 'Network', el: Network },
-  { id: 'dns', label: 'DNS', el: Dns },
-  { id: 'security', label: 'Security', el: Security },
-  { id: 'infra', label: 'Servers', el: Infra },
+  { id: 'overview', label: PAGE_NAMES.overview, el: Overview },
+  { id: 'daily', label: PAGE_NAMES.daily, el: Daily },
+  { id: 'best-practices', label: PAGE_NAMES['best-practices'], el: BestPractices },
+  { id: 'health-report', label: PAGE_NAMES['health-report'], el: HealthReport },
+  { id: 'value', label: PAGE_NAMES.value, el: Value },
+  { id: 'visibility', label: PAGE_NAMES.visibility, el: Visibility },
+  { id: 'network', label: PAGE_NAMES.network, el: Network },
+  { id: 'dns', label: PAGE_NAMES.dns, el: Dns },
+  { id: 'security', label: PAGE_NAMES.security, el: Security },
+  { id: 'infra', label: PAGE_NAMES.infra, el: Infra },
   // Assets sits after Infra, not at the end: Infra's "Asset Discovery" tile is
   // where an operator first sees an asset count, and this is the tab that
   // answers the next question. A read-only tab appended after the write-capable
   // ones would also break the read-then-write ordering the nav already has.
-  { id: 'assets', label: 'Devices', el: Assets },
-  { id: 'incidents', label: 'Incidents', el: Incidents },
-  { id: 'audit', label: 'Activity log', el: Audit },
+  { id: 'assets', label: PAGE_NAMES.assets, el: Assets },
+  { id: 'incidents', label: PAGE_NAMES.incidents, el: Incidents },
+  { id: 'audit', label: PAGE_NAMES.audit, el: Audit },
   // Changes reads the same CSPAudit feed Audit does, windowed to the last 24
   // hours and grouped by what was touched — so it sits next to its source, not
   // with the write-capable tabs whose name it shares.
-  { id: 'changes', label: 'What changed', el: Changes },
-  { id: 'automate', label: 'Quick jobs', el: Automate },
-  { id: 'selfservice', label: 'Get an address', el: Automate, href: '#automate?job=ip', gate: 'network' },
-  { id: 'provision', label: 'Build a network or site', el: Automate, href: '#automate?job=network&more=1', gate: 'network' },
-  { id: 'editor', label: 'Edit one item', el: Automate, href: '#automate?job=edit', gate: 'network' },
-  { id: 'demo-data', label: 'Demo data', el: DemoData, gate: 'demo' },
-  { id: 'demo-ready', label: 'Get a demo ready', el: Automate, href: '#automate?job=demo', gate: 'demo' },
-  { id: 'drift', label: 'Compare to template', el: Drift },
-  { id: 'lists', label: 'Block or allow sites', el: SiteLists },
-  { id: 'protected-names', label: 'Protected names', el: ProtectedNames, hidden: true },
-  { id: 'protected-demo', label: 'Demo sandbox', el: ProtectedNames, hidden: true },
-  { id: 'made', label: 'Undo and history', el: Made },
-  { id: 'demo', label: 'Demo server', el: DemoServer },
-  { id: 'lab', label: 'Build a lab', el: Lab, hidden: true },
-  { id: 'ai', label: 'Ask AI', el: Ai },
-  { id: 'chart', label: 'Charts', el: ChartBuilder },
+  { id: 'changes', label: PAGE_NAMES.changes, el: Changes },
+  { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
+  { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'network' },
+  { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'network' },
+  { id: 'editor', label: PAGE_NAMES.editor, el: Automate, href: '#automate?job=edit', gate: 'network' },
+  { id: 'demo-data', label: PAGE_NAMES['demo-data'], el: DemoData, gate: 'demo' },
+  { id: 'demo-ready', label: PAGE_NAMES['demo-ready'], el: Automate, href: '#automate?job=demo', gate: 'demo' },
+  { id: 'drift', label: PAGE_NAMES.drift, el: Drift },
+  { id: 'lists', label: PAGE_NAMES.lists, el: SiteLists },
+  { id: 'protected-names', label: PAGE_NAMES['protected-names'], el: ProtectedNames },
+  { id: 'protected-demo', label: PAGE_NAMES['protected-demo'], el: ProtectedNames },
+  { id: 'made', label: PAGE_NAMES.made, el: Made },
+  { id: 'demo', label: PAGE_NAMES.demo, el: DemoServer },
+  { id: 'lab', label: PAGE_NAMES.lab, el: Lab },
+  { id: 'ai', label: PAGE_NAMES.ai, el: Ai },
+  { id: 'chart', label: PAGE_NAMES.chart, el: ChartBuilder },
 ]
 
 // Pages that are routable but are NOT in the nav and NOT in the palette's
@@ -145,19 +146,19 @@ function hashTab() {
 // behaving exactly as before, it is only the way a tab is *reached by mouse*
 // that changed.
 const GROUPS = [
+  { id: 'overview', label: 'Overview', tabIds: ['overview', 'daily', 'ai'] },
+  { id: 'investigate', label: 'Investigate', tabIds: ['network', 'dns', 'assets', 'infra', 'security', 'incidents', 'protected-names'] },
   {
-    id: 'dashboard', label: 'Dashboard',
-    tabIds: ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'health-report', 'value', 'drift', 'chart', 'ai', 'visibility', 'protected-names'],
-    subheadings: { overview: 'Today', daily: 'Today', network: 'What we have', dns: 'What we have', assets: 'What we have', infra: 'What we have', security: 'Are we safe', incidents: 'Are we safe', changes: 'Are we safe', audit: 'Are we safe', 'best-practices': 'Reports', 'health-report': 'Reports', value: 'Reports', drift: 'Reports', chart: 'Reports', ai: 'Reports', visibility: 'Reports', 'protected-names': 'Reports' },
+    id: 'make-a-change', label: 'Make a change', note: 'Changes your Infoblox',
+    tabIds: ['automate', 'selfservice', 'provision', 'editor', 'lists'],
   },
+  { id: 'history', label: 'History', note: 'Undo changes your Infoblox', tabIds: ['changes', 'audit', 'made'] },
   {
-    id: 'automate', label: 'Automate', note: 'Changes your Infoblox',
-    tabIds: ['automate', 'selfservice', 'provision', 'editor', 'lists', 'made'],
+    id: 'demos', label: 'Demos',
+    tabIds: ['demo-ready', 'demo', 'demo-data', 'lab', 'protected-demo'],
+    subheadings: { 'demo-ready': 'Prepare a demo account', demo: 'Prepare a demo account', 'demo-data': 'Prepare a demo account', lab: 'Prepare a demo account', 'protected-demo': 'Samples only' },
   },
-  {
-    id: 'demo', label: 'Demo',
-    tabIds: ['demo', 'demo-data', 'demo-ready', 'protected-demo', 'lab'],
-  },
+  { id: 'reports', label: 'Reports', tabIds: ['best-practices', 'health-report', 'value', 'drift', 'chart', 'visibility'] },
 ]
 
 // Dev-only completeness check. A tab missing from every group is unreachable
@@ -176,9 +177,8 @@ if (import.meta.env?.DEV) {
   }
 }
 
-// Cmd+K finds Automate's jobs by name, and by the page each used to be on.
-const OLD_WORDS = { ip: 'get an address', network: 'provision', branch: 'provision', demo: 'provision', edit: 'editor' }
-const JOB_PICKS = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: OLD_WORDS[id] || '' }))
+// Cmd+K finds pages and jobs by today's name and by the names they used to have.
+const JOB_PICKS = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: JOB_WORDS[id] || '' }))
 
 const groupOf = (tabId) => GROUPS.find((g) => g.tabIds.includes(tabId))?.id ?? null
 
@@ -302,7 +302,7 @@ export default function App() {
   const [tab, setTab] = useState(hashTab)
   const params = useHashParams()
   const navTab = tab === 'automate'
-    ? ({ ip: 'selfservice', network: 'provision', branch: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
+    ? ({ ip: 'selfservice', network: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
     : tab
   // The header and report use the same ordered answer for this account.
   const write = useWriteTarget()
@@ -393,8 +393,8 @@ export default function App() {
   // The Settings switches (lib/groups.js): what is off leaves the menu and the
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
-  const shownTabs = TABS.filter((t) => allowed(t.id))
-  const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => allowed(id) && !TABS.find((t) => t.id === id)?.hidden) })).filter((g) => g.tabIds.length)
+  const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
+  const shownGroups = GROUPS.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
   // With Product off, a plain address lands on the first page there is.
   const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
@@ -428,7 +428,9 @@ export default function App() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
   const settingsBtnRef = useRef(null)
-  const activeLabel = PAGES.find((t) => t.id === navTab)?.label ?? ''
+  // A job is a destination of its own: Build a site has no menu line, but it
+  // has its own title and Help.
+  const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
   // WCAG 2.4.2. The tabs are a hash router, so the title is the only thing the
   // browser history and the window list say about where you are.
   useEffect(() => {

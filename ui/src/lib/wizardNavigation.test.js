@@ -5,10 +5,9 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import * as quickJobs from './quickJobs.js'
-import { JOB_GROUPS } from './automateJobs.js'
+import { JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
 import { navPages } from './navPages.js'
-import { pageOn } from './groups.js'
-import { focusPageHeading } from './focusTrap.js'
+import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
 import { allocateLines, recordLines } from './writeLines.js'
 import { sizeWords, withSize } from './sizes.js'
@@ -23,7 +22,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, JOB_GROUPS, focusPageHeading,
+    ...wizardState, ...quickJobs, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button',
@@ -302,20 +301,20 @@ test('a new job keeps its draft when returning through the chooser', () => {
   assert.equal(wizardState.readDraft(storage, 'job-ip', 'a').name, 'new printer')
 })
 
-test('D: every visible dashboard page stays under its own heading with switches off', () => {
+test('D: every demo page stays under its own heading with a sibling missing', () => {
   const app = read('../App.jsx')
-  const group = vm.runInNewContext(`(${app.match(/id: 'dashboard'[\s\S]*?subheadings: (\{[^\n]+\})/)[1]})`)
-  assert.equal(group.daily, 'Today', 'Daily report must not depend on Overview')
-  for (const id of ['value', 'drift', 'chart', 'ai']) assert.equal(group[id], 'Reports', `${id} must not depend on Health check`)
+  const group = vm.runInNewContext(`(${app.match(/id: 'demos'[\s\S]*?subheadings: (\{[^\n]+\})/)[1]})`)
+  for (const id of ['demo-ready', 'demo', 'demo-data', 'lab']) assert.equal(group[id], 'Prepare a demo account', id)
+  assert.equal(group['protected-demo'], 'Samples only')
 })
 
-for (const switches of [{ product: true, health: false }, { product: false, health: true }, { product: false, health: false }]) {
-  test(`D: visible headings survive Product=${switches.product}, Health=${switches.health}`, () => {
+for (const missing of [[], ['demo-ready'], ['protected-demo'], ['demo-ready', 'demo', 'demo-data', 'lab']]) {
+  test(`D: visible headings survive without ${missing.join(', ') || 'nothing'}`, () => {
     const app = read('../App.jsx')
-    const group = JSON.parse(JSON.stringify(vm.runInNewContext(`({${app.match(/id: 'dashboard',[\s\S]*?subheadings: \{[^\n]+\}/)[0]}})`)))
-    group.tabIds = group.tabIds.filter(id => pageOn(switches, id))
+    const group = JSON.parse(JSON.stringify(vm.runInNewContext(`({${app.match(/id: 'demos',[\s\S]*?subheadings: \{[^\n]+\}/)[0]}})`)))
+    group.tabIds = group.tabIds.filter(id => !missing.includes(id))
     const pages = navPages(group, group.tabIds.map(id => ({ id })))
-    assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), switches.product ? ['Today', 'What we have', 'Are we safe', 'Reports'] : switches.health ? ['Today', 'Reports'] : [])
+    assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), ['Prepare a demo account', 'Samples only'].filter((_, i) => i === 0 ? missing.length < 4 : !missing.includes('protected-demo')))
     const rail = mount('../components/JobNav.jsx', 'JobRail', { navPages }, { tab: group.tabIds[0], groups: [group], tabs: group.tabIds.map(id => ({ id, label: id })) })
     const headings = []
     function walk(node) {
@@ -477,4 +476,49 @@ test('choosing a completed job starts fresh at Where, while an unfinished draft 
     assert.equal(next.current.type, 'suspense', 'the chosen job must open Where')
     assert.equal(JSON.parse(saved).name, completed ? undefined : 'last-job')
   }
+})
+
+test('Create a network opens the guided form, whose Preview posts the network job', async () => {
+  const guided = automatePage({ job: 'network' }).page
+  const wizard = nodes(guided.current, (n) => n.props.job === 'network' && n.props['onMore'])
+  assert.equal(wizard.length, 1)
+  const sent = []
+  const flow = mount('../tabs/Automate.jsx', 'useDeskFlow', {
+    authFetch: async (url, options) => { sent.push([url, options.method, JSON.parse(options.body)]); return { ok: true, data: { ok: true } } },
+  }, wizard[0].props.job)
+  const input = { space: 's', block_id: 'b', cidr: 26, name: 'lab' }
+  await flow.current.runPreview(input)
+  await flow.render().runBuild(input, () => 'Done.')
+  assert.deepEqual(sent, [
+    ['/api/desk/run', 'POST', { job: 'network', input, dry: true }],
+    ['/api/desk/run', 'POST', { job: 'network', input, dry: false }],
+  ])
+  // More options is the only way to the long form.
+  assert.equal(nodes(automatePage({ job: 'network', more: '1' }).page.current, (n) => n.props['onMore']).length, 0)
+})
+
+test('opening a job moves focus to the heading a person can see', () => {
+  const heading = (over = {}) => ({ hidden: false, classList: { contains: () => false }, closest: () => ({ hidden: false }), ...over })
+  const title = { name: 'page title' }
+  const shown = heading()
+  assert.equal(visibleJobHeading(shown, title), shown)
+  assert.equal(visibleJobHeading(heading({ classList: { contains: (c) => c === 'sr-only' } }), title), title)
+  assert.equal(visibleJobHeading(heading({ hidden: true }), title), title)
+  // A quick form is open and moves focus to its own step heading.
+  assert.equal(visibleJobHeading(heading({ closest: () => ({ hidden: true }) }), title), null)
+  assert.equal(visibleJobHeading(null, title), null)
+  // The browser's own focus ring stays on both headings.
+  const source = read('../tabs/AutomatePage.jsx')
+  assert.doesNotMatch(source.match(/<h2[\s\S]*?<\/h2>/)[0], /outline-none/)
+  assert.match(source, /focusPageHeading\(visibleJobHeading\(/)
+})
+
+test('Describe a job, opened from the job list, puts focus on the page title', () => {
+  const title = { ownerDocument: { querySelector: () => null }, focused: 0, focus() { this.focused++ } }
+  const own = { hidden: false, classList: { contains: (c) => c === 'sr-only' }, closest: () => ({ hidden: false }) }
+  const hp = { job: 'edit' }
+  const { page } = automatePage(hp, { JOB_TITLES, document: { getElementById: (id) => (id === 'automate-page-title' ? title : own) } })
+  hp.job = 'describe'
+  page.render()
+  assert.equal(title.focused, 1)
 })

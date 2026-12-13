@@ -1,6 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
 // The jobs that Build a thing and record it (go/internal/runs): Make a new
-// network, Set up a branch office and Get a demo ready. The page that lists
+// network, Build a site and Build a demo. The page that lists
 // them is AutomatePage.jsx. Every Build is recorded with the exact Infoblox IDs
 // it made, so Made with Bloxsmith can remove exactly that.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -38,7 +38,7 @@ const REGIONS = [
 // Site and customer names become a DNS label, so the box lowercases as you type.
 const siteText = (v) => v.toLowerCase().replace(/[^a-z0-9-]/g, '-')
 
-// The Make a new network job offers /24 (254 devices) down to /29 (6 devices).
+// The Create a network job offers /24 (254 devices) down to /29 (6 devices).
 const SIZE_MIN = 24
 const SIZE_MAX = 29
 
@@ -222,7 +222,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
         applyDisabled={ro}
         applyNote="This account is read-only, so Build is off."
         onPreview={() => flow.runPreview(input())}
-        onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Made with Bloxsmith.`)}
+        onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Undo a job.`)}
         applyLabel="Build it"
         error={flow.error}
         message={flow.message}
@@ -269,7 +269,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
       </fieldset>
       <label className="flex items-center gap-2 text-copy text-txt">
         <input type="checkbox" className="ax-choice" checked={server} onChange={(e) => { setServer(e.target.checked); reset() }} />
-        Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)
+        Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)
       </label>
       {more?.()}
       <PreviewApply
@@ -280,8 +280,8 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
         applyNote="This account is read-only, so Build is off."
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => server
-          ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows in Made with Bloxsmith.`
-          : `Done. The demo for ${customer} is ready. Remove it any time from Made with Bloxsmith.`)}
+          ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Undo a job.`
+          : `Done. The demo for ${customer} is ready. Remove it any time from Undo a job.`)}
         applyLabel="Build it"
         error={flow.error}
         message={flow.message}
@@ -384,7 +384,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
         onApply={() => flow.runBuild(input(), (j) => {
           const got = j.run?.objects?.find((o) => o.kind === 'subnet')?.label
           const kept = (j.run?.objects ?? []).filter((o) => o.kind === 'address').length
-          const done = got ? `Done. ${got} is made${kept ? `, with ${kept} address${kept === 1 ? '' : 'es'} held back for ${cloudDef.name}` : ''}. Remove it any time from Made with Bloxsmith.` : 'Done.'
+          const done = got ? `Done. ${got} is made${kept ? `, with ${kept} address${kept === 1 ? '' : 'es'} held back for ${cloudDef.name}` : ''}. Remove it any time from Undo a job.` : 'Done.'
           return j.run?.note ? `${done} ${j.run.note}` : done
         })}
         applyLabel="Build it"
@@ -518,7 +518,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
       {!tplApi.loading && !templates.length && <p>No site templates are ready. Add a site template in Bloxsmith’s templates folder, then come back.</p>}</>}
     {job === 'demo' && <>{field('customer', 'Customer or call name', { onChange: (e) => change({ customer: siteText(e.target.value) }), placeholder: 'e.g. acme-bank' })}
       <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" className="ax-choice" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
-      <label><input type="checkbox" className="ax-choice" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)</label></>}
+      <label><input type="checkbox" className="ax-choice" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)</label></>}
   </>
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return
@@ -530,7 +530,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
   const onApply = () => {
     if (ro || f.status !== 'previewed' || f.stale || [...whereNeeds, ...detailsNeeds].some(Boolean)) return
     if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, dnsName: plan.dnsOn ? dnsName : '', ptr: plan.ptrOn }))
-    else desk.runBuild(input(), (j) => j.run?.note || (job === 'network' ? `Done. ${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made. Remove it any time from Made with Bloxsmith.` : job === 'branch' ? `Done. Branch office ${a.site} is set up.` : a.server ? 'The site is ready. The demo server is building; follow its progress in Made with Bloxsmith.' : `Done. The demo for ${a.customer} is ready.`))
+    else desk.runBuild(input(), (j) => j.run?.note || (job === 'network' ? `Done. ${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made. Remove it any time from Undo a job.` : job === 'branch' ? `Done. Branch office ${a.site} is set up.` : a.server ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
   }
   const applyLabel = job === 'ip' ? 'Get the address' : job === 'dns' ? 'Create' : 'Build it'
   const mcpWrite = simple || job === 'network'

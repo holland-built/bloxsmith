@@ -1,5 +1,5 @@
-- main "Visibility page":
-  - heading "Visibility" [level=1]
+- main "Coverage gaps page":
+  - heading "Coverage gaps" [level=1]
   - strong: Baseline Tenant
   - text: /· Report Jan 1, \d+ Updated \d+:\d+ PM/
   - link "Glean report file":

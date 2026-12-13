@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
 // Require a change reference (mockups/change-reference.html): with the setting
-// off Get an address shows no box; with it on the box appears next to Apply,
+// off Reserve an IP shows no box; with it on the box appears next to Apply,
 // Apply waits for a valid number, and the server's refusal is shown in words.
 
 function json(route: import('@playwright/test').Route, body: unknown, status = 200) {

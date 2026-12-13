@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as jobs from './quickJobs.js'
-import { movedAddress } from './automateJobs.js'
+import { jobPageTitle, JOB_TITLES, movedAddress } from './automateJobs.js'
 import { resumeStep, setupRequired } from './wizardState.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
@@ -61,7 +61,9 @@ test('5: the wizard restores examples, related jobs, MAC errors, cloud notes and
   const page = read('../tabs/AutomatePage.jsx').split('if (quick &&')[1].split('\n  return (')[0]
   assert.match(page, /<DemoExamples/)
   const wizard = read('../components/Wizard.jsx')
-  for (const label of ['Other things you can do', 'Describe a job', 'Give back an address', 'Change a DNS record']) assert.ok(wizard.includes(label), label)
+  assert.ok(wizard.includes('Other things you can do'))
+  assert.match(wizard, /\['describe', 'giveback', 'records'\][\s\S]*?\{JOB_TITLES\[id\]\}/)
+  assert.deepEqual(['describe', 'giveback', 'records'].map((id) => JOB_TITLES[id]), ['Describe a job', 'Return an IP', 'Edit DNS record'])
   for (const text of ['FieldError', 'aria-invalid', 'does not allow a network smaller than', 'mcpWrite', 'writeAfter']) assert.ok(quick().includes(text), text)
 })
 test('8: a working connection never blocks the app for optional setup steps', () => {
@@ -79,7 +81,7 @@ test('8: key testing is explicit and the first two setup steps accept Enter', ()
   assert.match(checklist, /<AiProviderForm/)
 })
 test('9: Help describes the five steps and no longer links to the moved section', () => {
-  const docs = read('../../../docs/TABS.md').split('\n## Quick jobs\n')[1].split('\n## ')[0]
+  const docs = read('../../../docs/TABS.md').split('\n## Make a change\n')[1].split('\n## ')[0]
   for (const title of ['What do you want to do', 'Where', 'Details', 'Check what will be made', 'Built', 'Start another', 'Other things you can do', 'More options']) assert.ok(docs.includes(title), title)
   assert.doesNotMatch(docs, /Pick the job from the list|Pick another job/)
   assert.match(read('../../../README.md'), /docs\/REFERENCE\.md#infoblox-ai-connection-mcp/)
@@ -87,8 +89,8 @@ test('9: Help describes the five steps and no longer links to the moved section'
   assert.doesNotMatch(read('../../../docs/DEMO_SERVER.md'), /\]\(\.\.\/README\.md#quick-start\)/)
 })
 test('10: job headings and their three-line introduction follow the selected job', () => {
-  for (const [id, title] of [['ip', 'Get an address'], ['dns', 'Quick jobs'], ['network', 'Build a network or site'], ['branch', 'Build a network or site'], ['demo', 'Get a demo ready'], ['edit', 'Edit one item'], [undefined, 'Quick jobs'], ['toString', 'Quick jobs']]) assert.equal(jobs.quickPageTitle(id), title)
-  assert.match(read('../tabs/AutomatePage.jsx'), /<AboutPage page=\{quickPageTitle\(/)
+  for (const [id, title] of [['describe', 'Describe a job'], ['ip', 'Reserve an IP'], ['dns', 'Add a DNS record'], ['network', 'Create a network'], ['branch', 'Build a site'], ['demo', 'Build a demo'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record'], ['edit', 'Create or edit an item'], [undefined, 'Make a change'], ['toString', 'Make a change']]) assert.equal(jobPageTitle(id), title)
+  assert.match(read('../tabs/AutomatePage.jsx'), /const pageTitle = jobPageTitle\(hp\.job\)[\s\S]*<PageTitle[^>]*>\{pageTitle\}[\s\S]*<AboutPage page=\{pageTitle\}/)
 })
 
 test('the draft account waits for vault status and is independent of the runs reply order', () => {

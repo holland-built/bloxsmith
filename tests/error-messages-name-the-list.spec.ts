@@ -9,7 +9,7 @@ import { openTask } from './page-fixtures';
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const UPSTREAM = { error: 'Infoblox request failed', status: 500, upstream: 'Rate limit exceeded' };
 
-test('Get an address: each failed list says which list it is and why', async ({ page }) => {
+test('Reserve an IP: each failed list says which list it is and why', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json(UPSTREAM, 502)));
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json({ zones: [] })));
   await page.goto('/#selfservice');

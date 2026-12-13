@@ -11,11 +11,11 @@ const SUBNET = 'ipam/subnet/wizard';
 const ZONE = 'dns/auth_zone/wizard';
 const TEMPLATE = 'amer/lab/wizard.yaml';
 const jobs = [
-  ['ip', 'Get an IP address', 'Get the address'],
-  ['dns', 'Add a DNS name', 'Create'],
-  ['network', 'Make a new network', 'Build it'],
-  ['branch', 'Set up a branch office', 'Build it'],
-  ['demo', 'Get a demo ready', 'Build it'],
+  ['ip', 'Reserve an IP', 'Get the address'],
+  ['dns', 'Add a DNS record', 'Create'],
+  ['network', 'Create a network', 'Build it'],
+  ['branch', 'Build a site', 'Build it'],
+  ['demo', 'Build a demo', 'Build it'],
 ] as const;
 
 test.beforeEach(async ({ page }) => {
@@ -233,8 +233,8 @@ test('More options carries the network answers to the longer form', async ({ pag
   await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('test-printer');
 });
 
-test('Other things you can do opens Describe, Give back and Change a DNS record', async ({ page }) => {
-  for (const [id, label] of [['describe', 'Describe a job'], ['giveback', 'Give back an address'], ['records', 'Change a DNS record']]) {
+test('Other things you can do opens Describe, Give back and Edit DNS record', async ({ page }) => {
+  for (const [id, label] of [['describe', 'Describe a job'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record']]) {
     await page.goto('/#automate?job=ip');
     await wizard(page).getByRole('navigation', { name: 'Other things you can do' }).getByRole('link', { name: label }).click();
     await expect(page.locator(`[data-automate-job="${id}"]`)).toBeVisible();
@@ -248,7 +248,7 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/#automate');
     const track = wizard(page).locator('.wizard-bar button').last();
     const selected = page.locator('[data-job-rail] .menu-page[aria-current="page"]');
-    const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Get an address$/ });
+    const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Reserve an IP$/ });
     const trackColour = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
     const picked = 'rgb(26, 48, 39)'; // the rail is dark in both themes
     await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
@@ -275,7 +275,7 @@ test('step counts, keyboard focus, and the missing-answer reason follow the curr
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
   await expect(box.getByRole('radio')).toHaveCount(5);
-  await expect(box.getByRole('radio', { name: 'Get an IP address' })).toBeChecked();
+  await expect(box.getByRole('radio', { name: 'Reserve an IP' })).toBeChecked();
   const bar = box.getByRole('list', { name: 'Steps', exact: true });
   for (const button of await bar.getByRole('button').all()) await expect(button).toBeDisabled();
   await box.getByRole('button', { name: 'Next', exact: true }).focus();
@@ -459,7 +459,7 @@ test('Back twice after choosing a different job reopens the saved Details step',
   const box = await details(page, 'ip');
   await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
   await expectStep(wizard(page), 1, 'What do you want to do');
-  await wizard(page).getByRole('radio', { name: 'Add a DNS name', exact: true }).click();
+  await wizard(page).getByRole('radio', { name: 'Add a DNS record', exact: true }).click();
   await expect(page).toHaveURL(/job=dns&step=2$/);
   await page.goBack();
   await expect(page).toHaveURL(/job=ip&step=1$/);

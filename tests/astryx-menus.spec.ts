@@ -99,7 +99,7 @@ for (const kind of ['pages', 'item']) {
       await expect(menu).toHaveClass(/astryx-dropdown-menu/);
       await expect(menu.getByRole('menuitem').first()).toBeFocused();
       await expect(page.getByRole('dialog')).toHaveCount(0);
-      if (kind === 'pages') await expect(menu.getByRole('group')).toHaveCount(3);
+      if (kind === 'pages') await expect(menu.getByRole('group')).toHaveCount(6);
       await page.keyboard.press('Escape');
       await expect(trigger).toBeFocused();
     }

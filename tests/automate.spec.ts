@@ -1,14 +1,14 @@
 import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
+import { installBaselineWorld, openJob, openMenuGroup, shownJob } from './page-fixtures';
 import { expectStep, nextStep, startJob } from './wizard-helpers';
 
 // The Automate page: pick a job, Preview, Build, and the item appears under Made
-// with Bloxsmith on this page. Get an IP address and Add a DNS name are Get an
+// with Bloxsmith on this page. Reserve an IP and Add a DNS record are Get an
 // address's forms since 2026-12-01; their specs are selfservice-*.spec.ts,
 // dhcp-reservation.spec.ts and automate-one-list.spec.ts. The recorded jobs
-// here are Make a new network, Set up a branch office and Get a demo ready. Remove for the whole job is on Made with
+// here are Create a network, Build a site and Build a demo. Remove for the whole job is on Made with
 // Bloxsmith, where it lists what is still there before deleting it.
 // The server side (recording exact IDs, removing only those) is pinned by
 // go/internal/server/desk_test.go; this pins what a person sees and clicks.
@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ipam/blocks*', (route) => json(route, BLOCKS));
 });
 
-// Make a new network up to its Preview button: a space, a block and a size.
+// Create a network up to its Preview button: a space, a block and a size.
 async function fillNetwork(page: import('@playwright/test').Page) {
   const job = await startJob(page, 'network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
@@ -86,7 +86,7 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
 
   await job.getByRole('button', { name: 'Build it', exact: true }).click();
-  await expect(job.getByText('Done. 10.9.4.0/26 is made. Remove it any time from Made with Bloxsmith.')).toBeVisible();
+  await expect(job.getByText('Done. 10.9.4.0/26 is made. Remove it any time from Undo a job.')).toBeVisible();
   expect(posted[1]).toMatchObject({ job: 'network', dry: false });
 
   const made = await madeList(page);
@@ -172,21 +172,21 @@ test('a failed Remove says which items are unknown, refused or never sent', asyn
   }
 });
 
-test('the Automate group opens Quick jobs from the side menu and phone menu', async ({ page }) => {
+test('the Automate group opens Make a change from the side menu and phone menu', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const rail = page.locator('[data-job-rail]');
-  await rail.getByRole('button', { name: 'Automate pages' }).click();
-  await rail.getByRole('link', { name: 'Quick jobs', exact: true }).click();
+  await openMenuGroup(page, 'Make a change');
+  await rail.getByRole('link', { name: 'Make a change', exact: true }).click();
   await expect(page).toHaveURL(/#automate$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  await expect(page.getByRole('heading', { name: 'Quick jobs', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-about-page="Quick jobs"]')).toContainText('Changes your Infoblox');
+  await expect(page.getByRole('heading', { name: 'Make a change', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-about-page="Make a change"]')).toContainText('Changes your Infoblox');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#overview');
   await page.getByRole('button', { name: 'All pages', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Quick jobs', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Make a change', exact: true }).click();
   await expect(page).toHaveURL(/#automate$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
 });
@@ -219,7 +219,7 @@ test('make a new network: pick a block and say how many devices need an address'
     return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
   });
   await page.goto('/#automate');
-  const job = await openJob(page, 'Make a new network');
+  const job = await openJob(page, 'Create a network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
@@ -261,7 +261,7 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
     return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.32', cidr: body.input.cidr, held } });
   });
   await page.goto('/#automate');
-  const job = await openJob(page, 'Make a new network');
+  const job = await openJob(page, 'Create a network');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await pickOption(job.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b1');
@@ -370,7 +370,7 @@ test('set up a branch office: preview lists what the template will make', async 
     return json(route, SITE_PLAN);
   });
   await page.goto('/#automate');
-  await openJob(page, 'Set up a branch office');
+  await openJob(page, 'Build a site');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
@@ -402,7 +402,7 @@ test('get a demo ready: preview lists sample names and says when the server cann
       server: { ready: false, why: 'Set up the demo server first: a join token is required.' } });
   });
   await page.goto('/#automate');
-  await openJob(page, 'Get a demo ready');
+  await openJob(page, 'Build a demo');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job.getByRole('combobox', { name: 'IP space' }).locator('option[value="ipam/ip_space/a"]')).toBeAttached();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
@@ -453,7 +453,7 @@ test('demo servers from the Demo server page are listed and removed only on requ
   expect(body).toEqual({ demo_change: 'c-20261101-100000', dry: true });
 });
 
-test('after Preview, Get an IP address offers the same change as an Ansible playbook', async ({ page, context }) => {
+test('after Preview, Reserve an IP offers the same change as an Ansible playbook', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.route('**/api/ipam/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] }));
@@ -483,7 +483,7 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   await page.getByRole('textbox', { name: 'Describe the job' }).fill('demo for acme bank in europe, no server, on Thursday');
   await page.getByRole('button', { name: 'Plan it' }).click();
   const plan = page.locator('[data-plan]');
-  await expect(plan).toContainText('Get a demo ready');
+  await expect(plan).toContainText('Build a demo');
   await expect(plan).toContainText('Not planned: the Thursday date');
   await plan.getByRole('button', { name: 'Open this job' }).click();
   const job = page.locator('[data-automate-job]:not([hidden])');
@@ -531,7 +531,7 @@ test('Remove is off, with the reason, when the change is not known to be on this
   expect(posts).toBe(0);
 });
 
-test('an older demo server is removed only on its own account, and an unrecorded demo points to the Demo server page', async ({ page }) => {
+test('an older demo server is removed only on its own account, and an unrecorded demo points to Demos > Demo server', async ({ page }) => {
   const { tenant: _recorded, ...unrecorded } = RUN;
   const kit = { ...unrecorded, id: 'r-kit', objects: [{ id: 'c-kit', kind: 'demo_server', label: 'demo server', state: 'created' }] };
   let status = 'ready';
@@ -543,7 +543,7 @@ test('an older demo server is removed only on its own account, and an unrecorded
   await expect(remove('c-old')).toBeEnabled();
   await expect(remove('c-other')).toBeDisabled();
   await expect(remove('c-other')).toHaveAccessibleDescription('Made on another account');
-  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on the Demo server page.');
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on Demos > Demo server.');
   // Once that server is gone, what is left is in the Portal.
   status = 'removed';
   await page.reload();
@@ -583,21 +583,21 @@ test('a job still going or needing attention stays on Automate, above the newest
   expect(top!.y).toBeLessThan(rest!.y);
 });
 
-test('Demo data reuses the seed form and Get a demo ready selects the existing demo job', async ({ page }) => {
+test('Regional sites reuses the seed form and Build a demo selects the existing demo job', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const rail = page.locator('[data-job-rail]');
-  await rail.getByRole('button', { name: 'Demo pages' }).click();
-  await rail.getByRole('link', { name: 'Demo data', exact: true }).click();
+  await openMenuGroup(page, 'Demos');
+  await rail.getByRole('link', { name: 'Regional sites', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
-  await expect(page.getByRole('heading', { name: 'Demo data', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Regional sites', level: 1 })).toBeVisible();
   await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
   await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
-  await expect(page.locator('[data-about-page="Demo data"]')).toContainText('Changes your Infoblox');
-  await rail.getByRole('link', { name: 'Get a demo ready', exact: true }).click();
+  await expect(page.locator('[data-about-page="Regional sites"]')).toContainText('Changes your Infoblox');
+  await rail.getByRole('link', { name: 'Build a demo', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=demo$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'demo');
-  await expect(page.getByRole('heading', { name: 'Get a demo ready', level: 1 })).toBeVisible();
-  await expect(rail.getByRole('link', { name: 'Get a demo ready', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Build a demo', level: 1 })).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'Build a demo', exact: true })).toHaveAttribute('aria-current', 'page');
 });

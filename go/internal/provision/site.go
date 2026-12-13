@@ -503,7 +503,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 			if _, dst, _ := p.e.Rest.Write("DELETE", "/api/ddi/v1/"+sid, nil, nil); dst != 200 && dst != 204 && dst != 404 {
 				if rest.UnclearFailure(dst) {
 					return nil, perr("Infoblox picked %s for %s, which another IP space also uses, and it may or may not have been removed "+
-						"(status %d). The clean %s was not made and nothing more was created. Check it under Edit anything else on Automate", made, sdef.Name, dst, clean)
+						"(status %d). The clean %s was not made and nothing more was created. Check it under Create or edit an item", made, sdef.Name, dst, clean)
 				}
 				return nil, perr("Infoblox picked %s for %s, which another IP space also uses, and it could not be removed "+
 					"to make the clean %s instead (status %d); nothing more was created", made, sdef.Name, clean, dst)
@@ -517,7 +517,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 			if st == 0 || st == 502 || st == 503 || st == 504 || ((st == 200 || st == 201) && pyStr(nsub["id"]) == "") {
 				e := perr("Infoblox picked %s for %s, which another IP space also uses, so it was removed; "+
 					"the clean %s may have been created, but Infoblox's answer was lost (status %d). "+
-					"Check for it under Edit anything else on Automate before running again", made, sdef.Name, clean, st)
+					"Check for it under Create or edit an item before running again", made, sdef.Name, clean, st)
 				e.Unclear = true
 				return nil, e
 			}
@@ -557,7 +557,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 	presp, pstatus, _ := p.e.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
 	if pstatus != 200 && pstatus != 201 && rest.UnclearFailure(pstatus) {
 		return nil, perr("Subnet %s was created, but the tagging needed for teardown got no clear answer (status %d) "+
-			"and may or may not have worked. Check its tags under Edit anything else on Automate", sdef.Name, pstatus)
+			"and may or may not have worked. Check its tags under Create or edit an item", sdef.Name, pstatus)
 	}
 	if pstatus != 200 && pstatus != 201 {
 		return nil, perr("Subnet %s created but tagging failed (needed for teardown): status %d %v", sdef.Name, pstatus, presp)
@@ -1148,7 +1148,7 @@ func noteCreateInDoubt(report M, runErr error) {
 	if !errors.As(runErr, &e) || !e.Unclear {
 		return
 	}
-	note := "The last create got no clear answer, so it may exist. Check it under Edit anything else on Automate before trying again."
+	note := "The last create got no clear answer, so it may exist. Check it under Create or edit an item before trying again."
 	if report["outcome"] != "incomplete" {
 		if n, _ := report["deleted"].(int); n > 0 {
 			note = fmt.Sprintf("Cleanup removed %d object(s) it had created. %s", n, note)

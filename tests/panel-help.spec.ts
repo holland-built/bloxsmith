@@ -435,11 +435,11 @@ test('an open About ends with how the panel is built and whether Build a chart c
   const volume = page.getByRole('button', { name: 'About: Query Volume — 7d', exact: true });
   await volume.click();
   const volumeBody = page.locator(`#${await volume.getAttribute('aria-controls')}`);
-  await expect(volumeBody.locator('[data-panel-built]')).toHaveText("Built from Infoblox's DNS activity records. Charts can redraw this.");
+  await expect(volumeBody.locator('[data-panel-built]')).toHaveText("Built from Infoblox's DNS activity records. Build a chart can redraw this.");
 
   await page.goto('/#overview');
   const licences = page.getByRole('button', { name: 'About: License inventory', exact: true });
   await licences.click();
   const licencesBody = page.locator(`#${await licences.getAttribute('aria-controls')}`);
-  await expect(licencesBody.locator('[data-panel-built]')).toHaveText("Built from the licence list. Charts can't redraw it: it is a list, not a chart.");
+  await expect(licencesBody.locator('[data-panel-built]')).toHaveText("Built from the licence list. Build a chart can't redraw it: it is a list, not a chart.");
 });

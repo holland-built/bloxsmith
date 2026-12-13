@@ -118,7 +118,7 @@ test('check 1: Settings keeps the saved purpose, and the optional checklist no l
   await checklist(page).getByRole('button', { name: 'Finish' }).click();
   const q = await openPurposeSettings(page);
   await expect(q.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
-  await expect(q.getByText('Adds a demo space named after you, and examples on every Automate job. Examples only change that demo space.')).toBeVisible();
+  await expect(q.getByText('Adds a demo space named after you, and examples on every Make a change job. Examples only change that demo space.')).toBeVisible();
   await expect(q.getByText('No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.')).toBeVisible();
   await pickPurpose(q, 'Demos and practice');
   expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('demo');
@@ -140,7 +140,7 @@ test('check 2: an install that never answered is on My real network, and shows a
   await expect(purpose.locator('[data-demo-data]')).toHaveCount(0);
   await settings(page).getByRole('button', { name: 'Close' }).click();
   await page.goto('/#automate');
-  for (const title of ['Get an IP address', 'Add a DNS name', 'Make a new network', 'Edit anything else']) {
+  for (const title of ['Reserve an IP', 'Add a DNS record', 'Create a network', 'Create or edit an item']) {
     await openJob(page, title);
     await expect(shownJob(page).locator('form, input, button').first()).toBeVisible();
     await expect(examples(page)).toHaveCount(0);
@@ -152,7 +152,7 @@ test('check 2: an install that never answered is on My real network, and shows a
   // The answer outlives a reload.
   await page.evaluate(() => localStorage.setItem('purpose', 'demo'));
   await page.reload();
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await expect(examples(page)).toBeVisible();
 });
 
@@ -188,12 +188,12 @@ test('check 3: Demos and practice offers Set up demo data, previewed first, and 
 });
 
 const JOBS_WITH = [
-  ['ip', 'Get an IP address'],
-  ['dns', 'Add a DNS name'],
-  ['network', 'Make a new network'],
-  ['giveback', 'Give back an address'],
-  ['records', 'Change a DNS record'],
-  ['edit', 'Edit anything else'],
+  ['ip', 'Reserve an IP'],
+  ['dns', 'Add a DNS record'],
+  ['network', 'Create a network'],
+  ['giveback', 'Return an IP'],
+  ['records', 'Edit DNS record'],
+  ['edit', 'Create or edit an item'],
 ] as const;
 
 test('check 4: in demo mode each job shows three examples above its form, folded shut at first', async ({ page }) => {
@@ -216,8 +216,8 @@ test('check 4: in demo mode each job shows three examples above its form, folded
     await box.locator('summary').click();
     await expect(box.locator('[data-demo-example]'), job).toHaveCount(3);
   }
-  // Branch office and Get a demo ready make a DNS zone outside the demo data, so they have none.
-  for (const title of ['Set up a branch office', 'Get a demo ready']) {
+  // Branch office and Build a demo make a DNS zone outside the demo data, so they have none.
+  for (const title of ['Build a site', 'Build a demo']) {
     await openJob(page, title);
     await expect(examples(page)).toHaveCount(0);
   }
@@ -226,7 +226,7 @@ test('check 4: in demo mode each job shows three examples above its form, folded
 test('check 5: an example fills the form the way a link does, and nothing is written until Preview then the job button', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo' });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
@@ -247,15 +247,15 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
   await job.getByLabel('Device MAC address').fill('nope');
   await expect(job.getByText('Six pairs of letters or digits')).toBeVisible();
 
-  await openJob(page, 'Add a DNS name');
+  await openJob(page, 'Add a DNS record');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /intranet/ }).click();
   const dns = shownJob(page);
   await expect.poll(() => picked(dns.getByRole('combobox', { name: 'Zone' }))).toContain('sholland.bloxsmith-demo.test');
   expect(calls.writes.length).toBe(1);
 
-  // Make a new network fills the demo space and its address block.
-  await openJob(page, 'Make a new network');
+  // Create a network fills the demo space and its address block.
+  await openJob(page, 'Create a network');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /guest-wifi/ }).click();
   const net = shownJob(page);
@@ -267,7 +267,7 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
 test('check 6: an example after typing replaces what it fills, and the earlier preview can no longer be used', async ({ page }) => {
   await world(page, { purpose: 'demo' });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   const job = shownJob(page);
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), { label: REAL_SPACE.name });
   await nextStep(job, 3, 'Details');
@@ -285,7 +285,7 @@ test('check 6: an example after typing replaces what it fills, and the earlier p
 test('check 8: missing or half-made demo data says so and offers Set up demo data instead of examples', async ({ page }) => {
   await world(page, { purpose: 'demo', demo: { ...DEMO, ready: false, partial: true, reason: 'The DNS zone is missing.', zone: null } });
   await page.goto('/#automate');
-  await openJob(page, 'Add a DNS name');
+  await openJob(page, 'Add a DNS record');
   await examples(page).locator('summary').click();
   await expect(examples(page)).toContainText('The DNS zone is missing.');
   await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toBeVisible();
@@ -295,7 +295,7 @@ test('check 8: missing or half-made demo data says so and offers Set up demo dat
 test('check 8b: no demo data yet says so on the job too', async ({ page }) => {
   await world(page, { purpose: 'demo', demo: NONE });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await expect(examples(page)).toContainText('No demo data yet');
   await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toBeVisible();
@@ -310,7 +310,7 @@ test('read-only without demo data uses real records and a click only fills the f
     if (url.pathname === '/api/ipam/subnets') subnetSpaces.push(url.searchParams.get('space') ?? '');
   });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   const box = examples(page);
   await expect(box.locator('summary')).toHaveText('Show 3 examples, in your real data');
   await box.locator('summary').click();
@@ -327,7 +327,7 @@ test('read-only without demo data uses real records and a click only fills the f
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Zone', exact: true }))).toContain('corp.example');
   expect(calls.posts).toEqual([]);
   expect(calls.writes).toEqual([]);
-  for (const title of ['Give back an address', 'Change a DNS record']) {
+  for (const title of ['Return an IP', 'Edit DNS record']) {
     await openJob(page, title);
     await expect(examples(page)).toHaveCount(0);
   }
@@ -336,7 +336,7 @@ test('read-only without demo data uses real records and a click only fills the f
 test('read-only with ready demo data keeps its demo examples', async ({ page }) => {
   await world(page, { purpose: 'demo', writable: false });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await expect(examples(page).locator('summary')).toHaveText('Show 3 examples, in your demo data');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
@@ -351,7 +351,7 @@ for (const unavailable of ['spaces', 'subnets', 'zones']) {
       await page.route(`**/api/${path}*`, (r) => json(r, failed ? { error: 'Cannot load this list.' } : { [unavailable]: [] }, failed ? 403 : 200));
       const listRead = page.waitForResponse((r) => r.url().includes(`/api/${path}`));
       await page.goto('/#automate');
-      await openJob(page, 'Get an IP address');
+      await openJob(page, 'Reserve an IP');
       await listRead;
       await expectStep(wizard(page), 2, 'Where');
       await expect(examples(page)).toHaveCount(0);
@@ -362,7 +362,7 @@ for (const unavailable of ['spaces', 'subnets', 'zones']) {
 test('check 8c: a demo name that belongs to someone else says so and offers no Set up and no examples', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo', demo: { ...NONE, conflict: true, reason: 'bloxsmith-demo-sholland already belongs to someone else on this account.' } });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await expect(examples(page)).toContainText('already belongs to someone else');
   await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toHaveCount(0);
@@ -374,7 +374,7 @@ test('review 1: a DNS example never lands in a real zone that shares the demo zo
   // The demo zone is gone from the list, and another view has a zone with its name.
   const calls = await world(page, { purpose: 'demo', zones: [{ id: 'dns/auth_zone/real-same-name', fqdn: DEMO.zone.fqdn, name: DEMO.zone.fqdn }] });
   await page.goto('/#automate');
-  await openJob(page, 'Add a DNS name');
+  await openJob(page, 'Add a DNS record');
   await examples(page).locator('summary').click();
   await expect(examples(page)).toContainText('Your demo zone, sholland.bloxsmith-demo.test, is not in the zone list.');
   await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toBeVisible();
@@ -400,7 +400,7 @@ async function accountWorld(page: Page, w: World = {}) {
 test('review 2: an account switch without a reload clears a filled example and its preview', async ({ page }) => {
   const { status } = await accountWorld(page);
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   const job = shownJob(page);
@@ -419,7 +419,7 @@ test('review 2b: an account switch while a preview is still on its way leaves no
   const holdPreview = new Promise<void>((res) => { release = res; });
   const { calls, status } = await accountWorld(page, { holdPreview });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   await nextStep(shownJob(page), 3, 'Details');
@@ -436,7 +436,7 @@ test('review 2b: an account switch while a preview is still on its way leaves no
 test('check 9: switching purpose takes the examples away and back, and never removes demo data', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo' });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await expect(examples(page)).toBeVisible();
   const pane = await openPurposeSettings(page);
   await expect(pane.locator('[data-demo-data]')).toHaveAttribute('data-demo-state', 'ready');
@@ -448,7 +448,7 @@ test('check 9: switching purpose takes the examples away and back, and never rem
   expect(calls.posts.filter((p) => p.url.endsWith('/remove'))).toEqual([]);
   await page.evaluate(() => localStorage.setItem('purpose', 'demo'));
   await page.reload();
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await expect(examples(page)).toBeVisible();
 });
 
@@ -456,7 +456,7 @@ test('check 9b: switching account reloads, so a filled example and its preview a
   const { calls, status } = await accountWorld(page);
   await page.route('**/api/vault/active', (r) => { status.active = 't2'; return json(r, { ok: true }); });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await examples(page).getByRole('button', { name: /printer-02/ }).click();
   await nextStep(shownJob(page), 3, 'Details');
@@ -464,7 +464,7 @@ test('check 9b: switching account reloads, so a filled example and its preview a
   const before = calls.get;
   await page.evaluate(() => fetch('/api/vault/active', { method: 'POST', body: '{}' }));
   await page.reload();
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await pickOption(shownJob(page).getByRole('combobox', { name: 'IP space' }), REAL_SPACE.id);
   await nextStep(shownJob(page), 3, 'Details');
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('');
@@ -530,7 +530,7 @@ test('check 10b: a write lock or wrong account refusal is shown as the server sa
 test('check 10c: when the signed-in person cannot be told, setup and examples say so and offer nothing to run', async ({ page }) => {
   const calls = await world(page, { purpose: 'demo', demo: { ok: false, error: 'Bloxsmith could not read who owns this API key.' } });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
   await expect(examples(page)).toContainText('Bloxsmith could not read who owns this API key.');
   await expect(examples(page).getByRole('button', { name: 'Set up demo data' })).toHaveCount(0);
@@ -542,7 +542,7 @@ test('check 10c: when the signed-in person cannot be told, setup and examples sa
 test('check 10d: the folded examples and their rows work from the keyboard', async ({ page }) => {
   await world(page, { purpose: 'demo' });
   await page.goto('/#automate');
-  await openJob(page, 'Get an IP address');
+  await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').focus();
   await page.keyboard.press('Enter');
   expect(await examples(page).evaluate((d: HTMLDetailsElement) => d.open)).toBe(true);
@@ -565,7 +565,7 @@ test.describe('on a touch screen', () => {
   test('check 10e: the folded examples open and fill with a tap, and the choice can be tapped', async ({ page }) => {
     await world(page, { purpose: 'demo' });
     await page.goto('/#automate');
-    await openJob(page, 'Get an IP address');
+    await openJob(page, 'Reserve an IP');
     await examples(page).locator('summary').tap();
     await examples(page).getByRole('button', { name: /printer-02/ }).tap();
     await nextStep(shownJob(page), 3, 'Details');

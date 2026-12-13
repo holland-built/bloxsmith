@@ -1,5 +1,5 @@
-- main "Activity log page":
-  - heading "Activity log" [level=1]
+- main "Activity page":
+  - heading "Activity" [level=1]
   - text: /Updated \d+:\d+ PM/
   - term: What it is for
   - definition: See who did what in Bloxsmith and the Infoblox Portal.

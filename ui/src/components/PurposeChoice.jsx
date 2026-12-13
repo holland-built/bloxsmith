@@ -10,7 +10,7 @@ import './ax/choices.css'
 const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 
 const CHOICES = [
-  ['demo', 'Demos and practice', 'Adds a demo space named after you, and examples on every Automate job. Examples only change that demo space.'],
+  ['demo', 'Demos and practice', 'Adds a demo space named after you, and examples on every Make a change job. Examples only change that demo space.'],
   ['network', 'My real network', 'No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.'],
 ]
 
@@ -18,7 +18,7 @@ export default function PurposeChoice({ idPrefix, removable = false, headingLeve
   const purpose = usePurpose()
   const H = `h${headingLevel}`
   const { demo } = useGroups()
-  if (!demo) return <p className="text-copy text-muted">Demo data and examples are switched off. Turn on Demo in Settings, under Pages.</p>
+  if (!demo) return <p className="text-copy text-muted">Demo space and examples are switched off. Turn on Demo in Settings, under Pages.</p>
   return (
     <div className="flex flex-col gap-3" data-purpose-choice="">
       <fieldset className="min-w-0">

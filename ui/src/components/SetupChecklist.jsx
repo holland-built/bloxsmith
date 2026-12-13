@@ -108,7 +108,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
           <Item id="templates" title="Site templates" why="Choose a saved plan for a branch office."
             checking={templates.loading} done={Array.isArray(templates.data) && templates.data.some((t) => t.type === 'site' && t.valid)} doneText="Site templates are ready"
             open={open === 'templates'} onToggle={() => toggle('templates')}>
-            <a className={linkBtn} href="#automate?job=branch" onClick={onClose}>Open Set up a branch office</a>
+            <a className={linkBtn} href="#automate?job=branch" onClick={onClose}>Open Build a site</a>
           </Item>
         </ul>
 

@@ -7,7 +7,7 @@ import { openTask } from './page-fixtures';
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-test('Get an address says why Preview is off, and the reason goes as each one is fixed', async ({ page }) => {
+test('Reserve an IP says why Preview is off, and the reason goes as each one is fixed', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [{ id: 'ipam/address_block/b1', address: '192.168.6.0', cidr: 23 }] })));
   await page.route('**/api/ipam/subnets*', (r) =>

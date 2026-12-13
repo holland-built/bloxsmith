@@ -93,10 +93,10 @@ export default function Security() {
           a jump to the panel it came from. Same look as Overview's tiles. */}
       <div className="ov-look sec-top">
         <div className="ov-head">
-          <PageTitle>Security</PageTitle>
+          <PageTitle>Security events</PageTitle>
           <UpdatedPill api={hub} tip="When the security summary last arrived. It is read again when the page opens." />
         </div>
-        <AboutPage page="Security" />
+        <AboutPage page="Security events" />
         <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />
       </div>
       {/* Every direct child of a grid with a layoutKey carries its own panelId:

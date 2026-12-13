@@ -150,12 +150,12 @@ export default function BestPractices() {
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head">
-          <PageTitle>Health check</PageTitle>
+          <PageTitle>Check setup</PageTitle>
           <UpdatedPill api={api} tip="When these checks were last read. They are read again when the page opens." />
         </div>
         {/* Said in the intro, as Value does, instead of a chip that looked
             like a button and did nothing (screen audit A10). */}
-        <AboutPage page="Health check" />
+        <AboutPage page="Check setup" />
         <Tiles checks={checks} loading={api.loading} />
       </div>
       <div className="mt-4">

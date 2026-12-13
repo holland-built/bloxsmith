@@ -122,7 +122,7 @@ export default function Changes() {
     <div className="w-full px-6 py-5">
       <div className="ov-look chg">
         <div className="ov-head">
-          <PageTitle>What changed</PageTitle>
+          <PageTitle>Changes by item</PageTitle>
           <span className="chg-pills">
             {/* The window the page can honestly claim: "Last 24 hours" only
                 when the feed was not cut off at its row limit. */}
@@ -138,7 +138,7 @@ export default function Changes() {
             </span>
           </span>
         </div>
-        <AboutPage page="What changed" />
+        <AboutPage page="Changes by item" />
         <CardGrid layoutKey="changes">
           <Card panelId="changes-notability" via={people.via} span={6} title="Worth a look">
             {peopleState === 'loading' ? (

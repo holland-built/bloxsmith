@@ -303,7 +303,7 @@ func (d *Deps) listsProposalApply(w http.ResponseWriter, r *http.Request, b map[
 			RedirectName: wt.RedirectName, Dry: dry, Fingerprint: anyStr(b["fingerprint"]), WantSites: true}
 		res, status := d.dash(r).ApplyList(plan)
 		if pol, _ := res["policy"].(map[string]any); dry && res["ok"] == true && pol["adds_rule"] == true {
-			d.json(w, r, 409, map[string]any{"ok": false, "error": "the policy no longer uses " + wt.ListName + " in the same way. Set the list up again on Site lists"})
+			d.json(w, r, 409, map[string]any{"ok": false, "error": "the policy no longer uses " + wt.ListName + " in the same way. Set the list up again on Block or allow websites"})
 			return
 		}
 		out["add"] = res

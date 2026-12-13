@@ -15,6 +15,19 @@ test('asking for an address opens the address form', () => {
   assert.equal(oneBoxTarget('I need 2 addresses').hash, 'automate?job=ip')
 })
 
+test('asking to reserve an IP goes where asking for an address goes', () => {
+  for (const q of ['Reserve an IP for a printer', 'Get an IP for a printer', 'I need 2 IPs', 'give me a free ip', 'Get an IP address for a printer']) {
+    assert.deepEqual(oneBoxTarget(q), oneBoxTarget('Get an address for a printer'), q)
+  }
+  assert.equal(oneBoxTarget('Reserve an IP').hash, 'automate?job=ip')
+})
+
+test('a question about one IP, or about IP spaces, still goes to the AI', () => {
+  for (const q of ['get details for IP 10.0.0.1', 'give me the IP spaces', 'which IP ranges do I need to check', 'get the IP history of printer-02', 'what is an IP']) {
+    assert.equal(oneBoxTarget(q).says, 'Ask the AI', q)
+  }
+})
+
 test('asking for a chart opens the chart builder', () => {
   assert.equal(oneBoxTarget('chart of DNS queries').hash, 'chart')
 })

@@ -83,7 +83,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
 // The TextInput/TextArea chunk check below is what catches Astryx fields.
 const NEAR_MASTER_JS = 562_000;
 
-test('Make a new network keeps its JavaScript near master', async ({ page }) => {
+test('Create a network keeps its JavaScript near master', async ({ page }) => {
   const bytes = new Map<string, number>();
   const pending: Promise<unknown>[] = [];
   page.on('response', res => {

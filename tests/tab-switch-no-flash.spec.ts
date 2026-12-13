@@ -98,11 +98,11 @@ const MIN_REAL_SWITCHES = 4;
 // immediately and sampling stops before the switch has happened at all.
 // Verified — with that weaker wait, the naive build passed too.
 const SWITCHES: [string, string, string][] = [
-  ['#overview', '#automate?job=network&more=1', 'Build a network or site'],
-  ['#automate?job=network&more=1', '#security', 'Security'],
+  ['#overview', '#automate?job=network&more=1', 'Create a network'],
+  ['#automate?job=network&more=1', '#security', 'Security events'],
   ['#security', '#ai', 'Ask AI'],
-  ['#ai', '#network', 'Network'],
-  ['#network', '#automate?job=edit', 'Edit one item'],
+  ['#ai', '#network', 'Networks and DHCP'],
+  ['#network', '#automate?job=edit', 'Create or edit an item'],
   ['#automate?job=edit', '#overview', 'Overview'],
 ];
 

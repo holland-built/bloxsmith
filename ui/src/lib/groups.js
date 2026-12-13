@@ -47,7 +47,7 @@ export const useGroups = () => useSyncExternalStore(subscribe, getGroups, getGro
 
 export const pageOn = (groups, id) => !PAGE_GROUPS[id] || PAGE_GROUPS[id].some((g) => groups[g])
 
-/** An Automate job: "Get a demo ready" is Demo, every other one is Product. */
+/** An Automate job: Build a demo is Demo, every other one is Product. */
 export const jobOn = (groups, job) => !!groups[job === 'demo' ? 'demo' : 'product']
 
 /** The switch names that would bring a page back, for the message on it. */

@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ipam/subnets*', (route) => json(route, { subnets: [
     { id: 'ipam/subnet/s2', address: '10.2.1.0', cidr: 24, name: 'office-b' },
   ] }));
-  // Get an IP address is Get an address's form since 2026-12-01.
+  // Reserve an IP is Reserve an IP's form since 2026-12-01.
   await page.route('**/api/ipam/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] }));
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
 });

@@ -1,5 +1,5 @@
-- main "Results page":
-  - heading "Results" [level=1]
+- main "Monthly results page":
+  - heading "Monthly results" [level=1]
   - term: What it is for
   - definition: /See security results and completed work over the last \d+ days\./
   - term: When to use it

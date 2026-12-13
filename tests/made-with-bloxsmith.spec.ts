@@ -50,7 +50,7 @@ test('lists every change newest first, and a made item deletes after one check',
     '7/bloxsmith-test/action_log': { label: 'bloxsmith-test, log, in policy main', made: true, made_on: '2026-11-13T11:00:00Z' },
   });
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Undo and history' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Undo a job' })).toBeVisible();
 
   // One line per thing. Still there is shown first; the delete record for
   // web.example.com matches nothing listed, so it is a Deleted line of its own.
@@ -199,7 +199,7 @@ for (const { hash, source } of PAGES) {
     expect(live[0].id).toBe('dns/record/two');
 
     await page.getByRole('link', { name: 'See everything made' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Undo and history' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Undo a job' })).toBeVisible();
     // Every record is still a line: the 6 jobs hold 10 things in all.
     await show(page, 'All');
     await openAll(page);

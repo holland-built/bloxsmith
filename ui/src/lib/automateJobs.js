@@ -1,25 +1,28 @@
-// The jobs on Automate, and the old pages they came from. Get an address
+// The jobs on Automate, and the old pages they came from. Self-Service
 // (#selfservice), Provision and the Editor became jobs on Automate on
 // 2026-12-01; their addresses still work, and open the matching job with the
 // same things filled in.
 export const JOB_GROUPS = [
   ['Make', [
-    ['ip', 'Get an IP address'],
-    ['dns', 'Add a DNS name'],
-    ['network', 'Make a new network'],
-    ['branch', 'Set up a branch office'],
-    ['demo', 'Get a demo ready'],
+    ['ip', 'Reserve an IP'],
+    ['dns', 'Add a DNS record'],
+    ['network', 'Create a network'],
+    ['branch', 'Build a site'],
+    ['demo', 'Build a demo'],
   ]],
   ['Change or remove', [
-    ['giveback', 'Give back an address'],
-    ['records', 'Change a DNS record'],
-    ['edit', 'Edit anything else'],
+    ['giveback', 'Return an IP'],
+    ['records', 'Edit DNS record'],
+    ['edit', 'Create or edit an item'],
   ]],
 ]
 // The first row, above the groups: one sentence, and the AI suggests which
 // jobs match (owner's pick, 2026-12-01: one list, no bar above it).
 export const DESCRIBE = ['describe', 'Describe a job']
 export const JOB_TITLES = Object.fromEntries([DESCRIBE, ...JOB_GROUPS.flatMap(([, jobs]) => jobs)])
+
+/** The page's title, about block and Help heading while this job is open. */
+export const jobPageTitle = (job) => (Object.hasOwn(JOB_TITLES, job ?? '') ? JOB_TITLES[job] : 'Make a change')
 
 const OLD_JOB = { selfservice: 'ip', provision: 'network', editor: 'edit', 'demo-ready': 'demo' }
 const OLD_TASK = { record: 'dns', records: 'records', addresses: 'giveback' }

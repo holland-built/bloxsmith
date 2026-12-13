@@ -1,5 +1,5 @@
-- main "What changed page":
-  - heading "What changed" [level=1]
+- main "Changes by item page":
+  - heading "Changes by item" [level=1]
   - text: /Last 6 hours only Updated \d+:\d+ PM/
   - term: What it is for
   - definition: /See changes made in the Infoblox Portal in the last \d+ hours\./

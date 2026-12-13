@@ -33,15 +33,15 @@ test('every tab that links to the docs has a section to land on', () => {
 })
 
 test('a section stops at the next tab, and keeps its own subsections', () => {
-  const automate = sectionFor(TABS, 'quick-jobs')
-  assert.equal(automate[0].text, 'Quick jobs')
+  const automate = sectionFor(TABS, 'make-a-change')
+  assert.equal(automate[0].text, 'Make a change')
   // Each page keeps its numbered instructions under its own heading.
   assert.ok(
     automate.some((b) => b.type === 'heading' && b.level === 3),
-    'the level-3 subsections under Quick jobs were cut off with it',
+    'the level-3 subsections under Make a change were cut off with it',
   )
   assert.ok(
-    !automate.some((b) => b.type === 'heading' && b.level === 2 && b.slug !== 'quick-jobs'),
+    !automate.some((b) => b.type === 'heading' && b.level === 2 && b.slug !== 'make-a-change'),
     'the section ran on into the next tab',
   )
 })
@@ -122,11 +122,46 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
 })
 
-test('the docs explain the three groups and use the page names shown in the menu', () => {
-  const line = TABS.split('\n').find((l) => l.startsWith('The menu has three groups.'))
-  assert.match(line, /Dashboard holds/)
-  assert.match(line, /Automate holds/)
-  assert.match(line, /Demo holds Demo server, Demo data and Get a demo ready/)
-  assert.ok(sectionFor(TABS, 'daily-report'))
-  assert.ok(sectionFor(TABS, 'charts'))
+test('the docs explain the six groups and use the page names shown in the menu', () => {
+  const line = TABS.split('\n').find((l) => l.startsWith('The menu has six groups.'))
+  for (const group of ['Overview holds', 'Investigate holds', 'Make a change holds', 'History shows', 'Demos holds', 'Reports holds']) assert.ok(line.includes(group), group)
+  assert.ok(sectionFor(TABS, 'morning-review'))
+  assert.ok(sectionFor(TABS, 'build-a-chart'))
+})
+
+test('an old Help link opens the renamed section, and its anchor is never shown', () => {
+  const OLD = {
+    'daily-report': 'Morning review', network: 'Networks and DHCP', devices: 'Devices and IP history',
+    servers: 'Servers and services', security: 'Security events', 'what-changed': 'Changes by item',
+    'activity-log': 'Activity', 'health-check': 'Check setup', 'health-check-report': 'Grid health report',
+    results: 'Monthly results', 'compare-to-template': 'Compare a site', charts: 'Build a chart',
+    'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP', 'build-a-network-or-site': 'Create a network',
+    'edit-one-item': 'Create or edit an item', 'block-or-allow-sites': 'Block or allow websites',
+    'undo-and-history': 'Undo a job', 'demo-server': 'Demo server', 'demo-data': 'Regional sites',
+    'get-a-demo-ready': 'Build a demo', visibility: 'Coverage gaps', 'protected-names': 'Check risky names',
+    'demo-sandbox': 'Practise with a risky name',
+  }
+  for (const [old, name] of Object.entries(OLD)) {
+    const section = sectionFor(TABS, old)
+    assert.equal(section?.[0].text, name, old)
+    assert.deepEqual(section, sectionFor(TABS, slugify(name)), old)
+  }
+  assert.ok(!JSON.stringify(parseBlocks(TABS)).includes('<a id'))
+})
+
+test('every How do I bookmark from before the rename still reaches its steps', () => {
+  for (const old of ['find-what-needs-attention', 'do-a-morning-check', 'find-a-network', 'check-a-dns-problem', 'find-a-device', 'check-a-server',
+    'review-a-threat', 'work-through-incidents', 'trace-a-recent-change', 'trace-an-action', 'review-the-findings', 'save-a-monthly-report',
+    'compare-a-site', 'make-a-chart', 'ask-a-question', 'run-a-job', 'take-an-address', 'build-a-network-or-site', 'change-one-item',
+    'add-sites-to-a-policy', 'remove-something-bloxsmith-made', 'build-a-demo-server', 'fill-a-demo-account', 'prepare-a-customer-demo',
+    'review-the-assessment', 'check-risky-names', 'try-the-sample-check', 'build-the-lab', 'read-a-report']) {
+    const slug = `how-do-i-${old}`
+    assert.ok(parseBlocks(TABS).some((b) => b.slug === slug || b.anchors?.includes(slug)), slug)
+  }
+  for (const [old, name] of [['how-do-i-build-a-network-or-site', 'How do I create a network?'], ['how-do-i-add-sites-to-a-policy', 'How do I add websites to a policy?']]) {
+    const section = sectionFor(TABS, old)
+    assert.equal(section?.[0].text, name)
+    assert.ok(section.some((b) => b.type === 'ol'), old)
+    assert.ok(section.slice(1).every((b) => b.type !== 'heading' || b.level > 3), old)
+  }
 })

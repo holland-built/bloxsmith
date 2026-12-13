@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { oneBoxTarget } from '../lib/oneBox.js'
+import { searchRows } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -9,7 +10,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
  * do. Fixed overlay, escapes all card clipping.
  *
  * An empty query lists every tab. Anything typed lists the tabs whose name
- * matches, then one row for where lib/oneBox.js sends it (look it up, a form,
+ * or an older name matches, then one row for where lib/oneBox.js sends it (look it up, a form,
  * or the AI), so this and the header box always agree. A network that is not
  * valid has no row; the list says why instead.
  */
@@ -54,14 +55,11 @@ export default function Palette({ tabs, jobs = [], onPick }) {
   const target = oneBoxTarget(q)
   const hits = useMemo(() => {
     const raw = q.trim()
-    const s = raw.toLowerCase()
-    const tabHits = tabs.filter((t) => !s || t.label.toLowerCase().includes(s) || t.id.includes(s))
-    const jobHits = s ? jobs.filter((j) => j.label.toLowerCase().includes(s) || j.words.includes(s)) : []
+    const rows = searchRows(tabs, jobs, raw)
     const to = oneBoxTarget(raw)
-    if (!to?.hash) return [...tabHits, ...jobHits]
+    if (!to?.hash) return rows
     return [
-      ...tabHits,
-      ...jobHits,
+      ...rows,
       {
         id: 'search-everything',
         label: to.hash.startsWith('dossier?') ? `Search everything for ${raw}` : raw,

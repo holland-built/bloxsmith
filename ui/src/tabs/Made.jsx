@@ -147,12 +147,12 @@ function History({ params }) {
   return (
     <>
       <div>
-        <PageTitle className="mb-1">Undo and history</PageTitle>
-        <AboutPage page="Undo and history" />
+        <PageTitle className="mb-1">Undo a job</PageTitle>
+        <AboutPage page="Undo a job" />
         <p className="text-copy text-txt">Not made with Bloxsmith? <a href={viewHref(params, true)} className={LINK}>Delete another item</a></p>
       </div>
       <Note ro={ro} what="Delete and Restore still show their previews. Their final buttons are off." />
-      <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from Automate and Site lists">
+      <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from every page that makes or changes items">
         <MadeList ro={ro.readOnly} empty="Nothing made with Bloxsmith yet." />
       </Card>
     </>
@@ -176,7 +176,7 @@ function DeleteAnother({ params, onAccount }) {
       <div>
         <PageTitle className="mb-1">Delete another item</PageTitle>
         <p className="text-copy text-txt mb-2">Find any item by name or address and delete it, even if Bloxsmith did not make it. Deleting is permanent.</p>
-        <a href={viewHref(params, false)} className={LINK}>Back to Undo and history</a>
+        <a href={viewHref(params, false)} className={LINK}>Back to Undo a job</a>
       </div>
       <Note ro={ro} what="Delete still shows its check. Its final button is off." />
       {/* Off until the permission is known for this account. */}
