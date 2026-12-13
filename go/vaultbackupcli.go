@@ -242,12 +242,14 @@ func runVaultBackupCLI(args []string) int {
 
 	n, bytesIn, skipped, err := writeStateArchive(stateDir, dest)
 	if err != nil {
-		// Remove the partial archive. A half-written .tar.gz that exists is
-		// indistinguishable from a good one in an `ls`, and this command's whole
-		// job is to leave behind something that can be trusted later.
-		_ = os.Remove(dest)
+		// writeStateArchive only ever touches dest by renaming a finished archive
+		// over it, so on this path dest is whatever it was before the run.
 		fmt.Fprintf(os.Stderr, "vault-backup: %v\n", err)
-		fmt.Fprintln(os.Stderr, "  The partial archive was removed.")
+		if destAbsent {
+			fmt.Fprintln(os.Stderr, "  No archive was written.")
+		} else {
+			fmt.Fprintf(os.Stderr, "  No new archive was written. The one already at %s was not changed.\n", dest)
+		}
 		return 1
 	}
 
@@ -273,36 +275,58 @@ func runVaultBackupCLI(args []string) int {
 // of files written, their total size, and any human-readable notes about what
 // was left out.
 //
+// The archive is built in a temporary file beside dest and renamed over it only
+// once it is complete and on disk. Writing into dest directly meant a --force run
+// that failed had already destroyed the last good backup. Beside it, not in /tmp,
+// because a rename cannot cross filesystems.
+//
 // Entries are written in filepath.WalkDir order, which is lexical, so two runs
 // over an unchanged directory produce the same entry ORDER. That is not a claim
 // of byte-identical archives — tar headers carry each file's own mtime — only
 // that a diff of two backups is readable.
 func writeStateArchive(stateDir, dest string) (files int, total int64, notes []string, err error) {
-	// 0600 from the moment it exists, not chmod'd afterwards: between an 0644
-	// create and a later chmod there is a window in which every local user can
-	// read the vault, and that window is exactly when the file is being filled
-	// with it. The explicit Chmod after covers the --force case, where O_CREATE
-	// on an existing file leaves the OLD mode in place.
-	f, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	if err != nil {
-		return 0, 0, nil, fmt.Errorf("could not create %s: %w", dest, err)
+	// A rename replaces a link instead of following it, so find the real file
+	// first. A dest that does not exist yet stays as given.
+	if real, err := filepath.EvalSymlinks(dest); err == nil {
+		dest = real
 	}
-	defer f.Close()
-	if err := f.Chmod(0o600); err != nil {
-		return 0, 0, nil, fmt.Errorf("could not set 0600 on %s: %w", dest, err)
+	// The destination may legitimately sit INSIDE the directory being archived —
+	// for example `vault-backup /vault/backup.tar.gz` in Docker, where /vault is
+	// the state dir (the documented form now writes to /tmp instead). The walk
+	// below skips it and the temporary file: an old backup does not belong in the
+	// new one, and an archive walked into itself grows until the disk fills.
+	// Compared as files, not as paths, so a state dir reached through a link is
+	// still recognised.
+	destInfo, err := os.Stat(dest)
+	if err == nil && !destInfo.Mode().IsRegular() {
+		return 0, 0, nil, fmt.Errorf("%s is not a regular file — refusing to replace it", dest)
+	}
+
+	// CreateTemp makes the file 0600 from the moment it exists, not chmod'd
+	// afterwards: between an 0644 create and a later chmod there is a window in
+	// which every local user can read the vault, and that window is exactly when
+	// the file is being filled with it.
+	f, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".tmp-*")
+	if err != nil {
+		return 0, 0, nil, fmt.Errorf("could not create a temporary file beside %s: %w", dest, err)
+	}
+	tmp := f.Name()
+	defer func() {
+		if err == nil {
+			return
+		}
+		_ = f.Close() // already closed when only the rename failed
+		if rmErr := os.Remove(tmp); rmErr != nil {
+			err = fmt.Errorf("%w (and the unfinished file %s could not be removed: %v)", err, tmp, rmErr)
+		}
+	}()
+	tmpInfo, err := f.Stat()
+	if err != nil {
+		return 0, 0, nil, fmt.Errorf("could not read back %s: %w", tmp, err)
 	}
 
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
-
-	// The destination may legitimately sit INSIDE the directory being archived —
-	// for example `vault-backup /vault/backup.tar.gz` in Docker, where /vault is
-	// the state dir (the documented form now writes to /tmp instead). Without this,
-	// the archive would be walked into itself and grow until the disk filled.
-	absDest, err := filepath.Abs(dest)
-	if err != nil {
-		return 0, 0, nil, err
-	}
 
 	skippedEnv := false
 	walkErr := filepath.WalkDir(stateDir, func(p string, de fs.DirEntry, err error) error {
@@ -323,10 +347,6 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 			}
 			return nil
 		}
-		if abs, err := filepath.Abs(p); err == nil && abs == absDest {
-			return nil
-		}
-
 		// Regular files and directories only. A symlink, socket or device node in
 		// a state dir is not something this tool understands well enough to
 		// reproduce faithfully, and a tar that silently dereferenced a symlink
@@ -339,6 +359,9 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 		fi, err := de.Info()
 		if err != nil {
 			return err
+		}
+		if os.SameFile(fi, tmpInfo) || (destInfo != nil && os.SameFile(fi, destInfo)) {
+			return nil
 		}
 		hdr, err := tar.FileInfoHeader(fi, "")
 		if err != nil {
@@ -395,7 +418,13 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 	// page cache is the one lie this command cannot afford: the next thing the
 	// operator does on the strength of that word is destroy the original.
 	if err := f.Sync(); err != nil {
-		return 0, 0, nil, fmt.Errorf("could not flush %s to disk: %w", dest, err)
+		return 0, 0, nil, fmt.Errorf("could not flush the archive to disk: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return 0, 0, nil, fmt.Errorf("could not finish the archive: %w", err)
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		return 0, 0, nil, fmt.Errorf("could not move the finished archive into place: %w", err)
 	}
 
 	if skippedEnv {
