@@ -534,6 +534,22 @@ test('R2: on the same account Ask waits for the first check, then sends once', a
   expect(sent.map((s) => s.account)).toEqual(['baseline-tenant/-']);
 });
 
+test('R2: a question opened while the account could not be read asks for a second press', async ({ page }) => {
+  const { now } = await world(page, { known: false });
+  const sent = await asks(page);
+  await page.goto(`/#ai?q=${encodeURIComponent(Q)}`);
+  await expect(send(page)).toBeEnabled();
+  await page.waitForTimeout(300);
+  now.known = true;
+  await send(page).click();
+  await expect(page.getByRole('log')).toContainText("Couldn't tell which Infoblox account this question was opened on");
+  await expect(chat(page)).toHaveValue(Q);
+  expect(sent).toEqual([]);
+  await send(page).click();
+  await expect(page.getByRole('log')).toContainText('Two.');
+  expect(sent).toHaveLength(1);
+});
+
 test('R2: a draft reloaded on another account is not sent there', async ({ page }) => {
   const { now } = await world(page);
   const sent = await asks(page);
@@ -568,8 +584,8 @@ test('R3: a held Enter opens the draft and never sends it', async ({ page }) => 
   expect(sent).toHaveLength(1);
 });
 
-const OFF_ROUTES = [Q, 'chart of DNS queries', 'give me an address in Dublin', '10.80.0.5', 'printer-02'];
-test('R4: with Product off neither search offers a page, a job, a look up or the AI', async ({ page }) => {
+const OFF_ROUTES = [Q, 'chart of DNS queries', 'give me an address in Dublin'];
+test('R4: with Product off neither search offers the AI, a chart or an address form', async ({ page }) => {
   await world(page, { groups: { product: false } });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#reports');
@@ -588,6 +604,9 @@ test('R4: with Product off neither search offers a page, a job, a look up or the
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
   }
+  // Looking something up has no switch, so it stays.
+  await box.fill('10.80.0.5');
+  await expect(page.getByRole('search')).toContainText('Enter: Look it up');
 });
 
 for (const [typed, says, url] of [

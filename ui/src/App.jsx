@@ -47,6 +47,7 @@ import VaultGate from './components/VaultGate.jsx'
 // budget tests/bundle-budget.spec.ts holds it to.
 const TenantManager = lazy(() => import('./components/TenantManager.jsx'))
 const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
+const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 // Puts the saved spacing on <html> before the first paint. This module used to
 // arrive through the Settings sheet's own imports; now that the sheet loads
 // late, it has to be asked for here or a saved Compact would wait for Settings
@@ -63,7 +64,7 @@ import { JobRail, NavIcon } from './components/JobNav.jsx'
 import { navPages } from './lib/navPages.js'
 import './components/frame.css'
 import { ThemeToggle } from './components/ThemeSwitch.jsx'
-import { BrandLogoImg, BrandEdit } from './components/BrandLogo.jsx'
+import { BrandLogoImg } from './components/BrandLogo.jsx'
 import { useWriteTarget } from './lib/writeTarget.js'
 import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js'
 
@@ -727,13 +728,17 @@ export default function App() {
           </Suspense>
         )}
         {showBrand && (
-          <BrandEdit
-            onClose={() => setShowBrand(false)}
-            onSaved={() => {
-              setBrandDomain(localStorage.getItem('orgDomain') || '')
-              setLogoBust(Date.now())
-            }}
-          />
+          <SettingsBoundary onClose={() => setShowBrand(false)}>
+            <Suspense fallback={null}>
+              <BrandEdit
+                onClose={() => setShowBrand(false)}
+                onSaved={() => {
+                  setBrandDomain(localStorage.getItem('orgDomain') || '')
+                  setLogoBust(Date.now())
+                }}
+              />
+            </Suspense>
+          </SettingsBoundary>
         )}
       </div>
     </VaultGate>

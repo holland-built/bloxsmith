@@ -517,7 +517,7 @@ function ChatCard({ panelId }) {
     // The account this question was written for. Before the first check has
     // answered this is the wait for that answer.
     const writtenFor = lastAccount.current || first.current
-    const opened = draft.current?.q === q
+    const link = draft.current?.q.trim() === q ? draft.current : null
     // The account is read last, so nothing is waited on between it and sending.
     readEgress().then(async (e) => {
       const from = await writtenFor
@@ -537,9 +537,9 @@ function ChatCard({ panelId }) {
         put({ account: '', items: [{ role: 'assistant', error: NO_ACCOUNT, question: q }] })
         return
       }
-      if (opened && !from) {
+      if (link && (!from || link.unknown)) {
         finish(run)
-        setInput(q)
+        keepDraft({ q: link.q, account })
         append(account, { role: 'assistant', error: ACCOUNT_UNKNOWN })
         return
       }
@@ -550,7 +550,7 @@ function ChatCard({ panelId }) {
   const send = (run, account) => {
     const { q, ctl } = run
     run.account = account
-    if (draft.current?.q === q) keepDraft(null)
+    if (draft.current?.q.trim() === q) keepDraft(null)
     const context = chatContext(chatRef.current.items)
     append(account, { role: 'user', text: q })
     // The question stays in the box while it is answered, selected, so typing
@@ -699,13 +699,15 @@ function ChatCard({ panelId }) {
       const q = onAiPage() ? questionFromHash(location.hash) : ''
       const next = q ? { q, account: lastAccount.current } : readLinkDraft()
       if (!next) return
+      // Left before its account was known, so this visit's account may be another.
+      if (!q && !next.account) next.unknown = true
       keepDraft(next)
       // Opened on an account before this visit: the next check compares with it.
       if (next.account) lastAccount.current = next.account
-      else {
+      else if (!next.unknown) {
         if (!first.current) checkRef.current()
         first.current.then((account) => {
-          if (account && alive.current && draft.current && !draft.current.account) keepDraft({ ...draft.current, account })
+          if (account && alive.current && draft.current === next) keepDraft({ ...draft.current, account })
         })
       }
       setInput(next.q)

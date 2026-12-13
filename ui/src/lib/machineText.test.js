@@ -63,7 +63,7 @@ const PROSE = [
   ['tabs/Ai.jsx', 'aria-label="Ask a question or describe a job"', 'a question to the assistant, in sentences'],
   ['tabs/Provision.jsx', 'setComment(e.target.value)', 'a comment on the new subnet'],
   ['tabs/SelfService.jsx', 'setComment(e.target.value)', 'a comment on a DNS record'],
-  ['components/BrandLogo.jsx', 'brand-edit-name', 'a company display name'],
+  ['components/BrandEdit.jsx', 'brand-edit-name', 'a company display name'],
   ['components/VaultGate.jsx', 'vat-name', 'a name the operator gives a tenant'],
   ['components/TenantManager.jsx', 'tm-add-label', 'a name the operator gives a tenant'],
   ['tabs/ChartBuilder.jsx', 'chart-save-title', 'a name the operator gives a saved chart'],
