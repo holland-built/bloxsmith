@@ -237,8 +237,8 @@ export default function Drift() {
 
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Compare to template</PageTitle>
-      <AboutPage page="Compare to template" />
+      <PageTitle className="mb-1">Compare a site</PageTitle>
+      <AboutPage page="Compare a site" />
       <FormColumns form={form} result={resultCol} />
     </div>
   )

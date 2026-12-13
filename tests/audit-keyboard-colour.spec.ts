@@ -11,7 +11,7 @@ const focusedIs = (page: Page, selector: string) =>
 
 async function open(page: Page, hash: string, ready = 'main h1') {
   await installBaselineWorld(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', JSON.stringify(['dashboard', 'automate', 'demo'])));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', JSON.stringify(['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports'])));
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
 }
@@ -252,17 +252,17 @@ test('Security: Threat Feed Activity prints its two totals, with their colours, 
 });
 
 // The picked wizard shows its selection with a checked radio as well as colour.
-test('Quick jobs: the chosen job has a checked radio and advances to Where', async ({ page }) => {
+test('Make a change: the chosen job has a checked radio and advances to Where', async ({ page }) => {
   await open(page, 'automate');
-  const job = page.getByRole('radio', { name: 'Add a DNS name', exact: true });
+  const job = page.getByRole('radio', { name: 'Add a DNS record', exact: true });
   // A pick moves straight on to the Where step.
   await job.click();
   await expect(page.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
   await expect(page.locator('.wizard-bar [aria-current="step"]')).toContainText('Where');
   // Going back shows the choice as a checked radio, and only that one.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Add a DNS name', exact: true })).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Get an IP address', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Add a DNS record', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Reserve an IP', exact: true })).not.toBeChecked();
 });
 
 test('Assets: sorting keeps keyboard focus on the column heading', async ({ page }) => {

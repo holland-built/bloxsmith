@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // Three helpers taken from a colleague's Infoblox CSP tool (2026-11-09):
 // the DNS form refuses a record that already exists, both forms can make the
-// reverse (PTR) record, and Get an address can give the address its DNS name
+// reverse (PTR) record, and Reserve an IP can give the address its DNS name
 // in the same step.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -75,7 +75,7 @@ test('a DNS form edit after Preview takes the preview away', async ({ page }) =>
   await expect(panel.getByText(/host2\.example\.com/)).toHaveCount(0);
 });
 
-test('Get an address can give the address its DNS name in the same step', async ({ page }) => {
+test('Reserve an IP can give the address its DNS name in the same step', async ({ page }) => {
   await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [] })));
   await page.route('**/api/ipam/subnets*', (r) =>
@@ -161,9 +161,9 @@ test('the page is named for the menu button, and its lists are pickers', async (
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(MIXED)));
   await page.goto('/#selfservice');
   // The page title follows the selected job.
-  await expect(page.getByRole('heading', { level: 1, name: 'Get an address' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reserve an IP' })).toBeVisible();
   const get = await openTask(page, 'address');
-  await expect(get.getByRole('heading', { level: 2, name: 'Get an IP address' })).toBeVisible();
+  await expect(get.getByRole('heading', { level: 2, name: 'Reserve an IP' })).toBeVisible();
   // The baseline lists are short, so each is a plain dropdown with no search box.
   await get.getByText('More options').click();
   await expect(get.getByRole('combobox', { name: 'Address block', exact: true })).toBeAttached();

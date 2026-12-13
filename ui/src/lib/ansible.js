@@ -24,7 +24,7 @@ export function playbookFor(job, input) {
   let task
   switch (job) {
     case 'ip':
-      title = input.name ? `Get an IP address for ${input.name}` : 'Get an IP address'
+      title = input.name ? `Reserve an IP for ${input.name}` : 'Reserve an IP'
       task = [
         '    # Each run reserves another address.',
         '    - name: Reserve the next free address in the network',
@@ -54,7 +54,7 @@ export function playbookFor(job, input) {
     case 'network': {
       const cidr = Number(input.cidr)
       if (!Number.isInteger(cidr) || cidr < 8 || cidr > 30) return ''
-      title = input.name ? `Make the network ${input.name}` : 'Make a new network'
+      title = input.name ? `Make the network ${input.name}` : 'Create a network'
       task = [
         '    # Each run makes another network.',
         `    - name: ${q(`Make the next free /${cidr} in the address block`)}`,

@@ -138,8 +138,8 @@ export default function DemoServer() {
   return (
     <PageRail>
       <div className="w-full px-6 py-5">
-        <PageTitle className="mb-1">Demo server</PageTitle>
-        <AboutPage page="Demo server" />
+        <PageTitle className="mb-1">Server</PageTitle>
+        <AboutPage page="Server" />
 
         <div className="mb-6">
           {status.loading && !st ? <Empty>Loading…</Empty> : !st ? (

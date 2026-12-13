@@ -47,7 +47,7 @@ async function openAddress(page: import('@playwright/test').Page, reverse = 'fou
   return { panel, sent, preview: panel.locator('[data-write-preview]') };
 }
 
-test('Get an IP address lists every write, reads plainly, and has no raw JSON', async ({ page }) => {
+test('Reserve an IP lists every write, reads plainly, and has no raw JSON', async ({ page }) => {
   const { preview } = await openAddress(page);
   await expect(preview.getByText('Preview. Nothing has been changed yet.')).toBeVisible();
   await expect(preview.locator('[data-write-line] label > span > span:first-child')).toHaveText([
@@ -71,7 +71,7 @@ test('Get an IP address lists every write, reads plainly, and has no raw JSON', 
   await expect(preview.getByRole('button', { name: 'Change the form' })).toBeVisible();
 });
 
-test('Get an IP address: unticking the DNS name removes it from the request, and the checked list counts the changes', async ({ page }) => {
+test('Reserve an IP: unticking the DNS name removes it from the request, and the checked list counts the changes', async ({ page }) => {
   const { panel, preview, sent } = await openAddress(page);
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await expect(preview.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
@@ -88,7 +88,7 @@ test('Get an IP address: unticking the DNS name removes it from the request, and
   expect(made.dhcp).toMatchObject({ mac: MAC, address: '10.250.1.1' });
 });
 
-test('Get an IP address: ticking the reverse record adds it to the request, by keyboard', async ({ page }) => {
+test('Reserve an IP: ticking the reverse record adds it to the request, by keyboard', async ({ page }) => {
   const { panel, preview, sent } = await openAddress(page);
   const ptr = preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\) for 10\.250\.1\.1/ });
   await expect(ptr).not.toBeChecked();
@@ -102,18 +102,18 @@ test('Get an IP address: ticking the reverse record adds it to the request, by k
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'voip-desk-7', create_ptr: true } });
 });
 
-test('Get an IP address: with no reverse zone the PTR line says so and cannot be ticked', async ({ page }) => {
+test('Reserve an IP: with no reverse zone the PTR line says so and cannot be ticked', async ({ page }) => {
   const { preview } = await openAddress(page, 'none');
   const ptr = preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ });
   await expect(ptr).toBeDisabled();
   await expect(ptr).not.toBeChecked();
   await expect(preview.locator('[data-write-line="ptr"] [data-line-off]')).toHaveText(
-    'No reverse zone covers 10.250.1.1 yet, so this cannot be made. To offer it, add the reverse zone 1.250.10.in-addr.arpa under Edit anything else, then preview again.');
+    'No reverse zone covers 10.250.1.1 yet, so this cannot be made. To offer it, add the reverse zone 1.250.10.in-addr.arpa under Create or edit an item, then preview again.');
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await expect(preview.getByRole('button', { name: 'Get the address', exact: true })).toBeEnabled();
 });
 
-test('Add a DNS name: the reverse record line adds create_ptr only when ticked', async ({ page }) => {
+test('Add a DNS record: the reverse record line adds create_ptr only when ticked', async ({ page }) => {
   const sent: Record<string, any>[] = [];
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(ZONES)));
   await page.route('**/api/dns/records', (r) => {

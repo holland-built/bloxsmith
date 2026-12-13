@@ -152,7 +152,7 @@ export default function Infra() {
       <div className="ov-look mb-1">
         <div className="ov-head">
           <span className="flex items-center gap-2">
-            <PageTitle>Servers</PageTitle>
+            <PageTitle>Servers and services</PageTitle>
             {/* Only when maintenance is ON. With it off this used to be a green
                 "Operational" pill, and all it knew was that maintenance was off:
                 it said so beside four offline hosts out of ten. Whether the estate
@@ -169,7 +169,7 @@ export default function Infra() {
           <UpdatedPill api={data} tip="When the host inventory last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
-      <AboutPage page="Servers" />
+      <AboutPage page="Servers and services" />
       <HeadlineStrip label="Headline numbers" items={[...headlines(hosts, totalHosts, hostsStatus), discoveryTile(discovery)]} />
       {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
       {/* The panelIds sit on the call sites, not only on the Card each wrapper

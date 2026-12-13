@@ -1,0 +1,46 @@
+// The names pages and jobs used to have, and other words people try. Cmd+K
+// matches these as well as today's name, so someone who learned the old name
+// still finds the page. Old Help headings are kept as anchors in docs/TABS.md.
+export const PAGE_WORDS = {
+  overview: 'dashboard\nhome\ninbox',
+  daily: 'daily report\nmorning check',
+  ai: 'ask ai\nassistant\nchat',
+  network: 'ipam\nsubnet\nleases',
+  dns: 'zones\nfailed lookups',
+  assets: 'assets\nasset inventory',
+  infra: 'infrastructure\nhosts',
+  security: 'threats',
+  incidents: 'issues',
+  'protected-names': 'protected names',
+  automate: 'quick jobs\nautomate\ndesk',
+  selfservice: 'get an address\nget an ip address\nself-service\nallocate',
+  provision: 'build a network or site\nmake a new network\nprovision',
+  editor: 'edit one item\nedit anything else\neditor',
+  lists: 'block or allow sites\nsite lists\nblock domain',
+  changes: 'what changed',
+  audit: 'activity log\naudit log',
+  made: 'undo and history\nmade with bloxsmith\nrestore',
+  'demo-ready': 'get a demo ready\nprepare a demo account',
+  demo: 'demo server\nprepare a demo account',
+  'demo-data': 'demo data\nseed demo\nprepare a demo account',
+  lab: 'prepare a demo account',
+  'protected-demo': 'demo sandbox',
+  'best-practices': 'health check\nbest practices',
+  'health-report': 'health check report',
+  value: 'results\nvalue',
+  drift: 'compare to template\ndrift',
+  chart: 'charts\nchart builder\ngraph',
+  visibility: 'visibility\nassessment',
+}
+
+export const JOB_WORDS = {
+  describe: 'plan it',
+  ip: PAGE_WORDS.selfservice,
+  dns: 'add a dns name',
+  network: PAGE_WORDS.provision,
+  branch: 'set up a branch office\nbuild a network or site\nprovision',
+  demo: `${PAGE_WORDS['demo-ready']}\nprovision`,
+  giveback: 'give back an address\nrelease an address',
+  records: 'change a dns record',
+  edit: PAGE_WORDS.editor,
+}

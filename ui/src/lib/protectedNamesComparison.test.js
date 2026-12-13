@@ -200,8 +200,8 @@ test('names checked leaves out names whose record read failed', async () => {
 test('production search and demo sandbox are separate pages', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
   const source = readFileSync(new URL('../tabs/ProtectedNames.jsx', import.meta.url), 'utf8')
-  assert.match(app, /id: 'protected-names', label: 'Protected names'/)
-  assert.match(app, /id: 'protected-demo', label: 'Demo sandbox'/)
+  assert.match(app, /id: 'protected-names', label: 'Check risky names'/)
+  assert.match(app, /id: 'protected-demo', label: 'Practise with a risky name'/)
   assert.match(source, /export function ProtectedNamesDemo\(/)
   assert.doesNotMatch(source, /role="tablist"|Production check/)
   assert.match(source, /demo=1/)

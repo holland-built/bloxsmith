@@ -1,6 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
 // The jobs that Build a thing and record it (go/internal/runs): Make a new
-// network, Set up a branch office and Get a demo ready. The page that lists
+// network, Build a site and Build a demo. The page that lists
 // them is AutomatePage.jsx. Every Build is recorded with the exact Infoblox IDs
 // it made, so Made with Bloxsmith can remove exactly that.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -38,7 +38,7 @@ const REGIONS = [
 // Site and customer names become a DNS label, so the box lowercases as you type.
 const siteText = (v) => v.toLowerCase().replace(/[^a-z0-9-]/g, '-')
 
-// The Make a new network job offers /24 (254 devices) down to /29 (6 devices).
+// The Create a network job offers /24 (254 devices) down to /29 (6 devices).
 const SIZE_MIN = 24
 const SIZE_MAX = 29
 
@@ -269,7 +269,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more }) {
       </fieldset>
       <label className="flex items-center gap-2 text-copy text-txt">
         <input type="checkbox" className="ax-choice" checked={server} onChange={(e) => { setServer(e.target.checked); reset() }} />
-        Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)
+        Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Server)
       </label>
       {more?.()}
       <PreviewApply
@@ -518,7 +518,7 @@ export function QuickJob({ job, start = {}, account, ro, onBuilt, allowed, onRes
       {!tplApi.loading && !templates.length && <p>No site templates are ready. Add a site template in Bloxsmith’s templates folder, then come back.</p>}</>}
     {job === 'demo' && <>{field('customer', 'Customer or call name', { onChange: (e) => change({ customer: siteText(e.target.value) }), placeholder: 'e.g. acme-bank' })}
       <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" className="ax-choice" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
-      <label><input type="checkbox" className="ax-choice" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the Demo server settings)</label></>}
+      <label><input type="checkbox" className="ax-choice" checked={a.server} onChange={(e) => change({ server: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Server)</label></>}
   </>
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return

@@ -91,7 +91,7 @@ test('Self-service: each picker list is read once per visit', async ({ page }) =
   c.reset();
   await twoMinutes(page);
   console.log(`selfservice: ${mountTotal} API requests at mount`, mount, `; over two minutes ${c.api()} (${c.api() / 2}/min)`, c.dump());
-  // Get an IP address alone opens now (2026-12-01); the zone list is read only
+  // Reserve an IP alone opens now (2026-12-01); the zone list is read only
   // for a DNS name, at most once.
   expect(mount['/api/dns/zones'] ?? 0, 'zone list reads at mount').toBeLessThanOrEqual(1);
   expect(mount['/api/ipam/spaces'], 'IP space list reads at mount').toBe(1);

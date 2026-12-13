@@ -1,5 +1,5 @@
-- main "Block or allow sites page":
-  - heading "Block or allow sites" [level=1]
+- main "Block or allow websites page":
+  - heading "Block or allow websites" [level=1]
   - term: What it is for
   - definition: Add websites to a policy in five steps.
   - term: When to use it

@@ -1,12 +1,12 @@
-- main "Quick jobs page":
-  - heading "Quick jobs" [level=1]
+- main "Make a change page":
+  - heading "Make a change" [level=1]
   - term: What it is for
   - definition: Make, change or remove something in Infoblox.
   - term: When to use it
   - definition: Pick a job when you know what you need to do.
   - term: What it can change
   - definition: Changes your Infoblox Preview shows the plan before you run it.
-  - region "Get an IP address":
+  - region "Reserve an IP":
     - region "Do a job":
       - strong: 1 of 5
       - text: What do you want to do
@@ -24,22 +24,22 @@
       - heading "What do you want to do" [level=2]
       - group "What do you want to do":
         - text: ""
-        - radio "Get an IP address" [checked]
-        - text: Get an IP address
-        - radio "Add a DNS name"
-        - text: Add a DNS name
-        - radio "Make a new network"
-        - text: Make a new network
-        - radio "Set up a branch office"
-        - text: Set up a branch office
-        - radio "Get a demo ready"
-        - text: Get a demo ready
+        - radio "Reserve an IP" [checked]
+        - text: Reserve an IP
+        - radio "Add a DNS record"
+        - text: Add a DNS record
+        - radio "Create a network"
+        - text: Create a network
+        - radio "Build a site"
+        - text: Build a site
+        - radio "Build a demo"
+        - text: Build a demo
       - navigation "Other things you can do":
         - paragraph: Other things you can do
         - link "Describe a job":
           - /url: "#automate?job=describe"
-        - link "Give back an address":
+        - link "Return an IP":
           - /url: "#automate?job=giveback"
-        - link "Change a DNS record":
+        - link "Edit DNS record":
           - /url: "#automate?job=records"
       - button "Next"

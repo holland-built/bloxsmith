@@ -251,7 +251,7 @@ async function automateBuild(page: Page, reply: Reply) {
   await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { runs: [] } }));
   await page.route('**/api/desk/run', (r) => (r.request().postDataJSON().dry
     ? r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } } }) : reply(r)));
-  // A recorded Automate job: Make a new network (Get an IP address is Get an
+  // A recorded Automate job: Create a network (Reserve an IP is Get an
   // address's form since 2026-12-01).
   const job = await fillNetwork(page);
   await nextStep(job, 4, 'Check what will be made');

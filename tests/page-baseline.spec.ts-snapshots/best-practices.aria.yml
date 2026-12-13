@@ -1,5 +1,5 @@
-- main "Health check page":
-  - heading "Health check" [level=1]
+- main "Check setup page":
+  - heading "Check setup" [level=1]
   - text: /Updated \d+:\d+ PM/
   - term: What it is for
   - definition: Find problems in your Infoblox setup.

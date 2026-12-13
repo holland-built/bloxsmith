@@ -1,4 +1,4 @@
-- main "Demo server page":
+- main "Server page":
   - navigation "On this page":
     - paragraph: On this page
     - list:
@@ -6,7 +6,7 @@
         - button "The Infoblox code"
       - listitem:
         - button "Runs"
-  - heading "Demo server" [level=1]
+  - heading "Server" [level=1]
   - term: What it is for
   - definition: Set up and build a demo DNS server in five steps.
   - term: When to use it

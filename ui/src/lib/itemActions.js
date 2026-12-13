@@ -40,7 +40,7 @@ export function itemActions({ kind, q, id, space } = {}) {
     const s = clean(id) || value
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id }) },
-      { key: 'network', label: 'Add a network here', href: hashFor('automate', { job: 'network', space: s }) },
+      { key: 'network', label: 'Create a network here', href: hashFor('automate', { job: 'network', space: s }) },
       { key: 'site', label: 'Build a site here', href: hashFor('automate', { job: 'branch', space: s }) },
       { key: 'overlaps', label: 'Show overlaps', href: hashFor('network', { overlaps: s, focus: 'overlaps' }) },
     ]
@@ -50,7 +50,7 @@ export function itemActions({ kind, q, id, space } = {}) {
     // from the site template, so no job can be told to use this one.
     return [
       { key: 'open', label: 'Open', href: blockHref({ value, id }) },
-      { key: 'network', label: 'Add a network inside', href: hashFor('automate', { job: 'network', space, block: clean(id) || value }) },
+      { key: 'network', label: 'Create a network inside', href: hashFor('automate', { job: 'network', space, block: clean(id) || value }) },
       copy,
     ]
   }
@@ -58,8 +58,8 @@ export function itemActions({ kind, q, id, space } = {}) {
     const where = { space, subnet: id, network: value }
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id, space }) },
-      { key: 'ip', label: 'Get a free address', href: hashFor('automate', { job: 'ip', ...where }) },
-      { key: 'reserve', label: 'Reserve an address', href: hashFor('automate', { job: 'ip', ...where, reserve: '1' }) },
+      { key: 'ip', label: 'Reserve an IP', href: hashFor('automate', { job: 'ip', ...where }) },
+      { key: 'reserve', label: 'Reserve an IP for one device', href: hashFor('automate', { job: 'ip', ...where, reserve: '1' }) },
       // The Editor sends its IP space box to Infoblox as typed, which needs an
       // id. Without one, the network goes instead and the Editor looks it up.
       { key: 'range', label: 'Add a DHCP range', href: hashFor('automate', { job: 'edit', type: 'dhcp_range', space: isSpaceId(space) ? space : '', subnet: id, network: value }) },
@@ -78,7 +78,7 @@ export function itemActions({ kind, q, id, space } = {}) {
   if (kind === 'zone') {
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id }) },
-      { key: 'record', label: 'Add a record', href: hashFor('automate', { job: 'dns', zone: bareZone(value), zone_id: id }) },
+      { key: 'record', label: 'Add a DNS record', href: hashFor('automate', { job: 'dns', zone: bareZone(value), zone_id: id }) },
       { key: 'edit', label: 'Edit', href: hashFor('automate', { job: 'edit', type: 'dns_zone', id, q: bareZone(value) }) },
       copy,
     ]

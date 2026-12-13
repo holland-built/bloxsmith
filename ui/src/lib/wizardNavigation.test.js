@@ -5,9 +5,8 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import * as quickJobs from './quickJobs.js'
-import { JOB_GROUPS } from './automateJobs.js'
+import { JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
 import { navPages } from './navPages.js'
-import { pageOn } from './groups.js'
 import { focusPageHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
 import { allocateLines, recordLines } from './writeLines.js'
@@ -23,7 +22,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, JOB_GROUPS, focusPageHeading,
+    ...wizardState, ...quickJobs, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button',
@@ -302,20 +301,20 @@ test('a new job keeps its draft when returning through the chooser', () => {
   assert.equal(wizardState.readDraft(storage, 'job-ip', 'a').name, 'new printer')
 })
 
-test('D: every visible dashboard page stays under its own heading with switches off', () => {
+test('D: every demo page stays under its own heading with a sibling missing', () => {
   const app = read('../App.jsx')
-  const group = vm.runInNewContext(`(${app.match(/id: 'dashboard'[\s\S]*?subheadings: (\{[^\n]+\})/)[1]})`)
-  assert.equal(group.daily, 'Today', 'Daily report must not depend on Overview')
-  for (const id of ['value', 'drift', 'chart', 'ai']) assert.equal(group[id], 'Reports', `${id} must not depend on Health check`)
+  const group = vm.runInNewContext(`(${app.match(/id: 'demos'[\s\S]*?subheadings: (\{[^\n]+\})/)[1]})`)
+  for (const id of ['demo-ready', 'demo', 'demo-data', 'lab']) assert.equal(group[id], 'Prepare a demo account', id)
+  assert.equal(group['protected-demo'], 'Samples only')
 })
 
-for (const switches of [{ product: true, health: false }, { product: false, health: true }, { product: false, health: false }]) {
-  test(`D: visible headings survive Product=${switches.product}, Health=${switches.health}`, () => {
+for (const missing of [[], ['demo-ready'], ['protected-demo'], ['demo-ready', 'demo', 'demo-data', 'lab']]) {
+  test(`D: visible headings survive without ${missing.join(', ') || 'nothing'}`, () => {
     const app = read('../App.jsx')
-    const group = JSON.parse(JSON.stringify(vm.runInNewContext(`({${app.match(/id: 'dashboard',[\s\S]*?subheadings: \{[^\n]+\}/)[0]}})`)))
-    group.tabIds = group.tabIds.filter(id => pageOn(switches, id))
+    const group = JSON.parse(JSON.stringify(vm.runInNewContext(`({${app.match(/id: 'demos',[\s\S]*?subheadings: \{[^\n]+\}/)[0]}})`)))
+    group.tabIds = group.tabIds.filter(id => !missing.includes(id))
     const pages = navPages(group, group.tabIds.map(id => ({ id })))
-    assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), switches.product ? ['Today', 'What we have', 'Are we safe', 'Reports'] : switches.health ? ['Today', 'Reports'] : [])
+    assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), ['Prepare a demo account', 'Samples only'].filter((_, i) => i === 0 ? missing.length < 4 : !missing.includes('protected-demo')))
     const rail = mount('../components/JobNav.jsx', 'JobRail', { navPages }, { tab: group.tabIds[0], groups: [group], tabs: group.tabIds.map(id => ({ id, label: id })) })
     const headings = []
     function walk(node) {

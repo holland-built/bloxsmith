@@ -126,10 +126,10 @@ const BUDGET_BYTES = 562_000;
 // move and no charts chunk is on the route.
 //
 // MOVED, NOT RAISED, on 2026-12-01. Provision became jobs on Automate, and
-// #provision now opens Automate's Make a new network with its full form. That
+// #provision now opens Automate's Create a network with its full form. That
 // route is the Automate page (9,518 B) on top of the old Provision chunk, about
 // 425,700 B by the build's import lists, so it no longer fits. The chart-free
-// page this budget watches is now Automate's Make a new network as most people
+// page this budget watches is now Automate's Create a network as most people
 // open it, with the short form: about 413,963 B by the same count (entry
 // 155,074, AutomatePage 9,518, Automate 13,567, kit, FilterSelect, ItemLink).
 // The made list under the form is fetched once it is in view after the form
@@ -186,7 +186,7 @@ for (const [kind, extension, budget] of [
   ['JavaScript', '.js', BUDGET_BYTES],
   ['CSS', '.css', CSS_BUDGET_BYTES],
 ] as const) {
-  test(`Make a new network on Automate downloads less ${kind} than the committed budget`, async ({ page }) => {
+  test(`Create a network on Automate downloads less ${kind} than the committed budget`, async ({ page }) => {
     const bytes = new Map<string, number>();
     const pending: Promise<unknown>[] = [];
     const unreadable: string[] = [];

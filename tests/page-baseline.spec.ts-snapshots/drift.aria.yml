@@ -1,5 +1,5 @@
-- main "Compare to template page":
-  - heading "Compare to template" [level=1]
+- main "Compare a site page":
+  - heading "Compare a site" [level=1]
   - term: What it is for
   - definition: Compare a saved template with what exists in Infoblox.
   - term: When to use it

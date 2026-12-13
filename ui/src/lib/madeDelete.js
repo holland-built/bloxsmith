@@ -8,7 +8,7 @@ import { KIND_WORDS } from './kindWords.js'
 
 export { KIND_WORDS, canDelete } from './kindWords.js'
 
-// Kinds the "Delete something else" finder offers. A site in a list is found
+// Kinds the "Delete another item" finder offers. A site in a list is found
 // on Site lists instead, under the list.
 export const FIND_KINDS = Object.keys(KIND_WORDS).filter((k) => k !== 'list_item')
 

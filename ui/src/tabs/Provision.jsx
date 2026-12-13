@@ -130,7 +130,7 @@ function useRole() {
 }
 
 // The full form under More options on Automate: mode is 'subnet' (Make a new
-// network), 'site' (Set up a branch office) or 'seed' (Get a demo ready). seed
+// network), 'site' (Build a site) or 'seed' (Build a demo). seed
 // is what was typed on the short form.
 export default function Provision({ mode, seed }) {
   const role = useRole()
@@ -842,14 +842,14 @@ function SeedMode({ isAdmin }) {
             error={
               seed.error ||
               (seedEnd === 'failed'
-                ? `Demo data failed — 0 of ${seedOutcome.total} template(s) succeeded.`
+                ? `Sample sites failed — 0 of ${seedOutcome.total} template(s) succeeded.`
                 : null)
             }
             message={
               seed.status === 'previewed' ? previewMsg('Make demo data')
                 : seedEnd === 'partial'
-                  ? `Demo data partly made — ${seedOutcome.succeeded} of ${seedOutcome.total} succeeded, ${seedOutcome.failed} failed.`
-                : seedEnd === 'success' ? 'Demo data made.'
+                  ? `Sample sites partly made — ${seedOutcome.succeeded} of ${seedOutcome.total} succeeded, ${seedOutcome.failed} failed.`
+                : seedEnd === 'success' ? 'Sample sites made.'
                 : null
             }
           >

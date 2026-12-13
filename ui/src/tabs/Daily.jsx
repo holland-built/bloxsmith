@@ -72,7 +72,7 @@ export default function Daily() {
   return (
     <div className="w-full px-6 py-5" data-tip-align="start">
       <div className="dy-head">
-        <PageTitle>Daily report</PageTitle>
+        <PageTitle>Morning review</PageTitle>
         {/* The shared pill, so a failed refresh reads the same as on every
             other page (screen audit A8). display: contents keeps it in this
             row while .ov-look lends it the pill colours. */}
@@ -80,7 +80,7 @@ export default function Daily() {
           <UpdatedPill api={data} tip="When the inventory last arrived. It refreshes every 30 seconds." />
         </span>
       </div>
-      <AboutPage page="Daily report" />
+      <AboutPage page="Morning review" />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
           saved order, and a wrapper that keeps the id inside is invisible to

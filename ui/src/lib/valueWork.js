@@ -11,16 +11,16 @@ export const MINUTES_PER_JOB = 10
 
 // The pages that make things, in the order the panel lists them, with the
 // word for what each one makes. A recorded delete ("delete") is not work made,
-// so it is left out. Automate's forms go by their job's name ("Get an IP
-// address: 1 job, 2 items created"); '' is its recorded Builds. "Items", not
+// so it is left out. Automate's forms go by their job's name ("Reserve an
+// IP: 1 job, 2 items created"); '' is its recorded Builds. "Items", not
 // "addresses": one address run also records its DNS record or reservation
 // (allocatedObjects in go/internal/server/desk.go).
 export const SOURCES = [
-  ['', 'Automate', 'object'],
-  ['address', 'Get an IP address', 'item'],
-  ['dns', 'Add a DNS name', 'DNS name'],
-  ['lists', 'Site lists', 'object'],
-  ['editor', 'Edit anything else', 'object'],
+  ['', 'Make a change', 'object'],
+  ['address', 'Reserve an IP', 'item'],
+  ['dns', 'Add a DNS record', 'DNS name'],
+  ['lists', 'Block or allow websites', 'object'],
+  ['editor', 'Create or edit an item', 'object'],
 ]
 
 // Only "built" counts. Remove (go/internal/server/desk.go) also runs on a
@@ -138,7 +138,7 @@ export function addAssetWork(work, audit, tenant, range) {
   }
 }
 
-// One bySource row as the panel says it: "Get an IP address: 1 job, 2 items created".
+// One bySource row as the panel says it: "Reserve an IP: 1 job, 2 items created".
 export function workLine([label, jobs, objects, one, many]) {
   return `${label}: ${countOf(jobs, 'job')}, ${countOf(objects, one, many)} created`
 }

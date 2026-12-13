@@ -145,11 +145,11 @@ export default function Assets() {
     <div className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">
-          <PageTitle>Devices</PageTitle>
+          <PageTitle>Devices and IP history</PageTitle>
           <UpdatedPill api={list} tip="When this list of assets last arrived. It is read again when the search or type changes." />
         </div>
       </div>
-      <AboutPage page="Devices" />
+      <AboutPage page="Devices and IP history" />
       <HeadlineStrip label="Headline numbers" items={headlines(filters, type)} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

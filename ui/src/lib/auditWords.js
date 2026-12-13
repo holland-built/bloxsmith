@@ -101,7 +101,7 @@ const ROUTES = [
   { prefix: '/api/update/apply', sentence: 'update the app' },
   { prefix: '/api/alerts/snooze', sentence: 'snooze an alert' },
 ]
-const MORE = { domain: 'Domain', 'site list': 'Site list', demo: 'Demo server', 'seed-demo': 'Demo data', dhcp_range: 'DHCP range' }
+const MORE = { domain: 'Domain', 'site list': 'Site list', demo: 'Demo server', 'seed-demo': 'Regional sites', dhcp_range: 'DHCP range' }
 
 const AN = /^[aeiou]/i
 const cap = (s) => s[0].toUpperCase() + s.slice(1)

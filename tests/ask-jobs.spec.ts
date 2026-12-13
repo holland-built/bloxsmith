@@ -112,7 +112,7 @@ test('clicking a job example shows its filled form in the chat, with Preview, an
   await expect(log.locator('[data-role="user"]')).toHaveText(VOIP);
   await expect(log.getByText('That is a job, so here is its form, filled in.')).toBeVisible();
   const job = chatJob(page);
-  await expect(job.getByRole('heading', { name: 'Get an IP address' })).toBeVisible();
+  await expect(job.getByRole('heading', { name: 'Reserve an IP' })).toBeVisible();
   await expect(job.getByText('Filled from your ask. Check it, then press Preview. Nothing changes until you press the button the preview shows.')).toBeVisible();
   await expect(job.getByLabel('Name (optional)')).toHaveValue('voip-desk-7');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
@@ -242,7 +242,7 @@ test('a typed job the AI filled opens its form; nothing is written by the answer
   await box.fill('Add www pointing to 10.250.1.20');
   await box.press('Enter');
   const job = chatJob(page);
-  await expect(job.getByRole('heading', { name: 'Add a DNS name' })).toBeVisible();
+  await expect(job.getByRole('heading', { name: 'Add a DNS record' })).toBeVisible();
   await expect(job.getByLabel('Value')).toHaveValue('10.250.1.20');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Zone' }))).toContain('sholland.bloxsmith-demo.test');
   // The model's own words never sit over the form, so it cannot say it is done.
@@ -270,7 +270,7 @@ test('with no AI key the page says typed asks need one, and the job examples sti
   await expect(page.getByRole('group', { name: 'Ask about your network' }).getByRole('button')).toHaveCount(6);
   await page.getByRole('button', { name: WWW }).click();
   const job = chatJob(page);
-  await expect(job.getByRole('heading', { name: 'Add a DNS name' })).toBeVisible();
+  await expect(job.getByRole('heading', { name: 'Add a DNS record' })).toBeVisible();
   await expect(job.getByLabel('Value')).toHaveValue('10.250.1.10');
   expect(calls.queries).toEqual([]);
 });

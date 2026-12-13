@@ -164,7 +164,7 @@ test('nothing is picked silently: Tab, a click away, no match, or clearing the b
 
 test('the list changing under the mark drops the mark, so Enter takes no row that moved there', async ({ page }) => {
   await installBaselineWorld(page);
-  // Get an address shows the plain list first; the ranked one, in another
+  // Reserve an IP shows the plain list first; the ranked one, in another
   // order, replaces it when it answers.
   let send = () => {};
   const held = new Promise<void>((ok) => { send = ok; });
@@ -233,7 +233,7 @@ test('it is off until the question before it is answered, and closes when that i
 });
 
 for (const width of [1440, 390]) {
-  test(`Get an address at ${width}: the reason is on the right, and a narrow box's list is as wide as the form`, async ({ page }) => {
+  test(`Reserve an IP at ${width}: the reason is on the right, and a narrow box's list is as wide as the form`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await world(page);
     await page.goto('/#selfservice');

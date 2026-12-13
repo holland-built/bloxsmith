@@ -27,7 +27,7 @@ import Select from './ax/Select.jsx'
 
 const RestoreCheck = lazy(() => import('./RestoreCheck.jsx'))
 
-const PAGE_WORDS = { address: 'Automate', dns: 'Automate', lists: 'Site lists', editor: 'Automate', delete: 'Delete', restore: 'Restore' }
+const PAGE_WORDS = { address: 'Reserve an IP', dns: 'Add a DNS record', lists: 'Block or allow websites', editor: 'Create or edit an item', delete: 'Delete', restore: 'Restore' }
 const CHIPS = [['there', 'Still there'], ['gone', 'Deleted'], ['all', 'All']]
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -156,7 +156,7 @@ export default function MadeList({ ro, empty }) {
       const r = it.run
       const line = !r.source && !seen.has(r.id) && jobHasLine(r)
       seen.add(r.id)
-      const job = line && <JobLine key={`job-${r.id}`} run={r} ro={ro} tenant={tenant} demo={demo} page="Automate" onChanged={api.refetch} />
+      const job = line && <JobLine key={`job-${r.id}`} run={r} ro={ro} tenant={tenant} demo={demo} page="Make a change" onChanged={api.refetch} />
       return <Fragment key={it.key}>{job}{!(it.jobOnly && !r.source) && row(it)}</Fragment>
     })
   }

@@ -69,14 +69,14 @@ for (const fail of [false, true]) {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Write access', exact: true }).click();
-    for (const name of ['Show the Health Check report', 'Ask for a change reference']) {
+    for (const name of ['Show the Grid health report', 'Ask for a change reference']) {
       const input = sheet.locator('.ax-switch-fallback').filter({ hasText: name }).getByRole('switch');
       await expect.soft(input).toHaveAccessibleName(name);
     }
     release();
     if (fail) await expect(sheet.locator('[data-ax-failed] .ax-switch-fallback:visible')).toHaveCount(2);
     else await expect(sheet.locator('.astryx-switch:visible')).toHaveCount(2);
-    for (const name of ['Show the Health Check report', 'Ask for a change reference']) {
+    for (const name of ['Show the Grid health report', 'Ask for a change reference']) {
       await expect(sheet.getByRole('switch', { name, exact: true })).toBeVisible();
     }
   });

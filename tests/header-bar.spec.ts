@@ -41,7 +41,7 @@ test('the bar holds All pages, the search box, a tenant chip and Settings, and n
   await expect(header.locator('[data-onebox]')).toBeVisible();
   await expect(header.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   await expect(header.getByText(TENANT)).toBeVisible();
-  // The admin builder is no longer the main button; Get an address is in the rail.
+  // The admin builder is no longer the main button; Reserve an IP is in the rail.
   await expect(header.getByRole('link', { name: /Provision/ })).toHaveCount(0);
 
   // Moved to Settings, not duplicated.

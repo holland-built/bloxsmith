@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 
-// Compare to template: an answer belongs to the template and IP space it was
+// Compare a site: an answer belongs to the template and IP space it was
 // asked for. Changing either takes it off the screen, drops a reply still on
 // its way, and leaves Compare ready to press.
 

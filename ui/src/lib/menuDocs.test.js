@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { movedAddress } from './automateJobs.js'
+import { JOB_TITLES, movedAddress } from './automateJobs.js'
+import { JOB_WORDS, PAGE_WORDS } from './pageNames.js'
 import { navPages } from './navPages.js'
 import * as help from './panelHelp.js'
 
@@ -13,9 +14,10 @@ const tabs = [...app.match(/(?:export )?const TABS = \[([\s\S]*?)\n\]/)[1].match
 const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
-test('the menu has Dashboard, Automate and Demo, with every page grouped exactly once', () => {
-  assert.deepEqual(groups.map((g) => g.label), ['Dashboard', 'Automate', 'Demo'])
+test('the menu has six groups, with every page grouped exactly once', () => {
+  assert.deepEqual(groups.map((g) => g.label), ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'])
   const ids = groups.flatMap((g) => g.tabIds)
+  assert.equal(ids.length, 29)
   assert.equal(new Set(ids).size, ids.length)
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
 })
@@ -30,8 +32,9 @@ test('existing page addresses still reach a page and old job links keep their an
   assert.ok(tabs.some((t) => t.id === 'demo-data'))
 })
 
-test('every page has a Help heading with exactly the menu name', () => {
-  assert.deepEqual(sections.map((s) => s[1]).toSorted(), tabs.map((t) => t.label).toSorted())
+test('every page and every job has a Help heading with exactly its own name, and nothing else does', () => {
+  const names = new Set([...tabs.map((t) => t.label), ...Object.values(JOB_TITLES)])
+  assert.deepEqual(sections.map((s) => s[1]).toSorted(), [...names].toSorted())
 })
 
 test('every page section starts with the three about lines and includes steps', () => {
@@ -42,7 +45,7 @@ test('every page section starts with the three about lines and includes steps', 
 })
 
 test('Security and Incidents warn that their buttons can change Infoblox', () => {
-  for (const name of ['Security', 'Incidents']) {
+  for (const name of ['Security events', 'Incidents']) {
     assert.match(sections.find((s) => s[1] === name)?.[2] || '', /What it can change: Changes your Infoblox\./)
   }
 })
@@ -80,36 +83,64 @@ test('the requested messages give a plain result or a next step', () => {
   assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
 })
 
-test('the visible menu has the picked order and Dashboard subheadings', () => {
-  const hidden = new Set([...app.matchAll(/\{ id: '([^']+)'[^\n]+hidden: true/g)].map((m) => m[1]))
-  assert.deepEqual(groups.map((g) => g.tabIds.filter((id) => !hidden.has(id))), [
-    ['overview', 'daily', 'network', 'dns', 'assets', 'infra', 'security', 'incidents', 'changes', 'audit', 'best-practices', 'health-report', 'value', 'drift', 'chart', 'ai'],
-    ['automate', 'selfservice', 'provision', 'editor', 'lists', 'made'],
-    ['demo', 'demo-data', 'demo-ready'],
+test('each group holds exactly its own pages, in the picked order, and none is hidden', () => {
+  const name = (id) => tabs.find((t) => t.id === id).label
+  assert.deepEqual(groups.map((g) => [g.label, g.tabIds.map(name)]), [
+    ['Overview', ['Overview', 'Morning review', 'Ask AI']],
+    ['Investigate', ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names']],
+    ['Make a change', ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites']],
+    ['History', ['Changes by item', 'Activity', 'Undo a job']],
+    ['Demos', ['Build a demo', 'Server', 'Regional sites', 'Build a lab', 'Practise with a risky name']],
+    ['Reports', ['Check setup', 'Grid health report', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps']],
   ])
-  const headingStarts = Object.fromEntries(navPages(groups[0], tabs.filter((t) => !hidden.has(t.id))).filter((t) => t.heading).map((t) => [t.id, t.heading]))
-  assert.deepEqual(headingStarts, { overview: 'Today', network: 'What we have', security: 'Are we safe', 'best-practices': 'Reports' })
+  assert.doesNotMatch(app, /hidden: true/)
+  assert.match(app, /HIDDEN_PAGES = \[\{ id: 'dossier', label: 'Search result'/)
+  assert.equal(groups.find((g) => g.label === 'Make a change').note, 'Changes your Infoblox')
+  const starts = navPages(groups.find((g) => g.label === 'Demos'), tabs).filter((t) => t.heading).map((t) => [t.id, t.heading])
+  assert.deepEqual(starts, [['demo-ready', 'Prepare a demo account'], ['protected-demo', 'Samples only']])
   assert.ok(app.includes('GROUPS must cover every TABS id exactly once'))
 })
 
-test('Demo data reuses the seed form and the demo shortcut uses the existing job parameter', () => {
-  assert.match(app, /const DemoData = [\s\S]*?<AboutPage page="Demo data" title\s*\/>\s*<Provision mode="seed"\s*\/>/)
-  assert.match(app, /id: 'demo-data', label: 'Demo data', el: DemoData, gate: 'demo'/)
-  assert.match(app, /id: 'demo-ready', label: 'Get a demo ready', el: Automate, href: '#automate\?job=demo', gate: 'demo'/)
+test('every page and job is still found by its old name', () => {
+  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', changes: 'what changed', audit: 'activity log', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', selfservice: 'get an address', provision: 'build a network or site', editor: 'edit one item', lists: 'block or allow sites', made: 'undo and history', demo: 'demo server', 'demo-data': 'demo data', 'demo-ready': 'get a demo ready', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
+    const { label } = tabs.find((t) => t.id === id)
+    assert.ok(label.toLowerCase().includes(old) || PAGE_WORDS[id]?.includes(old), `${id}: ${old}`)
+  }
+  assert.deepEqual(Object.keys(PAGE_WORDS).toSorted(), tabs.map((t) => t.id).toSorted())
+  for (const [id, old] of Object.entries({ ip: 'get an ip address', dns: 'add a dns name', network: 'make a new network', branch: 'set up a branch office', demo: 'get a demo ready', giveback: 'give back an address', records: 'change a dns record', edit: 'edit anything else' })) {
+    assert.ok(JOB_WORDS[id].includes(old), `${id}: ${old}`)
+  }
+  for (const id of ['network', 'branch']) assert.ok(JOB_WORDS[id].includes('provision'), id)
+})
+
+test('every job has a Help section named like its title', () => {
+  for (const title of Object.values(JOB_TITLES)) assert.ok(help.pageAbout(docs, title), title)
+  assert.notDeepEqual(help.pageAbout(docs, JOB_TITLES.network), help.pageAbout(docs, JOB_TITLES.branch))
+})
+
+test('Regional sites reuses the seed form and the demo shortcut uses the existing job parameter', () => {
+  assert.match(app, /const DemoData = [\s\S]*?<AboutPage page="Regional sites" title\s*\/>\s*<Provision mode="seed"\s*\/>/)
+  assert.match(app, /id: 'demo-data', label: 'Regional sites', el: DemoData, gate: 'demo'/)
+  assert.match(app, /id: 'demo-ready', label: 'Build a demo', el: Automate, href: '#automate\?job=demo', gate: 'demo'/)
   const provision = read('../tabs/Provision.jsx')
   assert.match(provision, /mode === 'subnet'[\s\S]*mode === 'site'[\s\S]*<SeedMode/)
 })
 
-test('saved menu state drops old groups, malformed values and unknown names', () => {
+test('saved menu state moves old groups to the new ones and ignores unknown names', () => {
   const source = read('../components/JobNav.jsx')
-  const functionSource = source.match(/export function readOpen\(groups\) \{([\s\S]*?)\n\}/)?.[1]
-  assert.ok(functionSource, 'the saved-state reader must exist')
-  const readOpen = Function('groups', 'localStorage', "const OPEN_KEY = 'bloxsmith.nav.open';" + functionSource)
-  for (const saved of ['["status","inventory","risk","change","ask"]', 'null', '{}', 'broken']) {
-    assert.deepEqual([...readOpen(groups, { getItem: () => saved })], [], saved)
+  const start = source.indexOf("const OPEN_KEY")
+  const code = source.slice(start, source.indexOf('export function JobRail')).replace('export function', 'return function')
+  const open = (getItem) => [...Function('localStorage', code)({ getItem })()]
+  const ALL = groups.map((g) => g.id)
+  for (const saved of ['["status","inventory","risk","change","ask"]', 'null', '{}', 'broken', '[]', '[null,7,"toString"]']) {
+    assert.deepEqual(open(() => saved), [], saved)
   }
-  assert.deepEqual([...readOpen(groups, { getItem: () => '["demo","unknown","dashboard","demo"]' })], ['demo', 'dashboard'])
-  assert.deepEqual([...readOpen(groups, { getItem: () => { throw new Error('blocked') } })], [])
+  assert.deepEqual(open(() => '["dashboard"]'), ['overview', 'investigate', 'history', 'reports'])
+  assert.deepEqual(open(() => '["automate"]'), ['make-a-change', 'history'])
+  assert.deepEqual(open(() => '["demo"]'), ['demos'])
+  assert.deepEqual(open(() => '["demo","unknown","reports","demo"]'), ['demos', 'reports'])
+  assert.deepEqual(open(() => JSON.stringify(ALL)), ALL)
+  assert.deepEqual(open(() => { throw new Error('blocked') }), [])
 })
 
 test('the menu has one group list, without a repeated shortcut row or hover popovers', () => {
@@ -121,23 +152,20 @@ test('the menu has one group list, without a repeated shortcut row or hover popo
 
 test('every page renders the shared about block with its own name', () => {
   const pages = {
-    Overview: 'Overview', Daily: 'Daily report', Network: 'Network', Dns: 'DNS',
-    Assets: 'Devices', Infra: 'Servers', Security: 'Security', Incidents: 'Incidents',
-    Changes: 'What changed', Audit: 'Activity log', BestPractices: 'Health check',
-    Value: 'Results', Drift: 'Compare to template', ChartBuilder: 'Charts', Ai: 'Ask AI',
-    SiteLists: 'Block or allow sites', Made: 'Undo and history', DemoServer: 'Demo server',
-    Visibility: 'Visibility', Lab: 'Build a lab',
+    Overview: 'Overview', Daily: 'Morning review', Network: 'Networks and DHCP', Dns: 'DNS',
+    Assets: 'Devices and IP history', Infra: 'Servers and services', Security: 'Security events', Incidents: 'Incidents',
+    Changes: 'Changes by item', Audit: 'Activity', BestPractices: 'Check setup',
+    Value: 'Monthly results', Drift: 'Compare a site', ChartBuilder: 'Build a chart', Ai: 'Ask AI',
+    SiteLists: 'Block or allow websites', Made: 'Undo a job', DemoServer: 'Server',
+    Visibility: 'Coverage gaps', Lab: 'Build a lab',
   }
   for (const [file, name] of Object.entries(pages)) {
     assert.ok(read(`../tabs/${file}.jsx`).includes(`<AboutPage page="${name}"`), name)
   }
   const protectedNames = read('../tabs/ProtectedNames.jsx')
-  for (const name of ['Protected names', 'Demo sandbox']) assert.ok(protectedNames.includes(`<AboutPage page="${name}"`), name)
+  for (const name of ['Check risky names', 'Practise with a risky name']) assert.ok(protectedNames.includes(`<AboutPage page="${name}"`), name)
   const jobs = read('../tabs/AutomatePage.jsx')
-  assert.match(jobs, /<AboutPage page=\{/)
-  for (const name of ['Get an address', 'Build a network or site', 'Edit one item', 'Get a demo ready', 'Quick jobs']) {
-    assert.ok(jobs.includes(name), name)
-  }
+  assert.match(jobs, /<AboutPage page=\{pageTitle\}/)
 })
 
 test('the beginner guides are available inside Help and all linked page docs are bundled', () => {
@@ -166,8 +194,8 @@ test('page instructions use plain words and keep technical details in the refere
 
 test('panel help uses the renamed pages and current Seen behaviour', () => {
   const prose = Object.values(help.PANEL_HELP).flatMap((entry) => [entry.what, entry.look || '']).join('\n')
-  assert.doesNotMatch(prose, /Build a chart|Infra tab|Network tab|DNS tab|\btenant\b|operator rights|Ticking Ack/)
+  assert.doesNotMatch(prose, /Charts\b|Infra tab|Network tab|DNS tab|\btenant\b|operator rights|Ticking Ack/)
   assert.match(help.PANEL_HELP['incidents-triage'].look, /Seen/)
   assert.match(help.PANEL_HELP['incidents-triage'].look, /14 days/)
-  assert.match(help.builtLine({ source: 'records', builder: 'exact' }), /Charts can redraw this\./)
+  assert.match(help.builtLine({ source: 'records', builder: 'exact' }), /Build a chart can redraw this\./)
 })

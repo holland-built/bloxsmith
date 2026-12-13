@@ -1,5 +1,5 @@
-- main "Security page":
-  - heading "Security" [level=1]
+- main "Security events page":
+  - heading "Security events" [level=1]
   - text: /Updated \d+:\d+ PM/
   - term: What it is for
   - definition: Review threats and devices exposed to risk.

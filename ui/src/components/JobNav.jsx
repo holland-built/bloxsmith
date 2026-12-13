@@ -23,14 +23,22 @@ export const NavIcon = ({ name, size = 16 }) => (
   </svg>
 )
 
-// Saved names from the previous five groups are discarded. The current
-// page opens its group, so an old saved menu cannot hide where you are.
+// The menu had three groups until 2026-12-13. A group someone left open then
+// opens the groups its pages moved to; a name nobody knows is ignored. A group
+// that is switched off in Settings keeps its saved choice until it is back.
 const OPEN_KEY = 'bloxsmith.nav.open'
+const GROUP_IDS = ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']
+const MOVED_GROUPS = {
+  dashboard: ['overview', 'investigate', 'history', 'reports'],
+  automate: ['make-a-change', 'history'],
+  demo: ['demos'],
+}
 // eslint-disable-next-line react/only-export-components
-export function readOpen(groups) {
+export function readOpen() {
   try {
     const saved = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')
-    return new Set(Array.isArray(saved) ? saved.filter((id) => groups.some((g) => g.id === id)) : [])
+    const now = (Array.isArray(saved) ? saved : []).flatMap((id) => (Object.hasOwn(MOVED_GROUPS, id) ? MOVED_GROUPS[id] : [id]))
+    return new Set(now.filter((id) => GROUP_IDS.includes(id)))
   } catch {
     return new Set()
   }
@@ -39,13 +47,16 @@ export function readOpen(groups) {
 export function JobRail({ tab, groups, tabs, logo }) {
   const groupOf = (id) => groups.find((g) => g.tabIds.includes(id))?.id
   const [open, setOpen] = useState(() => {
-    const saved = readOpen(groups)
+    const saved = readOpen()
     if (groupOf(tab)) saved.add(groupOf(tab))
     return saved
   })
-  const [seenTab, setSeenTab] = useState(tab)
-  if (tab !== seenTab) {
-    setSeenTab(tab)
+  // The group is part of "where": Grid health report joins the menu only once
+  // its account's switch has been read, and its group must open then.
+  const where = `${tab}:${groupOf(tab) || ''}`
+  const [seen, setSeen] = useState(where)
+  if (where !== seen) {
+    setSeen(where)
     const id = groupOf(tab)
     if (id && !open.has(id)) setOpen(new Set(open).add(id))
   }

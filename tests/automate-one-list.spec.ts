@@ -24,12 +24,12 @@ async function fakeLists(page: Page) {
 }
 
 const OLD = [
-  ['/#selfservice', 'ip', 'Get an IP address'],
-  ['/#selfservice?task=record', 'dns', 'Add a DNS name'],
-  ['/#selfservice?task=records', 'records', 'Change a DNS record'],
-  ['/#selfservice?task=addresses', 'giveback', 'Give back an address'],
-  ['/#provision', 'network', 'Make a new network'],
-  ['/#editor', 'edit', 'Edit anything else'],
+  ['/#selfservice', 'ip', 'Reserve an IP'],
+  ['/#selfservice?task=record', 'dns', 'Add a DNS record'],
+  ['/#selfservice?task=records', 'records', 'Edit DNS record'],
+  ['/#selfservice?task=addresses', 'giveback', 'Return an IP'],
+  ['/#provision', 'network', 'Create a network'],
+  ['/#editor', 'edit', 'Create or edit an item'],
 ] as const;
 
 for (const [from, job, title] of OLD) {
@@ -43,10 +43,10 @@ for (const [from, job, title] of OLD) {
       await expect(shownJob(page).getByRole('radio', { name: title, exact: true })).toBeChecked();
     } else if (job === 'edit') {
       await expectStep(wizard(page), 1, 'What kind of thing');
-      await expect(page.getByRole('navigation', { name: 'Automate jobs' })).toBeHidden();
+      await expect(page.getByRole('navigation', { name: 'Jobs' })).toBeHidden();
     } else {
       await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
-      await expect(page.getByRole('navigation', { name: 'Automate jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('navigation', { name: 'Jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
     }
   });
 }
@@ -83,7 +83,7 @@ test('the page menu names each full form once and links to it', async ({ page })
   await fakeLists(page);
   await page.goto('/#automate');
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  for (const [name, href] of [['Get an address', '#automate?job=ip'], ['Build a network or site', '#automate?job=network&more=1'], ['Edit one item', '#automate?job=edit']]) {
+  for (const [name, href] of [['Reserve an IP', '#automate?job=ip'], ['Create a network', '#automate?job=network&more=1'], ['Create or edit an item', '#automate?job=edit']]) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
     await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
   }
@@ -99,11 +99,11 @@ test('five plain choices share one steps bar and a pick moves to Where', async (
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
   await expect(box.getByRole('radio')).toHaveCount(5);
-  for (const name of ['Get an IP address', 'Add a DNS name', 'Make a new network', 'Set up a branch office', 'Get a demo ready']) {
+  for (const name of ['Reserve an IP', 'Add a DNS record', 'Create a network', 'Build a site', 'Build a demo']) {
     await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
   }
   // A choice opens its Where step; the chooser is no longer on screen.
-  await box.getByRole('radio', { name: 'Add a DNS name' }).click();
+  await box.getByRole('radio', { name: 'Add a DNS record' }).click();
   await expect(page).toHaveURL(/#automate\?job=dns&step=2$/);
   await expectStep(wizard(page), 2, 'Where');
   await expect(wizard(page).getByRole('combobox', { name: 'Zone', exact: true })).toBeVisible();
@@ -117,11 +117,11 @@ test('on a phone the choices and steps stay in one column without sideways scrol
   await page.goto('/#automate?job=dns');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
-  await expect(page.getByRole('navigation', { name: 'Automate jobs' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Jobs' })).toHaveCount(0);
   await nextStep(box, 2, 'Where');
   await box.getByRole('button', { name: 'Back', exact: true }).click();
   await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio', { name: 'Add a DNS name' })).toBeChecked();
+  await expect(box.getByRole('radio', { name: 'Add a DNS record' })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
@@ -138,7 +138,7 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
   if (from === 'list') {
     await page.goto('/#overview');
     await page.goto('/#automate');
-    job = await openJob(page, 'Get an IP address');
+    job = await openJob(page, 'Reserve an IP');
     await pickOption(job.getByRole('combobox', { name: 'IP space' }), SPACE);
     await pickOption(job.getByRole('combobox', { name: 'Network' }), SUBNET);
     await nextStep(job, 3, 'Details');
@@ -179,7 +179,7 @@ async function previewRecord(page: Page, from: 'list' | 'link') {
   let job;
   if (from === 'list') {
     await page.goto('/#automate');
-    job = await openJob(page, 'Add a DNS name');
+    job = await openJob(page, 'Add a DNS record');
   } else {
     // A fresh load, as when the link is opened from a bookmark or another page.
     await page.goto('about:blank');

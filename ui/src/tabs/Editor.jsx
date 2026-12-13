@@ -375,7 +375,7 @@ export default function Editor({ start: params = {}, ro = false }) {
     : blockSpace ? `/api/ipam/blocks?space=${encodeURIComponent(blockSpace)}`
     : isUpdate ? '/api/ipam/blocks' : null)
   const spacesApi = useApi(needs('space') || needs('space_name') ? '/api/ipam/spaces' : null, SHARE_PICKER)
-  // The block-tags form: templates as Provision and Compare to template read
+  // The block-tags form: templates as Provision and Compare a site read
   // them, and the picked IP space's blocks, for their addresses and the sites
   // tagged on them. Only that space's: two spaces can hold the same address,
   // and the server looks the block up by address within the space it is sent.
@@ -406,7 +406,7 @@ export default function Editor({ start: params = {}, ro = false }) {
   }
   const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi, space_name: spacesApi, template: templatesApi, site: allBlocksApi, block_addr: allBlocksApi }
   // Preview stays grey, with a hint naming each empty required box, until a
-  // new one can be sent (as on Get an address). A list that failed to load
+  // new one can be sent (as on Reserve an IP). A list that failed to load
   // says to load it, since there is nothing to pick.
   const needWord = (f) => {
     if (f.kind in PICK_ONE) {
@@ -416,7 +416,7 @@ export default function Editor({ start: params = {}, ro = false }) {
     if (f.kind === 'devices') return isV6 ? 'fill in the size (the number after the slash)' : 'enter how many devices need an address'
     return `fill in the ${nounOf(f.label.replace(/\s*\(.*\)$/, ''))}`
   }
-  // Forms with a required field mark the others "(optional)", as Get an address does.
+  // Forms with a required field mark the others "(optional)", as Reserve an IP does.
   const anyRequired = !!spec?.fields.some((f) => f.required)
   const canDelete = !!editId.trim() && EDIT_DELETE_TYPES.includes(type)
   const isV6 = String(fields.address || '').includes(':')
@@ -618,7 +618,7 @@ export default function Editor({ start: params = {}, ro = false }) {
   const findNeeds = editorFindNeeds({ type, editId, creating, fields })
   const deleteOnly = !!editId && type === 'address_block'
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
-  return <Wizard id="edit-item" title="Edit one item" route="automate" job="edit"
+  return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit"
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
     flow={{ status, stale, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
       hideChangeRef: delArmed,

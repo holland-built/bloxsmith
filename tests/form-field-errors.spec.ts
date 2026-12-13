@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-// Editor (round 3, R3-D4): like Get an address, Preview stays grey until the
+// Editor (round 3, R3-D4): like Reserve an IP, Preview stays grey until the
 // required boxes are filled, and the hint beside it names each empty one.
 test('Editor: Preview is grey until the required boxes are filled, and the hint names them', async ({ page }) => {
   await page.goto('/#editor');

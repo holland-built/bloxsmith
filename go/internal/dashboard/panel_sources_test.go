@@ -11,12 +11,12 @@ import (
 
 func TestPanelSources_PlainPageNames(t *testing.T) {
 	want := map[string]string{
-		"daily-open-issues": "Daily report",
-		"assets-list":       "Devices",
-		"audit-log":         "Activity log",
-		"automate-recent":   "Quick jobs",
-		"made-all":          "Undo and history",
-		"value-security":    "Results",
+		"daily-open-issues": "Morning review",
+		"assets-list":       "Devices and IP history",
+		"audit-log":         "Activity",
+		"automate-recent":   "Make a change",
+		"made-all":          "Undo a job",
+		"value-security":    "Monthly results",
 	}
 	for _, p := range PanelSources() {
 		if name, ok := want[p.ID]; ok && p.Page != name {
@@ -76,7 +76,7 @@ func TestPanelSources_FactsHoldTogether(t *testing.T) {
 func TestPanelSources_HostTriage(t *testing.T) {
 	for _, p := range PanelSources() {
 		if p.ID == "infra-host-triage" {
-			if p.Page != "Infra" || p.Name != "Hosts to look at first" || p.Builder != "no" {
+			if p.Page != "Servers and services" || p.Name != "Hosts to look at first" || p.Builder != "no" {
 				t.Fatalf("host triage source = %+v", p)
 			}
 			return

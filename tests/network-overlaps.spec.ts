@@ -95,16 +95,16 @@ test('an open row links each space to the Infoblox Portal and each range to the 
   await expect(list.getByRole('link', { name: /in Infoblox/ })).toHaveCount(3);
 
   // Each range: the Editor, that object's kind and id, searched by its address.
-  await expect(list.getByRole('link', { name: /^10\.0\.0\.0\/8 \(16,777,216 addresses\), open this address block in Edit anything else$/ })).toHaveAttribute(
+  await expect(list.getByRole('link', { name: /^10\.0\.0\.0\/8 \(16,777,216 addresses\), open this address block in Create or edit an item$/ })).toHaveAttribute(
     'href',
     '#automate?job=edit&type=address_block&id=ipam%2Faddress_block%2Fa1&q=10.0.0.0',
   );
-  await expect(list.getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this subnet in Edit anything else$/ })).toHaveAttribute(
+  await expect(list.getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this subnet in Create or edit an item$/ })).toHaveAttribute(
     'href',
     '#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fc2&q=10.3.0.0',
   );
-  await expect(list.getByRole('link', { name: /in Edit anything else$/ })).toHaveCount(4);
-  await expect(list.getByRole('link', { name: /in Edit anything else$/ }).first()).not.toHaveAttribute('target', /.+/);
+  await expect(list.getByRole('link', { name: /in Create or edit an item$/ })).toHaveCount(4);
+  await expect(list.getByRole('link', { name: /in Create or edit an item$/ }).first()).not.toHaveAttribute('target', /.+/);
 });
 
 test('with no portal from the server the space link uses csp.infoblox.com', async ({ page }) => {

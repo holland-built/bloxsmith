@@ -33,7 +33,7 @@ test('Incidents: Resolve and Reopen are off on a read-only tenant, and the panel
 
 // The retained full forms keep their read-only note. The quick wizard's
 // inline Allow changes switch is covered in wizard.spec.ts at Preview.
-for (const [tab, name] of [['automate?job=ip&more=1', 'Full form: Get an IP address'], ['editor', 'Automate: Edit anything else']] as const) {
+for (const [tab, name] of [['automate?job=ip&more=1', 'Full form: Reserve an IP'], ['editor', 'Automate: Create or edit an item']] as const) {
   test(`${name}: says the tenant is read-only and that Preview still works`, async ({ page }) => {
     await page.goto(`/#${tab}`);
     const note = page.locator('[data-read-only-note]');

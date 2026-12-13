@@ -20,7 +20,7 @@ export function oneBoxTarget(input) {
   if (!q) return null
   if (classifyIndicator(q) || isDeviceWord(q)) return { hash: `dossier?q=${encodeURIComponent(q)}`, says: 'Look it up' }
   if (isBadNetwork(q)) return { hash: null, says: isIPv4(q.split('/')[1]) ? 'Use a size such as /24' : 'Not a valid network' }
-  if (WANTS_ADDRESS.test(q)) return { hash: 'automate?job=ip', says: 'Get an IP address' }
+  if (WANTS_ADDRESS.test(q)) return { hash: 'automate?job=ip', says: 'Reserve an IP' }
   if (WANTS_CHART.test(q)) return { hash: 'chart', says: 'Open Build a chart' }
   return { hash: `ai?q=${encodeURIComponent(q)}`, says: 'Ask the AI' }
 }

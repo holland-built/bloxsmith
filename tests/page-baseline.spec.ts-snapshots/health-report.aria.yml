@@ -1,6 +1,6 @@
-- main "Health Check report page":
+- main "Grid health report page":
   - article:
-    - heading "Health Check report" [level=1]
+    - heading "Grid health report" [level=1]
     - paragraph: Reads your Infoblox Portal. Changes nothing.
     - paragraph:
       - text: Baseline Tenant · Read

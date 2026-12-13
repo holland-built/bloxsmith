@@ -187,7 +187,7 @@ export default function Visibility() {
   return (
     <div className="ov-look vis-page">
       <div className="vis-bar">
-        <PageTitle>Visibility</PageTitle>
+        <PageTitle>Coverage gaps</PageTitle>
         <span className="vis-who">
           {customer ? <strong>{customer}</strong> : null}
           {customer && data?.reportDate ? ' · ' : ''}
@@ -199,7 +199,7 @@ export default function Visibility() {
         <a className="vis-btn" href={CSV_URL} download title="The same counts as a spreadsheet; the Glean agent reads this too">{Icon.dl}<span>Counts (CSV)</span></a>
       </div>
 
-      <AboutPage page="Visibility" />
+      <AboutPage page="Coverage gaps" />
       {error ? (
         <div role="alert" className="vis-err">
           {data

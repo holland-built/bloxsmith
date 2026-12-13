@@ -10,7 +10,7 @@ On a new installation, create a vault passphrase and save your Infoblox API key 
 
 ## Read Overview
 
-1. Open Dashboard > Overview.
+1. Open Overview > Overview.
 2. Read the service states and any open issues.
 3. Open an issue to see the page with more detail.
 
@@ -18,7 +18,7 @@ Not checked means Bloxsmith could not establish the answer. It does not mean the
 
 ## Try one Preview
 
-1. Open Automate > Get an address.
+1. Open Make a change > Reserve an IP.
 2. Pick the IP space and network you want to inspect.
 3. Set the number of addresses to 1.
 4. Enter a name.
@@ -45,4 +45,4 @@ The three lines under each page title explain its purpose, when to use it and wh
 
 Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make read-only turns changes off again.
 
-Use a demo account for Demo data and Demo server. They make real items.
+Use a demo account for Build a demo, Server and Regional sites. They make real items.

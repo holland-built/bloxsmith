@@ -2,7 +2,7 @@ import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 // Automate: one page and one list of jobs (owner's pick, mockup A 1,
-// 2026-12-01). Get an address, Provision and the Editor used to be pages of
+// 2026-12-01). Self-Service, Provision and the Editor used to be pages of
 // their own; their forms are jobs here. Each job's form is fetched when its job
 // is first opened, and stays, hidden, while another is open, so nothing typed
 // is lost by looking at another job.
@@ -13,8 +13,8 @@ import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { usePurpose } from '../lib/purpose.js'
 import { jobOn, offNames, useGroups } from '../lib/groups.js'
-import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
-import { quickJobAccount, quickPageTitle } from '../lib/quickJobs.js'
+import { DESCRIBE, JOB_GROUPS, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
+import { quickJobAccount } from '../lib/quickJobs.js'
 import { saveDraft, scopeWizardAccount } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { FORMS } from '../components/jobForms.js'
@@ -30,7 +30,7 @@ const FullForm = lazy(fullForms)
 const FULL = {
   network: ['subnet', 'Any size, a comment, or a matching DNS zone.'],
   branch: ['site', 'Build a template as it is, or tear a site down.'],
-  demo: ['seed', 'Demo data for several regions or clouds, or tear it down.'],
+  demo: ['seed', 'Sample sites for several regions or clouds, or tear them down.'],
 }
 const Recent = lazy(() => import('../components/AutomateRecent.jsx'))
 // Demo mode's examples above each form; never fetched on My real network.
@@ -228,13 +228,13 @@ export default function AutomatePage() {
       </section>
   )
 
-  const pageTitle = quick ? quickPageTitle(hp.job) : ({ ip: 'Get an address', network: 'Build a network or site', branch: 'Build a network or site', edit: 'Edit one item', demo: 'Get a demo ready' }[hp.job] || 'Quick jobs')
+  const pageTitle = jobPageTitle(hp.job)
 
   return (
     <div className={`w-full ${quickForm ? 'px-4 sm:px-6' : 'px-6'} py-5 flex flex-col gap-4`}>
       <div>
         <PageTitle className="mb-1">{pageTitle}</PageTitle>
-        <AboutPage page={quickPageTitle(hp.job)} />
+        <AboutPage page={pageTitle} />
       </div>
       {quickForm}
       {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
@@ -245,7 +245,7 @@ export default function AutomatePage() {
           <button type="button" aria-expanded={listOpen} aria-controls="automate-jobs" onClick={() => setListOpen((v) => !v)}
             className="ml-2 underline underline-offset-2" style={{ color: COLORS.link }}>Pick another job</button>
         </div>
-        <nav id="automate-jobs" aria-label="Automate jobs" className={`${job === 'edit' ? 'hidden' : `${listOpen ? '' : 'hidden'} md:block`} self-start md:border-r md:border-border md:pr-3`}>
+        <nav id="automate-jobs" aria-label="Jobs" className={`${job === 'edit' ? 'hidden' : `${listOpen ? '' : 'hidden'} md:block`} self-start md:border-r md:border-border md:pr-3`}>
           <ul>
             <li hidden={!switches.product}>
               <JobLink href={hrefOf(DESCRIBE[0])} current={job === DESCRIBE[0]}
@@ -268,7 +268,7 @@ export default function AutomatePage() {
           ))}
           {switches.product && <div role="group" aria-label="What was made">
             <p aria-hidden="true" className="text-copy text-muted mt-4 mb-1">What was made</p>
-            <ul><li><JobLink href="#made">Made with Bloxsmith</JobLink></li></ul>
+            <ul><li><JobLink href="#made">Undo a job</JobLink></li></ul>
           </div>}
         </nav>
         <div className="min-w-0">
@@ -277,8 +277,10 @@ export default function AutomatePage() {
             const props = { start: slot.answers, ro: ro.readOnly, onBuilt: runsApi.refetch }
             return (
               <section key={id} data-automate-job={id} hidden={!!quickForm || id !== job} aria-labelledby={`automate-job-${id}`}>
-                {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there. */}
-                <h2 hidden={id === 'edit'} id={`automate-job-${id}`} tabIndex={-1} className="text-copy font-semibold mb-3 focus:outline-none">{JOB_TITLES[id]}</h2>
+                {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there.
+                    Not drawn twice when the page title already says it. */}
+                <h2 hidden={id === 'edit'} id={`automate-job-${id}`} tabIndex={-1}
+                  className={pageTitle === JOB_TITLES[id] ? 'sr-only' : 'text-copy font-semibold mb-3 focus:outline-none'}>{JOB_TITLES[id]}</h2>
                 {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
                 {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
                 {!jobOn(switches, id)

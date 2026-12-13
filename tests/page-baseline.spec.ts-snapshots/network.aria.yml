@@ -1,5 +1,5 @@
-- main "Network page":
-  - heading "Network" [level=1]
+- main "Networks and DHCP page":
+  - heading "Networks and DHCP" [level=1]
   - text: /Updated \d+:\d+ PM/
   - term: What it is for
   - definition: See your networks, available addresses and DHCP leases.

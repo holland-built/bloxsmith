@@ -11,18 +11,18 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-// R3-D1: Get an address, Provision and Editor say "Subnet", so Automate does too.
-test('Automate: Get an IP address asks for a subnet, not a network', async ({ page }) => {
+// R3-D1: Reserve an IP, Provision and Editor say "Subnet", so Automate does too.
+test('Automate: Reserve an IP asks for a subnet, not a network', async ({ page }) => {
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
   await page.route('**/api/desk/spaces', (r) => r.fulfill(json({ spaces: [
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' } ] })));
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets: [
     { id: 'ipam/subnet/s2', address: '10.16.8.0', cidr: 24, name: 'office-b' } ] })));
-  // Get an address's own form since 2026-12-01, which reads the plain space list.
+  // Reserve an IP's own form since 2026-12-01, which reads the plain space list.
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/a', name: 'Amsterdam Lab' }] })));
   await page.goto('/#automate');
   const job = await openTask(page, 'address');
-  await expect(job.getByRole('heading', { name: 'Get an IP address' })).toBeVisible({ timeout: 20_000 });
+  await expect(job.getByRole('heading', { name: 'Reserve an IP' })).toBeVisible({ timeout: 20_000 });
   await expect(job.getByRole('combobox', { name: 'Network' })).toHaveCount(0);
   await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');

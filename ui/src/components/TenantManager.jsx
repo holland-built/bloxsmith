@@ -740,10 +740,10 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   {grantErr && <div role="alert" className="mt-2 text-note text-crit">{grantErr}</div>}
                   <fieldset disabled={reportBusy || !isAdmin} className="mt-3 pt-3 border-t border-card-border text-copy">
                     <Switch checked={!!writeTarget.health_report} onChange={setHealthReport}
-                      label={<span className="font-medium">Show the Health Check report</span>} />
+                      label={<span className="font-medium">Show the Grid health report</span>} />
                     <p className="text-copy text-muted mt-1">
                       {writeTarget.health_report
-                        ? 'On: the Health Check report page shows in the menu. It reads your Infoblox Portal and changes nothing.'
+                        ? 'On: the Grid health report page shows in the menu. It reads your Infoblox Portal and changes nothing.'
                         : 'Off: the page is hidden from the menu. Nothing is read until you turn it on.'}
                     </p>
                     {!isAdmin && <p className="text-copy text-muted mt-1">Only an admin can change this</p>}

@@ -2,7 +2,7 @@ import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
-// Get an address took 5 clicks every time: space, subnet, Preview, Allocate,
+// Reserve an IP took 5 clicks every time: space, subnet, Preview, Allocate,
 // plus finding the page. Most people take addresses from the same subnet again,
 // so the form now starts on the last space and subnet that an address was
 // actually handed out from, for the same tenant, if both still exist.
