@@ -153,6 +153,7 @@ func TestReqLogMasksTheDashboardToken(t *testing.T) {
 		"token%3D" + secret,
 		"next=%2Fapi%3Fx%3D1%26token%3D" + secret,
 		"a=1;token=" + secret,
+		"token=abc;" + secret,
 		"token=" + secret + "%zz",
 		"%zztoken=" + secret,
 		"token=" + secret + "=" + secret,

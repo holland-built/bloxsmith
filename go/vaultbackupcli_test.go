@@ -603,3 +603,49 @@ func TestVaultBackupKeepsTheArchiveWhenItsFolderCannotBeFlushed(t *testing.T) {
 		t.Errorf("the finished archive is gone: %v", err)
 	}
 }
+
+// Each of these used to replace a good archive, or the vault, and report success.
+func TestVaultBackupForceRefusesWhatWouldLoseData(t *testing.T) {
+	oldBackup := func(t *testing.T) string {
+		p := filepath.Join(t.TempDir(), "backup.tar.gz")
+		if err := os.WriteFile(p, []byte("the last good backup"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	t.Run("an empty state directory", func(t *testing.T) {
+		dest := oldBackup(t)
+		if code := runVaultBackupCLI([]string{dest, "--state-dir", t.TempDir(), "--force"}); code == 0 {
+			t.Error("exit 0 for a backup of nothing")
+		}
+		if b, _ := os.ReadFile(dest); string(b) != "the last good backup" {
+			t.Errorf("the old backup was replaced: %q", b)
+		}
+	})
+
+	t.Run("the vault itself", func(t *testing.T) {
+		src := fakeStateDir(t)
+		want := snapshot(t, src)
+		if code := runVaultBackupCLI([]string{filepath.Join(src, "vault.json"), "--state-dir", src, "--force"}); code == 0 {
+			t.Error("exit 0 for a backup over the vault")
+		}
+		if got := snapshot(t, src); !bytes.Equal(got["vault.json"], want["vault.json"]) || len(got) != len(want) {
+			t.Error("the vault was changed")
+		}
+	})
+
+	t.Run("a linked state directory is followed", func(t *testing.T) {
+		src, dest := fakeStateDir(t), oldBackup(t)
+		link := filepath.Join(t.TempDir(), "state")
+		if err := os.Symlink(src, link); err != nil {
+			t.Skipf("symlinks are not available here: %v", err)
+		}
+		if code := runVaultBackupCLI([]string{dest, "--state-dir", link, "--force"}); code != 0 {
+			t.Fatalf("exit %d, want 0", code)
+		}
+		if names := archiveNames(t, dest); !slices.Contains(names, "vault.json") {
+			t.Errorf("the vault is not in the archive: %v", names)
+		}
+	})
+}

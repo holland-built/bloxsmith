@@ -91,13 +91,14 @@ func (rl *reqLog) write(rec map[string]any) {
 // It works on the raw text, not on url.ParseQuery's result, because the log should
 // show what the client sent and ParseQuery drops malformed parameters. Any
 // parameter that mentions "token=" once decoded is replaced whole, name included,
-// which also covers odd spellings and a token inside an encoded link. That hides
+// which also covers odd spellings and a token inside an encoded link. Only "&"
+// separates parameters, as in net/url: a ";" may be part of the token. That hides
 // things like page_token too, which a diagnostic log can do without.
 func maskTokens(raw string) string {
 	var out strings.Builder
 	for raw != "" {
 		param, sep := raw, ""
-		if i := strings.IndexAny(raw, "&;"); i >= 0 {
+		if i := strings.IndexByte(raw, '&'); i >= 0 {
 			param, sep = raw[:i], raw[i:i+1]
 		}
 		raw = raw[len(param)+len(sep):]

@@ -286,6 +286,11 @@ func runVaultBackupCLI(args []string) int {
 // of byte-identical archives — tar headers carry each file's own mtime — only
 // that a diff of two backups is readable.
 func writeStateArchive(stateDir, dest string) (files int, total int64, notes []string, err error) {
+	// WalkDir does not follow a link it is started on: a linked state dir would be
+	// archived as nothing at all.
+	if stateDir, err = filepath.EvalSymlinks(stateDir); err != nil {
+		return 0, 0, nil, fmt.Errorf("could not find the state directory: %w", err)
+	}
 	// A rename replaces a link instead of following it, so find the real file
 	// first. A dest that does not exist yet stays as given.
 	if real, err := filepath.EvalSymlinks(dest); err == nil {
@@ -301,6 +306,9 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 	destInfo, err := os.Stat(dest)
 	if err == nil && !destInfo.Mode().IsRegular() {
 		return 0, 0, nil, fmt.Errorf("%s is not a regular file — refusing to replace it", dest)
+	}
+	if vaultInfo, statErr := os.Stat(filepath.Join(stateDir, "vault.json")); statErr == nil && destInfo != nil && os.SameFile(vaultInfo, destInfo) {
+		return 0, 0, nil, fmt.Errorf("%s is the vault itself, not a backup — refusing to replace it", dest)
 	}
 
 	// CreateTemp makes the file 0600 from the moment it exists, not chmod'd
@@ -407,6 +415,9 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 	})
 	if walkErr != nil {
 		return 0, 0, nil, fmt.Errorf("could not read %s: %w", stateDir, walkErr)
+	}
+	if files == 0 {
+		return 0, 0, nil, fmt.Errorf("%s holds nothing to back up — check it is the right state directory", stateDir)
 	}
 
 	if err := tw.Close(); err != nil {
