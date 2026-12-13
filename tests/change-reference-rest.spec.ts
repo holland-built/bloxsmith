@@ -188,6 +188,12 @@ for (const required of [true, false]) {
     await page.goto('/#incidents');
     const row = page.locator('[data-panel-id="incidents-soc-queue"] tbody tr').filter({ hasText: NAME });
     await gate(row, resolved ? 'Reopen' : 'Resolve', required, resolved ? 'reopen' : 'resolve', page.locator('[data-panel-id="incidents-soc-queue"]'));
+    // The row's button opens the review; the write leaves only from there.
+    const review = page.getByRole('dialog', { name: `${resolved ? 'Reopen' : 'Resolve'} this incident?` });
+    await expect(review).toBeVisible();
+    await expect(review.getByText(REF, { exact: true })).toHaveCount(required ? 1 : 0);
+    expect(writes).toEqual([]);
+    await review.getByRole('button', { name: `${resolved ? 'Reopen' : 'Resolve'} this incident` }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0].body).toEqual({ status: resolved ? 'active' : 'resolved' });
     headers(writes, required);
