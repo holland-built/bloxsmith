@@ -98,11 +98,11 @@ test('a refresh answered 200 with an error keeps the last good events, but not f
   await expect(reading(page)).toHaveText(`Security service status unknown. Events last read at ${at}. The last check for events failed.`, SLOW);
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
   await expect(securityDay(page)).toHaveClass(/\bcrit\b/);
-  await expect(page.locator('.br-unread')).toHaveCount(0);
+  await expect(page.locator('[data-failed-source="security"]')).toHaveCount(0);
   await expect(page.locator('.br-reading').getByRole('button', { name: 'Try again' })).toBeVisible();
   // Another tab switched accounts: these events belong to the account before.
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
-  await expect(page.locator('.br-unread')).toContainText('Security could not be read');
+  await expect(page.locator('[data-failed-source="security"]')).toContainText('Security could not be read');
   await expect(page.locator('[data-problem="security"]')).toHaveCount(0);
   await expect(reading(page)).toHaveText('Security service status unknown.');
 });
@@ -149,7 +149,7 @@ test('a failed event read says Security could not be read, and Try again recover
   let fail = true;
   await page.route('**/api/hub/security*', r => fail ? json(r, { availability: 'error', counts: {}, events: [] }) : r.fallback());
   await page.goto('/#overview');
-  const row = page.locator('.br-unread');
+  const row = page.locator('[data-failed-source="security"]');
   await expect(row).toContainText('Security could not be read', SLOW);
   await expect(reading(page)).toHaveText('Security service status unknown.');
   fail = false;

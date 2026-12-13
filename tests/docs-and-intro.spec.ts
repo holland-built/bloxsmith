@@ -42,13 +42,14 @@ for (const [route, name] of PAGES) {
     await expect(about.locator('dd svg')).toHaveCount(1);
     await expect(about.locator('dd svg')).toHaveAttribute('aria-hidden', 'true');
     // The block is introductory content, before any arrangeable panels. On
-    // Overview the big charts come straight after the briefing (the look picked
-    // on 2026-12-12), so there it opens the details below them.
-    expect(await about.evaluate((el, chartsFirst) => {
+    // Overview what needs action leads, then the details and the charts (new
+    // look, step 15a), so there it closes the page, after the last panel.
+    expect(await about.evaluate((el, last) => {
       const title = document.querySelector('main h1')!;
-      const firstPanel = document.querySelector(chartsFirst ? 'main [data-board]' : 'main [data-card-grid]');
+      const grid = document.querySelector('main [data-card-grid]');
+      if (last && !grid) return false;
       return !!(title.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
-        && (!firstPanel || !!(el.compareDocumentPosition(firstPanel) & Node.DOCUMENT_POSITION_FOLLOWING));
+        && (!grid || !!(el.compareDocumentPosition(grid) & (last ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)));
     }, route === 'overview')).toBe(true);
 
     await page.getByRole('button', { name: 'Help for this page' }).click();

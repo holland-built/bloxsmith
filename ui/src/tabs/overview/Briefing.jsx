@@ -119,8 +119,8 @@ export default function Briefing({ board, services, dns, threats, licenses, audi
   const clock = useClock()
   const nowMs = Date.now()
   const view = useView()
-  const [chosen, setOpen] = useState(null)
-  const open = chosen ?? view === 'advanced'
+  // Set when the page opens: switching view never changes a page already open.
+  const [open, setOpen] = useState(view === 'advanced')
   const problems = rankProblems(board, nowMs / 1000)
   const changes = changeSummary(audit)
   const license = licenseSummary(licenses, nowMs)

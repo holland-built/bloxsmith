@@ -426,8 +426,8 @@ function boardSummary(rows, checked) {
 
 function ServiceBoard({ board }) {
   const view = useView()
-  const [chosen, setHidden] = useState(readHidden)
-  const hidden = chosen ?? view === 'novice'
+  // Set when the page opens: switching view never changes a page already open.
+  const [hidden, setHidden] = useState(() => readHidden() ?? view === 'novice')
   const toggle = () => {
     const next = !hidden
     setHidden(next)
