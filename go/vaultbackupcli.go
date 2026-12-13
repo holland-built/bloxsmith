@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -426,6 +427,15 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 	if err := os.Rename(tmp, dest); err != nil {
 		return 0, 0, nil, fmt.Errorf("could not move the finished archive into place: %w", err)
 	}
+	// The new name lives in the folder, so the folder is flushed too. The archive
+	// is complete either way, so a failure is named and nothing is undone.
+	// Windows cannot flush a folder.
+	if runtime.GOOS != "windows" {
+		if err := syncFolder(filepath.Dir(dest)); err != nil {
+			fmt.Fprintf(os.Stderr, "vault-backup: the archive is finished, but its folder could not be flushed to disk: %v\n", err)
+			fmt.Fprintf(os.Stderr, "  Check that %s is still there before deleting the original.\n", dest)
+		}
+	}
 
 	if skippedEnv {
 		notes = append(notes, ".env — it usually holds the auto-unlock passphrase, and a "+
@@ -433,6 +443,16 @@ func writeStateArchive(stateDir, dest string) (files int, total int64, notes []s
 			"encrypting that vault pointless. Copy it separately if you need it.")
 	}
 	return files, total, notes, nil
+}
+
+// syncFolder is a variable so a test can make it fail.
+var syncFolder = func(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 func runVaultRestoreCLI(args []string) int {

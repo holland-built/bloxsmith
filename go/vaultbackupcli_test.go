@@ -583,3 +583,23 @@ func dirNames(t *testing.T, dir string) []string {
 	}
 	return names
 }
+
+// The finished archive's name lives in its folder. If that cannot be flushed the
+// archive must stay, and the backup must not be reported as failed.
+func TestVaultBackupKeepsTheArchiveWhenItsFolderCannotBeFlushed(t *testing.T) {
+	old := syncFolder
+	t.Cleanup(func() { syncFolder = old })
+	dest := filepath.Join(t.TempDir(), "backup.tar.gz")
+	flushed := ""
+	syncFolder = func(dir string) error { flushed = dir; return os.ErrPermission }
+
+	if _, _, _, err := writeStateArchive(fakeStateDir(t), dest); err != nil {
+		t.Fatalf("a finished archive was reported as failed: %v", err)
+	}
+	if flushed != filepath.Dir(dest) {
+		t.Errorf("flushed %q, want the archive's folder %q", flushed, filepath.Dir(dest))
+	}
+	if _, err := os.Stat(dest); err != nil {
+		t.Errorf("the finished archive is gone: %v", err)
+	}
+}
