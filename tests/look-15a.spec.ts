@@ -721,8 +721,7 @@ test('an earlier copy is dated nowhere as new: not in Updated, its tip, or the d
   await row(page, NETWORK).click();
   await expect(facts(page)).toContainText('98% full');
   await expect(facts(page)).not.toContainText('Last checked');
-  await updated.hover();
-  await expect(page.getByRole('tooltip')).toContainText('Inventory is an earlier copy');
+  await expect(updated).toHaveAccessibleDescription(/Inventory is an earlier copy/);
 });
 
 test.describe('a network rounded up to 90%, in Novice', () => {
