@@ -133,8 +133,8 @@ for (const theme of ['light', 'dark']) {
     await page.getByPlaceholder('Ask a question or describe a job').fill('Show the hosts');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     const stop = page.getByRole('button', { name: 'Stop', exact: true });
-    await expect(stop).toHaveCSS('background-color', theme === 'light' ? 'rgb(201, 48, 58)' : 'rgb(255, 112, 93)');
-    await expect(stop).toHaveCSS('color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(8, 9, 10)');
+    await expect(stop).toHaveCSS('background-color', theme === 'light' ? 'rgb(175, 40, 31)' : 'rgb(255, 155, 146)');
+    await expect(stop).toHaveCSS('color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)');
     await stop.click();
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeVisible();
   });

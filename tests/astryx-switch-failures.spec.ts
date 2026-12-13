@@ -161,8 +161,8 @@ for (const theme of ['light', 'dark']) {
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
     const demo = sheet.getByRole('switch', { name: 'Demo', exact: true });
-    const expectedTrack = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
-    const expectedKnob = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(8, 9, 10)';
+    const expectedTrack = theme === 'light' ? 'rgb(115, 134, 125)' : 'rgb(111, 134, 123)';
+    const expectedKnob = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)';
     for (const phase of ['stand-in', 'loaded']) {
       if (phase === 'loaded') {
         release();

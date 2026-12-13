@@ -245,11 +245,11 @@ for (const theme of ['light', 'dark']) test(`house surfaces and tooltip text in 
   await expect(first).toHaveCSS('box-shadow', 'none');
   await expect(first).toHaveCSS('border-radius', '12px');
   await first.click();
-  await expect(first).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+  await expect(first).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
   const how = page.locator('.vis-links').first().locator('.ov-tipwrap').nth(1);
   await page.keyboard.press('Tab');
   await how.focus();
   const tip = page.getByRole('tooltip').filter({ hasText: 'Portal:' });
   await expect(tip).toBeVisible();
-  await expect(tip.locator('.vis-muted')).toHaveCSS('color', theme === 'light' ? 'rgb(102, 102, 107)' : 'rgb(138, 143, 152)');
+  await expect(tip.locator('.vis-muted')).toHaveCSS('color', theme === 'light' ? 'rgb(82, 100, 93)' : 'rgb(180, 197, 189)');
 });

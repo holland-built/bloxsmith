@@ -250,7 +250,7 @@ for (const theme of ['light', 'dark']) {
     const selected = page.locator('[data-job-rail] .menu-page[aria-current="page"]');
     const hover = page.locator('[data-job-rail] .menu-page').filter({ hasText: /^Reserve an IP$/ });
     const trackColour = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
-    const picked = theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)';
+    const picked = 'rgb(26, 48, 39)'; // the rail is dark in both themes
     await expect.poll(() => track.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(trackColour);
     // Changing only the mark token must recolour the track; field edges are unrelated.
     await track.evaluate(el => el.style.setProperty('--color-chart-other', 'rgb(123, 124, 125)'));
@@ -260,7 +260,11 @@ for (const theme of ['light', 'dark']) {
     await expect(selected).toHaveCSS('background-color', picked);
     await expect(selected).toHaveCSS('font-weight', '600');
     await hover.hover();
-    await expect(hover).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(8, 9, 10)');
+    await expect(hover).toHaveCSS('background-color', picked);
+    // Only the current page carries the bright square.
+    const mark = (el: Element) => getComputedStyle(el, '::after').backgroundColor;
+    expect(await selected.evaluate(mark)).toBe('rgb(95, 237, 131)');
+    expect(await hover.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none');
     await selected.hover();
     await expect(selected).toHaveCSS('background-color', picked);
   });

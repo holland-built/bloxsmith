@@ -225,15 +225,15 @@ function ChartAppearance({ opts, picks, rows, cube, lying, onChange }) {
   return (
     <div data-chart-appearance="" className="mb-4 flex flex-col gap-2">
       <div className="text-copy font-medium" id={`${reasonId}-label`}>Show as</div>
-      <div role="group" aria-labelledby={`${reasonId}-label`} className="self-start flex flex-wrap gap-0.5 rounded-control bg-pick-bg p-0.5">
-        {auto === 'number' && <button type="button" aria-pressed={kind === 'number'} onClick={() => onChange({ show: undefined })} className={`px-2.5 py-1 rounded-mark text-copy ${kind === 'number' ? 'bg-bg text-txt' : 'text-muted'}`}>Number</button>}
+      <div role="group" aria-labelledby={`${reasonId}-label`} className="self-start flex flex-wrap gap-0.5 rounded-control bg-fill-quiet p-0.5">
+        {auto === 'number' && <button type="button" aria-pressed={kind === 'number'} onClick={() => onChange({ show: undefined })} className={`px-2.5 py-1 rounded-mark text-copy ${kind === 'number' ? 'bg-pick-bg text-txt' : 'text-muted'}`}>Number</button>}
         {options.map(o => (
           <button key={o.kind} type="button" aria-pressed={selected === o.kind} aria-disabled={!o.fits}
             aria-describedby={!o.fits ? reasonId : undefined}
             onMouseEnter={() => setHovered(o.kind)} onMouseLeave={() => setHovered(null)}
             onFocus={() => setFocused(o.kind)} onBlur={() => setFocused(null)}
             onClick={() => o.fits && onChange({ show: o.kind })}
-            className={`px-2.5 py-1 rounded-mark text-copy ${!o.fits ? 'text-muted opacity-50 cursor-not-allowed' : selected === o.kind ? 'bg-bg text-txt shadow-sm' : 'text-muted'}`}
+            className={`px-2.5 py-1 rounded-mark text-copy ${!o.fits ? 'text-muted opacity-50 cursor-not-allowed' : selected === o.kind ? 'bg-pick-bg text-txt shadow-sm' : 'text-muted'}`}
           >{o.name}</button>
         ))}
       </div>

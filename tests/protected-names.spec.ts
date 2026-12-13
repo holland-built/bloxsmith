@@ -111,7 +111,7 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
   await expect(picked).toBeVisible();
   for (const theme of ['light', 'dark']) {
     await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
-    await expect(picked.locator('td').first()).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    await expect(picked.locator('td').first()).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
   }
   await pickOption(page.getByRole('combobox', { name: 'Policy' }), '7');
   await page.getByRole('button', { name: 'Preview demo policy' }).click();
@@ -156,5 +156,5 @@ for (const theme of ['light', 'dark']) test(`DNS system field has the house fiel
   await prepare(page);
   await page.goto('/#protected-names');
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
-  await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)');
+  await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(115, 134, 125)' : 'rgb(111, 134, 123)');
 });

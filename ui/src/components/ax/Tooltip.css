@@ -43,4 +43,4 @@
 .ax-tip-content { display: block; }
 .ax-tip-content b { display: block; font-size: var(--text-copy); font-weight: 600; }
 /* A command in a tip keeps the chip it had inside Audit's strip (.au-cmd code). */
-.ax-tip-content code { font-family: var(--font-mono); background: var(--color-accent-muted); border-radius: var(--radius-mark); padding: 1px 6px; color: var(--color-txt); }
+.ax-tip-content code { font-family: var(--font-mono); background: var(--color-fill-quiet); border-radius: var(--radius-mark); padding: 1px 6px; color: var(--color-txt); }

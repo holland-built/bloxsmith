@@ -42,4 +42,4 @@
 
 /* One tip system, the same as Overview's: hover, focus, or tap. */
 .dy-tipwrap { position: relative; cursor: help }
-.dy-tipwrap:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-mark) }
+.dy-tipwrap:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark) }

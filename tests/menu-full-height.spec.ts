@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The page menu down the left side (JobRail in ui/src/components/JobNav.jsx)
-// is a column: its card background and right-hand border line belong to the
+// is a column: its dark fill and right-hand border line belong to the
 // whole height of the page, not just the first screenful. It used to be one
 // viewport tall, so on a long page (Security, DNS, Network) the page
 // background showed below it once the page was scrolled or captured whole.
@@ -49,22 +49,23 @@ for (const theme of ['light', 'dark'] as const) {
         const cs = getComputedStyle(el);
         const r = el.getBoundingClientRect();
         const probe = document.body.appendChild(document.createElement('div'));
-        probe.style.background = 'var(--color-card)';
-        const card = getComputedStyle(probe).backgroundColor;
+        probe.style.background = 'var(--color-rail)';
+        const railFill = getComputedStyle(probe).backgroundColor;
         probe.remove();
         return {
           top: r.top + window.scrollY,
           bottom: r.bottom + window.scrollY,
           width: r.width,
           bg: cs.backgroundColor,
-          card,
+          railFill,
           borderRight: parseFloat(cs.borderRightWidth),
           navTop: nr.top,
         };
       });
 
     const before = await painter();
-    expect(before.bg, 'the menu column is painted in the card colour').toBe(before.card);
+    expect(before.bg, 'the menu column is painted in the menu colour').toBe(before.railFill);
+    expect(before.bg, 'the menu is dark in both themes').toBe('rgb(11, 25, 21)');
     expect(before.borderRight, 'the menu column keeps its right-hand border line').toBeGreaterThanOrEqual(1);
     expect(before.width, 'the side menu keeps the picked 256px width').toBe(256);
     // The bug: this box was one screen tall, so it stopped ~950px down a 2100px page.

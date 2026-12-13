@@ -149,7 +149,7 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/#network');
     const row = panel(page).getByRole('button', { name: /10\.0\.0\.0\/8/ });
     await row.hover();
-    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(232, 232, 237)' : 'rgb(28, 29, 33)');
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
     await row.click();
     await expect(row).toHaveAttribute('aria-expanded', 'true');
   });

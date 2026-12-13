@@ -62,5 +62,8 @@ test('a subnet is found by typing, and the preview lists the change in words', a
   await expect(line).toContainText('The next free address in 10.0.42.0/24.');
   // The raw reply is never shown: what is sent is a plain list (mockup A 1).
   await expect(panel).not.toContainText('ipam/address/00000000');
-  await expect(panel.locator('pre')).toHaveCount(0);
+  // The only code on the page is the two folded "Run this from ... instead"
+  // recipes, which arrive a moment after the preview.
+  await expect(panel.locator('[data-ansible] pre, [data-terraform] pre')).toHaveCount(2);
+  await expect(panel.locator('pre')).toHaveCount(2);
 });

@@ -46,7 +46,7 @@ test('hovering changes neither the menu width nor the open groups', async ({ pag
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme}: every menu name is readable and the current page is bold on a quiet row`, async ({ page }) => {
+  test(`${theme}: every menu name is readable and the current page is bold on the rail's green row`, async ({ page }) => {
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     await page.goto('/#overview');
     await openGroups(page);
@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(current).toHaveAttribute('aria-current', 'page');
     const style = await current.evaluate((el) => {
       const probe = document.createElement('span');
-      probe.style.backgroundColor = 'var(--color-accent-muted)';
+      probe.style.backgroundColor = 'var(--color-rail-active)';
       el.appendChild(probe);
       const expected = getComputedStyle(probe).backgroundColor;
       probe.remove();
