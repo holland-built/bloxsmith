@@ -66,22 +66,17 @@ export default function BrandEdit({ onClose, onSaved }) {
     }
   }, [opener])
 
+  // The saved values fill in only what the person has not typed in yet, however
+  // late they arrive.
+  const typed = useRef({})
   useEffect(() => {
+    const fill = (b) => {
+      if (!typed.current.domain) setDomain(b?.domain || localStorage.getItem('orgDomain') || '')
+      if (!typed.current.name) setName(b?.name || localStorage.getItem('orgName') || '')
+    }
     fetch('/api/brand', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((b) => {
-        if (b) {
-          setDomain(b.domain || localStorage.getItem('orgDomain') || '')
-          setName(b.name || localStorage.getItem('orgName') || '')
-        } else {
-          setDomain(localStorage.getItem('orgDomain') || '')
-          setName(localStorage.getItem('orgName') || '')
-        }
-      })
-      .catch(() => {
-        setDomain(localStorage.getItem('orgDomain') || '')
-        setName(localStorage.getItem('orgName') || '')
-      })
+      .then(fill, () => fill(null))
   }, [])
 
   useEffect(() => {
@@ -134,14 +129,14 @@ export default function BrandEdit({ onClose, onSaved }) {
         </div>
 
         <label htmlFor="brand-edit-domain" className="block text-note text-dim mb-1">Company domain</label>
-        <TextInput {...MACHINE_TEXT} id="brand-edit-domain" className={inCls} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="infoblox.com" autoFocus />
+        <TextInput {...MACHINE_TEXT} id="brand-edit-domain" className={inCls} value={domain} onChange={(e) => { typed.current.domain = true; setDomain(e.target.value) }} placeholder="infoblox.com" autoFocus />
 
         <label htmlFor="brand-edit-name" className="block text-note text-dim mt-3 mb-1">Display name</label>
         <TextInput
           id="brand-edit-name"
           className={inCls}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { typed.current.name = true; setName(e.target.value) }}
           onKeyDown={(e) => { if (e.key === 'Enter') save() }}
           placeholder="Acme Corp"
         />

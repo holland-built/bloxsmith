@@ -363,6 +363,24 @@ test('10: locking the vault shows Unlock at once and takes the frame away', asyn
 
 // ---------- 11: the logo ----------
 
+test('11: a saved name that arrives late never replaces what is being typed', async ({ page }) => {
+  await world(page);
+  let arrive!: () => void;
+  const held = new Promise<void>((r) => { arrive = r; });
+  let asked = 0;
+  await page.goto('/#overview');
+  await expect(rail(page).getByRole('button', { name: 'Edit brand' })).toBeVisible();
+  await page.route('**/api/brand', async (r) => { asked++; await held; return json(r, { domain: 'old.example', name: 'Old name' }); });
+  await rail(page).getByRole('button', { name: 'Edit brand' }).click();
+  const dialog = page.getByRole('dialog', { name: /Logo/ });
+  await dialog.getByLabel('Company domain').fill('example.com');
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  arrive();
+  // The name was not touched, so it fills in; the domain keeps what was typed.
+  await expect(dialog.getByLabel('Display name')).toHaveValue('Old name');
+  await expect(dialog.getByLabel('Company domain')).toHaveValue('example.com');
+});
+
 test('11: the logo opens its dialog; leaving keeps the old one and gives focus back, saving survives a reload', async ({ page }) => {
   await world(page);
   let brand: Record<string, string> = {};
@@ -756,6 +774,7 @@ test.describe('touch', () => {
     const y = at.y + at.height / 2;
     expect(y < bar.y || y > bar.y + bar.height, 'the link is clear of the search box').toBe(true);
     await page.touchscreen.tap(at.x + at.width / 2, y);
+    await expect(page).toHaveURL(/#reports$/);
     await expect(search).toHaveCount(0);
     await expect(find).toBeFocused();
     await expect(page).toHaveURL(/#reports$/);
@@ -800,7 +819,21 @@ test('R4-3: at 1000px the Novice menu that cannot load still shows All pages in 
   expect(await all.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test('R4-4: Escape in a search still loading gives the keyboard back, and typing after Enter takes the Enter back', async ({ page }) => {
+test('R4-4: Escape in a search still loading gives the keyboard back', async ({ page }) => {
+  await world(page);
+  await page.route('**/assets/Palette-*.js', () => {});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#network');
+  const find = header(page).getByRole('button', { name: 'Search', exact: true });
+  const search = page.getByRole('dialog', { name: 'Command palette' });
+  await find.click();
+  await expect(search.locator('input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(find).toBeFocused();
+});
+
+test('R4-4: typing after Enter in a search still loading takes the Enter back', async ({ page }) => {
   await world(page);
   let arrive!: () => void;
   const held = new Promise<void>((r) => { arrive = r; });
@@ -811,10 +844,6 @@ test('R4-4: Escape in a search still loading gives the keyboard back, and typing
   const search = page.getByRole('dialog', { name: 'Command palette' });
   await find.click();
   await expect(search.locator('input')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(search).toHaveCount(0);
-  await expect(find).toBeFocused();
-  await find.click();
   await page.keyboard.type('incid');
   await page.keyboard.press('Enter');
   await page.keyboard.type('ents');
