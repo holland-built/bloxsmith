@@ -71,6 +71,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   // A check (never a live change) is on its way, so Back may leave it: a late
   // answer is dropped. The demo server's check has no such guard, nor a tenant.
   const checking = useRef(false)
+  const lastPress = useRef(0)
   const panel = useRef(null)
   const entered = useRef(0)
   const lastStatus = useRef(flow?.status)
@@ -139,9 +140,17 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const done = action === 'finish'
   const again = /\banother\b/.test(finishLabel)
   const account = tenant?.name && tenant.name !== 'This tenant' ? tenant.name : ''
+  // The second click of a double-click lands on whatever the first one put
+  // there, so it does nothing. A phone counts no clicks, so there it is time.
+  const ignoreSecond = (e) => {
+    if (!e.target.closest('.wizard-nav button')) return
+    const since = e.timeStamp - lastPress.current
+    lastPress.current = e.timeStamp
+    if (e.detail > 1 || (e.detail && e.nativeEvent.pointerType !== 'mouse' && since < 400)) e.stopPropagation()
+  }
   // Every footer button: its look, its words and what it does.
   const press = (look, label, onClick, props) => <button type="button" className={`wizard-${look} ${FOCUS_RING}`} onClick={onClick} {...props}>{label}</button>
-  return <section className="wizard" data-wizard={id} aria-label={title} onKeyDown={(e) => {
+  return <section className="wizard" data-wizard={id} aria-label={title} onClickCapture={ignoreSecond} onKeyDown={(e) => {
     if (current.submitOnEnter && e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); next() }
   }}><div className="wizard-split">
     <div className="wizard-side">

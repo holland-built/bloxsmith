@@ -104,9 +104,7 @@ for (const reply of ['success', 'error']) for (const leave of ['Back', 'browser 
       await expect(button(box, 'Build it')).toHaveCount(0);
       if (leave === 'browser Back') await page.goBack();
       else if (leave === 'Back') {
-        // Back waits for nothing here: the numbered steps and Back are off while a check runs.
-        await expect(button(box, 'Back')).toBeDisabled();
-        await page.evaluate(() => { location.hash = '#automate?job=network&step=3'; });
+        await button(box, 'Back').click();
       } else if (leave === 'another job') await page.evaluate(() => { location.hash = '#automate?job=dns&step=2'; });
       else { account = 'other-tenant/-'; await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); }
       const open = wizard(page);
@@ -275,6 +273,253 @@ test('12: the steps are named, only earlier ones open, and reading order is step
   await expect(button(wizard(page), 'Back')).toBeDisabled();
 });
 
+// The account on the server, and a switch made in another browser tab.
+const OTHER = { tenant: 'other-tenant/-', label: 'Other Account' };
+async function accounts(page: Page, first: Target, second: Target) {
+  let now: Record<string, unknown> = { tenant: ACCOUNT, label: NAME, ...first };
+  let held: Promise<void> | undefined, release = () => {}, broken = false;
+  await page.route('**/api/vault/write-target*', async (r) => {
+    await held;
+    return broken ? r.fulfill({ status: 502, json: { error: 'unreachable' } }) : r.fulfill({ json: { known: true, ...now } });
+  });
+  return {
+    hold() { held = new Promise((done) => { release = done; }); },
+    release() { held = undefined; release(); },
+    set(change: Target | undefined, isBroken = false) { if (change) now = { ...now, ...change }; broken = isBroken; return page.evaluate(() => window.dispatchEvent(new Event('bx:write-target'))); },
+    switch() { now = { ...OTHER, ...second }; return page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); },
+  };
+}
+
+test('1, 2: an account switched in another tab takes its name, permission and review away until the new one is known', async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: false }, { writable: true });
+  const posts = await record(page, 'network');
+  const box = await details(page, 'network');
+  await check(box);
+  await expect(button(footer(box), `Allow changes for ${NAME}`)).toBeVisible();
+  server.hold();
+  try {
+    await server.switch();
+    await expectStep(wizard(page), 2, 'Where');
+    await expect(wizard(page).getByText(NAME)).toHaveCount(0);
+    await expect(page.locator('[data-write-preview]')).toHaveCount(0);
+    // The new account's name and permission are still on their way.
+    const again = page.locator('[data-automate-job="network"]:visible');
+    await pickOption(again.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+    await pickOption(again.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
+    await nextStep(again, 3, 'Details');
+    await check(again);
+    await expect(again.locator('[data-write-preview]')).toBeVisible();
+    await expect(button(again, 'Build it')).toHaveCount(0);
+    await expect(again.getByText('Allow changes for')).toHaveCount(0);
+    server.release();
+    await expect(again.locator('.wizard-account')).toHaveText(OTHER.label);
+    await expect(button(again, 'Build it')).toBeEnabled();
+    expect(posts.map((p) => p.dry)).toEqual([true, true]);
+  } finally { server.release(); }
+});
+
+test('1, 2: an account the made list names first is read again for the name beside Apply', async ({ page }) => {
+  await world(page);
+  await accounts(page, { writable: true }, { writable: true });
+  const box = await details(page, 'network');
+  await expect(box.locator('.wizard-account')).toHaveText(NAME);
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, writable: true, ...OTHER } }));
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: OTHER.tenant, tenants: [] } }));
+  await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: OTHER.tenant, runs: [] } }));
+  await expect(wizard(page).locator('.wizard-account')).toHaveText(OTHER.label, { timeout: 45_000 });
+});
+
+test('1, 2: Block or allow websites starts afresh when the account is switched in another tab', async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: true }, { writable: true });
+  const posts: Body[] = [];
+  await page.route('**/api/lists/targets', (r) => r.fulfill({ json: { ok: true, lists: [], policies: [{ id: 7, name: 'Office', rules: [] }], redirects: [] } }));
+  await page.route('**/api/lists/never-add', (r) => r.fulfill({ json: { ok: true, sites: [] } }));
+  await page.route('**/api/lists/apply', (r) => { posts.push(r.request().postDataJSON()); return r.fulfill({ json: {
+    ok: true, dry_run: true, fingerprint: 'f', list: { name: 'look', new: true, will_add: 1, already_there: 0, also_used_by: [] },
+    policy: { id: 7, name: 'Office', adds_rule: true, existing_rule: 0, after: [{ type: 'custom_list', data: 'look', action: 'action_block' }] }, sample: ['example.com'],
+  } }); });
+  await page.goto('/#lists');
+  const box = wizard(page);
+  await page.getByRole('radio', { name: 'Paste them in' }).check();
+  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await nextStep(box, 2, 'Which list');
+  await page.getByRole('textbox', { name: 'New list name' }).fill('look');
+  await nextStep(box, 3, 'Which policy');
+  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
+  await nextStep(box, 4, 'Check');
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  await expect(box.locator('.wizard-account')).toHaveText(NAME);
+  await server.switch();
+  await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
+  await expectStep(box, 1, 'Where the sites come from');
+  await expect(page.locator('[data-write-preview]')).toHaveCount(0);
+  expect(posts.map((p) => p.dry)).toEqual([true]);
+});
+
+test('2, 4: a change reference typed for one account is not used for the next', async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: true, require_ref: true }, { writable: true, require_ref: true });
+  const posts = await record(page, 'network');
+  const box = await details(page, 'network');
+  await check(box);
+  await footer(box).getByLabel('Change reference', { exact: true }).fill('CHG0012345');
+  await expect(button(box, 'Build it')).toBeEnabled();
+  await server.switch();
+  await expectStep(wizard(page), 2, 'Where');
+  const again = page.locator('[data-automate-job="network"]:visible');
+  await pickOption(again.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
+  await pickOption(again.getByRole('combobox', { name: 'Address block', exact: true }), BLOCK);
+  await nextStep(again, 3, 'Details');
+  await check(again);
+  await expect(again.locator('.wizard-account')).toHaveText(OTHER.label);
+  await expect(footer(again).getByLabel('Change reference', { exact: true })).toHaveValue('');
+  await expect(button(again, 'Build it')).toBeDisabled();
+  expect(posts.map((p) => p.dry)).toEqual([true, true]);
+});
+
+test('3: a permission that cannot be read is never called allowed, and asks to check again', async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: false }, { writable: true });
+  const posts = await record(page, 'network');
+  const box = await details(page, 'network');
+  await check(box);
+  await expect(button(footer(box), OFF)).toBeVisible();
+  await server.set(undefined, true);
+  await expect(footer(box).getByRole('alert')).toHaveText('Could not check whether this account allows changes.');
+  await expect(box.getByText('Changes are allowed now.')).toHaveCount(0);
+  await expect(button(box, 'Build it')).toHaveCount(0);
+  await page.unroute('**/api/vault/write-target*');
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, tenant: ACCOUNT, label: NAME, writable: true } }));
+  await button(footer(box), 'Check again').click();
+  await expect(box.getByText('Changes are allowed now. Preview again before you apply.')).toBeVisible();
+  await expect(button(box, 'Build it')).toHaveCount(0);
+  expect(posts.map((p) => p.dry)).toEqual([true]);
+});
+
+test('1: the second click of a double-click on Next does nothing', async ({ page }) => {
+  await world(page);
+  const posts = await record(page, 'network');
+  const box = await where(page, 'network');
+  await button(box, 'Next').dblclick();
+  await page.waitForTimeout(300);
+  await expectStep(box, 3, 'Details');
+  expect(posts).toEqual([]);
+  await button(box, 'Next').dblclick();
+  await expect(button(box, 'Build it')).toBeEnabled();
+  await page.waitForTimeout(300);
+  await expectStep(box, 4, 'Check what will be made');
+  expect(posts.map((p) => p.dry)).toEqual([true]);
+});
+
+test('1: the second tap of a double-tap on Next does nothing', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  try {
+    await world(page);
+    const posts = await record(page, 'network');
+    const box = await where(page, 'network');
+    await button(box, 'Next').evaluate((el: HTMLElement) => {
+      const tap = () => document.querySelector('.wizard-next button')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }));
+      tap(); setTimeout(tap, 150); void el;
+    });
+    await page.waitForTimeout(500);
+    await expectStep(box, 3, 'Details');
+    expect(posts).toEqual([]);
+    await button(box, 'Next').tap();
+    await expectStep(box, 4, 'Check what will be made');
+  } finally { await context.close(); }
+});
+
+// The optional line of each job, and the live request it must shape.
+for (const [id, line, on, reply, sent] of [
+  ['ip', /^Add DNS name office-printer\.baseline\.example/, false, {}, (b: Body) => b.dns],
+  ['dns', /^Add the reverse record \(PTR\)/, true, { record: { name_in_zone: 'office-printer', type: 'A' }, reverse_zone: 'found' }, (b: Body) => b.create_ptr],
+] as const) test(`3, 6: the ${id} review keeps its ticks when it is made again for the same answers`, async ({ page }) => {
+  await world(page);
+  const server = await accounts(page, { writable: false }, { writable: true });
+  const posts: Body[] = [];
+  await page.route(`**${endpoint(id)}`, (r) => { const b = r.request().postDataJSON(); posts.push(b); return r.fulfill({ json: { ...answer(b), ...reply } }); });
+  const box = await where(page, id);
+  await nextStep(box, 3, 'Details');
+  if (id === 'ip') {
+    await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
+    await box.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
+    await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
+  } else {
+    await box.getByRole('textbox', { name: 'Name', exact: true }).fill('office-printer');
+    await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.0.250');
+  }
+  await check(box);
+  const tick = box.locator('[data-write-preview]').getByRole('checkbox', { name: line });
+  await expect(tick).toBeChecked({ checked: !on });
+  await tick.setChecked(on);
+  await server.set({ writable: true });
+  await expect(box.getByText('Changes are allowed now.')).toBeVisible();
+  await button(footer(box), 'Preview').click();
+  await expect(tick).toBeChecked({ checked: on });
+  // Another answer is another review, so it starts from the usual ticks.
+  await button(footer(box), 'Back').click();
+  const name = box.getByRole('textbox', { name: id === 'ip' ? 'Name (optional)' : 'Name', exact: true });
+  await name.fill('lobby');
+  await check(box);
+  const fresh = box.locator('[data-write-preview]').getByRole('checkbox', { name: id === 'ip' ? /^Add DNS name lobby/ : line });
+  await expect(fresh).toBeChecked({ checked: !on });
+  await fresh.setChecked(on);
+  await button(footer(box), id === 'ip' ? 'Get the address' : 'Create').click();
+  await expectStep(box, 5, 'Built');
+  expect(posts.map((p) => p.dry)).toEqual([true, true, true, false]);
+  expect(!!sent(posts[3])).toBe(on);
+});
+
+test('4, 12: the reference comes before Back for the Tab key too, and a waiting Apply says why', async ({ page }) => {
+  await world(page, { writable: true, require_ref: true });
+  await record(page, 'network');
+  const box = await details(page, 'network');
+  await check(box);
+  const foot = footer(box), ref = foot.getByLabel('Change reference', { exact: true }), apply = button(foot, 'Build it');
+  await expect(apply).toBeDisabled();
+  await expect(apply).toHaveAccessibleDescription('Add a change reference to apply.');
+  await ref.fill('CHG0012345');
+  await expect(apply).toBeEnabled();
+  await expect(apply).toHaveAccessibleDescription('');
+  await page.keyboard.press('Tab');
+  await expect(button(foot, 'Back')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(apply).toBeFocused();
+});
+
+for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['with a change reference', 'network', { writable: true, require_ref: true }]] as const)
+  test(`13: on a phone with the browser's bars showing, every change is above Apply, ${what}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    try {
+      await world(page, target);
+      await record(page, id);
+      const box = await details(page, id);
+      await check(box);
+      await expect(box.locator('[data-write-line]').first()).toBeVisible();
+      if (!target.writable) await expect(box.getByRole('switch', { name: 'Allow changes' })).toBeVisible();
+      else await expect(footer(box).getByLabel('Change reference', { exact: true })).toBeVisible();
+      const seen = await box.locator('.wizard-question').evaluate((el) => {
+        const nav = el.parentElement!.querySelector('.wizard-nav')!.getBoundingClientRect();
+        const last = [...el.querySelectorAll('[data-write-preview] *, .wizard-extra *')].reduce((low, n) => Math.max(low, n.getBoundingClientRect().bottom), 0);
+        return { hidden: el.scrollHeight - el.clientHeight, last, nav: nav.top, sideways: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(seen.hidden).toBeLessThanOrEqual(1);
+      expect(seen.last).toBeLessThanOrEqual(seen.nav + 1);
+      expect(seen.sideways).toBeLessThanOrEqual(0);
+      const last = button(footer(box), target.writable ? 'Build it' : OFF);
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      if (PICTURES) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: `${PICTURES}/safari-${id}-4-393-light-app.png`, fullPage: true });
+      }
+    } finally { await context.close(); }
+  });
+
 const SIZES = [[1440, 900], [1000, 900], [390, 844]] as const;
 // Pictures for the reviewer: LOOK_08A_PICTURES=<folder>, LOOK_08A_MOCKUP=<direction-1.html>.
 const PICTURES = process.env.LOOK_08A_PICTURES;
@@ -294,8 +539,10 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       const frame = (await box.locator('.wizard-split').boundingBox())!;
       const back = (await button(footer(box), step === 5 ? 'Start another' : 'Back').boundingBox())!;
       const next = (await footer(box).getByRole(step === 5 ? 'link' : 'button', { name: last, exact: true }).boundingBox())!;
-      // Measured inside the box, because the page itself may be scrolled.
-      spots.push({ back: [back.x - frame.x, back.y - frame.y].map(Math.round), next: [next.x + next.width - frame.x, next.y - frame.y].map(Math.round) });
+      // Measured inside the box, because the page itself may be scrolled. A
+      // phone's box grows with a long step, so there it is from the box's foot.
+      const from = width === 390 ? frame.y + frame.height : frame.y;
+      spots.push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
       const steps = (await box.locator('.wizard-bar').boundingBox())!, question = (await box.locator('.wizard-question').boundingBox())!;
       if (width === 1440) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
       else expect(steps.y + steps.height).toBeLessThanOrEqual(question.y);

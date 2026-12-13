@@ -41,10 +41,12 @@
 .wizard-next { display:flex; flex-wrap:wrap; gap:12px; margin-left:auto; }
 .wizard-next:empty, .wizard-apply:empty { display:none; }
 /* The preview's Apply stands in the same line as Back. What has to be read or
-   filled in first (the reason, the reference, MCP or API) takes the lines above. */
+   filled in first (the reason, the reference, MCP or API) comes before both. */
+.wizard-lines { flex:1 0 100%; min-width:0; display:grid; gap:12px; font-size:var(--text-copy); }
+.wizard-lines:empty { display:none; }
 .wizard-apply { display:contents; }
 .wizard-nav .wizard-apply > button { margin-left:auto; height:auto; min-width:82px; min-height:40px; }
-.wizard-reason, .wizard-apply > :not(button) { order:-1; flex:1 0 100%; min-width:0; margin:0; font-size:var(--text-copy); }
+.wizard-reason { flex:1 0 100%; min-width:0; margin:0; font-size:var(--text-copy); }
 .wizard-primary, .wizard-back { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:8px 15px; box-sizing:border-box; border:1px solid transparent; border-radius:var(--radius-control); font-size:var(--text-copy); }
 .wizard-primary { min-width:82px; background:var(--color-accent); color:var(--color-on-accent); font-weight:600; }
 @media (hover: hover) { .wizard-primary:not(:disabled):hover { background:var(--color-accent-hover); } .wizard-back:not(:disabled):hover { background:var(--color-accent-muted); } }
@@ -78,7 +80,11 @@
   .wizard-bar button { min-height:44px; padding:4px; justify-content:center; }
   .wizard-num { width:30px; height:30px; }
   .wizard-step-name { display:none; }
-  .wizard-main { height:var(--wizard-height); padding:14px 15px 15px; }
+  /* A phone has no room for a scrolling box inside a scrolling page: the box
+     grows, so every change is passed before Apply. svh, not dvh, because the
+     browser's own bars come and go while the page scrolls. */
+  .wizard-main { height:auto; min-height:clamp(410px, calc(100svh - 300px), 740px); padding:14px 15px 15px; }
+  .wizard-question { overflow:visible; }
   .wizard-nav { padding-top:12px; }
 }
 /* At 200% zoom the window is short, so the box grows and the page scrolls. */

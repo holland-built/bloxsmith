@@ -418,6 +418,7 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const [a, setA] = useState(initial)
   const linked = useNetworkPrefill(job === 'ip' ? start : {})
   const [ticks, setTicks] = useState({ dns: true, ptr: false })
+  const ticked = useRef('') // the answers those ticks were made for
   const direct = useWriteFlow(job === 'ip' ? '/api/selfservice/allocate' : '/api/dns/records')
   const desk = useDeskFlow(job, onBuilt)
   const simple = job === 'ip' || job === 'dns'
@@ -524,7 +525,9 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return
     if (job === 'ip' && !a.subnet && subnet) setA((v) => ({ ...v, subnet: subnet.id }))
-    setTicks({ dns: true, ptr: false })
+    const answers = JSON.stringify(input())
+    if (ticked.current !== answers) setTicks({ dns: true, ptr: false })
+    ticked.current = answers
     if (simple) direct.runPreview(input(), job === 'ip' ? 'Get the address' : 'Create')
     else desk.runPreview(input())
   }
