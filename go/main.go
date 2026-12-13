@@ -186,9 +186,14 @@ func (g *gzipFiles) serve(w http.ResponseWriter, r *http.Request, name string) b
 // response, and it is a constant string for the life of the process.
 func securityHeaders(next http.Handler) http.Handler {
 	policy := cspPolicy()
+	present := presentPolicy(policy)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", policy)
+		if isPresentPage(r.URL.Path) {
+			h.Set("Content-Security-Policy", present)
+		} else {
+			h.Set("Content-Security-Policy", policy)
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		// same-origin, not no-referrer: cross-origin destinations still get

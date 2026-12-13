@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"path"
 	"strings"
 )
 
@@ -99,6 +100,25 @@ func cspPolicyFrom(index []byte) (string, error) {
 		"script-src 'self' " + strings.Join(hashes, " ") + "; " +
 		"style-src 'self' 'unsafe-inline'; style-src-elem 'self'; " +
 		"img-src 'self' data:; font-src 'self' data:", nil
+}
+
+// presentPolicy is the app's policy with every way to send a request closed, for
+// the customer presentation alone. That page shows made-up data, so the browser
+// refusing all of its requests is the proof that it cannot touch a real network.
+// Its only inline script is the same bytes as index.html's, which the app's
+// policy already names by hash.
+func presentPolicy(app string) string {
+	closed := strings.Replace(app, "connect-src 'self'", "connect-src 'none'; form-action 'none'", 1)
+	if closed == app {
+		log.Fatal("csp: the app's policy has no connect-src 'self' to close for the presentation")
+	}
+	return closed
+}
+
+// isPresentPage cleans the path the way the file server does before it opens a
+// file, so no other spelling of the address serves the page with the app's policy.
+func isPresentPage(urlPath string) bool {
+	return path.Clean("/"+urlPath) == "/present.html"
 }
 
 // inlineScriptHashes returns a CSP source expression — 'sha256-<base64>' — for
