@@ -404,7 +404,8 @@ test('the contrast reader measures a tinted button as painted, and still catches
     type Reader = { bgOf: (e: Element) => number[]; fgOf: (e: Element) => number[]; ratio: (a: number[], b: number[]) => number };
     const { bgOf, fgOf, ratio } = (window as unknown as { __contrast: Reader }).__contrast;
     // Rebuild the old blue tint with fixed colours, so the reader check
-    // stays independent of the current house palette (about 5.2:1).
+    // stays independent of the current house palette. Laid over the white
+    // panel it is about 5.5:1; a reader that missed the tint would say 6:1.
     const tinted = document.createElement('span');
     tinted.textContent = 'View hosts';
     tinted.style.cssText = 'color: #005fc5; background: color-mix(in srgb, #6d9cfe 12%, transparent); font-size: 13px';
@@ -420,7 +421,7 @@ test('the contrast reader measures a tinted button as painted, and still catches
     return out;
   });
   expect(read.viewHosts, '"View hosts" as painted').toBeGreaterThan(4.5);
-  expect(read.tinted, 'the old tinted look as painted').toBeGreaterThan(5.0);
-  expect(read.tinted).toBeLessThan(5.4);
+  expect(read.tinted, 'the old tinted look as painted').toBeGreaterThan(5.3);
+  expect(read.tinted).toBeLessThan(5.7);
   expect(read.faint, 'a tinted label under AA must still fail').toBeLessThan(4.5);
 });

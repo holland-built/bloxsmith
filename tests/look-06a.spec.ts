@@ -80,8 +80,11 @@ const FILLED: Record<string, (page: Page, theme: Theme) => Promise<Locator>> = {
   'Value print': async (page, theme) => { await open(page, theme, 'value'); return page.locator('.vl-print'); },
   'Astryx Add to a page': async (page, theme) => { await open(page, theme, 'chart'); return page.locator('.astryx-button', { hasText: 'Add to a page' }); },
   'stand-in Add to a page': async (page, theme) => {
-    await page.route(/\/assets\/Button-[^/]+\.js/, (r) => r.abort());
+    const chunk = /\/assets\/Button-[^/]+\.js/;
+    await page.route(chunk, (r) => r.abort());
+    const failed = page.waitForEvent('requestfailed', (r) => chunk.test(r.url()));
     await open(page, theme, 'chart');
+    await failed; // until then the loading stand-in can still be swapped for the lasting one
     return page.locator('.ax-button-plain', { hasText: 'Add to a page' });
   },
 };
@@ -99,7 +102,8 @@ for (const theme of THEMES) for (const [name, reach] of Object.entries(FILLED)) 
     await button.focus();
     // Each ring drawn, against every colour it touches: the fill when it sits
     // inside the button, the page when it sits outside, both when on the edge.
-    const rings = await button.evaluate((el) => {
+    await expect(button).toBeFocused();
+    const readRings = () => button.evaluate((el) => {
       const { pair } = (window as any).__look;
       const css = getComputedStyle(el); const out: { ring: string; ratio: number }[] = [];
       const seen = (c: string) => pair(c, el) > 1.001 || pair(c, el.parentElement) > 1.001;
@@ -114,7 +118,8 @@ for (const theme of THEMES) for (const [name, reach] of Object.entries(FILLED)) 
       }
       return out;
     });
-    expect(rings.length).toBeGreaterThan(0);
+    await expect.poll(async () => (await readRings()).length).toBeGreaterThan(0);
+    const rings = await readRings();
     expect(rings.filter((r) => r.ratio < 3)).toEqual([]);
 
     const overlay = () => button.evaluate((el) => {
