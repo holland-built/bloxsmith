@@ -1,0 +1,398 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { installBaselineWorld, FIXED_NOW } from './page-fixtures';
+
+// The customer presentation, /present.html: made-up data only, and no way to
+// send a request. Nothing here fakes an answer for that page, because a fake
+// would hide the request it answered.
+const PAGE = '/present.html';
+const OWN_FILES = /^\/(present\.html|favicon\.svg|assets\/[\w.-]+)$/;
+
+/** Every request the page tries, split into its own static files and the rest. */
+function watch(page: Page) {
+  const other: string[] = [];
+  const origins = new Set<string>();
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.protocol === 'data:') return;
+    origins.add(url.origin);
+    if (r.method() !== 'GET' || !OWN_FILES.test(url.pathname)) other.push(`${r.method()} ${r.url()}`);
+  });
+  page.on('websocket', (ws) => other.push(`WS ${ws.url()}`));
+  return { other, origins };
+}
+
+const bar = (page: Page) => page.getByRole('region', { name: 'Presenter controls' });
+const press = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true }).click();
+const start = async (page: Page) => {
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(bar(page)).toContainText('Stop 1 of 3');
+};
+const row = (page: Page, name: string | RegExp) => page.locator('.pv-list').getByRole('button', { name });
+const detail = (page: Page) => page.locator('.pv-detail');
+
+test('the whole presentation asks for nothing but its own files', async ({ page, context }) => {
+  // First prove the watcher sees a live page's requests.
+  const live = await context.newPage();
+  const seen = watch(live);
+  await live.goto('/');
+  await expect.poll(() => seen.other.filter((u) => u.includes('/api/')).length).toBeGreaterThan(0);
+  await live.close();
+
+  await page.clock.install({ time: FIXED_NOW });
+  const { other, origins } = watch(page);
+  await start(page);
+  await row(page, /Servers are offline/).click();
+  await press(page, 'Next');
+  await row(page, /10\.40\.0\.0\/24/).click();
+  await press(page, 'Next');
+  await row(page, /baseline-host-b/).click();
+  await page.clock.runFor('30:00');
+  await page.reload();
+  await expect(bar(page)).toContainText('Stop 3 of 3');
+  await page.clock.runFor('30:00');
+  await press(page, 'End');
+  expect(other).toEqual([]);
+  expect(origins.size).toBe(1);
+});
+
+test('the browser refuses a request, a stream and a form sent from the page', async ({ page, context }) => {
+  const reached: string[] = [];
+  await context.route('**/api/probe*', (route) => {
+    reached.push(route.request().url());
+    return route.fulfill({ json: {} });
+  });
+  const send = () => page.evaluate(async () => {
+    const refused: string[] = [];
+    document.addEventListener('securitypolicyviolation', (e) => refused.push(e.effectiveDirective));
+    const fetched = await fetch('/api/probe?fetch').then(() => true, () => false);
+    new EventSource('/api/probe?stream').onerror = (e) => (e.target as EventSource).close();
+    try { new WebSocket(`ws://${location.host}/api/probe`).onerror = () => {}; } catch { /* refused */ }
+    navigator.sendBeacon('/api/probe?beacon', 'x');
+    await new Promise((r) => setTimeout(r, 300));
+    return { fetched, refused };
+  });
+  // The same calls get through from the live address, so the probe works.
+  await page.goto('/');
+  expect((await send()).fetched).toBe(true);
+  expect(reached.length).toBeGreaterThan(0);
+
+  await page.goto(PAGE);
+  reached.length = 0;
+  const { fetched, refused } = await send();
+  expect(fetched).toBe(false);
+  expect(refused.filter((d) => d === 'connect-src').length).toBeGreaterThanOrEqual(4);
+  const formRefused = await page.evaluate(() => new Promise<string>((done) => {
+    document.addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective));
+    setTimeout(() => done('sent'), 2000);
+    const form = Object.assign(document.createElement('form'), { method: 'post', action: '/api/probe?form' });
+    document.body.append(form);
+    form.submit();
+  }));
+  expect(formRefused).toBe('form-action');
+  expect(await page.evaluate(() => location.pathname)).toBe(PAGE);
+  expect(reached).toEqual([]);
+});
+
+test('the built page holds no live address, and the live app does not load the samples', async ({ page, request }) => {
+  const html = await (await request.get(PAGE)).text();
+  const index = await (await request.get('/')).text();
+  const inline = (s: string) => [...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  expect(inline(html)).toEqual(inline(index));
+  const queue = [...html.matchAll(/\/assets\/[\w.-]+\.js/g)].map((m) => m[0]);
+  expect(queue.length).toBeGreaterThan(0);
+  const files = new Map<string, string>();
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (files.has(file)) continue;
+    const res = await request.get(file);
+    expect(res.ok(), file).toBe(true);
+    const body = await res.text();
+    files.set(file, body);
+    for (const m of body.matchAll(/["'`]\.\/([\w.-]+\.js)["'`]/g)) queue.push(`/assets/${m[1]}`);
+  }
+  const all = [...files.values()].join('\n');
+  expect(all).toContain('This branch has five addresses left');
+  expect(all).not.toContain('/api/');
+
+  await installBaselineWorld(page);
+  const scripts: Promise<string>[] = [];
+  page.on('response', (r) => { if (r.url().endsWith('.js')) scripts.push(r.text()); });
+  await page.goto('/#overview');
+  await expect(page.locator('h1').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect((await Promise.all(scripts)).join('\n')).not.toContain('This branch has five addresses left');
+});
+
+test('runs beside a live tab, and a live address opens nothing live', async ({ page, context }) => {
+  const live = await context.newPage();
+  await installBaselineWorld(live);
+  await live.goto('/#overview');
+  await expect(live.locator('h1').first()).toBeVisible();
+  const kept = () => live.evaluate(() => Object.entries({ ...localStorage }).filter(([k]) => k.startsWith('bloxsmith.')).sort());
+  const before = await kept();
+
+  const { other } = watch(page);
+  await page.goto(`${PAGE}#security?severity=high`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.evaluate(() => { location.hash = '#automate?job=branch'; });
+  for (const key of ['/', 'Meta+k', 'Control+k']) await page.keyboard.press(key);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await press(page, 'Pause');
+  await press(page, 'End');
+  expect(other).toEqual([]);
+
+  await expect(live.locator('h1').first()).toBeVisible();
+  expect(await kept()).toEqual(before);
+  const link = page.getByRole('link', { name: 'My real network' });
+  await expect(link).toHaveAttribute('href', '/');
+  await installBaselineWorld(page);
+  await link.click();
+  await expect(page).toHaveURL(/\/(#.*)?$/);
+  await expect(page.getByText('Samples · Look only')).toHaveCount(0);
+});
+
+test('only working controls, and the samples label, on every screen', async ({ page }) => {
+  await page.goto(PAGE);
+  const same = async () => {
+    await expect(page.getByText('Samples · Look only')).toBeVisible();
+    await expect(page.locator('header').getByText('Jan 1, 2026')).toBeVisible();
+    for (const gone of ['Search', 'Ask AI', 'Novice', 'Advanced', 'Refresh', 'Help', 'Settings', 'History', 'Make a change', 'Apply']) {
+      await expect(page.getByRole('button', { name: gone, exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: gone, exact: true })).toHaveCount(0);
+    }
+  };
+  await same();
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  await expect(menu.getByRole('button')).toHaveCount(3);
+  await menu.getByRole('button', { name: /Investigate/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await same();
+  await menu.getByRole('button', { name: /Demos/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await expect(bar(page)).toContainText('Stop 2 of 3');
+});
+
+test('a broken sample is named and Start stays off', async ({ page }) => {
+  await page.goto(PAGE);
+  await expect(page.getByText('3 of 3 samples ready')).toBeVisible();
+  // One server now belongs to a network that does not exist.
+  let broke = 0;
+  await page.route('**/assets/*.js', async (route) => {
+    const res = await route.fetch();
+    const body = await res.text();
+    const bad = body.replace(/networkId:(["'`])net-dallas\1/, 'networkId:"net-gone"');
+    if (bad !== body) broke++;
+    await route.fulfill({ response: res, body: bad });
+  });
+  // A context without the cache, because the file is marked to keep for a year.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await page.reload();
+  expect(broke).toBeGreaterThan(0);
+  await expect(page.getByText(/^[0-2] of 3 samples ready$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
+  await expect(page.getByRole('alert')).toContainText(/baseline-host-a.*network/);
+  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('button')).toHaveCount(1);
+
+  // Broken part-way through: the stop says so, shows no numbers, and can be ended.
+  await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 2, used: 5000, since: null, paused: true })));
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('could not be checked');
+  await expect(page.locator('.pv-list')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
+  await press(page, 'End');
+  await expect(page.getByText('Ended at stop 3 of 3 · 0:05 used')).toBeVisible();
+});
+
+test('the three stops agree with each other', async ({ page }) => {
+  await start(page);
+  await expect(page.locator('.pv-list .pv-row')).toHaveCount(6);
+  await expect(detail(page)).toContainText('249 of 254 used');
+  await row(page, /Servers are offline/).click();
+  for (const h of ['a', 'b', 'c']) await expect(detail(page)).toContainText(`baseline-host-${h}`);
+  await row(page, /DNS lookups failed/).click();
+  await expect(detail(page)).toContainText('1,290 failed lookups');
+  await expect(detail(page)).toContainText('1,200');
+  await row(page, /Serious security events/).click();
+  await expect(detail(page)).toContainText(/Blocked\s*12/);
+  await expect(detail(page)).toContainText(/Logged\s*8/);
+  await row(page, /10\.40\.0\.0\/24/).click();
+  await expect(detail(page)).toContainText('225 of 254 used');
+  await row(page, /One zone/).click();
+  await expect(detail(page)).toContainText('other.example');
+
+  await press(page, 'Next');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await expect(detail(page)).toContainText('10.30.0.0/24');
+  await expect(detail(page)).toContainText('249 of 254 used');
+  await expect(detail(page)).toContainText('5 free');
+  await press(page, 'Next');
+  await expect(page.getByRole('heading', { name: 'Dallas · 3 offline' })).toBeVisible();
+  await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Offline' })).toHaveCount(3);
+  await row(page, /baseline-host-c/).click();
+  await expect(detail(page)).toContainText('10.30.0.7');
+  await expect(detail(page)).toContainText('No response');
+  // The last stop has no Next to a stop that does not exist: the button finishes.
+  await expect(bar(page).getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await expect(bar(page).getByRole('button', { name: 'Finish' })).toBeVisible();
+  await press(page, 'Back');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await press(page, 'Back');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+});
+
+test('time counts only while running, never moves on, and survives a reload', async ({ page, context }) => {
+  // Stopped, so only runFor moves time: otherwise the seconds the test itself
+  // takes would be counted too.
+  await page.clock.install({ time: FIXED_NOW });
+  await page.clock.pauseAt(FIXED_NOW.getTime() + 60_000);
+  await start(page);
+  const used = page.getByTestId('time-used');
+  await page.clock.runFor('01:10');
+  await expect(used).toHaveText('1:10 used');
+  await expect(bar(page)).toContainText('Stop 1 of 3');
+  const places = () => bar(page).getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+  const before = await places();
+  await press(page, 'Next');
+  await press(page, 'Pause');
+  expect(await places()).toEqual(before);
+  await page.clock.runFor('05:00');
+  await expect(used).toHaveText('1:10 used');
+  await page.getByText('What to say').click();
+  await expect(page.getByText('This branch has five addresses left')).toBeHidden();
+
+  await page.reload();
+  await expect(bar(page)).toContainText('Stop 2 of 3');
+  await expect(used).toHaveText('1:10 used');
+  await expect(bar(page).getByRole('button', { name: 'Resume' })).toBeVisible();
+  await expect(page.getByText('This branch has five addresses left')).toBeHidden();
+  await page.goto('/favicon.svg');
+  await page.goBack();
+  await expect(bar(page)).toContainText('Stop 2 of 3');
+  await expect(bar(page).getByRole('button', { name: 'Resume' })).toBeVisible();
+
+  await press(page, 'Resume');
+  await press(page, 'Next');
+  await expect(page.getByText('Several hosts at one site')).toBeHidden();
+  await page.clock.runFor('00:05');
+  await expect(used).toHaveText('1:15 used');
+  await press(page, 'End');
+  await expect(page.getByText('Ended at stop 3 of 3 · 1:15 used')).toBeVisible();
+  await expect(page.getByText('Samples · Look only')).toBeVisible();
+
+  const fresh = await context.newPage();
+  await fresh.goto(PAGE);
+  await expect(fresh.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  await fresh.evaluate(() => sessionStorage.setItem('bloxsmith.present', '{"screen":"stop","stop":99,"used":"soon"}'));
+  await fresh.reload();
+  await expect(fresh.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+});
+
+test('the keyboard alone gets from Start to stop 3, into a server and back', async ({ page }) => {
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const s = getComputedStyle(el);
+    return { text: el.innerText?.trim() ?? '', ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 };
+  });
+  const tabTo = async (want: RegExp) => {
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const now = await focused();
+      if (want.test(now.text)) { expect(now.ring, `${now.text} shows focus`).toBe(true); return; }
+    }
+    throw new Error(`Tab never reached ${want}`);
+  };
+  await page.goto(PAGE);
+  await tabTo(/^Start$/);
+  await page.keyboard.press('Enter');
+  await expect(bar(page)).toContainText('Stop 1 of 3');
+  await tabTo(/^Next$/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 3.*Networks and DHCP/);
+  expect((await focused()).text).toBe('Next');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers and services');
+  await tabTo(/^baseline-host-a/);
+  await page.keyboard.press('ArrowDown');
+  expect((await focused()).text).toMatch(/^baseline-host-b/);
+  await page.keyboard.press('Enter');
+  await expect(detail(page).getByRole('heading')).toHaveText('baseline-host-b');
+  await page.keyboard.press('Escape');
+  expect((await focused()).text).toMatch(/^baseline-host-b/);
+});
+
+test('on a phone a row opens a full page, and Back returns to that row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  await expect(detail(page)).toBeHidden();
+  await row(page, /Servers are offline/).click();
+  await expect(detail(page)).toBeVisible();
+  await expect(page.locator('.pv-list')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Back to list' })).toBeFocused();
+  await page.getByRole('button', { name: 'Back to list' }).click();
+  await expect(row(page, /Servers are offline/)).toBeFocused();
+  await row(page, /DNS lookups failed/).click();
+  await page.keyboard.press('Escape');
+  await expect(row(page, /DNS lookups failed/)).toBeFocused();
+
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.getByRole('dialog').getByRole('button', { name: /Investigate/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+});
+
+// 720x450 is a 1440x900 window at 200% zoom.
+for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 568]]) {
+  for (const theme of ['light', 'dark']) {
+    test(`fits and stays readable at ${width} by ${height}, ${theme}`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      await page.setViewportSize({ width, height });
+      await page.goto(PAGE);
+      const check = async (where: string) => {
+        const out = await page.evaluate(() => {
+          const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+          const lum = (c: number[]) => c.slice(0, 3).map((v) => v / 255)
+            .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const weak: string[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+            if (!el.offsetParent || !el.checkVisibility()) continue;
+            if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+            let at: HTMLElement | null = el;
+            while (at && rgb(getComputedStyle(at).backgroundColor)[3] === 0) at = at.parentElement;
+            const bg = rgb(getComputedStyle(at ?? document.body).backgroundColor);
+            const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(bg)].sort((x, y) => y - x);
+            const ratio = (a + 0.05) / (b + 0.05);
+            if (ratio < 4.5) weak.push(`${el.textContent!.trim().slice(0, 30)} ${ratio.toFixed(2)}`);
+          }
+          return { weak, wide: document.documentElement.scrollWidth - innerWidth };
+        });
+        expect(out.weak, where).toEqual([]);
+        expect(out.wide, where).toBeLessThanOrEqual(0);
+      };
+      await check('readiness');
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
+      for (const n of [1, 2, 3]) {
+        await expect(bar(page)).toContainText(`Stop ${n} of 3`);
+        await check(`stop ${n}`);
+        if (n < 3) await press(page, 'Next');
+      }
+      const last = row(page, /baseline-host-l/);
+      await last.scrollIntoViewIfNeeded();
+      await last.click();
+      await expect(detail(page)).toContainText('10.130.0.');
+      await check('server detail');
+    });
+  }
+}

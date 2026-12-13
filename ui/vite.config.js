@@ -20,6 +20,16 @@ export default defineConfig({
         }).join('\n')
       return `export default ${JSON.stringify(introductions)}`
     },
+  }, {
+    name: 'present-page-alone',
+    // Vite adds its preload helper to every page. Shared by two pages it would
+    // move out of the app's entry into a file every app chunk then imports, and
+    // it calls fetch. The presentation loads nothing lazily, so it goes without.
+    enforce: 'post',
+    transform(code, id) {
+      if (!id.endsWith('/present.html')) return null
+      return { code: code.replace(/import\s*["'][^"']*modulepreload-polyfill[^"']*["'];?/, ''), map: null }
+    },
   }],
   server: {
     port: 8095,
@@ -29,6 +39,9 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // Two pages. present.html is the customer presentation: made-up data
+      // only, sharing nothing with the app but React and the font file.
+      input: { index: 'index.html', present: 'present.html' },
       output: {
         // Named vendor chunks, on top of the per-tab chunks that
         // `lazy(() => import(...))` in src/App.jsx already produces.
