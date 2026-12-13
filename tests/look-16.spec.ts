@@ -458,6 +458,20 @@ for (const clicked of [false, true]) test(`R5: a refresh never swaps the network
   await expect(reserve).toHaveAttribute('href', /10\.40\.0\.0/);
 });
 
+test('the details stay below the page header while a long list scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await world(page, SIXTEEN);
+  await open(page, '#network');
+  await rows(page).first().click();
+  // A list far longer than its details: the details then stop under the header.
+  await panel(page).locator('.ev-list').evaluate((el) => { (el as HTMLElement).style.minHeight = '4000px'; });
+  const top = () => detail(page).evaluate((el) => el.getBoundingClientRect().top);
+  const header = await page.locator('header').first().evaluate((el) => el.getBoundingClientRect().bottom);
+  const start = await top();
+  await page.evaluate((y) => window.scrollBy(0, y), start + 200);
+  await expect.poll(async () => Math.round((await top()) - header)).toBe(16);
+});
+
 test('R6: Show unused networks starts clean, whatever site, sort and text the address had', async ({ page }) => {
   await world(page, SIXTEEN);
   await page.route('**/api/ipam/subnets/unused**', (r) => r.fulfill(json({ more: false, subnets: [net('u1', '10.200.0.0', 2), net('u2', '10.201.0.0', 2)] })));
