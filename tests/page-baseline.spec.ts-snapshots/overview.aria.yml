@@ -13,8 +13,8 @@
       - /url: "#lists"
     - link "Present a demo":
       - /url: present.html
-  - region "Needs action 5 items across 4 of 5 services":
-    - heading "Needs action 5 items across 4 of 5 services" [level=2]
+  - region "Needs action 4 items across 4 of 5 services":
+    - heading "Needs action 4 items across 4 of 5 services" [level=2]
     - text: Most urgent first
     - list:
       - listitem:
@@ -37,7 +37,12 @@
         - 'button /Review: 2 subnets close to full; 1 is \d+% full or more 2/':
           - text: ""
           - strong: "2"
+    - status
     - paragraph: /Security service status unknown\. Events last read at \d+:\d+ PM\./
+    - paragraph:
+      - text: "1 host is not confirmed as working: baseline-host-b (Review)."
+      - link "View hosts":
+        - /url: "#infra"
     - status: 5 of 5.
   - region "1 of 3 hosts is not online details":
     - button "Back to the list"
