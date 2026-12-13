@@ -34,8 +34,8 @@ function start() {
   } catch {
     return { view: DEFAULT_VIEW, offer: false }
   }
-  // Saved now, because the menu saves its open groups as soon as it is drawn and
-  // the next visit would take that for someone who used the app before.
+  // Saved now, because opening a menu group or picking a theme saves one of those
+  // keys, and the next visit would take that for someone who used the app before.
   save(DEFAULT_VIEW)
   return { view: DEFAULT_VIEW, offer: false }
 }

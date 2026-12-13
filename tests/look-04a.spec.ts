@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { nextStep, wizard } from './wizard-helpers';
 
@@ -23,7 +23,7 @@ const ROWS: Row[] = [
   ['#infra', '#infra', 'Servers and services', 'Investigate', 'Servers and services'],
   ['#security', '#security', 'Security events', 'Investigate', 'Security events'],
   ['#incidents', '#incidents', 'Incidents', 'Investigate', 'Incidents'],
-  ['#changes', '#changes', 'Changes by item', 'History', 'Changes by item'],
+  ['#changes', '#changes', 'Changes by item', 'History', 'History'],
   ['#audit', '#audit', 'Activity', 'History', 'Activity'],
   ['#made', '#made', 'Undo a job', 'History', 'Undo a job'],
   ['#best-practices', '#best-practices', 'Check setup', 'Reports', 'Check setup'],
@@ -73,7 +73,7 @@ async function expectPlace(page: Page, [, to, name, group, line]: Row) {
   await expect(page.locator('main')).toHaveAccessibleName(`${name} page`);
   const current = page.locator('nav[data-job-rail] [aria-current="page"]');
   await expect(current).toHaveText([line]);
-  await expect(page.locator('nav[data-job-rail] [role="group"]').filter({ has: page.locator('[aria-current="page"]') })).toHaveAttribute('aria-label', group);
+  await expect(page.locator('nav[data-job-rail] .menu-group').filter({ has: page.locator('[aria-current="page"]') }).locator('.menu-group-link')).toHaveText(group);
 }
 
 for (const row of ROWS) {
@@ -213,11 +213,12 @@ test('opening Describe a job with the keyboard puts a visible focus ring on the 
   expect(await title.evaluate((el) => { const css = getComputedStyle(el); return css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 1; })).toBe(true);
 });
 
-test('a first visit shows every group open', async ({ page }) => {
+test('a first visit opens the group you are in, and the others open with a press', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
   for (const name of ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports']) {
-    await expect(page.getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', String(name === 'Overview'));
+    await openMenuGroup(page, name);
   }
 });
 

@@ -3,8 +3,8 @@
 
 :root {
   --frame-top: 56px;
-  --frame-rail: 84px;
-  --frame-rail-open: 232px;
+  --frame-rail: 232px;
+  --frame-gutter: clamp(24px, 2.7vw, 52px);
   --frame-tint: var(--color-accent-muted);
   --frame-hover: var(--color-fill-row-hover);
   /* The view in use: the page's own two colours, swapped. */
@@ -14,16 +14,17 @@
 
 .frame-root { min-height: 100dvh; display: flex; }
 .frame-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.frame-main { flex: 1; min-width: 0; outline: none; }
+/* Pages carry 24px of their own at the sides; the rest of the gutter is the
+   frame's, so the header and the page start on one line. */
+.frame-main { flex: 1; min-width: 0; width: 100%; max-width: 1600px; padding: 8px calc(var(--frame-gutter) - 24px) 0; outline: none; }
+.frame-main h1:is(.page-title, .pn-page *) { font-size: var(--text-page) !important; font-weight: 650 !important; line-height: 1.25 !important; letter-spacing: -1.1px !important; }
 
 /* ---------- shared controls ---------- */
+.frame-root button { -webkit-tap-highlight-color: transparent; }
 .frame-icon, .frame-menu-btn {
-  -webkit-tap-highlight-color: transparent;
   transition-property: background-color, color, scale;
   transition-duration: 150ms;
   transition-timing-function: ease-out;
-}
-.frame-icon, .frame-menu-btn {
   position: relative; width: 36px; height: 36px; flex: none;
   display: inline-grid; place-items: center;
   border: 1px solid transparent; border-radius: var(--radius-control);
@@ -35,98 +36,106 @@
   position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: var(--radius-mark);
   background: var(--color-accent-mark); border: 2px solid var(--color-bg); box-sizing: content-box;
 }
-:is(.frame-icon, .frame-menu-btn, .frame-logo, .frame-tools button, .frame-tools select):focus-visible {
-  outline: 2px solid var(--color-accent-mark); outline-offset: 1px;
-}
+:is(.frame-top, .frame-rail-head) :is(a, button, select):focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 1px; }
 
-/* ---------- top row ---------- */
-.frame-top { position: sticky; top: 0; z-index: 10; min-height: var(--frame-top); display: flex; align-items: center; gap: 12px; padding: 8px 24px; background: var(--color-bg); }
-/* A floor, so the search box beside it cannot squeeze the account line to one
-   letter a line (seen at 768px, where it ran down the whole screen). The phone
-   layout below lays this out differently (display: contents). */
-.frame-where { flex: 1; min-width: 10rem; display: flex; align-items: center; gap: 8px; }
-.frame-lead, .frame-phone-logo { display: none; }
+/* ---------- the two header rows ---------- */
+.frame-top { position: sticky; top: 0; z-index: 10; background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+.frame-bar, .frame-context { display: flex; align-items: center; flex-wrap: wrap; padding-inline: var(--frame-gutter); }
+.frame-bar { gap: 8px 10px; min-height: 68px; padding-block: 8px; }
+.frame-context { position: relative; gap: 0 14px; min-height: 45px; font-size: var(--text-hint); }
+.frame-context::before { content: ''; position: absolute; inset: 0 var(--frame-gutter) auto; border-top: 1px solid var(--color-border); }
+.frame-lead, .frame-phone-logo, .frame-phone-search { display: none; }
 .frame-logo { flex: none; display: inline-grid; place-items: center; cursor: pointer; border-radius: var(--radius-control); }
-.frame-search { flex: 0 1 380px; min-width: 0; }
-.frame-tools { flex: none; display: flex; align-items: center; gap: 4px; }
-.frame-tools [data-theme-toggle] {
-  width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: var(--radius-control);
-}
-.frame-phone-search { display: none; }
+/* Search gives up room first; when that is not enough the row wraps, in order. */
+.frame-search { flex: 1 1 180px; max-width: min(32vw, 480px); position: relative; }
+.frame-search > svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; z-index: 1; color: var(--color-muted); pointer-events: none; }
+.frame-search input { padding-left: 36px; background: var(--color-fill-quiet); }
+/* The header's own tools are drawn in the page's ink. */
+.frame-bar :is(.frame-icon, .frame-menu-btn), .frame-read button { color: var(--color-txt); }
 /* Ask AI sits beside Search: words on a computer, the chat mark on a phone. */
 .frame-ask {
   flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px;
   border-radius: var(--radius-control); color: var(--color-txt); font-size: var(--text-copy); font-weight: 600;
   text-decoration: none; white-space: nowrap;
 }
-.frame-ask svg { display: none; }
 .frame-ask[aria-current='page'] { background: var(--frame-tint); }
-.frame-ask:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
 /* Novice / Advanced. Two words in one box, so it reads as a setting of the
    screen and not as one of the buttons around it. */
 .frame-view {
-  flex: none; display: inline-flex; gap: 2px; padding: 2px; height: 36px;
+  margin-inline-start: auto; flex: none; display: inline-flex; gap: 2px; padding: 2px; height: 36px;
   border: 1px solid var(--color-field-border); border-radius: var(--radius-control); background: var(--color-field);
 }
 .frame-view button {
-  padding: 0 12px; border: 0; border-radius: calc(var(--radius-control) - 3px); background: transparent;
+  padding: 0 12px; border-radius: calc(var(--radius-control) - 3px);
   color: var(--color-muted); font-size: var(--text-hint); font-weight: 600; white-space: nowrap; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 .frame-view button[aria-pressed='true'] { background: var(--frame-view-on); color: var(--frame-view-on-txt); }
-.frame-view button:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; }
-@media (hover: hover) { .frame-view button[aria-pressed='false']:hover { color: var(--color-txt); } }
-@media (pointer: coarse) { .frame-view { height: 50px; } }
-@media (forced-colors: active) { .frame-view button[aria-pressed='true'] { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
+@media (pointer: coarse) { .frame-view { height: 50px; } .frame-purpose button { min-height: 44px !important; } }
 
-/* The connection: the whole name, never cut. */
-.frame-conn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 0; background: none; border: 0; text-align: start; }
+/* My real network / Demos and practice: two names on the line under the
+   header's tools, the chosen one underlined, so it never reads as a second
+   Novice / Advanced. */
+.frame-purpose { flex: none; align-self: stretch; display: flex; gap: 14px; margin: 0; }
+.frame-purpose > * {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 45px;
+  color: var(--color-muted); font-size: var(--text-hint); font-weight: 600; white-space: nowrap;
+}
+.frame-purpose button { cursor: pointer; }
+.frame-purpose > :is([aria-pressed='true'], [aria-current]) { color: var(--color-txt); box-shadow: inset 0 -3px var(--color-accent-mark); }
+.frame-purpose + .frame-where { padding-inline-start: 14px; background: linear-gradient(var(--color-border) 0 0) 0 50% / 1px 18px no-repeat; }
+
+/* The account, and at the far end of the row what a change to it would do.
+   Both are read whole: they wrap, and neither is ever cut. */
+.frame-where { flex: 1 1 150px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.frame-permission {
+  flex: none; max-width: 50%; display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 4px 9px; border-radius: var(--radius-control);
+  background: var(--color-accent-muted); color: var(--color-link); font-weight: 600; line-height: 1.3;
+}
+.frame-permission.text-crit { background: none; color: var(--color-crit); }
+.frame-permission svg { flex: none; }
+.frame-read, .drawer-refresh { display: flex; align-items: center; gap: 8px; }
+.frame-updated { white-space: nowrap; }
+.frame-conn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; text-align: start; }
 button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-conn-body { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; min-width: 0; line-height: 1.3; }
 .frame-conn-body > span { font-size: var(--text-hint); overflow-wrap: anywhere; }
-.frame-conn-body > span:first-child { color: var(--color-txt); font-weight: 500; }
+.frame-conn-body > span:first-child { color: var(--color-txt); }
 
-/* The tenant list opens from the chip's left edge and wraps long names. */
-.frame-tenant { position: relative; }
-.frame-tenant-list {
-  position: absolute; top: 100%; left: 0; width: max-content; min-width: 190px;
-  max-width: min(420px, calc(100vw - 88px)); max-height: calc(100dvh - 140px); overflow-y: auto;
-}
+.frame-tenant { position: relative; display: flex; align-items: center; min-width: 0; }
 
 /* Refresh: the timer and the button read as one control. */
 .frame-refresh { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .frame-refresh select {
-  height: 36px; width: auto; padding: 0 4px 0 8px;
-  border-color: var(--color-field-border); background-color: var(--color-field); color: var(--color-field-txt);
-  border-radius: var(--radius-control); font-size: var(--text-hint); cursor: pointer;
+  width: auto; height: 30px; padding: 0 2px; border-radius: var(--radius-control); background: transparent; border-color: var(--color-field-border); color: var(--color-txt); font-size: var(--text-hint); cursor: pointer;
 }
-.frame-refresh button { width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: var(--radius-control); position: relative; }
 .frame-refresh-off { font-size: var(--text-hint); color: var(--color-warn); white-space: nowrap; margin-inline-end: 4px; }
 .frame-refresh[data-off] button { color: var(--color-warn); }
 
-/* The timer's place on a phone: under the page list in All pages. */
-.frame-menu-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 6px 8px 2px; border-top: 1px solid var(--color-card-border); font-size: var(--text-hint); color: var(--color-muted); }
-.frame-menu-foot .frame-refresh-off { display: none; }
-
 /* ---------- side bar ---------- */
-/* It changes size only when the caret is pressed, and then the page moves over. */
 .frame-rail {
   flex: none; width: var(--frame-rail); position: relative; z-index: 20;
   background: var(--color-rail); border-inline-end: 1px solid var(--color-rail); color: var(--color-on-rail);
   --color-txt: var(--color-rail-text); --color-muted: var(--color-rail-muted); --color-border: var(--color-rail-line);
   --color-accent-mark: var(--color-rail-mark);
 }
-.frame-rail[data-full] { width: var(--frame-rail-open); }
-.frame-rail-inner { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-.frame-rail-head { height: var(--frame-top); flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px 0 12px; white-space: nowrap; }
-.frame-rail[data-full] .frame-rail-head { justify-content: flex-start; gap: 10px; padding-inline: 17px 8px; }
-.frame-rail-name { min-width: 0; flex: 1; }
-.frame-nav { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px 6px 16px; display: flex; flex-direction: column; gap: 2px; }
-.frame-rail[data-full] .frame-nav { padding-inline: 8px; }
+.frame-rail-inner { --rail-side: 14px; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.frame-rail-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 18px calc(var(--rail-side) + 10px) 28px; white-space: nowrap; }
+.frame-rail-head .frame-logo img { width: 28px; height: 28px; }
+.frame-rail-name { min-width: 0; flex: 1; font-size: 21px; line-height: 1.25; letter-spacing: -.6px; font-weight: 620; }
+.frame-nav { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px var(--rail-side) 16px; display: flex; flex-direction: column; gap: 2px; }
+.frame-foot { flex: none; margin: 0 var(--rail-side); padding: 8px 0 14px; border-top: 1px solid var(--color-rail-line); }
+/* Help, Settings and, on a phone, Ask AI: one look at the foot of both menus. */
+.frame-foot-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-control);
+  color: var(--color-rail-text); font-size: var(--text-copy); font-weight: 600; text-align: start; text-decoration: none; cursor: pointer;
+}
+.frame-foot-row:focus-visible { outline: 2px solid var(--color-rail-mark); outline-offset: -2px; }
 
 @media (hover: hover) {
-  .frame-ask:hover, .frame-icon:hover, .frame-menu-btn:hover, .frame-refresh button:not(:disabled):hover, .frame-tools [data-theme-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
+  .frame-foot-row:hover { background: var(--color-rail-active); color: var(--color-on-rail); }
+  .frame-view button[aria-pressed='false']:hover, .frame-purpose button:hover { color: var(--color-txt); }
+  .frame-ask:hover, .frame-icon:not(:disabled):hover, .frame-menu-btn:hover { background: var(--frame-hover); color: var(--color-txt); }
 }
 
 /* The first Tab stop: off screen until it has focus. */
@@ -147,41 +156,27 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
    open it takes the tint of what is picked. */
 [data-layout-arrange][aria-expanded='true'] { background: var(--frame-tint); color: var(--color-txt); }
 
-/* With the full side list, the header has only 512px at tablet width.
-   Keep every control reachable by letting its rows wrap. */
-@media (min-width: 768px) and (max-width: 1100px) {
-  .frame-top { flex-wrap: wrap; }
-  /* Search and Ask AI take the second row together. */
-  .frame-search { flex: 1 0 calc(100% - 100px); }
-  .frame-tools { flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
-}
-
 /* ---------- phone ---------- */
 @media (max-width: 767px) {
-  :root { --frame-top: 52px; }
-  .frame-rail { display: none; }
+  :root { --frame-top: 52px; --frame-gutter: 15px; }
+  .frame-rail, .frame-ask, .frame-read, .frame-search { display: none; }
+  .frame-main { padding: 0 0 calc(60px + env(safe-area-inset-bottom, 0px)); }
   .frame-phone-logo, .frame-phone-search { display: inline-grid; }
   .frame-phone-logo { flex: none; }
-  .frame-top { padding: 6px 12px; gap: 6px; flex-wrap: wrap; }
-  /* The account line goes under the icons, on a line of its own, so the name and
-     "Changes allowed" read across the screen instead of in four short lines
-     squeezed beside the icons. HeaderOrder.jsx puts it after them, and
-     the view switch under it. */
-  .frame-lead { flex: none; display: flex; align-items: center; gap: 6px; }
-  .frame-where { flex-basis: 100%; min-width: 0; }
-  .frame-view { margin-inline-start: auto; }
-  .frame-phone-search { margin-inline-start: auto; }
-  .frame-ask { justify-content: center; width: 36px; padding: 0; color: var(--color-muted); }
-  .frame-ask svg { display: block; }
-  .frame-ask span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  /* On a phone the list spans the header, which is its positioning parent. */
+  .frame-bar { gap: 4px; min-height: 55px; padding-block: 6px; }
+  .frame-lead { flex: none; display: flex; align-items: center; gap: 4px; }
+  /* The purposes take the row; the account and its permission take the next. */
+  .frame-purpose { flex: 1 0 100%; justify-content: space-between; gap: 6px; }
+  .frame-purpose > * { gap: 4px; min-height: 36px; }
+  .frame-purpose + .frame-where { flex-basis: 100%; padding: 6px 0; background: none; }
+  /* On a phone the account list spans the header, which is its positioning parent. */
   .frame-tenant { position: static; }
-  .frame-tenant-list { left: 8px; right: 8px; width: auto; min-width: 0; max-width: none; }
-  .frame-tools { gap: 0; }
-  .frame-tools .frame-refresh select, .frame-tools .frame-refresh-off { display: none; }
-  .frame-tools > button[aria-label='Help for this page'] { width: 36px; height: 36px; justify-content: center; padding: 0; color: var(--color-muted); }
-  .frame-main { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
 }
+/* The search box while its file is on its way, where the search will be. */
+.search-wait { position: fixed; z-index: 200; top: 18vh; inset-inline: 0; max-width: 420px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-card); }
+.search-wait input { width: 100%; padding: 12px 16px; background: transparent; color: var(--color-txt); font-size: var(--text-copy); outline: 2px solid var(--color-accent-mark); outline-offset: -2px; border-radius: inherit; }
+@media (max-width: 379px) { [data-theme-toggle] { display: none; } }
+@media (max-width: 365px) { .frame-view button { padding-inline: 6px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .frame-icon, .frame-menu-btn { transition-property: background-color, color; }
@@ -193,7 +188,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
 .menu-group-row { display: flex; align-items: center; gap: 2px; }
 .menu-group-link { flex: 1; min-width: 0; min-height: 40px; padding-block: 9px; font-weight: 650; }
-.menu-group-link + .menu-group-heading { flex: none; width: 40px; justify-content: flex-end; }
+.menu-group-link + .menu-group-heading { flex: none; width: 30px; padding-inline-start: 0; justify-content: flex-end; }
 .menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: var(--radius-control); color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }
@@ -205,11 +200,52 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 @media (pointer: coarse) { .menu-group-heading, .menu-page { min-height: 44px; } }
 
 /* The side menu is dark in both themes: the mockup's green row, white words and
-   a bright square for the page you are on. The phone's All pages list is a
-   pop-up over the page, so it keeps the page's own colours. */
+   a bright square for the page you are on. Every row has one weight, so a name
+   takes the same room whether or not it is the page you are on. */
+.frame-rail :is(.menu-page, .menu-group-heading) { font-weight: 600; }
+.frame-rail .menu-page { padding-inline-end: 24px; }
+.frame-rail .menu-group [role='group'] .menu-page { padding-inline-start: 27px; font-size: var(--text-label); }
+.frame-rail .menu-group-link { display: flex; align-items: center; gap: 12px; }
+.frame-rail .menu-group-link { padding-inline-end: 0; }
+.frame-rail :is(.menu-group-note, .menu-subheading) { padding-inline-start: 27px; }
 .frame-rail .menu-page[aria-current='page'] { position: relative; background: var(--color-rail-active); color: var(--color-on-rail); }
-.frame-rail .menu-page[aria-current='page']::after { content: ''; position: absolute; inset-inline-end: 10px; top: calc(50% - 4px); width: 8px; height: 8px; background: var(--color-rail-mark); }
+.frame-rail .menu-page[aria-current='page']::after { content: ''; position: absolute; inset-inline-end: 8px; top: calc(50% - 4px); width: 8px; height: 8px; background: var(--color-rail-mark); }
+.frame-rail .menu-group-link[aria-current='page']::after { inset-inline-end: 4px; }
 @media (hover: hover) { .frame-rail :is(.menu-group-heading, .menu-page):hover { background: var(--color-rail-active); color: var(--color-on-rail); } }
-@media (forced-colors: active) { .frame-rail .menu-page[aria-current='page']::after { background: Highlight; } }
+@media (forced-colors: active) {
+  .frame-rail .menu-page[aria-current='page']::after { background: Highlight; }
+  .frame-view button[aria-pressed='true'] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .frame-purpose > :is([aria-pressed='true'], [aria-current]) { border-bottom: 3px solid Highlight; }
+}
 /* A customer logo drawn for a white page stays on white in the light theme. */
 :root[data-theme='light'] .frame-rail .frame-logo img { background: var(--color-bg); }
+
+/* Narrow computer: a slimmer menu, and the day leaves the header's clock. */
+@media (min-width: 768px) and (max-width: 1160px) {
+  :root { --frame-rail: 195px; }
+  .frame-rail-inner { --rail-side: 9px; }
+  .frame-updated-day { display: none; }
+  .frame-context, .frame-where, .frame-purpose { column-gap: 9px; }
+  .frame-purpose + .frame-where { padding-inline-start: 9px; }
+  .frame-permission { padding-inline: 6px; }
+  /* The tick is the first thing to give up room; the words say it all. */
+  .frame-permission[data-permission='allowed'] svg { display: none; }
+  .frame-read { gap: 2px; }
+  .frame-rail { --text-label: 13px; }
+  .frame-rail [role='group'] .menu-page { padding-inline-end: 18px; }
+  .frame-rail .menu-group-link + .menu-group-heading { width: 24px; padding-inline-end: 4px; }
+  .frame-rail .menu-group-link { gap: 8px; }
+}
+/* No room beside the longest name, so the mark is a bar at the left edge. */
+@media (max-width: 1160px), (pointer: coarse) {
+  .frame-rail .menu-group-link[aria-current='page']::after { inset-inline: 0 auto; top: calc(50% - 9px); width: 3px; height: 18px; }
+}
+/* A finger gets a full-size fold arrow; the slim menu gives up its side room for it. */
+@media (pointer: coarse) { .frame-rail .menu-group-link + .menu-group-heading { width: 44px; padding-inline-end: 14px; } }
+@media (pointer: coarse) and (max-width: 1160px) {
+  .frame-rail-inner { --rail-side: 3px; }
+  .menu-group-row { gap: 0; }
+  .frame-rail .menu-group-link { gap: 6px; padding-inline-start: 6px; }
+}
+/* Narrower still: the purposes have the row, the account starts the next. */
+@media (min-width: 768px) and (max-width: 940px) { .frame-where { flex-basis: calc(100% - 240px); } .frame-purpose + .frame-where { padding-inline-start: 0; background: none; } .frame-context > .frame-where { min-height: 40px; } }

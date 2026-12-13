@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const SIZE_OK = /^(var\(--text-(title|num|figure|copy|label|hint|note)\)|inherit)$/
+const SIZE_OK = /^(var\(--text-(page|title|num|figure|copy|label|hint|note)\)|inherit)$/
 const FAMILY_OK = /^(var\(--font-(sans|mono)\)|inherit)$/
 // The Value page's one-off display figures: a report's headline, not a text role.
 const DISPLAY = new Set([
@@ -22,6 +22,9 @@ const DISPLAY = new Set([
   'tabs/Overview.css|clamp(34px, 5vw, 60px)',
   'tabs/Overview.css|30px',
   'tabs/Overview.css|12px',
+  // Picked new look: the menu's name, in the side rail and the phone drawer.
+  'components/frame.css|21px',
+  'components/drawer.css|21px',
   // Picked new look, on the customer presentation's own page: the menu's name,
   // a section heading, a fold's title and marker, and a row's name.
   'present/present.css|21px',

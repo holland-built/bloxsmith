@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 
 // New look, step 1: Resolve and Reopen on Incidents change the real Infoblox
@@ -404,6 +404,7 @@ for (const width of [1440, 390]) test(`the menu at ${width} no longer says Dashb
   await world(page);
   await page.goto('/#incidents');
   if (width === 390) await page.getByRole('button', { name: 'All pages', exact: true }).click();
+  else await openMenuGroup(page, 'Make a change');
   // The side menu is hidden at 390, so look inside the menu a person sees, at
   // the group that changes things.
   const menu = width === 390 ? page.getByRole('menu', { name: 'All pages' }) : page.locator('[data-job-rail]');

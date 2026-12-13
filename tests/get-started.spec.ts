@@ -174,3 +174,15 @@ for (const setupStep of [3, 4, 5]) {
     await expect(checklist.getByRole('heading', { name: 'AI answers' })).toBeVisible();
   });
 }
+
+for (const file of ['GetStarted', 'Wizard']) test(`setup whose ${file} file cannot be fetched says so, and Reload carries on`, async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/vault/status', (r) => r.fulfill({ json: { ...STATUS, exists: false, unlocked: false, ready: false, active: '', tenants: [] } }));
+  let down = true;
+  await page.route(`**/assets/${file}-*.js`, (r) => (down ? r.abort('failed') : r.continue()));
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toHaveText('Setup could not load.');
+  down = false;
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expectStep(wizard(page), 1, 'Choose a passphrase');
+});

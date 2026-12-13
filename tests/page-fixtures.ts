@@ -1291,7 +1291,7 @@ export async function openJob(page: Page, title: string) {
 // Provision's three modes are the full forms under More options on three of
 // Automate's jobs (2026-12-01).
 // Opens a group of the side menu, and leaves one that is already open alone.
-// Every group starts open on a first visit (2026-12-13).
+// On a first visit only the group you are in is open (2026-12-13).
 export async function openMenuGroup(page: Page, name: string) {
   const button = page.locator('[data-job-rail]').getByRole('button', { name: `${name} pages`, exact: true });
   await expect(button).toBeVisible();

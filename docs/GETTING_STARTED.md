@@ -36,14 +36,14 @@ Preview changes nothing in Infoblox. You can leave the page after reading it. A 
 
 ## Find Help
 
-1. Press Help at the top to read about the current page.
+1. Press Help at the foot of the menu to read about the current page. On a phone, open All pages first.
 2. Close Help with its Close button or the Escape key.
 
 The three lines under each page title explain its purpose, when to use it and what it can change. Settings > Appearance > What these controls do also links to this guide and Words used in Bloxsmith.
 
 ## Turn on changes when you need them
 
-1. Open Settings at the top right.
+1. Open Settings at the top right. On a phone it is beside Search, and at the foot of All pages.
 2. Open Write access.
 3. Check the account named there.
 4. Press the Allow changes button.

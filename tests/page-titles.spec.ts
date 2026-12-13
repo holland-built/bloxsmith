@@ -35,8 +35,10 @@ for (const id of [...DATA_PAGES, ...NO_DATA_PAGES]) {
   test(`"${id}": the title is the one page-title size`, async ({ page }) => {
     await installBaselineWorld(page);
     const h1 = await open(page, id);
-    const size = await h1.evaluate((el) => getComputedStyle(el).fontSize);
-    expect(size).toBe('20px');
+    for (const [width, size] of [[1440, '33px'], [1000, '32px'], [390, '26px']] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(h1, `${width}px`).toHaveCSS('font-size', size);
+    }
   });
 }
 

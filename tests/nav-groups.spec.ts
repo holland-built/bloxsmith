@@ -53,16 +53,15 @@ const GROUP_LABELS = ['Overview', 'Investigate', 'Make a change', 'History', 'De
 
 // These are the visible menu choices. Search result is the only hidden page.
 const GROUP_TABS: Record<string, string[]> = {
-  Overview: ['Overview', 'Morning review', 'Ask AI'],
+  Overview: ['Morning review', 'Ask AI'],
   Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
-  'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
-  History: ['Changes by item', 'Activity', 'Undo a job'],
+  'Make a change': ['Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
+  History: ['Activity', 'Undo a job'],
   Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
-// The groups whose name opens a page of its own, listing what is in them.
-const INDEXES = ['Investigate', 'Demos', 'Reports'];
-const withIndex = (label: string) => [...(INDEXES.includes(label) ? [label] : []), ...GROUP_TABS[label]];
+// Every group's name opens a page, which is not listed again under it.
+const withIndex = (label: string) => [label, ...GROUP_TABS[label]];
 const MENU_HREFS = [
   '#overview', '#daily', '#ai', '#investigate', '#network', '#dns', '#assets', '#infra', '#security', '#incidents', '#protected-names',
   '#automate', '#automate?job=ip', '#automate?job=network&more=1', '#automate?job=edit', '#lists',
@@ -231,9 +230,9 @@ test('at 390px the theme switch is not on the bar and still works from Settings'
 
   await expect(page.locator('header').getByRole('radio', { name: 'Light theme' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
-  const lightInSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Light theme' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Appearance', exact: true }).click();
+  const lightInSheet = page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('radio', { name: 'Light theme' });
   await expect(lightInSheet).toBeVisible();
   await lightInSheet.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -301,9 +300,10 @@ test('the menu keeps the six groups as real groups', async ({ page }) => {
   await page.goto('/?cb=groups-390#overview');
   await page.locator(MENU).click();
 
-  const groups = page.locator('header [role="menu"] > [role="group"]');
+  const groups = page.getByRole('menu', { name: 'All pages' }).getByRole('group');
   await expect(groups).toHaveCount(6);
-  expect(await groups.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(GROUP_LABELS);
+  // Polled: the plain menu is swapped for the Astryx one once that has loaded.
+  await expect.poll(() => groups.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(GROUP_LABELS);
   for (const label of GROUP_LABELS) {
     await expect(
       page.locator(`header [role="menu"] [role="group"][aria-label="${label}"] a[role="menuitem"]`),
@@ -318,10 +318,10 @@ test('the settings sheet is a real modal dialog: focus, trap, Escape, return', a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?cb=sheet-390#overview');
 
-  const trigger = page.getByRole('button', { name: 'Settings' });
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
   await trigger.click();
 
-  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toHaveCount(1);
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
 
@@ -379,6 +379,10 @@ test('a group folds, stays as you left it after a reload, and opens for its curr
   await page.goto('/#overview');
   const nav = page.locator('nav[aria-label="Pages"]');
   const demo = nav.getByRole('button', { name: 'Demos pages' });
+  await demo.click();
+  await expect(demo).toHaveAttribute('aria-expanded', 'true');
+  // Left open, it is open after a reload.
+  await page.reload();
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toBeVisible();
   await demo.click();
@@ -415,8 +419,8 @@ test('the phone menu and the side menu use the same names and order', async ({ p
   await page.locator(MENU).click();
   const menu = page.locator('header [role="menu"]');
   const headings = await menu.locator('[role="group"] > div[aria-hidden="true"]').allTextContents();
-  // The other three groups are headed by the link to their own page.
-  expect(headings.map((h) => h.trim())).toEqual(GROUP_LABELS.filter((label) => !INDEXES.includes(label)));
+  // Every group is headed by the link to its page.
+  expect(headings).toEqual([]);
   const menuPages = (await menu.getByRole('menuitem').allTextContents()).map((t) => t.replace('✓', '').trim());
 
   await page.setViewportSize({ width: 1440, height: 900 });

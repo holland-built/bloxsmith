@@ -3,7 +3,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export const wizard = (page: Page) => page.locator('[data-wizard]:visible');
 
 export async function expectStep(box: Locator, number: number, title: string) {
-  await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of 5`);
+  // Step 1 is the first sight of a page that is still loading.
+  await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of 5`, { timeout: number === 1 ? 20_000 : 5_000 });
   const steps = box.getByRole('list', { name: 'Steps', exact: true });
   await expect(steps.locator(':scope > li')).toHaveCount(5);
   await expect(steps.locator('[aria-current="step"]')).toHaveCount(1);

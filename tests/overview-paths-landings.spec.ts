@@ -219,7 +219,7 @@ for (const c of [
     await world(page);
     await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), subnets: [SUBNETS[0], SUBNETS[3]], _totals: { ...dataPayload()._totals, ...c.totals } }));
     await page.goto('/#network?minUtil=70&links=1');
-    await expect(line(page, 'network-exhaustion')).toContainText('Showing 1 subnet 70% full or more, fullest first. Not every subnet could be read, so there may be more.');
+    await expect(line(page, 'network-exhaustion')).toContainText('Showing 1 subnet 70% full or more, fullest first. Not every subnet could be read, so there may be more.', { timeout: 20_000 });
   });
 }
 

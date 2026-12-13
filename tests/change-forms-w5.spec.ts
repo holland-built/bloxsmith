@@ -154,8 +154,8 @@ test('D10: Provision uses the page width', async ({ page }) => {
   await expect(job.locator('[data-provision-page]')).toBeVisible();
   const [w, col] = await job.evaluate((el) => [el.querySelector('[data-provision-page]')!.getBoundingClientRect().width, el.getBoundingClientRect().width]);
   expect(w).toBeGreaterThan(col - 2);
-  // The fixed 256px side menu leaves less room than the former icon rail.
-  expect(w).toBeCloseTo((1440 - 256 - 48 - 28) * 2.2 / 3.2, 0);
+  // What the 232px side menu and the page's 2.7% side margins leave, less the 28px between the columns.
+  expect(w).toBeCloseTo((1440 - 232 - 2 * 0.027 * 1440 - 28) * 2.2 / 3.2, 0);
   expect(w).toBeLessThanOrEqual(col);
 });
 

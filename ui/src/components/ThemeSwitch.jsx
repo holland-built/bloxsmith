@@ -28,7 +28,7 @@ const MonitorIcon = () => (
 //
 // Hidden under 380px: with a long tenant name and an update ready the bar is
 // already 14px too wide at 360 and 320, and Settings still has the switch.
-export function ThemeToggle({ className = '' }) {
+export function ThemeToggle() {
   const { mode, setMode } = useTheme()
   const next = mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light'
   const label = next === 'system' ? 'Switch to Auto mode' : `Switch to ${next} mode`
@@ -39,7 +39,7 @@ export function ThemeToggle({ className = '' }) {
       onClick={() => setMode(next)}
       title={label}
       aria-label={label}
-      className={`hidden min-[380px]:inline-grid w-8 h-8 place-items-center rounded-control border border-border bg-field text-muted hover:text-txt hover:border-border-hover ${className}`}
+      className="frame-icon"
     >
       {mode === 'light' ? <SunIcon /> : mode === 'dark' ? <MoonIcon /> : <MonitorIcon />}
     </button>

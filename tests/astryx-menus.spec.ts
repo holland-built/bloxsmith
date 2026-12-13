@@ -106,15 +106,16 @@ for (const kind of ['pages', 'item']) {
   });
 }
 
-test('All pages trigger closes its loaded menu and Tab still reaches refresh', async ({ page }) => {
+test('A press beside the All pages drawer closes its loaded menu and Tab still reaches refresh', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#network');
   const trigger = page.getByRole('button', { name: 'All pages', exact: true });
   const menu = page.getByRole('menu');
   await trigger.click();
   await expect(menu).toHaveClass(/astryx-dropdown-menu/);
-  await trigger.click();
+  await page.mouse.click(360, 500); // The drawer covers its own button.
   await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(/#network$/);
   await trigger.click();
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('Tab');
@@ -123,6 +124,14 @@ test('All pages trigger closes its loaded menu and Tab still reaches refresh', a
   await page.keyboard.press('Tab');
   const footer = page.locator('.frame-menu-foot');
   expect(await footer.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  // Past Settings, the last of them, Tab starts again at the first page.
+  const settings = footer.getByRole('button', { name: 'Open Settings' });
+  for (let i = 0; i < 6 && !await settings.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  await expect(settings).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(settings).toBeFocused();
 });
 
 // On a touch screen every menu row keeps the app's 44px finger floor

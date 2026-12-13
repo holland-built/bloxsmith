@@ -388,10 +388,13 @@
    size written any other way. */
 :root {
   --text-title: 20px;
+  --text-page: 33px;
   --text-num: 28px;
   --text-label: 13.5px;
   --text-hint: 12.5px;
 }
+@media (max-width: 1160px) { :root { --text-page: 32px; } }
+@media (max-width: 767px) { :root { --text-page: 26px; } }
 
 :root {
   --sp-card-pad: 12px;

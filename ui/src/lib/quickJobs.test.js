@@ -71,8 +71,7 @@ test('8: a working connection never blocks the app for optional setup steps', ()
   assert.equal(setupRequired({ ready: false }, { setupStep: 5 }), true)
 })
 test('8: key testing is explicit and the first two setup steps accept Enter', () => {
-  const source = read('../components/VaultGate.jsx')
-  const setup = source.split('function GetStarted(')[1].split('export default function VaultGate')[0]
+  const setup = read('../components/GetStarted.jsx').split('function GetStarted(')[1]
   assert.doesNotMatch(setup, /setTimeout/)
   assert.match(setup, /steps\[0\]\.submitOnEnter = true/)
   assert.match(setup, /steps\[1\]\.submitOnEnter = true/)

@@ -95,7 +95,7 @@ const pickPurpose = (scope: import('@playwright/test').Locator, name: string) =>
   scope.locator('label').filter({ hasText: name }).click();
 
 const checklist = (page: Page) => page.getByRole('dialog', { name: 'Finish setting up' });
-const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
+const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const examples = (page: Page) => shownJob(page).locator('[data-demo-examples]');
 
 async function openChecklist(page: Page) {
@@ -106,7 +106,7 @@ async function openChecklist(page: Page) {
 }
 
 async function openPurposeSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settings(page).getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: "What it's for" }).click();
   return settings(page).locator('section[aria-label="What it\'s for"]');
 }

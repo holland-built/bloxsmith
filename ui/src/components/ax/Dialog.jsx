@@ -8,11 +8,11 @@ const DialogSurface = lazy(() => import('./DialogSurface.jsx'))
 
 // The portal stays mounted when the shell is replaced. Moving its host preserves
 // field DOM, local component state, selection and scroll, even after a download fails.
-export default function Dialog({ children, drawer = false, appearance, panelRef, initialFocusRef, onClose, returnFocus = () => true, ...aria }) {
+export default function Dialog({ children, drawer = false, appearance, panelRef, initialFocusRef, onClose, opener: from, returnFocus = () => true, ...aria }) {
   const ownRef = useRef(null)
   const panel = panelRef || ownRef
   const [content] = useState(() => document.createElement('div'))
-  const [opener] = useState(() => document.activeElement)
+  const [opener] = useState(() => from || document.activeElement)
   const focus = useRef(null)
   const latestReturn = useRef(returnFocus)
   latestReturn.current = returnFocus

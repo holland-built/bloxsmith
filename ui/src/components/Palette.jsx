@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
@@ -13,57 +13,27 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
  * or the AI), so this and the header box always agree. A network that is not
  * valid has no row; the list says why instead.
  */
-// The event the top bar's Search button sends to open this, the same as Cmd+K.
-export const OPEN_SEARCH = 'bloxsmith:open-search'
-
-export default function Palette({ tabs, jobs = [], opens, onPick }) {
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
+// It loads when it is first opened (lib/openSearch.js). `search` carries what was
+// typed, and whether Enter was pressed, before it arrived.
+export default function Palette({ tabs, jobs = [], opens, onPick, search, onClose }) {
+  const [q, setQ] = useState(search.text)
   const [idx, setIdx] = useState(0)
   const inputRef = useRef(null)
-  // Where focus was when the palette opened, and whether picking a result has
-  // already sent it elsewhere (a tab change moves focus to the page itself).
+  // Whether picking a result has already sent focus elsewhere (a tab change
+  // moves focus to the page itself).
   const pickedRef = useRef(false)
-
-  useEffect(() => {
-    const on = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        pickedRef.current = false
-        setOpen((o) => !o)
-        setQ('')
-        setIdx(0)
-      } else if (e.key === 'Escape') {
-        setOpen(false)
-      }
-    }
-    const openFromButton = () => {
-      pickedRef.current = false
-      setOpen(true)
-      setQ('')
-      setIdx(0)
-    }
-    window.addEventListener('keydown', on)
-    window.addEventListener(OPEN_SEARCH, openFromButton)
-    return () => {
-      window.removeEventListener('keydown', on)
-      window.removeEventListener(OPEN_SEARCH, openFromButton)
-    }
-  }, [])
 
   const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens), [tabs, jobs, q, opens])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
-    if (!open || !hits[idx]) return
+    if (!hits[idx]) return
     document.getElementById(`palette-opt-${hits[idx].id}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [open, idx, hits])
-
-  if (!open) return null
+  }, [idx, hits])
 
   function pick(t) {
     pickedRef.current = true
-    setOpen(false)
+    onClose()
     // A tab still goes through onPick, so App.jsx keeps owning tab navigation.
     // Only the search-or-ask row carries its own hash, and only it bypasses onPick.
     // The customer demo is a page of its own, outside the app.
@@ -71,9 +41,18 @@ export default function Palette({ tabs, jobs = [], opens, onPick }) {
     else if (t.hash) window.location.hash = t.hash
     else onPick(t.id)
   }
+  // Take over from the box App.jsx showed until now. People type in that one
+  // right up to the moment this one is drawn, so its words are read again here.
+  useLayoutEffect(() => {
+    const [first] = searchHits(tabs, jobs, search.text, opens).hits
+    if (search.enter && first) return pick(first)
+    setQ(search.text)
+    inputRef.current?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
-    <Dialog appearance="palette" onClose={() => setOpen(false)} initialFocusRef={inputRef}
+    <Dialog appearance="palette" onClose={onClose} opener={search.opener} initialFocusRef={inputRef}
       returnFocus={() => !pickedRef.current} aria-label="Command palette">
         <input {...MACHINE_TEXT}
           ref={inputRef}

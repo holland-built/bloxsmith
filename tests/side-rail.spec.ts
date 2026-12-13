@@ -5,16 +5,15 @@ import { installBaselineWorld } from './page-fixtures';
 // duplicate shortcuts. Group state is saved; visiting a page opens its group.
 const GROUPS = ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'];
 const PAGES: Record<string, string[]> = {
-  Overview: ['Overview', 'Morning review', 'Ask AI'],
+  Overview: ['Morning review', 'Ask AI'],
   Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
-  'Make a change': ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
-  History: ['Changes by item', 'Activity', 'Undo a job'],
+  'Make a change': ['Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
+  History: ['Activity', 'Undo a job'],
   Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
   Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
 };
-// The groups whose name opens a page of its own, listing what is in them.
-const INDEXES = ['Investigate', 'Demos', 'Reports'];
-const LINKS = GROUPS.flatMap((name) => [...(INDEXES.includes(name) ? [name] : []), ...PAGES[name]]);
+// Every group's name opens a page, which is not listed again under it.
+const LINKS = GROUPS.flatMap((name) => [name, ...PAGES[name]]);
 const rail = (page: Page) => page.locator('.frame-rail');
 const nav = (page: Page) => page.locator('nav[data-job-rail]');
 const group = (page: Page, name: string) => nav(page).getByRole('button', { name: `${name} pages` });
@@ -34,14 +33,14 @@ test.beforeEach(async ({ page }) => {
 test('hovering changes neither the menu width nor the open groups', async ({ page }) => {
   await page.goto('/#overview');
   await expect(rail(page)).toBeVisible();
-  expect(await railWidth(page)).toBe(256);
+  expect(await railWidth(page)).toBe(232);
   const left = await pageLeft(page);
   for (const name of GROUPS) {
     const before = await group(page, name).getAttribute('aria-expanded');
     await group(page, name).hover();
     await page.waitForTimeout(400);
     await expect(group(page, name)).toHaveAttribute('aria-expanded', before!);
-    expect(await railWidth(page)).toBe(256);
+    expect(await railWidth(page)).toBe(232);
     expect(await pageLeft(page)).toBe(left);
   }
   await expect(page.locator('.frame-panel')).toHaveCount(0);
@@ -100,9 +99,10 @@ test('each group opens and closes in place without changing the page', async ({ 
 
 test('saved groups survive a reload and a new page opens its own group', async ({ page }) => {
   await page.goto('/#overview');
-  // A first visit: every group is open.
-  for (const name of GROUPS) await expect(group(page, name)).toHaveAttribute('aria-expanded', 'true');
-  // Fold them all.
+  // A first visit: only the group you are in is open.
+  for (const name of GROUPS) await expect(group(page, name)).toHaveAttribute('aria-expanded', String(name === 'Overview'));
+  // Open them all, then fold them all.
+  await openGroups(page);
   for (const name of GROUPS) await group(page, name).click();
   await page.reload();
   // All folded stays as saved; only the current page's group opens.
@@ -119,9 +119,9 @@ test('saved groups survive a reload and a new page opens its own group', async (
 
 const MOVED: [string, string[]][] = [
   ['["status","inventory","risk","change","ask"]', ['overview']],
-  // Not a list of groups, so nothing is saved and every group is open.
-  ['{"dashboard":true}', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
-  ['broken', ['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports']],
+  // Not a list of groups, so nothing is saved and only the group you are in is open.
+  ['{"dashboard":true}', ['overview']],
+  ['broken', ['overview']],
   ['[]', ['overview']],
   ['["dashboard"]', ['overview', 'investigate', 'history', 'reports']],
   ['["automate"]', ['make-a-change', 'history', 'overview']],
@@ -138,7 +138,14 @@ for (const [saved, open] of MOVED) {
     for (const [i, name] of GROUPS.entries()) {
       await expect(group(page, name)).toHaveAttribute('aria-expanded', String(open.includes(ids[i])));
     }
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bloxsmith.nav.open')!))).toEqual(open);
+    const kept = () => page.evaluate(() => localStorage.getItem('bloxsmith.nav.open')!);
+    if (saved.startsWith('[')) await expect.poll(async () => JSON.parse(await kept())).toEqual(open);
+    else {
+      // Nothing is saved until a group is opened or folded, and then it is a list.
+      expect(await kept()).toBe(saved);
+      await group(page, 'Demos').click();
+      await expect.poll(kept).toBe('["overview","demos"]');
+    }
     expect(errors).toEqual([]);
   });
 }
@@ -159,6 +166,8 @@ test('the menu still works when this browser blocks saved settings', async ({ pa
     };
   });
   await page.goto('/#overview');
+  await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'false');
+  await group(page, 'Demos').click();
   await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'true');
   await group(page, 'Demos').click();
   await expect(group(page, 'Demos')).toHaveAttribute('aria-expanded', 'false');
@@ -215,7 +224,7 @@ test('reduced motion: folding a group does not animate the menu width', async ({
   await group(page, 'Demos').click();
   const duration = await rail(page).evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(duration.split(',').every((value) => parseFloat(value) === 0)).toBe(true);
-  expect(await railWidth(page)).toBe(256);
+  expect(await railWidth(page)).toBe(232);
 });
 
 for (const width of [768, 961, 1200, 1440, 2000]) {
@@ -225,6 +234,8 @@ for (const width of [768, 961, 1200, 1440, 2000]) {
     await openGroups(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     expect(await pageLeft(page)).toBe(await railWidth(page));
+    // Slimmer on a narrow computer, and never anything in between.
+    expect(await railWidth(page)).toBe(width <= 1160 ? 195 : 232);
   });
 }
 

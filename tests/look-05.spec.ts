@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
 
@@ -302,7 +302,12 @@ test('9: Novice has exactly five choices, and one press opens the full menu', as
   await expectView(page, 'Advanced');
   await expect(page).toHaveURL(/#dns$/);
   await expect(nav(page).locator('a').first()).toBeFocused();
-  for (const name of GROUPS) await expect(nav(page).getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', 'true');
+  // Only the group you are in is open; the rest open where they are.
+  for (const name of GROUPS) {
+    const fold = nav(page).getByRole('button', { name: `${name} pages` });
+    await expect(fold).toHaveAttribute('aria-expanded', String(name === 'Investigate'));
+  }
+  for (const name of GROUPS) await openMenuGroup(page, name);
   const hrefs = await nav(page).getByRole('link').evaluateAll((els) => els.map((a) => a.getAttribute('href')));
   expect(new Set(hrefs).size).toBe(hrefs.length);
   expect(hrefs).toHaveLength(32); // 29 pages and the three index pages
@@ -507,6 +512,7 @@ test('11: with saved settings blocked the app opens and the switch works for the
   await expectView(page, 'Novice');
   await pick(page, 'Advanced').click();
   await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
+  await openMenuGroup(page, 'Reports');
   await nav(page).getByRole('link', { name: 'Monthly results', exact: true }).click();
   await expect(page.locator('main h1')).toHaveText('Monthly results');
   await expectView(page, 'Advanced');
@@ -541,7 +547,7 @@ test('12: account, refresh, theme and spacing keep working in both views, and a 
   const chip = header.getByRole('button', { name: /Baseline Tenant/ });
   for (const [i, name] of (['Advanced', 'Novice'] as const).entries()) {
     await pick(page, name).click();
-    await expect(header.locator('[data-write]')).toHaveText('Read-only');
+    await expect(header.locator('[data-write]')).toHaveText('Look only');
     await expect(header.locator('[data-state]')).toContainText("didn't load");
     await chip.click();
     const list = header.locator('.frame-tenant-list');
@@ -904,8 +910,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       await check(`${name} preview`);
       await shot(`preview-${name}`);
     }
-    // The note someone who used the app before sees.
-    await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); });
+    // The note someone who used the app before sees: that version saved the menu by itself.
+    await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); localStorage.setItem('bloxsmith.nav.open', '["overview"]'); });
     await page.goto('about:blank');
     await page.goto('/#investigate');
     await expect(offer(page)).toBeVisible();

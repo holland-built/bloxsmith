@@ -43,25 +43,33 @@ test('with Product off a plain address lands on a page that is on', async ({ pag
 });
 
 const MENU: Record<string, string[]> = {
-  Overview: ['overview', 'ai'], Investigate: ['network', 'dns', 'assets', 'infra', 'security', 'incidents'],
-  'Make a change': ['automate', 'automate?job=ip', 'automate?job=network&more=1', 'automate?job=edit', 'lists'],
-  History: ['changes', 'audit', 'made'], Reports: ['value', 'chart'],
+  Overview: ['ai'], Investigate: ['network', 'dns', 'assets', 'infra', 'security', 'incidents'],
+  'Make a change': ['automate?job=ip', 'automate?job=network&more=1', 'automate?job=edit', 'lists'],
+  History: ['audit', 'made'], Reports: ['value', 'chart'],
 };
+// The page each group's name opens. With Overview off, that is the first page left.
+const HOME: Record<string, string> = { Overview: 'overview', Investigate: 'investigate', 'Make a change': 'automate', History: 'changes', Demos: 'demos', Reports: 'reports' };
 const HEALTH: Record<string, string[]> = { Overview: ['daily'], Investigate: ['protected-names'], Reports: ['best-practices', 'drift', 'visibility'] };
 // Make a change keeps its job list for Build a demo, which is a Demo job.
-const DEMOS: Record<string, string[]> = { 'Make a change': ['automate'], Demos: ['automate?job=demo', 'demo', 'demo-data', 'lab', 'protected-demo'] };
+const DEMOS: Record<string, string[]> = { 'Make a change': [], Demos: ['automate?job=demo', 'demo', 'demo-data', 'lab', 'protected-demo'] };
 
 for (const width of [390, 1440]) for (const [on, expected] of [['product', MENU], ['health', HEALTH], ['demo', DEMOS]] as const) {
   test(`${width}px: with only ${on} on, each group holds just its own pages and empty groups go`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await world(page, { product: on === 'product', health: on === 'health', demo: on === 'demo' });
-    await page.goto(`/#${Object.values(expected)[0][0]}`);
+    const home = (name: string) => name === 'Overview' && on === 'health' ? 'daily' : HOME[name];
+    await page.goto(`/#${home(Object.keys(expected)[0])}`);
     if (width === 390) await page.locator('header button[data-menu]').click();
     const groups = page.locator(width === 390 ? 'header [role="menu"] [role="group"]' : 'nav[aria-label="Pages"] [role="group"]');
-    await expect(groups).toHaveCount(Object.keys(expected).length);
-    // On a phone the name of these groups is a link inside the group.
-    const index: Record<string, string> = { Investigate: 'investigate', Demos: 'demos', Reports: 'reports' };
-    const links = width === 390 ? Object.fromEntries(Object.entries(expected).map(([name, ids]) => [name, index[name] ? [index[name], ...ids] : ids])) : expected;
+    // On a phone the group's name is a link inside the group. In the side menu it
+    // stands above the list, and a group with nothing else in it has no list.
+    const links = Object.fromEntries(Object.entries(expected).filter(([, ids]) => width === 390 || ids.length).map(([name, ids]) => [name, width === 390 ? [home(name), ...ids] : ids]));
+    await expect(groups).toHaveCount(Object.keys(links).length);
+    if (width === 1440) {
+      const names = page.locator('nav[aria-label="Pages"] .menu-group-link');
+      await expect(names).toHaveText(Object.keys(expected));
+      expect(await names.evaluateAll((els) => els.map((a) => a.getAttribute('href')!.slice(1)))).toEqual(Object.keys(expected).map(home));
+    }
     const shown = await groups.evaluateAll((els) => Object.fromEntries(els.map((el) =>
       [el.getAttribute('aria-label'), [...el.querySelectorAll('a')].map((a) => a.getAttribute('href')!.slice(1))])));
     expect(shown).toEqual(links);
@@ -113,6 +121,9 @@ test('with only Demo on, a built demo can still be removed from Automate', async
   }));
   await page.goto('/#automate');
   const made = page.locator('[data-recent-changes]');
+  // The list loads once the form is there and it is scrolled into view.
+  await expect(page.locator('[data-wizard]')).toBeVisible();
+  await page.mouse.move(600, 400);
   await page.mouse.wheel(0, 4000);
   await expect(made).toContainText('Demo for Acme');
   await expect(made).not.toContainText('Demo in another account');

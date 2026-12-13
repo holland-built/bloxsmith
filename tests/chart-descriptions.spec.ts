@@ -99,7 +99,8 @@ for (const [tab, name, says] of [
 test('a long run gives its ends, its lowest and its highest: a week of queries', async ({ page }) => {
   await page.goto('/#dns');
   await expect(page.locator(CHART)).toHaveCount(2, { timeout: 20_000 });
-  expect(await descriptionOf(page, 'Query Volume — 7d chart')).toBe(
+  // Polled: one look right after the charts arrive can be too early.
+  await expect.poll(() => descriptionOf(page, 'Query Volume — 7d chart'), { timeout: 20_000 }).toBe(
     'Queries: 7 values, Dec 26 to Jan 1. Lowest 1,000 at Dec 26, highest 2,500 at Jan 1.',
   );
 });

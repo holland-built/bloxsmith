@@ -4,11 +4,11 @@
 
 Novice and Advanced at the top change how much the menu shows. Novice has five choices: Overview, Investigate, Make a change, History and Demos. All pages, reports and settings at its end opens the full menu. Advanced is the full menu, described below. Switching keeps the page you are on and what you typed, and changes nothing about what you are allowed to do.
 
-The menu has six groups. Overview holds the current picture, Morning review and Ask AI. Investigate holds the pages for finding out what is wrong. Make a change holds the jobs that change Infoblox. History shows what changed and lets you undo a job. Demos holds everything for preparing and practising a demo. Reports holds checks, results and charts. Click the arrow beside a group to open or close it. Click the name Investigate, Demos or Reports to open a page that lists what is in that group, with one line about each page. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
+The menu has six groups. Overview holds the current picture, Morning review and Ask AI. Investigate holds the pages for finding out what is wrong. Make a change holds the jobs that change Infoblox. History shows what changed and lets you undo a job. Demos holds everything for preparing and practising a demo. Reports holds checks, results and charts. Click the arrow beside a group to open or close it. Click a group's name to open its page. Investigate, Demos and Reports open a page that lists what is in the group, with one line about each page. History opens Changes by item. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
 
 Ask AI is beside Search at the top of every page. It opens the chat and sends nothing. Type the name of a page or job in Search and press Enter to open it; older names such as Provision and Editor work too.
 
-Settings stays on the button at the top right. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
+Settings stays on the button at the top, and at the foot of the menu. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
 
 Security events and Incidents are in Investigate, but their write buttons can change Infoblox. Their about blocks say Changes your Infoblox. Reading either page changes nothing.
 
