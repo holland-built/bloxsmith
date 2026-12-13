@@ -1,4 +1,4 @@
-import { Networks, Overview, Servers } from './bodies.jsx'
+import { FailedLookups, Networks, Overview, Results, SecurityEvents, Servers, SitePreview } from './bodies.jsx'
 
 /** The presentation, in order. To add a stop: one entry here, its Body, its
  *  rows in lib/samples.js, and its place in PLAN and CHECKS there. The menu, the count,
@@ -12,4 +12,12 @@ export const STOPS = [
     say: 'This branch has five addresses left. We can plan more room before the next rollout.' },
   { id: 'servers', nav: 'investigate', title: 'Servers and services', from: 150, to: 225, sample: '3 offline', Body: Servers,
     say: 'Several hosts at one site need attention, so I’d check the shared connection first.' },
+  { id: 'dns', nav: 'investigate', title: 'DNS', from: 225, to: 315, sample: '1,290 failures', opens: true, Body: FailedLookups,
+    say: 'Of 1,290 failed lookups today, 1,200 came back as name not found. These are the names I’d investigate first.' },
+  { id: 'security', nav: 'investigate', title: 'Security events', from: 315, to: 405, sample: '12 blocked and 8 logged', Body: SecurityEvents,
+    say: 'One request was stopped and another was recorded. We can see the difference before changing policy.' },
+  { id: 'site', nav: 'change', title: 'Build a site', from: 405, to: 525, sample: 'Branch preview', Body: SitePreview,
+    say: 'Here are the networks, names and address ranges we’d create. We can review them together without applying anything.' },
+  { id: 'results', nav: 'reports', title: 'Monthly results', from: 525, to: 600, sample: '48,210 blocked lookups', Body: Results,
+    say: 'This sample month shows 48,210 blocked lookups. The report gives you the period and the numbers behind that result.' },
 ]
