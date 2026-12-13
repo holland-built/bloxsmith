@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { missingClasses, trimAstryx, usedClasses } from './trimAstryx.js'
 
 // Dev: proxy API to the running Go server (:8090 launchd dev copy)
 export default defineConfig({
@@ -29,6 +30,22 @@ export default defineConfig({
     transform(code, id) {
       if (!id.endsWith('/present.html')) return null
       return { code: code.replace(/import\s*["'][^"']*modulepreload-polyfill[^"']*["'];?/, ''), map: null }
+    },
+  }, {
+    name: 'trim-astryx',
+    // After Tailwind has put every import of index.css in one file, before Vite
+    // names that file by what is in it.
+    enforce: 'pre',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.endsWith('/src/index.css')) return null
+      return { code: trimAstryx(code, usedClasses()), map: null }
+    },
+    // The check on that: a class the built app can put on the page whose rule was
+    // left out stops the build, so a part never ships without its styles.
+    generateBundle(_, bundle) {
+      const missing = missingClasses(Object.values(bundle).map((file) => file.code ?? ''))
+      if (missing.length) this.error(`trim-astryx left out styles the app uses: ${missing.slice(0, 5).join(', ')} (${missing.length} in all)`)
     },
   }],
   server: {

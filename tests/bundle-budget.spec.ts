@@ -180,7 +180,10 @@ const ROUTE = '/#automate?job=network';
 // keeps ~2.4 KB spare.
 // Astryx step 9 (dialogs) adds the dialog and drawer shell styles: measured
 // 496,003 B (2026-12-11) with badges and menus merged. 498,500 keeps ~2.5 KB spare.
-const CSS_BUDGET_BYTES = 498_500;
+// LOWERED 498,500 -> 368,000 on 2026-12-13: the build now leaves out the rules of
+// Astryx parts the app does not use (ui/trimAstryx.js), 493,815 -> 354,459 B for
+// the entry file. The rest is room for the new look's remaining screens.
+const CSS_BUDGET_BYTES = 368_000;
 
 for (const [kind, extension, budget] of [
   ['JavaScript', '.js', BUDGET_BYTES],

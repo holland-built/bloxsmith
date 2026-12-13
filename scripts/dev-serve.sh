@@ -61,7 +61,7 @@ rebuild_web(){ ( cd ui && npm run build >/dev/null 2>&1 ) && rm -rf go/web/* && 
 # explicitly, exactly as sig_go names go.mod and go.sum, because they are files
 # rather than trees to walk.
 ui_inputs(){
-  { find ui/src ui/public ui/index.html ui/vite.config.js -type f -print0 2>/dev/null; \
+  { find ui/src ui/public ui/index.html ui/vite.config.js ui/trimAstryx.js -type f -print0 2>/dev/null; \
     printf '%s\0' ui/package.json ui/package-lock.json; }
 }
 sig_ui(){
@@ -88,7 +88,7 @@ selftest(){
   local fail=0 want list probe before after
   list="$(ui_inputs | tr '\0' '\n')"
   for want in ui/src/main.jsx ui/public/icons.svg ui/public/favicon.svg \
-              ui/index.html ui/vite.config.js ui/package.json ui/package-lock.json; do
+              ui/index.html ui/vite.config.js ui/trimAstryx.js ui/package.json ui/package-lock.json; do
     if [ ! -e "$want" ]; then
       echo "dev-serve selftest: FAIL $want no longer exists — this list is out of date" >&2
       fail=1
