@@ -98,26 +98,39 @@ test('Check readiness lists all seven samples, and keeps the place in a demo alr
 
 for (const link of ['Check readiness', 'Present a demo']) {
   test(`${link}: a reload keeps the stop, and time spent in the app is not counted`, async ({ page }) => {
-    await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
-    await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+    // Only Date.now is moved. Playwright's own clock also hides how the page was
+    // opened (performance.getEntriesByType), which is what this checks.
+    await page.addInitScript(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + Number(sessionStorage.getItem('test-ahead') ?? 0);
+    });
+    const ahead = (minutes: number) => page.evaluate((ms) => sessionStorage.setItem('test-ahead', String(Number(sessionStorage.getItem('test-ahead') ?? 0) + ms)), minutes * 60_000);
+    const minutes = async () => Number((await page.getByTestId('time-used').innerText()).split(':')[0]);
     const bar = page.getByRole('region', { name: 'Presenter controls' });
     const open = async () => {
       await page.goto('/#demos');
-      await page.clock.runFor('00:01'); // the stopped clock also holds a page that is still loading
       await page.locator('main').getByRole('link', { name: new RegExp(link) }).click();
     };
     await open();
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await bar.getByRole('button', { name: 'Next', exact: true }).click();
-    await page.clock.runFor('00:20');
+    await ahead(5);
+    await expect.poll(minutes).toBe(5);
     await page.reload();
     await expect(bar).toContainText('Stop 2 of 7');
-    await expect(page.getByTestId('time-used')).toHaveText('0:20 used');
+    expect(await minutes()).toBe(5);
     await page.goto('/#overview');
-    await page.clock.runFor('30:00');
+    await ahead(30);
     await open();
     await page.getByRole('button', { name: 'Resume · Stop 2' }).click();
-    await page.clock.runFor('00:05');
-    await expect(page.getByTestId('time-used')).toHaveText('0:25 used');
+    await expect(bar).toContainText('Stop 2 of 7');
+    expect(await minutes()).toBe(5);
+    // Back to the app, then the browser's Forward: the stop is still there, the time away is not.
+    await page.goBack();
+    await expect(page.locator('main h1')).toHaveText('Demos');
+    await ahead(30);
+    await page.goForward();
+    await expect(bar).toContainText('Stop 2 of 7');
+    expect(await minutes()).toBe(5);
   });
 }
