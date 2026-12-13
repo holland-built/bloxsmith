@@ -101,6 +101,39 @@ func rowsResp(rows []map[string]any) map[string]any {
 	return map[string]any{"rows": rows, "count": len(rows), "status": st}
 }
 
+// Row limits of the four list feeds that can be longer than one read.
+const (
+	leaseListLimit    = 5000
+	authZoneListLimit = 5000
+	rpzListLimit      = 500
+	lbdnListLimit     = 500
+)
+
+// onePast is the _limit to send for a list of at most `limit` rows. The extra
+// row separates "there are exactly 5000" from "there are more than 5000"
+// (fetchHubSecurity does the same).
+func onePast(limit int) string { return strconv.Itoa(limit + 1) }
+
+// cutToLimit drops the extra row onePast asked for and says whether it came.
+func cutToLimit(raw []any, limit int) (rows []any, more bool) {
+	if len(raw) > limit {
+		return raw[:limit], true
+	}
+	return raw, false
+}
+
+// cutRowsResp is rowsResp for a list read with onePast. `truncated` is said
+// only when a row past the limit really arrived, so count is then a floor, not
+// the size of the list; `limit` is how many rows were kept.
+func cutRowsResp(rows []map[string]any, more bool, limit int) map[string]any {
+	resp := rowsResp(rows)
+	if more {
+		resp["truncated"] = true
+		resp["limit"] = limit
+	}
+	return resp
+}
+
 func errRows() map[string]any {
 	return map[string]any{"rows": []any{}, "count": 0, "status": "error"}
 }
@@ -545,33 +578,36 @@ func normDtcLbdn(raw []any) []map[string]any {
 // summary so the UI can show a breakdown without a second call.
 func (s *Service) CSPDnssec() map[string]any {
 	body, st, err := s.Rest.GetEx("/api/ddi/v1/dns/auth_zone", map[string]string{
-		"_limit":  "5000",
+		"_limit":  onePast(authZoneListLimit),
 		"_fields": "id,fqdn,view,dnssec_status,dnssec_signing_policy"})
 	if errored(st, err) {
 		return errRows()
 	}
-	rows, summary := normDNSSEC(rest.Unwrap(body))
-	resp := rowsResp(rows)
+	raw, more := cutToLimit(rest.Unwrap(body), authZoneListLimit)
+	rows, summary := normDNSSEC(raw)
+	resp := cutRowsResp(rows, more, authZoneListLimit)
 	resp["summary"] = summary
 	return resp
 }
 
 // CSPRpz lists Response Policy Zones.
 func (s *Service) CSPRpz() map[string]any {
-	body, st, err := s.Rest.GetEx("/api/ddi/v1/dns/rpz", map[string]string{"_limit": "500"})
+	body, st, err := s.Rest.GetEx("/api/ddi/v1/dns/rpz", map[string]string{"_limit": onePast(rpzListLimit)})
 	if errored(st, err) {
 		return errRows()
 	}
-	return rowsResp(normRPZ(rest.Unwrap(body)))
+	raw, more := cutToLimit(rest.Unwrap(body), rpzListLimit)
+	return cutRowsResp(normRPZ(raw), more, rpzListLimit)
 }
 
 // CSPDtcLbdn lists DTC LBDNs (load-balanced DNS names).
 func (s *Service) CSPDtcLbdn() map[string]any {
-	body, st, err := s.Rest.GetEx("/api/ddi/v1/dtc/lbdn", map[string]string{"_limit": "500"})
+	body, st, err := s.Rest.GetEx("/api/ddi/v1/dtc/lbdn", map[string]string{"_limit": onePast(lbdnListLimit)})
 	if errored(st, err) {
 		return errRows()
 	}
-	return rowsResp(normDtcLbdn(rest.Unwrap(body)))
+	raw, more := cutToLimit(rest.Unwrap(body), lbdnListLimit)
+	return cutRowsResp(normDtcLbdn(raw), more, lbdnListLimit)
 }
 
 // CSPHostHealth lists the host estate with its composite status. The count it
@@ -891,11 +927,12 @@ func (s *Service) CSPDHCPLeases() map[string]any {
 	body, st, err := s.Rest.GetEx("/api/ddi/v1/dhcp/lease",
 		// 200 was an arbitrary cap that silently hid ~1000 leases; the tenant has
 		// ~1.2k and the UI now searches/scrolls the full set.
-		map[string]string{"_limit": "5000", "_fields": "address,hostname,ends,hardware,state"})
+		map[string]string{"_limit": onePast(leaseListLimit), "_fields": "address,hostname,ends,hardware,state"})
 	if errored(st, err) {
 		return errRows()
 	}
-	return rowsResp(normDHCPLeases(rest.Unwrap(body)))
+	raw, more := cutToLimit(rest.Unwrap(body), leaseListLimit)
+	return cutRowsResp(normDHCPLeases(raw), more, leaseListLimit)
 }
 
 // CSPCtemExposure merges 3 sub-calls; only counts and matrix are required.

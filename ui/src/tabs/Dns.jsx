@@ -18,6 +18,7 @@ import { useThemeColors } from '../lib/theme.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
+import { countPlus, cutAt, dnsSigningWords, plusIf, readNote } from '../lib/cappedLists.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import { changeText, reading, vsYesterday } from '../lib/dnsCompare.js'
 import { healthMetric } from '../lib/dnsHealth.js'
@@ -112,8 +113,11 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
 
   const sg = signing(dnssec)
   const sgOk = !dnssec.loading && !sg.failed
+  // Null when the whole zone list was read; else how many zones were.
+  const sgCut = cutAt(dnssec.data)
+  const sgText = dnsSigningWords(dnssec.data, { unsigned: sg.unsigned, publicCount: sg.publicRows.length })
   const sgWord = dnssec.loading ? ['Checking', 'none'] : !sgOk ? ['', 'none']
-    : sg.unsigned > 0 ? [SEV_WORD.warn, 'warn'] : sg.publicRows.length ? ['Healthy', 'ok'] : ['', 'none']
+    : sg.unsigned > 0 ? [SEV_WORD.warn, 'warn'] : sgCut !== null ? ['Partly checked', 'none'] : sg.publicRows.length ? ['Healthy', 'ok'] : ['', 'none']
 
   const svc = services.data?.rows
   const svcOk = !services.loading && (!services.error || !!services.data) && services.data?.status !== 'error' && Array.isArray(svc)
@@ -135,10 +139,10 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
     },
     {
       key: 'signing', label: 'Zone signing', panelId: 'dns-dnssec-health',
-      value: sgOk ? sg.unsigned.toLocaleString() : null, loading: dnssec.loading, unit: 'not signed',
+      value: sgOk ? sgText.value : null, loading: dnssec.loading, unit: 'not signed',
       word: sgWord[0], sev: sgWord[1],
-      sub: sgOk ? `of ${sg.publicRows.length.toLocaleString()} public` : '',
-      tip: sgOk ? 'Zones with public names, such as .com, that are not signed against tampering. Internal zones (reverse, .local, .lab) need no signing and are not counted.' : null,
+      sub: sgOk ? sgText.sub : '',
+      tip: sgOk ? `Zones with public names, such as .com, that are not signed against tampering. Internal zones (reverse, .local, .lab) need no signing and are not counted.${sgText.note ? ` ${sgText.note}` : ''}` : null,
     },
     {
       key: 'services', label: 'DNS services', panelId: 'dns-services',
@@ -697,6 +701,8 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
     : filtered.length === 0 ? (filter.trim() ? `None of the ${landingWhat} match your search.`
       : `No ${landingWhat}.${uncheckedCount ? ` ${countOf(uncheckedCount, 'zone')} could not be checked.` : ''}`)
     : `Showing ${filtered.length > 150 ? `the first 150 of ${filtered.length.toLocaleString()}` : filtered.length.toLocaleString()} ${filtered.length === 1 ? landingWhat.replace('zones', 'zone') : landingWhat}.${!notSigned && readFailed ? ' The latest read failed, so this list may be out of date.' : ''}`
+  // The unsigned list comes from the signing feed, which can be cut short.
+  const landingNote = notSigned && !listLoading && !listFailed ? readNote(dnssec.data, 'zones') : ''
 
   const sorted = useMemo(() => {
     const arr = [...filtered]
@@ -856,7 +862,7 @@ function ZoneTable({ panelId, zones, issuesOnly, zonesStatus, loading, readFaile
       )}
       {issuesOnly && (
         <div role="status" data-landing-filter className="mt-2 flex flex-wrap items-center gap-x-3 text-copy">
-          <span>{landingLine}</span>
+          <span>{landingLine}{landingNote && ` ${landingNote}`}</span>
           <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => { location.hash = 'dns' }}>Show all</button>
         </div>
       )}
@@ -897,6 +903,7 @@ function DnssecHealth({ panelId, dnssec }) {
   const { COLORS } = useChartTheme()
   // The same counts as the Signing headline, from the same helper.
   const { rows, failed, publicRows, signed: signedCount, unsigned: unsignedCount, internal: internalCount } = signing(dnssec)
+  const cut = cutAt(dnssec.data)
   const signedShare = publicRows.length ? (signedCount / publicRows.length) * 100 : null
 
   // This panel used to say "worst 150" over `unsigned.slice(0, DNSSEC_CAP)` of
@@ -935,7 +942,7 @@ function DnssecHealth({ panelId, dnssec }) {
       span={2}
       title="Zone signing"
       right={
-        <span className="text-note text-muted">{dnssecPanelLabel(unsigned.length, DNSSEC_CAP)}</span>
+        <span className="text-note text-muted">{dnssecPanelLabel(unsigned.length, DNSSEC_CAP)}{cut !== null && unsigned.length > 0 ? ' in the zones read' : ''}</span>
       }
     >
       {dnssec.loading ? (
@@ -952,29 +959,34 @@ function DnssecHealth({ panelId, dnssec }) {
           <dl className="dns-stats">
             <div>
               <dt>Not signed</dt>
-              <dd style={unsignedCount > 0 ? { color: COLORS.warn } : undefined}>{unsignedCount.toLocaleString()}</dd>
+              <dd style={unsignedCount > 0 ? { color: COLORS.warn } : undefined}>{plusIf(dnssec.data, unsignedCount)}</dd>
             </div>
             <div>
               <dt>Signed</dt>
-              <dd>{signedCount.toLocaleString()}</dd>
+              <dd>{plusIf(dnssec.data, signedCount)}</dd>
             </div>
             {signedShare != null && (
               <div>
-                <dt><Tip tip={`Of the ${publicRows.length.toLocaleString()} zones with public names.`}>Signed share</Tip></dt>
+                <dt><Tip tip={`Of the ${publicRows.length.toLocaleString()} zones with public names${cut !== null ? ' that were read' : ''}.`}>{cut !== null ? 'Signed share of those read' : 'Signed share'}</Tip></dt>
                 <dd>{signedShare.toFixed(1)}%</dd>
               </div>
             )}
             <div>
               <dt><Tip tip="Reverse zones and names such as .local or .lab, which need no signing.">Internal</Tip></dt>
-              <dd className="text-muted">{internalCount.toLocaleString()}</dd>
+              <dd className="text-muted">{plusIf(dnssec.data, internalCount)}</dd>
             </div>
           </dl>
           {publicRows.length === 0 ? (
-            <Empty>no zones with public names</Empty>
+            <Empty>{cut !== null ? 'no zones with public names in the part read' : 'no zones with public names'}</Empty>
           ) : unsigned.length === 0 ? (
-            <Empty>all zones with public names are signed</Empty>
+            <Empty>{cut !== null ? 'no unsigned public zones in the part read' : 'all zones with public names are signed'}</Empty>
           ) : (
             <DataTable rows={tableRows} columns={columns} maxHeight={260} rowCap={DNSSEC_CAP} rowKey={(r) => r._k} />
+          )}
+          {cut !== null && (
+            <p data-signing-partial="" className="mt-1 text-note text-dim">
+              {readNote(dnssec.data, 'zones')} An unsigned zone may be missing from this list.
+            </p>
           )}
         </>
       )}
@@ -1030,7 +1042,7 @@ function RpzPanel({ panelId, rpz }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Blocklist zones" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'zone') : ''}{rpz.error && rpz.data && !rpz.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={3} title="Blocklist zones" right={<span className="text-note text-muted">{rows.length ? countOf(countPlus(rpz.data, total), 'zone') : ''}{rpz.error && rpz.data && !rpz.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {rpz.loading ? (
         <Skeleton h={200} />
       ) : (rpz.error && !rpz.data) || status === 'error' ? (
@@ -1071,7 +1083,7 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Load-balanced names" right={<span className="text-note text-muted">{rows.length ? countOf(total, 'name') : ''}{dtcLbdn.error && dtcLbdn.data && !dtcLbdn.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={3} title="Load-balanced names" right={<span className="text-note text-muted">{rows.length ? countOf(countPlus(dtcLbdn.data, total), 'name') : ''}{dtcLbdn.error && dtcLbdn.data && !dtcLbdn.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {dtcLbdn.loading ? (
         <Skeleton h={200} />
       ) : (dtcLbdn.error && !dtcLbdn.data) || status === 'error' ? (
