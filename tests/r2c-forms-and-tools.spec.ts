@@ -177,7 +177,7 @@ test('R2-E9: AI asks plain questions', async ({ page }) => {
 
 // R2-E10: example hints start with "e.g.".
 test('R2-E10: Made with Bloxsmith hints start with "e.g."', async ({ page }) => {
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   const box = page.getByRole('search', { name: 'Find something to delete' }).getByRole('textbox');
   await expect(box).toHaveAttribute('placeholder', /^e\.g\. /);
 });

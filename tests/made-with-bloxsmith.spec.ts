@@ -100,7 +100,7 @@ test('something else is found and its check says it was not made by Bloxsmith', 
     finds.push(new URL(r.request().url()).search);
     return r.fulfill(json({ ok: true, results: [{ id: 'dns/record/r9', label: 'printer.example.com A {"address":"10.1.1.9"}' }] }));
   });
-  await page.goto('/#made');
+  await page.goto('/#made?other=1');
   await page.getByRole('textbox', { name: 'Name or address' }).fill('printer');
   await page.getByRole('button', { name: 'Find item' }).click();
   await expect(page.locator('[data-found] li')).toHaveCount(1);

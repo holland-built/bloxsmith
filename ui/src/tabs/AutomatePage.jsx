@@ -37,6 +37,9 @@ const Recent = lazy(() => import('../components/AutomateRecent.jsx'))
 const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
 const PlanResults = lazy(() => import('../components/PlanResults.jsx'))
 
+// Deleting an item Bloxsmith did not make has its own view (Made.jsx).
+const DELETE_OTHER = '#made?other=1'
+
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
 
@@ -259,6 +262,7 @@ export default function AutomatePage() {
                       onClick={() => { setListOpen(false); if (id === job) focusJob(id) }}>{title}</JobLink>
                   </li>
                 ))}
+                {group === 'Change or remove' && <li><JobLink href={DELETE_OTHER}>Delete another item</JobLink></li>}
               </ul>
             </div>
           ))}
@@ -290,6 +294,10 @@ export default function AutomatePage() {
         </div>
       </div>
       </div>
+      {/* The quick forms and Edit hide the job list, so its link is here too. */}
+      {switches.product && (quickForm || job === 'edit') && (
+        <p><a href={DELETE_OTHER} className={`text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>Delete another item</a></p>
+      )}
       <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
     </div>
   )
