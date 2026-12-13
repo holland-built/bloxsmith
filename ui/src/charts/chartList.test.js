@@ -12,7 +12,7 @@ test('the approved list owns all sixteen types, sizes, state roles and unknown-t
   assert.equal(charts.chartList.bars.size, charts.chartSizes.plot)
   assert.equal(charts.chartList.stateRing.size, charts.chartSizes.plot)
   assert.equal(charts.chartList.addressUse.size, 120)
-  assert.equal(charts.addressSquareLimit, 254)
+  assert.equal(charts.addressSquareLimit, 256)
   assert.equal(charts.chartList.number.size, charts.chartSizes.number)
   assert.deepEqual(charts.stateColours, { ok: 'var(--color-status-success-quiet)', warn: 'var(--color-status-warning)', crit: 'var(--color-status-error)', unknown: 'var(--color-chart-other)' })
   assert.throws(() => charts.chartType('pie'), /Unknown chart type: pie/)

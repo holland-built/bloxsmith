@@ -69,7 +69,38 @@ test('249 of 254 shows 98%, five left and one square for each address, at most 1
   expect(await squares.locator('i[title], i[aria-label]').count()).toBe(0);
 });
 
-test('255 addresses draw the share bar; unknown counts draw neither and never read as zero', async ({ page }) => {
+test('a /24 as the live server counts it, 256 sent as text, draws 256 squares at most 120px high; 257 draws the share bar', async ({ page }) => {
+  let use: unknown;
+  await answer(page, 'network', () => ok([{ ...DALLAS, utilization: use }]));
+  const item = page.locator('[data-item-page="network"]');
+  const squares = item.locator('.chart-address-squares');
+  const cases = [
+    [{ total: '256', used: '2', free: '254', utilization: 1 }, '254 addresses left', '2 of 256 used', 254],
+    [{ total: 256, used: 251, free: 5, utilization: 98 }, '5 addresses left', '251 of 256 used', 5],
+  ] as const;
+  for (const width of [1440, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [i, [u, left, key, free]] of cases.entries()) {
+      use = u;
+      await page.goto(`/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/live-${width}-${i}`);
+      await expect(item.locator('[data-addresses="known"]')).toContainText(left);
+      await expect(item).toContainText(key);
+      await expect(squares.locator('i')).toHaveCount(256);
+      await expect(squares.locator('i[data-free]')).toHaveCount(free);
+      expect((await squares.boundingBox())!.height).toBeLessThanOrEqual(120);
+      // All of them are inside the picture, none cut off by its height.
+      expect(await squares.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+      await expect(item.locator('.chart-share-track')).toHaveCount(0);
+    }
+  }
+  use = { total: '257', used: '200', free: '57', utilization: 78 };
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/live-257');
+  await expect(item).toContainText('200 of 257 used');
+  await expect(item.locator('.chart-share-track')).toBeVisible();
+  await expect(squares).toHaveCount(0);
+});
+
+test('above 256 addresses the share bar is drawn; unknown counts draw neither and never read as zero', async ({ page }) => {
   let use: unknown;
   await answer(page, 'network', () => ok([{ ...DALLAS, utilization: use }]));
   const item = page.locator('[data-item-page="network"]');
@@ -78,10 +109,10 @@ test('255 addresses draw the share bar; unknown counts draw neither and never re
     await page.goto(`/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/case-${n}`);
     await expect(item.locator('[data-addresses]')).toBeVisible();
   };
-  await open({ total: 255, used: 200 }, 1);
+  await open({ total: 510, used: 200 }, 1);
   await expect(item.locator('.chart-share-track')).toBeVisible();
   await expect(item.locator('.chart-address-squares')).toHaveCount(0);
-  await expect(item).toContainText('200 of 255 used');
+  await expect(item).toContainText('200 of 510 used');
   const bad = [{ utilization: 98 }, { total: 254 }, { total: 254, used: 300 }, { total: 254, used: 249, free: 99 }, {}];
   for (const [i, u] of bad.entries()) {
     await open(u, i + 2);
@@ -392,4 +423,10 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 720, 390
   await expect(page.locator('[data-item-page="network"] .chart-address-squares')).toBeVisible();
   await check();
   await shot('network');
+  // The same page with the counts the live server sends for a /24.
+  await answer(page, 'network', () => ok([{ ...DALLAS, utilization: { total: '256', used: '251', free: '5', utilization: 98 } }]));
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/live');
+  await expect(page.locator('[data-item-page="network"] .chart-address-squares i')).toHaveCount(256);
+  await check();
+  await shot('network-256');
 });

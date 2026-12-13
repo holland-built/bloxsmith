@@ -67,7 +67,7 @@ test('plots are 104 high, rings 110, and loading holds the approved space', asyn
   for (const id of ['splitBar', 'stateRing']) expect((await box(page, `${id}-typical`).locator('.chart-split-track').boundingBox())!.height, id).toBe(28);
 });
 
-test('addresses: one square each up to 254 and at most 120 high, the share bar above that, nothing when the count cannot be right', async ({ page }) => {
+test('addresses: one square each up to 256 and at most 120 high, the share bar above that, nothing when the count cannot be right', async ({ page }) => {
   for (const width of [390, 1440]) {
     await open(page, 'light', width);
     const typical = box(page, 'addressUse-typical');
@@ -77,6 +77,11 @@ test('addresses: one square each up to 254 and at most 120 high, the share bar a
     // Every square is inside the picture, not cut off by its height.
     expect(await typical.locator('.chart-address-squares').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
     await expect(typical.locator('.chart-address-key')).toContainText('249 of 254 used');
+    // A whole /24 as Infoblox counts it is the fullest picture there is.
+    const most = box(page, 'addressUse-many').locator('.chart-address-squares');
+    await expect(most.locator('i')).toHaveCount(256);
+    expect((await most.boundingBox())!.height).toBeLessThanOrEqual(120);
+    expect(await most.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
     expect((await box(page, 'addressUse-loading').locator('> :last-child').boundingBox())!.height).toBe(120);
   }
   await expect(box(page, 'addressUse-typical').getByRole('img')).toHaveAttribute('aria-description', '10.30.0.0/24: 249 of 254 used, 5 free.');

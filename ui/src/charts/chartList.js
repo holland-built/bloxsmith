@@ -10,7 +10,7 @@ export const splitColours = Object.freeze({ ok: 'var(--color-status-success)', w
 export const otherColour = 'var(--color-chart-other)'
 export const quietStateColours = Object.freeze({ ...splitColours, ok: otherColour, unknown: otherColour })
 /** One square per address only up to this many; a bigger network gets the share bar. */
-export const addressSquareLimit = 254
+export const addressSquareLimit = 256
 export const addressColours = Object.freeze({ ok: seriesColours[0], warn: 'var(--color-address-used)', crit: 'var(--color-address-used)' })
 export const shapeLimits = Object.freeze({ light: 4, dark: 6 })
 
@@ -28,7 +28,7 @@ export const chartList = Object.freeze({
   splitBar: entry('One wide bar that shows a state', 'Show how a whole splits into healthy, needs review and problem.', `${rows} Each row says ok, warn, crit, unknown or other.`, chartSizes.plot, splitColours, 'A number, name and percentage under the bar for each part.', 'Every number.'),
   stateRows: entry('A bar for each state', 'Compare states as shares of the whole.', `${rows} Each row says ok, warn, crit, unknown or other.`, chartSizes.plot, quietStateColours, 'A name, number and percentage on each row.', 'Every number; percentages use the total of the rows.'),
   shareBar: entry('A share of the whole', 'Show one count out of a total.', 'One row with a name, value, total and state.', 30, quietStateColours, 'No legend.', 'The count and total are in the tip.'),
-  addressUse: entry('Which addresses are used', 'Show how full one network is.', 'One row with a name, value, total and state. Leave the row out when the count is not known.', chartSizes.addressUse, addressColours, 'Used and free counts under the picture.', 'Every number. One square for each address up to 254; above that, the share of the whole.'),
+  addressUse: entry('Which addresses are used', 'Show how full one network is.', 'One row with a name, value, total and state. Leave the row out when the count is not known.', chartSizes.addressUse, addressColours, 'Used and free counts under the picture.', 'Every number. One square for each address up to 256; above that, the share of the whole.'),
   trendLine: entry('A small trend line', 'Show the shape of recent readings.', 'Rows with a name and value; null leaves a gap.', 30, seriesColours[0], 'No legend.', 'Readings are described for screen readers.'),
   ring: entry('Ring', 'Show how a whole splits into a few kinds.', rows, chartSizes.ring, seriesColours, 'Names and numbers above the ring; top seven plus Other after eight kinds.', 'Total in the center.'),
   stateRing: entry('State bar', 'Show how many are healthy, need review or have a problem.', `${rows} Each row says ok, warn, crit, unknown or other.`, chartSizes.plot, splitColours, 'A number, name and percentage under the bar for each part.', 'Every number; percentages use the rows.'),
