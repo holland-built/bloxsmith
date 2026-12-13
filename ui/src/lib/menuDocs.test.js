@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES, movedAddress } from './automateJobs.js'
-import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
+import { PAGE_INDEXES, PAGE_LINES } from './pageIndexes.js'
+import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
 import { navPages } from './navPages.js'
 import * as help from './panelHelp.js'
 
@@ -33,7 +34,7 @@ test('existing page addresses still reach a page and old job links keep their an
 })
 
 test('every page and every job has a Help heading with exactly its own name, and nothing else does', () => {
-  const names = new Set([...tabs.map((t) => t.label), ...Object.values(JOB_TITLES)])
+  const names = new Set([...tabs.map((t) => t.label), ...groups.filter((g) => PAGE_INDEXES[g.id]).map((g) => g.label), ...Object.values(JOB_TITLES)])
   assert.deepEqual(sections.map((s) => s[1]).toSorted(), [...names].toSorted())
 })
 
@@ -99,6 +100,28 @@ test('each group holds exactly its own pages, in the picked order, and none is h
   const starts = navPages(groups.find((g) => g.label === 'Demos'), tabs).filter((t) => t.heading).map((t) => [t.id, t.heading])
   assert.deepEqual(starts, [['demo-ready', 'Prepare a demo account'], ['protected-demo', 'Samples only']])
   assert.ok(app.includes('GROUPS must cover every TABS id exactly once'))
+})
+
+test('Investigate, Demos and Reports each list exactly their group, with a line for every page', () => {
+  assert.deepEqual(Object.keys(PAGE_INDEXES), ['investigate', 'demos', 'reports'])
+  assert.deepEqual(INDEX_IDS, Object.keys(PAGE_INDEXES))
+  for (const [id, columns] of Object.entries(PAGE_INDEXES)) {
+    const group = groups.find((g) => g.id === id)
+    assert.equal(columns.length, 2, id)
+    assert.deepEqual(columns.flatMap((c) => c.pages).toSorted(), group.tabIds.toSorted(), id)
+    for (const page of group.tabIds) assert.match(PAGE_LINES[page] || '', /[.?]$/, page)
+  }
+  assert.deepEqual(Object.keys(PAGE_LINES).toSorted(), Object.values(PAGE_INDEXES).flat().flatMap((c) => c.pages).toSorted())
+  // Real work and samples never share a column, here or in the menu.
+  const demos = groups.find((g) => g.id === 'demos')
+  for (const c of PAGE_INDEXES.demos) for (const page of c.pages) assert.equal(demos.subheadings[page], c.heading, page)
+  assert.deepEqual(PAGE_INDEXES.demos.filter((c) => c.real).map((c) => c.heading), ['Prepare a demo account'])
+})
+
+test('the index page types no page name and asks the server for nothing', () => {
+  const source = read('../components/PageIndex.jsx')
+  for (const { label } of tabs) assert.ok(!source.includes(`'${label}'`) && !source.includes(`>${label}<`), label)
+  assert.doesNotMatch(source, /useApi|fetch|useWriteTarget|EventSource|lib\/api/)
 })
 
 test('every page and job is still found by its old name', () => {

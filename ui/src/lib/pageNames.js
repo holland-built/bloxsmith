@@ -67,6 +67,10 @@ export const PAGE_WORDS = {
   visibility: 'visibility\nassessment',
 }
 
+// The menu groups that have a page of their own, at #<group id>. What is on
+// each is in pageIndexes.js, which loads with the page.
+export const INDEX_IDS = ['investigate', 'demos', 'reports']
+
 export const JOB_WORDS = {
   describe: 'plan it',
   ip: PAGE_WORDS.selfservice,

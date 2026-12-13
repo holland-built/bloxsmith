@@ -173,11 +173,24 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 		return
 	}
 
-	// Preview: the builder's own dry run. Nothing is recorded.
+	// Preview: the builder's own dry run. Nothing is recorded. The reply names
+	// the account it was made for ("" when that cannot be told), and the page
+	// sends it back with the Build.
 	if dry, ok := b["dry"].(bool); !ok || dry {
 		res, status := job.build(d, r, in, true)
+		if res != nil {
+			res["account"], _ = d.requestIdentity(r)
+		}
 		d.json(w, r, status, res)
 		return
+	}
+	// A caller that previewed nothing (the AI tools, older pages) sends no
+	// account and runs as before.
+	if previewed, sent := b["account"]; sent {
+		if why := d.previewRefusal(r, anyStr(previewed)); why != "" {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": why})
+			return
+		}
 	}
 
 	l := d.ledger()
@@ -362,6 +375,21 @@ var removeOrder = []string{"demo_server", "host", "dns_record", "address", "dhcp
 var removeKinds = map[string]string{"dns_record": "dns/record", "address": "ipam/address", "subnet": "ipam/subnet",
 	"host": "ipam/host", "dhcp_range": "ipam/range", "dns_zone": "dns/auth_zone",
 	"address_block": "ipam/address_block", "dns_view": "dns/view", "ip_space": "ipam/ip_space"}
+
+// previewRefusal says why a Build must not run on the account in use now, or ""
+// when its preview was made for that account.
+func (d *Deps) previewRefusal(r *http.Request, previewed string) string {
+	now, unknown := d.requestIdentity(r)
+	switch {
+	case unknown != "":
+		return "Bloxsmith cannot tell which Infoblox account this is, so nothing was made: " + unknown
+	case previewed == "":
+		return "The preview could not tell which Infoblox account it was for, so nothing was made. Press Preview again."
+	case previewed != now:
+		return "This was previewed on another Infoblox account, so nothing was made. Press Preview again to check it on this one."
+	}
+	return ""
+}
 
 // accountRefusal says why something recorded on one account must not be removed
 // by this request, or "" when it was made on the account in use now. On any

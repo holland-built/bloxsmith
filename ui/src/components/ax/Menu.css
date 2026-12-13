@@ -24,6 +24,7 @@
   color: var(--color-field-txt); font-size: var(--text-copy); font-family: inherit;
   text-align: left; text-decoration: none; cursor: pointer;
 }
+.ax-menu-host .ax-menu-group { margin-top: 6px; font-weight: 600; color: var(--color-txt); }
 .ax-menu-host .ax-menu-row[aria-current='page'] { background: var(--color-pick-bg); color: var(--color-txt); font-weight: 600; }
 .ax-menu-host .ax-menu-row:focus { background: transparent; color: var(--color-txt); }
 .ax-menu-host .ax-menu-row[aria-current='page']:focus { background: var(--color-pick-bg); }

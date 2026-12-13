@@ -16,15 +16,19 @@ const isDeviceWord = (q) => /^[a-z0-9][\w-]{0,61}[a-z0-9]$/i.test(q) && /[\d-]/.
  * address form; asking for a chart opens the chart builder; anything else is a
  * question for the AI, which arrives typed in but not sent. A network that is
  * not valid goes nowhere: its hash is null and `says` is the reason.
+ * `opens` says whether an address is switched on (Settings); one that is off is
+ * never offered.
  */
-export function oneBoxTarget(input) {
+export function oneBoxTarget(input, opens = () => true) {
   const q = String(input ?? '').trim()
   if (!q) return null
-  if (classifyIndicator(q) || isDeviceWord(q)) return { hash: `dossier?q=${encodeURIComponent(q)}`, says: 'Look it up' }
-  if (isBadNetwork(q)) return { hash: null, says: isIPv4(q.split('/')[1]) ? 'Use a size such as /24' : 'Not a valid network' }
-  if (WANTS_ADDRESS.test(q)) return { hash: 'automate?job=ip', says: 'Reserve an IP' }
-  if (WANTS_CHART.test(q)) return { hash: 'chart', says: 'Open Build a chart' }
-  return { hash: `ai?q=${encodeURIComponent(q)}`, says: 'Ask the AI' }
+  const routes = []
+  if (classifyIndicator(q) || isDeviceWord(q)) routes.push({ hash: `dossier?q=${encodeURIComponent(q)}`, says: 'Look it up' })
+  else if (isBadNetwork(q)) return { hash: null, says: isIPv4(q.split('/')[1]) ? 'Use a size such as /24' : 'Not a valid network' }
+  if (WANTS_ADDRESS.test(q)) routes.push({ hash: 'automate?job=ip', says: 'Reserve an IP' })
+  if (WANTS_CHART.test(q)) routes.push({ hash: 'chart', says: 'Open Build a chart' })
+  routes.push({ hash: `ai?q=${encodeURIComponent(q)}`, says: 'Ask the AI' })
+  return routes.find((r) => opens(r.hash)) ?? { hash: null, says: 'No match' }
 }
 
 /** The question a `#ai?q=…` link carries, or ''. */

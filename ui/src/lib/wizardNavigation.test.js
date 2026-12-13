@@ -484,14 +484,15 @@ test('Create a network opens the guided form, whose Preview posts the network jo
   assert.equal(wizard.length, 1)
   const sent = []
   const flow = mount('../tabs/Automate.jsx', 'useDeskFlow', {
-    authFetch: async (url, options) => { sent.push([url, options.method, JSON.parse(options.body)]); return { ok: true, data: { ok: true } } },
+    authFetch: async (url, options) => { sent.push([url, options.method, JSON.parse(options.body)]); return { ok: true, data: { ok: true, account: 'env/a' } } },
   }, wizard[0].props.job)
   const input = { space: 's', block_id: 'b', cidr: 26, name: 'lab' }
   await flow.current.runPreview(input)
   await flow.render().runBuild(input, () => 'Done.')
   assert.deepEqual(sent, [
     ['/api/desk/run', 'POST', { job: 'network', input, dry: true }],
-    ['/api/desk/run', 'POST', { job: 'network', input, dry: false }],
+    // The account the preview was made for goes back with the Build.
+    ['/api/desk/run', 'POST', { job: 'network', input, dry: false, account: 'env/a' }],
   ])
   // More options is the only way to the long form.
   assert.equal(nodes(automatePage({ job: 'network', more: '1' }).page.current, (n) => n.props['onMore']).length, 0)

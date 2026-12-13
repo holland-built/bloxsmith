@@ -42,7 +42,7 @@
    letter a line (seen at 768px, where it ran down the whole screen). The phone
    layout below lays this out differently (display: contents). */
 .frame-where { flex: 1; min-width: 10rem; display: flex; align-items: center; gap: 8px; }
-.frame-phone-logo { display: none; }
+.frame-lead, .frame-phone-logo { display: none; }
 .frame-logo { flex: none; display: inline-grid; place-items: center; cursor: pointer; border-radius: var(--radius-control); }
 .frame-search { flex: 0 1 380px; min-width: 0; }
 .frame-tools { flex: none; display: flex; align-items: center; gap: 4px; }
@@ -50,6 +50,15 @@
   width: 36px; height: 36px; border-color: transparent; background: transparent; border-radius: var(--radius-control);
 }
 .frame-phone-search { display: none; }
+/* Ask AI sits beside Search: words on a computer, the chat mark on a phone. */
+.frame-ask {
+  flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px;
+  border-radius: var(--radius-control); color: var(--color-txt); font-size: var(--text-copy); font-weight: 600;
+  text-decoration: none; white-space: nowrap;
+}
+.frame-ask svg { display: none; }
+.frame-ask[aria-current='page'] { background: var(--frame-tint); }
+.frame-ask:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
 /* The connection: the whole name, never cut. */
 .frame-conn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 0; background: none; border: 0; text-align: start; }
@@ -97,7 +106,7 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 .frame-rail[data-full] .frame-nav { padding-inline: 8px; }
 
 @media (hover: hover) {
-  .frame-icon:hover, .frame-menu-btn:hover, .frame-refresh button:not(:disabled):hover, .frame-tools [data-theme-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
+  .frame-ask:hover, .frame-icon:hover, .frame-menu-btn:hover, .frame-refresh button:not(:disabled):hover, .frame-tools [data-theme-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
 }
 
 /* The first Tab stop: off screen until it has focus. */
@@ -122,7 +131,8 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
    Keep every control reachable by letting its rows wrap. */
 @media (min-width: 768px) and (max-width: 1100px) {
   .frame-top { flex-wrap: wrap; }
-  .frame-search { order: 3; flex: 1 0 100%; }
+  /* Search and Ask AI take the second row together. */
+  .frame-search { flex: 1 0 calc(100% - 100px); }
   .frame-tools { flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
 }
 
@@ -135,11 +145,13 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
   .frame-top { padding: 6px 12px; gap: 6px; flex-wrap: wrap; }
   /* The account line goes under the icons, on a line of its own, so the name and
      "Changes allowed" read across the screen instead of in four short lines
-     squeezed beside the icons. display: contents lets the logo, menu and
-     account line take part in the header's own rows. */
-  .frame-where { display: contents; }
-  .frame-where > :has(> .frame-conn) { order: 2; flex-basis: 100%; min-width: 0; }
-  .frame-tools { order: 1; margin-inline-start: auto; }
+     squeezed beside the icons. HeaderOrder.jsx puts it last. */
+  .frame-lead { flex: none; display: flex; align-items: center; gap: 6px; }
+  .frame-where { flex-basis: 100%; min-width: 0; }
+  .frame-phone-search { margin-inline-start: auto; }
+  .frame-ask { justify-content: center; width: 36px; padding: 0; color: var(--color-muted); }
+  .frame-ask svg { display: block; }
+  .frame-ask span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* On a phone the list spans the header, which is its positioning parent. */
   .frame-tenant { position: static; }
   .frame-tenant-list { left: 8px; right: 8px; width: auto; min-width: 0; max-width: none; }
@@ -157,6 +169,9 @@ button.frame-conn { cursor: pointer; border-radius: var(--radius-control); }
 /* menu groups */
 .menu-group-note, .menu-subheading { --text-label: 13px; }
 .menu-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-txt); font-weight: 650; text-align: start; cursor: pointer; }
+.menu-group-row { display: flex; align-items: center; gap: 2px; }
+.menu-group-link { flex: 1; min-width: 0; min-height: 40px; padding-block: 9px; font-weight: 650; }
+.menu-group-link + .menu-group-heading { flex: none; width: 40px; justify-content: flex-end; }
 .menu-group-note { padding: 0 10px 4px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-subheading { padding: 10px 10px 2px; font-size: var(--text-label); color: var(--color-muted); }
 .menu-page { display: block; min-height: 36px; padding: 7px 10px; border-radius: var(--radius-control); color: var(--color-txt); text-decoration: none; overflow-wrap: anywhere; }

@@ -341,8 +341,19 @@ function BudgetLine({ budget }) {
 }
 
 const NO_ACCOUNT = "Couldn't tell which Infoblox account is in use, so this was not asked."
+const ACCOUNT_UNKNOWN = "Couldn't tell which Infoblox account this question was opened on, so it was not asked. Press Ask to ask it on the account in use now."
 const ACCOUNT_MOVED = 'The account changed, so that question was not asked. Ask it again here.'
 const NOT_KEPT = "Couldn't confirm this answer came from this account, so it was not kept."
+
+// The question an AI link brought, kept on its own entry in the browser's
+// history with the account it was opened on, so a reload or Back finds it.
+const onAiPage = () => /^#ai(\?|$)/.test(location.hash)
+const readLinkDraft = () => (onAiPage() && history.state?.aiDraft) || null
+function writeLinkDraft(draft) {
+  if (!onAiPage()) return
+  const { aiDraft: _old, ...rest } = history.state || {}
+  history.replaceState(draft ? { ...rest, aiDraft: draft } : rest, '', location.pathname + location.search + '#ai')
+}
 
 function ChatCard({ panelId }) {
   const { COLORS } = useChartTheme()
@@ -351,6 +362,9 @@ function ChatCard({ panelId }) {
   // that emptied the box, and must not take the sent question for a new one.
   const inputNow = useRef('')
   const setInput = (v) => { inputNow.current = v; setText(v) }
+  // The link's question while it waits in the box (writeLinkDraft), or null.
+  const draft = useRef(null)
+  const keepDraft = (next) => { draft.current = next; writeLinkDraft(next) }
   const [busy, setBusy] = useState(false)
   const [stopped, setStopped] = useState(false)
   // The chat of one account (lib/aiChat.js). account is '' until the server has
@@ -381,15 +395,20 @@ function ChatCard({ panelId }) {
   // answer, and whenever the reader comes back to the window.
   const asking = useRef(null)
   const lastAccount = useRef('')
+  // The read made as the page opened. Its answer is the account the page was
+  // opened on, so it counts even when a newer read overtakes it.
+  const first = useRef(null)
   const check = async () => {
     let read = asking.current = readAccount()
+    first.current ??= read
     let account = await read
     while (read !== asking.current) {
       read = asking.current
       account = await read
     }
     // What was typed for one account does not carry into the next.
-    if (account && lastAccount.current && account !== lastAccount.current) setInput('')
+    const was = lastAccount.current || await first.current
+    if (account && was && account !== was) setInput('')
     if (account) lastAccount.current = account
     if (account !== chatRef.current.account) put({ account, items: readChat(account) })
     return account
@@ -485,8 +504,7 @@ function ChatCard({ panelId }) {
     wasBusy.current = busy
   }, [busy])
 
-  // Every question passes here: typed, a suggestion, or #ai?q= from the header
-  // box. Until the notice is understood for the provider host, it waits in the
+  // Every question passes here: typed or a suggestion. Until the notice is understood for the provider host, it waits in the
   // box instead of being sent.
   const submit = (qArg) => {
     const q = String(qArg != null ? qArg : input).trim()
@@ -496,10 +514,13 @@ function ChatCard({ panelId }) {
     const run = start(q)
     // Selected at once, so typing the next question replaces this one.
     if (document.activeElement === inRef.current) inRef.current.select()
-    // The account this question was written for.
-    const from = lastAccount.current
+    // The account this question was written for. Before the first check has
+    // answered this is the wait for that answer.
+    const writtenFor = lastAccount.current || first.current
+    const link = draft.current?.q.trim() === q ? draft.current : null
     // The account is read last, so nothing is waited on between it and sending.
     readEgress().then(async (e) => {
+      const from = await writtenFor
       const account = await check()
       setEgress(e)
       if (run.ctl.signal.aborted) return
@@ -516,6 +537,12 @@ function ChatCard({ panelId }) {
         put({ account: '', items: [{ role: 'assistant', error: NO_ACCOUNT, question: q }] })
         return
       }
+      if (link && (!from || link.unknown)) {
+        finish(run)
+        keepDraft({ q: link.q, account })
+        append(account, { role: 'assistant', error: ACCOUNT_UNKNOWN })
+        return
+      }
       send(run, account)
     })
   }
@@ -523,6 +550,7 @@ function ChatCard({ panelId }) {
   const send = (run, account) => {
     const { q, ctl } = run
     run.account = account
+    if (draft.current?.q.trim() === q) keepDraft(null)
     const context = chatContext(chatRef.current.items)
     append(account, { role: 'user', text: q })
     // The question stays in the box while it is answered, selected, so typing
@@ -658,18 +686,33 @@ function ChatCard({ panelId }) {
   }
 
   // A question from the header box or an "Ask why" link arrives as #ai?q=…
-  // and is asked straight away. The q is then taken off the address, so a
-  // reload or Back doesn't ask (and spend tokens) a second time.
-  const submitRef = useRef(submit)
-  submitRef.current = submit
+  // and waits in the box: only Ask or Enter sends it. The q moves from the
+  // address to the history entry, where an edit follows it and sending or
+  // emptying the box ends it.
+  useEffect(() => {
+    if (draft.current && input !== draft.current.q) keepDraft(input ? { ...draft.current, q: input } : null)
+  }, [input])
   useEffect(() => {
     const take = () => {
       // Only this page's own links: a search from the header is leaving for
       // #dossier?q=, and that name must not be sent to the AI as a question.
-      const q = /^#ai\?/.test(location.hash) ? questionFromHash(location.hash) : ''
-      if (!q) return
-      history.replaceState(null, '', location.pathname + location.search + '#ai')
-      submitRef.current(q)
+      const q = onAiPage() ? questionFromHash(location.hash) : ''
+      const next = q ? { q, account: lastAccount.current } : readLinkDraft()
+      if (!next) return
+      // Left before its account was known, so this visit's account may be another.
+      if (!q && !next.account) next.unknown = true
+      keepDraft(next)
+      // Opened on an account before this visit: the next check compares with it.
+      if (next.account) lastAccount.current = next.account
+      else if (!next.unknown) {
+        if (!first.current) checkRef.current()
+        first.current.then((account) => {
+          if (account && alive.current && draft.current === next) keepDraft({ ...draft.current, account })
+        })
+      }
+      setInput(next.q)
+      // After the page's own focus move, so Enter sends what the link brought.
+      requestAnimationFrame(() => inRef.current?.focus())
     }
     take()
     window.addEventListener('hashchange', take)
@@ -687,6 +730,12 @@ function ChatCard({ panelId }) {
       }}
     />
   )
+
+  // A held key never asks: holding Enter in Search opens the question here and
+  // moves the cursor to it, and the same press must not go on to send it.
+  const noHeldEnter = (e) => {
+    if (e.key === 'Enter' && e.repeat && !e.shiftKey) { e.preventDefault(); e.stopPropagation() }
+  }
 
   const composer = (
     <div className="flex items-end gap-2">
@@ -724,7 +773,7 @@ function ChatCard({ panelId }) {
   return (
     <Card panelId={panelId} title="Ask AI" span={6}>
       {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
-      <div ref={chatBox} style={items.length ? undefined : { height: 'auto' }} className={`ai-chat mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
+      <div ref={chatBox} onKeyDownCapture={noHeldEnter} style={items.length ? undefined : { height: 'auto' }} className={`ai-chat mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
         <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know or do?</p>
         {composer}
         {/* Always here, so a screen reader hears it change. */}

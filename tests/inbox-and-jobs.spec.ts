@@ -127,7 +127,7 @@ test('a quiet day says "None open" on every service row', async ({ page }) => {
   await expect(page.locator('[data-board] [data-board-row="Other"]')).toHaveCount(0);
 });
 
-test('the box looks up an address, and asks the AI a question once', async ({ page }) => {
+test('the box looks up an address, and a question waits in the chat until it is sent', async ({ page }) => {
   await feeds(page, {});
   let asked = 0;
   await page.route('**/api/query', (r) => { asked++; return r.fulfill(json({ answer: 'x' })); });
@@ -141,7 +141,14 @@ test('the box looks up an address, and asks the AI a question once', async ({ pa
   await page.goto('/#overview');
   await page.locator('[data-onebox]').fill('Which hosts are offline?');
   await page.locator('[data-onebox]').press('Enter');
-  // Asked straight away, then the q leaves the address so a reload doesn't ask again.
+  // The question is in the box and nothing is sent until Enter. The q leaves
+  // the address, so a reload doesn't put it back or ask it again.
+  const chat = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
+  await expect(chat).toHaveValue('Which hosts are offline?');
+  await expect(chat).toBeFocused();
+  await page.waitForTimeout(500);
+  expect(asked).toBe(0);
+  await chat.press('Enter');
   await expect(page.getByRole('log')).toContainText('Which hosts are offline?');
   await expect.poll(() => asked).toBe(1);
   await expect(page).toHaveURL(/#ai$/);
@@ -174,7 +181,7 @@ test('on a phone All pages holds the six groups without a duplicate bottom bar',
   await page.getByRole('button', { name: 'All pages', exact: true }).click();
   const menu = page.getByRole('menu', { name: 'All pages' });
   await expect(menu.getByRole('group')).toHaveCount(6);
-  await expect(menu.getByRole('menuitem')).toHaveCount(28);
+  await expect(menu.getByRole('menuitem')).toHaveCount(31);
   await expect(menu.getByRole('menuitem', { name: 'Regional sites', exact: true })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Check risky names', exact: true })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -204,15 +211,22 @@ test('while security events are still loading, the Security row does not say "No
   await expect(sec).toContainText('No open issues');
 });
 
-test('a second question from the header box while on the AI page is asked too', async ({ page }) => {
+test('a second question from the header box while on the AI page waits in the box too', async ({ page }) => {
   await feeds(page, {});
   const asked: string[] = [];
   await page.route('**/api/query', (r) => { asked.push(r.request().postDataJSON().question); return r.fulfill(json({ answer: 'x' })); });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/#ai?q=' + encodeURIComponent('Which hosts are offline?'));
+  const chat = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
+  await expect(chat).toHaveValue('Which hosts are offline?');
+  await chat.press('Enter');
   await expect.poll(() => asked).toEqual(['Which hosts are offline?']);
   const box = page.locator('header [data-onebox]');
   await box.fill('why are my subnets full?');
   await box.press('Enter');
+  await expect(chat).toHaveValue('why are my subnets full?');
+  await page.waitForTimeout(300);
+  expect(asked).toEqual(['Which hosts are offline?']);
+  await chat.press('Enter');
   await expect.poll(() => asked).toEqual(['Which hosts are offline?', 'why are my subnets full?']);
 });

@@ -2,7 +2,9 @@
 
 ### Moving around
 
-The menu has six groups. Overview holds the current picture, Morning review and Ask AI. Investigate holds the pages for finding out what is wrong. Make a change holds the jobs that change Infoblox. History shows what changed and lets you undo a job. Demos holds everything for preparing and practising a demo. Reports holds checks, results and charts. Click a group to open or close it. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
+The menu has six groups. Overview holds the current picture, Morning review and Ask AI. Investigate holds the pages for finding out what is wrong. Make a change holds the jobs that change Infoblox. History shows what changed and lets you undo a job. Demos holds everything for preparing and practising a demo. Reports holds checks, results and charts. Click the arrow beside a group to open or close it. Click the name Investigate, Demos or Reports to open a page that lists what is in that group, with one line about each page. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
+
+Ask AI is beside Search at the top of every page. It opens the chat and sends nothing. Type the name of a page or job in Search and press Enter to open it; older names such as Provision and Editor work too.
 
 Settings stays on the button at the top right. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
 
@@ -29,6 +31,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Overview | Read only |
 | Morning review | Read only |
 | Ask AI | Changes your Infoblox |
+| Investigate | Read only |
 | Networks and DHCP | Read only |
 | DNS | Copy or move zones and their records |
 | Devices and IP history | Manage or unmanage assets |
@@ -48,11 +51,13 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Changes by item | Read only |
 | Activity | Read only |
 | Undo a job | Changes your Infoblox |
+| Demos | Read only |
 | Build a demo | Changes your Infoblox |
 | Demo server | Changes your Infoblox |
 | Regional sites | Changes your Infoblox |
 | Build a lab | Changes your Infoblox |
 | Practise with a risky name | Read only |
+| Reports | Read only |
 | Check setup | Read only |
 | Grid health report | Read only |
 | Monthly results | Read only |
@@ -113,6 +118,20 @@ What it can change: Read only. It shows the latest network and security readings
 3. Check servers and DNS zones that need attention.
 
 Security Today shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Top Capacity Risks. The page normally refreshes every 30 seconds.
+
+## Investigate
+
+What it is for: Pick where to look when you want to find out what is wrong.
+When to use it: Use it when you have a question but do not know which page answers it.
+What it can change: Read only. Some of the pages it opens, such as Security events and Incidents, can change your Infoblox.
+
+### How do I find the right page?
+
+1. Read the question under each page name.
+2. Click the one closest to yours.
+3. Press Back to return to the list.
+
+A page that is switched off in Settings > Pages is not listed.
 
 <a id="network"></a>
 
@@ -290,6 +309,20 @@ Bloxsmith locks each entry so it can tell if anyone changed or removed one later
 
 Search only covers loaded entries. Routine nightly checks with no update share one row; open it to see each check. Failed checks and installed updates keep their own rows.
 
+## Reports
+
+What it is for: Pick a check, a result or a chart.
+When to use it: Use it when you need something to review or share.
+What it can change: Read only.
+
+### How do I open a report?
+
+1. Read the line under each report name.
+2. Click the report you need.
+3. Press Back to return to the list.
+
+Grid health report is listed only when it is turned on for the account, in Settings > Write access.
+
 <a id="health-check"></a>
 
 ## Check setup
@@ -375,6 +408,8 @@ What it can change: Changes your Infoblox. Questions only read; job forms can ma
 1. Type a question about your network.
 2. Press Enter to send it, or Shift+Enter for a new line.
 3. Open How I got this to check the readings behind the answer.
+
+A question you type in Search, or open from an Ask AI link, waits in the box. Nothing is sent until you press Ask or Enter. It is still there after a reload or Back. If the account changed since you opened it, Ask AI asks you to ask again instead of sending it.
 
 Stop ends the current question. New chat clears the conversation. A follow-up can use the last three questions and answers. Each Infoblox account has its own conversation.
 
@@ -622,6 +657,18 @@ Whole-job Remove and demo servers are separate from Undo all. Full forms have th
 It gets a new ID. Anything that pointed at the old one will not point at this one. Restore uses the saved copy and the fields shown in the preview; it does not recreate missing parents or restore old links to the item. An old row marked Deleted before Bloxsmith kept a copy cannot be restored. Unsupported kinds, deletes from another account and items already restored have no Restore link.
 
 A read-only account can preview, but Restore it stays off. If the preview is refused, its reason appears with no Restore it button. If Infoblox refuses the change, the result says Nothing was restored and gives the reason. If the answer is uncertain or the item was created but its history could not be saved, check the stated result in Infoblox before trying again. Escape closes the card.
+
+## Demos
+
+What it is for: Pick a way to practise, or prepare an account for a demo.
+When to use it: Use it before a customer call, or to try a job with sample items.
+What it can change: Read only. The list changes nothing, but every page under Prepare a demo account makes real changes.
+
+### How do I choose between samples and a demo account?
+
+1. Use Samples only to practise. Nothing in your Infoblox account changes.
+2. Use Prepare a demo account to create real items for a demo.
+3. Check the account name at the top of the page before you create anything, and never use a customer's account.
 
 ## Demo server
 

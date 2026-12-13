@@ -4,7 +4,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES } from './automateJobs.js'
 import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
-import { searchRows } from './searchRows.js'
+import { searchHits, searchRows } from './searchRows.js'
 
 // The app's own pages and jobs, as App.jsx hands them to the search.
 const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
@@ -44,4 +44,23 @@ test('every job is found by its own name at its own guided address', () => {
 
 test('an empty search lists every page once', () => {
   assert.deepEqual(searchRows(tabs, jobs, '').map((r) => r.id), tabs.map((t) => t.id))
+})
+
+const first = (q, on) => { const h = searchHits(tabs, jobs, q, on).hits[0]; return h && (h.hash || h.href?.slice(1) || h.id) }
+
+test('a page or job name comes before a question, old words included', () => {
+  assert.equal(first('Provision'), 'automate?job=network&more=1')
+  assert.equal(first('Editor'), 'automate?job=edit')
+  assert.equal(first('dns'), 'dns')
+  assert.equal(first('Which hosts are offline?'), 'ai?q=Which%20hosts%20are%20offline%3F')
+  assert.equal(first('10.80.0.5'), 'dossier?q=10.80.0.5')
+})
+
+test('nothing leads to a page that is switched off', () => {
+  for (const q of ['Which hosts are offline?', 'chart of DNS', 'give me an address', '10.80.0.5', 'printer-02']) {
+    assert.deepEqual(searchHits([], [], q, () => false), { hits: [], says: 'No match' }, q)
+  }
+  // Only what is off goes: the AI can still take a chart question.
+  assert.equal(first('chart of DNS', (hash) => !hash.startsWith('chart')), 'ai?q=chart%20of%20DNS')
+  assert.deepEqual(searchHits([], [], '10.0.0.0/33'), { hits: [], says: 'Not a valid network' })
 })
