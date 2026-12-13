@@ -721,9 +721,8 @@ test('R3-4: on a phone on its side the foot of the drawer scrolls with the list'
   await rows.first().focus();
   for (let i = 0; i < await rows.count(); i++) {
     if (i) await page.keyboard.press('Tab');
-    const at = await page.evaluate(() => { const b = document.activeElement!.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
-    expect(at.top, `row ${i + 1}`).toBeGreaterThanOrEqual(-1);
-    expect(at.bottom, `row ${i + 1}`).toBeLessThanOrEqual(376);
+    // Polled: the drawer is drawn a little small while it opens.
+    await expect.poll(() => page.evaluate(() => { const b = document.activeElement!.getBoundingClientRect(); return b.height > 20 && b.top >= -1 && b.bottom <= innerHeight + 1; }), { message: `row ${i + 1} is wholly on screen` }).toBe(true);
   }
   const last = foot(page).getByRole('button', { name: 'Open Settings' });
   await last.focus();

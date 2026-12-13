@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
@@ -452,11 +452,16 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       expect(await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
     }
     if (width < 768) await page.locator('header button[data-menu]').click();
+    // In a window under 480px high the drawer's foot scrolls with its list. Tried
+    // again, because the plain menu is swapped for the Astryx one once that loads.
+    const reached = (target: Locator) => expect(async () => {
+      if (height < 480) await target.scrollIntoViewIfNeeded({ timeout: 1000 });
+      await expect(target).toBeInViewport({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     for (const name of ['Help for this page', 'Open Settings', 'Refresh now']) {
-      const button = page.getByRole('button', { name, exact: true });
-      await expect(button).toBeInViewport();
+      await reached(page.getByRole('button', { name, exact: true }));
     }
-    await expect(headerAsk(page)).toBeInViewport();
+    await reached(headerAsk(page));
     await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Look only/);
   });
 }
@@ -469,8 +474,8 @@ test.describe('touch', () => {
     await page.locator('header button[data-menu]').tap();
     for (const target of [page.getByRole('button', { name: 'Search', exact: true }), headerAsk(page)]) {
       await expect(target).toBeVisible();
-      const box = (await target.boundingBox())!;
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36);
+      // Polled: the plain menu is swapped for the Astryx one once that has loaded.
+      await expect.poll(async () => { const box = await target.boundingBox(); return box && Math.min(box.width, box.height); }).toBeGreaterThanOrEqual(36);
     }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await page.keyboard.press('Escape');
