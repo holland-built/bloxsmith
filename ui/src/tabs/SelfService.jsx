@@ -426,10 +426,14 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
   // another was picked since.
   const filledZone = useRef('')
   const wantZone = (start.zone_name || '').replace(/\.$/, '').toLowerCase()
+  // A name that several zones have picks none of them.
+  const namedZones = zones.filter((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+  const shared = namedZones.length > 1 && !zones.some((x) => x.id === start.zone_id)
   useEffect(() => {
     if ((!wantZone && !start.zone_id) || zoneId) return
-    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || zones.find((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || (namedZones.length === 1 && namedZones[0])
     if (z) { filledZone.current = z.id; setZoneId(z.id) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zones, wantZone, zoneId, start.zone_id])
   useEffect(() => {
     if (!start.clear || !filledZone.current) return
@@ -490,6 +494,7 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
             placeholder="Pick a DNS zone"
           />
         </Field>
+        {shared && !zoneId && <p role="status" className="text-copy">{start.zone_name.replace(/\.$/, '')} is in more than one DNS view. Pick the one you want.</p>}
         <Field label="Type">
           <Select className={inputCls} value={type} onChange={(e) => {
             // PTR lives in reverse zones and everything else in forward ones, so

@@ -675,6 +675,20 @@ test('S3: Add a DNS record tells two zones of one name apart, and a link with on
   writes = []; // the preview itself, a dry run
 });
 
+test('S3: the long Add a DNS record form picks neither of two zones of one name', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/dns/zones*', (r) => r.fulfill(json(TWO_VIEWS)));
+  const form = page.locator('[data-automate-job="dns"]');
+  const zone = form.getByRole('combobox', { name: 'Zone' }).filter({ visible: true }).first();
+  await page.goto('/#automate?job=dns&more=1&zone=lab.example');
+  await expect(form).toContainText('lab.example is in more than one DNS view. Pick the one you want.', { timeout: 20_000 });
+  await expect(zone).toHaveValue('');
+  await page.goto('about:blank');
+  await page.goto('/#automate?job=dns&more=1&zone=app.example');
+  await expect(zone).toHaveValue('dns/auth_zone/app', { timeout: 20_000 });
+  await expect(form).not.toContainText('more than one DNS view');
+});
+
 test('S3: Reserve an IP tells two zones of one name apart', async ({ page }) => {
   await world(page);
   const sent: Record<string, unknown>[] = [];
