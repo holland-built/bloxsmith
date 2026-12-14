@@ -1,6 +1,6 @@
 import { chartAppearance } from './chartLink.js'
 import { tokenFetch } from './authFetch.js'
-import { loadLayout, saveLayout } from './layout.js'
+import { layoutViewName, loadLayout, saveLayout } from './layout.js'
 import { PAGE_NAMES } from './pageNames.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 
@@ -112,20 +112,26 @@ export async function removeChart(id, fetchImpl = tokenFetch) {
 // under "Off this page" in Arrange panels, and "Restore original" (on the
 // page, through its grid) is the same as putting it back.
 async function hidePanel(tab, panelId, fetchImpl) {
-  // loadLayout says null both for a page never arranged and for a failed read.
-  // Saving over the second would lose the arrangement, so the read is watched.
-  let failed = false
-  const fail = (e) => { failed = true; throw e }
-  const watched = async (...ask) => {
-    const res = await fetchImpl(...ask).catch(fail)
-    if (!res.ok && res.status !== 404) failed = true
-    return { ok: res.ok, status: res.status, json: () => res.json().catch(fail) }
+  // loadLayout says null both for a page never arranged and for one it could not
+  // read. Saving over the second would lose the arrangement, so the read is
+  // watched: only a list without the name, or a 404 for it, means never arranged.
+  const name = layoutViewName(tab)
+  let never = false
+  const watched = async (url) => {
+    const res = await fetchImpl(url)
+    if (url !== '/api/views') { never = res.status === 404; return res }
+    return { ok: res.ok, status: res.status, json: async () => {
+      const list = await res.json()
+      never = Array.isArray(list?.views) && !list.views.some((v) => v?.name === name)
+      return list
+    } }
   }
   const saved = await loadLayout(tab, watched)
-  if (!saved && failed) throw new Error('Bloxsmith could not read how the page is arranged.')
+  if (!saved && !never) throw new Error('Bloxsmith could not read how the page is arranged.')
   const layout = saved ?? { order: [], spans: {}, hidden: [] }
   const rest = layout.hidden.filter((id) => id !== panelId)
   await saveLayout(tab, { ...layout, hidden: [...rest, panelId] }, fetchImpl)
+    .catch(() => { throw new Error('Bloxsmith could not save the page\'s arrangement.') })
 }
 
 /**

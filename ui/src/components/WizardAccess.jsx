@@ -16,7 +16,7 @@ export default function WizardAccess({ onChanged, again = false, named = false }
   const load = async () => {
     const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
     if (r.ok && r.data?.known) { setTarget(r.data); setError(''); onChanged?.(!!r.data.writable) }
-    else setError('Could not check this account’s permission. Try again.')
+    else { setTarget(null); setError('Could not check this account’s permission. Try again.') }
   }
   useEffect(() => { load()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -30,9 +30,10 @@ export default function WizardAccess({ onChanged, again = false, named = false }
   }
   return <div className="wizard-access">
     {named && target && <p>Account: <strong>{target.label || target.tenant}</strong></p>}
-    <p>{target?.writable ? 'Changes are allowed for this account.' : again && target
+    {target ? <p>{target.writable ? 'Changes are allowed for this account.' : again
       ? `Look only. To continue, allow changes for ${target.label || target.tenant} and preview again.`
-      : 'Look only. Preview works because it changes nothing.'}</p>
+      : named ? 'Look only. Nothing in Infoblox can be changed.' : 'Look only. Preview works because it changes nothing.'}</p>
+      : !error && <p>Checking…</p>}
     {error && <p role="alert">{error} <button type="button" onClick={load}>Retry</button></p>}
     <div className="wizard-choice">
       <Switch checked={!!target?.writable} disabled={!target || busy} label="Allow changes"

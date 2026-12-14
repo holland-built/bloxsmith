@@ -185,3 +185,36 @@ test('a saved chart that could not be read is not one that is gone', async () =>
   for (const how of [500, 'lost', 'garbled']) await assert.rejects(loadSavedChart('k3x9q2m7ab12', failing(store, () => how)))
   assert.equal(await loadSavedChart('nothere12345', store.impl), null)
 })
+
+// Answers that came back fine but do not say how the page is arranged.
+const answering = (store, at, body) => async (url, opts = {}) =>
+  (opts.method ?? 'GET') === 'GET' && url === at ? { ok: true, status: 200, json: async () => body } : store.impl(url, opts)
+const NEWER = { ...ARRANGED, layout: { ...ARRANGED.layout, version: 2 } }
+for (const [what, at, body] of [
+  ['an arrangement of another version', '/api/views/__layout_dns', NEWER],
+  ['an arrangement with an unknown part', '/api/views/__layout_dns', { ...ARRANGED, layout: { ...ARRANGED.layout, x: 1 } }],
+  ['an empty arrangement', '/api/views/__layout_dns', {}],
+  ['a list without views', '/api/views', {}],
+  ['a list that is nothing', '/api/views', null],
+]) {
+  test(`replace never saves over ${what}`, async () => {
+    const store = fakeStore({ __layout_dns: ARRANGED })
+    await assert.rejects(replacePanel(REPLACING, answering(store, at, body)), /could not read how the page is arranged/)
+    assert.deepEqual(store.views.get('__layout_dns'), ARRANGED)
+  })
+}
+
+test('an arrangement deleted after the list was read counts as never arranged', async () => {
+  const store = fakeStore({})
+  await replacePanel(REPLACING, answering(store, '/api/views', { views: [{ name: '__layout_dns' }] }))
+  assert.deepEqual(store.views.get('__layout_dns').layout.hidden, ['dns-query-volume-7d'])
+})
+
+for (const how of [500, 'lost']) {
+  test(`an arrangement that could not be saved (${how}) is said in plain words`, async () => {
+    const store = fakeStore({ __layout_dns: ARRANGED })
+    let posts = 0
+    await assert.rejects(replacePanel(REPLACING, failing(store, (m) => m === 'POST' && ++posts === 2 && how)),
+      { message: "The new chart is saved, but the original panel may still be there too. Bloxsmith could not save the page's arrangement. Press Replace to try again." })
+  })
+}
