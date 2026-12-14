@@ -219,6 +219,7 @@ test('a long list is one box to type in', async ({ page }) => {
   const card = await openTask(page, 'address');
   const box = card.getByRole('combobox', { name: 'IP space', exact: true });
   await expect(box).toBeVisible();
-  expect(await box.evaluate((el) => el.tagName)).toBe('INPUT');
+  // An empty dropdown until the list has arrived.
+  await expect.poll(() => box.evaluate((el) => el.tagName)).toBe('INPUT');
   await expect(card.locator('select', { has: page.locator('option', { hasText: 'space 1' }) })).toHaveCount(0);
 });
