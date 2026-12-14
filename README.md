@@ -472,7 +472,7 @@ installs downloaded `docker-compose.yml` and the `update` files from there; the 
 now only say that the Docker image no longer receives updates. The release build
 packs `LICENSE` and `NOTICE.md`. The release tool reads its steps from `SHIP.md`, and
 `package.json` and `playwright.config.ts` set up the browser tests. `.env.example` is the
-settings template for Docker Compose. `CLAUDE.md` holds the notes Claude Code loads for this repo, and
+settings template for Docker Compose. `AGENTS.md` holds the notes AI coding tools load for this repo, and
 `IMPROVE_TASKS.md` lists the tasks the design checks run on the Overview page.
 
 Releases are built, signed and published from the maintainer's computer with

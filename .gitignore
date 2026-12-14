@@ -30,10 +30,9 @@ __pycache__/
 .mcp.json
 
 # Internal AI training / planning docs (not for end users)
-# CLAUDE.md was unignored on 2026-08-22: it carries the two measuring traps (:8080 serves the
-# embedded build, dev-serve watches go/**/*.go) that cost real hours when only one machine
-# knew them. It ships to anyone who clones bloxsmith.
-AGENTS.md
+# AGENTS.md, CLAUDE.md (which points to it) and docs/DEV_NOTES.md are tracked on purpose:
+# they carry the measuring traps that cost real hours when only one machine knew them.
+# They ship to anyone who clones bloxsmith.
 DESIGN.md
 COLOR_CONTRACT.md
 SKILLS.md
