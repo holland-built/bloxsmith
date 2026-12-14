@@ -159,7 +159,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
         disabled={!template || site.length < 2 || !space.id}
         needs={[!template && 'pick a site template', site.length < 2 && 'type the site name (2 letters or more)', !space.id && 'pick an IP space']}
         applyDisabled={ro}
-        applyNote="This account is read-only, so Build is off."
+        applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Undo a job.`)}
         applyLabel="Build it"
@@ -218,7 +218,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
         disabled={!space.id || customer.length < 2}
         needs={[!space.id && 'pick an IP space', customer.length < 2 && 'type the customer or call name (2 letters or more)']}
         applyDisabled={ro}
-        applyNote="This account is read-only, so Build is off."
+        applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => server
           ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Undo a job.`
@@ -308,7 +308,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
         disabled={!blockId || !cidr}
         needs={[!blockId && 'pick an address block', !cidr && 'enter how many devices need an address']}
         applyDisabled={ro}
-        applyNote="This account is read-only, so Build is off."
+        applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), (j) => {
           const got = j.run?.objects?.find((o) => o.kind === 'subnet')?.label

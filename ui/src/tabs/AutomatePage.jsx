@@ -154,7 +154,7 @@ export default function AutomatePage() {
           : Wait
           : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
             job={job} start={slots[job]?.answers || {}} link={hrefOf(job, slots[job]?.given)} account={account}
-            ro={ro.readOnly} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
+            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
       </section>
   )
 
@@ -177,7 +177,7 @@ export default function AutomatePage() {
         // A box of its own, so a finger gets the 44px every control has on touch.
         <p><a href={DELETE_OTHER} className={`inline-flex items-center text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>Delete another item</a></p>
       )}
-      <RecentWhenSeen ready={ready} api={runsApi} ro={ro.readOnly} />
+      <RecentWhenSeen ready={ready} api={runsApi} ro={ro.off} />
     </div>
   )
 }

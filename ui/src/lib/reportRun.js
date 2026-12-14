@@ -106,8 +106,13 @@ export function useReportAccount(setting) {
   if (id && id !== at.id) setAt({ id, number: at.number + (at.id && !at.moved ? 1 : 0), moved: false })
   useEffect(() => {
     const moved = (e) => setAt((a) => (isAccount(a.id, e.tenant) ? a : { id: a.id, number: a.number + 1, moved: true }))
+    const atOnce = (e) => e.preventDefault() // see accountRead in writeTarget.js
     window.addEventListener('bx:tenant-changed', moved)
-    return () => window.removeEventListener('bx:tenant-changed', moved)
+    window.addEventListener('bx:account-moved', atOnce)
+    return () => {
+      window.removeEventListener('bx:tenant-changed', moved)
+      window.removeEventListener('bx:account-moved', atOnce)
+    }
   }, [])
   return { id, number: at.number, name: known ? setting.name : '', error: !!setting?.error }
 }

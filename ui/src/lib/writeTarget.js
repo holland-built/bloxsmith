@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { noteTenant, reloadFeed } from './api.js'
 import { authFetch } from './authFetch.js'
 import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
@@ -9,8 +9,6 @@ import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRe
 // What another tab says arrives here as `bx:other-tab`.
 let found = null // the account this tab last read
 let told = null // one another tab named, which needs no telling back
-let reads = 0 // useWriteTarget's reads are numbered over the whole tab,
-let heard = 0 // so one component's late answer never undoes another's newer one
 let channel = null
 if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
   channel = new BroadcastChannel('bloxsmith.write-target')
@@ -22,11 +20,13 @@ if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
   window.addEventListener('bx:write-target', () => channel.postMessage({ changed: true }))
 }
 
-// Every answer of useWriteTarget passes here; the first one to name another
-// account tells the other tabs and moves every page's reads to it.
-function accountRead(account, order) {
-  if (order < heard) return
-  heard = order
+// Every answer passes here; the first one to name another account tells the
+// other tabs and has the header ask which saved account is in use. When that
+// names another one too, every page starts afresh (noteTenant in api.js). Not
+// from here, because a job being reviewed names the new account first and says
+// why it has to be previewed again. An open report has no such review, and its
+// figures may not wait, so it answers `bx:account-moved` and all move at once.
+function accountRead(account) {
   window.dispatchEvent(new Event('bx:account-read'))
   if (account === found) return
   const was = found
@@ -34,143 +34,136 @@ function accountRead(account, order) {
   if (account !== told) channel?.postMessage({ account })
   told = null
   if (!was) return
-  // Switched under the same saved account, the header's own read follows; a
-  // different saved account moves every feed, that one too.
   const tenant = account.split('/')[0]
-  if (isAccount(was, tenant)) reloadFeed('/api/vault/status')
-  else noteTenant(tenant)
-}
-
-// Reads now, again when Settings, Provision or another browser tab changes the
-// permission, and from nothing when the account itself changes.
-function follow(load, moved) {
-  const on = [['bx:write-target', load], ['bx:other-tab', load], ['bx:tenant-changed', moved]]
-  load()
-  on.forEach((e) => window.addEventListener(...e))
-  return () => on.forEach((e) => window.removeEventListener(...e))
-}
-
-// Whether the active tenant takes changes. The server refuses every write to a
-// read-only tenant (go/internal/server/writelock.go), so a page that shows a
-// write button asks this first and says why the button is off, rather than
-// letting a click fail. Unknown is not read-only: the server decides then.
-// `read` says how far that answer is ('checking', 'known' or 'failed'), for a
-// page that names the account beside Apply and so has to be sure of it.
-const UNREAD = { readOnly: false, name: '', read: 'checking' }
-export function useReadOnly() {
-  const [state, setState] = useState(UNREAD)
-  useEffect(() => {
-    let live = true
-    let seq = 0
-    const load = async () => {
-      // Only the newest answer counts: an older "writable" arriving after a
-      // newer "read-only" must not switch Block back on.
-      const mine = ++seq
-      const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
-      const d = r.ok ? r.data : null
-      // A failed read never switches changes back on.
-      if (live && mine === seq) setState((was) => ({ readOnly: d ? !!(d.known && d.writable === false) : was.readOnly, name: d?.label || d?.tenant || 'This tenant',
-        id: d?.tenant, writable: !!(d?.known && d.writable), read: d ? 'known' : 'failed', reload: load }))
-    }
-    // Another browser tab moved to another account: what was read is about the
-    // old one, so it goes before the new answer is even asked for.
-    const moved = () => { setState(UNREAD); load() }
-    const stop = follow(load, moved)
-    return () => { live = false; stop() }
-  }, [])
-  return state
-}
-
-// Whether the active tenant asks for a change reference on every live change,
-// and the reference typed so far (kept for the session, per tenant). Used by
-// PreviewApply, so every page that applies a change gets the box.
-export function useChangeRef() {
-  const [on, setOn] = useState(false)
-  const ref = useSyncExternalStore(subscribeRef, getRef, () => '')
-  useEffect(() => {
-    let live = true
-    let seq = 0
-    const load = async () => {
-      const mine = ++seq
-      const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
-      const d = r.ok ? r.data : null
-      if (!live || mine !== seq) return
-      setRefTenant(d?.tenant || '')
-      setOn(!!(d && d.known && d.require_ref))
-    }
-    // A reference typed for one account is never sent with a change to another.
-    const moved = () => { setRefTenant(''); load() }
-    const stop = follow(load, moved)
-    return () => { live = false; stop() }
-  }, [])
-  return { on, ref, change: setRef, valid: validRef(ref) }
+  const report = !isAccount(was, tenant) && !window.dispatchEvent(new Event('bx:account-moved', { cancelable: true }))
+  if (report) noteTenant(tenant)
+  else reloadFeed('/api/vault/status')
 }
 
 // The write target's id is "<account>/<switched account or ->"; the event names the first part.
 export const isAccount = (target, tenant) => !!tenant && !!target && target.split('/')[0] === tenant
 
-// Which tenant a change would land in, and whether it may be changed.
+// ---------- the one read of the permission ----------
 //
-// NOT useApi, deliberately. This is a permission verdict that sits beside a
-// tenant name, and useApi's guard is per url, not per request: a poll and a
-// refetch for the same url can both be in flight and the older answer can land
-// last, putting a revoked "Changes allowed" back on screen. So each read is
-// numbered here and only the newest answer is kept. Two more rules follow from
-// what the words are for:
+// Which account a change would land in, and whether it may be changed. Read once
+// for the whole tab, so the header, every change button and the reference box
+// always say the same.
 //
-//   - a read that FAILS discards the old verdict (the chip says "Can't tell"),
-//     rather than leaving the last good one looking current; and
-//   - when Settings or Provision has just granted or revoked, `bx:write-target`
-//     hides the verdict until the re-read lands, so the old one is not shown
-//     for even the moment the new one is in flight.
+// NOT useApi, deliberately: its guard is per url, not per request, so an older
+// answer can land last and put a revoked "Changes allowed" back on screen. Here
+// a new read replaces the one before it, and only the newest answer counts.
 //
-// A third, for a change made in another browser tab: this one asks again at once
-// instead of at its next 30-second read. The message only says something may
-// have changed, so what is on screen stays until an answer differs. That answer,
-// a failed read or no answer in time replaces the verdict there and then.
-const OTHER_TAB_MS = 8000
-export function useWriteTarget() {
-  const [state, setState] = useState({ checking: true, data: null, error: false })
-  const asked = useRef(0)
-  const account = useRef(null)
-  const read = useCallback((hide, waitMs) => {
-    const mine = ++asked.current
-    const order = ++reads
-    if (hide) setState({ checking: true, data: null, error: false })
-    fetch('/api/vault/write-target', { cache: 'no-store', signal: waitMs ? AbortSignal.timeout(waitMs) : undefined })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        return r.json()
-      })
-      .then((data) => {
-        if (mine !== asked.current) return
-        setState({ checking: false, data, error: false })
-        if (!data?.known || !data.tenant) return
-        account.current = data.tenant
-        accountRead(data.tenant, order)
-      })
-      .catch(() => { if (mine === asked.current) setState({ checking: false, data: null, error: true }) })
-  }, [])
-  useEffect(() => {
-    read(false)
-    // Skipped while the browser tab is hidden, like every useApi poll; the
-    // visibility change below reads it again on the way back.
-    const id = setInterval(() => { if (!document.hidden) read(false) }, 30000)
-    const back = () => { if (!document.hidden) read(false) }
-    document.addEventListener('visibilitychange', back)
-    const on = () => read(true)
-    const elsewhere = () => read(false, OTHER_TAB_MS)
-    const moved = (e) => { if (!isAccount(account.current, e.tenant)) read(true) }
-    window.addEventListener('bx:write-target', on)
-    window.addEventListener('bx:other-tab', elsewhere)
-    window.addEventListener('bx:tenant-changed', moved)
-    return () => {
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', back)
-      window.removeEventListener('bx:write-target', on)
-      window.removeEventListener('bx:other-tab', elsewhere)
-      window.removeEventListener('bx:tenant-changed', moved)
-    }
-  }, [read])
-  return state
+//   - A read that FAILS discards the old verdict, rather than leaving the last
+//     good one looking current.
+//   - So does no answer within WAIT_MS of the first read nothing has answered.
+//     A newer read does not start that wait again. A late answer still counts.
+//   - `bx:write-target` (Settings or Provision just changed it) hides the verdict
+//     in the header until the new answer (`data`), while the page keeps the last
+//     one (`was`), so a half-filled form or an open switch stays.
+//   - A change in another browser tab is read at once, and what is on screen
+//     stays until that answer differs.
+const WAIT_MS = 8000
+const POLL_MS = 30000
+const START = { checking: true, data: null, was: null, error: false, needsRef: false }
+let now = START
+const watching = new Set()
+let asked = 0
+let onWay = null // what stops the read on its way
+let wait // the time left for some read to answer
+let poll
+
+function say(next) {
+  now = next
+  watching.forEach((f) => f())
+}
+const fail = () => say({ ...START, checking: false, error: true, needsRef: now.needsRef })
+const answered = () => { clearTimeout(wait); wait = undefined }
+
+async function read(hide) {
+  const mine = ++asked
+  onWay?.abort()
+  onWay = new AbortController()
+  if (hide) say({ ...START, ...(hide === 'moved' ? {} : { was: now.data ?? now.was, needsRef: now.needsRef }) })
+  wait ??= setTimeout(() => { wait = undefined; fail() }, WAIT_MS)
+  const r = await authFetch('/api/vault/write-target', { cache: 'no-store', signal: onWay.signal })
+  if (mine !== asked) return
+  onWay = null
+  answered()
+  const data = r.ok ? r.data : null
+  if (!data) { fail(); return }
+  // The same answer again is no news, so nothing is drawn again for it.
+  if (JSON.stringify(data) !== JSON.stringify(now.data)) say({ checking: false, data, was: null, error: false, needsRef: data.known ? !!data.require_ref : now.needsRef })
+  if (data.known && data.tenant) accountRead(data.tenant)
+}
+const reload = () => read()
+
+const ON = {
+  'bx:write-target': () => read('hide'),
+  'bx:other-tab': reload,
+  // From nothing when another account is in use, unless this is where it was found.
+  // A reference typed for one account is never sent with a change to another.
+  'bx:tenant-changed': (e) => { if (!isAccount(found, e.tenant)) { setRefTenant(''); read('moved') } },
+}
+// Skipped while the browser tab is hidden, like every useApi poll; coming back reads again.
+const whenSeen = () => { if (!document.hidden) read() }
+
+function watch(f) {
+  watching.add(f)
+  if (watching.size === 1) {
+    for (const [name, fn] of Object.entries(ON)) window.addEventListener(name, fn)
+    document.addEventListener('visibilitychange', whenSeen)
+    poll = setInterval(whenSeen, POLL_MS)
+  }
+  // Each part of the page asks as it opens; parts that open together share one read.
+  if (!onWay) read()
+  return () => {
+    watching.delete(f)
+    if (watching.size) return
+    for (const [name, fn] of Object.entries(ON)) window.removeEventListener(name, fn)
+    document.removeEventListener('visibilitychange', whenSeen)
+    clearInterval(poll)
+    answered()
+    asked++
+    onWay?.abort()
+    onWay = null
+    now = START
+  }
+}
+
+// { checking, data, error }: for the header and the pages that need every field.
+export const useWriteTarget = () => useSyncExternalStore(watch, () => now, () => START)
+
+// Whether the account in use takes changes. The server refuses every write to a
+// read-only account (go/internal/server/writelock.go), so a page that shows a
+// change button asks this first rather than letting a click fail.
+//
+//   blocked   every change button uses this. On only when the last read said yes.
+//   off       why, as the start of a sentence, or ''. True whenever blocked is.
+//   readOnly  only for the words "is read-only": the server said so.
+//   read      'checking', 'known' or 'failed'. "Cannot tell" is failed too.
+export function useReadOnly() {
+  const t = useWriteTarget()
+  return useMemo(() => {
+    const data = t.data ?? t.was
+    const known = !!data?.known
+    const readOnly = known && data.writable === false
+    const writable = known && !!data.writable
+    const checking = !data && !t.error
+    const off = writable ? '' : readOnly ? 'This account is read-only'
+      : checking ? 'Checking whether this account allows changes' : 'Could not check whether this account allows changes'
+    return { blocked: !writable, off, readOnly, writable, data, id: data?.tenant, name: data?.label || data?.tenant || 'This tenant',
+      read: known ? 'known' : checking ? 'checking' : 'failed', reload }
+  }, [t])
+}
+
+// Whether the account asks for a change reference on every live change, and the
+// reference typed so far (kept for the session, per account). Used by
+// PreviewApply, so every page that applies a change gets the box. A failed read
+// keeps both, so nothing typed is lost; the button beside it is off meanwhile.
+export function useChangeRef() {
+  const t = useWriteTarget()
+  const ref = useSyncExternalStore(subscribeRef, getRef, () => '')
+  const account = t.data?.known ? t.data.tenant || '' : null
+  useEffect(() => { if (account !== null) setRefTenant(account) }, [account])
+  return { on: t.needsRef, ref, change: setRef, valid: validRef(ref) }
 }

@@ -385,6 +385,53 @@ test('the result uses the status Infoblox had before the change, not the one on 
   await expect(fact(dialog, 'Status before')).toHaveText('Resolved');
 });
 
+for (const [way, first, then, event] of [
+  ['allowed, then the read fails', A, null, 'bx:write-target'],
+  ['look only, then the server cannot tell', { ...A, writable: false }, { known: false, reason: 'locked' }, 'bx:write-target'],
+  ['the account changed and is not read yet', A, 'held', 'bx:tenant-changed'],
+] as const) test(`step 24 recheck: ${way}: Resolve and Reopen go off, and come back by themselves`, async ({ page }) => {
+  const w = await world(page, first);
+  let reply: unknown = first;
+  const held: (() => void)[] = [];
+  await page.route('**/api/vault/write-target*', async (r) => {
+    if (reply === 'held') await new Promise<void>((go) => held.push(go));
+    return (reply ? json(r, reply) : r.fulfill({ status: 500, body: '' })).catch(() => {});
+  });
+  await page.goto('/#incidents');
+  const on = page.locator('[data-action-status]:enabled');
+  if (first === A) await expect(on).toHaveCount(2);
+  else await expect(queue(page)).toContainText('is read-only');
+  reply = then;
+  await page.evaluate((name) => window.dispatchEvent(Object.assign(new Event(name), { tenant: 'sample-b' })), event);
+  await expect(on).toHaveCount(0);
+  if (then !== 'held') {
+    await expect(queue(page)).toContainText('Could not check whether this account allows changes. Resolve and Reopen are off.');
+    await page.waitForTimeout(500);
+    await expect(on).toHaveCount(0);
+  }
+  await expect(queue(page)).not.toContainText('is read-only');
+  reply = then === 'held' ? B : A;
+  held.forEach((go) => go());
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(on).toHaveCount(2);
+  expect(w.writes).toEqual([]);
+});
+
+test('step 24 recheck: a permission read that is never answered turns the buttons off after 8 seconds, and coming back to the page at 5 adds none', async ({ page }) => {
+  await world(page);
+  let hold = false;
+  await page.route('**/api/vault/write-target*', (r) => (hold ? undefined : json(r, A)));
+  await page.goto('/#incidents');
+  const on = page.locator('[data-action-status]:enabled');
+  await expect(on).toHaveCount(2);
+  hold = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:other-tab')));
+  await page.waitForTimeout(5000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(on).toHaveCount(0, { timeout: 4500 });
+  await expect(page.locator('header [data-write]')).toContainText("Can't tell");
+});
+
 test('a look-only account opens no review', async ({ page }) => {
   const w = await world(page, { ...A, writable: false });
   await page.goto('/#incidents');

@@ -9,7 +9,7 @@ import ValueSecurity from './value/ValueSecurity.jsx'
 import ValuePlatform from './value/ValuePlatform.jsx'
 import ValueWork from './value/ValueWork.jsx'
 import ValueReport from './value/ValueReport.jsx'
-import { buildModel, notRead, nothingToPrint, readingsFrom } from './value/valueModel.js'
+import { buildModel, notRead, nothingToPrint, readingsFrom, figureFeeds } from './value/valueModel.js'
 import './Overview.css'
 import './value/Value.css'
 import { PageTitle } from '../components/kit.jsx'
@@ -55,8 +55,7 @@ function MonthlyResults({ account }) {
   const stillLoading = [security, platform, daily, runs, vault].some((f) => f.loading && !f.data) || audit.loading
   const { since, took } = useTook(stillLoading)
   const feeds = [security, platform, daily, runs, audit, vault]
-  // The report is as old as its oldest figures.
-  const at = readingsFrom(feeds)
+  const at = readingsFrom(figureFeeds({ security, platform, daily, runs, audit }, m))
   const missing = stillLoading ? [] : notRead(m)
   const stale = feeds.some((f) => f.error && f.data)
   // Every figure failed: the report would be all "Not checked", so there is

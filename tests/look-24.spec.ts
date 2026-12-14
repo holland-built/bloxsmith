@@ -434,6 +434,8 @@ test('review 7: a failed reply gives no time of reading, and jobs with no period
     await p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS }));
   });
   await expect(page.locator('.vl-missed[data-report-missing]')).toContainText('Bloxsmith jobs completed', SLOW);
+  await expect(facts(page).locator('dd', { hasText: /^Not read$/ })).toHaveCount(1);
+  await expect(facts(page)).not.toContainText('2026');
 });
 
 test('review 8: the Monthly results paper lists asset jobs beside the others', async ({ page }) => {
@@ -447,7 +449,7 @@ test('review 8: the Monthly results paper lists asset jobs beside the others', a
   for (const line of ['Reserve an IP: 3 jobs, 6 items created', 'Assets managed: 1 job, 1 asset', 'Asset changes undone: 1 job, 2 assets']) await expect(work.getByText(line, { exact: true })).toBeVisible();
 });
 
-// This tab holds an open report; the other one reads the permission in two places.
+// This tab holds an open report; the other one shows the permission in two places.
 async function twoTabs(page: Page, context: BrowserContext, baseURL: string | undefined) {
   const state = { account: 'baseline-tenant', gate: true, writable: true, broken: false, here: 0, there: 0 };
   const answer = (r: Route) => (state.broken ? r.fulfill({ status: 500, body: '' }) : json(r, target(state.account, { health_report: state.gate, writable: state.writable })));
@@ -472,8 +474,8 @@ test('review 9: a message from another tab is read once here, answers nobody the
   await change();
   await page.waitForTimeout(1500);
   expect(state.here).toBe(1);
-  // The header and the page, once each.
-  expect(state.there).toBe(2);
+  // One read for the header and the page together.
+  expect(state.there).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { gone: boolean }).gone)).toBe(false);
   await expect(page.locator('.hr-verdict')).toBeVisible();
 });

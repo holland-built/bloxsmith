@@ -25,7 +25,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   const gate = useRefGate()
   const reference = useChangeRef()
   const referenceBlocked = gate.blocked || (!!reference.ref.trim() && !reference.valid)
-  const { readOnly, name: tenantName } = useReadOnly()
+  const { readOnly, blocked, off, name: tenantName } = useReadOnly()
   const tooMany = rows.length > 100
   const label = action === 'manage' ? 'Manage' : 'Unmanage'
   const n = preview?.change_count ?? rows.filter(row => row.managed === (action === 'unmanage')).length
@@ -54,7 +54,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   }, [result, error])
 
   async function send(undo = false) {
-    if (pending.current || busy || readOnly || referenceBlocked || !preview?.plan_id || (attempted && !undo)) return
+    if (pending.current || busy || blocked || referenceBlocked || !preview?.plan_id || (attempted && !undo)) return
     pending.current = true
     setAttempted(true)
     setBusy(undo ? 'undo' : 'apply')
@@ -93,7 +93,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
         </dl>
       </>}
       {attempted && result?.undo_available && refBox}
-      {readOnly && <p className="text-note text-muted">{tenantName} is read-only. Changes are off.</p>}
+      {off && <p className="text-note text-muted">{readOnly ? `${tenantName} is read-only` : off}. Changes are off.</p>}
       {writing && <p role="status" className="mt-3">{busy === 'undo' ? 'Undoing the change' : 'Applying the change'} and checking the inventory. This can take up to 60 seconds.</p>}
       {result && !writing && <div ref={resultLine} tabIndex={-1} role="status" className="mt-3">
         <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${countAssets(result.changed_count)} changed.`
@@ -106,8 +106,8 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       </div>}
       <div className="as-manage-actions">
         <button type="button" className="as-manage-button" disabled={writing} onClick={onClose}>{attempted ? 'Close' : 'Cancel'}</button>
-        {preview && !attempted && <button type="button" className="as-manage-button as-manage-primary" disabled={!!busy || readOnly || referenceBlocked || !n} onClick={() => send()}>{label} {countAssets(n)}</button>}
-        {result?.undo_available && <button type="button" className="as-manage-button" disabled={!!busy || readOnly || referenceBlocked} onClick={() => send(true)}>Undo</button>}
+        {preview && !attempted && <button type="button" className="as-manage-button as-manage-primary" disabled={!!busy || blocked || referenceBlocked || !n} onClick={() => send()}>{label} {countAssets(n)}</button>}
+        {result?.undo_available && <button type="button" className="as-manage-button" disabled={!!busy || blocked || referenceBlocked} onClick={() => send(true)}>Undo</button>}
       </div>
       <ViaLine text={`${attempted ? 'Used' : 'Through'} the Infoblox API: ${API_REASON}`} />
     </section>

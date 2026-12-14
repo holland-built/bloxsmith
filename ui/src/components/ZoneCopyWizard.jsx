@@ -183,7 +183,7 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
       <p>{zone?.fqdn} to {fqdn} in {plan.dest?.label || target?.label}, {plan.dest?.view || view}.</p>
       {reference}
       <PreviewApply part="outcome" status={status} onApply={copy} applyLabel="Copy zone and records" error={error}
-        applyDisabled={target?.writable === false || (refNeeded && !cr.valid)} applyNote={target?.writable === false ? 'The destination must allow changes.' : 'Add a change reference to apply.'} />
+        applyDisabled={!target?.writable || (refNeeded && !cr.valid)} applyNote={!target?.writable ? 'The destination must allow changes.' : 'Add a change reference to apply.'} />
       {status === 'busy' && <div role="status"><p>{progress?.label || 'Copying the zone and records…'}</p>{progress?.total > 0 && <progress className="w-full" value={progress.done} max={progress.total} aria-label="Records copied" />}</div>}
       {result && <>
         <p role="status" style={{ color: result.verified ? COLORS.ok : COLORS.crit }}>{result.verified ? 'Copy verified.' : 'Copy could not be verified.'}</p>

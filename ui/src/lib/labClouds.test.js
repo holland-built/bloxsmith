@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { accountStop } from './realAccount.js'
+import { changeStop } from './realAccount.js'
 import { labDoing, labGoing, labRemoval } from './labResult.js'
 import { transformSync } from 'rolldown/experimental'
 
@@ -28,7 +28,7 @@ function mount(settings = {}, builds = []) {
     TextInput: 'text-input', React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
     useRefGate: () => ({ blocked: false }), authFetch: request, vpost: request,
     Select: 'select', Button: 'button',
-    lazy: () => 'lazy', Suspense: 'suspense', useReadOnly: () => ACCOUNT, accountStop, labDoing, labGoing, labRemoval,
+    lazy: () => 'lazy', Suspense: 'suspense', useReadOnly: () => ACCOUNT, changeStop, labDoing, labGoing, labRemoval,
     setInterval: () => 0, clearInterval() {},
     setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id }, clearTimeout(id) { timers.delete(id) },
     element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),

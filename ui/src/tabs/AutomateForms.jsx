@@ -118,7 +118,7 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, switc
       <div className="min-w-0">
         {Object.entries(slots).filter(isLong).map(([id, slot]) => {
           const Form = FORMS[id]
-          const props = { start: slot.answers, ro: ro.readOnly, tenant: ro, onBuilt }
+          const props = { start: slot.answers, ro: ro.off, tenant: ro, onBuilt }
           return (
             <section key={id} data-automate-job={id} hidden={hidden || id !== job} aria-labelledby={`automate-job-${id}`}>
               {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there.

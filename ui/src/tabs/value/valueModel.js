@@ -83,6 +83,19 @@ export function notRead(m) {
   ]
 }
 
+/** The reads whose figures this report shows. The account's own read is none of them, and jobs shown as not counted are not either. */
+export function figureFeeds({ security, platform, daily, runs, audit }, m) {
+  const shown = (...figures) => figures.some((s) => ['ok', 'none', 'empty'].includes(s?.state))
+  const jobs = shown(m.work)
+  return [
+    shown(m.blocked, m.zero_day, m.sus_to_mal) && security,
+    shown(m.queries, m.cache_hit, m.roaming, m.uptime, m.dhcp_assigned) && platform,
+    shown(m.daily) && daily,
+    jobs && runs,
+    jobs && Array.isArray(audit?.data?.entries) && audit,
+  ].filter(Boolean)
+}
+
 /** When the oldest of these reads arrived. A reply that says its own read failed brought nothing back. */
 export function readingsFrom(feeds) {
   const times = feeds.filter((f) => f.data && f.data.status !== 'error').map((f) => f.readAtRef?.current).filter(Boolean)

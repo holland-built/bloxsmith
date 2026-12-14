@@ -10,7 +10,7 @@ import { useRefGate } from '../lib/refGate.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from '../components/ax/Select.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { accountStop } from '../lib/realAccount.js'
+import { changeStop } from '../lib/realAccount.js'
 import { labDoing, labGoing, labRemoval } from '../lib/labResult.js'
 
 const RealAccount = lazy(() => import('../components/RealAccount.jsx'))
@@ -238,9 +238,9 @@ export default function Lab() {
   }
 
   // Why nothing can be built or deleted right now, or ''.
-  const wait = going ? `${labDoing(going)}. Wait until it ends.` : accountStop(tenant)
-  const buildStop = wait || (plan ? accountStop(tenant, plan.account) : '')
-  const removeStop = wait || (removal ? accountStop(tenant, removal.account) : '')
+  const wait = going ? `${labDoing(going)}. Wait until it ends.` : changeStop(tenant)
+  const buildStop = wait || (plan ? changeStop(tenant, plan.account) : '')
+  const removeStop = wait || (removal ? changeStop(tenant, removal.account) : '')
   const name = labName(form.customer)
   const zone = `${name}.test`
   const standing = (state?.builds || []).filter((b) => b.status !== 'removed')
