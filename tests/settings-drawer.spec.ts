@@ -64,11 +64,14 @@ const pane = (page: Page, name: string) => page.locator(`[role="dialog"] section
 test('it is a drawer on the right edge with the six sections listed', async ({ page }) => {
   const sheet = await openSheet(page, 1920, 1000);
 
-  const box = await sheet.boundingBox();
-  expect(box, 'the drawer has a box').not.toBeNull();
-  expect(Math.round(box!.x + box!.width), 'its right edge is the screen edge').toBe(1920);
-  expect(Math.round(box!.height), 'it is the full height of the screen').toBe(1000);
-  expect(box!.width, 'it is a drawer, not a full-width page').toBeLessThanOrEqual(800);
+  // Measured again if the drawer is being redrawn at that moment.
+  await expect(async () => {
+    const box = await sheet.boundingBox();
+    expect(box, 'the drawer has a box').not.toBeNull();
+    expect(Math.round(box!.x + box!.width), 'its right edge is the screen edge').toBe(1920);
+    expect(Math.round(box!.height), 'it is the full height of the screen').toBe(1000);
+    expect(box!.width, 'it is a drawer, not a full-width page').toBeLessThanOrEqual(800);
+  }).toPass({ timeout: 5000 });
 
   const nav = sheet.getByRole('navigation', { name: 'Settings sections' });
   await expect(nav.getByRole('button')).toHaveText(SECTIONS);
