@@ -234,6 +234,14 @@ function lookupsProblem(b) {
   return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns', ask: 'Why are DNS lookups failing?', seen: null, health: true }
 }
 
+/** The quiet DNS line under the list: the same shares the DNS row shows when it is a problem. */
+export function dnsLineWords(lookups) {
+  const of = (label) => lookups.find(([name]) => name === label)?.[1]
+  const known = [['Failed', 'failed'], ['Name not found', 'had no such name']]
+    .map(([label, words]) => [of(label), words]).filter(([share]) => /\d/.test(share ?? ''))
+  return known.length ? `DNS lookups, last 24 hours: ${known.map(([share, words]) => `${share} ${words}`).join(', ')}.` : 'DNS lookups: no failure numbers to show.'
+}
+
 /** Everything open on one service: its failing health check, then its incidents. */
 export function openProblems(b) {
   const extra = [healthProblem(b), fullProblem(b), lookupsProblem(b)].filter(Boolean)

@@ -33,7 +33,7 @@ export function siteListNeeds({ source, choose = false, domains = [], left = [],
   return [
     [!domains.length && (choose ? 'pick which of the top websites go in' : left.length ? 'every website is on the never-add list' : source === 'top' ? 'press Get both lists' : source === 'csv' ? 'choose a CSV file' : 'paste some websites'), domains.length > MAX_SITES && `use at most ${MAX_SITES.toLocaleString('en-US')} websites`].filter(Boolean),
     [listMode === 'new' ? !listName.trim() && 'name the new list' : !listId && 'pick a list'].filter(Boolean),
-    [(!policyId || !policy) && (policiesFailed ? 'wait for the security policies to load' : 'pick a loaded policy'), (!Number.isInteger(Number(position)) || Number(position) < 0 || Number(position) > (policy?.rules?.length ?? 0)) && 'pick where the rule goes'].filter(Boolean),
+    [(!policyId || !policy) && (policiesFailed ? 'wait for the security policies to load' : 'pick a policy'), (!Number.isInteger(Number(position)) || Number(position) < 0 || Number(position) > (policy?.rules?.length ?? 0)) && 'pick where the rule goes'].filter(Boolean),
   ]
 }
 

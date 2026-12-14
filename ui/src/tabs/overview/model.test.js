@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as model from './model.js'
-import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, problemNumber, problemRow, provenVerdict, rankProblems, securityWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
+import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, problemNumber, problemRow, provenVerdict, rankProblems, securityWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -626,4 +626,11 @@ test('a filter says which line is a total, so its lines and the heading agree', 
   assert.equal(model.addsUpWords([other], [network, FULL_LINE, other]), '')
   // With no network behind it the heading counts the line itself.
   assert.equal(model.addsUpWords([FULL_LINE], [FULL_LINE]), '')
+})
+
+test('the quiet DNS line gives the two shares it could read, and never a made-up number', () => {
+  const all = [['Average answer time', '64 ms'], ['Answered without an error', '62%'], ['Name not found', '36%'], ['Failed', '1.6%']]
+  assert.equal(dnsLineWords(all), 'DNS lookups, last 24 hours: 1.6% failed, 36% had no such name.')
+  assert.equal(dnsLineWords([['Name not found', '36%'], ['Failed', 'Not checked']]), 'DNS lookups, last 24 hours: 36% had no such name.')
+  assert.equal(dnsLineWords([['Name not found', 'Loading…'], ['Failed', 'no readings']]), 'DNS lookups: no failure numbers to show.')
 })

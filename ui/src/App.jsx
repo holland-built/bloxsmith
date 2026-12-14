@@ -473,6 +473,8 @@ export default function App() {
   // A job is a destination of its own: Build a site has no menu line, but it
   // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
+  // A page outside the menu groups, such as a search result, has no section of its own.
+  const helpAnchor = groupOf(tab) ? activeLabel : 'Moving around'
   // WCAG 2.4.2. The tabs are a hash router, so the title is the only thing the
   // browser history and the window list say about where you are.
   useEffect(() => {
@@ -635,7 +637,7 @@ export default function App() {
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} foot={<>
               {/* Every tab's label is a "## " heading in docs/TABS.md. */}
-              {groupOf(tab) && <PageHelp key={tab} anchor={activeLabel} />}
+              <PageHelp key={tab} anchor={helpAnchor} />
               <button type="button" className="frame-foot-row" aria-label="Open Settings" aria-haspopup="dialog" aria-expanded={!!showAccounts} onClick={openSettings}><NavIcon name="settings" size={18} />Settings</button>
             </>} />
             <div className="frame-col">
@@ -665,7 +667,7 @@ export default function App() {
                         <LoadBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
                           <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
                             brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
-                            onHelp={groupOf(tab) ? () => { setOpenGroup(null); setShowPhoneHelp(true) } : undefined}
+                            onHelp={() => { setOpenGroup(null); setShowPhoneHelp(true) }}
                             onSettings={() => { setOpenGroup(null); setShowAccounts(true) }} settingsNote={settingsNote}
                             onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
                             // The chosen row goes with the menu. Choosing the page already open
@@ -776,7 +778,7 @@ export default function App() {
             rendered inside it would be unreachable by the pointer, the Tab key
             and a screen reader alike. */}
         {/* Help from the phone menu, which has closed by now. */}
-        {showPhoneHelp && <LoadBoundary what="Help" onClose={closePhoneHelp}><Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={closePhoneHelp} /></Suspense></LoadBoundary>}
+        {showPhoneHelp && <LoadBoundary what="Help" onClose={closePhoneHelp}><Suspense fallback={null}><DocsPanel anchor={helpAnchor} onClose={closePhoneHelp} /></Suspense></LoadBoundary>}
         {showHeaderHelp && <Suspense fallback={<p role="status">Loading Help…</p>}><HeaderHelp onClose={() => setShowHeaderHelp(false)} /></Suspense>}
         {showSetup && (
           <Suspense fallback={null}>

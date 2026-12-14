@@ -15,7 +15,7 @@ export const STOPS = [
   { id: 'dns', nav: 'investigate', title: 'DNS', from: 225, to: 315, sample: '1,290 failures', opens: true, Body: FailedLookups,
     say: 'Of 1,290 failed lookups today, 1,200 came back as name not found. These are the names I’d investigate first.' },
   { id: 'security', nav: 'investigate', title: 'Security events', from: 315, to: 405, sample: '12 blocked and 8 logged', Body: SecurityEvents,
-    say: 'One request was stopped and another was recorded. We can see the difference before changing policy.' },
+    say: 'Twelve requests were stopped and eight went through but were recorded. We can see the difference before changing policy.' },
   { id: 'site', nav: 'change', title: 'Build a site', from: 405, to: 525, sample: 'Branch preview', Body: SitePreview,
     say: 'Here are the networks, names and address ranges we’d create. We can review them together without applying anything.' },
   { id: 'results', nav: 'reports', title: 'Monthly results', from: 525, to: 600, sample: '48,210 blocked lookups', Body: Results,

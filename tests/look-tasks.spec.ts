@@ -1,0 +1,53 @@
+import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
+
+// What the run of the 10 real tasks and the demo found (mockups/new-look/clicks-after.md).
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('bloxsmith.nav.open'));
+  await installBaselineWorld(page);
+});
+
+test('a DNS problem is one click from Overview, also when no line above is about lookups', async ({ page }) => {
+  await page.goto('/#overview');
+  const line = page.locator('[data-evidence="overview"] [data-dns-line]');
+  await expect(line).toContainText('had no such name');
+  await line.getByRole('link', { name: 'View DNS' }).click();
+  await expect(page).toHaveURL(/#dns/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DNS');
+});
+
+test('the preview names the website it will add', async ({ page }) => {
+  await page.route('**/api/lists/targets', (r) => r.fulfill({ json: { ok: true, redirects: [], lists: [], policies: [{ id: 7, name: 'Everyone', rules: [] }] } }));
+  await page.route('**/api/lists/apply', (r) => r.fulfill({ json: { ok: true, dry_run: true, fingerprint: 'fp-1', sample: ['games.example.com'],
+    list: { name: 'blocked-sites', new: true, will_add: 1, already_there: 0, also_used_by: [] },
+    policy: { id: 7, name: 'Everyone', adds_rule: true, existing_rule: 0, after: [{ type: 'custom_list', data: 'blocked-sites', action: 'action_block' }] } } }));
+  await page.goto('/#lists');
+  const main = page.locator('main');
+  const next = () => main.getByRole('button', { name: /^(Next|Preview)$/ }).click();
+  const box = main.locator('textarea').first();
+  if (!(await box.isVisible())) await main.getByLabel('Paste them in').click();
+  await box.fill('games.example.com');
+  await next();
+  await main.getByRole('textbox', { name: /list name/i }).fill('blocked-sites');
+  await next();
+  await main.getByRole('combobox', { name: /Policy/ }).first().selectOption('7');
+  await next();
+  await expect(main.locator('[data-adding]')).toHaveText('Website to add: games.example.com');
+  await expect(main.locator('[data-adding]')).toBeInViewport();
+});
+
+test('a search result has Help in the menu like every other page', async ({ page }) => {
+  await page.goto('/#dossier?q=10.1.2.3');
+  await page.getByRole('button', { name: 'Help for this page' }).click();
+  await expect(page.getByRole('dialog', { name: 'Help: Moving around' })).toContainText('Search');
+});
+
+test('the demo ends with a way back to Demos', async ({ page }) => {
+  await page.goto('/present.html');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to Demos' }).click();
+  await expect(page).toHaveURL(/\/#demos$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
+});

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Tip from '../../components/Tip.jsx'
 import Select from '../../components/ax/Select.jsx'
 import { FIELD_CLS } from '../../components/ui.jsx'
-import { addsUpWords, allClear, changeSummary, checkedAt, filterOptions, filterWord, fullestNetwork, firstSeen, inFilter, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
+import { addsUpWords, allClear, changeSummary, checkedAt, filterOptions, filterWord, fullestNetwork, firstSeen, inFilter, provenVerdict, withNetworks, changeWords, dnsLineWords, emptyListWords, fullestRow, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
 import './Briefing.css'
 import { Evidence, FailedSource, FoldMark, Sign } from './Evidence.jsx'
 import { Mark } from './KeyNumbers.jsx'
@@ -182,6 +182,8 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
         {/* The line above already says it when Security is the only one. */}
         {unchecked.length > 0 && !(eventWords && unchecked.join() === 'Security') && <Under data-unchecked="">Not fully checked: {unchecked.join(', ')}.</Under>}
         {unsure && <Under data-unsure-hosts="">{unsure} <a href="#infra">View hosts</a></Under>}
+        {/* The way to failed lookups when no line above is about them. */}
+        {!ranked.some((r) => r.key === 'dns-lookups-failed') && board.lookups && <Under data-dns-line="">{dnsLineWords(board.lookups)} <a href="#dns">View DNS</a></Under>}
         {license.expired > 0 && <Under data-expired-licenses=""><Mark sev="warn" /> {license.expired} {license.expired === 1 ? 'license has' : 'licenses have'} expired.</Under>}
         {calm && <Under data-checked="">Checked: {checked.map((s) => s.title).join(', ')}.{silent.length > 0 && ` Nothing to check for ${silent.join(', ')}: no readings.`}</Under>}
       </>}
