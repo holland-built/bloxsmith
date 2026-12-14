@@ -27,8 +27,9 @@ async function install(page: Page) {
 /** Answers for the old account; after the switch nothing answers until `free` is called. */
 async function oldOnly(page: Page, path: string, body: unknown, next: unknown = { error: 'down' }) {
   const waiting: Route[] = [];
-  await page.route(path, (r) => (account === OLD ? json(r, body) : void waiting.push(r)));
-  return () => Promise.all(waiting.splice(0).map((r) => json(r, next).catch(() => {})));
+  let freed = false; // a switch spreads its reads over half a second, so one may come later
+  await page.route(path, (r) => (account === OLD ? json(r, body) : freed ? json(r, next) : void waiting.push(r)));
+  return () => { freed = true; return Promise.all(waiting.splice(0).map((r) => json(r, next).catch(() => {}))); };
 }
 /** The switch as the page meets it: the header asks which account is in use and hears another. */
 async function switchAccount(page: Page) {
