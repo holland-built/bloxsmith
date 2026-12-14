@@ -296,7 +296,7 @@ test('a list that loads while its short dropdown has focus keeps the focus', asy
 });
 
 test('the list is not cut off by its card, and opens upward near the bottom of the screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 1200 });
   const box = await automate(page);
   await box.click();
   const whole = async () => {

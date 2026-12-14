@@ -673,8 +673,8 @@ test('9: the shortcut on a network opens the job with that network picked, in te
   // The menu's groups start closed, so opening Investigate is a press of its own.
   await c.click(page.locator('nav[data-job-rail]').getByRole('button', { name: 'Investigate pages', exact: true }));
   await c.click(page.locator('nav[data-job-rail]').getByRole('link', { name: 'Networks and DHCP', exact: true }));
-  await c.click(page.locator('a[data-item-link="network"]', { hasText: '10.30.0.0' }).first());
-  await c.click(page.locator('[data-item-page="network"]').getByRole('link', { name: 'Reserve an IP', exact: true }));
+  await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
+  await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
   const box = wizard(page);
   await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
   await c.click(button(box, 'Next'));

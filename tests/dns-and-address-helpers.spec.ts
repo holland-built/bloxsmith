@@ -91,13 +91,14 @@ test('Reserve an IP can give the address its DNS name in the same step', async (
   await pickNetwork(panel, 'ipam/ip_space/1', 'ipam/subnet/1');
   const dnsBox = panel.getByRole('checkbox', { name: 'Also give it a DNS name' });
 
-  // One address gets one name: with a count of 2 the option is off.
+  // One address gets one name: with a count of 2 the page says why there is no option.
   await panel.getByRole('button', { name: 'Change how many', exact: true }).click();
   await expectStep(panel, 2, 'How many addresses?');
   await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
   await nextStep(panel, 3, 'Name the device');
-  await expect(dnsBox).toBeDisabled();
-  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(dnsBox).toHaveCount(0);
+  await expect(panel.getByText('A device and a DNS name can be added when you take one address.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Change how many', exact: true }).click();
   await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('1');
   await nextStep(panel, 3, 'Name the device');
 
