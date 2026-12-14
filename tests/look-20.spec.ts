@@ -223,6 +223,57 @@ test('review 1: with only a running job, no job is called undoable and nothing i
   await expect(job(page).getByRole('button')).toHaveCount(0);
 });
 
+const LOST = 'The record may have been made but Infoblox did not say which, so check the zone by hand.';
+test('recheck 1: a job seen running stays on the card after it ends with nothing recorded, until the page is left', async ({ page }) => {
+  let now: object = { id: 'dns', title: 'DNS name www.corp.example', created: '2026-01-01T11:59:00Z', tenant: HERE, status: 'building', objects: [] };
+  await world(page);
+  await page.route('**/api/desk/runs*', (r) => json(r, { tenant: HERE, runs: [now] }));
+  await page.goto('/#changes');
+  await expect(job(page).locator('[data-running-job="dns"]')).toBeVisible();
+  now = { ...now, status: 'failed', error: 'The answer could not be read.', note: LOST };
+  await page.getByRole('button', { name: 'Refresh now' }).first().click();
+  const ended = job(page).locator('[data-ended-job="dns"]');
+  await expect(job(page).getByRole('heading', { name: 'Job that just ended' })).toBeVisible();
+  for (const words of ['DNS name www.corp.example', 'Did not finish', 'The answer could not be read.', LOST]) await expect(ended).toContainText(words);
+  await expect(job(page)).not.toContainText('Nothing Bloxsmith made');
+  await expect(job(page)).toContainText('One job ended without a clear record. Look in Activity.');
+  await shoot(page, 'ended-job');
+  // Still there after another read, and after a look at Yesterday.
+  await page.getByRole('button', { name: 'Refresh now' }).first().click();
+  await press(page, 'Yesterday');
+  await press(page, 'Last 24 hours');
+  await expect(ended).toBeVisible();
+  // Left and come back to: the card is gone, what is not known is still said.
+  await job(page).getByRole('link', { name: 'Activity' }).click();
+  await expect(page.locator('main h1').first()).toHaveText('Activity');
+  await page.goBack();
+  await expect(job(page)).toContainText('One job ended without a clear record.');
+  await expect(ended).toHaveCount(0);
+});
+
+test('recheck 1: another account does not see the job that ended on the first one', async ({ page }) => {
+  let reply: object = { tenant: HERE, runs: [{ ...J1, status: 'building', objects: [] }] };
+  await world(page);
+  await page.route('**/api/desk/runs*', (r) => json(r, reply));
+  await page.goto('/#changes');
+  await expect(job(page).locator('[data-running-job="j1"]')).toBeVisible();
+  reply = { tenant: HERE, runs: [{ ...J1, status: 'failed', error: 'create failed (status 409)', objects: [] }] };
+  await page.getByRole('button', { name: 'Refresh now' }).first().click();
+  await expect(job(page).locator('[data-ended-job="j1"]')).toContainText('create failed (status 409)');
+  // It said no before anything was made, so nothing is left in doubt.
+  await expect(job(page)).toContainText('Nothing Bloxsmith made on this account is left to undo.');
+  reply = { ...reply, tenant: 'second/-' };
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(job(page).locator('[data-ended-job]')).toHaveCount(0);
+});
+
+test('recheck 1: several jobs with no clear record are counted', async ({ page }) => {
+  await world(page, { runs: { tenant: HERE, runs: ['a', 'b', 'c'].map((id) => ({ ...J1, id, status: 'failed', objects: [], ...(id === 'c' ? { error: 'create failed (status 409)' } : { note: LOST }) })) } });
+  await page.goto('/#changes');
+  await expect(job(page)).toContainText('No job to undo here. 2 jobs ended without a clear record. Look in Activity.');
+  await expect(job(page).getByRole('link', { name: 'Activity' })).toHaveAttribute('href', '#audit');
+});
+
 test('review 2: demo data or a demo server still there is not called nothing left', async ({ page }) => {
   await world(page, { runs: { tenant: HERE, runs: [], older_demos: [{ change: 'd1', tenant: HERE, status: 'ready', created: J1.created }] } });
   await page.goto('/#changes');

@@ -2,7 +2,7 @@ import AboutPage from '../components/AboutPage.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, CardGrid, Empty, FeedUnavailable, FOCUS_RING, Skeleton, useChartTheme } from '../components/ui.jsx'
-import { NO_PERMISSION, useApi } from '../lib/api.js'
+import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import {
   NOT_ENOUGH_HISTORY,
   OOH_END_HOUR,
@@ -112,7 +112,7 @@ function History() {
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
   const { data, error, loading, via } = useApi(url, { poll: POLL_MS })
-  const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS })
+  const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
   const rows = useMemo(() => withinWindow(data?.rows, nowMs), [data, nowMs])
   const truncated = data?.truncated === true

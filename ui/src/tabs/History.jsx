@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { KIND_WORDS } from '../lib/kindWords.js'
-import { canUndo, itemsLeft, JOB_STATE, latestJob, running, runningJobs, stillThere } from '../lib/latestJob.js'
+import { canUndo, itemsLeft, JOB_STATE, latestJob, running, runningJobs, stillThere, unclearJobs } from '../lib/latestJob.js'
 import { resourceWord, resultWord } from '../lib/auditWords.js'
 import { setHashParams } from '../lib/hash.js'
 import { useReadOnly } from '../lib/writeTarget.js'
@@ -35,8 +35,8 @@ export function DaySwitch({ yesterday }) {
 const FEW = 3
 
 // What a job is called, when, what became of it, and what Bloxsmith noted.
-function JobFacts({ run }) {
-  const state = JOB_STATE[run.status]?.[0]
+function JobFacts({ run, done }) {
+  const state = JOB_STATE[run.status]?.[0] ?? done
   return (
     <div>
       <p className="text-copy font-medium text-txt break-words">{run.title}</p>
@@ -84,7 +84,14 @@ export function LatestJob({ api, hidden }) {
 
   // The held job keeps its own card while its removal runs.
   const others = runningJobs(runs, tenant).filter((r) => r.id !== job?.id)
+  // A job seen running stays here once it ends, so how it ended can be read. It
+  // goes when the page is left or the account changes (Changes starts afresh).
+  const [seen, setSeen] = useState([])
+  const unseen = others.filter((r) => !seen.includes(r.id)).map((r) => r.id)
+  if (unseen.length > 0) setSeen([...seen, ...unseen])
+  const ended = (runs ?? []).filter((r) => seen.includes(r.id) && r.tenant === tenant && !running(r) && r.id !== job?.id)
   const rest = api.data && !job ? stillThere(api.data) : ''
+  const unclear = unclearJobs(runs, tenant).length
 
   // Read once, as the page opens. Only a job still going is looked at again.
   const going = running(job) || others.length > 0
@@ -105,6 +112,12 @@ export function LatestJob({ api, hidden }) {
           <ul>{others.map((r) => <li key={r.id} data-running-job={r.id}><JobFacts run={r} /></li>)}</ul>
         </>
       )}
+      {ended.length > 0 && (
+        <>
+          <h2>{ended.length === 1 ? 'Job that just ended' : 'Jobs that just ended'}</h2>
+          <ul>{ended.map((r) => <li key={r.id} data-ended-job={r.id}><JobFacts run={r} done="Finished" /></li>)}</ul>
+        </>
+      )}
       {api.data && (job ? (
         <>
           <h2>{running(job) ? 'Job still running' : canUndo(job) ? 'Latest job you can undo' : 'Latest job'}</h2>
@@ -121,7 +134,8 @@ export function LatestJob({ api, hidden }) {
         <p className="hist-job-foot">
           {!tenant ? 'Cannot tell which account this is, so no job is offered to undo.'
             : others.length > 0 ? 'No finished job to undo here.'
-            : rest ? `No job to undo here. ${rest}` : 'Nothing Bloxsmith made on this account is left to undo.'} Every job is on <a className={LINK} href="#made">Undo a job</a>.
+            : rest || unclear > 0 ? `No job to undo here. ${rest}`.trim() : 'Nothing Bloxsmith made on this account is left to undo.'}
+          {unclear > 0 && <> {unclear === 1 ? 'One job' : `${unclear} jobs`} ended without a clear record. Look in <a className={LINK} href="#audit">Activity</a>.</>} Every job is on <a className={LINK} href="#made">Undo a job</a>.
         </p>
       ))}
     </section>
