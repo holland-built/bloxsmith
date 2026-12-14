@@ -64,6 +64,27 @@ test('when the oldest of two alike events leaves, the newer one keeps its id', (
   assert.deepEqual(name('plain', [ev('a')]), [newer])
 })
 
+test('opened again with a new event on top, an event without a twin has the id it had', () => {
+  const was = events.eventNames()('plain', [ev('a'), ev('b')])
+  assert.deepEqual(events.eventNames()('plain', [ev('new'), ev('a'), ev('b')]).slice(1), was)
+  // So do two alike ones.
+  const twins = events.eventNames()('plain', [ev('a'), ev('a')])
+  assert.deepEqual(events.eventNames()('plain', [ev('a'), ev('a'), ev('a')]).slice(1), twins)
+})
+
+test('a number is never used twice for alike events, in either list', () => {
+  const name = events.eventNames()
+  const a = ev('a')
+  const all = new Set(name('plain', [a, a]))
+  name('plain', [a])
+  const [third] = name('plain', [a, a])
+  assert.ok(!all.has(third))
+  all.add(third)
+  const high = name('high', [a, a, a])
+  assert.equal(new Set(high).size, 3)
+  assert.ok(!name('plain', [a, a, a]).slice(0, 1).some((id) => all.has(id) || high.includes(id)))
+})
+
 test('the critical or high list gives an event the id it has in the plain list', () => {
   const name = events.eventNames()
   const plain = name('plain', [ev('a'), ev('a')])

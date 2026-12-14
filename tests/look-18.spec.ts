@@ -279,6 +279,24 @@ test('review 1: of two alike events only the marked one is seen, and the open on
   await expect(unreviewed).toHaveText('2');
 });
 
+test('recheck: with a new event on top, Back from a look-up and a reload open the same event', async ({ page }) => {
+  await world(page);
+  await open(page);
+  await openEvent(page, SITE);
+  answer = () => ({ json: hub([ev('newer.baseline.example', 0, 'LOW', 'LOG'), ...TWENTY]) });
+  await page.getByRole('button', { name: /Refresh now/ }).first().click();
+  await expect(names(page).first()).toHaveText('newer.baseline.example');
+  await detail(page).getByRole('link', { name: 'Look up this website' }).click();
+  await expect(page).toHaveURL(/#dossier/);
+  await expect(panel(page)).toHaveCount(0);
+  for (const again of [() => page.goBack(), () => page.reload()]) {
+    await again();
+    await expect(rows(page)).toHaveCount(21);
+    await expect(detail(page).getByRole('heading')).toHaveText(SITE);
+    await expect(rows(page).filter({ hasText: SITE })).toHaveAttribute('aria-current', 'true');
+  }
+});
+
 test('review 2: a read that never worked and an older one are each said, with one Try again', async ({ page }) => {
   await world(page);
   answer = (high) => (high ? { json: DEAD } : { json: hub(TWENTY) });

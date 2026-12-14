@@ -43,11 +43,12 @@ const alike = (e) => JSON.stringify([e.event_time, e.qname, e.policy_action, e.s
  * Events alike in everything sent are told apart by their order: the next time
  * `list` is read, one more is a newer one on top, and one fewer means the
  * oldest has left. An event two lists have gets one id, and what the second
- * one has more of is older.
+ * one has more of is older. Numbers count per event from the oldest, so one
+ * without a twin has the same id each time the page opens, and none is reused.
  */
 export function eventNames() {
   const lists = new Map()
-  let made = 0
+  const made = new Map()
   return (list, events) => {
     if (!lists.has(list)) lists.set(list, new Map())
     const mine = lists.get(list)
@@ -56,7 +57,9 @@ export function eventNames() {
     for (const [key, count] of same) {
       const known = mine.get(key)
       const ids = (known ?? [...lists.values()].find((l) => l.has(key))?.get(key) ?? []).slice(0, count)
-      const more = Array.from({ length: count - ids.length }, () => `${key}#${++made}`)
+      const used = made.get(key) ?? 0
+      const more = Array.from({ length: count - ids.length }, (_, i) => `${key}#${used + i + 1}`).reverse()
+      made.set(key, used + more.length)
       mine.set(key, known ? [...more, ...ids] : [...ids, ...more])
     }
     const next = new Map()
