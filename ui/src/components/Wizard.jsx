@@ -130,8 +130,10 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     if (completed && (next === 1 || !hp.step) && onRestart) { clear(); onRestart(); return }
     if (next < entered.current) clear()
     setStep(completed ? next : asked)
+  // hp is new for every move of the address: a Back that lands before the page
+  // has noticed its own step forward names the same step as before.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, asked, maxStep])
+  }, [active, asked, hp, maxStep])
   useEffect(() => {
     if (!active) return
     const heading = panel.current?.querySelector('h2')
