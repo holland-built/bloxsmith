@@ -295,7 +295,9 @@ test('with 40 problems the filter is still there beside Find', async ({ page }) 
   await expect(find).toBeVisible();
   await expect(filter(page)).toHaveCount(1);
   await filter(page).evaluate((el) => { (el as any).sameBox = true; });
-  const corner = (await filter(page).boundingBox())!;
+  // Measured once the page has stopped moving: its first reads change heights above.
+  let corner = (await filter(page).boundingBox())!;
+  await expect(async () => { const was = corner; await page.waitForTimeout(200); corner = (await filter(page).boundingBox())!; expect(corner).toEqual(was); }).toPass();
   // Text in Find and a filter that leaves a few: the box stays, with the keyboard on it.
   await find.fill('problem');
   await filter(page).focus();

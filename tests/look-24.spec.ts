@@ -170,7 +170,7 @@ test('5: paper holds every folded section of the Grid health report, in light', 
   const part = (name: string) => page.locator(`section[aria-label="${name}"]`);
   await expect(part('Fullest subnets')).toBeHidden();
   await page.emulateMedia({ media: 'print' });
-  for (const name of ['Service rollup', 'Portal licences', 'Fullest subnets']) await expect(part(name)).toBeVisible();
+  for (const name of ['Service rollup', 'Portal licenses', 'Fullest subnets']) await expect(part(name)).toBeVisible();
   const paper = await page.locator('[data-health-report]').innerText();
   for (const words of ['Your Grid', 'Grid Master', 'What this report could not see', 'Baseline Tenant']) expect(paper).toContain(words);
   expect(paper).not.toContain('switch to Advanced');
