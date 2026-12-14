@@ -104,8 +104,9 @@ test.describe('Security → Threat Events by Severity panel (hub.error transport
   test('a non-2xx transport failure shows unavailable wording and no zeroed count', async ({ page }) => {
     await page.route('**/api/hub/security*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await page.goto('/#security');
-    const card = page.locator('text=Threat Events by hour').locator('..').locator('..');
-    await expect(card.getByText(/Couldn't load threat information/i)).toBeVisible();
+    const card = page.locator('[data-panel-id="security-threat-events"]');
+    await expect(card.locator('[data-not-read]')).toBeVisible();
+    await expect(page.locator('[data-shared-read]')).toContainText('Security events could not be read.');
     await expect(card.getByText('0 events', { exact: true })).toHaveCount(0);
   });
 
@@ -114,7 +115,7 @@ test.describe('Security → Threat Events by Severity panel (hub.error transport
     await page.goto('/#security');
     const card = page.locator('text=Threat Events by hour').locator('..').locator('..');
     await expect(card.getByText('0 events', { exact: true })).toBeVisible();
-    await expect(card.getByText(/Couldn't load threat information/i)).toHaveCount(0);
+    await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);
   });
 });
 

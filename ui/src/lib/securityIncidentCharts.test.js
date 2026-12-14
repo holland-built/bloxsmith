@@ -8,6 +8,7 @@ import { transformSync } from 'rolldown/experimental'
 import { unfinishedBucket } from '../charts/unfinished.js'
 import { fmtShortDay } from './chartFormat.js'
 import * as sampleCount from './sampleCount.js'
+import { nothingLine } from './securityEvents.js'
 
 // Exercise the page's data and branches without loading the shared drawings.
 function panel(file, name) {
@@ -18,7 +19,7 @@ function panel(file, name) {
   let now, cursor
   const memo = []
   const component = vm.runInNewContext(`${code}\n${name}`, {
-    ...sampleCount, unfinishedBucket, fmtShortDay, threatDays,
+    ...sampleCount, nothingLine, unfinishedBucket, fmtShortDay, threatDays,
     Date: class extends Date { static now() { return now } },
     React: { Fragment: 'fragment' }, lazy: () => 'old-chart', Suspense: 'suspense',
     Chart: 'chart', ChartLoading: 'chart-loading', Skeleton: 'skeleton',
@@ -41,7 +42,7 @@ function panel(file, name) {
 function nodes(tree, type) {
   if (Array.isArray(tree)) return tree.flatMap(node => nodes(node, type))
   if (!tree?.props) return []
-  return [...(tree.type === type ? [tree] : []), ...nodes(tree.props.children, type)]
+  return [...((tree.type?.name || tree.type) === type ? [tree] : []), ...nodes(tree.props.children, type)]
 }
 
 const plain = value => JSON.parse(JSON.stringify(value))
@@ -111,8 +112,8 @@ test('action volume keeps UTC days, counts and priorities and finishes at midnig
   assert.ok(nextDay.data.every(row => !Object.hasOwn(row, 'unfinished')))
 })
 
-for (const [file, name, type, loading, empty, failed, message] of [
-  ['Security', 'SeverityHero', 'timeBars', { hub: { loading: true }, events: [] }, { hub: {}, events: [] }, { hub: { error: new Error('offline') }, events: [] }, 'No threat events found'],
+for (const [file, name, type, loading, empty, failed, message, failure = 'unavailable'] of [
+  ['Security', 'SeverityHero', 'timeBars', { hub: { loading: true }, events: [] }, { hub: { data: { availability: 'ok', events: [] } }, events: [] }, { hub: { error: new Error('offline') }, events: [] }, 'No threat events in the last hour.', 'NotRead'],
   ['Security', 'ThreatFeed', 'upDownBars', { threats: { loading: true } }, { threats: {} }, { threats: { error: new Error('offline') } }, 'No threat feed activity found'],
   ['Incidents', 'ActionTrendStrip', 'timeBars', { rows: [], loading: true }, { rows: [] }, { rows: [], error: new Error('offline') }, 'No suggested actions to show over time'],
 ]) {
@@ -122,7 +123,7 @@ for (const [file, name, type, loading, empty, failed, message] of [
     assert.equal(waiting.length, 1)
     assert.equal(waiting[0].props.type, type)
     assert.deepEqual(plain(nodes(render(empty), 'empty')[0].props.children), [message])
-    assert.equal(nodes(render(failed), 'unavailable').length, 1)
+    assert.equal(nodes(render(failed), failure).length, 1)
     for (const props of [loading, empty, failed]) assert.equal(nodes(render(props), 'chart').length, 0)
   })
 }

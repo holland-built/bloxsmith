@@ -58,8 +58,8 @@ async function world(page: Page) {
 }
 
 const line = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] [data-landing-filter]`);
-// Networks is the shared list (EvidenceList); the others are tables.
-const rowsOf = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] ${panel === 'network-exhaustion' ? '[data-ev-row]' : 'tbody tr'}`);
+// Networks and Security are the shared list (EvidenceList); the others are tables.
+const rowsOf = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] ${['network-exhaustion', 'security-triage-inbox'].includes(panel) ? '[data-ev-row]' : 'tbody tr'}`);
 
 // In view, not under the sticky header, and holding keyboard focus.
 async function expectLanded(page: Page, panel: string) {

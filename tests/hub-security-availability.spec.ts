@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 // fell back to Rest.Get's swallow-to-[] behavior and rendered exactly like a
 // clean network with zero threats — a failure that read as safety. These
 // specs prove the three hub-backed Security panels (Threat Events, Response
-// Summary, Triage Inbox) branch on `availability`, not on the always-null
+// Summary, Latest requests) branch on `availability`, not on the always-null
 // `.error`, and that one dead feed never blanks the rest of the tab.
 
 function fulfillJson(route: import('@playwright/test').Route, body: unknown) {
@@ -46,19 +46,22 @@ const HUB_SECURITY_EMPTY_OK = {
 };
 
 test.describe('Security tab — hub/security availability branching', () => {
-  test('dead dns_event feed shows unavailable wording on every hub-backed panel, not "no threats"', async ({ page }) => {
+  test('dead dns_event feed gives one error naming every section it hits, not "no threats"', async ({ page }) => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, HUB_SECURITY_DEAD));
     await page.goto('/#security');
 
-    const heroCard = page.locator('text=Threat events by hour').locator('..').locator('..');
-    await expect(heroCard.getByText(/Couldn't load threat information/i)).toBeVisible();
-    await expect(heroCard.getByText('Threat event information is unavailable')).toBeVisible();
-
-    const summaryCard = page.locator('text=Response summary').locator('..').locator('..');
-    await expect(summaryCard.getByText(/Couldn't load threat information/i)).toBeVisible();
-
-    const inboxCard = page.locator('text=Triage inbox').locator('..').locator('..');
-    await expect(inboxCard.getByText(/Couldn't load threat information/i)).toBeVisible();
+    // One row for the one read, with the reason, what it affects and the only Try again.
+    const shared = page.locator('[data-shared-read]');
+    await expect(shared).toHaveCount(1);
+    await expect(shared).toContainText('Security events could not be read. Threat event information is unavailable.');
+    await expect(shared).toContainText('This affects Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers.');
+    await expect(shared.getByRole('button', { name: 'Try again' })).toBeVisible();
+    for (const id of ['security-triage-inbox', 'security-response-summary', 'security-threat-events']) {
+      const card = page.locator(`[data-panel-id="${id}"]`);
+      await expect(card.locator('[data-not-read]')).toHaveText('Not known, because the security events could not be read.');
+      await expect(card).not.toContainText(/No threat events|\b0\b/);
+      await expect(card.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    }
 
     // One dead feed must never blank the rest of the Security tab — an
     // unrelated card still renders.
@@ -78,7 +81,8 @@ test.describe('Security tab — hub/security availability branching', () => {
     // feed-unavailable card.
     await expect(summaryCard.getByText('Critical, not yet reviewed', { exact: false })).toBeVisible();
 
-    const inboxCard = page.locator('text=Triage inbox').locator('..').locator('..');
-    await expect(inboxCard.getByText(/Couldn't load threat information/i)).toHaveCount(0);
+    const inboxCard = page.locator('[data-panel-id="security-triage-inbox"]');
+    await expect(inboxCard).toContainText('No threat events in the last hour.');
+    await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);
   });
 });

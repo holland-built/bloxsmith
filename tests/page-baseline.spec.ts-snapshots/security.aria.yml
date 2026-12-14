@@ -19,52 +19,77 @@
     - button "Credentials 2 suppliers 9 exposed"
     - text: Credentials exposed across the suppliers Axur monitors
   - button "Arrange panels"
-  - heading "Triage inbox" [level=2]
-  - group "Show by severity":
-    - button "all" [pressed]
-    - button "critical"
-    - button "high"
-    - button "medium"
-    - button "low"
-  - text: "2"
-  - 'button "About: Triage inbox"': "About: ⓘ"
-  - 'button "Options: Triage inbox"'
-  - table:
-    - rowgroup:
-      - row "Seen Severity Query Action Time Block":
-        - columnheader "Seen"
-        - columnheader "Severity":
-          - button "Severity"
-        - columnheader "Query":
-          - button "Query"
-        - columnheader "Action":
-          - button "Action"
-        - columnheader "Time":
-          - button "Time"
-        - columnheader "Block"
-    - rowgroup:
-      - row /Mark bad\.baseline\.example as seen High bad\.baseline\.example Blocked Jan 1, \d+, \d+:\d+ AM Blocked/:
-        - cell "Mark bad.baseline.example as seen":
-          - checkbox "Mark bad.baseline.example as seen"
-        - cell "High"
-        - cell "bad.baseline.example":
-          - link "bad.baseline.example":
-            - /url: "#dossier?kind=address&q=bad.baseline.example"
-        - cell "Blocked"
-        - cell /Jan 1, \d+, \d+:\d+ AM/
-        - cell "Blocked"
-      - row /Mark watch\.baseline\.example as seen Medium watch\.baseline\.example Logged Jan 1, \d+, 8:\d+ AM Block watch\.baseline\.example/:
-        - cell "Mark watch.baseline.example as seen":
-          - checkbox "Mark watch.baseline.example as seen"
-        - cell "Medium"
-        - cell "watch.baseline.example":
-          - link "watch.baseline.example":
-            - /url: "#dossier?kind=address&q=watch.baseline.example"
-        - cell "Logged"
-        - cell /Jan 1, \d+, 8:\d+ AM/
-        - cell "Block watch.baseline.example":
-          - button "Block watch.baseline.example"
-  - text: /Showing the newest 2 of \d+ events\./
+  - button "About Triage inbox": ⓘ
+  - button "Options for Triage inbox": ⋯
+  - region "Latest requests":
+    - heading "Latest requests" [level=2]
+    - text: 2 of 2
+    - paragraph:
+      - text: "Last hour: 12 blocked · 8 logged · 3 critical or high Blocked requests were stopped. Logged requests went through. Showing the newest 2 of 20 events. 1 of the 3 critical or high events is in this list."
+      - button "Show all 3"
+      - group "Show by severity":
+        - button "all" [pressed]
+        - button "critical"
+        - button "high"
+        - button "medium"
+        - button "low"
+    - searchbox "Find a name or device"
+    - combobox "Sort by":
+      - 'option "Time: newest first" [selected]'
+      - 'option "Time: oldest first"'
+      - 'option "Risk: most serious first"'
+      - 'option "Risk: least serious first"'
+      - 'option "Name: A to Z"'
+      - 'option "Name: Z to A"'
+      - 'option "Response: A to Z"'
+      - 'option "Response: Z to A"'
+    - combobox "All responses":
+      - option "All responses" [selected]
+      - option "Blocked"
+      - option "Logged"
+    - list:
+      - listitem:
+        - button "bad.baseline.example 10:00 AM High Blocked":
+          - text: bad.baseline.example 10:00 AM High
+          - strong: Blocked
+      - listitem:
+        - button "watch.baseline.example 8:00 AM Medium Logged":
+          - text: watch.baseline.example 8:00 AM Medium
+          - strong: Logged
+    - status: 2 of 2, sorted by Time, newest first.
+  - region "bad.baseline.example details":
+    - button "Back to the list"
+    - heading "bad.baseline.example" [level=2]
+    - paragraph: 10:00 AM
+    - text: Blocked
+    - paragraph: The request was stopped before the website could open.
+    - term: When
+    - definition: Jan 1, 2026, 10:00 AM
+    - term: Risk
+    - definition: High
+    - term: Policy
+    - definition: Not known
+    - term: Device at that time
+    - definition: baseline-device-a
+    - term: Network
+    - definition: baseline-net-a
+    - term: Threat feed
+    - definition: baseline-feed
+    - term: Matched on
+    - definition: baseline-indicator-1
+    - term: Other requests for this name in the list
+    - definition: "0"
+    - term: Last checked
+    - definition: today, 12:00 PM
+    - button "Mark as seen":
+      - text: Mark as seen
+      - status
+    - link "Look up this website":
+      - /url: "#dossier?kind=address&q=bad.baseline.example"
+    - link "Look up the device now":
+      - /url: "#dossier?kind=address&q=baseline-device-a"
+    - paragraph: Seen is for this visit only. It changes nothing in Infoblox and does not block anything.
+    - paragraph: The device is the one named in the event. “Now” opens what has that name or address today, which may be another device.
   - heading "Response summary" [level=2]
   - 'button "About: Response summary"': "About: ⓘ"
   - 'button "Options: Response summary"'

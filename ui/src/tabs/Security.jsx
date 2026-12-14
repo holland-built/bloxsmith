@@ -1,14 +1,20 @@
 import { threatDays } from '../lib/trafficCharts.js'
-import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
-import { useApi } from '../lib/api.js'
+import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import { Drawer } from '../components/ax/Dialog.jsx'
+import Button from '../components/ax/Button.jsx'
+import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
+import ItemLink from '../components/ItemLink.jsx'
+import { DetailList } from '../components/ItemPage.jsx'
+import { Fold, KeepPlace } from '../components/PageFolds.jsx'
+import { setView, useView } from '../lib/view.js'
+import { eventKey as ackKey, EVENT_SORTS, eventRows, MOST_SERIOUS, NEWEST, nothingLine, riskRank as sevRank, sayList, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
@@ -21,7 +27,7 @@ import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { SecurityHeadline } from './SecurityHeadline.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
-import { formatDay, formatWhen } from '../lib/dates.js'
+import { formatDay, formatTime, formatWhen } from '../lib/dates.js'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
 // `?? []` builds a NEW array on every render, so any useMemo depending on that
@@ -32,32 +38,52 @@ import { formatDay, formatWhen } from '../lib/dates.js'
 // between renders, so the memo now works in both states.
 const NO_ROWS = Object.freeze([])
 
-const SEV_RANK = ['critical', 'high', 'medium', 'low', 'info']
-function sevRank(s) {
-  const i = SEV_RANK.indexOf(String(s || '').toLowerCase())
-  return i < 0 ? 99 : i
-}
-
 const SEV_ORDER = ['critical', 'high', 'medium', 'low']
 
 function sevColorMap(COLORS) {
   return { critical: COLORS.crit, high: COLORS.sevHigh, medium: COLORS.warn, low: 'var(--color-muted)' }
 }
 
-function ackKey(e) {
-  return `${e.event_time}|${e.qname}`
+// The last good answer, kept while a later one fails: the server reports a
+// failed read as a 200 with availability "error", which would otherwise empty
+// the list somebody is reading. Nothing of one Infoblox account is kept for the
+// next. `dead`: there is nothing to show. `old`: what shows is an earlier answer.
+function useHeld(api) {
+  const good = useRef(null)
+  const [dropped, setDropped] = useState(null)
+  if (api.data && api.data.availability !== 'error') good.current = api.data
+  else if (!api.data && !api.error) good.current = null
+  useEffect(() => {
+    const drop = () => setDropped(good.current)
+    window.addEventListener('bx:tenant-changed', drop)
+    return () => window.removeEventListener('bx:tenant-changed', drop)
+  }, [])
+  const held = good.current && (good.current === api.data || good.current !== dropped) ? good.current : null
+  const refused = api.data?.availability === 'error'
+  return { ...api, data: held ?? api.data, error: api.error ?? (held && refused ? new Error(api.data.reason || '') : null),
+    dead: !api.loading && !held && (refused || !!api.error), old: !api.loading && !!held && (refused || !!api.error) }
 }
+
+const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `today, ${formatTime(at)}` : formatWhen(at))
+// A failed panel asks for its own reading again, never the whole page's. While
+// the app is already asking by itself, the panel says that instead.
+const again = (api) => (api.retrying ? undefined : () => api.refetch())
+
+// What a closed name in Novice says when its panel could not be read.
+const NOT_READ = "Couldn't read it"
+const failedWord = (api, bad) => (api.loading ? null : bad || (api.error && !api.data) ? NOT_READ : api.error ? 'Older reading' : null)
 
 // ---------- main ----------
 
 export default function Security() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('security')
-  const hub = useApi('/api/hub/security')
+  const hub = useHeld(useApi('/api/hub/security'))
+  const advanced = useView() === 'advanced'
   // Overview's "critical or high" link. The plain read lists only the newest
   // 50 events, so this asks for every counted critical or high event.
   const landing = useHashParams().severity === 'high'
-  const landingHub = useApi(landing ? '/api/hub/security?severity=high' : null)
+  const landingHub = useHeld(useApi(landing ? '/api/hub/security?severity=high' : null))
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const lookalikes = useApi('/api/lookalikes')
   // Axur is a separate vendor, deliberately polled far slower than the CSP
@@ -82,60 +108,123 @@ export default function Security() {
   // change while the page is open.
   const owned = useOwnedServices()
 
-  const events = hub.data?.events ?? []
+  const events = Array.isArray(hub.data?.events) ? hub.data.events : NO_ROWS
+
+  // The order reads top to bottom: what is happening now (events, the threat
+  // feed, IQ), then outside threats (lookalikes, suppliers), then what is
+  // exposed, and last what is configured. Each has the name it goes by in
+  // Novice and what that name says when its reading failed.
+  const hubFailed = hub.dead ? NOT_READ : hub.old ? 'Older reading' : null
+  const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
+  const others = [
+    ['Threat feed activity', failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
+    ['Threat insights', failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
+    ['Lookalike domains', failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
+    ['Axur supplier risk', failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
+    ['Exposures', failedWord(exposures, exposures.data?.availability === 'error'), <ExposuresPanel key="security-exposures" panelId="security-exposures" exposures={exposures} />],
+    ['Asset risk', failedWord(assetRisk, assetRisk.data?.status === 'error'), <AssetRiskPanel key="security-asset-risk" panelId="security-asset-risk" assetRisk={assetRisk} />],
+    ['Exposure by severity', failedWord(ctem, ctem.data?.status === 'error'), <CtemPanel key="security-ctem-exposure" panelId="security-ctem-exposure" ctem={ctem} />],
+    ['Asset insights', failedWord(assetInsights, assetInsights.data?.status === 'error'), <AssetInsights key="security-asset-insights" panelId="security-asset-insights" assetInsights={assetInsights} />],
+    ['Exposed surface', surfaceDead === 1 ? "Couldn't read all of it" : failedWord(exposedHostnames, surfaceDead === 2) ?? failedWord(exposedIps), <ExposedSurfacePanel key="security-exposed-surface" panelId="security-exposed-surface" hostnames={exposedHostnames} ips={exposedIps} />],
+    ['Assets checked for exposure', failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
+    ['Security inventory', failedWord(hubDomains, hubDomains.data?.availability === 'error'), <SecurityInventory key="security-inventory" panelId="security-inventory" hub={hubDomains} />],
+  ]
+  // All three read /api/hub/security -> dns_event, which the forwarding-proxy
+  // tier produces. Hidden as one group, and only when the inventory read
+  // authoritatively says neither dfp nor orpheus is deployed. Then there is one
+  // row in place of the three, in both views.
+  const fromHub = hiddenPanelGroup({
+    ...SERVICE_GROUPS.threatDefense,
+    state: owned,
+    children: [
+      <TriageInbox key="security-triage-inbox" panelId="security-triage-inbox" hub={landing ? landingHub : hub} landing={landing} advanced={advanced} acks={acks} setAcks={setAcks} />,
+      <KpiStack key="security-response-summary" panelId="security-response-summary" hub={hub} events={events} acks={acks} />,
+      <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
+    ],
+  })
+  const trouble = <SharedRead hub={hub} landingHub={landing ? landingHub : null} advanced={advanced} />
 
   return (
+    <KeepPlace when={[advanced, hub.dead, hub.old, landingHub.dead, landingHub.old].join()}>
     <div data-layout="record" className="w-full px-6 py-5">
       {/* The headline answers "am I under attack, and what needs action" in
           five numbers, each read from a feed this page already loads and each
-          a jump to the panel it came from. Same look as Overview's tiles. */}
+          a jump to the panel it came from. Same look as Overview's tiles. In
+          Novice the events' own numbers are the line under the list's name. */}
       <div className="ov-look sec-top">
         <div className="ov-head">
           <PageTitle>Security events</PageTitle>
           <UpdatedPill api={hub} tip="When the security summary last arrived. It is read again when the page opens." />
         </div>
         <AboutPage page="Security events" />
-        <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />
+        {advanced && <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />}
       </div>
+      {trouble}
       {/* Every direct child of a grid with a layoutKey carries its own panelId:
           CardGrid applies the saved order to its React children by reading
           `props.panelId` off them, while it reads the live order off the DOM. A
           wrapper whose id only exists on the <Card> inside it is visible to the
           second and invisible to the first, and the panel jumps to the end on
-          reload. Each wrapper below forwards the id to its Card.
-
-          The order reads top to bottom: what is happening now (events, the
-          threat feed, IQ), then outside threats (lookalikes, suppliers), then
-          what is exposed, and last what is configured. */}
-      <CardGrid layoutKey="security">
-        {/* All three read /api/hub/security -> dns_event, which the
-            forwarding-proxy tier produces. Hidden as one group, and only when
-            the inventory read authoritatively says neither dfp nor orpheus is
-            deployed. */}
-        {hiddenPanelGroup({
-          ...SERVICE_GROUPS.threatDefense,
-          state: owned,
-          children: [
-            <TriageInbox key="security-triage-inbox" panelId="security-triage-inbox" hub={landing ? landingHub : hub} landing={landing} events={landing ? landingHub.data?.events ?? NO_ROWS : events} acks={acks} setAcks={setAcks} />,
-            <KpiStack key="security-response-summary" panelId="security-response-summary" hub={hub} events={events} acks={acks} />,
-            <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
-          ],
-        })}
-        <ThreatFeed panelId="security-threat-feed-activity" threats={threats} />
-        <InsightsPanel panelId="security-soc-insights" insights={insights} />
-        <LookalikeTable panelId="security-lookalike-domains" lookalikes={lookalikes} />
-        <AxurPanel panelId="security-axur-incidents" axur={axur} />
-        <ExposuresPanel panelId="security-exposures" exposures={exposures} />
-        <AssetRiskPanel panelId="security-asset-risk" assetRisk={assetRisk} />
-        <CtemPanel panelId="security-ctem-exposure" ctem={ctem} />
-        <AssetInsights panelId="security-asset-insights" assetInsights={assetInsights} />
-        <ExposedSurfacePanel panelId="security-exposed-surface" hostnames={exposedHostnames} ips={exposedIps} />
-        <CtemAssetsPanel panelId="security-ctem-assets" ctemAssets={ctemAssets} />
-        <SecurityInventory panelId="security-inventory" hub={hubDomains} />
-        {savedCharts}
+          reload. Each wrapper below forwards the id to its Card. One grid in
+          both views, so the list is the same list after a switch. */}
+      <CardGrid layoutKey="security" plain={!advanced}>
+        {advanced ? fromHub : fromHub.slice(0, 1)}
+        {advanced && others.map(([, , panel]) => panel)}
+        {advanced && savedCharts}
       </CardGrid>
+      {!advanced && (
+        <div className="net-folds">
+          {fromHub.length > 1 && <Fold name="Response summary" failed={hubFailed}>{fromHub[1]}</Fold>}
+          {fromHub.length > 1 && <Fold name="Threat events by hour" failed={hubFailed}>{fromHub[2]}</Fold>}
+          {others.map(([name, failed, panel]) => <Fold key={name} name={name} failed={failed}>{panel}</Fold>)}
+          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
+          <p className="net-more">
+            To see every panel at once, move, resize or hide one, or sort and filter the list,{' '}
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+          </p>
+        </div>
+      )}
+    </div>
+    </KeepPlace>
+  )
+}
+
+// ---------- the shared read ----------
+
+// One read feeds the list, two panels and two headline numbers. When it fails,
+// this one line says so for all of them, with the only Try again. The critical
+// or high list (severity=high) is a read of its own.
+function SharedRead({ hub, landingHub, advanced }) {
+  const own = landingHub ?? hub
+  const bad = (f) => f.dead || f.old
+  const failed = [...new Set([hub, own])].filter(bad)
+  if (!failed.length) return null
+  const hit = [
+    ...(bad(own) ? ['Latest requests'] : []),
+    ...(bad(hub) ? ['Response summary', 'Threat events by hour', ...(advanced ? ['the Critical or high and Blocked numbers'] : [])] : []),
+  ]
+  const none = failed.some((f) => f.dead)
+  const error = failed.find((f) => isNoPermission(f.error) || isNoPermission(f.data?.reason))
+  const why = error ? noPermissionText(error.error ?? error.data?.reason) : failed[0].error?.message || (none && failed[0].data?.reason) || ''
+  const at = !none && failed[0].readAtRef.current
+  const trying = failed.some((f) => f.retrying)
+  return (
+    <div role="status" data-shared-read={none ? 'dead' : 'old'} className="sec-read">
+      <p>
+        <b>{none ? 'Security events could not be read.' : 'Security events could not be refreshed.'}</b>{' '}
+        {why && <span>{/[.!?]$/.test(why) ? why : `${why}.`}</span>}{' '}
+        {at && <span>Showing the last reading, from {whenRead(at)}.</span>}{' '}
+        <span>This affects {sayList(hit)}.</span>
+      </p>
+      {!error && (trying ? <span className="text-muted">Trying again…</span> : <Button onClick={() => failed.forEach((f) => f.refetch())} label="Try again" />)}
     </div>
   )
+}
+
+// In place of a panel's numbers when the shared read failed. The line above has
+// the reason and the one Try again.
+function NotRead() {
+  return <p data-not-read="" className="text-copy text-muted">Not known, because the security events could not be read.</p>
 }
 
 // ---------- severity hero ----------
@@ -149,6 +238,10 @@ function eventsCovered(d) {
   const whole = isSample(d) ? 0 : knownTotal(d) ?? 0
   return Math.max(countedOf(d), legend, whole)
 }
+
+// Did the answer say how many events there were at all? A reply without its
+// list or its count says nothing, which is not 0.
+const eventsKnown = (d) => Array.isArray(d?.events) || Number.isFinite(d?.counted) || Number.isFinite(d?.total)
 
 function SeverityHero({ panelId, hub, events }) {
   const counts = hub.data?.counts ?? {}
@@ -181,20 +274,20 @@ function SeverityHero({ panelId, hub, events }) {
     : sampleCountLabel(hub.data, 'events')
 
   return (
-    <Card panelId={panelId} span={4} title="Threat events by hour" right={unavailable ? null : <span className="text-note text-muted">{headCount}</span>}>
+    <Card panelId={panelId} span={4} title="Threat events by hour" right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
       {hub.loading ? (
         <ChartLoading type="timeBars" />
       ) : unavailable ? (
-        <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
+        <NotRead />
       ) : events.length === 0 ? (
-        <Empty>No threat events found</Empty>
+        <Empty>{nothingLine(hub.data)}</Empty>
       ) : (
         <>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3">
             {SEV_ORDER.map((s) => (
               <div key={s} className="flex items-center gap-1.5 text-note text-muted">
                 <span className="capitalize">{s}</span>
-                <b>{counts[s] || 0}</b>
+                <b>{Number.isFinite(counts[s]) ? counts[s] : 'not known'}</b>
               </div>
             ))}
             {/* Events with any other severity (info, blank) are in the bars
@@ -255,26 +348,26 @@ function KpiStack({ panelId, hub, events, acks }) {
     // Worked out from the listed rows only, so it says so when they are not
     // every event counted: beside "Critical 1" a bare 0 read as "nothing to
     // review" (GUI audit R3-C2).
-    { label: 'Critical, not yet reviewed', value: unackedCrit, color: unackedCrit > 0 ? COLORS.crit : undefined, scope: events.length < eventsCovered(d) ? `of the ${events.length.toLocaleString()} listed` : null },
+    { label: 'Critical, not yet reviewed', value: Array.isArray(d.events) ? unackedCrit : undefined, color: unackedCrit > 0 ? COLORS.crit : undefined, scope: events.length < eventsCovered(d) ? `of the ${events.length.toLocaleString()} listed` : null },
     // The span is said on each figure: Threat feed activity's own Blocked
     // covers 7 days, and side by side the two read as a contradiction
     // (GUI audit R2-C2). /api/hub/security reads the last hour (server/data.go).
-    { label: 'Blocked, last hour', value: d.blocked ?? 0 },
-    { label: 'Logged, last hour', value: d.logged ?? 0 },
-    { label: sentenceCase(totalCell.label), value: totalCell.value },
+    { label: 'Blocked, last hour', value: d.blocked },
+    { label: 'Logged, last hour', value: d.logged },
+    { label: sentenceCase(totalCell.label), value: eventsKnown(d) ? totalCell.value : undefined },
   ]
 
   return (
     <Card panelId={panelId} span={2} title="Response summary">
       {hub.loading ? <Skeleton h={200} /> : hub.data?.availability === 'error' || (hub.error && !hub.data) ? (
-        <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
+        <NotRead />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
             {cells.map((c) => (
               <div key={c.label}>
                 <div className="text-muted text-note">{c.label}{c.scope ? `, ${c.scope}` : ''}</div>
-                <div className="text-figure font-semibold tracking-tight my-1" style={{ color: c.color }}>{Number(c.value).toLocaleString()}</div>
+                <div className="text-figure font-semibold tracking-tight my-1" style={{ color: c.color }}>{Number.isFinite(c.value) ? c.value.toLocaleString() : 'Not known'}</div>
               </div>
             ))}
           </div>
@@ -298,23 +391,18 @@ function sentenceCase(v) {
   const t = String(v ?? '')
   return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''
 }
-const ACTION_WORD = { block: 'Blocked', log: 'Logged', allow: 'Allowed', redirect: 'Redirected' }
 const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
-function policyActionWord(v) {
-  if (!v) return '—'
-  return ACTION_WORD[String(v).toLowerCase()] ?? sentenceCase(v)
-}
 
-// The row's way into the review (WebsiteReview.jsx), and where its change stands.
+// The event's way into the review (WebsiteReview.jsx), and where its change stands.
 // It sends nothing itself. An event without a website, or with an IP, has none.
 function BlockCell({ domain, policyBlocked, account, onOpen }) {
   const { COLORS } = useChartTheme()
   const entry = useBlock(domain)
-  if (!isWebsite(domain)) return <span className="text-dim text-note">—</span>
+  if (!isWebsite(domain)) return null
   // A change made on an account no longer in use says nothing about this one.
   const here = entry && (!account.id || entry.account === account.id) ? entry : null
   const open = (label, action) => (
-    // Quiet on purpose: a plain text action at the end of the row, not a
+    // Quiet on purpose: a plain text action in the event's details, not a
     // boxed button. Shown at rest, with or without a mouse (GUI audit R2-C1).
     <button type="button" className="sec-block" aria-label={`${label} ${domain}`} data-block-site={domain} onClick={() => onOpen(domain, action)}>{label}</button>
   )
@@ -326,50 +414,47 @@ function BlockCell({ domain, policyBlocked, account, onOpen }) {
   if (here?.state === 'unsure') return said('Not confirmed', COLORS.warn, open('Check the list', here.action))
   if (here?.state === 'refused') return said('Not changed', COLORS.crit, open('Try again', here.action))
   // Already blocked by policy: there is nothing to press (GUI audit R2-C1).
-  return policyBlocked ? <span className="text-note text-muted">Blocked</span> : open('Block', 'block')
+  return policyBlocked ? null : open('Block', 'block')
 }
 
 // ---------- triage inbox ----------
 
-// "21", or "the first 150 of 400" when the table's row cap or a short list
-// means fewer are on screen than were counted.
+// "21", or "the first 150 of 400" when fewer were listed than were counted.
 function shownOfCount(listed, count) {
-  const shown = Math.min(listed, 150)
-  return shown < count ? `the first ${shown.toLocaleString()} of ${count.toLocaleString()}` : count.toLocaleString()
+  return listed < count ? `the first ${listed.toLocaleString()} of ${count.toLocaleString()}` : count.toLocaleString()
 }
 
-function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
+function TriageInbox({ panelId, hub, landing, advanced, acks, setAcks }) {
   const ro = useReadOnly()
   const [review, setReview] = useState(null) // { site, action }: the open side panel
-  // The row may hold another button by the time the panel closes.
+  // Another button may be there by the time the panel closes. The side panel
+  // then leaves the focus on this card, or on nothing.
   const closeReview = () => {
     const site = review?.site
     setReview(null)
     setTimeout(() => {
-      if (document.activeElement !== document.body) return
+      if (![document.body, boxRef.current].includes(document.activeElement)) return
       [...document.querySelectorAll('[data-block-site]')].find((b) => b.dataset.blockSite === site)?.focus()
     })
   }
-  const { COLORS } = useChartTheme()
-  const SEV_COLOR = sevColorMap(COLORS)
   const [sevFilter, setSevFilter] = useState('all')
   const scopeNote = sampleScopeNote(hub.data, 'events')
+  const events = Array.isArray(hub.data?.events) ? hub.data.events : NO_ROWS
+  const unavailable = hub.dead
 
-  function toggleAck(e) {
-    const k = ackKey(e)
-    setAcks((prev) => ({ ...prev, [k]: !prev[k] }))
-  }
-
-  // hub.error covers the transport path (any non-2xx, or the 12s abort in
-  // lib/api.js) — availability:"error" alone only covers the upstream-
-  // reported failure, missing the case where the fetch itself never completed.
-  const unavailable = hub.data?.availability === 'error' || (!!hub.error && !hub.data)
+  const toggleAck = (e) => setAcks((prev) => ({ ...prev, [ackKey(e)]: !prev[ackKey(e)] }))
 
   const filtered = useMemo(() => {
     if (landing) return events.filter((e) => sevRank(e.severity) <= 1)
     if (sevFilter === 'all') return events
     return events.filter((e) => String(e.severity).toLowerCase() === sevFilter)
   }, [events, sevFilter, landing])
+  const rows = useMemo(() => eventRows(filtered, { seen: acks }).map((r) => ({
+    ...r,
+    note: [r.time, ...(advanced ? [] : [r.risk]), ...(r.seen ? ['Seen'] : [])].join(' · '),
+    extra: advanced ? r.risk : null,
+    number: <StatusTag status={r.status} />,
+  })), [filtered, acks, advanced])
 
   // Once per arrival, after the list has loaded, so a later read never moves
   // the page.
@@ -383,151 +468,121 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
 
   // The same two counts Overview adds up, so the two pages say one number.
   const landingCount = (hub.data?.counts?.critical ?? 0) + (hub.data?.counts?.high ?? 0)
+  const landingKnown = Array.isArray(hub.data?.events) && ['critical', 'high'].every((k) => Number.isFinite(hub.data?.counts?.[k]))
   const partial = hub.data?.truncated ? ` Only the newest ${countedOf(hub.data).toLocaleString()} events this hour were read.` : ''
   const landingLine = hub.loading ? 'Checking for critical and high events…'
     : unavailable ? 'Could not load security events, so the critical and high events are not known.'
-    : landingCount === 0 ? (hub.data?.truncated
+    // An answer without its counts or its list says nothing, which is not "none".
+    : rows.length === 0 && !landingKnown ? 'The answer came without its counts, so the critical and high events are not known.'
+    : landingCount === 0 && rows.length === 0 ? (hub.data?.truncated
       ? `No critical or high events in the newest ${countedOf(hub.data).toLocaleString()} events. Older events this hour were not checked.`
       : 'No critical or high events in the last hour.')
-    : `Showing ${shownOfCount(filtered.length, landingCount)} critical or high ${landingCount === 1 ? 'event' : 'events'}, critical first.${partial}`
+    : `Showing ${shownOfCount(filtered.length, Math.max(landingCount, filtered.length))} critical or high ${landingCount === 1 ? 'event' : 'events'}, critical first.${partial}`
 
-  // Default order matches the old severity-asc sort (Critical first); DataTable
-  // re-sorts in place when a header is clicked.
-  const rows = useMemo(
-    () => [...filtered].sort((a, b) => sevRank(a.severity) - sevRank(b.severity)),
-    [filtered],
-  )
+  // A filter chosen here starts the list again on its first row, with the find
+  // text and the picked row kept. Its button is drawn again, so it takes the
+  // focus back.
+  const boxRef = useRef(null)
+  const pressed = useRef(null)
+  const choose = (s) => { pressed.current = s; if (landing) setHashParams('security', {}); setSevFilter(s) }
+  useLayoutEffect(() => {
+    if (pressed.current === null) return
+    const button = boxRef.current?.querySelector(`[data-severity="${pressed.current}"]`)
+    pressed.current = null
+    button?.focus({ preventScroll: true })
+  }, [sevFilter, landing])
 
-  const columns = [
-    {
-      key: 'ack',
-      label: 'Seen',
-      keep: true,
-      render: (_v, r) => (
-        // A placeholder-free control in a 50-row list: without a label a screen
-        // reader announces "checkbox" fifty times and names none of the threats
-        // it is acknowledging.
-        //
-        // ackKey(r) rather than the qname alone. The first version of this fell
-        // back to `r.qname || r.severity`, and severity is not an identity: the
-        // server normalises a missing qname to an empty string, so every such
-        // row would have announced "Acknowledge HIGH" and the fifty identical
-        // labels would have come back wearing a different word. ackKey is what
-        // this component ALREADY uses to tell one row from another, which makes
-        // it the honest answer and keeps the two in step.
-        <input
-          type="checkbox"
-          className="ax-choice"
-          aria-label={`Mark ${r.qname || ackKey(r)} as seen`}
-          checked={!!acks[ackKey(r)]}
-          onChange={() => toggleAck(r)}
-        />
-      ),
-    },
-    {
-      key: 'severity',
-      label: 'Severity',
-      keep: true,
-      sortable: true,
-      comparator: (a, b) => sevRank(a.severity) - sevRank(b.severity),
-      render: (_v, r) => {
-        const sev = String(r.severity || '').toLowerCase()
-        return (
-          <span className="font-medium text-note" style={{ color: SEV_COLOR[sev] || 'var(--color-muted)' }}>
-            {sentenceCase(r.severity) || '—'}
-          </span>
-        )
-      },
-    },
-    { key: 'qname', label: 'Query', mono: true, grow: true, sortable: true, render: itemCell('address', undefined, { mono: true }) },
-    // On a phone the domain was cut to three letters to make room for these
-    // two, so they give way first there (DataTable hides priority:'low' below
-    // 360px). The domain is what the row is about; these can wait for a wider
-    // screen.
-    { key: 'policy_action', label: 'Action', sortable: true, priority: 'low', render: (v) => policyActionWord(v) },
-    {
-      key: 'event_time',
-      label: 'Time',
-      keep: true,
-      priority: 'low',
-      sortable: true,
-      render: (_v, r) => (
-        <span
-          className="block font-mono overflow-hidden whitespace-nowrap text-ellipsis text-dim text-note"
-          style={{ maxWidth: 180 }}
-          title={r.event_time || undefined}
-        >
-          {!r.event_time ? '—' : isNaN(new Date(r.event_time)) ? r.event_time : formatWhen(r.event_time)}
+  // Sorted in Advanced, then switched to Novice: the order stays, and so does
+  // the box that says it.
+  const first = landing ? MOST_SERIOUS : NEWEST
+  const [sorted, setSorted] = useState(false)
+  const onList = useCallback(({ sort }) => {
+    setSorted(!!sort && (sort.key !== first.key || sort.dir !== first.dir))
+    return window.location.hash
+  }, [first])
+  // Only the first list of this visit may bring the page back to its row.
+  const listed = rows.length > 0
+  const arrived = useRef(false)
+  const arriving = !arrived.current
+  useEffect(() => { if (listed) arrived.current = true }, [listed])
+
+  const leftOut = !landing && !unavailable && seriousLeftOut(hub.data)
+  const at = hub.readAtRef.current
+  const summary = (
+    <>
+      {landing ? (
+        <span role="status" data-landing-filter className="net-line net-landing">
+          <span>{landingLine}</span>{' '}
+          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => { setSevFilter('all'); setHashParams('security', {}) }}>Show all</button>
         </span>
-      ),
-    },
-    {
-      key: 'block',
-      label: 'Block',
-      keep: true,
-      // Block is offered where the policy only logged or allowed the lookup,
-      // never on a row the policy already blocked (GUI audit R2-C1).
-      render: (_v, r) => <BlockCell domain={r.qname} policyBlocked={isBlockedAction(r.policy_action)} account={ro}
-        onOpen={(site, action) => setReview({ site, action })} />,
-    },
-  ]
+      ) : !hub.loading && !unavailable && (
+        <>
+          <span className="net-line net-landing" data-sec-summary="">{summaryLine(hub.data)}</span>
+          <span className="net-line">Blocked requests were stopped. Logged requests went through.</span>
+          {/* The counts cover every event read, the list only the newest of them. */}
+          {shownNote(hub.data, 'events', eventsCovered(hub.data)) && <span className="net-line" data-sec-shown="">{shownNote(hub.data, 'events', eventsCovered(hub.data))}</span>}
+          {leftOut && (
+            <span className="net-line" data-sec-left-out="">
+              {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
+              <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => setHashParams('security', { severity: 'high' })}>Show all {leftOut.all.toLocaleString()}</button>
+            </span>
+          )}
+          {scopeNote && <span className="net-line">{scopeNote}</span>}
+        </>
+      )}
+      {(advanced || sevFilter !== 'all') && (
+        <span role="group" aria-label="Show by severity" className="sec-severity">
+          {['all', ...SEV_ORDER].map((s) => {
+            const on = !landing && sevFilter === s
+            return (
+              <button key={s} type="button" data-severity={s} aria-pressed={on} onClick={() => choose(s)}
+                className={`min-h-[24px] px-2 py-1 rounded-control text-note capitalize border pick${on ? ' pick-on' : ''}`}
+                style={{ borderColor: on ? 'var(--color-accent-mark)' : 'var(--color-border)', color: on ? 'var(--color-link)' : 'var(--color-muted)' }}>
+                {s}
+              </button>
+            )
+          })}
+        </span>
+      )}
+    </>
+  )
+  const empty = landing ? (!landingKnown ? 'Not known' : hub.data?.truncated ? 'None in the events that were read' : 'None in the last hour')
+    : events.length > 0 ? `No ${sevFilter} events in the ${events.length.toLocaleString()} listed` : nothingLine(hub.data)
 
   return (
-    <Card
-      panelId={panelId}
-      span={6}
-      title="Triage inbox"
-      className="sec-triage"
-      right={
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          <div role="group" aria-label="Show by severity" className="flex flex-wrap items-center gap-1.5">
-          {['all', ...SEV_ORDER].map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={!landing && sevFilter === s}
-              onClick={() => { if (landing) setHashParams('security', {}); setSevFilter(s) }}
-              className={`min-h-[24px] px-2 py-1 rounded-control text-note capitalize border pick${!landing && sevFilter === s ? ' pick-on' : ''}`}
-              style={{
-                borderColor: !landing && sevFilter === s ? (SEV_COLOR[s] || COLORS.accent) : 'var(--color-border)',
-                color: !landing && sevFilter === s ? (SEV_COLOR[s] || COLORS.link) : 'var(--color-muted)',
-              }}
-            >
-              {s}
-            </button>
-          ))}
-          </div>
-          {!unavailable && <span className="text-note text-muted ml-1">{rows.length.toLocaleString()}</span>}
+    // No title of its own: the list's name is the heading, as in the picked
+    // design, and panelName is what Arrange panels calls it.
+    <Card innerRef={boxRef} panelId={panelId} span={6} className="net-list sec-list" panelName="Triage inbox">
+      {unavailable ? (
+        <div className="ev" data-solo="">
+          <section className="ev-list">
+            <div className="ev-head"><div className="ev-title"><h2>Latest requests</h2></div><div className="ev-summary">{summary}</div></div>
+            <div className="ev-pad"><NotRead /></div>
+          </section>
         </div>
-      }
-    >
-      <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />
-      {landing && (
-        <div role="status" data-landing-filter className="mt-2 flex flex-wrap items-center gap-x-3 text-copy">
-          <span>{landingLine}</span>
-          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => { setSevFilter('all'); setHashParams('security', {}) }}>Show all</button>
-        </div>
-      )}
-      {hub.loading ? <Skeleton h={260} /> : unavailable ? (
-        <FeedUnavailable reason={hub.data?.reason} label="Couldn't load Threat information" />
-      ) : rows.length === 0 ? (
-        <Empty>No events match</Empty>
       ) : (
-        <>
-          <DataTable
-            rows={rows}
-            columns={columns}
-            maxHeight={420}
-            rowCap={150}
-            rowKey={(r, i) => ackKey(r) + i}
-            rowStyle={(r) => ({ opacity: acks[ackKey(r)] ? 0.45 : 1 })}
-          />
-          {/* The figure beside the severity buttons counts the listed rows
-              matching the filter. Without these lines an inbox holding the
-              newest 50 of a bad hour reads as an inbox with 50 things in it. */}
-          {!landing && shownNote(hub.data, 'events', eventsCovered(hub.data)) && <div className="text-note text-dim mt-2">{shownNote(hub.data, 'events', eventsCovered(hub.data))}</div>}
-          {!landing && scopeNote && <div className="text-note text-dim mt-2">{scopeNote}</div>}
-        </>
+        <EvidenceList
+          key={landing ? 'landing' : sevFilter}
+          stateKey={`security:${landing ? 'high' : ''}`}
+          label="Latest requests"
+          summary={summary}
+          rows={rows}
+          loading={hub.loading}
+          emptyText={empty}
+          sorts={advanced || sorted ? EVENT_SORTS : []}
+          firstSort={first}
+          address={onList}
+          arriving={arriving}
+          alwaysFind={advanced}
+          findLabel="Find a name or device"
+          groupLabel="All responses"
+          hold
+          goneText="No longer in this list. Pick another request."
+          renderDetail={(row) => (
+            <EventDetail row={row} advanced={advanced} checked={at ? whenRead(at) : null} onSeen={() => toggleAck(row.event)} ro={ro}
+              onOpen={(site, action) => setReview({ site, action })} />
+          )}
+        />
       )}
       {review && (
         <Drawer appearance="action" onClose={closeReview} aria-label={`${review.action === 'block' ? 'Block' : 'Unblock'} ${review.site}`}>
@@ -537,6 +592,42 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
         </Drawer>
       )}
     </Card>
+  )
+}
+
+// One request. Everything here came with the event itself: the device is the
+// one Infoblox named at that time, never whoever has its address today.
+function EventDetail({ row, advanced, checked, onSeen, onOpen, ro }) {
+  const name = row.event.qname
+  const website = isWebsite(name)
+  const stopped = isBlockedAction(row.event.policy_action)
+  return (
+    <>
+      <p className="sec-said" data-response={row.response.word}>{row.response.said}</p>
+      <DetailList rows={[
+        ['When', row.when],
+        ['Risk', row.risk],
+        ['Policy', 'Not known'],
+        ['Device at that time', row.device ?? 'Not reported'],
+        ...(advanced ? [
+          ['Network', row.network ?? 'Not reported'],
+          ['Threat feed', row.feed ?? 'Not reported'],
+          ['Matched on', row.indicator ?? 'Not reported'],
+          ['Other requests for this name in the list', row.others.toLocaleString()],
+          ['Last checked', checked],
+        ] : []),
+      ]} />
+      <div className="item-actions">
+        <Button onClick={onSeen} aria-pressed={row.seen} label={row.seen ? 'Mark as not seen' : 'Mark as seen'} />
+        <BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} />
+        {name && <ItemLink kind="address" value={name} className="text-copy underline">Look up {website ? 'this website' : 'this address'}</ItemLink>}
+        {row.device && <ItemLink kind="address" value={row.device} className="text-copy underline">Look up the device now</ItemLink>}
+      </div>
+      <p className="sec-small">Seen is for this visit only. It changes nothing in Infoblox and does not block anything.</p>
+      {!website && <p className="sec-small">This event has no website name, so there is nothing to block.</p>}
+      {row.device && <p className="sec-small">The device is the one named in the event. “Now” opens what has that name or address today, which may be another device.</p>}
+      {website && !stopped && <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />}
+    </>
   )
 }
 
@@ -570,9 +661,9 @@ function LookalikeTable({ panelId, lookalikes }) {
       {lookalikes.loading ? <Skeleton h={220} /> : lookalikes.error && !lookalikes.data ? (
         // Previously byte-identical to a genuinely empty result ("no data") —
         // a dead feed read as a clean estate.
-        <FeedUnavailable reason={lookalikes.error.message || undefined} label="Couldn't load Lookalike domain information" />
+        <FeedUnavailable reason={lookalikes.error.message || undefined} label="Couldn't load Lookalike domain information" onRetry={again(lookalikes)} />
       ) : d.unavailable && !d.not_entitled ? (
-        <FeedUnavailable reason={d.unavailable} label="Couldn't load Lookalike Domains service" />
+        <FeedUnavailable reason={d.unavailable} label="Couldn't load Lookalike Domains service" onRetry={again(lookalikes)} />
       ) : d.unavailable || rows.length === 0 ? (
         <Empty>{d.unavailable || 'No lookalike domains found'}</Empty>
       ) : (
@@ -653,12 +744,12 @@ function AxurPanel({ panelId, axur }) {
       // No count at all when nothing was read: a dash there read as one (GUI audit R2-C9).
       right={counted ? (
         <span className="text-note text-muted">
-          {`${(d.total_credentials ?? 0).toLocaleString()} credentials · ${rows.length} suppliers`}{axur.error ? ' · last check failed, showing data from before' : ''}
+          {`${Number.isFinite(d.total_credentials) ? d.total_credentials.toLocaleString() : 'Number of'} credentials${Number.isFinite(d.total_credentials) ? '' : ' not known'} · ${rows.length} suppliers`}{axur.error ? ' · last check failed, showing data from before' : ''}
         </span>
       ) : null}
     >
       {axur.loading ? <Skeleton h={220} /> : axur.error && !axur.data ? (
-        <FeedUnavailable reason={axur.error.message || undefined} label="Couldn't load Axur information" />
+        <FeedUnavailable reason={axur.error.message || undefined} label="Couldn't load Axur information" onRetry={again(axur)} />
       ) : d.configured === false ? (
         // Names both places a key can go, Settings first: that is a box on this
         // screen, where AXUR_API_KEY needs a file edit and a restart.
@@ -721,7 +812,7 @@ function CtemPanel({ panelId, ctem }) {
   return (
     <Card panelId={panelId} span={3} title="Exposure by severity" right={<>{ctemRecent(d)}{ctem.error && ctem.data && !ctem.loading && status !== 'error' ? <span className="text-note text-muted"> · last check failed, showing data from before</span> : null}</>}>
       {ctem.loading ? <Skeleton h={220} /> : (ctem.error && !ctem.data) || status === 'error' ? (
-        <FeedUnavailable label="Couldn't load Exposure counts" />
+        <FeedUnavailable reason={ctem.error?.message || ctem.data?.reason || undefined} label="Couldn't load Exposure counts" onRetry={again(ctem)} />
       ) : empty ? <Empty>No exposures found</Empty> : (
         <DataTable rows={matrix} columns={columns} maxHeight={320} rowCap={150} />
       )}
@@ -758,7 +849,7 @@ function ThreatFeed({ panelId, threats }) {
   return (
     <Card panelId={panelId} span={3} title="Threat feed activity" right={<span className="text-note text-muted">Last 7 days</span>}>
       {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || status === 'error' ? (
-        <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" />
+        <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" onRetry={again(threats)} />
       ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
         <>
           <Chart
@@ -826,7 +917,7 @@ function InsightsPanel({ panelId, insights }) {
   return (
     <Card panelId={panelId} span={3} title="Threat insights" right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}{insights.error && insights.data && !insights.loading && !unavailable ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {insights.loading ? <Skeleton h={220} /> : unavailable ? (
-        <FeedUnavailable reason={typeof d?.unavailable === 'string' ? d.unavailable : undefined} label="Couldn't load Threat insights" />
+        <FeedUnavailable reason={insights.error?.message || (typeof d?.unavailable === 'string' ? d.unavailable : undefined)} label="Couldn't load Threat insights" onRetry={again(insights)} />
       ) : rows.length === 0 ? <Empty>No threat insights found</Empty> : (
         <DataTable rows={normRows} columns={columns} maxHeight={320} rowCap={150} />
       )}
@@ -844,7 +935,7 @@ function AssetInsights({ panelId, assetInsights }) {
   return (
     <Card panelId={panelId} span={3} title="Asset insights">
       {assetInsights.loading ? <Skeleton h={220} /> : (assetInsights.error && !assetInsights.data) || status === 'error' ? (
-        <FeedUnavailable label="Couldn't load Asset insights" />
+        <FeedUnavailable reason={assetInsights.error?.message || assetInsights.data?.reason || undefined} label="Couldn't load Asset insights" onRetry={again(assetInsights)} />
       ) : status === 'empty' || !hasTotal ? (
         <Empty>No asset insights found</Empty>
       ) : (
@@ -894,11 +985,11 @@ function ExposuresPanel({ panelId, exposures }) {
   return (
     <Card panelId={panelId} span={4} title="Exposures" right={<>{rightNode}{exposures.error && exposures.data && !exposures.loading && availability !== 'error' && <span className="text-note text-muted"> · last check failed; showing data from before</span>}</>}>
       {exposures.loading ? <Skeleton h={260} /> : availability === 'error' ? (
-        <FeedUnavailable reason={payload.reason} label="Couldn't load Exposure information" />
+        <FeedUnavailable reason={payload.reason} label="Couldn't load Exposure information" onRetry={again(exposures)} />
       ) : exposures.error && !exposures.data ? (
         // A transport failure/500/abort used to fall into "no exposures
         // reported" — an all-clear attack surface produced by a dead fetch.
-        <FeedUnavailable reason={exposures.error.message || undefined} label="Couldn't load Exposure information" />
+        <FeedUnavailable reason={exposures.error.message || undefined} label="Couldn't load Exposure information" onRetry={again(exposures)} />
       ) : rows.length === 0 ? (
         <Empty>No exposures found</Empty>
       ) : (
@@ -942,7 +1033,7 @@ function AssetRiskPanel({ panelId, assetRisk }) {
   return (
     <Card panelId={panelId} span={4} title="Asset risk" right={count ? <span className="text-note text-muted">{count.toLocaleString()}{assetRisk.error && assetRisk.data && !assetRisk.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {assetRisk.loading ? <Skeleton h={260} /> : (assetRisk.error && !assetRisk.data) || status === 'error' ? (
-        <FeedUnavailable label="Couldn't load Asset risk information" />
+        <FeedUnavailable reason={assetRisk.error?.message || assetRisk.data?.reason || undefined} label="Couldn't load Asset risk information" onRetry={again(assetRisk)} />
       ) : rows.length === 0 ? (
         <Empty>No asset risk scores found</Empty>
       ) : (
@@ -999,7 +1090,7 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
       }
     >
       {loading ? <Skeleton h={260} /> : bothDead ? (
-        <FeedUnavailable reason={hReason || iReason} label="Couldn't load Exposed surface information" />
+        <FeedUnavailable reason={hReason || iReason} label="Couldn't load Exposed surface information" onRetry={hostnames.retrying || ips.retrying ? undefined : () => { hostnames.refetch(); ips.refetch() }} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -1007,7 +1098,7 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
               {hDead ? 'Hostnames' : `Showing ${Math.min(SAMPLE, hRows.length).toLocaleString()} of ${countLabel(hCount, hAvail)}`}
             </div>
             {hDead ? (
-              <FeedUnavailable reason={hReason} label="Couldn't load Hostname information" />
+              <FeedUnavailable reason={hReason} label="Couldn't load Hostname information" onRetry={again(hostnames)} />
             ) : hRows.length === 0 ? (
               <Empty>No hostnames found</Empty>
             ) : (
@@ -1019,7 +1110,7 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
               {iDead ? 'IPs' : `Showing ${Math.min(SAMPLE, iRows.length).toLocaleString()} of ${countLabel(iCount, iAvail)}`}
             </div>
             {iDead ? (
-              <FeedUnavailable reason={iReason} label="Couldn't load IP information" />
+              <FeedUnavailable reason={iReason} label="Couldn't load IP information" onRetry={again(ips)} />
             ) : iRows.length === 0 ? (
               <Empty>No IP addresses found</Empty>
             ) : (
@@ -1071,7 +1162,7 @@ function CtemAssetsPanel({ panelId, ctemAssets }) {
       right={assetCount ? <span className="text-note text-muted">{assetCount.toLocaleString()} assets{ctemAssets.error && ctemAssets.data && !ctemAssets.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}
     >
       {ctemAssets.loading ? <Skeleton h={260} /> : (ctemAssets.error && !ctemAssets.data) || status === 'error' ? (
-        <FeedUnavailable label="Couldn't load Asset exposure information" />
+        <FeedUnavailable reason={ctemAssets.error?.message || ctemAssets.data?.reason || undefined} label="Couldn't load Asset exposure information" onRetry={again(ctemAssets)} />
       ) : empty ? (
         <Empty>No assets found</Empty>
       ) : (
@@ -1134,7 +1225,7 @@ function SecurityInventory({ panelId, hub }) {
       {hub.loading ? (
         <Skeleton h={200} />
       ) : dead ? (
-        <FeedUnavailable label="Couldn't load Security inventory" />
+        <FeedUnavailable reason={hub.error?.message || hub.data?.reason || undefined} label="Couldn't load Security inventory" onRetry={again(hub)} />
       ) : (
         <div className="flex flex-col gap-2 mt-1">
           {INVENTORY_SECTIONS.map((s) => {

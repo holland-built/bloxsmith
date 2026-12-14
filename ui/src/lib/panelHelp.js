@@ -187,11 +187,11 @@ export const PANEL_HELP = {
   },
   'security-response-summary': {
     what: 'What happened to the flagged lookups: how many were stopped, how many were only written down, and how many there were.',
-    look: 'The first figure counts unticked critical events, red when there are any. It falls as you tick rows. The last tile says Total events only when the true count is known; otherwise it says Events shown.',
+    look: 'The first figure counts critical events not yet seen, red when there are any. The last tile says Total events only when the true count is known; otherwise it says Events shown.',
   },
   'security-triage-inbox': {
-    what: 'One row per flagged lookup, worst first: the name that was asked for, what the system did about it, and when.',
-    look: 'The buttons filter to one severity; ticking a row fades it. Block says "blocked" only after re-reading the list to confirm; "unconfirmed" means it may or may not have applied.',
+    what: 'One row per flagged lookup, newest first: the name that was asked for, how risky it is, and whether it was blocked or only logged.',
+    look: 'Pick a row to see the device and time of that request. Mark as seen lasts for this visit. Block first shows the list and its policies; "Not confirmed" means it may or may not have applied.',
   },
   'security-inventory': {
     what: 'How many security policies, threat feeds, named lists, devices with the Infoblox app and servers sharing one address are set up on this account.',
