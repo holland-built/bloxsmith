@@ -19,5 +19,6 @@
   .chart-steps .wizard-side { padding-inline:18px; }
   .chart-save { grid-template-columns:minmax(0,1fr); }
 }
-/* A phone or a short window keeps its height for the chart. */
-@media (max-height:600px), (max-width:640px) { .chart-steps .wizard-nav { position:static; } }
+/* Below this height the footer would lie over the chart, where the pointer could
+   not reach its bars, so it ends the box instead. */
+@media (max-height:999px), (max-width:640px) { .chart-steps .wizard-nav { position:static; } }
