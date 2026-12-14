@@ -301,7 +301,7 @@ test('Hosts rows show each number and its share in severity order', async ({ pag
   await expect(panel).toContainText('10 in all', SLOW);
   const rows = panel.locator('.chart-sideways-row');
   await expect(rows).toHaveCount(5);
-  for (const [i, [name, n, pct]] of [['Not online', 1, 10], ['Review', 1, 10], ['Active', 5, 50], ['Unknown', 2, 20], ['Other', 1, 10]].entries()) {
+  for (const [i, [name, n, pct]] of [['Not online', 1, 10], ['Review', 1, 10], ['Active', 5, 50], ['Waiting to be set up', 1, 10], ['Unknown', 2, 20]].entries()) {
     await expect(rows.nth(i)).toContainText(new RegExp(`${name}\\s*${n}\\s*${pct}%`));
     await expect(rows.nth(i).locator('strong')).toHaveText(String(n));
   }
