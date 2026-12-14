@@ -7,13 +7,17 @@ import { dropWaiting, holdPage, pageHeld, whenFree } from './wizardState.js'
 /**
  * Holds the page (wizardState.js) while `sending`: a change is on its way. How
  * it ended then stays until the next press, after that press has done its work.
+ * Leaving the page ends it, so the next page never opens held.
  */
 export function useHold(sending) {
+  const frees = useRef([])
   useEffect(() => {
     if (!sending) return undefined
     const free = holdPage()
+    frees.current.push(free)
     return () => document.addEventListener('click', () => setTimeout(free), { once: true, capture: true })
   }, [sending])
+  useEffect(() => () => frees.current.splice(0).forEach((free) => free()), [])
 }
 
 /**
