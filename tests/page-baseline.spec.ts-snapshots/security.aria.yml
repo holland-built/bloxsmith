@@ -6,7 +6,7 @@
   - term: When to use it
   - definition: Use it when a security event needs a closer look.
   - term: What it can change
-  - definition: Changes your Infoblox Write buttons can change security settings after you review them.
+  - definition: Changes your Infoblox Block and Unblock change a website list, after you review the change.
   - region "Headline numbers":
     - button "Critical or high 3 events"
     - text: 1 critical, 2 high
@@ -68,7 +68,7 @@
     - term: Risk
     - definition: High
     - term: Policy
-    - definition: Not known
+    - definition: Infoblox did not name one
     - term: Device at that time
     - definition: baseline-device-a
     - term: Network

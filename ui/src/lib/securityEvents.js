@@ -34,8 +34,40 @@ export function riskWord(severity) {
   return s ? s[0].toUpperCase() + s.slice(1) : 'Not reported'
 }
 
-/** Which event this is, for "seen". The server gives events no id. */
-export const eventKey = (e) => `${e.event_time}|${e.qname}`
+// Everything sent about an event. The server gives events no id.
+const alike = (e) => JSON.stringify([e.event_time, e.qname, e.policy_action, e.severity, e.device, e.network, e.threat_indicator, e.feed_name, e.policy_name])
+
+/**
+ * Gives every event of a list an id that stays its own, for the open row and
+ * for "seen". Call it with the whole list, newest first, before any filter.
+ * Events alike in everything sent are told apart by their order: the next time
+ * `list` is read, one more is a newer one on top, and one fewer means the
+ * oldest has left. An event two lists have gets one id, and what the second
+ * one has more of is older.
+ */
+export function eventNames() {
+  const lists = new Map()
+  let made = 0
+  return (list, events) => {
+    if (!lists.has(list)) lists.set(list, new Map())
+    const mine = lists.get(list)
+    const same = new Map()
+    for (const e of events) same.set(alike(e), (same.get(alike(e)) ?? 0) + 1)
+    for (const [key, count] of same) {
+      const known = mine.get(key)
+      const ids = (known ?? [...lists.values()].find((l) => l.has(key))?.get(key) ?? []).slice(0, count)
+      const more = Array.from({ length: count - ids.length }, () => `${key}#${++made}`)
+      mine.set(key, known ? [...more, ...ids] : [...ids, ...more])
+    }
+    const next = new Map()
+    return events.map((e) => {
+      const key = alike(e)
+      const i = next.get(key) ?? 0
+      next.set(key, i + 1)
+      return mine.get(key)[i]
+    })
+  }
+}
 
 // A time Infoblox sent as a number is in seconds or milliseconds.
 function timeOf(v) {
@@ -44,22 +76,19 @@ function timeOf(v) {
   return Number.isFinite(ms) ? ms : null
 }
 
-/** The rows of the shared list (components/EvidenceList.jsx), newest first as sent. */
-export function eventRows(events, { seen = {}, now = new Date() } = {}) {
-  // Two events can be alike in everything sent. They are numbered from the
-  // oldest, so a newer one arriving on top never renames the row being read.
-  const alike = new Map()
+/**
+ * The rows of the shared list (components/EvidenceList.jsx), newest first as
+ * sent. `ids` are eventNames' for all of `events`; `keep` is the filter.
+ */
+export function eventRows(events, { ids = [], keep = () => true, seen = {}, now = new Date() } = {}) {
   const asked = new Map()
-  for (const e of events) asked.set(text(e.qname), (asked.get(text(e.qname)) ?? 0) + 1)
-  const rows = []
-  for (const e of [...events].reverse()) {
-    const same = JSON.stringify([e.event_time, e.qname, e.policy_action, e.severity, e.device, e.network, e.threat_indicator])
-    const nth = (alike.get(same) ?? 0) + 1
-    alike.set(same, nth)
+  const looks = new Map()
+  const add = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
+  const rows = events.map((e, i) => ({ e, id: ids[i] ?? `${alike(e)}#${i}` })).filter(({ e }) => keep(e)).map(({ e, id }) => {
     const at = timeOf(e.event_time)
     const response = responseOf(e.policy_action)
-    rows.push({
-      id: `${same}#${nth}`,
+    const row = {
+      id,
       event: e,
       title: text(e.qname) || 'No name in this event',
       time: at === null ? text(e.event_time) || 'Time not reported' : new Date(at).toDateString() === now.toDateString() ? formatTime(at) : formatWhen(at),
@@ -68,18 +97,27 @@ export function eventRows(events, { seen = {}, now = new Date() } = {}) {
       response,
       status: { word: response.word, tone: response.tone },
       group: response.word,
-      seen: !!seen[eventKey(e)],
-      others: text(e.qname) ? asked.get(text(e.qname)) - 1 : 0,
+      seen: !!seen[id],
       device: text(e.device) || null,
       network: text(e.network) || null,
       feed: text(e.feed_name) || null,
+      policy: text(e.policy_name) || null,
       indicator: text(e.threat_indicator) || null,
       find: [text(e.device), text(e.network), text(e.feed_name), text(e.threat_indicator), text(e.severity)],
       sort: { time: at, risk: riskRank(e.severity), name: text(e.qname).toLowerCase() || null, response: response.word },
-    })
-  }
-  return rows.reverse()
+    }
+    add(asked, row.title)
+    add(looks, look(row))
+    return row
+  })
+  return rows.map((r) => ({
+    ...r,
+    others: text(r.event.qname) ? asked.get(r.title) - 1 : 0,
+    // What tells this row from another that looks the same, or null.
+    apart: looks.get(look(r)) > 1 ? r.device ?? 'Device not reported' : null,
+  }))
 }
+const look = (r) => JSON.stringify([r.title, r.time, r.risk, r.response.word])
 
 export const NEWEST = { key: 'time', dir: 'desc' }
 export const MOST_SERIOUS = { key: 'risk', dir: 'asc' }

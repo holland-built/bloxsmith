@@ -14,7 +14,7 @@ import ItemLink from '../components/ItemLink.jsx'
 import { DetailList } from '../components/ItemPage.jsx'
 import { Fold, KeepPlace } from '../components/PageFolds.jsx'
 import { setView, useView } from '../lib/view.js'
-import { eventKey as ackKey, EVENT_SORTS, eventRows, MOST_SERIOUS, NEWEST, nothingLine, riskRank as sevRank, sayList, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
+import { eventNames, EVENT_SORTS, eventRows, MOST_SERIOUS, NEWEST, nothingLine, riskRank as sevRank, sayList, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
@@ -60,7 +60,7 @@ function useHeld(api) {
   }, [])
   const held = good.current && (good.current === api.data || good.current !== dropped) ? good.current : null
   const refused = api.data?.availability === 'error'
-  return { ...api, data: held ?? api.data, error: api.error ?? (held && refused ? new Error(api.data.reason || '') : null),
+  return { ...api, data: held ?? api.data, error: api.error ?? (refused ? new Error(api.data.reason || '') : null),
     dead: !api.loading && !held && (refused || !!api.error), old: !api.loading && !!held && (refused || !!api.error) }
 }
 
@@ -103,12 +103,23 @@ export default function Security() {
   // what made it affordable on a tab that already holds eleven feeds.
   const hubDomains = useApi('/api/hub/domains', { poll: 60000 })
   const [acks, setAcks] = useState({})
+  // Nothing said about one account's events is kept for the next.
+  const names = useRef(null)
+  names.current ??= eventNames()
+  useEffect(() => {
+    const drop = () => { names.current = eventNames(); setAcks({}) }
+    window.addEventListener('bx:tenant-changed', drop)
+    return () => window.removeEventListener('bx:tenant-changed', drop)
+  }, [])
   // One shared read of /api/service-inventory per page load — deliberately not
   // useApi(), which would join the 30s poll above for an answer that cannot
   // change while the page is open.
   const owned = useOwnedServices()
 
   const events = Array.isArray(hub.data?.events) ? hub.data.events : NO_ROWS
+  const serious = Array.isArray(landingHub.data?.events) ? landingHub.data.events : NO_ROWS
+  const ids = useMemo(() => names.current('plain', events), [events])
+  const seriousIds = useMemo(() => names.current('high', serious), [serious])
 
   // The order reads top to bottom: what is happening now (events, the threat
   // feed, IQ), then outside threats (lookalikes, suppliers), then what is
@@ -137,12 +148,12 @@ export default function Security() {
     ...SERVICE_GROUPS.threatDefense,
     state: owned,
     children: [
-      <TriageInbox key="security-triage-inbox" panelId="security-triage-inbox" hub={landing ? landingHub : hub} landing={landing} advanced={advanced} acks={acks} setAcks={setAcks} />,
-      <KpiStack key="security-response-summary" panelId="security-response-summary" hub={hub} events={events} acks={acks} />,
+      <TriageInbox key="security-triage-inbox" panelId="security-triage-inbox" hub={landing ? landingHub : hub} events={landing ? serious : events} ids={landing ? seriousIds : ids} landing={landing} advanced={advanced} acks={acks} setAcks={setAcks} />,
+      <KpiStack key="security-response-summary" panelId="security-response-summary" hub={hub} events={events} ids={ids} acks={acks} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
     ],
   })
-  const trouble = <SharedRead hub={hub} landingHub={landing ? landingHub : null} advanced={advanced} />
+  const trouble = <SharedRead hub={hub} landingHub={landing ? landingHub : null} advanced={advanced} hidden={fromHub.length < 3} />
 
   return (
     <KeepPlace when={[advanced, hub.dead, hub.old, landingHub.dead, landingHub.old].join()}>
@@ -154,7 +165,7 @@ export default function Security() {
       <div className="ov-look sec-top">
         <div className="ov-head">
           <PageTitle>Security events</PageTitle>
-          <UpdatedPill api={hub} tip="When the security summary last arrived. It is read again when the page opens." />
+          <UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} tip="When the security summary last arrived. It is read again when the page opens." />
         </div>
         <AboutPage page="Security events" />
         {advanced && <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />}
@@ -191,32 +202,38 @@ export default function Security() {
 
 // ---------- the shared read ----------
 
-// One read feeds the list, two panels and two headline numbers. When it fails,
-// this one line says so for all of them, with the only Try again. The critical
-// or high list (severity=high) is a read of its own.
-function SharedRead({ hub, landingHub, advanced }) {
-  const own = landingHub ?? hub
-  const bad = (f) => f.dead || f.old
-  const failed = [...new Set([hub, own])].filter(bad)
+// One read feeds the list, two panels and two headline numbers, and the critical
+// or high list (severity=high) is a read of its own. When either fails, this one
+// line says what could not be read, and what is older and from when, with the
+// only Try again. What is not on the page (`hidden`, or Novice) is not named.
+function SharedRead({ hub, landingHub, advanced, hidden }) {
+  const refused = (f) => isNoPermission(f.error)
+  const failed = [
+    { f: landingHub, parts: hidden ? [] : ['Latest requests'] },
+    { f: hub, parts: [
+      ...(hidden ? [] : [...(landingHub ? [] : ['Latest requests']), 'Response summary', 'Threat events by hour']),
+      ...(advanced ? ['the Critical or high and Blocked numbers'] : []),
+    ] },
+  ].filter(({ f, parts }) => parts.length && (f?.dead || f?.old))
   if (!failed.length) return null
-  const hit = [
-    ...(bad(own) ? ['Latest requests'] : []),
-    ...(bad(hub) ? ['Response summary', 'Threat events by hour', ...(advanced ? ['the Critical or high and Blocked numbers'] : [])] : []),
-  ]
-  const none = failed.some((f) => f.dead)
-  const error = failed.find((f) => isNoPermission(f.error) || isNoPermission(f.data?.reason))
-  const why = error ? noPermissionText(error.error ?? error.data?.reason) : failed[0].error?.message || (none && failed[0].data?.reason) || ''
-  const at = !none && failed[0].readAtRef.current
-  const trying = failed.some((f) => f.retrying)
+  // Two reads that went the same way are said in one sentence.
+  const said = new Map()
+  for (const { f, parts } of failed) {
+    const how = f.dead ? 'could not be read.' : `could not be refreshed and show ${f.readAtRef.current ? `the reading from ${whenRead(f.readAtRef.current)}` : 'an earlier reading'}.`
+    const why = refused(f) ? noPermissionText(f.error) : f.error?.message ?? ''
+    const key = JSON.stringify([how, why])
+    said.set(key, { how, why, parts: [...(said.get(key)?.parts ?? []), ...parts] })
+  }
+  const retry = failed.map(({ f }) => f).filter((f) => !refused(f))
   return (
-    <div role="status" data-shared-read={none ? 'dead' : 'old'} className="sec-read">
-      <p>
-        <b>{none ? 'Security events could not be read.' : 'Security events could not be refreshed.'}</b>{' '}
-        {why && <span>{/[.!?]$/.test(why) ? why : `${why}.`}</span>}{' '}
-        {at && <span>Showing the last reading, from {whenRead(at)}.</span>}{' '}
-        <span>This affects {sayList(hit)}.</span>
-      </p>
-      {!error && (trying ? <span className="text-muted">Trying again…</span> : <Button onClick={() => failed.forEach((f) => f.refetch())} label="Try again" />)}
+    <div role="status" data-shared-read={failed.some(({ f }) => f.dead) ? 'dead' : 'old'} className="sec-read">
+      <div>
+        {[...said].map(([key, { how, why, parts }]) => {
+          const names = sayList(parts)
+          return <p key={key}><b>{names[0].toUpperCase() + names.slice(1)} {how}</b>{why && ` ${/[.!?]$/.test(why) ? why : `${why}.`}`}</p>
+        })}
+      </div>
+      {retry.length > 0 && (retry.some((f) => f.retrying) ? <span className="text-muted">Trying again…</span> : <Button onClick={() => retry.forEach((f) => f.refetch())} label="Try again" />)}
     </div>
   )
 }
@@ -325,10 +342,10 @@ function SeverityHero({ panelId, hub, events }) {
 
 // ---------- kpi stack ----------
 
-function KpiStack({ panelId, hub, events, acks }) {
+function KpiStack({ panelId, hub, events, ids, acks }) {
   const { COLORS } = useChartTheme()
   const d = hub.data ?? {}
-  const unackedCrit = events.filter((e) => !acks[ackKey(e)] && String(e.severity).toLowerCase() === 'critical').length
+  const unackedCrit = events.filter((e, i) => !acks[ids[i]] && String(e.severity).toLowerCase() === 'critical').length
 
   // The fourth tile was `{ label: 'Total Events', value: d.total ?? events.length }`
   // and `d.total` was the server's row count, so on a capped window it printed
@@ -424,7 +441,7 @@ function shownOfCount(listed, count) {
   return listed < count ? `the first ${listed.toLocaleString()} of ${count.toLocaleString()}` : count.toLocaleString()
 }
 
-function TriageInbox({ panelId, hub, landing, advanced, acks, setAcks }) {
+function TriageInbox({ panelId, hub, events, ids, landing, advanced, acks, setAcks }) {
   const ro = useReadOnly()
   const [review, setReview] = useState(null) // { site, action }: the open side panel
   // Another button may be there by the time the panel closes. The side panel
@@ -439,22 +456,19 @@ function TriageInbox({ panelId, hub, landing, advanced, acks, setAcks }) {
   }
   const [sevFilter, setSevFilter] = useState('all')
   const scopeNote = sampleScopeNote(hub.data, 'events')
-  const events = Array.isArray(hub.data?.events) ? hub.data.events : NO_ROWS
   const unavailable = hub.dead
 
-  const toggleAck = (e) => setAcks((prev) => ({ ...prev, [ackKey(e)]: !prev[ackKey(e)] }))
+  const toggleAck = (id) => setAcks((prev) => ({ ...prev, [id]: !prev[id] }))
 
-  const filtered = useMemo(() => {
-    if (landing) return events.filter((e) => sevRank(e.severity) <= 1)
-    if (sevFilter === 'all') return events
-    return events.filter((e) => String(e.severity).toLowerCase() === sevFilter)
-  }, [events, sevFilter, landing])
-  const rows = useMemo(() => eventRows(filtered, { seen: acks }).map((r) => ({
-    ...r,
-    note: [r.time, ...(advanced ? [] : [r.risk]), ...(r.seen ? ['Seen'] : [])].join(' · '),
-    extra: advanced ? r.risk : null,
-    number: <StatusTag status={r.status} />,
-  })), [filtered, acks, advanced])
+  const rows = useMemo(() => {
+    const keep = landing ? (e) => sevRank(e.severity) <= 1 : sevFilter === 'all' ? undefined : (e) => String(e.severity).toLowerCase() === sevFilter
+    return eventRows(events, { ids, keep, seen: acks }).map((r) => ({
+      ...r,
+      note: [r.time, ...(advanced ? [] : [r.risk]), ...(r.apart ? [r.apart] : []), ...(r.seen ? ['Seen'] : [])].join(' · '),
+      extra: advanced ? r.risk : null,
+      number: <StatusTag status={r.status} />,
+    }))
+  }, [events, ids, sevFilter, landing, acks, advanced])
 
   // Once per arrival, after the list has loaded, so a later read never moves
   // the page.
@@ -477,7 +491,7 @@ function TriageInbox({ panelId, hub, landing, advanced, acks, setAcks }) {
     : landingCount === 0 && rows.length === 0 ? (hub.data?.truncated
       ? `No critical or high events in the newest ${countedOf(hub.data).toLocaleString()} events. Older events this hour were not checked.`
       : 'No critical or high events in the last hour.')
-    : `Showing ${shownOfCount(filtered.length, Math.max(landingCount, filtered.length))} critical or high ${landingCount === 1 ? 'event' : 'events'}, critical first.${partial}`
+    : `Showing ${shownOfCount(rows.length, Math.max(landingCount, rows.length))} critical or high ${landingCount === 1 ? 'event' : 'events'}, critical first.${partial}`
 
   // A filter chosen here starts the list again on its first row, with the find
   // text and the picked row kept. Its button is drawn again, so it takes the
@@ -579,7 +593,7 @@ function TriageInbox({ panelId, hub, landing, advanced, acks, setAcks }) {
           hold
           goneText="No longer in this list. Pick another request."
           renderDetail={(row) => (
-            <EventDetail row={row} advanced={advanced} checked={at ? whenRead(at) : null} onSeen={() => toggleAck(row.event)} ro={ro}
+            <EventDetail row={row} advanced={advanced} checked={at ? whenRead(at) : null} onSeen={() => toggleAck(row.id)} ro={ro}
               onOpen={(site, action) => setReview({ site, action })} />
           )}
         />
@@ -607,7 +621,7 @@ function EventDetail({ row, advanced, checked, onSeen, onOpen, ro }) {
       <DetailList rows={[
         ['When', row.when],
         ['Risk', row.risk],
-        ['Policy', 'Not known'],
+        ['Policy', row.policy ?? 'Infoblox did not name one'],
         ['Device at that time', row.device ?? 'Not reported'],
         ...(advanced ? [
           ['Network', row.network ?? 'Not reported'],

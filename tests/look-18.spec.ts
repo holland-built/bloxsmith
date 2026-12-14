@@ -14,7 +14,7 @@ import { pickOption } from './pick-option';
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
-type Event = { qname: string; event_time: string; severity: string; policy_action: string; device: string; network: string; feed_name: string; threat_indicator: string };
+type Event = { qname: string; event_time: string; severity: string; policy_action: string; device: string; network: string; feed_name: string; threat_indicator: string; policy_name?: string };
 const SITE = 'watch.baseline.example';
 const at = (min: number) => new Date(FIXED_NOW.getTime() - min * 60_000).toISOString();
 const ev = (qname: string, min: number, severity: string, policy_action: string, more: Partial<Event> = {}): Event =>
@@ -107,7 +107,9 @@ test('2 H: one failed shared read gives one Try again for its own reading, and t
   answer = () => ({ json: DEAD });
   await page.goto('/#security');
   await expect(shared(page)).toHaveCount(1);
-  await expect(shared(page)).toContainText('This affects Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers.');
+  await expect(shared(page)).toHaveText(/^Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers could not be read\. Threat event information is unavailable\./);
+  // The time beside the page's name does not call a failed read an update.
+  await expect(page.locator('[data-updated]').first()).toHaveText('Information is unavailable');
   await expect(page.locator('main').getByRole('button', { name: 'Try again' })).toHaveCount(1);
   await expect(page.locator('[data-not-read]')).toHaveCount(3);
   await expect(page.locator('main')).not.toContainText(/No threat events|Last hour: 0/);
@@ -183,8 +185,8 @@ test('3 C F: a refresh that fails keeps the events and says when they are from',
   for (const bad of [{ json: DEAD }, { status: 500, json: {} }]) {
     answer = () => bad;
     await page.getByRole('button', { name: /Refresh now/ }).first().click();
-    await expect(shared(page)).toContainText('Security events could not be refreshed.');
-    await expect(shared(page)).toContainText('Showing the last reading, from today, 7:00 AM.');
+    await expect(shared(page)).toContainText(/^Latest requests, .* numbers could not be refreshed and show the reading from today, 7:00 AM\./);
+    await expect(page.locator('[data-updated]').first()).toHaveText(/^Couldn't refresh · /);
     await expect(rows(page)).toHaveCount(20);
     await expect(detail(page).getByRole('heading')).toHaveText('store.baseline.example');
     await expect(fact(page, 'Last checked')).toHaveText('today, 7:00 AM');
@@ -246,6 +248,75 @@ test('4: Mark as seen is for this visit, counts down the summary, and sends noth
   await expect(rows(page).nth(2)).not.toContainText('Seen');
 });
 
+test('review 1: of two alike events only the marked one is seen, and the open one stays when the older leaves', async ({ page }) => {
+  const twin = ev('twin.example', 5, 'CRITICAL', 'LOG', { device: 'laptop-a' });
+  const other = ev('twin.example', 5, 'CRITICAL', 'LOG', { device: 'laptop-b' });
+  await world(page, hub([twin, twin, other]));
+  await open(page);
+  // Rows that look the same say whose request each was.
+  await expect(rows(page).nth(1)).toContainText('laptop-a');
+  await expect(rows(page).nth(2)).toContainText('laptop-b');
+  const unreviewed = panel(page, 'security-response-summary').getByText('Critical, not yet reviewed').locator('xpath=following-sibling::div[1]');
+  await expect(unreviewed).toHaveText('3');
+  await rows(page).first().click();
+  await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
+  await expect(unreviewed).toHaveText('2');
+  await expect(rows(page).filter({ hasText: 'Seen' })).toHaveCount(1);
+  // The critical or high list knows the same event.
+  await page.goto('/#security?severity=high');
+  await expect(panel(page).locator('[data-landing-filter]')).toContainText('Showing 3 critical or high events');
+  await expect(rows(page).filter({ hasText: 'Seen' })).toHaveCount(1);
+  await page.goto('/#security');
+  await rows(page).first().click();
+  // The older of the two alike leaves: the open, seen one is still here.
+  answer = () => ({ json: hub([twin, other]) });
+  await page.getByRole('button', { name: /Refresh now/ }).first().click();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(detail(page).getByRole('button', { name: 'Mark as not seen' })).toBeVisible();
+  await expect(unreviewed).toHaveText('1');
+  // Another account starts with nothing marked.
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(unreviewed).toHaveText('2');
+});
+
+test('review 2: a read that never worked and an older one are each said, with one Try again', async ({ page }) => {
+  await world(page);
+  answer = (high) => (high ? { json: DEAD } : { json: hub(TWENTY) });
+  await open(page);
+  await page.goto('/#security?severity=high');
+  await expect(shared(page)).toContainText('Latest requests could not be read.');
+  answer = () => ({ json: DEAD });
+  await page.getByRole('button', { name: /Refresh now/ }).first().click();
+  await expect(shared(page)).toContainText(/Response summary, .* numbers could not be refreshed and show the reading from today, 7:00 AM\./);
+  await expect(shared(page)).toContainText('Latest requests could not be read.');
+  await expect(shared(page)).toHaveCount(1);
+  await expect(shared(page).getByRole('button', { name: 'Try again' })).toHaveCount(1);
+});
+
+for (const view of ['novice', 'advanced'] as const) {
+  test(`review 4: without Threat Defense a failed read names only what is on the page, in ${view}`, async ({ page }) => {
+    await page.addInitScript((v) => localStorage.setItem('bloxsmith.view', v), view);
+    await world(page);
+    await page.route('**/api/service-inventory', (r) => r.fulfill({ json: { availability: 'ok', service_types: ['dhcp', 'dns'] } }));
+    answer = () => ({ json: DEAD });
+    await page.goto('/#security');
+    await expect(page.getByTestId('hidden-panels')).toContainText('3 panels hidden');
+    await expect(page.locator('[data-updated]').first()).toHaveText('Information is unavailable');
+    if (view === 'novice') await expect(shared(page)).toHaveCount(0);
+    else await expect(shared(page)).toHaveText(/^The Critical or high and Blocked numbers could not be read\./);
+  });
+}
+
+test('a long name keeps its line on a phone, with the response under it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await world(page);
+  await open(page);
+  await openEvent(page, SITE);
+  const title = detail(page).getByRole('heading', { name: SITE });
+  expect(await title.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })).toBe(1);
+  expect((await detail(page).locator('.ev-tag').boundingBox())!.y).toBeGreaterThan((await title.boundingBox())!.y + 20);
+});
+
 test('5 9: Block from an event names the website and the list first, and a double press sends once', async ({ page }) => {
   await world(page);
   await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, tenant: 't/-', label: 'Baseline Tenant', writable: true } }));
@@ -286,15 +357,16 @@ test('5: an event with no website offers no Block and says why', async ({ page }
 });
 
 test('6: the device and time are the event\'s own, and looking the device up says now', async ({ page }) => {
-  await world(page, hub([ev('same.example', 5, 'HIGH', 'LOG', { device: 'laptop-a' }), ev('same.example', 45, 'HIGH', 'BLOCK', { device: 'laptop-b' }), ev('old.example', 60 * 30, 'LOW', 'LOG', { device: '' })]));
+  await world(page, hub([ev('same.example', 5, 'HIGH', 'LOG', { device: 'laptop-a', policy_name: 'All offices' }), ev('same.example', 45, 'HIGH', 'BLOCK', { device: 'laptop-b' }), ev('old.example', 60 * 30, 'LOW', 'LOG', { device: '' })]));
   await open(page);
   await expect(fact(page, 'When')).toHaveText('Jan 1, 2026, 6:55 AM');
   await expect(fact(page, 'Device at that time')).toHaveText('laptop-a');
-  await expect(fact(page, 'Policy')).toHaveText('Not known');
+  await expect(fact(page, 'Policy')).toHaveText('All offices');
   await expect(detail(page).getByRole('link', { name: 'Look up the device now' })).toHaveAttribute('href', /^#dossier\?.*q=laptop-a/);
   await expect(detail(page)).toContainText('which may be another device');
   await rows(page).nth(1).click();
   await expect(fact(page, 'Device at that time')).toHaveText('laptop-b');
+  await expect(fact(page, 'Policy')).toHaveText('Infoblox did not name one');
   await expect(fact(page, 'When')).toHaveText('Jan 1, 2026, 6:15 AM');
   // Another day shows its date in the list, and no device is not a guess.
   await expect(rows(page).nth(2)).toContainText('Dec 31, 2025');
@@ -342,7 +414,7 @@ test.describe('Novice', () => {
     await world(page);
     answer = () => ({ json: DEAD });
     await page.goto('/#security');
-    await expect(shared(page)).toContainText('This affects Latest requests, Response summary and Threat events by hour.');
+    await expect(shared(page)).toContainText('Latest requests, Response summary and Threat events by hour could not be read.');
     for (const name of ['Response summary', 'Threat events by hour']) await expect(fold(page, name)).toContainText("Couldn't read it");
     await expect(fold(page, 'Lookalike domains')).not.toContainText("Couldn't");
   });

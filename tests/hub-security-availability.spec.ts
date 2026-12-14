@@ -53,8 +53,7 @@ test.describe('Security tab — hub/security availability branching', () => {
     // One row for the one read, with the reason, what it affects and the only Try again.
     const shared = page.locator('[data-shared-read]');
     await expect(shared).toHaveCount(1);
-    await expect(shared).toContainText('Security events could not be read. Threat event information is unavailable.');
-    await expect(shared).toContainText('This affects Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers.');
+    await expect(shared).toContainText('Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers could not be read. Threat event information is unavailable.');
     await expect(shared.getByRole('button', { name: 'Try again' })).toBeVisible();
     for (const id of ['security-triage-inbox', 'security-response-summary', 'security-threat-events']) {
       const card = page.locator(`[data-panel-id="${id}"]`);

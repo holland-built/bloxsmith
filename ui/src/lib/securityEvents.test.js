@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as events from './securityEvents.js'
 import { matchingRows } from './evidenceRows.js'
 import { eventRows, MOST_SERIOUS, NEWEST, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
 
@@ -47,9 +48,48 @@ test('newest first, then by risk with an unknown one before info, and a missing 
 })
 
 test('a newer event on top never renames the rows under it, alike ones included', () => {
-  const was = eventRows([ev('a'), ev('a'), ev('b')], { now: NOW }).map((r) => r.id)
+  const name = events.eventNames()
+  const was = name('plain', [ev('a'), ev('a'), ev('b')])
   assert.equal(new Set(was).size, 3)
-  assert.deepEqual(eventRows([ev('new'), ev('a'), ev('a'), ev('b')], { now: NOW }).slice(1).map((r) => r.id), was)
+  assert.deepEqual(name('plain', [ev('new'), ev('a'), ev('a'), ev('b')]).slice(1), was)
+  // One more alike comes in on top of the two.
+  const three = name('plain', [ev('a'), ev('a'), ev('a'), ev('b')])
+  assert.deepEqual(three.slice(1), was)
+  assert.ok(!was.includes(three[0]))
+})
+
+test('when the oldest of two alike events leaves, the newer one keeps its id', () => {
+  const name = events.eventNames()
+  const [newer] = name('plain', [ev('a'), ev('a')])
+  assert.deepEqual(name('plain', [ev('a')]), [newer])
+})
+
+test('the critical or high list gives an event the id it has in the plain list', () => {
+  const name = events.eventNames()
+  const plain = name('plain', [ev('a'), ev('a')])
+  // It also lists older ones the plain list left out.
+  assert.deepEqual(name('high', [ev('a'), ev('a'), ev('a')]).slice(0, 2), plain)
+})
+
+test('two events that differ only in their threat feed or policy are two events', () => {
+  const ids = (a, b) => events.eventNames()('plain', [ev('a', a), ev('a', b)]).map((id) => id.replace(/#\d+$/, ''))
+  for (const key of ['feed_name', 'policy_name']) assert.equal(new Set(ids({ [key]: 'x' }, { [key]: 'y' })).size, 2, key)
+})
+
+test('marking one of two alike events as seen leaves the other, also under a filter', () => {
+  const two = [ev('a'), ev('low', { severity: 'low' }), ev('a')]
+  const ids = ['one', 'two', 'three']
+  assert.deepEqual(eventRows(two, { ids, seen: { one: true }, now: NOW }).map((r) => r.seen), [true, false, false])
+  assert.deepEqual(eventRows(two, { ids, keep: (e) => e.severity === 'high', now: NOW }).map((r) => r.id), ['one', 'three'])
+})
+
+test('two rows that look the same show their device, and no other row does', () => {
+  const rows = eventRows([ev('a', { device: 'd1' }), ev('a', { device: '' }), ev('a', { device: 'd3', severity: 'low' })], { now: NOW })
+  assert.deepEqual(rows.map((r) => r.apart), ['d1', 'Device not reported', null])
+})
+
+test('the policy is the one the event names, or null', () => {
+  assert.deepEqual(eventRows([ev('a', { policy_name: 'Guests' }), ev('b', { policy_name: '' }), ev('c')], { now: NOW }).map((r) => r.policy), ['Guests', null, null])
 })
 
 test('device, network and time are the event\'s own, and missing ones are null', () => {
