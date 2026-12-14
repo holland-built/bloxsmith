@@ -66,7 +66,7 @@ const MIXED_HOSTS = [
   { id: 'o1', name: 'off-01', ip: '10.8.0.7', status: 'down', type: 'bloxone' },
   { id: 'u1', name: 'nostatus-01', ip: '10.8.0.8', status: 'unknown', type: 'bloxone' },
   { id: 'u2', name: 'nostatus-02', ip: '10.8.0.9', status: 'unknown', type: 'bloxone' },
-  { id: 'p1', name: 'pending-01', ip: '10.8.0.10', status: 'pending', type: 'bloxone' },
+  { id: 'p1', name: 'other-01', ip: '10.8.0.10', status: 'draining', type: 'bloxone' },
 ];
 
 // The same estate with the two unreported hosts replaced by reported ones:
@@ -76,7 +76,7 @@ const NO_UNKNOWN_HOSTS = [
   { id: 'a2', name: 'app-02', ip: '10.8.0.2', status: 'online', type: 'bloxone' },
   { id: 'a3', name: 'app-03', ip: '10.8.0.3', status: 'online', type: 'bloxone' },
   { id: 'a4', name: 'app-04', ip: '10.8.0.4', status: 'online', type: 'bloxone' },
-  { id: 'p1', name: 'pending-01', ip: '10.8.0.5', status: 'pending', type: 'bloxone' },
+  { id: 'p1', name: 'other-01', ip: '10.8.0.5', status: 'draining', type: 'bloxone' },
 ];
 
 test.describe('Infra → Host Status bar (hosts reported as "unknown")', () => {
@@ -90,7 +90,8 @@ test.describe('Infra → Host Status bar (hosts reported as "unknown")', () => {
     // 1. Unknown carries the two unreported hosts.
     await expect(legendRow(page, 'Unknown')).toHaveText('2Unknown20%');
 
-    // 2. Other carries ONLY the genuinely-other host (pending). 30% was the
+    // 2. Other carries ONLY the genuinely-other host (a state no bucket knows; a pending one
+    //    has its own name now, "Waiting to be set up"). 30% was the
     //    merged figure this fix removes — asserting its absence is what stops a
     //    build that renders an Unknown row while still double-counting.
     const other = legendRow(page, 'Other');
@@ -103,7 +104,7 @@ test.describe('Infra → Host Status bar (hosts reported as "unknown")', () => {
     await expect(legendRow(page, 'Not online')).toHaveText('1Not online10%');
 
     // Severity order matches Infra's bucket order — Unknown above Other, since
-    // "we were not told" is a thing to go and check and "pending" is not.
+    // "we were not told" is a thing to go and check and "draining" is not.
     await expect(card.locator(LEGEND_ROW)).toHaveText([
       '1Not online10%', '1Review10%', '5Active50%', '2Unknown20%', '1Other10%',
     ]);
