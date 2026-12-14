@@ -46,6 +46,8 @@ export function ptrLine({ address, name, kind, on }) {
 
 const cidrOf = (s) => (s?.address ? `${s.address}${s.cidr ? `/${s.cidr}` : ''}` : '')
 const bareZone = (z) => String(z?.fqdn || z?.name || z || '').replace(/\.$/, '')
+// `inView` is there only when two zones share the name (zoneOptions.js).
+const zoneSaid = (z) => bareZone(z) + (z?.inView ? `, DNS view ${z.inView}` : '')
 
 // Get an IP address (go/internal/edit: reserve.go for a device, else
 // edit.go's next free address, its name and tag, then the DNS record). reply
@@ -76,7 +78,7 @@ export function allocateLines({ reply, subnet, name = '', dnsName = '', zone, rt
   if (dnsName) {
     dnsOn = ticks.dns !== false
     const z = bareZone(zone)
-    lines.push({ key: 'dns', title: `Add DNS name ${dnsName} pointing to ${first}`, sub: `An ${rtype} record in ${z}.`, on: dnsOn })
+    lines.push({ key: 'dns', title: `Add DNS name ${dnsName} pointing to ${first}`, sub: `An ${rtype} record in ${zoneSaid(zone)}.`, on: dnsOn })
     tech.push(`Create a DNS ${rtype} record ${name} in ${z}, pointing to ${first} (only if ticked)`)
     const ptr = dnsOn
       ? ptrLine({ address: first, name, kind: reply.reverse_zone, on: !!ticks.ptr })
@@ -224,7 +226,7 @@ export function recordLines({ reply, type, owner, value, zone, ticks = {} }) {
   const lines = [{
     key: 'record', fixed: true,
     title: isAddr ? `Add DNS name ${owner} pointing to ${value}` : `Add ${type} record ${owner}: ${value}`,
-    sub: `An ${type} record in ${z}.`,
+    sub: `An ${type} record in ${zoneSaid(zone)}.`,
   }]
   const tech = [`Create a DNS ${type} record ${owner.endsWith(`.${z}`) ? owner.slice(0, -(z.length + 1)) : '@'} in ${z}, value ${value}`]
   let ptrOn = false

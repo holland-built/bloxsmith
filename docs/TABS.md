@@ -169,15 +169,17 @@ What it can change: Changes your Infoblox. Copy or move a zone and its records t
 
 ### How do I check a DNS problem?
 
-1. Read the failed lookup and answer-time panels.
-2. Pick the time period you need.
-3. Find the zone in DNS Zones.
+1. Read Failed lookups and DNS Answers.
+2. Pick the time period you need in Failed lookups.
+3. Find the zone in DNS zones and open it. Edit its records opens Edit DNS record on that zone.
+
+In Novice, every panel except Failed lookups opens when you press its name. On a phone, a name or zone you open fills the page, and Back to the list returns to where you were.
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
 ### Copy or move a zone
 
-1. Press Copy or move beside Compare views, or open a zone's Actions menu to start with that zone.
+1. Press Copy or move beside Compare views, or open a zone and press Copy or move this zone.
 2. Choose Copy or Move, then the destination account, DNS view and zone name.
 3. Check the counts by record type. Identical records are left alone. Records with different data are listed and never overwritten.
 4. Copy the zone and records. Bloxsmith reads the destination back to check it matches.
@@ -185,9 +187,11 @@ Compare views appears when a zone exists in more than one view. Choose the zone 
 
 A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's write access and required change reference still apply.
 
-Failed Lookups groups failures by their reason. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
+Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
-DNSSEC Health checks signing for public names. Internal and reverse zones are counted separately. DNS Services, RPZ Policy Zones and DTC Load-Balanced Names show the related services and settings.
+Zone problems counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
+
+Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
 <a id="devices"></a>
 

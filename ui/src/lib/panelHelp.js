@@ -151,7 +151,7 @@ export const PANEL_HELP = {
   },
   'dns-failed-lookups': {
     what: 'How many DNS lookups failed in the window you pick, split by why, and the ten names that failed most. Past about 3 days it reads the query logs.',
-    look: 'Your pick of Today, Yesterday, This week or Last 30 days is remembered in this browser. Last 30 days ends with yesterday. The line at the bottom says which records were read.',
+    look: 'Your pick of Today, Yesterday, This week or Last 30 days is remembered in this browser. Last 30 days ends with yesterday. A line under the reasons says which records were read.',
   },
   'dns-zone-kpis': {
     what: 'The kinds of problem your DNS zones have, most common first; how many zones are forward and how many reverse; and how many have unusual settings.',
@@ -166,8 +166,8 @@ export const PANEL_HELP = {
     look: 'If this cannot be read, the heading says "unavailable" and no line is drawn.',
   },
   'dns-zones': {
-    what: 'Every DNS zone that loaded, which view it sits in, how many records it holds, and how long answers are cached. Zones with a problem come first.',
-    look: 'Rows with a problem are tinted amber. A dash under Cache time means the zone publishes none, and "not checked" means the checks never ran — not that the zone is clean.',
+    what: 'Every DNS zone that loaded, with its problem and how long answers are cached. Zones with a problem come first. Open one for what you can do with it.',
+    look: 'The line under a name says its problem. "Not checked" means the zone publishes no cache time, so the checks never ran, not that the zone is clean.',
   },
   'dns-dnssec-health': {
     what: 'How many zones with public names, such as .com, are signed against tampering, and the share signed. Internal zones (reverse, .local) are counted apart.',

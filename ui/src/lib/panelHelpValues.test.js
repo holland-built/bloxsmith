@@ -856,14 +856,6 @@ const CLAIMS = [
     proofs: [{ re: /style=\{\{ color: COLORS\.crit \}\}>unavailable</, expect: 'the "unavailable" row text is COLORS.crit (red)' }],
   },
   {
-    panel: 'dns-zones',
-    says: /Rows with a problem are tinted amber/,
-    file: DNS,
-    // The wash is the zone-issue severity's own colour, and lib/severity.js
-    // grades that warn (amber), which tests/one-severity.spec.ts holds.
-    proofs: [{ re: /rowStyle=\{\(r\) => \(r\._hasIssues \? \{ background: `color-mix\(in srgb, \$\{COLORS\[PROBLEM_SEV\.zoneIssues\]\} 6%, transparent\)` \}/, expect: 'rows with issues get a wash in the zone-issue colour' }],
-  },
-  {
     panel: 'audit-csp-portal',
     says: /Failed results are red, successful ones green/,
     file: AUDIT,

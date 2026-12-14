@@ -24,6 +24,7 @@ const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
+import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOptions.js'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
@@ -78,11 +79,7 @@ function allocatedText(j, dnsName) {
 }
 
 // Forward and reverse zones together made one list too long to search
-// (owner, 2026-11-09). Reverse zones end in in-addr.arpa or ip6.arpa and hold
-// PTR records; every other record type lives in a forward zone.
-const zoneName = (z) => String(z.fqdn || z.name || z.id || '')
-const isReverseZone = (z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(zoneName(z))
-const zoneOptions = (zones, reverse) => zones.filter((z) => isReverseZone(z) === reverse).map((z) => ({ value: z.id, label: zoneName(z) }))
+// (owner, 2026-11-09), so each picker lists one kind (lib/zoneOptions.js).
 
 const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? ` — ${s.name}` : '')
 
@@ -224,7 +221,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   const targetSubnet = subnets.find((s) => s.id === target)
   // One address gets one name; the server names only the first.
   const single = (Number(count) || 1) === 1
-  const zone = zones.find((z) => z.id === zoneId)
+  const zone = pickedZone(zonesApi.data, zoneId)
   const dnsName = dnsOn && single && zone && name.trim() ? `${name.trim()}.${String(zone.fqdn || zone.name || '').replace(/\.$/, '')}` : ''
   const dnsIncomplete = dnsOn && single && !dnsName
   const device = deviceOn && single
@@ -365,7 +362,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
                 label="Zone"
                 value={zoneId}
                 onChange={(v) => { setZoneId(v); flow.markStale() }}
-                options={zoneOptions(zones, false)}
+                options={zoneOptions(zonesApi.data, false)}
                 placeholder="Pick a DNS zone"
               />
             </Field>
@@ -444,7 +441,7 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
   // A reverse record exists only for an address, so the box is offered for A and AAAA.
   const canPtr = type === 'A' || type === 'AAAA'
 
-  const zone = zones.find((z) => z.id === zoneId)
+  const zone = pickedZone(zonesApi.data, zoneId)
   const fqdn = zone ? String(zone.fqdn || zone.name || '').replace(/\.$/, '') : ''
   const owner = !name.trim() || name.trim() === '@' ? fqdn : `${name.trim()}.${fqdn}`
   // The preview's lines (lib/writeLines.js): the record, and for an address its
@@ -489,7 +486,7 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); flow.markStale() }}
-            options={zoneOptions(zones, type === 'PTR')}
+            options={zoneOptions(zonesApi.data, type === 'PTR')}
             placeholder="Pick a DNS zone"
           />
         </Field>
@@ -630,7 +627,7 @@ function useSearchTerm(initial = '') {
 export function ManageRecordsPanel({ start = {} }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState(start.zone_id || '')
-  const [reverse, setReverse] = useState(false)
+  const [reverse, setReverse] = useState(() => isReverseZone({ fqdn: start.zone_name }))
   const search = useSearchTerm(start.q || '')
   const listUrl = zoneId ? `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
@@ -870,7 +867,7 @@ export function ManageRecordsPanel({ start = {} }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }}
-            options={zoneOptions(zones, reverse)}
+            options={zoneOptions(zonesApi.data, reverse)}
             placeholder="Pick a DNS zone"
           />
         </Field>

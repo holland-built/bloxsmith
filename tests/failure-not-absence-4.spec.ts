@@ -441,20 +441,22 @@ test.describe('DNS → zone table (zone with ttl:null)', () => {
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ zones: ZONES })));
     await page.goto('/#dns');
 
-    const table = card(page, /^DNS Zones$/);
-    // Column order is Zone / View / Records / TTL / Issues — asserted by index
-    // because "the TTL cell says —" and "some cell in this row says —" are
-    // different claims, and only the first one is the fix.
-    await expect(table.getByRole('columnheader', { name: 'Cache time' })).toBeVisible();
-    const unknown = table.locator('tbody tr', { hasText: 'no-authority.example.com' });
-    await expect(unknown.locator('td').nth(3)).toHaveText('—');
-    await expect(unknown.getByText('not checked', { exact: true })).toBeVisible();
+    // A list row since 2026-12-13: the cache time is on the row and in its details.
+    const table = page.locator('[data-panel-id="dns-zones"]');
+    const cacheTime = table.locator('.ev-detail dt', { hasText: 'Cache time' }).locator('xpath=following-sibling::dd[1]');
+    const unknown = table.locator('[data-ev-row]', { hasText: 'no-authority.example.com' });
+    await expect(unknown).toContainText('no cache time published');
+    await expect(unknown).toContainText(/not checked/i);
     // 3600 (shown as "1 hour" since GUI audit R3-B4) was the invented default this fix removed.
-    await expect(unknown.getByText('1 hour', { exact: true })).toHaveCount(0);
+    await expect(unknown).not.toContainText('1 hour');
+    await unknown.click();
+    await expect(cacheTime).toHaveText('—');
 
-    const checked = table.locator('tbody tr', { hasText: 'checked.example.com' });
-    await expect(checked.getByText('1 hour', { exact: true })).toBeVisible();
-    await expect(checked.getByText('not checked', { exact: true })).toHaveCount(0);
+    const checked = table.locator('[data-ev-row]', { hasText: /^checked\.example\.com/ });
+    await expect(checked).toContainText('1 hour');
+    await expect(checked).not.toContainText(/not checked/i);
+    await checked.click();
+    await expect(cacheTime).toHaveText('1 hour');
 
     // The verdict must name the population it actually covers: 3 zones, only
     // 2 of them examined. The headline says so, and Zone Counts counts the
