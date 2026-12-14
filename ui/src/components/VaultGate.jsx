@@ -1,7 +1,6 @@
-import TextInput from './ax/TextInput.jsx'
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { FeedUnavailable, FieldError, FIELD_CLS } from './ui.jsx'
-import { vpost } from '../lib/authFetch.js'
+import GateScreen, { btnCls } from './GateScreen.jsx'
+import { FeedUnavailable } from './ui.jsx'
 import { shareResult } from '../lib/api.js'
 import { setGroups } from '../lib/groups.js'
 import { closeSearch } from '../lib/openSearch.js'
@@ -9,118 +8,22 @@ import { setupRequired } from '../lib/wizardState.js'
 
 // Only a first run sees it.
 const GetStarted = lazy(() => import('./GetStarted.jsx'))
+// Only a locked vault.
+const Unlock = lazy(() => import('./Unlock.jsx'))
 
-const inCls =
-  `${FIELD_CLS} w-full`
-const btnCls =
-  'w-full mt-4 px-2.5 py-1.5 rounded-control bg-accent border border-accent text-on-accent text-copy font-medium disabled:opacity-50'
-function Screen({ children }) {
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-bg px-6">
-      <div className="w-[360px] max-w-full bg-card border border-card-border rounded-surface p-8">{children}</div>
-    </div>
-  )
-}
-
-function Unlock({ onDone }) {
-  const [p, setP] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
-  const [resetErr, setResetErr] = useState('')
-
-  const passRef = useRef(null)
-  const go = async () => {
-    if (!p) {
-      setErr('Enter your passphrase.')
-      passRef.current?.focus()
-      return
-    }
-    setErr('')
-    setBusy(true)
-    const { ok, data } = await vpost('/api/vault/unlock', { passphrase: p })
-    setBusy(false)
-    if (ok && data.ok) onDone()
-    else setErr(data.error || 'Unlock failed.')
-  }
-
-  return (
-    <Screen>
-      <div className="text-copy font-semibold mb-5">Bloxsmith</div>
-      <h1 className="text-copy font-semibold mb-2">Unlock vault</h1>
-      <p className="text-note leading-relaxed text-muted mb-4">Enter your passphrase to decrypt your saved tenant keys.</p>
-      <label className="block text-note text-dim mb-1" htmlFor="vu-pass">Passphrase</label>
-      <TextInput
-        id="vu-pass"
-        ref={passRef}
-        className={inCls}
-        type="password"
-        autoComplete="current-password"
-        value={p}
-        onChange={(e) => { setP(e.target.value); if (err) setErr('') }}
-        onKeyDown={(e) => e.key === 'Enter' && go()}
-        aria-invalid={err ? true : undefined}
-        aria-describedby={err ? 'vu-err' : undefined}
-        autoFocus
-      />
-      {err && <div className="mt-2"><FieldError id="vu-err" alert>{err}</FieldError></div>}
-      <button className={btnCls} onClick={go} disabled={busy}>
-        {busy ? 'Unlocking…' : 'Unlock'}
-      </button>
-      <div className="text-center mt-3.5">
-        <button
-          className="bg-transparent border-none text-dim text-note underline underline-offset-2"
-          onClick={() => setConfirmReset(true)}
-        >
-          Forgot passphrase? Reset vault
-        </button>
-      </div>
-      {confirmReset && (
-        <div className="mt-3 p-2.5 border border-crit/40 rounded-control bg-crit/10" role="dialog" aria-label="Confirm vault reset">
-          <div className="text-note font-semibold mb-1">Reset vault?</div>
-          <div className="text-note text-muted leading-relaxed mb-2">
-            Permanently deletes the vault and all stored keys. No recovery. You will set a new passphrase.
-          </div>
-          {resetErr && <div role="alert" className="text-note text-crit mb-2">{resetErr}</div>}
-          <div className="flex gap-2">
-            <button
-              className="px-2.5 py-1 rounded-control border border-crit text-crit text-note"
-              onClick={async () => {
-                setResetErr('')
-                const { ok, data } = await vpost('/api/vault/reset', {})
-                if (!ok || data.ok === false) {
-                  setResetErr(data.error || 'Could not reset the vault.')
-                  return
-                }
-                setConfirmReset(false)
-                onDone()
-              }}
-            >
-              Reset vault
-            </button>
-            <button className="px-2.5 py-1 rounded-control border border-border text-field-txt text-note" autoFocus onClick={() => { setConfirmReset(false); setResetErr('') }}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-    </Screen>
-  )
-}
-
-// A setup file that cannot be fetched must not leave a first-time user on a blank
-// page. What was saved so far is kept by the server, so a reload carries on.
-class SetupBoundary extends Component {
+// A file that cannot be fetched must not leave anybody on a blank page. What was
+// saved so far is kept by the server, so a reload carries on.
+class GateBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <Screen>
+      <GateScreen>
         <div className="text-copy font-semibold mb-5">Bloxsmith</div>
-        <p role="alert" className="text-copy">Setup could not load.</p>
+        <p role="alert" className="text-copy">{this.props.what} could not load.</p>
         <button type="button" className={btnCls} onClick={() => location.reload()}>Reload</button>
-      </Screen>
+      </GateScreen>
     )
   }
 }
@@ -186,7 +89,7 @@ export default function VaultGate({ children }) {
   }
 
   if (!st.vaultMode) return children
-  if (st.exists && !st.unlocked) return <Unlock onDone={ready} />
+  if (st.exists && !st.unlocked) return <GateBoundary key="unlock" what="The unlock page"><Suspense fallback={<p role="status" className="px-4 py-8">Loading the unlock page…</p>}><Unlock onDone={ready} /></Suspense></GateBoundary>
   if (!setupRequired(st)) return children
-  return <SetupBoundary><Suspense fallback={<p role="status" className="px-4 py-8">Loading Get started…</p>}><GetStarted status={st} onDone={ready} /></Suspense></SetupBoundary>
+  return <GateBoundary key="setup" what="Setup"><Suspense fallback={<p role="status" className="px-4 py-8">Loading Get started…</p>}><GetStarted status={st} onDone={ready} /></Suspense></GateBoundary>
 }
