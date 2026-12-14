@@ -893,6 +893,8 @@ main .pick-on {
   border-color: transparent !important;
   color: var(--color-txt) !important;
 }
+/* A job's title, when the page has only just opened (lib/focusTrap.js). Beats the theme's ring for everything. */
+[data-just-opened]:focus-visible { outline: none !important; }
 /* Chart colours keep their fill; selection and keyboard focus have distinct rings. */
 [data-chart-appearance] .chart-colour[aria-pressed="true"] {
   outline: 2px solid var(--color-txt);

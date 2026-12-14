@@ -88,7 +88,7 @@ test('a late wizard mount cannot take focus out of Help', async () => {
   const { focusPageHeading } = await import('./focusTrap.js')
   let focused = 'Help'
   let modal = true
-  const heading = { ownerDocument: { querySelector: () => modal ? {} : null }, focus: () => { focused = 'Where' } }
+  const heading = { ownerDocument: { querySelector: () => modal ? {} : null }, toggleAttribute() {}, focus: () => { focused = 'Where' } }
   focusPageHeading(heading)
   assert.equal(focused, 'Help')
   modal = false

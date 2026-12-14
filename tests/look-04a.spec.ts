@@ -201,6 +201,19 @@ test('Create a network in search opens the guided form, and its Preview posts th
   expect(streams).toEqual([]);
 });
 
+test('a job opened by its address has focus on its title, with no box round it until a key is pressed', async ({ page }) => {
+  await world(page);
+  await page.goto('/#automate?job=network');
+  const ring = (el: Element) => getComputedStyle(el).outlineStyle;
+  const title = page.locator('main h2[tabindex="-1"]').first();
+  await expect(title).toBeFocused();
+  expect(await title.evaluate(ring)).toBe('none');
+  // The next thing the keyboard reaches shows where it is, as everywhere.
+  await page.keyboard.press('Tab');
+  await expect(title).not.toBeFocused();
+  expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none');
+});
+
 test('opening Describe a job with the keyboard puts a visible focus ring on the page title', async ({ page }) => {
   await world(page);
   await page.goto('/#automate');
