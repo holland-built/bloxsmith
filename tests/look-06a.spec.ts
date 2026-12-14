@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { HEALTH_REPORT, installBaselineWorld } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
+import { stubBlockCheck } from './block-helpers';
 
 // The picked new look's colours, read back from the running app: the page, the
 // dark side menu, the one green button, focus, and every word on the main pages.
@@ -78,14 +79,15 @@ const FILLED: Record<string, (page: Page, theme: Theme) => Promise<Locator>> = {
   'asset Search': async (page, theme) => { await open(page, theme, 'assets'); return page.locator('[data-asset-search]'); },
   'Overview first action': async (page, theme) => { await open(page, theme, 'overview'); return page.locator('a.br-btn'); },
   'Value print': async (page, theme) => { await open(page, theme, 'value'); return page.locator('.vl-print'); },
-  'Astryx Add to a page': async (page, theme) => { await open(page, theme, 'chart'); return page.locator('.astryx-button', { hasText: 'Add to a page' }); },
-  'stand-in Add to a page': async (page, theme) => {
+  'Astryx Block this website': async (page, theme) => { await stubBlockCheck(page); await open(page, theme, 'dossier?q=games.example.com'); return page.locator('.astryx-button', { hasText: 'Block this website' }); },
+  'stand-in Block this website': async (page, theme) => {
     const chunk = /\/assets\/Button-[^/]+\.js/;
     await page.route(chunk, (r) => r.abort());
     const failed = page.waitForEvent('requestfailed', (r) => chunk.test(r.url()));
-    await open(page, theme, 'chart');
+    await stubBlockCheck(page);
+    await open(page, theme, 'dossier?q=games.example.com');
     await failed; // until then the loading stand-in can still be swapped for the lasting one
-    return page.locator('.ax-button-plain', { hasText: 'Add to a page' });
+    return page.locator('.ax-button-plain', { hasText: 'Block this website' });
   },
 };
 

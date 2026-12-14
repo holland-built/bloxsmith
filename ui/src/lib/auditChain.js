@@ -98,7 +98,7 @@ const DETAIL_NOISE = new Set(['image_digest', 'instance_id'])
 const DETAIL_WORDS = {
   block: 'Address block', category: 'Kind', cidr: 'Prefix length', domain: 'Domain', entries: 'Entries',
   error: 'Error', from: 'From version', id: 'Item', outcome: 'Result', reason: 'Reason', route: 'Page',
-  subnet: 'Subnet', tenant: 'Account', to: 'To version',
+  subnet: 'Network', tenant: 'Account', to: 'To version',
 }
 
 function detailWord(k) {
@@ -154,10 +154,10 @@ export function plainDetail(detail) {
   if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return ''
   const d = Object.fromEntries(Object.entries(detail).filter(([k]) => !DETAIL_NOISE.has(k)))
   const head = []
-  if (d.subnet != null && d.cidr != null) head.push(`Subnet: ${d.subnet}/${d.cidr}`)
-  else if (d.cidr != null) head.push(`Subnet size: /${d.cidr}`)
+  if (d.subnet != null && d.cidr != null) head.push(`Network: ${d.subnet}/${d.cidr}`)
+  else if (d.cidr != null) head.push(`Network size: /${d.cidr}`)
   if (d.subnet != null || d.cidr != null) {
-    if (d.subnet != null && d.cidr == null) head.push(`Subnet: ${d.subnet}`)
+    if (d.subnet != null && d.cidr == null) head.push(`Network: ${d.subnet}`)
     delete d.subnet
     delete d.cidr
     if (ID_PATH.test(String(d.block ?? ''))) delete d.block

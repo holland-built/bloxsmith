@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { DOUBT } from './sentMark.js'
+import { isUnclear, writeFailureText } from './writeFailure.js'
 import { transformSync } from 'rolldown/experimental'
 import * as rules from './moreWizardRules.js'
 import { wizardStep } from './wizardState.js'
@@ -148,7 +150,33 @@ const editorBase = {
   editorLines, changesLabel, tickedCount, withSize: v => v, SHARE_PICKER: {},
   DevicesInput: 'devices', PrefixInput: 'prefix', FilterSelect: 'picker', FetchError: 'error',
   WritePreview: 'preview', ConfirmStep: 'confirm', setHashParams() {}, madeKind: () => false,
+  BeforeAfter: 'before-after', useDraftAccount: () => 'acct', DOUBT, isUnclear, writeFailureText,
+  useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
 }
+test('an Editor change with no clear answer is kept in doubt, and a refused one is not', async () => {
+  for (const [status, data, want] of [[500, {}, 'keep'], [200, null, 'keep'], [200, { created_unreadable: true, accepted: true, error: 'x' }, 'keep'], [502, { created_unreadable: true, error: 'the network MAY EXIST' }, 'keep'], [502, { tagging_failed: true, error: 'subnet created but tagging failed' }, 'keep'], [409, { error: 'changed since' }, 'end'], [200, { ok: true }, 'made']]) {
+    const said = []
+    const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+      useSentMark: () => ({ stuck: false, check: () => false, begin: () => said.push('begin'), end: (made) => said.push(made ? 'made' : 'end'), keep: () => said.push('keep'), forget() {} }),
+      tokenFetch: async (url, options) => JSON.parse(options.body).dry ? { ok: true, status: 200, json: async () => ({ ok: true }) } : { ok: status < 300, status, json: async () => data },
+    }, { start: { type: 'host' } })
+    pickHost(page); changeComment(page, 'new')
+    page.current.props.flow.onPreview(); await settle(page)
+    page.current.props.flow.onApply(); await settle(page); await settle(page)
+    assert.deepEqual(said, ['begin', want], `${status} ${JSON.stringify(data)}`)
+    assert.equal(page.current.props.flow.status, want === 'made' ? 'applied' : 'idle')
+  }
+})
+test('the Editor review shows the item and each changed value now and after', async () => {
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    tokenFetch: async () => ({ ok: true, json: async () => ({ ok: true, would_update: {} }) }),
+  }, { start: { type: 'host' } })
+  pickHost(page); changeComment(page, 'new')
+  page.current.props.flow.onPreview(); await settle(page)
+  const shown = nodes(page.current.props.flow.renderPreview(null), n => n.type === 'before-after')[0]
+  assert.equal(shown.props.facts[0][1], 'host web7')
+  assert.deepEqual(JSON.parse(JSON.stringify(shown.props.rows)), [{ label: 'comment', now: 'old', after: 'new' }])
+})
 test('a delete check landing after changing the Editor kind or item cannot arm deletion', async () => {
   for (const change of ['kind', 'item', 'back']) {
     let release
@@ -436,7 +464,7 @@ test('the demo server is never built beside another run, or for an unknown or di
   const going = [{ change: 'c-1', status: 'building', ip: '10.99.0.4' }]
   for (const [why, who, runs] of [
     ['another run', undefined, going],
-    ['no account', { read: 'known', name: 'This tenant' }, []],
+    ['no account', { read: 'known', name: 'This account' }, []],
     ['a failed read', { read: 'failed' }, []],
     ['another account', { read: 'known', id: 'b/-', name: 'Other' }, []],
   ]) {

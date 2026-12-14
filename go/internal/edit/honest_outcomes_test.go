@@ -105,7 +105,7 @@ func TestReleaseNote_NamesEachKindOfResult(t *testing.T) {
 }
 
 // deleteAnswerServer puts a fixed answer to the Nth DELETE in front of the
-// inventory fake. after, when set, replaces the subnet list once the clean
+// inventory fake. after, when set, replaces the network list once the clean
 // subnet has been created, so the fresh check after it finds a clash.
 func deleteAnswerServer(t *testing.T, inner *httptest.Server, answerDelete, status int, after string) *httptest.Server {
 	t.Helper()

@@ -51,7 +51,7 @@ func writeIncidentsResultsWithPage(w http.ResponseWriter, rows []map[string]any,
 
 // healthyEmptyFeedsHandler answers every /api/data feed with a genuinely
 // empty (not failed) result, including the count/at-risk queries fetchCount
-// and fetchAtRiskSubnets issue against the subnet/hosts endpoints (mirrors
+// and fetchAtRiskSubnets issue against the network/hosts endpoints (mirrors
 // dashboard/feed_status_test.go's feedStatusHandler).
 func healthyEmptyFeedsHandler(overrides map[string]http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

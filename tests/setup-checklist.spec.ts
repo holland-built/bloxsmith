@@ -33,6 +33,8 @@ async function openChecklist(page: Page) {
 
 const checklist = (page: Page) => page.getByRole('dialog', { name: 'Finish setting up' });
 const item = (page: Page, id: string) => page.locator(`[data-setup-item="${id}"]`);
+// The open item's form stands beside the list.
+const opened = (page: Page, id: string) => page.locator(`[data-setup-open="${id}"]`);
 
 test('2. every item can be skipped, Finish closes it with items left, and it does not come back on reload', async ({ page }) => {
   await world(page);
@@ -43,9 +45,10 @@ test('2. every item can be skipped, Finish closes it with items left, and it doe
   await expect(page.locator('[data-setup-item]')).toHaveCount(5);
   await expect(item(page, 'purpose')).toHaveCount(0);
   for (const id of ['access', 'ai', 'demo', 'brand', 'templates']) {
-    await item(page, id).getByRole('button', { name: /Set up|Change/ }).click();
-    await item(page, id).getByRole('button', { name: 'Do this later' }).click();
-    await expect(item(page, id).getByRole('button', { name: /Set up|Change/ })).toBeVisible();
+    await item(page, id).getByRole('button').click();
+    await expect(opened(page, id)).toBeVisible();
+    if (id !== 'templates') await checklist(page).getByRole('button', { name: /^(Do this later|Next)$/ }).click();
+    await expect(opened(page, id)).toHaveCount(id === 'templates' ? 1 : 0);
   }
   expect(templateReads).toBeGreaterThan(0);
   await expect(item(page, 'templates').locator('[data-setup-state]')).toHaveText('Not set up yet');
@@ -72,9 +75,9 @@ test('3. Settings > Connections reopens it, showing ready site templates', async
 test('4. in Docker the demo server item says it needs the desktop app', async ({ page }) => {
   await world(page, { inContainer: true });
   await openChecklist(page);
-  await item(page, 'demo').getByRole('button', { name: 'Set up' }).click();
-  await expect(item(page, 'demo').locator('[data-setup-docker]')).toContainText('needs the desktop version');
-  await expect(item(page, 'demo').getByText('Proxmox SSH login')).toHaveCount(0);
+  await item(page, 'demo').getByRole('button').click();
+  await expect(opened(page, 'demo').locator('[data-setup-docker]')).toContainText('needs the desktop version');
+  await expect(opened(page, 'demo').getByText('Proxmox SSH login')).toHaveCount(0);
 });
 
 
@@ -83,8 +86,8 @@ test('site templates opens the branch job without creating anything', async ({ p
   const writes: unknown[] = [];
   await page.route('**/api/desk/run', (r) => { writes.push(r.request().postDataJSON()); return json(r, {}); });
   await openChecklist(page);
-  await item(page, 'templates').getByRole('button', { name: /Set up|Change/ }).click();
-  await item(page, 'templates').getByRole('link', { name: 'Open Build a site' }).click();
+  await item(page, 'templates').getByRole('button').click();
+  await opened(page, 'templates').getByRole('link', { name: 'Open Build a site' }).click();
   await expect(checklist(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#automate\?job=branch$/);
   await expect(page.locator('[data-wizard="job-branch"] .wizard-count strong')).toHaveText('1 of 5');

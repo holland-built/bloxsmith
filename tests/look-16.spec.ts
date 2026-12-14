@@ -128,7 +128,7 @@ test('3: a partial read says how much was read, and the totals are the server\'s
   await open(page);
   await expect(panel(page).locator('[data-net-partial]')).toHaveText('16 of 72,414 networks read. Some of the fullest may be missing.');
   const strip = page.getByRole('list', { name: 'Headline numbers' });
-  await expect(strip.getByRole('button', { name: 'Subnets 72,414' })).toBeVisible();
+  await expect(strip.getByRole('button', { name: 'Networks 72,414' })).toBeVisible();
   await expect(strip.getByRole('button', { name: '≥90% (of loaded) 1' })).toBeVisible();
 });
 
@@ -252,7 +252,7 @@ test('8: old addresses open their filtered place in Novice too, with Show all', 
   await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
   await open(page, '#network?minUtil=80');
   await expect(rows(page)).toHaveCount(4);
-  await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 subnets are 80% full or more, not counting tiny networks.');
+  await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 networks are 80% full or more, not counting tiny networks.');
   await panel(page).getByRole('button', { name: 'Show all' }).click();
   await expect(page).toHaveURL(/#network$/);
   await expect(rows(page)).toHaveCount(16);
@@ -279,7 +279,7 @@ test.describe('Novice', () => {
     await expect(panel(page).locator('[data-net-summary]')).toHaveText('16 networks · 1 at 90% or more · 5 at 70–89% · 2 DHCP leases');
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
       ['IP spaces — most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
-    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'DHCP Requests' ? `${n}Couldn't read all of it` : n))); // one of its made-up reads failed
+    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'DHCP Requests' ? `${n} Couldn't read all of it` : n))); // one of its made-up reads failed
     for (const [name, id] of PANELS) {
       await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
       await fold(page, name).click();
@@ -292,8 +292,8 @@ test.describe('Novice', () => {
     for (const [, id] of PANELS) await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
     await expect(page.getByLabel('Search address, hostname, MAC')).toHaveValue('baseline-host-b');
     await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
-    await expect(panel(page).getByRole('button', { name: 'Options for Which Subnets Run Out First?' })).toBeVisible();
-    await expect(panel(page).getByRole('button', { name: 'About Which Subnets Run Out First?' })).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: 'Options for Which Networks Run Out First?' })).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: 'About Which Networks Run Out First?' })).toBeVisible();
   });
 
   test('11: the free count of any network is one click from the page', async ({ page }) => {
@@ -506,6 +506,7 @@ test.describe('Novice, round 2', () => {
     await page.evaluate(() => { location.hash = '#network?overlaps=ipam/ip_space/a'; });
     await expect(overlaps).toBeInViewport();
     await fold(page, 'Overlapping ranges').click();
+    await expect(overlaps).toBeHidden();
     await page.evaluate(() => { scrollTo(0, 0); location.hash = '#network?overlaps=ipam/ip_space/b'; });
     await expect(overlaps).toBeInViewport();
     await expect(overlaps).toContainText('Only ranges Lab shares');
@@ -526,7 +527,7 @@ test.describe('Novice, round 2', () => {
     await page.route('**/api/csp/dhcp-requests*', (r) => r.fulfill(json({ error: 'x' }, 503)));
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill(json({ status: 'error', error: 'x' })));
     await open(page);
-    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name}Couldn't read it`, { timeout: 30_000 });
+    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name} Couldn't read it`, { timeout: 30_000 });
     await expect(fold(page, 'DHCP Leases')).toHaveText('DHCP Leases');
   });
 });
@@ -549,7 +550,7 @@ test('R10: the filter line says no order, so another sort never makes it wrong',
   await open(page, '#network?minUtil=70&links=1');
   await pickOption(panel(page).getByLabel('Sort by'), { label: 'Free addresses: most first' });
   await expect(first(page)).toHaveText('10.70.0.0/24');
-  await expect(panel(page).locator('[data-landing-filter] > span')).toHaveText('6 subnets are 70% full or more.');
+  await expect(panel(page).locator('[data-landing-filter] > span')).toHaveText('6 networks are 70% full or more.');
 });
 
 test('the free counts line up on the right, digit under digit, and the buttons stay on the title line when widened', async ({ page }) => {
@@ -758,7 +759,7 @@ for (const link of [false, true]) test(`S4: one failed read of the networks lose
   await page.clock.runFor(1_000);
   failed = true;
   await page.clock.runFor(31_000);
-  await expect(panel(page)).toContainText("Couldn't load Subnets");
+  await expect(panel(page)).toContainText("Couldn't load Networks");
   // Somebody is typing in the lease search, with the list off the top.
   const lease = page.getByLabel('Search address, hostname, MAC');
   await lease.fill('host');
@@ -792,13 +793,13 @@ test('S5: a view switch keeps the cloud comparison\'s filter, search and page, a
   const cloud = page.locator('[data-panel-id="network-cloud-plan"]');
   const overlap = page.locator('[data-panel-id="network-overlaps"]').getByRole('button', { name: /10\.9\.0\.0/ });
   await cloud.getByRole('button', { name: '125 Built', exact: true }).click();
-  await cloud.getByLabel('Search subnets').fill('web');
+  await cloud.getByLabel('Search networks').fill('web');
   await cloud.getByRole('button', { name: 'Next', exact: true }).click();
   await overlap.click();
   const same = async () => {
     await expect(cloud.getByRole('button', { name: '125 Built', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(cloud.getByLabel('Search subnets')).toHaveValue('web');
-    await expect(cloud).toContainText('Page 2 of 2 · 120 subnets');
+    await expect(cloud.getByLabel('Search networks')).toHaveValue('web');
+    await expect(cloud).toContainText('Page 2 of 2 · 120 networks');
     await expect(overlap).toHaveAttribute('aria-expanded', 'true');
   };
   await same();
@@ -811,8 +812,8 @@ test('S5: a view switch keeps the cloud comparison\'s filter, search and page, a
   await same();
   // Another plan starts with none of it.
   await pickOption(cloud.getByLabel('Planned IP space'), 'b');
-  await expect(cloud.getByLabel('Search subnets')).toHaveValue('');
-  await expect(cloud).toContainText('Page 1 of 3 · 250 subnets');
+  await expect(cloud.getByLabel('Search networks')).toHaveValue('');
+  await expect(cloud).toContainText('Page 1 of 3 · 250 networks');
 });
 
 test('S6: a view switch does not move the page when the row it was holding has left the page', async ({ page }) => {
@@ -842,12 +843,13 @@ test.describe('Novice, round 3', () => {
 
   test('11: from a fresh Overview, any nearly full network and its free count are two clicks away', async ({ page }) => {
     await world(page, SIXTEEN.map((s) => (s.id.endsWith('o40') ? { ...s, used: 240, util: 94 } : s)));
+    await page.route('**/api/item/network*', (r) => r.fulfill(json({ availability: 'ok', total: 1, limit: 50, offset: 0, rows: [{ id: 'ipam/subnet/o40', address: '10.40.0.0', cidr: 24, name: 'o40', space: 'ipam/ip_space/a', utilization: { total: '254', used: '240', free: '14', utilization: 94 } }] })));
     await page.goto('/');
-    await page.getByRole('link', { name: /Subnets 90% full/ }).first().click(); // 1
-    await expect(rows(page)).toHaveCount(2);
-    await rows(page).filter({ hasText: '10.40.0.0' }).click(); // 2
-    await expect(detail(page).getByRole('heading')).toHaveText('10.40.0.0/24');
-    await expect(detail(page)).toContainText('14 addresses left');
+    // The key numbers are folded for a Novice (step 15b); the list's own line names the networks.
+    await page.getByRole('button', { name: /90% full or more/ }).first().click(); // 1
+    await page.getByRole('link', { name: '10.40.0.0/24', exact: true }).click(); // 2
+    await expect(page.locator('main h1')).toHaveText('10.40.0.0/24');
+    await expect(page.locator('main')).toContainText('14 addresses left');
   });
 });
 

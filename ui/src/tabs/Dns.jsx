@@ -2,7 +2,7 @@ import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
-import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { itemCell } from '../components/itemCell.jsx'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
@@ -19,6 +19,8 @@ import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../li
 import { cutNote, failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
 import { useAccountFeed, useKeptRow, useLastGood, useOnAccountChange } from '../lib/useKept.js'
 import { setView, useView } from '../lib/view.js'
+import { Fold, KeepPlace } from '../components/PageFolds.jsx'
+import { onScreen } from '../lib/onScreen.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { Actions, DetailList } from '../components/ItemPage.jsx'
@@ -157,7 +159,7 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
       key: 'services', label: 'DNS services', panelId: 'dns-services',
       value: svcOk ? `${svc.length.toLocaleString()}${svcCapped ? '+' : ''}` : null, loading: services.loading, unit: '',
       sub: '',
-      tip: svcOk ? `DNS services on this tenant.${svcCapped ? ` The list stops at ${SERVICES_LIMIT}.` : ''} Infoblox gives no up or down state, so this is a count, not a health check.` : null,
+      tip: svcOk ? `DNS services on this account.${svcCapped ? ` The list stops at ${SERVICES_LIMIT}.` : ''} Infoblox gives no up or down state, so this is a count, not a health check.` : null,
     },
   ]
 }
@@ -209,45 +211,18 @@ function HeadlineLine({ items }) {
 // What is above the list comes and goes with the view, and the zones move to
 // another place in the page. This keeps the row being looked at, or on a phone
 // the open detail, where it is on the screen. At the top of the page, the top stays.
-const onScreen = (el) => { const box = el.getBoundingClientRect(); return box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
 const listOf = (el) => el.closest('[data-evidence]')?.dataset.evidence
-class KeepPlace extends Component {
-  getSnapshotBeforeUpdate(was) {
-    if (was.view === this.props.view || window.scrollY === 0) return null
-    const rows = [...document.querySelectorAll('.dns-list [data-ev-row]')].filter(onScreen)
-    const details = [...document.querySelectorAll('.dns-list .ev-detail')].filter(onScreen)
-    // The list a row was last opened in comes first.
-    const mine = (el) => listOf(el) === window.history.state?.evidence
-    const current = (el) => el.hasAttribute('aria-current')
-    const el = rows.find((r) => current(r) && mine(r)) ?? details.find(mine) ?? rows.find(current) ?? rows[0] ?? details[0]
-    if (!el) return null
-    const part = el.dataset.evRow === undefined ? '.ev-detail' : `[data-ev-row="${CSS.escape(el.dataset.evRow)}"]`
-    return { el, again: `[data-evidence="${CSS.escape(listOf(el))}"] ${part}`, top: el.getBoundingClientRect().top }
-  }
-
-  componentDidUpdate(_props, _state, place) {
-    const el = place && (place.el.isConnected ? place.el : document.querySelector(place.again))
-    if (el) window.scrollBy({ top: el.getBoundingClientRect().top - place.top, behavior: 'instant' })
-  }
-
-  render() { return this.props.children }
+function lookedAt() {
+  const rows = [...document.querySelectorAll('.dns-list [data-ev-row]')].filter(onScreen)
+  const details = [...document.querySelectorAll('.dns-list .ev-detail')].filter(onScreen)
+  // The list a row was last opened in comes first.
+  const mine = (el) => listOf(el) === window.history.state?.evidence
+  const current = (el) => el.hasAttribute('aria-current')
+  return rows.find((r) => current(r) && mine(r)) ?? details.find(mine) ?? rows.find(current) ?? rows[0] ?? details[0]
 }
+const lookedAtAgain = (el) => `[data-evidence="${CSS.escape(listOf(el))}"] ${el.dataset.evRow === undefined ? '.ev-detail' : `[data-ev-row="${CSS.escape(el.dataset.evRow)}"]`}`
 
-// One panel behind its name. `asked` is what points at this panel (a filter in
-// the address, or a copy that is open): it opens by itself, and again for the
-// next one after somebody closed it. Once drawn, the panel stays, so closing
-// the name loses nothing typed in it.
-function Fold({ name, asked, failed, children }) {
-  const [state, setState] = useState({ open: !!asked, drawn: !!asked, asked })
-  if (asked !== state.asked) setState({ open: !!asked || state.open, drawn: !!asked || state.drawn, asked })
-  return (
-    <details className="dns-fold" data-dns-fold={name} open={state.open} onToggle={(e) => { const open = e.currentTarget.open; setState((s) => ({ ...s, open, drawn: s.drawn || open })) }}>
-      <summary>{name}{failed && <span className="dns-fold-failed">Couldn&apos;t read it</span>}</summary>
-      {state.drawn && <CardGrid>{children}</CardGrid>}
-    </details>
-  )
-}
-
+const NOT_READ = "Couldn't read it"
 const feedFailed = (api) => !api.loading && ((!!api.error && !api.data) || api.data?.status === 'error' || api.data?.availability === 'error')
 
 // Where Compare views and Copy or move are drawn: inside the zones panel. They
@@ -357,7 +332,7 @@ export default function Dns() {
   const balanced = <DtcLbdnPanel key="dns-dtc-lbdn" panelId="dns-dtc-lbdn" dtcLbdn={dtcLbdn} />
 
   return (
-    <KeepPlace view={advanced}>
+    <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
     <div className="w-full px-6 py-5 ov-look dns-page" onClickCapture={onClickCapture}>
       <div className="ov-head">
         <PageTitle>DNS</PageTitle>
@@ -398,17 +373,17 @@ export default function Dns() {
             ...SERVICE_GROUPS.dns,
             state: owned,
             children: [
-              <Fold key="answers" name="DNS Answers — 24h" failed={feedFailed(health)}>{answers}</Fold>,
-              <Fold key="services" name="DNS Services" failed={feedFailed(services)}>{servicesPanel}</Fold>,
-              <Fold key="rate" name="DNS Query Rate — 24h" failed={feedFailed(qps)}>{rate}</Fold>,
+              <Fold key="answers" name="DNS Answers — 24h" failed={feedFailed(health) && NOT_READ}>{answers}</Fold>,
+              <Fold key="services" name="DNS Services" failed={feedFailed(services) && NOT_READ}>{servicesPanel}</Fold>,
+              <Fold key="rate" name="DNS Query Rate — 24h" failed={feedFailed(qps) && NOT_READ}>{rate}</Fold>,
             ],
           })}
-          <Fold name="Zone problems" failed={!data.loading && zonesStatus === 'error'}>{problems}</Fold>
-          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error'} asked={(issuesOnly || copying || comparing || drawn.reading) && [issuesOnly, again, !!copying, !!comparing].join('|')}>{zoneList}</Fold>
-          <Fold name="Query Volume — 7d" failed={feedFailed(analytics)}>{volume}</Fold>
-          <Fold name="Zone signing" failed={feedFailed(dnssec)}>{signingPanel}</Fold>
-          <Fold name="Blocklist zones" failed={feedFailed(rpz)}>{blocklists}</Fold>
-          <Fold name="Load-balanced names" failed={feedFailed(dtcLbdn)}>{balanced}</Fold>
+          <Fold name="Zone problems" failed={!data.loading && zonesStatus === 'error' && NOT_READ}>{problems}</Fold>
+          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error' && NOT_READ} asked={(issuesOnly || copying || comparing || drawn.reading) && [issuesOnly, again, !!copying, !!comparing].join('|')}>{zoneList}</Fold>
+          <Fold name="Query Volume — 7d" failed={feedFailed(analytics) && NOT_READ}>{volume}</Fold>
+          <Fold name="Zone signing" failed={feedFailed(dnssec) && NOT_READ}>{signingPanel}</Fold>
+          <Fold name="Blocklist zones" failed={feedFailed(rpz) && NOT_READ}>{blocklists}</Fold>
+          <Fold name="Load-balanced names" failed={feedFailed(dtcLbdn) && NOT_READ}>{balanced}</Fold>
           {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
           <p className="dns-line">
             To see every panel at once, move, resize or hide one, or sort a list,{' '}
@@ -1069,13 +1044,13 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
           {publicRows.length === 0 ? (
             <Empty>{cut !== null ? 'no zones with public names in the part read' : 'no zones with public names'}</Empty>
           ) : unsigned.length === 0 ? (
-            <Empty>{cut !== null ? 'no unsigned public zones in the part read' : 'all zones with public names are signed'}</Empty>
+            <Empty>{cut !== null ? 'no public zones without signing in the part read' : 'all zones with public names are signed'}</Empty>
           ) : (
             <DataTable rows={tableRows} columns={columns} maxHeight={260} rowCap={DNSSEC_CAP} rowKey={(r) => r._k} />
           )}
           {cut !== null && (
             <p data-signing-partial="" className="mt-1 text-note text-dim">
-              {readNote(data, 'zones')} An unsigned zone may be missing from this list.
+              {readNote(data, 'zones')} A zone that is not signed may be missing from this list.
             </p>
           )}
           {last.old && <OldLine at={last.at} />}
@@ -1094,8 +1069,8 @@ const sentence = (v) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice
 // Where a blocklist comes from, as Infoblox names it in `type`.
 const RPZ_SOURCE = {
   local: 'Your own list',
-  feed: 'Threat feed',
-  fireeye: 'FireEye feed',
+  feed: 'Threat list',
+  fireeye: 'FireEye list',
 }
 
 const RPZ_OVERRIDE = {

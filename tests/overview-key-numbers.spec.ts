@@ -36,7 +36,7 @@ test('the five cells are in order, name their numbers, and open their pages', as
   const cells = [
     ['services', 'Services down', '14', '#infra', 'Servers and services'],
     ['hosts', 'Hosts not online', '1', '#infra?status=offline', 'Servers and services'],
-    ['subnets', 'Subnets 90% full', '1', '#network?minUtil=90&links=1', 'Networks and DHCP'],
+    ['subnets', 'Networks 90% full', '1', '#network?minUtil=90&links=1', 'Networks and DHCP'],
     ['dns', 'DNS queries', '125', '#dns', 'DNS'],
     ['threats', 'Threats blocked', '120', '#security', 'Security events'],
   ];
@@ -135,7 +135,7 @@ test('the counts and warning marks agree with the Needs action list', async ({ p
   await expect(key(page, 'services')).toContainText('Critical');
   for (const [id, problem, text, tone, word] of [
     ['hosts', 'hosts-offline', '1 of 3 hosts is not online', 'crit', 'Critical'],
-    ['subnets', 'network:ipam/subnet/baseline-3', '98%', 'warn', 'Warning'],
+    ['subnets', 'network:ipam/subnet/baseline-3', '98%', 'crit', 'Critical'],
   ]) {
     await expect(key(page, id)).toContainText(/1\s*of 3/);
     await expect(key(page, id)).toContainText('33%');
@@ -317,7 +317,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const words of [key(page, 'services').locator('.ov-key-line'), key(page, 'services').locator('.ov-key-number small'), key(page, 'threats').locator('.ov-key-unread')]) {
       const ratio = await words.evaluate(el => {
         const lum = (s: string) => s.match(/[\d.]+/g)!.slice(0, 3).map(n => +n / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
-        const [a, b] = [getComputedStyle(el).color, getComputedStyle(el.closest('.ov-card')!).backgroundColor].map(lum).sort((x, y) => y - x);
+        const [a, b] = [getComputedStyle(el).color, getComputedStyle(el.closest('[data-panel-id]')!).backgroundColor].map(lum).sort((x, y) => y - x);
         return (a + .05) / (b + .05);
       });
       expect(ratio).toBeGreaterThanOrEqual(4.5);

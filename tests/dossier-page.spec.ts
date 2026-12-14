@@ -41,7 +41,7 @@ const SOURCES = ['assets', 'dns', 'ipam', 'threat', 'changes', 'kentik'] as cons
 // label, which rendered "IP address management" as "IP" and "Recent changes" as
 // "Recent" — so with the na state the ribbon read "IP N/A".
 const RIBBON_LABELS: Record<(typeof SOURCES)[number], string> = {
-  assets: 'Assets',
+  assets: 'Devices',
   dns: 'DNS',
   ipam: 'IPAM',
   threat: 'Threat',
@@ -271,7 +271,7 @@ test.describe('availability states', () => {
       bodies: {
         dns: {
           availability: 'unsupported',
-          reason: "search across all zones/spaces is not supported by this tenant's API",
+          reason: "search across all zones/spaces is not supported by this account's API",
           rows: [],
         },
       },
@@ -317,7 +317,7 @@ test.describe('availability states', () => {
     const assets = row(page, 'assets');
     await expect(assets).toHaveAttribute('data-dossier-state', 'error');
     await expect(assets).toContainText(/could not be read/i);
-    await expect(page.locator('[data-dossier-section="assets"]')).not.toContainText(/no asset/i);
+    await expect(page.locator('[data-dossier-section="assets"]')).not.toContainText(/no (asset|device)/i);
   });
 
   test('no query at all is its own state, not an empty result', async ({ page }) => {
@@ -506,7 +506,7 @@ test.describe('announcements', () => {
     // 1. the search itself, 2. the four that settle at once, 3. the straggler.
     expect(texts, `announcements were: ${JSON.stringify(texts)}`).toHaveLength(3);
     expect(texts[0]).toBe('Searching everything for 172.16.128.1.');
-    expect(texts[1]).toMatch(/^Assets: loaded\./);
+    expect(texts[1]).toMatch(/^Devices: loaded\./);
     expect(texts[1]).toContain('Recent changes: not applicable.');
     expect(texts[1]).toContain('1 source still loading.');
     expect(texts[2]).toBe('Threat intel: loaded. All sources have answered.');

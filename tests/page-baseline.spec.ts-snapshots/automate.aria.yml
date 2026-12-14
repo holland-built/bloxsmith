@@ -1,11 +1,6 @@
 - main "Make a change page":
   - heading "Make a change" [level=1]
-  - term: What it is for
-  - definition: Make, change or remove something in Infoblox.
-  - term: When to use it
-  - definition: Pick a job when you know what you need to do.
-  - term: What it can change
-  - definition: Changes your Infoblox Preview shows the plan before you run it.
+  - group: Make, change or remove something in Infoblox. Changes your Infoblox About this page
   - region "Reserve an IP":
     - region "Do a job":
       - paragraph: Reserve an IP

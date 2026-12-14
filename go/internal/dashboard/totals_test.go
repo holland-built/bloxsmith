@@ -11,7 +11,7 @@ import (
 
 // newDashboardTestService is newAIToolsTestService's twin for FetchDashboardData
 // tests: it wires a Service to an httptest fake and lets each test's handler
-// distinguish requests by path + query (subnet is hit up to four different
+// distinguish requests by path + query (network is hit up to four different
 // ways: the main 5000-row page, the >=70 at-risk page(s), the total count,
 // and the >=90 crit count).
 func newDashboardTestService(t *testing.T, handler http.HandlerFunc) *Service {

@@ -202,7 +202,7 @@ test('3: a look-only review stays readable, names how to allow changes, and is m
 });
 
 for (const [what, status, error] of [
-  ['3: a permission taken away since', 403, 'This account is read-only. Nothing was changed.'],
+  ['3: a permission taken away since', 403, 'This account is look only. Nothing was changed.'],
   ['4: a change reference the server still wants', 428, 'needs a change reference. Nothing was changed.'],
 ] as const) test(`${what} shows the refusal, no result, and no second try`, async ({ page }) => {
   await world(page);
@@ -807,13 +807,15 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       // Measured inside the box, because the page itself may be scrolled. A
       // phone's box grows with a long step, so there it is from the box's foot.
       const from = width === 390 ? frame.y + frame.height : frame.y;
-      spots.push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
+      // In a short window the preview is shown whole, so its buttons stand under it.
+      const grows = step === 4 && width > 390 && height <= 800;
+      if (!grows) spots.push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
       const steps = (await box.locator('.wizard-bar').boundingBox())!, question = (await box.locator('.wizard-question').boundingBox())!;
       if (width > 1000) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
       else expect(steps.y + steps.height).toBeLessThanOrEqual(question.y);
       expect(question.y + question.height).toBeLessThanOrEqual(back.y);
       // On a computer the footer is on screen without scrolling the page.
-      if (width > 390) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height);
+      if (width > 390 && !grows) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height);
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       if (PICTURES) {
         await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });

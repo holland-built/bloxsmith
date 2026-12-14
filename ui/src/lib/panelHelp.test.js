@@ -336,7 +336,7 @@ test('the built line says where the numbers come from and whether Build a chart 
   )
   assert.equal(
     of('network-exhaustion'),
-    "Built from the subnet list. Build a chart can't redraw it: how full each subnet is, and its colour band, is worked out in the app.",
+    "Built from the network list. Build a chart can't redraw it: how full each network is, and its colour band, is worked out in the app.",
   )
   for (const p of PANEL_SOURCES) {
     const line = builtLine(p)

@@ -65,7 +65,7 @@ test('Allocate says which address it reserved', async ({ page }) => {
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await pickOption(card.getByRole('combobox', { name: 'IP space' }), { label: 'Lab' });
-  await pickOption(card.getByRole('combobox', { name: 'Subnet' }), 'sub1');
+  await pickOption(card.getByRole('combobox', { name: 'Network' }), 'sub1');
   await card.getByRole('button', { name: 'Preview' }).click();
   await card.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();
   await expect(card.getByText('Done. 10.1.2.37 is yours.')).toBeVisible();

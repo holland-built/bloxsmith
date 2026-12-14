@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { formatWhen } from '../lib/dates.js'
 import { parseSeen, seenAgo } from '../lib/assetTypes.js'
 import { Card, FeedUnavailable, Skeleton } from './ui.jsx'
 
@@ -53,8 +53,8 @@ function Message({ text }) {
   )
 }
 
-export default function AssetConnectors({ panelId }) {
-  const res = useApi('/api/csp/asset-connectors', { coldMs: SLOW_COLD_TIMEOUT_MS })
+// `read` is the page's own read of /api/csp/asset-connectors.
+export default function AssetConnectors({ panelId, read: res }) {
   const [all, setAll] = useState(false)
   const d = res.data
   const unavailable = !!res.error || d?.availability === 'error'
@@ -64,7 +64,7 @@ export default function AssetConnectors({ panelId }) {
   const summary = ORDER.filter(([k]) => d?.counts?.[k]).map(([k, w]) => `${d.counts[k]} ${w}`).join(' · ')
 
   return (
-    <Card span={6} panelId={panelId} title="Discovery connections" note="view only">
+    <Card span={6} panelId={panelId} title="Discovery connections" note="look only">
       {res.loading && !d ? (
         <Skeleton h={110} />
       ) : unavailable ? (
@@ -89,7 +89,7 @@ export default function AssetConnectors({ panelId }) {
                       <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: DOT[c.state] || 'var(--color-other)' }} />
                       {c.word}
                     </span>
-                    <span className="text-note text-muted ml-auto" title={seen ? seen.toLocaleString() : undefined}>
+                    <span className="text-note text-muted ml-auto" title={seen ? formatWhen(seen) : undefined}>
                       {seen ? `last sync ${seenAgo(c.last_sync)}` : 'never synced'}
                     </span>
                   </div>
@@ -99,7 +99,7 @@ export default function AssetConnectors({ panelId }) {
             })}
           </ul>
           {quiet > 0 && (
-            <button type="button" className="text-note underline mt-2" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+            <button type="button" className="as-quiet text-note underline mt-2" aria-expanded={all} onClick={() => setAll((v) => !v)}>
               {all ? 'Show only the ones that need a look' : `Show ${quiet} working or turned off`}
             </button>
           )}

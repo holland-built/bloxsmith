@@ -11,7 +11,7 @@
 // dropped upstream leave no trace anywhere on the page.
 //
 // v3.67.4 fixed two panels shaped exactly like that. Measured on the live
-// tenant before that release: "Which Subnets Run Out First?" ran
+// tenant before that release: "Which Networks Run Out First?" ran
 // `sorted.slice(0, 20)` and passed the 20 to a DataTable whose rowCap was 150,
 // so 440 of 460 eligible subnets were missing with nothing on screen admitting
 // it — under a filter box and a site selector whose whole purpose is to narrow

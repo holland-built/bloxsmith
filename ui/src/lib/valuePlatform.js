@@ -39,7 +39,7 @@ export function platformMetric(feed, key) {
   const m = feed?.data?.metrics?.[key]
   if (!m || m.status === 'error') return { state: 'error', value: null, text: NOT_CHECKED }
   if (m.status === 'unavailable') {
-    return { state: 'unavailable', value: null, text: m.reason || 'Not available on this tenant.' }
+    return { state: 'unavailable', value: null, text: m.reason || 'Not available on this account.' }
   }
   const v = reading(m.value)
   if (m.status !== 'ok' || v == null) return { state: 'empty', value: null, text: NO_READINGS }

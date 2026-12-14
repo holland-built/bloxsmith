@@ -8,7 +8,7 @@ import { Skeleton } from './ui.jsx'
 import { parseSeen } from '../lib/assetTypes.js'
 import { useApi } from '../lib/api.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
-import { firstHolder } from '../lib/ipHistory.js'
+import { firstHolder, periodLine } from '../lib/ipHistory.js'
 import { countOf } from '../lib/plainWords.js'
 import { noSubnetWords, refused, spacesLine, spacesOf } from '../lib/searchReadings.js'
 
@@ -125,12 +125,7 @@ export default function AddressResult({ ip, account, devices, onRetryDevices, hi
 
 // When this device had the address, in the words of the reading it came from.
 function when({ period }, now, ip, count) {
-  if (period) {
-    if (period.status === 'seen once') return `Seen once with ${ip}, on ${period.from}.`
-    const had = `First seen with ${ip} on ${period.from}`
-    if (period.stillSeen) return `${had}, and again in the last 24 hours.`
-    return period.lastSeen ? `Last seen on ${period.lastSeen}. ${had}.` : `${had}. When it was last seen is not recorded.`
-  }
+  if (period) return periodLine(period, ip)
   if (!now) return count ? 'No longer in this list. Pick another device.' : 'No longer in this list.'
   const type = [now.type, now.provider && `seen by ${now.provider}`].filter(Boolean).join(', ')
   return `${now.last_seen ? `Last seen ${formatWhen(parseSeen(now.last_seen))}` : 'When it was last seen is not recorded'}${type ? ` · ${type}` : ''}`

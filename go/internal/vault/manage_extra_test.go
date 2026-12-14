@@ -16,7 +16,7 @@ package vault
 //  1. LOCKED REFUSALS. Every mutating operation must refuse while the vault is
 //     locked AND leave vault.json byte-identical. Each refusal is asserted on the
 //     EXACT error string, because every one of these functions has a second,
-//     later refusal path (save() returning "vault locked", or "unknown tenant"
+//     later refusal path (save() returning "vault locked", or "unknown account"
 //     against the emptied in-memory list) that would keep a sloppier test green
 //     with the guard deleted.
 //  2. SNAPSHOT/RESTORE ON A FAILED SAVE. A mutation that could not be persisted
@@ -152,7 +152,7 @@ func mxLabels(v *Vault) string {
 //
 // The exact-string assertion is the load-bearing part. With its locked guard
 // deleted, each of these functions still fails — but for a DIFFERENT reason
-// ("vault locked" from save(), or "unknown tenant"/"unknown connection" because
+// ("vault locked" from save(), or "unknown account"/"unknown connection" because
 // Lock() emptied the in-memory tenant list). A test that only checked ok:false
 // would stay green with every guard removed.
 func TestMutationsRefuseWhileLockedAndLeaveTheFileByteIdentical(t *testing.T) {
@@ -364,8 +364,8 @@ func TestAddTenant_BlankLabelResolvesThroughThePortalFake(t *testing.T) {
 	if okv, _ := res2["ok"].(bool); !okv {
 		t.Fatalf("second AddTenant: %v", res2)
 	}
-	if got, _ := res2["label"].(string); got != "Tenant 2" {
-		t.Errorf("fallback label = %q, want %q (position in the list at the time of the add)", got, "Tenant 2")
+	if got, _ := res2["label"].(string); got != "Account 2" {
+		t.Errorf("fallback label = %q, want %q (position in the list at the time of the add)", got, "Account 2")
 	}
 }
 
@@ -390,12 +390,12 @@ func TestAddTenant_UnreachablePortalStillAddsWithThePlaceholderLabel(t *testing.
 	if okv, _ := res["ok"].(bool); !okv {
 		t.Fatalf("an unreachable portal must not block the add: %v", res)
 	}
-	if got, _ := res["label"].(string); got != "Tenant 2" {
-		t.Errorf("label = %q, want the placeholder %q", got, "Tenant 2")
+	if got, _ := res["label"].(string); got != "Account 2" {
+		t.Errorf("label = %q, want the placeholder %q", got, "Account 2")
 	}
 	// The STORED label must be the RefreshNames-retryable placeholder, not a
 	// made-up name and not blank — and the existing tenant must be untouched.
-	if got := mxLabels(v); !strings.HasPrefix(got, "t1=Delta,") || !strings.HasSuffix(got, "=Tenant 2") {
+	if got := mxLabels(v); !strings.HasPrefix(got, "t1=Delta,") || !strings.HasSuffix(got, "=Account 2") {
 		t.Errorf("stored labels = %q; want Delta untouched and the new tenant holding the retryable placeholder", got)
 	}
 }
@@ -674,8 +674,8 @@ func TestSetActive_UnknownTenantRefusedWithoutRotatingOrWriting(t *testing.T) {
 		if okv, _ := res["ok"].(bool); okv {
 			t.Errorf("SetActive(%q) succeeded: %v", id, res)
 		}
-		if msg, _ := res["error"].(string); msg != "unknown tenant" {
-			t.Errorf("SetActive(%q) error = %q, want %q", id, msg, "unknown tenant")
+		if msg, _ := res["error"].(string); msg != "unknown account" {
+			t.Errorf("SetActive(%q) error = %q, want %q", id, msg, "unknown account")
 		}
 	}
 	if got := v.ActiveTenantID(); got != "t1" {
@@ -1064,7 +1064,7 @@ func TestResetR_DeletesTheFileRotatesAndIsIdempotent(t *testing.T) {
 func TestRefreshNames_RenamesOnlyPlaceholderLabels(t *testing.T) {
 	v := newUnlockedVault(t,
 		Tenant{ID: "t1", Label: "PROD - DO NOT TOUCH", Key: "Token k1"},
-		Tenant{ID: "t2", Label: "Tenant 2", Key: "Token k2"},
+		Tenant{ID: "t2", Label: "Account 2", Key: "Token k2"},
 		Tenant{ID: "t3", Label: "", Key: "Token k3"},
 		Tenant{ID: "t4", Label: "Tenant 4", Key: "Token k4"}, // portal has no name for it
 	)
@@ -1163,7 +1163,7 @@ func TestRefreshNames_UnreachablePortalIsNotReportedAsNothingToDo(t *testing.T) 
 
 	v := newUnlockedVault(t,
 		Tenant{ID: "t1", Label: "PROD - DO NOT TOUCH", Key: "Token k1"},
-		Tenant{ID: "t2", Label: "Tenant 2", Key: "Token k2"},
+		Tenant{ID: "t2", Label: "Account 2", Key: "Token k2"},
 		Tenant{ID: "t3", Label: "", Key: "Token k3"},
 	)
 	v.BaseURL = closedURL
@@ -1182,7 +1182,7 @@ func TestRefreshNames_UnreachablePortalIsNotReportedAsNothingToDo(t *testing.T) 
 	}
 	// A label an operator set deliberately is never in scope, so it is not
 	// counted either — unverified must track attempted lookups, not tenants.
-	if got := mxLabels(v); got != "t1=PROD - DO NOT TOUCH,t2=Tenant 2,t3=" {
+	if got := mxLabels(v); got != "t1=PROD - DO NOT TOUCH,t2=Account 2,t3=" {
 		t.Errorf("labels after a failed refresh = %q; nothing may change when nothing resolved", got)
 	}
 	if !bytes.Equal(before, mxRead(t, v.Path())) {
@@ -1203,7 +1203,7 @@ func TestRefreshNames_UnreachablePortalIsNotReportedAsNothingToDo(t *testing.T) 
 func TestRefreshNames_SaveFailureIsReportedAndRolledBack(t *testing.T) {
 	v := newUnlockedVault(t,
 		Tenant{ID: "t1", Label: "PROD - DO NOT TOUCH", Key: "Token k1"},
-		Tenant{ID: "t2", Label: "Tenant 2", Key: "Token k2"},
+		Tenant{ID: "t2", Label: "Account 2", Key: "Token k2"},
 		Tenant{ID: "t3", Label: "", Key: "Token k3"},
 	)
 	v.BaseURL = mxPortalFake(t, map[string]string{
@@ -1226,7 +1226,7 @@ func TestRefreshNames_SaveFailureIsReportedAndRolledBack(t *testing.T) {
 	}
 
 	// THE ROLLBACK: memory agrees with the disk it could not write.
-	if got := mxLabels(v); got != "t1=PROD - DO NOT TOUCH,t2=Tenant 2,t3=" {
+	if got := mxLabels(v); got != "t1=PROD - DO NOT TOUCH,t2=Account 2,t3=" {
 		t.Errorf("labels after an unsaved refresh = %q; unpersisted renames must not stay live in memory", got)
 	}
 	if !bytes.Equal(before, mxRead(t, goodPath)) {

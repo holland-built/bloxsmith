@@ -64,7 +64,7 @@ test('round two adds things to count and split by, each hidden where it does not
   await page.goto('/#chart');
   const count = page.getByLabel('What to count');
   const split = page.getByLabel('Split by');
-  await expect(count.locator('option')).toHaveText(['DNS queries', 'Security hits', 'DNS queries per second', 'DHCP lease changes', 'Assets', 'New assets still held']);
+  await expect(count.locator('option')).toHaveText(['DNS queries', 'Security hits', 'DNS queries per second', 'DHCP lease changes', 'Devices', 'New devices still held']);
   await expect(page.getByLabel('When').locator('option')).toHaveText(['Today', 'Last 24 hours', 'Last 7 days', 'Last 30 days', 'This month', 'Last month', 'Last 90 days']);
 
   // A domain is a top N only: over time offers nothing but one total.
@@ -200,12 +200,12 @@ test('assets count what Infoblox holds now, and problems are one bar each', asyn
     }),
   );
   await page.goto('/#chart');
-  await pickOption(page.getByLabel('What to count'), { label: 'Assets' });
+  await pickOption(page.getByLabel('What to count'), { label: 'Devices' });
   await expect(page.getByLabel('When').locator('option')).toHaveText(['Latest inventory']);
   await pickOption(page.getByLabel('Split by'), { label: 'Problem' });
-  await expect(heading(page)).toHaveText('Assets by problem, latest inventory');
+  await expect(heading(page)).toHaveText('Devices by problem, latest inventory');
   await expect(page.getByLabel('How many')).toHaveCount(0);
-  await expect(page.getByText('counted on its own, so an asset with two is in both bars')).toBeVisible();
+  await expect(page.getByText('counted on its own, so a device with two is in both bars')).toBeVisible();
 });
 
 test('a question sets every menu, filter included', async ({ page }) => {

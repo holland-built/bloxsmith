@@ -59,9 +59,9 @@ test('the first line is picked and its evidence is beside it', async ({ page }) 
   const [a, b] = [await list(page).locator('.ev-list').boundingBox(), await detail(page).boundingBox()];
   expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width - 1);
   await expect(detail(page).locator('.br-btn')).toHaveCount(1);
-  // Order down the page: jobs, the list, the day, the services, the numbers, the panels.
+  // Order down the page: jobs, the list, the day, the services, the panels with the numbers first.
   const tops = await Promise.all([page.getByRole('navigation', { name: 'Start a job' }), list(page), page.locator('#br-also'), page.locator('#ov-board'),
-    page.getByRole('region', { name: 'Key numbers' }), page.locator('#ov-charts-title')].map(async (l) => (await l.boundingBox())!.y));
+    page.locator('#ov-charts-title'), page.getByRole('region', { name: 'Key numbers' })].map(async (l) => (await l.boundingBox())!.y));
   expect(tops).toEqual([...tops].sort((x, y) => x - y));
 });
 
@@ -165,8 +165,9 @@ test('worst first: outages before full networks, then reviews, then a waiting li
   const at = (k: string) => { const i = order.indexOf(k); expect(i, `${k} in ${order}`).toBeGreaterThanOrEqual(0); return i; };
   const proposal = order.find((k) => k.startsWith('security-sitelist-'))!;
   for (const down of ['svc-DHCP', 'hosts-offline']) expect(at(down)).toBeLessThan(at(NETWORK));
-  expect(at('power')).toBeLessThan(at(NETWORK));
-  expect(at(NETWORK)).toBeLessThan(at(proposal));
+  // All four need action: what is down first, then full networks, then a kind this page does not know.
+  expect(at(NETWORK)).toBeLessThan(at('power'));
+  expect(at('power')).toBeLessThan(at('dns-ttl-anomaly'));
   expect(at('dns-ttl-anomaly')).toBeLessThan(at(proposal));
   expect(at(proposal)).toBe(order.length - 1);
   await expect(heading(page)).toHaveText('Needs action');
@@ -249,7 +250,7 @@ test('a failed inventory is one line above the problems still known, and one ret
   const line = failed(page, 'inventory');
   await expect(line).toHaveCount(1);
   await expect(line).toContainText('Inventory could not be read');
-  await expect(line).toContainText('Hosts, subnets and leases cannot be checked');
+  await expect(line).toContainText('Hosts, networks and leases cannot be checked');
   await expect(list(page).locator('[data-failed-source]')).toHaveCount(1);
   // What is known stays, under it.
   await expect(row(page, 'security')).toBeVisible();
@@ -292,7 +293,7 @@ test('a reading that fails later keeps its last good value and says how old it i
   await page.clock.runFor(31_000);
   const line = failed(page, 'inventory');
   await expect(line).toContainText('Inventory could not be refreshed', SLOW);
-  await expect(line).toContainText(/Last read today, 12:00 PM: 3 hosts and 3 subnets\./);
+  await expect(line).toContainText(/Last read today, 12:00 PM: 3 hosts and 3 networks\./);
   await expect(row(page, NETWORK)).toBeVisible();
 });
 
@@ -492,9 +493,9 @@ test('a nearly full network and a full link network: the count line stays', asyn
     Object.assign(d._totals, { subnets: 3, subnetsCrit: 1, subnetsWarn: 1 });
   });
   await open(page);
-  await expect(row(page, 'subnet-full')).toContainText('1 subnet is 90% full or more');
+  await expect(row(page, 'subnet-full')).toContainText('1 network is 90% full or more');
   await row(page, 'subnet-full').click();
-  await expect(heading(page)).toHaveText('Review recommended');
+  await expect(heading(page)).toHaveText('Needs action');
 });
 
 test('no healthy heading over a network drawn as 90% full that the count leaves out', async ({ page }) => {
@@ -502,7 +503,7 @@ test('no healthy heading over a network drawn as 90% full that the count leaves 
   await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
   await open(page);
   await expect(list(page).locator('[data-problem^="network:"]')).toContainText('90%');
-  await expect(heading(page)).toHaveText('Review recommended');
+  await expect(heading(page)).toHaveText('Needs action');
   await expect(list(page).locator('.br-line')).toHaveText('1 item across 1 of 5 services');
 });
 
@@ -730,8 +731,8 @@ test.describe('a network rounded up to 90%, in Novice', () => {
     await calm(page);
     await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
     await open(page);
-    await expect(heading(page)).toHaveText('Review recommended');
+    await expect(heading(page)).toHaveText('Needs action');
     await expect(list(page).locator('[data-problem]')).toHaveCount(1);
-    await expect(page.locator('[data-board-summary]')).toHaveText('IPAM 1 warning');
+    await expect(page.locator('[data-board-summary]')).toHaveText('IPAM 1 critical');
   });
 });

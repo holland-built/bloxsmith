@@ -347,8 +347,8 @@ func TestSetWritable_BlankIdRefused(t *testing.T) {
 			if okv, _ := res["ok"].(bool); okv {
 				t.Errorf("SetWritable(%q, %v) succeeded: %v", id, on, res)
 			}
-			if msg, _ := res["error"].(string); msg != "tenant id required" {
-				t.Errorf("SetWritable(%q, %v) error = %q, want %q", id, on, msg, "tenant id required")
+			if msg, _ := res["error"].(string); msg != "account id required" {
+				t.Errorf("SetWritable(%q, %v) error = %q, want %q", id, on, msg, "account id required")
 			}
 		}
 	}

@@ -62,7 +62,7 @@ func TestSiteProvision_RefusesInfobloxPickUsedInItsOwnSpace(t *testing.T) {
 	f.inventorySubnets = `{"id":"ipam/subnet/ours","space":"ipam/ip_space/space-1","address":"10.10.1.0","cidr":24}`
 	cfg := siteRollbackConfig(false)
 	_, err := e.NewSiteProvisioner(cfg, func(M) {}).Provision()
-	if err == nil || !strings.Contains(err.Error(), "Infoblox picked 10.10.1.0/24 for hq-mgmt, but a subnet in default already uses 10.10.1.0/24") {
+	if err == nil || !strings.Contains(err.Error(), "Infoblox picked 10.10.1.0/24 for hq-mgmt, but a network in default already uses 10.10.1.0/24") {
 		t.Fatalf("Provision error = %v, want the clashing pick refused", err)
 	}
 	if len(f.deletePaths) != 1 || !strings.Contains(f.deletePaths[0], "ipam/subnet/") {
@@ -99,9 +99,9 @@ func TestSiteProvision_LiveReplacesASharedPickWithTheCleanOne(t *testing.T) {
 	}
 }
 
-// Live: the clean subnet is checked again against a fresh read once it is
+// Live: the clean network is checked again against a fresh read once it is
 // made, not against the run's earlier read. Something in the site's own space
-// that appeared since (10.10.0.0/25 here) is a clash: the clean subnet is
+// that appeared since (10.10.0.0/25 here) is a clash: the clean network is
 // removed and the step fails, instead of building the site on it.
 func TestSiteProvision_LiveRemovesACleanPickThatClashesOnAFreshRead(t *testing.T) {
 	e, f := newSiteRollbackHarness(t)
@@ -131,12 +131,12 @@ func TestSiteProvision_LiveFailsWhenTheCleanCreateFails(t *testing.T) {
 		t.Fatalf("Provision error = %v, want the failed create of 10.10.0.0/24 reported", err)
 	}
 	if f.hostPosts != 0 {
-		t.Fatalf("%d hosts made after the subnet failed", f.hostPosts)
+		t.Fatalf("%d hosts made after the network failed", f.hostPosts)
 	}
 }
 
 // Live: when Infoblox's answer to the clean create is lost (a gateway error),
-// the subnet may exist, so the error must not say nothing was made.
+// the network may exist, so the error must not say nothing was made.
 func TestSiteProvision_LiveSaysACleanCreateWithNoAnswerMayExist(t *testing.T) {
 	e, f := newSiteRollbackHarness(t)
 	f.inventorySubnets = sharedSubnet
@@ -271,7 +271,7 @@ func TestBlockProvision_RefusesABlockItsOwnSpaceOverlaps(t *testing.T) {
 		cfg := &BlockConfig{Name: "pool", IPSpace: "default", DryRun: dry, ExtraTags: M{},
 			Blocks: []any{M{"address": "10.20.0.0", "cidr": 16, "status": "deployed"}}}
 		_, err := newTestEngine(srv).NewBlockProvisioner(cfg, func(M) {}).Provision(false)
-		if err == nil || !strings.Contains(err.Error(), "Block 10.20.0.0/16 is not free: a subnet in default already uses 10.20.5.0/24") {
+		if err == nil || !strings.Contains(err.Error(), "Block 10.20.0.0/16 is not free: a network in default already uses 10.20.5.0/24") {
 			t.Fatalf("dry=%v: Provision error = %v, want the overlap named", dry, err)
 		}
 		if posts != 0 {

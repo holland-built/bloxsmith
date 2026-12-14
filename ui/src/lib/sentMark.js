@@ -6,6 +6,9 @@ import { draftKey, readDraft, saveDraft } from './wizardState.js'
 // second time. It has a draft of its own, so saving answers cannot rub it out.
 export const DOUBT = 'The last try may have worked. Check before you make it again.'
 const NEWS = 'bx:sent'
+// A change sent this short a time ago may still be on its way, in another tab or
+// on the server after a reload.
+const ON_ITS_WAY = 120000
 // Null when the browser blocks storage; nothing is remembered then.
 const store = (() => { try { return localStorage } catch { return null } })()
 
@@ -17,7 +20,8 @@ const store = (() => { try { return localStorage } catch { return null } })()
 export function useSentMark(job, account, loose) {
   const id = `sent-${job}`
   const mine = useRef(0)
-  const mark = () => readDraft(store, id, account).sent
+  const saved = () => readDraft(store, id, account)
+  const mark = () => saved().sent
   const put = (v) => { saveDraft(store, id, account, v); window.dispatchEvent(new Event(NEWS)) }
   const others = () => !!mark() && mark() !== mine.current
   const [stuck, setStuck] = useState(others)
@@ -33,10 +37,11 @@ export function useSentMark(job, account, loose) {
     // Read at the press: true when it must not go out.
     check() { const on = stuck || others(); setStuck(on); return on },
     // Just before the change goes out. Without room to save it, it still goes.
-    begin() {
+    // what, list: its name and the list it is in, said when it stays in doubt.
+    begin(what, list) {
       const sent = 1 + Math.random()
       mine.current = sent
-      put({ sent })
+      put({ sent, sentWhat: what, sentList: list, sentAt: Date.now() })
       if (mark() !== sent) mine.current = 0
     },
     // A clear answer. A change that was made takes its answers with it, also
@@ -49,7 +54,23 @@ export function useSentMark(job, account, loose) {
       if (was) put({})
     },
     // No clear answer.
-    keep() { setStuck(!!mine.current); mine.current = 0 },
+    keep() {
+      if (mine.current && mark() === mine.current) put({ ...saved(), sentAt: 0 })
+      setStuck(!!mine.current)
+      mine.current = 0
+    },
     forget() { put({}); setStuck(false) },
+    // What is in doubt: { sent, sentWhat, sentList, sentAt }. An older one may have no name.
+    saved,
+    // Its list was read again after `seen`. False when that change may still be
+    // on its way, or another one was sent meanwhile: it stays.
+    settle(seen) {
+      const now = saved()
+      const age = Date.now() - now.sentAt
+      if (now.sent !== seen.sent || (now.sentAt && age >= 0 && age < ON_ITS_WAY)) return false
+      put({})
+      setStuck(false)
+      return true
+    },
   }
 }

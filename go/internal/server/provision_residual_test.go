@@ -142,7 +142,7 @@ func errorFrame(t *testing.T, frames []map[string]any) map[string]any {
 // siteUpstream answers every read and write the REAL (non-dry) site path makes:
 // subnets, DHCP ranges and the forward/reverse zones are all created cleanly,
 // then the host create is refused with a 500 — the diagnosis' own repro. When
-// refuseSubnetDeletes is set, the compensating DELETEs for the subnets are
+// refuseSubnetDeletes is set, the compensating DELETEs for the networks are
 // refused too, so rollback finishes incomplete with one residual entry per
 // subnet; otherwise every DELETE succeeds and rollback completes.
 func siteUpstream(refuseSubnetDeletes bool) http.HandlerFunc {

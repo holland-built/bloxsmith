@@ -14,7 +14,7 @@ export default function ValueWork({ panelId, runs: api, w: counted, loading }) {
   const stats = w && [
     { key: 'jobs', label: 'Jobs completed', state: 'ok', text: w.jobs.toLocaleString(), share: w.jobs / most },
     { key: 'objects', label: 'Objects created in Infoblox', state: 'ok', text: w.objects.toLocaleString(), share: w.objects / most },
-    ...(w.assets > 0 ? [{ key: 'assets', label: 'Asset updates confirmed', state: 'ok', text: w.assets.toLocaleString(), share: w.assets / most }] : []),
+    ...(w.assets > 0 ? [{ key: 'assets', label: 'Device updates confirmed', state: 'ok', text: w.assets.toLocaleString(), share: w.assets / most }] : []),
     { key: 'hours', label: 'Estimated time saved', state: 'ok', text: countOf(w.hours, 'hour', 'hours'), note: `${savedSum(w.jobs)}, if done by hand in the Infoblox Portal.` },
   ]
   return (

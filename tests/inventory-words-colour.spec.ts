@@ -181,10 +181,10 @@ test.describe('ok state', () => {
     const list = panel(page, 'assets-list');
     await expect(list.getByText('baseline-asset-a', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(list.getByRole('button', { name: 'Managed —', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(list).toContainText('Showing managed assets only. Headline numbers include all assets.');
+    await expect(list).toContainText('Managed devices, last seen first. Headline numbers include all devices.');
     // The headline covers all assets, so compare the same scope before checking a read mismatch.
     await list.getByRole('button', { name: 'All —', exact: true }).click();
-    await expect(list).toContainText('Infoblox listed 1 asset but counted 2');
+    await expect(list).toContainText('Infoblox listed 1 device but counted 2');
   });
 
   test('Codex B: an empty list under a headline that counted assets says why, not "no assets discovered"', async ({ page }) => {
@@ -193,12 +193,12 @@ test.describe('ok state', () => {
     } }));
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
-    await expect(list).toContainText('Showing managed assets only. Headline numbers include all assets.');
-    await expect(list.getByText('no managed assets match', { exact: true })).toBeVisible();
-    await expect(list.getByText(/no assets discovered/i)).toHaveCount(0);
+    await expect(list).toContainText('Managed devices, last seen first. Headline numbers include all devices.');
+    await expect(list.getByText('No managed devices match', { exact: true })).toBeVisible();
+    await expect(list.getByText(/No devices found/i)).toHaveCount(0);
     await list.getByRole('button', { name: 'All —', exact: true }).click();
-    await expect(list.getByText(/Infoblox's list came back empty but its count says 2 assets/)).toBeVisible({ timeout: 20_000 });
-    await expect(list.getByText(/no assets discovered/i)).toHaveCount(0);
+    await expect(list.getByText(/Infoblox's list came back empty but its count says 2 devices/)).toBeVisible({ timeout: 20_000 });
+    await expect(list.getByText(/No devices found/i)).toHaveCount(0);
   });
 
   test('Codex B: an empty later page is not read as an empty asset list', async ({ page }) => {
@@ -217,7 +217,7 @@ test.describe('ok state', () => {
     await expect(list.getByText('page-one-asset', { exact: true })).toBeHidden();
     await expect(list.getByText('Nothing more to show.')).toBeVisible();
     await expect(list.getByText(/came back empty/)).toHaveCount(0);
-    await expect(list.getByText(/no assets discovered/i)).toHaveCount(0);
+    await expect(list.getByText(/No devices found/i)).toHaveCount(0);
     // And the way back is still there.
     await list.getByRole('button', { name: 'Previous' }).click();
     await expect(list.getByText('page-one-asset', { exact: true })).toBeVisible();
@@ -255,7 +255,7 @@ test.describe('ok state', () => {
 });
 
 test.describe('fail state', () => {
-  // Two widths. At 1440 on a Mac the subnet table fits 4 of the 6 columns
+  // Two widths. At 1440 on a Mac the network table fits 4 of the 6 columns
   // with about 7px to spare; on Linux text is a little wider and it takes a
   // row of its own, which is what CI saw (#524). At 1408 it takes its own row
   // everywhere. A failed read has no table to measure, so before the fix it

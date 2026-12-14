@@ -22,7 +22,7 @@ test('Security: on a read-only tenant Block only previews, and the panel and the
   const panel = page.locator('[data-panel-id="security-triage-inbox"]');
   const block = (await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: /^Block / }).first();
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(panel).toContainText('Lab is read-only');
+  await expect(panel).toContainText('Lab is look only');
   await block.click();
   const off = siteReview(page).getByRole('button', { name: 'Preview only, changes are off' });
   await expect(off).toBeDisabled();
@@ -37,17 +37,17 @@ test('Incidents: Resolve and Reopen are off on a read-only tenant, and the panel
   const btn = panel.getByRole('button', { name: /^(Resolve|Reopen)$/ }).first();
   await expect(btn).toBeVisible({ timeout: 20_000 });
   await expect(btn).toBeDisabled();
-  await expect(panel).toContainText('Lab is read-only');
+  await expect(panel).toContainText('Lab is look only');
 });
 
 // The retained full forms keep their read-only note. The quick wizard's
 // inline Allow changes switch is covered in wizard.spec.ts at Preview.
 for (const [tab, name] of [['automate?job=ip&more=1', 'Full form: Reserve an IP'], ['editor', 'Automate: Create or edit an item']] as const) {
-  test(`${name}: says the tenant is read-only and that Preview still works`, async ({ page }) => {
+  test(`${name}: says the tenant is look only and that Preview still works`, async ({ page }) => {
     await page.goto(`/#${tab}`);
     const note = page.locator('[data-read-only-note]');
     await expect(note).toBeVisible({ timeout: 20_000 });
-    await expect(note).toContainText('Lab is read-only');
+    await expect(note).toContainText('Lab is look only');
     await expect(note).toContainText('Preview works');
   });
 }

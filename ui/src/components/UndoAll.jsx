@@ -40,7 +40,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
   const [rows, setRows] = useState([])
   const [note, setNote] = useState('')
   // Whether the list has been reloaded since the run finished.
-  const [refresh, setRefresh] = useState('no') // no, busy, yes
+  const [refresh, setRefresh] = useState('no') // no, busy, yes, failed
   const tenantNow = useRef(tenant)
   const checkedTenant = useRef('')
   const going = useRef(false)
@@ -143,7 +143,8 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
 
   async function refreshList() {
     setRefresh('busy')
-    try { await refetch?.() } finally { setRefresh('yes') }
+    let ok = false
+    try { ok = await refetch?.() !== false } finally { setRefresh(ok ? 'yes' : 'failed') }
   }
 
   const t = tally(rows)
@@ -271,7 +272,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
                 {`Done: ${ok} deleted${bad ? `, ${bad} ${results.some((r) => r.result === 'skipped' || r.result === 'changed') ? 'not deleted' : 'failed'}` : ''}`}
               </p>
               <p className="text-note text-muted" data-undo-refresh="">
-                {refresh === 'yes' ? 'The list is refreshed.' : 'The list has not been refreshed yet, so it may still show the old state.'}
+                {refresh === 'yes' ? 'The list is refreshed.' : refresh === 'failed' ? 'The list could not be refreshed, so it is out of date.' : 'The list has not been refreshed yet, so it may still show the old state.'}
               </p>
               {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
               {stoppedAt && <p className="text-note" style={{ color: COLORS.warn }}>

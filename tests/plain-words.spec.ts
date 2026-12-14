@@ -28,7 +28,7 @@ test('Incidents lists the critical one first, by name, in plain words', async ({
     signals_degraded: false, signals_total: 4, signals_truncated: false, snoozes: {},
   })));
   await page.goto('/#incidents');
-  const triage = page.locator('[data-panel-id]').filter({ has: page.getByRole('heading', { name: 'Triage' }) });
+  const triage = page.locator('[data-panel-id]').filter({ has: page.getByRole('heading', { name: 'Open incidents' }) });
   const firstRow = triage.getByRole('row').nth(1);
   await expect(firstRow).toContainText('602 of 602 DNS zones not signed (DNSSEC)');
   await expect(firstRow).toContainText('All DNS zones');
@@ -48,8 +48,8 @@ test('Audit names each kind of event in words', async ({ page }) => {
   await page.goto('/#audit');
   // In the log's own rows (the filter's <option>s carry the same words, hidden).
   const log = page.getByRole('table').first();
-  await expect(log.getByText('Change blocked (read-only)')).toBeVisible();
-  await expect(log.getByText("Couldn't create a subnet")).toBeVisible();
+  await expect(log.getByText('Change blocked (look only)')).toBeVisible();
+  await expect(log.getByText("Couldn't create a network")).toBeVisible();
   const options = page.getByRole('combobox').filter({ has: page.locator('option', { hasText: 'All events' }) }).locator('option');
   const texts = await options.allTextContents();
   expect(texts.some((t) => /^[a-z]+(-[a-z]+)+$/.test(t)), `a raw event id is still shown: ${texts.join(', ')}`).toBe(false);
@@ -58,7 +58,7 @@ test('Audit names each kind of event in words', async ({ page }) => {
 test('on a phone the Assets search box stays inside its card', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#assets');
-  const box = page.getByRole('textbox', { name: 'Search assets by name' });
+  const box = page.getByRole('textbox', { name: 'Search devices by name' });
   const card = page.locator('[data-panel-id]').filter({ has: box });
   const b = await box.boundingBox();
   const c = await card.boundingBox();

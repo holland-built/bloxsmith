@@ -51,7 +51,7 @@ const (
 // export_test.go's fakeTenant rather than shared, because this one needs shapes
 // that one deliberately does not have: TWO ranges, TWO subnets and TWO
 // site-owned hosts, so a "the list is partial" assertion has something to be
-// partial about, and so the two reverse zones derived from those subnets are
+// partial about, and so the two reverse zones derived from those networks are
 // distinguishable from each other and from the forward zone.
 type failingTenant struct {
 	mu sync.Mutex
@@ -110,7 +110,7 @@ func (f *failingTenant) handler() http.HandlerFunc {
 		case strings.HasSuffix(p, "/dns/view"):
 			w.Write([]byte(`{"results":[{"id":"dns/view/view-1","name":"default"}]}`))
 		case strings.HasSuffix(p, "/ipam/subnet"):
-			// Two subnets, in this order. The second is the one the subnet case
+			// Two subnets, in this order. The second is the one the network case
 			// fails on, so "exactly one deleted" can only mean the first.
 			w.Write([]byte(`{"results":[
 			  {"id":"` + failSubnet1ID + `","address":"10.20.0.0","cidr":24,"name":"ams-general",
@@ -251,7 +251,7 @@ func TestDecommissionIncompleteEventReportsWhatWasAlreadyDeleted(t *testing.T) {
 		{
 			name:         "second subnet delete fails",
 			failDeleteID: failSubnet2ID,
-			wantStep:     "delete subnets",
+			wantStep:     "delete networks",
 			want:         wantDeleted{zone: true, ranges: 2, reverse: 2, subnets: 1},
 			wantDeletes: []string{failFwdZoneID, failRange1ID, failRange2ID,
 				failRevZone1, failRevZone2, failSubnet1ID, failSubnet2ID},

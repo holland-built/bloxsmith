@@ -291,7 +291,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 	// and paged from there.
 	if field, value, ok := addressQuery(aq.Q); ok {
 		if aq.Managed == "false" {
-			out := assetsUnavailable(aq, "Address search only covers managed assets seen in the last 7 days. Search by name to find unmanaged assets.")
+			out := assetsUnavailable(aq, "Address search only covers managed devices seen in the last 7 days. Search by name to find unmanaged devices.")
 			out["mode"] = "address"
 			out["managed_scope"] = "managed_only"
 			out["managed"] = aq.Managed
@@ -300,7 +300,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 		out := s.fetchAssetsByAddress(ctx, aq, field, value)
 		out["managed"] = aq.Managed
 		out["managed_scope"] = "managed_only"
-		out["scope_reason"] = "Address search only covers managed assets seen in the last 7 days."
+		out["scope_reason"] = "Address search only covers managed devices seen in the last 7 days."
 		out["counts"] = map[string]any{"managed": out["total"], "unmanaged": nil, "all": nil}
 		return out
 	}
@@ -328,7 +328,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 		// Only reachable if Do returned a nil value, which today means the
 		// fetch panicked and cache.Do converted that into an error. Render it
 		// as could-not-look rather than letting a nil map reach the encoder.
-		return assetsUnavailable(aq, "the asset inventory read did not complete")
+		return assetsUnavailable(aq, "the device inventory read did not complete")
 	}
 	return out
 }
@@ -345,7 +345,7 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 	if aq.Gap != "" {
 		f, none, ok := s.gapFilter(ctx, aq.Gap)
 		if !ok {
-			return assetsUnavailable(aq, "couldn't work out which assets are missing from "+aq.Gap)
+			return assetsUnavailable(aq, "couldn't work out which devices are missing from "+aq.Gap)
 		}
 		if none {
 			// Nothing is missing: an honest empty list, not a query.
@@ -495,7 +495,7 @@ func (s *Service) assetInventoryUncached(ctx context.Context, aq AssetQuery) map
 // a page that has rows in it loses data.
 func assembleAssetInventory(aq AssetQuery, listRows, countRows []map[string]any) map[string]any {
 	if listRows == nil {
-		return assetsUnavailable(aq, "the asset inventory query failed in Infoblox")
+		return assetsUnavailable(aq, "the device inventory query failed in Infoblox")
 	}
 	// RULE 3, AND IT IS A THIRD STATE, NOT A SUBCASE OF THE OTHER TWO. The two
 	// rules above both hang off listRows == nil: the query failed, or it ran
@@ -520,7 +520,7 @@ func assembleAssetInventory(aq AssetQuery, listRows, countRows []map[string]any)
 	// partial-trust state that the wire contract and the UI have no way to
 	// express.
 	if _, _, found := unusableAssetRow(listRows); found {
-		return assetsUnavailable(aq, "the asset inventory returned rows that identify no asset")
+		return assetsUnavailable(aq, "the device inventory returned rows that identify no device")
 	}
 	rows := normAssetRows(listRows)
 	out := map[string]any{
@@ -688,7 +688,7 @@ func (s *Service) FetchAssetFilters(ctx context.Context) map[string]any {
 	})
 	out, ok := v.(map[string]any)
 	if !ok {
-		return assetFiltersUnavailable("the asset filter read did not complete")
+		return assetFiltersUnavailable("the device filter read did not complete")
 	}
 	return out
 }
@@ -735,7 +735,7 @@ func (s *Service) assetFiltersUncached(ctx context.Context) map[string]any {
 // renders as empty, not as broken.
 func assembleAssetFilters(typeRows, countRows []map[string]any) map[string]any {
 	if typeRows == nil {
-		return assetFiltersUnavailable("the asset type query failed in Infoblox")
+		return assetFiltersUnavailable("the device type query failed in Infoblox")
 	}
 	types := make([]any, 0, len(typeRows))
 	for _, raw := range typeRows {
@@ -785,7 +785,7 @@ func (s *Service) FetchAssetDetail(ctx context.Context, cqid string) map[string]
 		// as "error" rather than as an empty detail, because an empty detail
 		// panel would read as "this asset has no OS, no IPs, no location",
 		// which is a claim about an asset nobody named.
-		return assetDetailUnavailable("no asset id was supplied")
+		return assetDetailUnavailable("no device id was supplied")
 	}
 	ck := cache.Key("assets", "detail", map[string]string{"cqid": cqid}, false)
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
@@ -797,7 +797,7 @@ func (s *Service) FetchAssetDetail(ctx context.Context, cqid string) map[string]
 	})
 	out, ok := v.(map[string]any)
 	if !ok {
-		return assetDetailUnavailable("the asset detail read did not complete")
+		return assetDetailUnavailable("the device detail read did not complete")
 	}
 	return out
 }
@@ -836,7 +836,7 @@ func (s *Service) assetDetailUncached(ctx context.Context, cqid string) map[stri
 // decommissioned.
 func assembleAssetDetail(rows []map[string]any) map[string]any {
 	if rows == nil {
-		return assetDetailUnavailable("the asset detail query failed in Infoblox")
+		return assetDetailUnavailable("the device detail query failed in Infoblox")
 	}
 	if len(rows) == 0 {
 		return map[string]any{"detail": nil, "availability": "empty"}

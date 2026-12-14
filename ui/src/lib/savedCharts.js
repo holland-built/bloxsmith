@@ -1,6 +1,6 @@
 import { chartAppearance } from './chartLink.js'
 import { tokenFetch } from './authFetch.js'
-import { loadLayout, saveLayout } from './layout.js'
+import { layoutViewName, loadLayout, saveLayout } from './layout.js'
 import { PAGE_NAMES } from './pageNames.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 
@@ -78,14 +78,13 @@ export async function loadSavedCharts(tab, fetchImpl = tokenFetch) {
   }
 }
 
-/** One saved chart by id, or null when it is gone or unreadable. */
+/** One saved chart by id, or null when it is gone. Throws when it could not be read, which is not the same. */
 export async function loadSavedChart(id, fetchImpl = tokenFetch) {
-  try {
-    const res = await fetchImpl(`/api/views/${encodeURIComponent(chartViewName(id))}`)
-    return res.ok ? parseSavedChart(await res.json()) : null
-  } catch {
-    return null
-  }
+  const res = await fetchImpl(`/api/views/${encodeURIComponent(chartViewName(id))}`)
+  if (res.status === 404) return null
+  const chart = res.ok ? parseSavedChart(await res.json()) : null
+  if (!chart) throw new Error('This saved chart could not be read.')
+  return chart
 }
 
 /** Saves one chart; throws with the server's reason when it is refused. */
@@ -113,17 +112,37 @@ export async function removeChart(id, fetchImpl = tokenFetch) {
 // under "Off this page" in Arrange panels, and "Restore original" (on the
 // page, through its grid) is the same as putting it back.
 async function hidePanel(tab, panelId, fetchImpl) {
-  const layout = (await loadLayout(tab, fetchImpl)) ?? { order: [], spans: {}, hidden: [] }
+  // loadLayout says null both for a page never arranged and for one it could not
+  // read. Saving over the second would lose the arrangement, so the read is
+  // watched: only a list without the name, or a 404 for it, means never arranged.
+  const name = layoutViewName(tab)
+  let never = false
+  const watched = async (url) => {
+    const res = await fetchImpl(url)
+    if (url !== '/api/views') { never = res.status === 404; return res }
+    return { ok: res.ok, status: res.status, json: async () => {
+      const list = await res.json()
+      never = Array.isArray(list?.views) && !list.views.some((v) => v?.name === name)
+      return list
+    } }
+  }
+  const saved = await loadLayout(tab, watched)
+  if (!saved && !never) throw new Error('Bloxsmith could not read how the page is arranged.')
+  const layout = saved ?? { order: [], spans: {}, hidden: [] }
   const rest = layout.hidden.filter((id) => id !== panelId)
   await saveLayout(tab, { ...layout, hidden: [...rest, panelId] }, fetchImpl)
+    .catch(() => { throw new Error('Bloxsmith could not save the page\'s arrangement.') })
 }
 
 /**
  * Puts a chart in place of a built-in panel: saves the chart (its `replaces`
  * names the panel) and hides the original. Saved first, so a failure part
- * way leaves both on the page rather than neither.
+ * way leaves both on the page rather than neither, and says so. Trying again
+ * with the same id finishes the job.
  */
 export async function replacePanel(chart, fetchImpl = tokenFetch) {
   await saveChart(chart, fetchImpl)
-  await hidePanel(chart.tab, chart.replaces, fetchImpl)
+  await hidePanel(chart.tab, chart.replaces, fetchImpl).catch((e) => {
+    throw new Error(`The new chart is saved, but the original panel may still be there too. ${e.message} Press Replace to try again.`)
+  })
 }

@@ -27,7 +27,7 @@
 .br a.br-btn { color: var(--color-on-accent); background: var(--color-accent) }
 .br a.br-morning { gap: 8px; color: var(--color-txt); background: var(--color-card); border-color: var(--color-card-border) }
 .br a.br-morning svg { flex: none }
-.br .item-actions a:not(.br-btn), .br [data-unsure-hosts] a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
+.br .item-actions a:not(.br-btn), .br :is([data-unsure-hosts], [data-dns-line]) a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
 .br a.br-btn:active, .br a.br-morning:active { scale: .96 }
 @media (hover: hover) {
   .br a.br-btn:hover, .br a.br-morning:hover { border-color: var(--color-border-hover); text-decoration: none }
@@ -50,6 +50,17 @@
 .br-sign { flex: none; display: grid; place-items: center; width: 35px; height: 35px; border-radius: var(--radius-control); background: var(--pill-neutral-bg) }
 .br-sign[data-sev="crit"] { background: var(--pill-crit-bg) } .br-sign[data-sev="warn"] { background: var(--pill-warn-bg) }
 .br-sign[data-sev="crit"] .br-mark { color: var(--pill-crit-fg) } .br-sign[data-sev="warn"] .br-mark { color: var(--pill-warn-fg) } .br-sign[data-sev="note"] .br-mark { color: var(--pill-neutral-fg) }
+
+/* The filter, or in Novice the way to it: one height, so switching moves nothing. */
+.br-control { display: inline-flex; align-items: center; min-height: 36px }
+.br-control > .ax-select { max-width: 100% }
+.br-more-tools { min-height: 36px; padding: 0; font: inherit; color: var(--color-link); text-align: right; text-decoration: underline; text-underline-offset: 3px; background: none; cursor: pointer }
+.br .ev-title { align-items: center }
+/* When a problem was first seen and today, over 10 days, in the colours of the Services panel. */
+.br-trend { display: inline-flex; gap: 2px; vertical-align: middle; margin-inline-start: 8px }
+.br-trend > i { width: 6px; height: 14px; border-radius: 2px }
+@container overview (width < 820px) { .br-trend { gap: 1px; margin-inline-start: 4px } .br-trend > i { width: 4px } }
+@media (pointer: coarse) { .br-control, .br-more-tools { min-height: 44px } }
 
 /* What is known about the picked line. */
 .br .ev-detail .item-facts { margin-top: 12px }

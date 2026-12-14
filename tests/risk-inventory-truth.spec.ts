@@ -134,7 +134,7 @@ test.describe('Panel header', () => {
     await installBaselineWorld(page);
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-triage');
-    const title = card.getByRole('heading', { name: 'Triage' });
+    const title = card.getByRole('heading', { name: 'Open incidents' });
     await expect(title).toBeVisible();
     const t = (await title.boundingBox())!;
     const about = (await card.getByRole('button', { name: /^About/ }).boundingBox())!;
@@ -297,7 +297,7 @@ test.describe('Network', () => {
     await page.goto('/#network');
     const card = panel(page, 'network-overlaps');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
-    await expect(card.getByText(/Couldn't read every subnet/)).toHaveCount(0);
+    await expect(card.getByText(/Couldn't read every network/)).toHaveCount(0);
     // The request's own reason, as the shared unavailable message shows it.
     // Case-blind: a server's reason is now shown as a sentence (GUI audit R2-C6).
     await expect(card.getByText(/upstream timeout/i)).toBeVisible();
@@ -307,7 +307,7 @@ test.describe('Network', () => {
     await installBaselineWorld(page);
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'partial', groups: [] }) }));
     await page.goto('/#network');
-    await expect(panel(page, 'network-overlaps').getByText(/Couldn't read every subnet/)).toBeVisible();
+    await expect(panel(page, 'network-overlaps').getByText(/Couldn't read every network/)).toBeVisible();
   });
 
   test('B15: on a phone the lease count sits with the controls, not alone left of the search', async ({ page }) => {

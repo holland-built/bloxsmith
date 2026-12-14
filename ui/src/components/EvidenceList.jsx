@@ -28,6 +28,7 @@ import './EvidenceList.css'
 //
 // Around the rows the caller may also give `heading` (drawn in place of
 // `label`), `aside` (said in place of the count while every row is shown),
+// `control` (always in that corner, however many rows there are),
 // `notices` (above the rows) and `footer` (under them).
 //
 // `hold` says the readings have settled: from then on the row being shown stays
@@ -43,7 +44,7 @@ import './EvidenceList.css'
 //   address  (those four) => the "#page?…" that says them, kept in the address bar
 // arriving={false} says the list was already on screen in this visit: it then
 // takes neither the page nor the focus back to its row.
-// alwaysFind keeps the find box on a list short enough to read without it.
+// alwaysFind keeps the find box on a list short enough to read without it, and on one with no rows.
 // goneText is said in the detail when the row being shown leaves the list, so
 // the detail never turns into another row by itself.
 
@@ -129,7 +130,7 @@ function Row({ row, picked, width, onPick }) {
 export default function EvidenceList({
   label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
   stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2, start, arriving = true, address: addressFor, alwaysFind = false, hold = false, onShown, goneText,
-  heading, aside, notices, footer,
+  heading, aside, control, notices, footer,
 }) {
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
   const [find, setFind] = useState((start ? start.find : was?.find) ?? '')
@@ -361,11 +362,11 @@ export default function EvidenceList({
         <div className="ev-head">
           <div className="ev-title">
             <H id={`${ids}-h`}>{heading ?? label}</H>
-            {ready && (aside && !searchable ? <span className="ev-count">{aside}</span> : <span className="ev-count" data-ev-count="">{count}</span>)}
+            {control ? <span className="ev-count">{control}</span> : ready && (aside && !searchable ? <span className="ev-count">{aside}</span> : <span className="ev-count" data-ev-count="">{count}</span>)}
           </div>
           {summary && <p className="ev-summary">{summary}</p>}
           {stale && <p className="ev-summary" role="status" data-ev-stale="">{stale}</p>}
-          {ready && (searchable || sorts.length > 1) && (
+          {(ready || (alwaysFind && !loading && !failed)) && (searchable || sorts.length > 1) && (
             <div className="ev-tools">
               {searchable && <TextInput {...MACHINE_TEXT} type="search" aria-label={findLabel} placeholder={findLabel} value={find} onChange={(e) => change(setFind)(e.target.value)} className={`${FIELD_CLS} ev-find`} />}
               {sorts.length > 1 && (
@@ -374,6 +375,7 @@ export default function EvidenceList({
                   {sorts.flatMap((s) => (s.first === 'desc' ? ['desc', 'asc'] : ['asc', 'desc']).map((dir) => <option key={`${s.key}:${dir}`} value={`${s.key}:${dir}`}>{s.label}: {s[dir]}</option>))}
                 </Select>
               )}
+              {control && searchable && <span className="ev-count" data-ev-count="">{count}</span>}
               {groups.length > 0 && (
                 <Select aria-label={groupLabel} className={FIELD_CLS} value={group} onChange={(e) => change(setGroup)(e.target.value)}>
                   <option value="">{groupLabel}</option>

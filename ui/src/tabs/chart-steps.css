@@ -1,0 +1,24 @@
+/* Build a chart needs the width for the chart itself, so its steps stand along
+   the top at every size, and the box grows with the chart while the page
+   scrolls. The footer stays in sight where the window has room for it. */
+.chart-steps .wizard-split { display:block; overflow:visible; }
+.chart-steps .wizard-side { border:0; padding:20px 28px 0; }
+.chart-steps .wizard-about { display:none; }
+.chart-steps .wizard-bar { display:flex; gap:8px; }
+.chart-steps .wizard-bar li, .chart-steps .wizard-bar li:last-child { flex:1; border:0; }
+.chart-steps .wizard-bar button { height:100%; min-height:49px; padding:6px 12px; border-radius:var(--radius-control); background:var(--color-bg); }
+.chart-steps .wizard-bar [aria-current=step] button { background:var(--color-accent-muted); box-shadow:none; }
+.chart-steps .wizard-num { width:30px; height:30px; }
+.chart-steps .wizard-main { height:auto; min-height:0; padding-bottom:0; }
+.chart-steps .wizard-question { overflow:visible; }
+.chart-steps .wizard-nav { position:sticky; bottom:0; padding-block:16px; background:var(--color-card); border-radius:0 0 var(--radius-surface) var(--radius-surface); }
+.chart-save { display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:24px; align-items:start; }
+.chart-save-form { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.wizard-body .chart-save-error { color:var(--color-crit); }
+@container (max-width:839px) {
+  .chart-steps .wizard-side { padding-inline:18px; }
+  .chart-save { grid-template-columns:minmax(0,1fr); }
+}
+/* Below this height the footer would lie over the chart, where the pointer could
+   not reach its bars, so it ends the box instead. */
+@media (max-height:999px), (max-width:640px) { .chart-steps .wizard-nav { position:static; } }

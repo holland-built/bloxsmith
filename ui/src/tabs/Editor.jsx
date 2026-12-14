@@ -14,7 +14,10 @@ import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
 import { useNetworkPrefill } from '../lib/prefill.js'
 import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
-import { writeFailureText } from '../lib/writeFailure.js'
+import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
+import BeforeAfter from '../components/BeforeAfter.jsx'
+import { useDraftAccount } from '../lib/draftAccount.js'
+import { DOUBT, useSentMark } from '../lib/sentMark.js'
 import Wizard from '../components/Wizard.jsx'
 import { editorFindNeeds } from '../lib/moreWizardRules.js'
 import { setHashParams } from '../lib/hash.js'
@@ -39,7 +42,7 @@ const FIELD_SPECS = {
     ],
   },
   subnet: {
-    label: 'Subnet', endpoint: '/api/edit/subnet', fields: [
+    label: 'Network', endpoint: '/api/edit/subnet', fields: [
       // The IP space only narrows the block list (listOnly: never sent). Two
       // blocks can share an address in different spaces, and the block list
       // does not say which space each is in, so blocks are picked within one.
@@ -89,7 +92,7 @@ const FIELD_SPECS = {
 
 const EDITOR_TYPES = [
   { key: 'dns_zone', label: 'DNS zone' },
-  { key: 'subnet', label: 'Subnet' },
+  { key: 'subnet', label: 'Network' },
   { key: 'address_block', label: 'Address block' },
   { key: 'dhcp_range', label: 'DHCP range' },
   { key: 'host', label: 'Host' },
@@ -322,6 +325,10 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   // it, and given the cursor, so the person is not sent hunting for it.
   const [missingKey, setMissingKey] = useState(null)
   const formRef = useRef(null)
+  // A change or delete with no clear answer is remembered, also after a reload
+  // or in another tab, so it is never offered twice.
+  const mark = useSentMark('edit', useDraftAccount(), true)
+  const ended = (data, msg) => { if (isUnclear(data, msg)) mark.keep(); else mark.end(false); return msg }
   const [missingTick, setMissingTick] = useState(0)
   useEffect(() => {
     // A picker's list, not its search box, is the field; a typed box is its input.
@@ -470,6 +477,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   const previewedKey = useRef('')
   // What the last preview sent, for its lines and its technical list.
   const previewSent = useRef({})
+  const previewFields = useRef({})
   const writeKey = spec ? JSON.stringify([type, editId.trim(), buildBody()]) : ''
   useEffect(() => {
     if (status !== 'previewed' || stale || writeKey === previewedKey.current) return
@@ -491,6 +499,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   function send(dry) {
     if (!spec || status === 'busy' || (editId && type === 'address_block')) return
     if (!dry && (ro || status !== 'previewed' || stale || writeKey !== previewedKey.current)) return
+    if (mark.check()) return
     if (!isUpdate) {
       const missing = spec.fields.find((f) => f.required && !String(fields[f.key] || '').trim())
       if (missing) {
@@ -503,7 +512,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     setMissingKey(null)
     const body = buildBody()
     const sent = fields
-    if (dry) { previewedKey.current = JSON.stringify([type, editId.trim(), body]); previewSent.current = { ...body } }
+    if (dry) { previewedKey.current = JSON.stringify([type, editId.trim(), body]); previewSent.current = { ...body }; previewFields.current = fields }
     body.dry = dry
     // The account the preview was made for; the server refuses on any other.
     if (!dry) body.account = preview?.account
@@ -513,6 +522,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     editedWhileBusy.current = false
     setStatus('busy')
     setWriting(!dry)
+    if (!dry) mark.begin()
     setResult(null)
 
     const generation = ++previewGeneration.current
@@ -520,7 +530,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       if (dry && generation !== previewGeneration.current) return
       const j = data || {}
       if (!ok || j.error || j.ok === false || (!dry && !data)) {
-        setResult({ ok: false, msg: dry ? j.error || 'request failed' : writeFailureText(code, data, 'complete this change') })
+        setResult({ ok: false, msg: dry ? j.error || 'request failed' : ended(data, writeFailureText(code, data, 'complete this change')) })
         setPreview(null)
         setStatus('idle')
         return
@@ -532,6 +542,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
         // The preview says itself that nothing has changed yet.
         setResult(null)
       } else {
+        mark.end(true)
         setPreview(null)
         setStale(false)
         setWriteVia(j._via ?? null)
@@ -578,7 +589,8 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     })
   }
   function confirmDel() {
-    if (!spec || !editId.trim() || status === 'busy' || ro) return
+    if (!spec || !editId.trim() || status === 'busy' || ro || mark.check()) return
+    mark.begin()
     const id = editId.trim()
     const tracked = madeKind(type)
     setDelArmed(false)
@@ -594,10 +606,11 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       .then(({ ok, status: code, data }) => {
         const j = data || {}
         if (!ok || !data || j.error || j.ok === false) {
-          setResult({ ok: false, action: 'delete', msg: writeFailureText(code, data, 'delete this item') })
+          setResult({ ok: false, action: 'delete', msg: ended(data, writeFailureText(code, data, 'delete this item')) })
           setStatus('idle')
           return
         }
+        mark.end(true)
         setResult({ ok: true, msg: deletedMsg(j, spec.label) })
         setEditId('')
         setLoaded(null)
@@ -615,6 +628,12 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     itemName: String(loaded?.fqdn || loaded?.name || (loaded?.address ? `${loaded.address}${loaded.cidr ? `/${loaded.cidr}` : ''}` : '') || (loaded?.start ? `${loaded.start} to ${loaded.end}` : '') || '').replace(/\.$/, ''),
   })
 
+  const itemName = plan.lines[0]?.title.replace(/^Change /, '')
+  // Each value as it was when the item was picked, and as it would be after.
+  const compared = isUpdate && loaded && status === 'previewed' ? spec.fields.filter((f) => f.key in previewSent.current).map((f) => ({
+    label: nounOf(f.label.replace(/\s*\(.*\)$/, '')), now: String(loaded[f.key] ?? '') || 'None', after: String(previewFields.current[f.key] ?? '') || 'None',
+  })) : []
+
   const reset = () => { previewGeneration.current++; editedWhileBusy.current = true; setPreview(null); setStale(false); setStatus('idle'); setResult(null); disarmDelete() }
   const restart = () => {
     reset(); setEditId(''); setFields({}); setLoaded(null); setCreating(false); setDeep(null)
@@ -626,12 +645,14 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
     flow={{ status, applying: writing && status === 'busy', told: !!result, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
-      hideChangeRef: delArmed,
+      hideChangeRef: delArmed, stuck: mark.stuck, doubt: mark.stuck ? DOUBT : null, forget: mark.forget,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),
       error: result && !result.ok && result.action !== 'delete' ? result.msg : null,
       renderPreview: (apply) => status === 'previewed' && preview
-        ? (plan.lines.length ? <WritePreview lines={plan.lines} tech={plan.tech} checkedRes={preview} about={plan.about} apply={apply} />
+        ? (plan.lines.length ? <WritePreview lines={plan.lines} tech={plan.tech} checkedRes={preview} about={plan.about} apply={apply}>
+            {compared.length > 0 && <BeforeAfter facts={[['Item', itemName]]} rows={compared} same="Everything else about it stays the same." />}
+          </WritePreview>
           : <p role="status">Nothing would change.</p>) : null,
     }} applyLabel={changesLabel(tickedCount(plan.lines))}
     footer={<>
@@ -640,7 +661,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
             <div className="flex pt-1 border-t border-border">
               <button
                 onClick={del}
-                disabled={status === 'busy' || ro}
+                disabled={status === 'busy' || ro || mark.stuck}
                 aria-expanded={delArmed}
                 className="mt-3 px-3 py-1.5 rounded-control text-copy border ml-auto disabled:opacity-50"
                 style={{ borderColor: COLORS.crit, color: COLORS.crit, background: 'transparent' }}
@@ -649,6 +670,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
               </button>
             </div>
           )}
+          {canDelete && ro && <p className="text-note text-warn">{ro}, so Delete is off.</p>}
           {canDelete && delArmed && (
             <ConfirmStep warn takeFocus yesLabel="Permanently delete" yesDisabled={status === 'busy' || ro} onYes={confirmDel} onCancel={disarmDelete}>
               {delSay || `This permanently deletes this ${spec.label}.`}

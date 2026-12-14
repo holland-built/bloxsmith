@@ -1,4 +1,3 @@
-import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { Card, FeedUnavailable, Skeleton } from './ui.jsx'
 import { HeadlineStrip } from './kit.jsx'
 
@@ -27,8 +26,8 @@ function orList(xs) {
   return xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 }
 
-export default function AssetCoverage({ panelId, gap }) {
-  const cov = useApi('/api/csp/asset-coverage', { coldMs: SLOW_COLD_TIMEOUT_MS })
+// `read` is the page's own read of /api/csp/asset-coverage.
+export default function AssetCoverage({ panelId, gap, read: cov }) {
   const d = cov.data
   const unavailable = !!cov.error || d?.availability === 'error'
   const gaps = d?.gaps ?? []
@@ -72,7 +71,7 @@ export default function AssetCoverage({ panelId, gap }) {
         <p className="text-note text-muted">
           {(d?.network ?? []).length === 0
             ? 'Nothing to compare: no source here sees devices on the network (DHCP logs, your Infoblox servers or network discovery).'
-            : 'Nothing to compare: no Infoblox agent (Infoblox Endpoint), security agent, asset register or device management tool sends devices to this account.'}
+            : 'Nothing to compare: no Infoblox agent (Infoblox Endpoint), security agent, device register or device management tool sends devices to this account.'}
         </p>
       ) : (
         <>

@@ -30,7 +30,7 @@ const (
 	planNotPlanned = "not_planned"
 
 	unknownWord = "Unknown"
-	msgPlan     = "Couldn't read every subnet and IP space, so nothing is compared."
+	msgPlan     = "Couldn't read every network and IP space, so nothing is compared."
 )
 
 // CloudPlanRow is one line of the report: a discovered subnet (built or not
@@ -182,7 +182,7 @@ func (s *Service) FetchCloudPlan(space string) map[string]any {
 		}
 		p, ok := PrefixOf(m)
 		if !ok {
-			return planFailure(overlapFail(msgPlan, "subnet %s has no readable address", getStr(m["id"])))
+			return planFailure(overlapFail(msgPlan, "network %s has no readable address", getStr(m["id"])))
 		}
 		p = p.Masked()
 		if inPlan {

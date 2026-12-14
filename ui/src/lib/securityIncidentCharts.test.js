@@ -78,7 +78,7 @@ test('threat feed keeps totals and series order and marks only the running UTC d
     { day: '2026-12-11', action: 'log', requests: 700 },
   ] } }
   const tree = render({ threats })
-  const props = chart(tree, 'upDownBars', 'Threat feed activity')
+  const props = chart(tree, 'upDownBars', 'Threat list activity')
   assert.deepEqual(plain(props.series), [{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }])
   assert.deepEqual(plain(props.data), [
     { name: '2026-12-12', blocked: 14, allowed: 3, unfinished: true },
@@ -88,7 +88,7 @@ test('threat feed keeps totals and series order and marks only the running UTC d
   // The chart prints the two totals above its bars, from these same rows.
   assert.deepEqual(['blocked', 'allowed'].map(key => partTotal(props.data, key)), [14, 8])
   assert.equal(partTotal([...props.data, { blocked: null, allowed: null }], 'blocked'), null, 'a day with no reading makes the total unknown')
-  const nextDay = chart(render({ threats }, '2026-12-13T00:00:00Z'), 'upDownBars', 'Threat feed activity')
+  const nextDay = chart(render({ threats }, '2026-12-13T00:00:00Z'), 'upDownBars', 'Threat list activity')
   assert.ok(nextDay.data.every(row => !Object.hasOwn(row, 'unfinished')), 'cached data must finish at UTC midnight')
 })
 
@@ -114,7 +114,7 @@ test('action volume keeps UTC days, counts and priorities and finishes at midnig
 
 for (const [file, name, type, loading, empty, failed, message, failure = 'unavailable'] of [
   ['Security', 'SeverityHero', 'timeBars', { hub: { loading: true }, events: [] }, { hub: { data: { availability: 'ok', events: [] } }, events: [] }, { hub: { error: new Error('offline') }, events: [] }, 'No threat events in the last hour.', 'NotRead'],
-  ['Security', 'ThreatFeed', 'upDownBars', { threats: { loading: true } }, { threats: {} }, { threats: { error: new Error('offline') } }, 'No threat feed activity found'],
+  ['Security', 'ThreatFeed', 'upDownBars', { threats: { loading: true } }, { threats: {} }, { threats: { error: new Error('offline') } }, 'No threat list activity found'],
   ['Incidents', 'ActionTrendStrip', 'timeBars', { rows: [], loading: true }, { rows: [] }, { rows: [], error: new Error('offline') }, 'No suggested actions to show over time'],
 ]) {
   test(`${name} uses the shared loading size and keeps empty and failed states`, () => {

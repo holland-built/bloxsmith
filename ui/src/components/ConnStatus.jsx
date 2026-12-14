@@ -209,7 +209,7 @@ export default function ConnStatus({ write }) {
   } else if (statusOk && failedFeeds.length && pageReadsData) {
     // Name what did not load (GUI audit E9), checked BEFORE "has data": with
     // subnets loaded and hosts failed, the header must still say hosts failed.
-    const list = new Intl.ListFormat('en').format(failedFeeds.map((k) => (k === 'leases' ? 'address leases' : k)))
+    const list = new Intl.ListFormat('en').format(failedFeeds.map((k) => ({ leases: 'address leases', subnets: 'networks' }[k] ?? k)))
     stateWord = `${list[0].toUpperCase()}${list.slice(1)} didn't load`
   } else if (statusOk && hasData) {
     color = 'var(--color-ok)'
@@ -262,7 +262,7 @@ export default function ConnStatus({ write }) {
       return
     }
     setSwitching(false)
-    setSwitchErr(d.error || 'Could not switch tenant.')
+    setSwitchErr(d.error || 'Could not switch account.')
   }
 
   // What a write would do, in words. Nothing is said until there is an answer,
@@ -370,7 +370,7 @@ export default function ConnStatus({ write }) {
         ref={chipRef}
         type="button"
         className={chipCls}
-        title={`${title}${writeWords ? ` · ${writeWords}` : ''} — click to switch tenant`}
+        title={`${title}${writeWords ? ` · ${writeWords}` : ''} — click to switch account`}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => { setSwitchErr(''); setOpen((o) => !o) }}

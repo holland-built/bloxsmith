@@ -753,7 +753,7 @@ test('opening a job moves focus to the heading a person can see', () => {
 })
 
 test('Describe a job, opened from the job list, puts focus on the page title', () => {
-  const title = { ownerDocument: { querySelector: () => null }, focused: 0, focus() { this.focused++ } }
+  const title = { ownerDocument: { querySelector: () => null }, toggleAttribute() {}, focused: 0, focus() { this.focused++ } }
   const own = { hidden: false, classList: { contains: (c) => c === 'sr-only' }, closest: () => ({ hidden: false }) }
   const hp = { job: 'edit' }
   const { page } = automatePage(hp, { JOB_TITLES, document: { getElementById: (id) => (id === 'automate-page-title' ? title : own) } })

@@ -100,7 +100,7 @@ test('Network uses the words', () => {
 test('Dns uses the words', () => {
   const s = read('Dns.jsx')
   // With some zones unread, "all signed" is not known.
-  assert.match(s, /cut !== null \? 'no unsigned public zones in the part read' : 'all zones with public names are signed'/)
+  assert.match(s, /cut !== null \? 'no public zones without signing in the part read' : 'all zones with public names are signed'/)
   assert.match(s, /\{cut !== null \? 'Signed share of those read' : 'Signed share'\}/)
   assert.match(s, /data-signing-partial=""/)
   assert.match(s, /countOf\(countPlus\(rpz\.data, total\), 'zone'\)/)

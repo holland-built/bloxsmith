@@ -533,6 +533,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 			return nil
 		}); err != nil {
 			res["ok"], res["error"], status = false, "The delete was sent, but its result could not be saved. Check Infoblox before trying again.", 500
+			res["outcome"] = "unknown"
 		}
 	} else if resultOK(res) {
 		// Lists, rules and sites retain their existing journal behavior.

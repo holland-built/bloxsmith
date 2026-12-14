@@ -29,6 +29,12 @@ export function describeChartPoints(rows, unit = '') {
     + (missing.length ? ` No data for ${missing.map(row => row.name).join(', ')}.` : '')
     + (running.length ? ` ${running.map(row => row.name).join(', ')} so far.` : '')
 }
+// "1 host", not "1 hosts"; "1 query per second", not "1 queries per second".
+export function unitWord(value, unit = '') {
+  if (value !== 1) return unit
+  return unit.replace(/^(.*?)(?= per |$)/, (what) => what
+    .replace(/ies$/, 'y').replace(/(ss|x|ch|sh)es$/, '$1').replace(/([^su])s$/, '$1'))
+}
 export const cut = (text, max) => text.length <= max ? text : text.slice(0, max - 1 - ((max - 1) >> 1)) + '…' + text.slice(-((max - 1) >> 1))
 
 // Pass a text measurer so the rule works in the browser and in unit tests.
@@ -128,6 +134,10 @@ export function upDownRows(rows, series) {
 
 // A missing reading makes the total unknown, never smaller.
 export const partTotal = (data, key) => data.every(row => Number.isFinite(row[key])) ? data.reduce((sum, row) => sum + row[key], 0) : null
+
+// A part of 0 has no bar, so it gets no number: the two would print on each
+// other. A period where every part is 0 keeps one 0, so it never reads as missing.
+export const upDownLabelled = (row, parts, key) => row[key] !== 0 || (parts.every(part => !row[part.key]) && key === parts.find(part => row[part.key] === 0)?.key)
 
 export const upDownBox = (box, value) => ({ ...box, y: box.y + (value < 0 ? 1 : -1) })
 

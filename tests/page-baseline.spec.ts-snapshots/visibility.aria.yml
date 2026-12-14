@@ -6,12 +6,7 @@
     - /url: /api/visibility-counts
   - link "Counts (CSV)":
     - /url: /api/visibility-counts?format=csv
-  - term: What it is for
-  - definition: Review missing records, device coverage and other findings.
-  - term: When to use it
-  - definition: Use it to prepare a visibility assessment.
-  - term: What it can change
-  - definition: Read only Downloading the report changes nothing in Infoblox.
+  - group: Review missing records, device coverage and other findings. Look only About this page
   - term: What it reads
   - definition: 19 counts of assets, subnets and DNS records
   - term: Account

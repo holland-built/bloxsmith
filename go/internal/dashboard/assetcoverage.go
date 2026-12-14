@@ -49,7 +49,7 @@ var coverageInventory = []struct{ match, role string }{
 	{"sentinelone", "security agent"},
 	{"defender", "security agent"},
 	{"carbon black", "security agent"},
-	{"servicenow", "asset register"},
+	{"servicenow", "device register"},
 	{"intune", "device management"},
 	{"jamf", "device management"},
 	{"workspace one", "device management"},
@@ -134,7 +134,7 @@ func (c coverageCombo) hasNetwork() bool {
 // assembleCoverage is pure: the grouped rows in, the tiles out.
 func assembleCoverage(rows []map[string]any, err error) map[string]any {
 	if rows == nil {
-		reason := "the asset source query failed in Infoblox"
+		reason := "the device source query failed in Infoblox"
 		if r := mcp.Reason(err); r != "" {
 			reason = r
 		}

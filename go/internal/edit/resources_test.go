@@ -212,7 +212,7 @@ func TestCreates_RefuseWhatIsAlreadyInUse(t *testing.T) {
 	}{
 		{"block over its own space's subnet", func(c *Client, dry bool) (M, int) {
 			return c.BlockCreate(M{"address": "10.0.4.0", "cidr": 22.0, "space": "ipam/ip_space/sp-2", "dry": dry})
-		}, "10.0.4.0/22 is not free: a subnet in lab already uses 10.0.5.0/24"},
+		}, "10.0.4.0/22 is not free: a network in lab already uses 10.0.5.0/24"},
 		{"range over a reservation", func(c *Client, dry bool) (M, int) {
 			return c.RangeCreate(M{"start": "10.1.0.55", "end": "10.1.0.70", "space": "ipam/ip_space/sp-1", "dry": dry})
 		}, "10.1.0.55 to 10.1.0.70 is not free: a reservation in corp already uses 10.1.0.60"},
@@ -297,7 +297,7 @@ func TestSubnetCreate_DryRunSwapsAPickItsOwnSpaceUses(t *testing.T) {
 		t.Fatalf("= %d %v, want 10.0.0.0 offered", status, res)
 	}
 	sk, _ := res["skipped"].([]any)
-	if len(sk) == 0 || pyStr(asMap(sk[0])["reason"]) != "a subnet in corp already uses 10.0.5.0/24" {
+	if len(sk) == 0 || pyStr(asMap(sk[0])["reason"]) != "a network in corp already uses 10.0.5.0/24" {
 		t.Fatalf("skipped = %v", res["skipped"])
 	}
 }
@@ -346,7 +346,7 @@ func TestSubnetCreate_LiveRemovesAPickItsOwnSpaceUses(t *testing.T) {
 	var writes []string
 	res, status := newTestClient(inventoryServer(t, &writes, ownSubnet)).SubnetCreate(
 		M{"block_id": "ipam/address_block/block-1", "cidr": 24.0, "dry": false})
-	if status != 409 || !strings.Contains(pyStr(res["error"]), "Infoblox picked 10.0.5.0/24, but a subnet in corp already uses 10.0.5.0/24, so it was removed") {
+	if status != 409 || !strings.Contains(pyStr(res["error"]), "Infoblox picked 10.0.5.0/24, but a network in corp already uses 10.0.5.0/24, so it was removed") {
 		t.Fatalf("= %d %v, want the pick refused and removed", status, res)
 	}
 	want := []string{"POST /api/ddi/v1/ipam/address_block/block-1/nextavailablesubnet", "DELETE /api/ddi/v1/ipam/subnet/new-1"}
@@ -422,7 +422,7 @@ func replaceServer(t *testing.T, writes *[]string, createStatus int, createBody,
 	return srv
 }
 
-// Live: the clean subnet is checked against a fresh read once made. A subnet
+// Live: the clean network is checked against a fresh read once made. A subnet
 // in its own space that appeared since is a clash: it is removed, and the
 // create fails instead of tagging it.
 func TestSubnetCreate_LiveRemovesACleanPickThatClashesOnAFreshRead(t *testing.T) {

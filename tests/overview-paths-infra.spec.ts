@@ -91,9 +91,9 @@ test('each attention row on Overview shows one action, which goes to its own add
     ['svc-DNS', /^View services: DNS services/, '#infra?service=DNS&status=down'],
     ['svc-Security', /^View services: Security services/, '#infra?service=Security&status=down'],
     ['hosts-offline', /^View hosts: /, '#infra?status=offline'],
-    ['subnet-utilization', /^View subnets: /, '#network?minUtil=70&links=1'],
+    ['subnet-utilization', /^View networks: /, '#network?minUtil=70&links=1'],
     ['security', /^View events: /, '#security?severity=high'],
-    ['dns-ttl-anomaly', /^View DNS: 5 zones have DNS timing/, '#dns?issues=1'],
+    ['dns-ttl-anomaly', /^View DNS: 1 DNS zone with issues$/, '#dns?issues=1'],
     ['dnssec-unsigned', /^View DNS: 5 DNS zones not signed/, '#dns?issues=dnssec'],
   ];
   for (const [key, name, address] of rows) {

@@ -403,13 +403,13 @@ func (v *validator) dhcpOffsets(sm M, pfx string, cidrOf func() (int, bool)) {
 		if o.val >= 1 && o.val <= max {
 			continue
 		}
-		msg := fmt.Sprintf("Host offset %d is outside 1-%d for a /%d subnet", o.val, max, cidr)
+		msg := fmt.Sprintf("Host offset %d is outside 1-%d for a /%d network", o.val, max, cidr)
 		if o.explicit {
 			v.err(pfx+"."+o.key, msg)
 			continue
 		}
 		v.warn(pfx+"."+o.key, msg+
-			" — it is the default, so no DHCP range will be created; set it explicitly or use a larger subnet")
+			" — it is the default, so no DHCP range will be created; set it explicitly or use a larger network")
 	}
 }
 
@@ -493,15 +493,15 @@ func validateSite(t M, v *validator) {
 		pfx := fmt.Sprintf("network.subnets[%d]", i)
 		sm := asMap(s)
 		if sm == nil {
-			v.err(pfx, "Each subnet must be a mapping")
+			v.err(pfx, "Each network must be a mapping")
 			continue
 		}
 		sname := strings.TrimSpace(pyStr(sm["name"]))
 		if sname == "" {
-			v.warn(pfx+".name", "Subnet name is empty")
+			v.warn(pfx+".name", "Network name is empty")
 		} else {
 			if subnetNames[sname] {
-				v.err(pfx+".name", fmt.Sprintf("Duplicate subnet name '%s'", sname))
+				v.err(pfx+".name", fmt.Sprintf("Duplicate network name '%s'", sname))
 			}
 			subnetNames[sname] = true
 		}
@@ -541,7 +541,7 @@ func validateSite(t M, v *validator) {
 		if cidr, ok := effectiveSubnetSize(net); ok {
 			if max, ok := maxHostOffset(cidr); ok && dhcpEndDefault > max {
 				v.warn("network.subnet_size", fmt.Sprintf(
-					"A /%d subnet cannot hold the default DHCP range (offsets %d-%d), so no DHCP range will be created; define network.subnets with explicit dhcp_start/dhcp_end, or use a larger subnet_size",
+					"A /%d network cannot hold the default DHCP range (offsets %d-%d), so no DHCP range will be created; define network.subnets with explicit dhcp_start/dhcp_end, or use a larger subnet_size",
 					cidr, dhcpStartDefault, dhcpEndDefault))
 			}
 		}
@@ -576,7 +576,7 @@ func validateSite(t M, v *validator) {
 		// host, and accusing every host of referencing an unknown subnet would
 		// bury the one error that matters under N derived ones.
 		if ref != "" && subnetsOK && len(subnetNames) > 0 && !subnetNames[ref] {
-			v.err(pfx+".subnet", fmt.Sprintf("References unknown subnet '%s'; defined: %s", ref, sortedNames(subnetNames)))
+			v.err(pfx+".subnet", fmt.Sprintf("References unknown network '%s'; defined: %s", ref, sortedNames(subnetNames)))
 		}
 		if hm["offset"] != nil {
 			off, ok := intCoerce(hm["offset"])
@@ -597,12 +597,12 @@ func validateSite(t M, v *validator) {
 			}
 			if cidr, ok := room.cidrOf(); ok {
 				if max, ok := maxHostOffset(cidr); ok && (off < 1 || off > max) {
-					v.err(pfx+".offset", fmt.Sprintf("Host offset %d is outside 1-%d for a /%d subnet", off, max, cidr))
+					v.err(pfx+".offset", fmt.Sprintf("Host offset %d is outside 1-%d for a /%d network", off, max, cidr))
 					continue
 				}
 			}
 			if room.dhcp && off >= room.start && off <= room.end {
-				v.err(pfx+".offset", fmt.Sprintf("Host offset %d is inside the subnet's DHCP range (offsets %d-%d)", off, room.start, room.end))
+				v.err(pfx+".offset", fmt.Sprintf("Host offset %d is inside the network's DHCP range (offsets %d-%d)", off, room.start, room.end))
 			}
 		}
 	}

@@ -24,7 +24,7 @@ const FILTERS = [
   ['Needs a look', (h) => h.reasons.length > 0],
   ['Not online', (h) => h.reasons.includes('Not online')],
   ['Service not running', (h) => h.reasons.some((r) => r.startsWith('A service on it is not running:'))],
-  ['Review', (h) => h.reasons.includes('Degraded')],
+  ['Review', (h) => h.reasons.includes('Review')],
   ['Busy', (h) => h.reasons.some((r) => /^(CPU|Memory) /.test(r))],
   ['Not reported', (h) => h.reasons.some((r) => r.includes('not reported'))],
   [WAITING, (h) => h.reasons.includes(WAITING)],

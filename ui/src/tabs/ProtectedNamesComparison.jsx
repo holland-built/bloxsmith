@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { nameView, summarize, visibleNames, fixText, inSystem } from '../lib/protectedNamesComparison.js'
-import { MACHINE_TEXT } from '../lib/machineText.js'
+import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import './ProtectedNamesComparison.css'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
 
 const URL_DNS = '/api/protected-names/comparison'
 const CAP = 50
-const TONE = { Critical: 'pn-crit', High: 'pn-warn' }
+const RISK_TONE = { Critical: 'crit', High: 'warn' }
 const tone = status => ['found', 'unchecked', 'account_wide'].includes(status) ? 'pn-warn' : status === 'none' ? 'pn-ok' : 'pn-muted'
 
 const foundIn = place => `${place.platform === 'nios' ? `NIOS Grid ${place.grid || '(name not returned)'}` : 'Universal DDI'}, view ${place.view}`
@@ -18,13 +18,50 @@ const dhcpRow = (hit, i) => ({
   where: `${hit.where}${!hit.used_by ? '' : `, ${hit.used_by.length ? `used by ${hit.used_by.slice(0, 3).join(', ')}${hit.used_by.length > 3 ? ` and ${hit.used_by.length - 3} more` : ''}` : 'not in use'}`}${hit.platform ? '' : ' (account-wide)'}`,
 })
 
-function Places({ rows, all, showAll }) {
+function Places({ rows }) {
+  const [all, setAll] = useState(false)
   if (!rows.length) return null
   return <>
     <table><thead><tr><th scope="col">Found in</th><th scope="col">Zone</th><th scope="col">Value</th></tr></thead>
       <tbody>{(all ? rows : rows.slice(0, CAP)).map(row => <tr key={row.key}><td>{row.where}</td><td>{row.zone}</td><td>{row.value}</td></tr>)}</tbody></table>
-    {!all && rows.length > CAP && <button type="button" onClick={showAll}>Show all {rows.length}</button>}
+    {!all && rows.length > CAP && <button type="button" onClick={() => setAll(true)}>Show all {rows.length}</button>}
   </>
+}
+
+// The risk and the two answers stay apart: how bad the name is, whether a DNS
+// record has it, and whether DHCP hands it out.
+const Facts = ({ status, records, dhcp }) => <span className="pn-facts">
+  <StatusTag status={status} />
+  <span><i>DNS records</i> <b className={records.tone}>{records.text}</b></span>
+  {dhcp && <span><i>In DHCP</i> <b className={dhcp.tone}>{dhcp.text}</b></span>}
+</span>
+
+const WILDCARD = '*'
+function wildcardRow(wildcards) {
+  const status = { word: 'Check', tone: 'warn' }
+  const text = `${wildcards.length} wildcard ${wildcards.length === 1 ? 'record' : 'records'}`
+  return { id: WILDCARD, title: '* wildcard', status, wildcards, extra: <Facts status={status} records={{ text, tone: 'pn-warn' }} /> }
+}
+function nameRow(view) {
+  const status = { word: view.risk, tone: RISK_TONE[view.risk] ?? 'neutral' }
+  return {
+    id: view.name, title: view.name, status, view, find: [view.usedBy],
+    extra: <Facts status={status} records={{ text: view.recordText, tone: tone(view.recordStatus) }} dhcp={{ text: view.dhcpText, tone: tone(view.dhcpStatus) }} />,
+  }
+}
+
+function NameDetail({ row }) {
+  if (row.id === WILDCARD) return <div className="pn-body"><p>A wildcard answers any name in its zone, including the names in this list.</p><Places rows={row.wildcards.map(recordRow)} /></div>
+  const { view } = row
+  return <div className="pn-body">
+    <p>{view.usedBy}</p>
+    <dl className="pn-answers"><div><dt>DNS records</dt><dd className={tone(view.recordStatus)}>{view.recordText}</dd></div><div><dt>In DHCP</dt><dd className={tone(view.dhcpStatus)}>{view.dhcpText}</dd></div></dl>
+    <Places rows={[...view.places.map(recordRow), ...view.hits.map(dhcpRow)]} />
+    {view.policy?.status === 'found' && <p>Block rule configured: {view.policy.items.map(item => item.name).join(', ')}.</p>}
+    {view.policy?.status === 'none' && <p>No Universal DDI block rule.</p>}
+    {(view.state === 'found' || view.state === 'account_wide') && <p className="pn-fix"><b>Fix:</b> {fixText(view)}</p>}
+    <p>Codes from the source list: {view.mitigation}</p>
+  </div>
 }
 
 // Only GET requests live here. Remounting on account/tab changes discards both
@@ -37,8 +74,6 @@ export default function ProtectedNamesComparison() {
   const [dhcp, setDHCP] = useState(null)
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(true)
-  const [open, setOpen] = useState({})
-  const [all, setAll] = useState({})
   const request = useRef({ generation: 0, controller: null })
 
   async function check(fresh) {
@@ -74,16 +109,20 @@ export default function ProtectedNamesComparison() {
 
   const views = (report?.names || []).map(entry => nameView(entry, dhcp, system))
   const total = summarize(views)
-  const shown = visibleNames(views, query, onlyFound)
+  const shown = visibleNames(views, '', onlyFound && !query.trim())
   const wildcards = (report?.wildcards || []).filter(inSystem(system))
   const errors = [...(report?.errors || []), ...(dhcp?.errors || [])]
   const policyUnread = views.some(view => view.policy?.status === 'unchecked')
-  const toggle = key => event => { const isOpen = event.currentTarget.open; setOpen(was => ({ ...was, [key]: isOpen })) }
-  const showAll = key => () => setAll(was => ({ ...was, [key]: true }))
+  // A search looks in every name, also the ones "Only names found" hides.
+  const searching = !!query.trim()
+  // Worst first. A wildcard only needs a check, so it comes after Critical and High.
+  const rows = shown.map(nameRow)
+  if (wildcards.length > 0 && !searching) rows.splice(shown.filter(view => RISK_TONE[view.risk]).length, 0, wildcardRow(wildcards))
+  // The list calls this with what is typed in its box; the address stays as it is.
+  const listen = useCallback(({ find }) => { setQuery(find); return window.location.hash }, [])
 
-  return <section className="pn-compare" aria-label="Production DNS comparison" aria-busy={checking}>
+  return <section className="pn-compare" aria-label="Risky names on this account" aria-busy={checking}>
     <div className="pn-compare-tools">
-      <input {...MACHINE_TEXT} type="search" aria-label="Search names" placeholder="Search, e.g. wpad" value={query} onChange={event => setQuery(event.target.value)} />
       <Select aria-label="DNS system" value={system} onChange={event => setSystem(event.target.value)}>
         <option value="all">All DNS systems</option><option value="uddi">Universal DDI</option>
         {(report?.grids || []).map(grid => <option key={grid} value={`nios:${grid}`}>NIOS Grid: {grid}</option>)}
@@ -103,25 +142,11 @@ export default function ProtectedNamesComparison() {
         {total.unchecked > 0 && <b className="pn-warn">{` · ${total.unchecked} could not be checked`}</b>}
       </p>
       <p>{views.filter(view => ['found', 'none'].includes(view.records.status)).length} of {report.distinct_names} names checked in {report.errors.length ? '' : 'all '}{(report.zones_checked || 0).toLocaleString('en-US')} zones (reverse zones left out) · {total.not_checked} not checked by this screen</p>
-      <p>Could not check: NIOS RPZ rules{policyUnread ? ' and Universal DDI block rules' : ''}. The A to F codes come from the workbook; their meanings are not in this app.</p>
-      <div className="pn-line pn-line-head" aria-hidden="true"><span>Name</span><span>Risk</span><span>DNS records</span><span>Configured in DHCP</span></div>
-      {wildcards.length > 0 && !query.trim() && <details onToggle={toggle('*')}>
-        <summary className="pn-line"><b>* wildcard</b><span className="pn-warn">Check</span><span className="pn-warn">{wildcards.length} wildcard {wildcards.length === 1 ? 'record' : 'records'}</span><span /></summary>
-        {open['*'] && <div className="pn-body"><p>A wildcard answers any name in its zone, including the names below.</p><Places rows={wildcards.map(recordRow)} all={all['*']} showAll={showAll('*')} /></div>}
-      </details>}
-      {shown.map(view => <details key={view.name} onToggle={toggle(view.name)}>
-        <summary className="pn-line"><b>{view.name}</b><span className={TONE[view.risk] || 'pn-muted'}>{view.risk}</span><span className={tone(view.recordStatus)}>{view.recordText}</span><span className={tone(view.dhcpStatus)}>{view.dhcpText}</span></summary>
-        {open[view.name] && <div className="pn-body">
-          <p>{view.usedBy}</p>
-          <Places rows={[...view.places.map(recordRow), ...view.hits.map(dhcpRow)]} all={all[view.name]} showAll={showAll(view.name)} />
-          {view.policy?.status === 'found' && <p>Block rule configured: {view.policy.items.map(item => item.name).join(', ')}.</p>}
-          {view.policy?.status === 'none' && <p>No Universal DDI block rule.</p>}
-          {(view.state === 'found' || view.state === 'account_wide') && <p className="pn-fix"><b>Fix:</b> {fixText(view)}</p>}
-          <p>Workbook codes: {view.mitigation}</p>
-        </div>}
-      </details>)}
-      {!shown.length && <p>{query.trim() ? 'No workbook name matches.' : dhcp && !errors.length ? 'No names found.' : 'No names found so far.'}</p>}
-      {shown.length > 0 && !query.trim() && onlyFound && <p>{views.length - shown.length} other names are hidden. Untick “Only names found” to see them.</p>}
+      <p>Could not check: NIOS RPZ rules{policyUnread ? ' and Universal DDI block rules' : ''}. The A to F codes come from the list of names this page uses. Bloxsmith does not hold their meanings.</p>
+      <EvidenceList stateKey="protected-names" label="Names" findLabel="Search names" alwaysFind rows={rows} address={listen} hold
+        emptyText={dhcp && !errors.length ? 'No names found.' : 'No names found so far.'}
+        renderDetail={row => <NameDetail key={row.id} row={row} />} />
+      {!searching && onlyFound && shown.length < views.length && <p>{views.length - shown.length} {views.length - shown.length === 1 ? 'other name is' : 'other names are'} hidden. Untick “Only names found” to see them.</p>}
       {report.checked_at && <p className="pn-small">Checked {new Date(report.checked_at).toLocaleString()}. DHCP shows what is configured.</p>}
     </>}
   </section>

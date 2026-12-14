@@ -87,7 +87,7 @@ test('a refused report gives the reason and points to Settings, with no Try agai
 test('one failed section gives its reason alone and preserves the rest', async ({ page }) => {
   await world(page); await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, services: { status: 'error', reason: 'Failed feed', data: [{ name: 'stale service' }] } }));
   await page.goto('/#health-report');
-  await expect(report(page).getByRole('region', { name: 'Service rollup', exact: true }).locator('p')).toHaveText("Couldn't tell: Failed feed");
+  await expect(report(page).getByRole('region', { name: 'Service summary', exact: true }).locator('p')).toHaveText("Couldn't tell: Failed feed");
   await expect(report(page)).not.toContainText('stale service'); await expect(report(page)).toContainText('gm01.corp.example');
   await expect(print(page)).toBeEnabled();
 });
@@ -96,9 +96,9 @@ test('read-only account can flip the setting using the keyboard', async ({ page 
   await expect(report(page)).toContainText('Turn on “Show');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Allow changes', exact: true }).click();
   const toggle = dialog.getByRole('switch', { name: 'Show the Grid health report' });
-  await expect(toggle).toBeVisible(); await expect(dialog).toContainText('Read-only');
+  await expect(toggle).toBeVisible(); await expect(dialog).toContainText('Look only');
   await toggle.focus(); await page.keyboard.press('Space'); await expect(toggle).toBeChecked();
   await expect(dialog).toContainText('On: the Grid health report page shows in the menu.');
   expect(w.writes).toEqual([{ health_report: true }]);
@@ -240,7 +240,7 @@ for (const role of ['viewer', 'operator']) test(`${role} cannot change the repor
   await page.goto('/#health-report');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Allow changes', exact: true }).click();
   await expect(dialog.getByRole('switch', { name: 'Show the Grid health report' })).toBeDisabled();
   await expect(dialog).toContainText('Only an admin can change this');
   expect(w.writes).toEqual([]);
@@ -252,7 +252,7 @@ test('Open Settings selects the relevant settings area', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('switch', { name: 'Show the Grid health report' })).toBeVisible();
 });
 const factSections = ['services', 'service_inventory', 'portal_licences', 'overlaps', 'ip_space_utilization', 'fullest_subnets'];
-const factNames = ['Service rollup', 'Service inventory', 'Portal licences', 'Overlapping address space', 'IP space use', 'Fullest subnets'];
+const factNames = ['Service summary', 'Service inventory', 'Portal licenses', 'Overlapping address space', 'IP space use', 'Fullest networks'];
 for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status} hides incomplete data independently`, async ({ page }) => {
   await world(page);
   const data = structuredClone(HEALTH_REPORT);
@@ -276,7 +276,7 @@ test('More facts presents each backend shape, keeps zero, and labels missing use
     await expect(part).toContainText(expected[i]);
   }
   await expect(report(page).getByRole('region', { name: 'IP space use', exact: true })).toContainText('0%');
-  await expect(report(page).getByRole('region', { name: 'Fullest subnets', exact: true })).toContainText('Not reported');
+  await expect(report(page).getByRole('region', { name: 'Fullest networks', exact: true })).toContainText('Not reported');
   const headings = await report(page).locator('h2').allTextContents();
   expect(headings.indexOf('More facts')).toBeGreaterThan(headings.indexOf('1 check passed'));
   expect(headings.indexOf('More facts')).toBeLessThan(headings.indexOf('What this report could not see'));

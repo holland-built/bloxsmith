@@ -104,7 +104,7 @@ func applyRestore(client *rest.Client, doc *exportDoc, steps []restoreStep, curr
 	// default of read-only, no override.
 	if !writable {
 		return &applyOutcome{Refused: fmt.Sprintf(
-			"%s is not marked writable. Mark it writable in Settings before restoring into it — the same "+
+			"%s is not marked writable. Turn on Allow changes for it in Settings before restoring into it — the same "+
 				"control every write route on the running server is gated by. Nothing was created.", currentID)}
 	}
 

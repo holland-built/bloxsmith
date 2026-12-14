@@ -5,7 +5,7 @@
 // shown changes, and one place keeps every tab saying the same thing.
 
 const CATEGORY = {
-  'subnet-utilization': 'Subnet filling up',
+  'subnet-utilization': 'Network filling up',
   'dns-ttl-anomaly': 'DNS zone timing',
   'dhcp-expired-lease': 'Expired address lease',
   'dnssec-unsigned': 'Zones not signed',
@@ -61,7 +61,7 @@ export function plainMessage(text) {
   // The cutoff is said, not implied: beside "947 subnets ≥90%" on Overview,
   // "1,739 filling up" read as a contradiction (owner, 2026-11-11). The server
   // raises this at 70% (BuildSignals in go/internal/dashboard/signals.go).
-  s = s.replace(/^(\d+) subnet utilization$/, (_, n) => `${n} ${n === '1' ? 'subnet is' : 'subnets are'} 70% full or more`)
+  s = s.replace(/^(\d+) subnet utilization$/, (_, n) => `${n} ${n === '1' ? 'network is' : 'networks are'} 70% full or more`)
   s = s.replace(/^(\d+) dhcp expired lease$/, (_, n) => `${n} expired address ${n === '1' ? 'lease' : 'leases'}`)
   s = s.replace(/^(\d+) dnssec unsigned$/, (_, n) => `${n} DNS ${n === '1' ? 'zone' : 'zones'} not signed`)
   s = s.replace(/ at (\d+)% utilization$/, ' is $1% full')
@@ -70,16 +70,16 @@ export function plainMessage(text) {
 }
 
 const EVENT = {
-  'asset-manage': 'Assets managed',
-  'asset-unmanage': 'Assets unmanaged',
-  'asset-undo': 'Asset changes undone',
+  'asset-manage': 'Devices managed',
+  'asset-unmanage': 'Devices unmanaged',
+  'asset-undo': 'Device changes undone',
   'write-authorized': 'Change allowed',
-  'write-refused-read-only': 'Change blocked (read-only)',
+  'write-refused-read-only': 'Change blocked (look only)',
   'tenant-write-granted': 'Changes turned on',
   'tenant-write-revoked': 'Changes turned off',
   'update-apply': 'App updated',
   'audit-export': 'Audit log exported',
-  'provision-subnet': 'Subnet created',
+  'provision-subnet': 'Network created',
   'provision-block': 'Address block created',
   'provision-site': 'Site built',
   'provision-seed-demo': 'Demo network built',
@@ -100,7 +100,7 @@ const EVENT = {
 
 // What a failed event was trying to do, for "Couldn't …".
 const TRIED = {
-  'provision-subnet': 'create a subnet',
+  'provision-subnet': 'create a network',
   'provision-block': 'create an address block',
   'provision-site': 'build a site',
   'teardown-site': 'remove a site',

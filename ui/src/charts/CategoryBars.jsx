@@ -7,7 +7,7 @@ import Tip from '../components/Tip.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
-import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, fullNumbersFit, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
+import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, fullNumbersFit, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownLabelled, unitWord, upDownRows, validRows } from './chartLayout.js'
 
 // Recharts stays behind Chart's lazy import. Sideways bars use normal text so
 // a long name can wrap above its track without losing either end.
@@ -38,7 +38,7 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
       const href = barHref?.(row.source)
       const segments = sidewaysSegments(row, parts, low, high, width)
       const name = tickFormat ? tickFormat(row.name) : row.name
-      const tip = `${name}${row.unfinished ? ' so far' : ''}: ${parts.map(part => `${printed(row[part.key] ?? 0)} ${part.name ?? unit ?? ''}`).filter((_, i) => Number.isFinite(row[parts[i].key])).join(', ') || 'No data'}`
+      const tip = `${name}${row.unfinished ? ' so far' : ''}: ${parts.map(part => `${printed(row[part.key] ?? 0)} ${part.name === unit ? unitWord(row[part.key], unit) : part.name ?? ''}`).filter((_, i) => Number.isFinite(row[parts[i].key])).join(', ') || 'No data'}`
       return <Tip key={index} as={href ? 'a' : 'div'} href={href} target={href ? '_blank' : undefined} rel={href ? 'noopener noreferrer' : undefined} className="chart-sideways-row" tip={tip} aria-label={tip}>
         <div className="chart-sideways-heading"><span>{name}</span><strong>{Number.isFinite(row.value) ? printed(row.value) : 'No data'}</strong></div>
         <div className="chart-sideways-track" aria-hidden="true">
@@ -102,7 +102,7 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   const numberLabel = part => props => {
     const row = rows[props.index]
     const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure, false, false, false, high - low || 1) : layout.labelIndices
-    if (!row || !selected.includes(props.index) || (stacked && lastPart(row) !== part.key)) return null
+    if (!row || !selected.includes(props.index) || (stacked && lastPart(row) !== part.key) || (upDown && !upDownLabelled(row, parts, part.key))) return null
     const value = upDown ? row.source[part.sourceKey] : row.value
     if (!Number.isFinite(value)) return null
     const text = prints[part.key](value)

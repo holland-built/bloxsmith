@@ -104,7 +104,7 @@ test('Undo all: a read-only account can see the check but cannot delete', async 
   await page.goto('/#made');
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   const box = page.getByRole('group', { name: 'Undo all' });
-  await expect(box).toContainText('read-only');
+  await expect(box).toContainText('look only');
   await expect(box.getByRole('button', { name: 'Delete 2 items' })).toBeDisabled();
   expect(live).toHaveLength(0);
 });
@@ -256,7 +256,7 @@ test('Undo all: a read-only account records nothing and says the list is out of 
   await page.goto('/#made');
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   const box = page.getByRole('group', { name: 'Undo all' });
-  await expect(box.locator('[data-undo-record]')).toContainText('This account is read-only, so the list cannot be updated.');
+  await expect(box.locator('[data-undo-record]')).toContainText('This account is look only, so the list cannot be updated.');
   expect(recorded).toHaveLength(0);
 });
 

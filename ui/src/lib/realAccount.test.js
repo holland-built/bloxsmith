@@ -13,7 +13,7 @@ test('a demo change waits until the account is known and is the previewed one', 
   assert.equal(accountStop(known, 'lab/2001'), '')
   assert.match(accountStop(known, 'other/-'), /changed after this preview/)
   assert.match(accountStop(known, ''), /changed after this preview/)
-  assert.match(accountStop({ read: 'known', name: 'This tenant' }), /cannot tell which account/)
+  assert.match(accountStop({ read: 'known', name: 'This account' }), /cannot tell which account/)
   assert.match(accountStop({ read: 'failed' }), /cannot tell which account/)
   assert.match(accountStop({ read: 'checking' }), /Checking/)
   assert.match(accountStop(undefined), /Checking/)
@@ -65,7 +65,7 @@ test('a change on its way is found again after leaving the page; a preview or an
 })
 
 test('a removal names every item it would delete and what it keeps', () => {
-  const log = [{ step: 'Decommissioning site: lab' }, { step: '[amer/lab.yaml] [DRY-RUN] Deleting subnet: 10.1.0.0/24  name=users  id=ipam/subnet/1' },
+  const log = [{ step: 'Decommissioning site: lab' }, { step: '[amer/lab.yaml] [DRY-RUN] Deleting network: 10.1.0.0/24  name=users  id=ipam/subnet/1' },
     { step: '[amer/lab.yaml] [DRY-RUN] Keeping reverse DNS zone: 1.10.in-addr.arpa  other networks use it' }, { step: '[DRY-RUN] Deleting DHCP range 10.1.0.9-10.1.0.20  id=r' },
     { step: 'Deleting block: 10.0.0.0/8  status=reserved  id=b' }, { done: true }]
   assert.deepEqual(teardownItems(log), [

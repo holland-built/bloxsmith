@@ -146,7 +146,7 @@ func (f *zoneCopyFixture) serve(side string, w http.ResponseWriter, r *http.Requ
 		}
 		if side != "dest" && !f.sameTenant {
 			f.badRoutes = append(f.badRoutes, "copy wrote to source")
-			http.Error(w, "source is read-only", 403)
+			http.Error(w, "source is look only", 403)
 			return
 		}
 		var b map[string]any

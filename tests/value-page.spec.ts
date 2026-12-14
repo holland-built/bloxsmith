@@ -181,9 +181,9 @@ test('asset manage, unmanage and undo count under their own work labels', async 
   await expect(panel.locator('[data-stat="jobs"] .vl-num')).toHaveText('3');
   await expect(panel.locator('[data-stat="objects"] .vl-num')).toHaveText('0');
   await expect(panel.locator('[data-stat="assets"] .vl-num')).toHaveText('6');
-  await expect(panel).toContainText('Assets managed: 1 job, 1 asset');
-  await expect(panel).toContainText('Assets unmanaged: 1 job, 2 assets');
-  await expect(panel).toContainText('Asset changes undone: 1 job, 3 assets');
+  await expect(panel).toContainText('Devices managed: 1 job, 1 device');
+  await expect(panel).toContainText('Devices unmanaged: 1 job, 2 devices');
+  await expect(panel).toContainText('Device changes undone: 1 job, 3 devices');
 });
 
 for (const theme of ['light', 'dark']) test(`house print colours stay light from ${theme}`, async ({ page }) => {

@@ -29,7 +29,7 @@ export const SOURCES = [
 // undone from a failed one that was cleaned up. Undone jobs are left out
 // with them, and the panel says so.
 const DONE = new Set(['built'])
-const ASSET_ACTIONS = [['asset-manage', 'Assets managed'], ['asset-unmanage', 'Assets unmanaged'], ['asset-undo', 'Asset changes undone']]
+const ASSET_ACTIONS = [['asset-manage', 'Devices managed'], ['asset-unmanage', 'Devices unmanaged'], ['asset-undo', 'Device changes undone']]
 
 // The log is paged. A report must read its older pages too, joining only an
 // unchanged chain; a failed page leaves an explicit incomplete-history note.
@@ -37,12 +37,12 @@ export async function readAssetHistory(first, fetchOlder) {
   if (!first?.truncated || first.read_error || first.skipped_lines > 0) return first
   let view = pageOf(first)
   try {
-    if (!view) throw new Error('Asset history has no usable page position.')
+    if (!view) throw new Error('Device history has no usable page position.')
     while (view.first > 0) {
       const data = await fetchOlder(view.first)
       const page = pageOf(data)
       const joined = page && page.first < view.first ? joinPages(page, view) : null
-      if (data.read_error || data.skipped_lines > 0 || !joined) throw new Error('Asset history changed or could not be read completely.')
+      if (data.read_error || data.skipped_lines > 0 || !joined) throw new Error('Device history changed or could not be read completely.')
       view = joined
     }
     return { ...first, entries: view.entries, first_index: 0, next_before: null, truncated: false }
@@ -126,8 +126,8 @@ export function addAssetWork(work, audit, tenant, range) {
     assets += d.count
   }
   const assetNote = audit === undefined ? null
-    : !Array.isArray(audit?.entries) ? 'Asset change history could not be read; asset jobs are not included.'
-      : audit.truncated || audit.read_error || audit.skipped_lines > 0 ? 'Asset change history is incomplete; these totals include only the entries read.' : null
+    : !Array.isArray(audit?.entries) ? 'Device change history could not be read; device jobs are not included.'
+      : audit.truncated || audit.read_error || audit.skipped_lines > 0 ? 'Device change history is incomplete; these totals include only the entries read.' : null
   return {
     ...work,
     jobs,
@@ -143,8 +143,8 @@ export function workLine([label, jobs, objects, one, many]) {
   return `${label}: ${countOf(jobs, 'job')}, ${countOf(objects, one, many)} created`
 }
 
-// One byAssetAction row: "Assets managed: 1 job, 2 assets".
-export const assetLine = ([label, jobs, assets]) => `${label}: ${countOf(jobs, 'job')}, ${countOf(assets, 'asset')}`
+// One byAssetAction row: "Devices managed: 1 job, 2 devices".
+export const assetLine = ([label, jobs, assets]) => `${label}: ${countOf(jobs, 'job')}, ${countOf(assets, 'device')}`
 
 // Jobs x MINUTES_PER_JOB, in hours to one decimal place.
 export function hoursSaved(jobs) {

@@ -103,6 +103,7 @@ test('E8: Made, AI and Site lists say who and what in plain words', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Undo a job' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
   await expect(page.getByText('See what Bloxsmith made and remove items you no longer need.', { exact: false })).toBeVisible();
+  await page.getByText('About this page', { exact: true }).click();
   await expect(page.getByText('Delete and Remove permanently delete the items you confirm.', { exact: false })).toBeVisible();
 
   await page.goto('/#ai');

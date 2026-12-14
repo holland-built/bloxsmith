@@ -225,7 +225,7 @@ test('Overview DNS key only labels displayed data as held', async () => {
 })
 
 function pageExpression(page, pattern, scope) {
-  const src = readFileSync(new URL(`../tabs/${page}.jsx`, import.meta.url), 'utf8')
+  const src = readFileSync(new URL(`../tabs/${page}${page.includes('/') ? '.js' : '.jsx'}`, import.meta.url), 'utf8')
   const expression = src.match(pattern)?.[1]
   assert.ok(expression, `${page}: ${pattern}`)
   return new Function(...Object.keys(scope), `return !!(${expression})`)(...Object.values(scope))
@@ -249,7 +249,7 @@ for (const [page, name, feedName, data, badData] of [
 }
 
 test('Overview allRead accepts held complete sources', () => {
-  const check = (data) => pageExpression('Overview', /const allRead = ([^]*?)\n  return/, {
+  const check = (data) => pageExpression('overview/board', /const allRead = ([^]*?)\n  return/, {
     health: { data, error: new Error('refresh failed') },
     sitelists: { data, error: new Error('refresh failed') },
     HAS_HEALTH: ['DNS'], svc: { DNS: { availability: 'ok' } },
@@ -292,20 +292,20 @@ test('each Overview source can mark the page stale', () => {
   const fresh = { older: false, ...Object.fromEntries(names.map((name) => [name, { data: {}, error: null, loading: false }])) }
   const pattern = /const stale = ([^\n]+)/
   for (const name of names) {
-    assert.equal(pageExpression('Overview', pattern, { ...fresh, [name]: { data: {}, error: new Error('refresh failed'), loading: false } }), true, name)
+    assert.equal(pageExpression('overview/board', pattern, { ...fresh, [name]: { data: {}, error: new Error('refresh failed'), loading: false } }), true, name)
   }
-  assert.equal(pageExpression('Overview', pattern, { ...fresh, older: true }), true)
-  assert.equal(pageExpression('Overview', pattern, fresh), false)
-  assert.equal(pageExpression('Overview', pattern, { ...fresh, data: { data: null, error: new Error('first read failed') } }), false)
+  assert.equal(pageExpression('overview/board', pattern, { ...fresh, older: true }), true)
+  assert.equal(pageExpression('overview/board', pattern, fresh), false)
+  assert.equal(pageExpression('overview/board', pattern, { ...fresh, data: { data: null, error: new Error('first read failed') } }), false)
 })
 
 test('the Overview pill dates a failure only when the inventory itself failed', () => {
   const fresh = { data: {}, error: null, loading: false }
   const failed = { data: {}, error: new Error('refresh failed'), loading: false }
   const pattern = /const inventoryStale = ([^\n]+)/
-  assert.equal(pageExpression('Overview', pattern, { older: false, data: failed }), true)
-  assert.equal(pageExpression('Overview', pattern, { older: true, data: fresh }), true)
+  assert.equal(pageExpression('overview/board', pattern, { older: false, data: failed }), true)
+  assert.equal(pageExpression('overview/board', pattern, { older: true, data: fresh }), true)
   // The inventory recovered while another feed stays down: still stale, but no time to show.
-  assert.equal(pageExpression('Overview', pattern, { older: false, data: fresh }), false)
-  assert.equal(pageExpression('Overview', pattern, { older: false, data: { data: null, error: new Error('first read failed') } }), false)
+  assert.equal(pageExpression('overview/board', pattern, { older: false, data: fresh }), false)
+  assert.equal(pageExpression('overview/board', pattern, { older: false, data: { data: null, error: new Error('first read failed') } }), false)
 })

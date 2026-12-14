@@ -17,7 +17,7 @@ function Fixture() {
       <section data-case="short"><Skeleton h={72} /></section>
       <section data-case="css-height"><Skeleton h="8rem" /></section>
       <section data-case="error"><FetchError error="upstream timeout" stale what="IP spaces" /></section>
-      <section data-case="feed"><FeedUnavailable reason="upstream timeout" label="Asset list" onRetry={() => setRetries(n => n + 1)} /></section>
+      <section data-case="feed"><FeedUnavailable reason="upstream timeout" label="Device list" onRetry={() => setRetries(n => n + 1)} /></section>
       <section data-case="denied"><FeedUnavailable reason={{ status: 403 }} /></section>
       <output aria-label="Retry count">{retries}</output>
       <button type="button">Next control</button>

@@ -87,7 +87,7 @@ func TestHealthReportIndependentSections(t *testing.T) {
 		t.Fatalf("failure blanked other sections: %+v", got)
 	}
 	md := got.Markdown()
-	for _, text := range []string{"Health Check report", "Portal licences", "Not read", "What this report could not see", "grid settings", "capacity and database percent", "backup schedule", "grid licences", "feature use"} {
+	for _, text := range []string{"Health Check report", "Portal licenses", "Not read", "What this report could not see", "grid settings", "capacity and database percent", "backup schedule", "grid licenses", "feature use"} {
 		if !strings.Contains(md, text) {
 			t.Errorf("missing %q", text)
 		}

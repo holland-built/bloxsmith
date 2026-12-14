@@ -145,12 +145,12 @@ test('granting or revoking in Settings changes the chip without waiting for a po
   await expect(chip(page)).toHaveText('Look only');
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Write access', exact: true }).click();
-  await page.getByRole('button', { name: /Allow changes to this tenant/ }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Allow changes', exact: true }).click();
+  await page.getByRole('button', { name: /Allow changes to this account/ }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(chip(page)).toHaveText('Changes allowed');
 
-  await page.getByRole('button', { name: 'Make read-only' }).click();
+  await page.getByRole('button', { name: 'Make look only' }).click();
   await expect(chip(page)).toHaveText('Look only');
 });
 
@@ -169,7 +169,7 @@ test('a failing feed keeps the tenant name, and says feed error and the write st
   await page.route('**/api/vault/write-target*', (route) => json(route, writeTarget({ writable: true })));
   await page.goto('/#overview');
   await expect(pill(page)).toContainText(TENANT);
-  await expect(pill(page)).toContainText("Subnets, hosts, and address leases didn't load");
+  await expect(pill(page)).toContainText("Networks, hosts, and address leases didn't load");
   await expect(pill(page)).toContainText('Changes allowed');
   await expect(pill(page)).not.toContainText('empty');
 });
@@ -260,7 +260,7 @@ test('switching to read-write from the Provision page updates the chip', async (
   await page.goto('/#provision');
   await expect(chip(page)).toHaveText('Look only');
 
-  await page.getByRole('button', { name: 'Switch to read-write' }).click();
+  await page.getByRole('button', { name: 'Allow changes' }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(chip(page)).toHaveText('Changes allowed');
 });
@@ -350,7 +350,7 @@ for (const [w, h] of [
     );
     await page.goto('/#overview');
     await expect(chip(page)).toHaveText('Changes allowed in another account');
-    await expect(page.locator('header [data-state]')).toHaveText("Subnets, hosts, and address leases didn't load");
+    await expect(page.locator('header [data-state]')).toHaveText("Networks, hosts, and address leases didn't load");
     // All three facts are there AND readable: the name is in the chip, and neither
     // the state word nor the write words are clipped by their own box.
     await expect(pill(page)).toContainText('Infoblox Professional Services EMEA Sandbox');
@@ -371,7 +371,7 @@ test('a single-key server with no tenant list still names what a write would hit
   await page.route('**/api/vault/write-target*', (route) => json(route, writeTarget({ writable: true, label: 'Lab Estate' })));
   await page.goto('/#overview');
   await expect(pill(page)).toContainText('Lab Estate');
-  await expect(pill(page)).toContainText("Subnets, hosts, and address leases didn't load");
+  await expect(pill(page)).toContainText("Networks, hosts, and address leases didn't load");
   await expect(pill(page)).toContainText('Changes allowed');
 });
 

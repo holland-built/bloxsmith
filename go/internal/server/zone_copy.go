@@ -67,21 +67,21 @@ func (d *Deps) destFor(r *http.Request, tid string) (*rest.Client, string, strin
 	}
 	sourceTenant := strings.SplitN(sourceID, "/", 2)[0]
 	if tid == "" || tid == sourceTenant {
-		label := "This tenant"
+		label := "This account"
 		if d.Vault != nil && d.Vault.LabelForTenantID(sourceTenant) != "" {
 			label = d.Vault.LabelForTenantID(sourceTenant)
 		}
 		return source.PinTo(auth), sourceID, label, nil
 	}
 	if !strings.HasSuffix(sourceID, "/"+vault.NoSwitch) || !strings.HasPrefix(auth, "Token ") {
-		return nil, "", "", fmt.Errorf("A portal account switch is active. Switch back to the API key before copying to another tenant.")
+		return nil, "", "", fmt.Errorf("A portal account switch is active. Switch back to the API key before copying to another account.")
 	}
 	if d.Vault == nil {
-		return nil, "", "", fmt.Errorf("The destination tenant is not saved.")
+		return nil, "", "", fmt.Errorf("The destination account is not saved.")
 	}
 	key, label, ok := d.Vault.KeyForTenant(tid)
 	if !ok {
-		return nil, "", "", fmt.Errorf("The destination tenant is unavailable. Unlock the vault and check again.")
+		return nil, "", "", fmt.Errorf("The destination account is unavailable. Unlock the vault and check again.")
 	}
 	return source.PinTo(key), vault.WriteID(tid, vault.NoSwitch), label, nil
 }
@@ -126,7 +126,7 @@ func (d *Deps) zoneCopyTargets(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !found {
-		tenants = append(tenants, map[string]any{"id": current, "label": "This tenant", "current": true, "writable": d.Vault != nil && d.Vault.WriteAllowed(source), "needs_ref": d.Vault != nil && d.Vault.RequireRef(source)})
+		tenants = append(tenants, map[string]any{"id": current, "label": "This account", "current": true, "writable": d.Vault != nil && d.Vault.WriteAllowed(source), "needs_ref": d.Vault != nil && d.Vault.RequireRef(source)})
 	}
 	d.json(w, r, 200, map[string]any{"ok": true, "tenants": tenants, "views": views})
 }
@@ -433,7 +433,7 @@ func (d *Deps) zoneCopyLoad(r *http.Request, id string) (*zoneCopyPlan, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if unknown != "" || p.sourceID != source || p.sourceTag != d.restFor(r).TenantTag() || time.Since(p.at) > previewLife {
-		return nil, fmt.Errorf("That check is out of date or belongs to another tenant. Check the zone again.")
+		return nil, fmt.Errorf("That check is out of date or belongs to another account. Check the zone again.")
 	}
 	return p, nil
 }
@@ -455,7 +455,7 @@ func (d *Deps) zoneCopyMay(r *http.Request, id string) error {
 		return fmt.Errorf("operator required")
 	}
 	if d.Vault == nil || !d.Vault.WriteAllowed(id) {
-		return fmt.Errorf("This tenant is read-only. Turn writing on in Settings and check again.")
+		return fmt.Errorf("This account is look only. Turn on Allow changes in Settings and check again.")
 	}
 	if d.Vault.RequireRef(id) {
 		if _, ok := refFrom(r); !ok {

@@ -141,7 +141,7 @@ const FEEDS = [
 // Exported so a spec can serve a VARIANT of the same payload rather than
 // route.fetch()-ing past the fixture layer to a server that has no tenant —
 // which returns an empty estate and looks like the panel simply not updating.
-// tests/keyboard-reach.spec.ts inverts the subnet utilisations with it.
+// tests/keyboard-reach.spec.ts inverts the network utilisations with it.
 //
 // IT IS A SHALLOW COPY. The arrays inside are the module's own SUBNETS, HOSTS
 // and so on, so a caller that mutates a row rewrites the fixture for every test
@@ -1007,7 +1007,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/host-triage', body: { ...HOST_TRIAGE, rows: HOST_TRIAGE.rows.map((h) => ({ ...h, name: `baseline-${h.name}` })) }, required: true },
     { method: 'GET', path: '/api/csp/dfp', body: DFP, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
-    // The Discovered assets tile reads the Assets page's own count (GUI audit R3-B3).
+    // The Discovered devices tile reads the Assets page's own count (GUI audit R3-B3).
     { method: 'GET', path: '/api/csp/asset-filters', body: ASSET_FILTERS, required: true },
     { method: 'GET', path: '/api/csp/jobs', body: JOBS, required: true },
     { method: 'GET', path: '/api/csp/maintenance', body: MAINTENANCE, required: true },

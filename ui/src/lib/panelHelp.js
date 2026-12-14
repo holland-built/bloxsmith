@@ -47,17 +47,21 @@ export { pageAbout } from './pageAbout.js'
 
 export const PANEL_HELP = {
   // ---- Overview ----
+  'overview-key-numbers': {
+    what: 'Services down, hosts not online, networks 90% full or more, DNS queries a second and threats blocked over the last 7 days.',
+    look: 'Click a number to open its page. A reading that failed says Not checked, never zero.',
+  },
   'dns-hero': {
     what: 'The average number of DNS lookups a second your servers answered, hour by hour across the last 24 hours.',
-    look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is in the headline strip.',
+    look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is with the key numbers.',
   },
   'overview-hosts': {
     what: 'Hosts grouped by their reported state, using the same counts as Host Status on Servers and services.',
     look: 'Each state has a bar scaled to all hosts read, with its count and percentage beside it. Only warnings and problems get color. An incomplete read is named below.',
   },
   'overview-subnets': {
-    what: 'Subnets grouped by how full they are, using the same counts as Utilization Distribution on Network.',
-    look: 'Bars show shares of subnets with a fullness reading, fullest first. Missing readings are named below. The strip counts subnets 90% full across the whole network.',
+    what: 'Networks grouped by how full they are, using the same counts as Utilization Distribution on Network.',
+    look: 'Bars show shares of networks with a fullness reading, fullest first. Missing readings are named below. Five key numbers counts networks 90% full across the whole network.',
   },
   'overview-threat-lookups': {
     what: 'Blocked and allowed threat lookups each day over the last 7 days.',
@@ -72,7 +76,7 @@ export const PANEL_HELP = {
     look: 'Needs action, Review and OK have solid marks. An outlined mark means no data, not a healthy day.',
   },
   'license-inventory': {
-    what: 'Every Infoblox licence on this account, what it covers, when it runs out, and how many you hold.',
+    what: 'Every Infoblox license on this account, what it covers, when it runs out, and how many you hold.',
     look: 'Time Left turns amber under 90 days and red under 30. Sort by that column to see what expires soonest.',
   },
   'licence-use': {
@@ -82,7 +86,7 @@ export const PANEL_HELP = {
 
   // ---- Daily ----
   'daily-open-issues': {
-    what: 'Three counts: subnets 90% full or more (tiny /29 to /32 links included), machines offline or in error, and DNS zones with a problem recorded.',
+    what: 'Three counts: networks 90% full or more (tiny /29 to /32 links included), machines offline or in error, and DNS zones with a problem recorded.',
     look: 'Click a count to open the list behind it, or hover or tap the number to see what is behind it. A count reading "unavailable" in red means that one source failed — the other two counts are still real.',
   },
   'daily-security-today': {
@@ -95,7 +99,7 @@ export const PANEL_HELP = {
   },
   'daily-hosts-attention': {
     what: 'Machines whose state is anything other than online or active, including the ones that never reported a state at all.',
-    look: 'Click a row to open Servers and services already narrowed to these. Offline or in error comes first with a red dot, then degraded in amber, then the rest in grey.',
+    look: 'Click a row to open Servers and services already narrowed to these. Offline or in error comes first with a red dot, then Review in amber, then the rest in grey.',
   },
   'daily-dns-zone-issues': {
     what: 'DNS zones with at least one configuration problem recorded against them, and what each of those problems is.',
@@ -104,20 +108,20 @@ export const PANEL_HELP = {
 
   // ---- Network ----
   'network-utilization-distribution': {
-    what: 'How many of your subnets are lightly used, filling up, or nearly out of addresses.',
-    look: 'Green is under 70% full, amber 70–89%, red 90% or more. A subnet that reports no figure is left out of the bars and counted in the line at the top right.',
+    what: 'How many of your networks are lightly used, filling up, or nearly out of addresses.',
+    look: 'Green is under 70% full, amber 70–89%, red 90% or more. A network that reports no figure is left out of the bars and counted in the line at the top right.',
   },
   'network-ipam-spaces': {
     what: 'The twelve busiest address spaces among those read. Past 500 spaces only the first 500 are read, and a line under the list says so.',
     look: 'Bar length is how full a space is, and its colour follows: amber from 70% full, red from 90%. The number on the right is addresses in use, not the percentage.',
   },
   'network-overlaps': {
-    what: 'Address ranges shared between IP spaces, the most spaces first. Only each space\'s outermost blocks and subnets count.',
+    what: 'Address ranges shared between IP spaces, the most spaces first. Only each space\'s outermost blocks and networks count.',
     look: 'Click a row to list its spaces and each one\'s own ranges. A row is ranges that touch, so its spaces need not all overlap each other.',
   },
   'network-cloud-plan': {
-    what: 'The subnets in the IP space you pick as your plan, compared with the subnets cloud discovery found. Built means the same address and the same size.',
-    look: 'Not planned is a cloud subnet your plan lacks. Not built is a planned subnet no cloud has. Check marks a planned range found in several places. A failed read compares nothing.',
+    what: 'The networks in the IP space you pick as your plan, compared with the networks cloud discovery found. Built means the same address and the same size.',
+    look: 'Not planned is a cloud network your plan lacks. Not built is a planned network no cloud has. Check marks a planned range found in several places. A failed read compares nothing.',
   },
   'network-dhcp-leases': {
     what: 'Every address DHCP has leased out, who holds it and when the lease ends. Past 5,000 leases only the first 5,000 are read and searched, and the panel says so.',
@@ -128,8 +132,8 @@ export const PANEL_HELP = {
     look: 'Last 30 days ends with yesterday. With servers in HA pairs both answer each request, so a count can be up to twice the devices asking. A number not read says "not checked".',
   },
   'network-exhaustion': {
-    what: 'The subnets closest to running out of addresses, with how full each one is and how many are still free. It shows 25 at a time, and Show 25 more brings the rest.',
-    look: 'Amber from 70% full, red from 90%. A subnet nobody measured says Not known, gets no bar, and sorts to the bottom whichever way you sort.',
+    what: 'The networks closest to running out of addresses, how full each one is and how many are still free. It shows 25 at a time, and Show 25 more brings the rest.',
+    look: 'Amber from 70% full, red from 90%. A network nobody measured says Not known, gets no bar, and sorts to the bottom whichever way you sort.',
   },
 
   // ---- A chart saved from Charts, on any page ----
@@ -171,7 +175,7 @@ export const PANEL_HELP = {
   },
   'dns-dnssec-health': {
     what: 'How many zones with public names, such as .com, are signed against tampering, and the share signed. Internal zones (reverse, .local) are counted apart.',
-    look: 'The table lists only the unsigned zones with public names, 150 at most. A .com name can still be internal; the name alone cannot tell.',
+    look: 'The table lists only the zones with public names that are not signed, 150 at most. A .com name can still be internal; the name alone cannot tell.',
   },
   'dns-rpz': {
     what: 'The policy zones that block or rewrite DNS answers, each with its severity, what it overrides, its type, and whether it is switched on.',
@@ -182,7 +186,7 @@ export const PANEL_HELP = {
 
   // ---- Security ----
   'security-threat-events': {
-    what: 'DNS lookups from your own network that an outside threat feed flagged in the last hour, counted by the hour of day they happened.',
+    what: 'DNS lookups from your own network that an outside threat list flagged in the last hour, counted by the hour of day they happened.',
     look: 'The figures on top count each severity. They and the bars count the events fetched; a line underneath says when that is only part of the hour.',
   },
   'security-response-summary': {
@@ -194,7 +198,7 @@ export const PANEL_HELP = {
     look: 'Pick a row to see the device and time of that request. Mark as seen lasts for this visit. Block first shows the list and its policies; "Not confirmed" means it may or may not have applied.',
   },
   'security-inventory': {
-    what: 'How many security policies, threat feeds, named lists, devices with the Infoblox app and servers sharing one address are set up on this account.',
+    what: 'How many security policies, threat lists, named lists, devices with the Infoblox app and servers sharing one address are set up on this account.',
     look: 'A count of what is set up, not a measure of what is protected. A row reads "unavailable" when that one source failed, and "none configured" when it really is empty.',
   },
   'security-lookalike-domains': {
@@ -206,11 +210,11 @@ export const PANEL_HELP = {
     look: 'Ordered by exposed credentials, the one figure comparable between suppliers. "Types affected" counts categories, not incidents. When nothing was counted no total is shown.',
   },
   'security-ctem-exposure': {
-    what: 'Weaknesses found on your internet-facing assets, grouped by how serious they are and how urgent the source rates fixing them.',
+    what: 'Weaknesses found on your internet-facing devices, grouped by how serious they are and how urgent the source rates fixing them.',
     look: 'Severity is red for critical, pink for high, amber for medium, grey for low. Click a heading to re-sort. If the outside source cannot be read the panel says so.',
   },
   'security-threat-feed-activity': {
-    what: 'How many requests matched the threat feed each day, split into ones that were stopped and ones that were let through.',
+    what: 'How many requests matched the threat list each day, split into ones that were stopped and ones that were let through.',
     look: 'Each day has blocked lookups above the baseline and allowed lookups below it. Point at a column to read both figures.',
   },
   'security-soc-insights': {
@@ -218,15 +222,15 @@ export const PANEL_HELP = {
     look: 'A column that reads the same on every row is hidden to save space. A dash means the source never reported that figure; it does not mean zero.',
   },
   'security-asset-insights': {
-    what: 'A single count of the security findings raised against your assets.',
+    what: 'A single count of the security findings raised against your devices.',
     look: 'When the source cannot break that total down by severity, a line says so — the split is never guessed.',
   },
   'security-exposures': {
-    what: 'The individual weaknesses found on your internet-facing assets, each with when it was first noticed and last confirmed.',
+    what: 'The individual weaknesses found on your internet-facing devices, each with when it was first noticed and last confirmed.',
     look: 'Rows come in the source’s own order, not worst first. The line above the table says how many of the full total loaded, or that the total itself is unknown.',
   },
   'security-asset-risk': {
-    what: 'Your internet-facing assets with the most problems first: name and address, kind, how many weaknesses, how many ports.',
+    what: 'Your internet-facing devices with the most problems first: name and address, kind, how many weaknesses, how many ports.',
     look: 'Sorted by weakness count until you click a heading to sort by something else.',
   },
   'security-exposed-surface': {
@@ -234,7 +238,7 @@ export const PANEL_HELP = {
     look: 'Only the first 25 of each are drawn; the corner carries the full counts, or says "rows loaded" when the real total could not be confirmed. Either side can fail alone.',
   },
   'security-ctem-assets': {
-    what: 'A roll-up of the assets Infoblox watches for exposure: how many different values of each kind were found, with a few examples.',
+    what: 'A summary of the devices Infoblox watches for exposure: how many different values of each kind were found, with a few examples.',
     look: 'Each chip is one real example, six per group at most; "+N more" is how many were left undrawn.',
   },
 
@@ -245,7 +249,7 @@ export const PANEL_HELP = {
   },
   'infra-service-health': {
     what: 'Whether the DNS, DHCP and Security services you have deployed are running, and how many of each are up.',
-    look: 'Green is healthy, amber degraded, red critical. A grey badge means that service was not listed because Infoblox sent only part of the list, so it is unknown rather than absent.',
+    look: 'Green is healthy, amber Review, red critical. A grey badge means that service was not listed because Infoblox sent only part of the list, so it is unknown rather than absent.',
   },
   'infra-host-status': {
     what: 'Your Infoblox machines grouped by state. "Unknown" is its own group: nothing reported a state for those, which is not the same as offline.',
@@ -283,7 +287,7 @@ export const PANEL_HELP = {
   },
   'assets-list': {
     what: 'One row per device, 50 to a page. Searching, sorting and paging all happen on the server, so a sort reorders every device, not this page.',
-    look: 'Click a row to open its extra fields below. Provider and Vendor share one column while every row agrees on both, and split back into two when they stop.',
+    look: 'The first 25 show until you ask for more. Click a row to open its details. Provider and Vendor share one column while every row agrees on both, and split back into two when they stop.',
   },
   'assets-detail': {
     what: 'The five fields kept out of the table because most devices have none of them: operating system, IP and MAC addresses, model and location.',
@@ -305,7 +309,7 @@ export const PANEL_HELP = {
   },
   'incidents-soc-queue': {
     what: 'Work raised outside this dashboard that still needs somebody to act on it.',
-    look: 'Open items come first. Click one for the full record. Resolve and Reopen change it in Infoblox. Both need permission to make changes; check Settings > Write access.',
+    look: 'Open items come first. Click one for the full record. Resolve and Reopen change it in Infoblox. Both need permission to make changes; check Settings > Allow changes.',
   },
   'incidents-action-volume': {
     what: 'The same work items counted by the day each was last touched, so a growing backlog is visible.',
@@ -338,15 +342,15 @@ export const PANEL_HELP = {
 
   // ---- Automate, under More options ----
   'provision-subnet-request': {
-    what: 'The details for one new subnet: which space and address block it is carved out of, how big it is, and what to call it.',
-    look: 'Preview runs the whole job without creating anything; the blue Provision button appears only after that, and disappears again the moment you edit a field.',
+    what: 'The details for one new network: which space and address block it is carved out of, how big it is, and what to call it.',
+    look: 'Preview runs the whole job without creating anything; the blue Create network button appears only after that, and disappears again the moment you edit a field.',
   },
   'provision-subnet-log': {
     what: 'Every step the server reports while it works, in the order it happens.',
     look: 'Grey is progress, red is a failure, green is the finish. After a preview the last line says nothing was written.',
   },
   'provision-subnet-result': {
-    what: 'What Infoblox handed back for the subnet just created — its id and address. Only a real run produces this; a preview never does.',
+    what: 'What Infoblox handed back for the network just created — its id and address. Only a real run produces this; a preview never does.',
   },
   'provision-site-request': {
     what: 'Which saved site template to build, and optionally an IP space to build it into instead of the one the template names.',
@@ -357,11 +361,11 @@ export const PANEL_HELP = {
     look: 'Red is a failure, green is the finish. Only the newest run is kept; starting another clears it.',
   },
   'provision-site-dhcp-skips': {
-    what: 'DHCP ranges the build refused to create, and why — usually because the range the template asks for does not fit inside its own subnet.',
+    what: 'DHCP ranges the build refused to create, and why — usually because the range the template asks for does not fit inside its own network.',
     look: 'It appears only when something was skipped, on previews too, so you can fix the template before anything is written. The rest of the build still went ahead — only these ranges are missing.',
   },
   'provision-site-result': {
-    what: 'What the build produced: the address block it used, the DNS zone, and how many subnets, DHCP ranges and hosts it made.',
+    what: 'What the build produced: the address block it used, the DNS zone, and how many networks, DHCP ranges and hosts it made.',
     look: 'If that site already existed it says Skipped instead, and nothing was changed. The DHCP range count leaves out any range that was skipped — those get their own panel.',
   },
   'provision-site-teardown': {
@@ -373,7 +377,7 @@ export const PANEL_HELP = {
     look: 'Red lines are objects it could not delete.',
   },
   'provision-site-teardown-result': {
-    what: 'Which site was targeted, whether its DNS zone went with it, and how many subnets, DHCP ranges and hosts were removed.',
+    what: 'Which site was targeted, whether its DNS zone went with it, and how many networks, DHCP ranges and hosts were removed.',
     look: 'After a preview these are the counts it would remove — an amber line at the bottom says nothing was actually deleted.',
   },
   'provision-seed-request': {

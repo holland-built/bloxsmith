@@ -658,7 +658,7 @@ func TestWriteLock_RefusalWritesAuditEntry(t *testing.T) {
 		t.Fatalf("audit method = %v, want POST", detail["method"])
 	}
 	if detail["reason"] != "tenant-read-only" {
-		t.Fatalf("audit reason = %v, want tenant-read-only — \"unknown tenant\" and \"read-only "+
+		t.Fatalf("audit reason = %v, want tenant-read-only — \"unknown account\" and \"read-only "+
 			"tenant\" are different refusals and must not render the same", detail["reason"])
 	}
 	if s, _ := detail["tenant"].(string); strings.TrimSpace(s) == "" {

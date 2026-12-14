@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { tokenFetch } from './authFetch.js'
 import { failureText } from './api.js'
-import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
+import { isUnclear, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 import { DOUBT, useSentMark } from './sentMark.js'
 import { useHold } from './useHold.js'
 
@@ -79,8 +79,9 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
         const j = data ?? {}
         if (!r.ok || j.error || j.ok === false || (!dry && data === null)) {
           // A preview changes nothing, so only a real write can have an unknown outcome.
-          setError(dry ? j.error || failureText(r.status, 'complete this change') : writeFailureText(r.status, data, 'complete this change'))
-          if (!dry) { setFailed(data); answered(writeFailureText(r.status, data, 'complete this change') !== WRITE_UNKNOWN) }
+          const text = dry ? j.error || failureText(r.status, 'complete this change') : writeFailureText(r.status, data, 'complete this change')
+          setError(text)
+          if (!dry) { setFailed(data); answered(!isUnclear(data, text)) }
           setStatus('idle')
           setPreview(null)
           return null

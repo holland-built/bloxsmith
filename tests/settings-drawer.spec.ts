@@ -15,7 +15,7 @@ import { installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SECTIONS = ['Connections', 'Pages', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
 const SETTINGS = { name: 'Settings', exact: true };
 
 test.beforeEach(async ({ page }) => {
@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   // The CSP account picker only draws when the account list answers, and the
-  // write block only offers "Allow changes" when the tenant is read-only.
+  // write block only offers "Allow changes" when the tenant is look only.
   await page.route('**/api/accounts*', (route) =>
     json(route, { accounts: [{ id: 'a1', name: 'Example Sales' }, { id: 'a2', name: 'Example Lab' }], active: 'a1' }),
   );
@@ -64,11 +64,14 @@ const pane = (page: Page, name: string) => page.locator(`[role="dialog"] section
 test('it is a drawer on the right edge with the six sections listed', async ({ page }) => {
   const sheet = await openSheet(page, 1920, 1000);
 
-  const box = await sheet.boundingBox();
-  expect(box, 'the drawer has a box').not.toBeNull();
-  expect(Math.round(box!.x + box!.width), 'its right edge is the screen edge').toBe(1920);
-  expect(Math.round(box!.height), 'it is the full height of the screen').toBe(1000);
-  expect(box!.width, 'it is a drawer, not a full-width page').toBeLessThanOrEqual(800);
+  // Measured again if the drawer is being redrawn at that moment.
+  await expect(async () => {
+    const box = await sheet.boundingBox();
+    expect(box, 'the drawer has a box').not.toBeNull();
+    expect(Math.round(box!.x + box!.width), 'its right edge is the screen edge').toBe(1920);
+    expect(Math.round(box!.height), 'it is the full height of the screen').toBe(1000);
+    expect(box!.width, 'it is a drawer, not a full-width page').toBeLessThanOrEqual(800);
+  }).toPass({ timeout: 5000 });
 
   const nav = sheet.getByRole('navigation', { name: 'Settings sections' });
   await expect(nav.getByRole('button')).toHaveText(SECTIONS);
@@ -101,8 +104,8 @@ test('each section holds what it should, and nothing from the others', async ({ 
   await go("What it's for");
   await expect(sheet.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
   await expect(sheet.getByRole('radio', { name: 'My real network' })).toBeChecked();
-  await go('Write access');
-  await expect(sheet.getByText('Changing this tenant')).toBeVisible();
+  await go('Allow changes');
+  await expect(sheet.getByText('Changing this account')).toBeVisible();
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toBeVisible();
   await go('Appearance');
@@ -183,15 +186,15 @@ test('what you typed is still there after you look at another section', async ({
   await go('Integrations');
   await sheet.getByLabel('Axur API key').fill('axur-half');
   // An unconfirmed grant.
-  await go('Write access');
-  await sheet.getByRole('button', { name: /Allow changes to this tenant/ }).click();
+  await go('Allow changes');
+  await sheet.getByRole('button', { name: /Allow changes to this account/ }).click();
 
   await go('Updates');
   await go('Connections');
   await expect(sheet.getByLabel('Infoblox API key')).toHaveValue('half-typed');
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toHaveValue('axur-half');
-  await go('Write access');
+  await go('Allow changes');
   await expect(sheet.getByRole('button', { name: 'Yes, allow changes' })).toBeVisible();
 });
 

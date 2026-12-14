@@ -43,3 +43,34 @@
 /* One tip system, the same as Overview's: hover, focus, or tap. */
 .dy-tipwrap { position: relative; cursor: help }
 .dy-tipwrap:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark) }
+
+/* The answer, above the panels: what was found, what was not read, what is new. */
+.dy-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.dy-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.dy-answer { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 16px; background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface) }
+.dy-answer h2 { margin: 0; font-size: var(--text-figure); font-weight: 600; text-wrap: balance }
+.dy-answer h3 { margin: 4px 0 0; font-size: var(--text-copy); font-weight: 600 }
+.dy-answer p { margin: 0; font-size: var(--text-label); text-wrap: pretty }
+.dy-found { margin: 0; padding: 0; list-style: none; font-size: var(--text-copy) }
+.dy-found a { display: inline-block; padding: 4px 0; color: var(--color-link); overflow-wrap: anywhere }
+.dy-found a:hover { text-decoration: underline }
+.dy-note { color: var(--color-warn) }
+.dy-new { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 24px; margin: 10px 0 0; font-size: var(--text-label) }
+.dy-new dt { color: var(--color-muted) }
+.dy-new dd { margin: 0; font-weight: 500; overflow-wrap: anywhere } .dy-new dd span { display: block; font-weight: 400 }
+@media (pointer: coarse) {
+  .dy-found a, .dy-answer .dy-act { display: inline-flex; align-items: center; min-height: 44px }
+  .dy-share button { min-height: 44px }
+}
+
+/* On paper: every line as plain text, and nothing of the app around it. */
+.dy-paper { display: none }
+@page morning-review { size: letter; margin: 0.6in }
+@media print {
+  html:has(.dy-paper), html:has(.dy-paper) #root > [data-astryx-theme] { color-scheme: light !important }
+  body:has(.dy-paper) *:not(:has(.dy-paper)):not(.dy-paper):not(.dy-paper *) { display: none !important }
+  html:has(.dy-paper), body:has(.dy-paper), body:has(.dy-paper) *:has(.dy-paper) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: Canvas !important; transform: none !important; animation: none !important }
+  .dy-paper { display: block; page: morning-review; background: Canvas; color: CanvasText; font-size: 10pt }
+  .dy-paper h1 { font-size: 16pt; font-weight: 600 } .dy-paper h2 { margin-top: 12pt; font-size: 12pt; font-weight: 600; break-after: avoid }
+  .dy-paper ul { margin: 4pt 0 0; padding-left: 14pt; list-style: disc } .dy-paper li { break-inside: avoid; overflow-wrap: anywhere }
+}

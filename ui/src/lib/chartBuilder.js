@@ -259,7 +259,7 @@ export function describePicks(opts, picks, cube) {
       label: 'Each bar',
       text: cube
         ? `one query per value, ${split.fields[0]} contains "<value>"`
-        : `counted on its own, so an asset with two is in both bars`,
+        : `counted on its own, so a device with two is in both bars`,
     })
   }
   const only = filterText(opts, picks, cube)

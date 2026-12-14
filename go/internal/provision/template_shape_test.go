@@ -174,7 +174,7 @@ func TestValidateTemplate_ListFieldsRejectTheWrongShape(t *testing.T) {
 	}
 }
 
-// TestValidateTemplate_WrongSubnetsShapeDoesNotAccuseTheHosts: when the subnet
+// TestValidateTemplate_WrongSubnetsShapeDoesNotAccuseTheHosts: when the network
 // list itself is unreadable, subnetNames is empty for a reason that has nothing
 // to do with any host. Reporting every host as referencing an unknown subnet
 // would bury the one error that matters under N derived ones.
@@ -190,7 +190,7 @@ func TestValidateTemplate_WrongSubnetsShapeDoesNotAccuseTheHosts(t *testing.T) {
 		t.Fatalf("the one error that matters is missing: %v", got["errors"])
 	}
 	if msgs := fieldMessages(got, "hosts[0].subnet"); len(msgs) != 0 {
-		t.Errorf("hosts[0].subnet was accused of referencing an unknown subnet (%v) because the subnet LIST was unreadable", msgs)
+		t.Errorf("hosts[0].subnet was accused of referencing an unknown subnet (%v) because the network LIST was unreadable", msgs)
 	}
 	if msgs := fieldMessages(got, "hosts[1].subnet"); len(msgs) != 0 {
 		t.Errorf("hosts[1].subnet likewise: %v", msgs)

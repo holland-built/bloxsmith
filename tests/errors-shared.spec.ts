@@ -35,7 +35,7 @@ test('a browser that cannot reach Bloxsmith says so in plain words, in the muted
   await installBaselineWorld(page);
   await page.route('**/api/csp/assets?*', (r) => r.abort('failed'));
   await page.goto('/#assets');
-  const box = page.locator('[data-feed-unavailable="Couldn\'t load Asset list"]');
+  const box = page.locator('[data-feed-unavailable="Couldn\'t load Devices"]');
   const reason = box.locator('[data-failure-reason]');
   await expect(reason).toHaveText(NO_SERVER, { timeout: 20_000 });
   await expect(box).not.toContainText('Failed to fetch');
@@ -219,6 +219,7 @@ test('a long list is one box to type in', async ({ page }) => {
   const card = await openTask(page, 'address');
   const box = card.getByRole('combobox', { name: 'IP space', exact: true });
   await expect(box).toBeVisible();
-  expect(await box.evaluate((el) => el.tagName)).toBe('INPUT');
+  // An empty dropdown until the list has arrived.
+  await expect.poll(() => box.evaluate((el) => el.tagName)).toBe('INPUT');
   await expect(card.locator('select', { has: page.locator('option', { hasText: 'space 1' }) })).toHaveCount(0);
 });

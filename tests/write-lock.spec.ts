@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 
 // The per-tenant write lock through the real UI. The Go tests in
 // go/internal/server/writelock_test.go prove the server refuses; this proves the
-// operator can SEE that it is read-only and is told why when a write is refused,
+// operator can SEE that it is look only and is told why when a write is refused,
 // rather than watching a button do nothing.
 //
 // Nothing here grants write permission. Doing so would leave the dev server's
@@ -13,9 +13,9 @@ test.describe('per-tenant write lock', () => {
   test('Settings states plainly whether this tenant can be changed', async ({ page }) => {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Write access', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Allow changes', exact: true }).click();
 
-    const section = page.getByText('Changing this tenant');
+    const section = page.getByText('Changing this account');
     await expect(section).toBeVisible();
 
     // WAIT FOR THE READ TO FINISH FIRST.
@@ -36,9 +36,9 @@ test.describe('per-tenant write lock', () => {
     // Exactly one of the three states, and they must be distinguishable — a
     // failed permission read must never render as "read-only", which would be a
     // verdict we never reached.
-    const readOnly = page.getByText('● Read-only');
+    const readOnly = page.getByText('● Look only');
     const allowed = page.getByText('● Changes allowed');
-    const unknown = page.getByText(/Cannot tell which tenant|Write permission unknown/);
+    const unknown = page.getByText(/Cannot tell which account|Write permission unknown/);
 
     const states = await Promise.all([readOnly.count(), allowed.count(), unknown.count()]);
     expect(
@@ -50,25 +50,25 @@ test.describe('per-tenant write lock', () => {
     // state that must be showing. If a future run legitimately has permission
     // granted, that is a real difference worth failing on rather than skipping.
     await expect(readOnly).toBeVisible();
-    await expect(page.getByText(/Provisioning, teardown and record edits are refused/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /Allow changes to this tenant/ })).toBeVisible();
+    await expect(page.getByText(/Jobs that build, edit or remove items are refused/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Allow changes to this account/ })).toBeVisible();
   });
 
   test('granting is behind an explicit confirmation that names the risk', async ({ page }) => {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Write access', exact: true }).click();
-    await page.getByRole('button', { name: /Allow changes to this tenant/ }).click();
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Allow changes', exact: true }).click();
+    await page.getByRole('button', { name: /Allow changes to this account/ }).click();
 
     // The confirmation has to say what it actually enables, in those words.
-    await expect(page.getByText(/teardown delete real DNS zones, subnets and address blocks/)).toBeVisible();
+    await expect(page.getByText(/lets Bloxsmith delete real DNS zones, networks and address blocks/)).toBeVisible();
     const confirm = page.getByRole('button', { name: 'Yes, allow changes' });
     await expect(confirm).toBeVisible();
 
     // Backing out must leave it read-only. Deliberately NOT clicking confirm.
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(page.getByText('● Read-only')).toBeVisible();
+    await expect(page.getByText('● Look only')).toBeVisible();
   });
 
   test('a refused write comes back naming the tenant, not a bare failure', async ({ page }) => {

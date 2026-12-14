@@ -76,7 +76,7 @@ test('Editor: after picking an existing subnet and going back to a new one, the 
   await goToWizardStep(page, 2);
   await page.getByPlaceholder('Find by name, comment or full network address').fill('branch');
   await page.getByRole('button', { name: '10.3.0.0/16 — branch-lan' }).click();
-  await expect(page.getByRole('button', { name: 'Delete Subnet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete Network' })).toBeVisible();
   await page.getByRole('button', { name: 'Make a new one', exact: true }).click();
   await goToWizardStep(page, 3);
   const devices = page.getByRole('spinbutton', { name: 'How many devices need an address?' });

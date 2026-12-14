@@ -150,3 +150,71 @@ test('replace on a page with no saved layout starts one with only that panel hid
   await replacePanel({ id: 'k3x9q2m7ab12', title: 'Q', tab: 'dns', picks, replaces: 'dns-query-volume-7d' }, store.impl)
   assert.deepEqual(store.views.get('__layout_dns').layout.hidden, ['dns-query-volume-7d'])
 })
+
+// Answers for the store above, except what `down` says about a request.
+const failing = (store, down) => async (url, opts = {}) => {
+  const how = down(opts.method ?? 'GET', url)
+  if (how === 'lost') throw new TypeError('network')
+  if (how === 'garbled') return { ok: true, status: 200, json: async () => { throw new SyntaxError('cut short') } }
+  return how ? { ok: false, status: how, json: async () => ({ error: 'x' }) } : store.impl(url, opts)
+}
+const REPLACING = { id: 'k3x9q2m7ab12', title: 'Q', tab: 'dns', picks, replaces: 'dns-query-volume-7d' }
+const ARRANGED = { name: '__layout_dns', order: ['dns-zones'], layout: { version: 1, spans: { 'dns-zones': 3 }, hidden: ['dns-rpz'] } }
+
+for (const how of [500, 'lost', 'garbled']) for (const url of ['/api/views', '/api/views/__layout_dns']) {
+  test(`replace never saves over an arrangement it could not read (${how} from ${url}), and a second try finishes`, async () => {
+    const store = fakeStore({ __layout_dns: ARRANGED })
+    await assert.rejects(replacePanel(REPLACING, failing(store, (m, u) => m === 'GET' && u === url && how)), /new chart is saved, but the original panel may still be there/)
+    assert.deepEqual(store.views.get('__layout_dns'), ARRANGED)
+    assert.ok(store.views.has('__chart_k3x9q2m7ab12'))
+    await replacePanel(REPLACING, store.impl)
+    assert.deepEqual(store.views.get('__layout_dns').layout.hidden, ['dns-rpz', 'dns-query-volume-7d'])
+    assert.equal([...store.views.keys()].filter((k) => k.startsWith('__chart_')).length, 1)
+  })
+}
+
+test('a refused chart save hides nothing', async () => {
+  const store = fakeStore({ __layout_dns: ARRANGED })
+  await assert.rejects(replacePanel(REPLACING, failing(store, (m) => m === 'POST' && 400)), /^Error: x$/)
+  assert.deepEqual([...store.views.entries()], [['__layout_dns', ARRANGED]])
+})
+
+test('a saved chart that could not be read is not one that is gone', async () => {
+  const rec = { name: '__chart_k3x9q2m7ab12', chart: { v: 1, title: 'Q', tab: 'dns', picks } }
+  const store = fakeStore({ [rec.name]: rec })
+  for (const how of [500, 'lost', 'garbled']) await assert.rejects(loadSavedChart('k3x9q2m7ab12', failing(store, () => how)))
+  assert.equal(await loadSavedChart('nothere12345', store.impl), null)
+})
+
+// Answers that came back fine but do not say how the page is arranged.
+const answering = (store, at, body) => async (url, opts = {}) =>
+  (opts.method ?? 'GET') === 'GET' && url === at ? { ok: true, status: 200, json: async () => body } : store.impl(url, opts)
+const NEWER = { ...ARRANGED, layout: { ...ARRANGED.layout, version: 2 } }
+for (const [what, at, body] of [
+  ['an arrangement of another version', '/api/views/__layout_dns', NEWER],
+  ['an arrangement with an unknown part', '/api/views/__layout_dns', { ...ARRANGED, layout: { ...ARRANGED.layout, x: 1 } }],
+  ['an empty arrangement', '/api/views/__layout_dns', {}],
+  ['a list without views', '/api/views', {}],
+  ['a list that is nothing', '/api/views', null],
+]) {
+  test(`replace never saves over ${what}`, async () => {
+    const store = fakeStore({ __layout_dns: ARRANGED })
+    await assert.rejects(replacePanel(REPLACING, answering(store, at, body)), /could not read how the page is arranged/)
+    assert.deepEqual(store.views.get('__layout_dns'), ARRANGED)
+  })
+}
+
+test('an arrangement deleted after the list was read counts as never arranged', async () => {
+  const store = fakeStore({})
+  await replacePanel(REPLACING, answering(store, '/api/views', { views: [{ name: '__layout_dns' }] }))
+  assert.deepEqual(store.views.get('__layout_dns').layout.hidden, ['dns-query-volume-7d'])
+})
+
+for (const how of [500, 'lost']) {
+  test(`an arrangement that could not be saved (${how}) is said in plain words`, async () => {
+    const store = fakeStore({ __layout_dns: ARRANGED })
+    let posts = 0
+    await assert.rejects(replacePanel(REPLACING, failing(store, (m) => m === 'POST' && ++posts === 2 && how)),
+      { message: "The new chart is saved, but the original panel may still be there too. Bloxsmith could not save the page's arrangement. Press Replace to try again." })
+  })
+}

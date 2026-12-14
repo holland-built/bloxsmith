@@ -109,7 +109,7 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
     await expect(bands.getByText(/\b0 loaded\b/)).toHaveCount(0);
 
     const exhaustion = page.locator('[data-panel-id="network-exhaustion"]');
-    await expect(exhaustion.getByText("Couldn't load Subnets")).toBeVisible();
+    await expect(exhaustion.getByText("Couldn't load Networks")).toBeVisible();
     await expect(exhaustion.locator('[data-ev-row]')).toHaveCount(0);
   });
 
@@ -173,7 +173,7 @@ test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data d
     const zones = card(page, 'DNS zone issues');
     await expect(zones.getByText("Couldn't load DNS zone information")).toBeVisible();
 
-    await expect(card(page, 'Top capacity risks').getByText("Couldn't load Subnet information")).toBeVisible();
+    await expect(card(page, 'Networks with the least room').getByText("Couldn't load Network information")).toBeVisible();
 
     // All three counts dead: one message with Try again in place of three
     // red words, and still no 0 and no Healthy (screen audit A11).
@@ -184,19 +184,19 @@ test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data d
     await expect(issues.getByText('Healthy', { exact: true })).toHaveCount(0);
   });
 
-  test('a genuinely empty tenant still says "all hosts online" and 0 counts', async ({ page }) => {
+  test('a genuinely empty tenant says there are none, never that they are all fine, and 0 counts', async ({ page }) => {
     await page.route('**/api/data*', (route) =>
-      fulfillJson(route, dataPayload({ meta: { subnets: 'empty', hosts: 'empty', zones: 'empty' } })),
+      fulfillJson(route, dataPayload({ totals: { subnets: 0, subnetsCrit: 0, subnetsWarn: 0, hosts: 0, degraded: false }, meta: { subnets: 'empty', hosts: 'empty', zones: 'empty' } })),
     );
     await page.goto('/#daily');
 
     const hosts = card(page, 'Hosts needing attention');
-    await expect(hosts.getByText('all hosts online')).toBeVisible();
+    await expect(hosts.getByText('No hosts found', { exact: true })).toBeVisible();
     await expect(hosts.getByText('0 listed', { exact: true })).toBeVisible();
     await expect(hosts.getByText("Couldn't load Host information")).toHaveCount(0);
 
     const zones = card(page, 'DNS zone issues');
-    await expect(zones.getByText('no DNS zone issues')).toBeVisible();
+    await expect(zones.getByText('No DNS zones found', { exact: true })).toBeVisible();
 
     for (const key of ['subnets', 'hosts', 'zones'] as const) {
       const row = kpi(page, key);
@@ -213,7 +213,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
     await page.route('**/api/hub/security*', () => {});
     await page.goto('/#daily');
 
-    await expect(card(page, 'Security today').getByText(/events/)).toHaveCount(0);
+    await expect(card(page, 'Security, last hour').getByText(/events/)).toHaveCount(0);
     await expect(card(page, 'Hosts needing attention').getByText(/listed$/)).toHaveCount(0);
     await expect(page.locator('[data-updated]')).toContainText('Checking…');
     await expect(page.getByText('0 events', { exact: true })).toHaveCount(0);
@@ -236,7 +236,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
 
     fail = true;
     await page.clock.runFor(31_000); // past the 30s poll
-    for (const title of ['Top capacity risks', 'Hosts needing attention', 'DNS zone issues']) {
+    for (const title of ['Networks with the least room', 'Hosts needing attention', 'DNS zone issues']) {
       await expect(card(page, title).getByText(/The last refresh failed\. These rows are from the previous read\./)).toBeVisible();
     }
     await expect(page.getByText('host-down')).toBeVisible();
@@ -248,7 +248,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
       meta: { subnets: 'error' },
     })));
     await page.goto('/#daily');
-    await expect(card(page, 'Top capacity risks').getByText('10.1.0.0')).toBeVisible();
+    await expect(card(page, 'Networks with the least room').getByText('10.1.0.0')).toBeVisible();
     await expect(page.getByText('The last refresh failed.', { exact: false })).toHaveCount(0);
   });
 
@@ -335,7 +335,7 @@ test.describe('Daily → Security Today (/api/hub/security down)', () => {
     await page.route('**/api/hub/security*', dead);
     await page.goto('/#daily');
 
-    const sec = card(page, 'Security today');
+    const sec = card(page, 'Security, last hour');
     await expect(sec.getByText("Couldn't load Threat information")).toBeVisible();
     await expect(sec.getByText(/events/)).toHaveCount(0);
     await expect(sec.getByText('critical', { exact: true })).toHaveCount(0);
@@ -346,7 +346,7 @@ test.describe('Daily → Security Today (/api/hub/security down)', () => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#daily');
 
-    const sec = card(page, 'Security today');
+    const sec = card(page, 'Security, last hour');
     await expect(sec.getByText('0 events', { exact: true })).toBeVisible();
     await expect(sec.getByText('critical', { exact: true })).toBeVisible();
     await expect(sec.getByText("Couldn't load Threat information")).toHaveCount(0);

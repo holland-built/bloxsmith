@@ -1,12 +1,7 @@
 - main "DNS page":
   - heading "DNS" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: See how DNS is answering and check your zones.
-  - term: When to use it
-  - definition: Use it when a name does not work or lookups are slow.
-  - term: What it can change
-  - definition: Changes your Infoblox Copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
+  - group: See how DNS is answering and check your zones. Changes your Infoblox About this page
   - list "Headline numbers":
     - listitem:
       - button /DNS queries \d+ a second/
@@ -20,7 +15,7 @@
       - text: Zones with public names, such as .com, that are not signed against tampering. Internal zones (reverse, .local, .lab) need no signing and are not counted.
     - listitem:
       - button "DNS services 1"
-      - text: DNS services on this tenant. Infoblox gives no up or down state, so this is a count, not a health check.
+      - text: DNS services on this account. Infoblox gives no up or down state, so this is a count, not a health check.
   - button "Arrange panels"
   - button "About Failed Lookups": ⓘ
   - button "Options for Failed Lookups": ⋯
@@ -182,7 +177,7 @@
   - term: Unusual settings
   - definition: "1"
   - heading "Zone signing" [level=2]
-  - text: 1 unsigned
+  - text: 1 not signed
   - 'button "About: Zone signing"': "About: ⓘ"
   - 'button "Options: Zone signing"'
   - term: Not signed

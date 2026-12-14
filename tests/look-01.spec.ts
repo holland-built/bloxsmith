@@ -235,7 +235,7 @@ test('a new change reference closes the review; the one reviewed is the one sent
 });
 
 for (const [what, status, body, said, heading] of [
-  ['403', 403, { ok: false, error: 'operator required' }, 'You need permission to make changes. Check Settings > Write access.', 'Nothing was changed'],
+  ['403', 403, { ok: false, error: 'operator required' }, 'You need permission to make changes. Check Settings > Allow changes.', 'Nothing was changed'],
   ['428', 428, { ok: false, error: 'This account needs a change reference. Nothing was changed.' }, 'This account needs a change reference. Nothing was changed.', 'Nothing was changed'],
   ['not sent', 400, { ok: false, outcome: 'not-sent', error: 'Infoblox actions are not available' }, 'Infoblox actions are not available', 'Nothing was changed'],
   ['unknown outcome', 502, { ok: false, outcome: 'unknown', error: 'timed out, but nothing was sent back' }, 'this may or may not have happened', 'No clear answer from Infoblox'],
@@ -400,7 +400,7 @@ for (const [way, first, then, event] of [
   await page.goto('/#incidents');
   const on = page.locator('[data-action-status]:enabled');
   if (first === A) await expect(on).toHaveCount(2);
-  else await expect(queue(page)).toContainText('is read-only');
+  else await expect(queue(page)).toContainText('is look only');
   reply = then;
   await page.evaluate((name) => window.dispatchEvent(Object.assign(new Event(name), { tenant: 'sample-b' })), event);
   await expect(on).toHaveCount(0);
@@ -409,7 +409,7 @@ for (const [way, first, then, event] of [
     await page.waitForTimeout(500);
     await expect(on).toHaveCount(0);
   }
-  await expect(queue(page)).not.toContainText('is read-only');
+  await expect(queue(page)).not.toContainText('is look only');
   reply = then === 'held' ? B : A;
   held.forEach((go) => go());
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -435,7 +435,7 @@ test('step 24 recheck: a permission read that is never answered turns the button
 test('a look-only account opens no review', async ({ page }) => {
   const w = await world(page, { ...A, writable: false });
   await page.goto('/#incidents');
-  await expect(queue(page)).toContainText('Sample Company is read-only. Resolve and Reopen are off.');
+  await expect(queue(page)).toContainText('Sample Company is look only. Resolve and Reopen are off.');
   for (const [r, verb] of [[OPEN, 'Resolve'], [DONE, 'Reopen']] as const) {
     await expect(row(page, r).getByRole('button', { name: verb, exact: true })).toBeDisabled();
     await row(page, r).getByRole('button', { name: verb, exact: true }).dispatchEvent('click');

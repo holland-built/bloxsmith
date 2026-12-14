@@ -38,7 +38,7 @@ import ScrollBox from '../components/ScrollBox.jsx'
 // them, each with what it means for someone visiting one of the sites.
 const ACTIONS = [
   { id: 'action_block', label: 'Block', says: 'People cannot reach these websites. Each attempt is logged.' },
-  { id: 'action_allow', label: 'Allow', says: 'These websites are always allowed, even if a threat feed lower down would block them.' },
+  { id: 'action_allow', label: 'Allow', says: 'These websites are always allowed, even if a threat list lower down would block them.' },
   { id: 'action_log', label: 'Log only', says: 'Nothing is blocked. Each visit is logged so you can see who goes there.' },
   { id: 'action_redirect', label: 'Redirect', says: 'People are sent to a block page instead. Each attempt is logged.' },
   { id: 'action_block_nolog', label: 'Block without logging', says: 'People cannot reach these websites, and nothing is logged.' },
@@ -161,6 +161,7 @@ function ThreatView({ threats, riskyOk, onRisky, uncheckedOk, onUnchecked }) {
           </ScrollBox>
         </>
       )}
+      <p>After a change here, preview again.</p>
       {unchecked > 0 && (
         <label className="flex items-start gap-2">
           <input type="checkbox" className="ax-choice" checked={uncheckedOk} onChange={(e) => onUnchecked(e.target.checked)} />
@@ -204,12 +205,15 @@ function PlanView({ plan, threatProps, left, apply }) {
   const never = plan.never_add_left_out
     ? `${plural(plan.never_add_left_out, 'website')} on the never-add list ${plan.never_add_left_out === 1 ? 'is' : 'are'} left out.`
     : ''
+  // A handful of names is said outright; a long list folds.
+  const few = sample?.length > 0 && sample.length <= 5
   if (!lines.length) {
     return <><ThreatView threats={plan.threats} {...threatProps} /><p role="status" className="text-copy">{plan.threats?.risky?.length || plan.threats?.unchecked ? `No changes are ready for ${list.name} and ${policy.name}. Review any websites left out above.` : `Every website is already in ${list.name}, and ${policy.name} already uses it (rule ${policy.existing_rule}), so nothing changes.`}</p></>
   }
   return (
     <WritePreview lines={lines} tech={tech} apply={apply}>
       <div className="mb-3 flex flex-col gap-3 text-copy">
+        {few && <p className="break-words" data-adding=""><b>{sample.length === 1 ? 'Website' : 'Websites'} to add:</b> {sample.join(', ')}</p>}
         <ListReach list={list} policy={policy} />
         {!policy.adds_rule && <p>{policy.name} already uses {list.name} (rule {policy.existing_rule}), so the policy does not change.</p>}
         {never && (left.length === plan.never_add_left_out ? <Counted list={left}>{never}</Counted> : <p className="text-note text-muted">{never}</p>)}
@@ -227,7 +231,7 @@ function PlanView({ plan, threatProps, left, apply }) {
           </ol>
           </ScrollBox>
         </div>
-        {sample?.length > 0 && (
+        {sample?.length > 0 && !few && (
           <details>
             <summary className="cursor-pointer">The first {plural(sample.length, 'website')} to be added</summary>
             <p className="mt-1 text-note text-muted break-words">{sample.join(', ')}</p>
@@ -813,7 +817,7 @@ function SiteLists() {
           </Field>
 
           </> },
-          { title: 'Check', short: 'Preview', write: true, body: <p>Review the websites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
+          { title: 'Check', short: 'Preview', write: true, body: <p>Review the websites and the rule below. Nothing changes until you apply it.</p> },
           { title: 'Done', short: 'Result', body: <p role="status">{flow.message}</p> },
         ]} />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.off} />}

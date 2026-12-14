@@ -13,18 +13,18 @@ export async function expectBoundedScroll(list: Locator, last: Locator, max: num
     for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (/(auto|scroll)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 1) {
-        return { height: n.clientHeight, tab: n.getAttribute('tabindex'), role: n.getAttribute('role'), label: n.getAttribute('aria-label'), overscroll: s.overscrollBehaviorY };
+        return { height: n.clientHeight, tab: n.getAttribute('tabindex'), role: n.getAttribute('role'), label: n.getAttribute('aria-label') };
       }
     }
     return null;
   });
   expect(box, 'a scrolling box around the list').not.toBeNull();
   expect(box!.height).toBeLessThanOrEqual(max + 2);
-  expect(box!.overscroll).toBe('contain');
+  // The box marks itself on the first frame after its rows arrive.
   await expect.poll(() => list.evaluate((el) => {
-    for (let n = el.parentElement; n; n = n.parentElement) if (n.hasAttribute('data-scroll-box')) return [n.getAttribute('tabindex'), n.getAttribute('role'), !!n.getAttribute('aria-label')].join(',');
+    for (let n = el.parentElement; n; n = n.parentElement) if (n.hasAttribute('data-scroll-box')) return [n.getAttribute('tabindex'), n.getAttribute('role'), !!n.getAttribute('aria-label'), getComputedStyle(n).overscrollBehaviorY].join(',');
     return '';
-  })).toBe('0,group,true');
+  })).toBe('0,group,true,contain');
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
 }

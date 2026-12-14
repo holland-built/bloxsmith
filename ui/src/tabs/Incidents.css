@@ -51,3 +51,10 @@ tr:hover .inc-quiet:disabled { opacity: .5 }
   .inc-quiet { min-height: 24px }
   input.inc-seen { width: 24px; height: 24px }
 }
+
+/* "Show all", beside how many incidents a filter hides. */
+.inc-link { color: var(--color-link); text-decoration: underline; text-underline-offset: 2px }
+/* Status, priority and owner of one action, in words. */
+.inc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 12px; font-size: var(--text-copy) }
+.inc-facts dt { color: var(--color-muted); font-size: var(--text-label) } .inc-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere }
+@media (pointer: coarse) { .inc-link { min-height: 44px; padding: 0 8px } }

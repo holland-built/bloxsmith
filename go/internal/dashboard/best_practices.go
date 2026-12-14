@@ -106,7 +106,7 @@ func (s *Service) ddnsPostureCheck(ctx context.Context) bpCheck {
 	endpoints := []struct{ label, path string }{
 		{"DHCP global settings", "/api/ddi/v1/dhcp/global"},
 		{"DHCP configuration profiles", "/api/ddi/v1/dhcp/config_profile/profiles"},
-		{"DHCP subnet profiles", "/api/ddi/v1/dhcp/config_profile/subnets"},
+		{"DHCP network profiles", "/api/ddi/v1/dhcp/config_profile/subnets"},
 	}
 	readErrors := []string{}
 	for _, endpoint := range endpoints {
@@ -183,7 +183,7 @@ func unknown(c bpCheck, readOK bool, what string) bpCheck {
 func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 	c := bpCheck{
 		ID: "hosts-down", Severity: "high", Link: "#infra",
-		Why: "These are the on-prem hosts. A host that's down serves nothing, and its zones and subnets lean on the others.",
+		Why: "These are the on-prem hosts. A host that's down serves nothing, and its zones and networks lean on the others.",
 	}
 	var items []map[string]any
 	for _, r := range hosts {

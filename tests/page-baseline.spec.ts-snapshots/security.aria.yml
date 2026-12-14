@@ -1,12 +1,7 @@
 - main "Security events page":
   - heading "Security events" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: Review threats and devices exposed to risk.
-  - term: When to use it
-  - definition: Use it when a security event needs a closer look.
-  - term: What it can change
-  - definition: Changes your Infoblox Block and Unblock change a website list, after you review the change.
+  - group: Review threats and devices exposed to risk. Changes your Infoblox About this page
   - region "Headline numbers":
     - button "Critical or high 3 events"
     - text: 1 critical, 2 high
@@ -19,8 +14,8 @@
     - button "Credentials 2 suppliers 9 exposed"
     - text: Credentials exposed across the suppliers Axur monitors
   - button "Arrange panels"
-  - button "About Triage inbox": ⓘ
-  - button "Options for Triage inbox": ⋯
+  - button "About Events to check": ⓘ
+  - button "Options for Events to check": ⋯
   - region "Latest requests":
     - heading "Latest requests" [level=2]
     - text: 2 of 2
@@ -73,7 +68,7 @@
     - definition: baseline-device-a
     - term: Network
     - definition: baseline-net-a
-    - term: Threat feed
+    - term: Threat list
     - definition: baseline-feed
     - term: Matched on
     - definition: baseline-indicator-1
@@ -101,15 +96,15 @@
   - text: /critical 1 high 2 medium 3 low 4 Info or no severity \d+/
   - application "Threat events by hour chart": /\d+ AM 3 AM 6 AM 9 AM \d+ PM 3 PM 6 PM 9 PM 1 1/
   - text: /Showing the newest 2 of \d+ events\./
-  - heading "Threat feed activity" [level=2]
+  - heading "Threat list activity" [level=2]
   - text: Last 7 days
-  - 'button "About: Threat feed activity"': "About: ⓘ"
-  - 'button "Options: Threat feed activity"'
+  - 'button "About: Threat list activity"': "About: ⓘ"
+  - 'button "Options: Threat list activity"'
   - strong: /\d+/
   - text: blocked
   - strong: "0"
   - text: allowed
-  - application "Threat feed activity chart": /Dec \d+ Dec \d+ \d+ 0 0 0/
+  - application "Threat list activity chart": /Dec \d+ Dec \d+ \d+ 0/
   - heading "Threat insights" [level=2]
   - text: "1"
   - 'button "About: Threat insights"': "About: ⓘ"
@@ -178,29 +173,29 @@
   - 'button "About: Exposures"': "About: ⓘ"
   - 'button "Options: Exposures"'
   - text: No exposures found
-  - heading "Asset risk" [level=2]
-  - 'button "About: Asset risk"': "About: ⓘ"
-  - 'button "Options: Asset risk"'
-  - text: No asset risk scores found
+  - heading "Device risk" [level=2]
+  - 'button "About: Device risk"': "About: ⓘ"
+  - 'button "Options: Device risk"'
+  - text: No device risk scores found
   - heading "Exposure by severity" [level=2]
   - 'button "About: Exposure by severity"': "About: ⓘ"
   - 'button "Options: Exposure by severity"'
   - text: No exposures found
-  - heading "Asset insights" [level=2]
-  - 'button "About: Asset insights"': "About: ⓘ"
-  - 'button "Options: Asset insights"'
+  - heading "Device insights" [level=2]
+  - 'button "About: Device insights"': "About: ⓘ"
+  - 'button "Options: Device insights"'
   - text: /Total findings \d+ baseline/
   - heading "Exposed surface" [level=2]
   - text: 0 hostnames · 0 IPs
   - 'button "About: Exposed surface"': "About: ⓘ"
   - 'button "Options: Exposed surface"'
   - text: Showing 0 of 0 No hostnames found Showing 0 of 0 No IP addresses found
-  - heading "Assets checked for exposure" [level=2]
-  - 'button "About: Assets checked for exposure"': "About: ⓘ"
-  - 'button "Options: Assets checked for exposure"'
-  - text: No assets found
+  - heading "Devices checked for exposure" [level=2]
+  - 'button "About: Devices checked for exposure"': "About: ⓘ"
+  - 'button "Options: Devices checked for exposure"'
+  - text: No devices found
   - heading "Security inventory" [level=2]
   - text: what is configured
   - 'button "About: Security inventory"': "About: ⓘ"
   - 'button "Options: Security inventory"'
-  - text: Security policies 2 Threat feeds 4 Named lists 3 Devices with the Infoblox app status unknown 9 Servers sharing one address none configured 0
+  - text: Security policies 2 Threat lists 4 Named lists 3 Devices with the Infoblox app status unknown 9 Servers sharing one address none configured 0

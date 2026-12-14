@@ -45,7 +45,7 @@ test('Network: the band counts are the chart\'s own bands, from the same rows', 
     totals: { subnets: 40, subnetsCrit: 1, subnetsWarn: 3 },
   })));
   await page.goto('/#network');
-  await expect(headline(page, /^Subnets 40$/)).toBeVisible();
+  await expect(headline(page, /^Networks 40$/)).toBeVisible();
   // 91 is 90 or more; 88 and 72 are in 70–89, as the chart draws them. 88 is
   // the one that moved: it was "over 85", and red, until 2026-10-04.
   await expect(headline(page, /^≥90% 1$/)).toBeVisible();
@@ -66,7 +66,7 @@ test('Network: when the server capped its at-risk read, the bands say they count
 test('Network, Infra: a dead /api/data is a dash in the strip, never 0', async ({ page }) => {
   await page.route('**/api/data*', dead);
   for (const [tab, labels] of [
-    ['network', [/^Subnets/, /^≥90%/, /^70–89%/]],
+    ['network', [/^Networks/, /^≥90%/, /^70–89%/]],
     ['infra', [/^Hosts/, /^Not online/, /^Review/, /^Unknown/]],
   ] as const) {
     await page.goto(`/#${tab}`);

@@ -28,7 +28,7 @@ test('Reserve an IP says why Preview is off, and the reason goes as each one is 
   await panel.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
   await panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' }).check();
   await expect(panel.getByText(
-    "To preview, pick another block (this one has no subnets), type a Name (it becomes the DNS name), pick a DNS zone and type the device's MAC address.",
+    "To preview, pick another block (this one has no networks), type a Name (it becomes the DNS name), pick a DNS zone and type the device's MAC address.",
   )).toBeVisible();
 
   await pickOption(panel.getByRole('combobox', { name: 'Address block' }), '');

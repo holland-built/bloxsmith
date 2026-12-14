@@ -30,26 +30,28 @@ async function prepare(page, dhcpBody: unknown = dhcp) {
   return requests;
 }
 
-test('one closed line per name, opened by keyboard, with search and no re-read', async ({ page }) => {
+test('one row per name with its detail beside it, opened by keyboard, with search and no re-read', async ({ page }) => {
   const requests = await prepare(page);
   await page.goto('/#protected-names');
-  const screen = page.getByRole('region', { name: 'Production DNS comparison' });
-  const lines = screen.locator('details > summary');
+  const screen = page.getByRole('region', { name: 'Risky names on this account' });
+  const lines = screen.locator('.ev-row');
+  const detail = screen.locator('.ev-detail');
   await expect(lines).toHaveCount(3);
-  await expect(lines.nth(0)).toContainText('Option 252 on 1 subnet');
+  await expect(lines.nth(0)).toContainText('Option 252 on 1 network');
   await expect(lines.nth(1)).toContainText('autodiscover');
-  await expect(screen.locator('table')).toHaveCount(0);
-  await lines.nth(0).focus();
+  // One table at a time: the picked name's.
+  await expect(screen.locator('table')).toHaveCount(1);
+  await lines.nth(1).focus();
   await page.keyboard.press('Enter');
-  await expect(screen.locator('details[open]')).toContainText('NIOS Grid Boston, view Internal');
-  await expect(screen.locator('details[open]')).toContainText('http://10.1.2.3/wpad.dat');
-  await expect(screen.locator('details[open] details')).toHaveCount(0);
+  await expect(detail.getByRole('heading', { name: 'autodiscover' })).toBeFocused();
+  await lines.nth(0).focus();
   await page.keyboard.press('Space');
-  await expect(screen.locator('details[open]')).toHaveCount(0);
+  await expect(detail).toContainText('NIOS Grid Boston, view Internal');
+  await expect(detail).toContainText('http://10.1.2.3/wpad.dat');
   await lines.nth(2).click();
-  await expect(screen.locator('details[open] tbody tr')).toHaveCount(50);
+  await expect(detail.locator('tbody tr')).toHaveCount(50);
   await screen.getByRole('button', { name: 'Show all 60' }).click();
-  await expect(screen.locator('details[open] tbody tr')).toHaveCount(60);
+  await expect(detail.locator('tbody tr')).toHaveCount(60);
   await screen.getByLabel('Search names').fill('isatap');
   await expect(lines).toHaveCount(1);
   await expect(lines.first()).toContainText('Not found');
@@ -70,9 +72,9 @@ test('a failed DHCP read says could not check and never counts as clear', async 
   await prepare(page, { ok: false, errors: ['Could not read the DHCP subnet list'], names: {} });
   await page.goto('/#protected-names');
   await expect(page.getByRole('alert')).toContainText('Could not check everything');
-  const screen = page.getByRole('region', { name: 'Production DNS comparison' });
+  const screen = page.getByRole('region', { name: 'Risky names on this account' });
   await expect(screen).toContainText('0 clear');
-  await expect(screen.locator('summary').filter({ hasText: 'isatap' })).toContainText('Could not check');
+  await expect(screen.locator('.ev-row').filter({ hasText: 'isatap' })).toContainText('Could not check');
 });
 
 test('the separate demo sandbox only sends sample actions to its demo endpoint', async ({ page }) => {
@@ -146,8 +148,8 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
     await prepare(page);
     await page.goto('/#protected-names');
-    await page.locator('.pn-compare summary').filter({ hasText: 'wpad' }).click();
-    await expect(page.locator('.pn-compare details[open]')).toBeVisible();
+    await page.locator('.pn-compare .ev-row').filter({ hasText: 'wpad' }).click();
+    await expect(page.getByRole('region', { name: 'wpad details' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

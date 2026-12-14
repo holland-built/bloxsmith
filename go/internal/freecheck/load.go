@@ -76,7 +76,7 @@ type list struct {
 var (
 	listSpaces  = list{path: "/api/ddi/v1/ipam/ip_space", fields: "id,name", noun: "IP space"}
 	listBlocks  = list{path: "/api/ddi/v1/ipam/address_block", fields: "id,space,address,cidr", noun: "address block"}
-	listSubnets = list{path: "/api/ddi/v1/ipam/subnet", fields: "id,space,address,cidr", noun: "subnet"}
+	listSubnets = list{path: "/api/ddi/v1/ipam/subnet", fields: "id,space,address,cidr", noun: "network"}
 	listRanges  = list{path: "/api/ddi/v1/ipam/range", fields: "id,space,start,end", noun: "DHCP range"}
 	listFixed   = list{path: "/api/ddi/v1/dhcp/fixed_address", fields: "id,ip_space,address", noun: "reservation"}
 	listHosts   = list{path: "/api/ddi/v1/ipam/address", fields: "id,address,space,host", noun: "host", filter: "host!=null"}

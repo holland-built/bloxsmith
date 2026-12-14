@@ -77,7 +77,7 @@ func (d *Deps) labEngine(r *http.Request) (*lab.Engine, string) {
 				return fmt.Errorf("operator role required")
 			}
 			if d.Vault == nil || !d.Vault.WriteAllowed(tenant) {
-				return fmt.Errorf("this account is read-only. Turn writing on in Settings, then try again")
+				return fmt.Errorf("this account is look only. Turn on Allow changes in Settings, then try again")
 			}
 			return nil
 		},

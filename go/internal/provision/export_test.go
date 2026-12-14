@@ -297,7 +297,7 @@ func TestSiteTeardownRefusesAndDeletesNothingWhenExportCannotBeWritten(t *testin
 			wantSub: "could not create the directory",
 		},
 		{
-			// The dir exists but is read-only, so the file cannot be opened.
+			// The dir exists but is look only, so the file cannot be opened.
 			name: "directory not writable",
 			setup: func(t *testing.T) (string, string) {
 				dir := filepath.Join(t.TempDir(), "ro")

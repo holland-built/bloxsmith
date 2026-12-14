@@ -201,7 +201,7 @@ test('a deep link whose id does not come back fills the search and picks nothing
   await expect(page.getByPlaceholder('Find by name, comment or full network address')).toHaveValue('10.1.0.0');
   await expect(page.getByRole('button', { name: '10.1.0.0/16' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Delete Subnet' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete Network' })).toHaveCount(0);
   // Nothing picked: no way back to "new" is offered, because it is new.
   await expect(page.getByRole('button', { name: 'Choose a different item' })).toHaveCount(0);
 });

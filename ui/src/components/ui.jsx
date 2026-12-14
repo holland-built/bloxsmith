@@ -446,7 +446,9 @@ function applyLayout(grid, items, overrides) {
     const id = panelIdOf(el)
     let need = entry?.need ?? null
     if (need != null && id) rememberNeed(id, need)
-    else if (need == null && id) need = readNeeds()[id] ?? null
+    // A panel with fit={false} keeps its own width, also where this browser
+    // remembers a narrower one from before.
+    else if (need == null && id && el.dataset.fit !== 'off') need = readNeeds()[id] ?? null
     const measuredSpan = need != null ? spanFor(need) : null
     // trackCount is read live above, so a saved span 6 clamps to 2 on the base
     // grid and back to 6 at xl — the ResizeObserver below re-runs this across
@@ -1761,6 +1763,9 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
 
       const ac = new AbortController()
       const { signal } = ac
+      // The menu lies over the panel. Where that is a link (the five key numbers),
+      // the browser starts dragging the link and takes the pointer away from this.
+      document.addEventListener('dragstart', (ev) => ev.preventDefault(), { capture: true, signal })
 
       // Nothing is created until the pointer has actually travelled. Below the
       // threshold this is a click on a button, and a button that is also a
@@ -2406,6 +2411,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     <div
       ref={setRef}
       data-panel-id={panelId}
+      data-fit={fitEnabled ? undefined : 'off'}
       // `relative` is the positioning context for the resize hotspot below.
       // It is inert on its own — no offsets are set on the card itself — so it
       // changes no geometry, and the hotspot is absolutely positioned, so it
@@ -2603,7 +2609,7 @@ function HiddenPanelsRow({ groupKey, label, n }) {
       className="col-span-2 md:col-span-4 xl:col-span-6 flex flex-wrap items-center gap-2 rounded-surface border border-dashed border-card-border px-3 py-2 text-note text-muted"
     >
       <span>
-        {n} panel{n === 1 ? '' : 's'} hidden — no {label} service detected on this tenant
+        {n} panel{n === 1 ? '' : 's'} hidden — no {label} service detected on this account
       </span>
       <button
         type="button"
@@ -2758,6 +2764,7 @@ export function PreviewApply({
   applyLabel = 'Apply',
   busyLabel = 'Working…',
   destructive = false,
+  unclear = false, // no clear answer: a warning, not a failure
   error,
   message,
   part = 'all',
@@ -2835,7 +2842,7 @@ export function PreviewApply({
         <div
           role="alert"
           className="text-copy rounded-control px-3 py-2"
-          style={{ background: 'var(--pill-crit-bg)', color: 'var(--pill-crit-fg)', border: `1px solid ${COLORS.crit}` }}
+          style={{ background: `var(--pill-${unclear ? 'warn' : 'crit'}-bg)`, color: `var(--pill-${unclear ? 'warn' : 'crit'}-fg)`, border: `1px solid ${unclear ? COLORS.warn : COLORS.crit}` }}
         >
           {error}
         </div>

@@ -7,7 +7,7 @@ import { useServerEnd } from '../lib/runMark.js'
 
 const RunOutcome = lazy(() => import('./RunOutcome.jsx'))
 const PRESS = { make: 'Make demo data', remove: 'Tear down demo' }
-const SITE_PRESS = { make: 'Provision site', remove: 'Tear down this site' }
+const SITE_PRESS = { make: 'Build site', remove: 'Tear down this site' }
 const MOVED = ['bx:tenant-changed', 'bx:write-target', 'bx:token-changed']
 
 // Read with authFetch: only someone who may run the job is sent what it did,

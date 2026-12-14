@@ -78,7 +78,7 @@ async function expectLanded(page: Page, panel: string) {
 }
 
 const CASES = [
-  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 subnets are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
+  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 networks are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
   { name: 'security', hash: '#security?severity=high', panel: 'security-triage-inbox', text: 'Showing 3 critical or high events, critical first.', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
   { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /Showing 1 zone with this problem/, rows: ['low.example.'], cleared: /#dns$/ },
   { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: 'Showing 2 zones with DNS timing problems.', rows: ['low.example.', 'neg.example.'], cleared: /#dns$/ },
@@ -119,7 +119,7 @@ test('a failed read never claims there are none', async ({ page }) => {
   await page.route('**/api/csp/dnssec*', (r) => json(r, { status: 'error', rows: [] }));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'error', events: [], counts: { critical: 0, high: 0 } }));
   await page.goto('/#network?minUtil=70&links=1');
-  await expect(line(page, 'network-exhaustion')).toContainText('Could not load subnets', { timeout: 30_000 });
+  await expect(line(page, 'network-exhaustion')).toContainText('Could not load networks', { timeout: 30_000 });
   await page.goto('/#security?severity=high');
   await expect(line(page, 'security-triage-inbox')).toContainText('Could not load security events');
   await page.goto('/#dns?issues=dnssec');
@@ -139,7 +139,7 @@ test('a filter that matches nothing says so', async ({ page }) => {
   await page.route('**/api/csp/dnssec*', (r) => json(r, { status: 'ok', rows: [DNSSEC.rows[0]] }));
   await page.route('**/api/hub/security*', (r) => json(r, { ...PLAIN_HUB, counts: { critical: 0, high: 0, medium: 2, low: 0 }, events: [ev('m.example', 'MEDIUM', 0)] }));
   await page.goto('/#network?minUtil=70&links=1');
-  await expect(line(page, 'network-exhaustion')).toContainText('No subnets 70% full or more.');
+  await expect(line(page, 'network-exhaustion')).toContainText('No networks 70% full or more.');
   await page.goto('/#security?severity=high');
   await expect(line(page, 'security-triage-inbox')).toContainText('No critical or high events in the last hour.');
   await page.goto('/#dns?issues=dnssec');
@@ -180,7 +180,7 @@ test('a capped security read with none found does not claim the whole hour', asy
 
 // A first read that works and holds no matches, then a poll that fails.
 for (const c of [
-  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', failed: 'Could not load subnets', none: 'No subnets' },
+  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', failed: 'Could not load networks', none: 'No networks' },
   { name: 'zones', hash: '#dns?issues=1', panel: 'dns-zones', failed: 'Could not load zones', none: 'No zones' },
 ]) {
   test(`a failed refresh with no matches on screen shows the failure: ${c.name}`, async ({ page }) => {
@@ -199,7 +199,7 @@ for (const c of [
     await page.clock.runFor(31_000);
     await expect(line(page, c.panel)).toContainText(c.failed, { timeout: 15_000 });
     await expect(line(page, c.panel)).not.toContainText(c.none);
-    await expect(page.locator(`[data-panel-id="${c.panel}"]`)).not.toContainText(/no (subnets|zones) match/);
+    await expect(page.locator(`[data-panel-id="${c.panel}"]`)).not.toContainText(/no (networks|zones) match/);
   });
 }
 
@@ -212,14 +212,14 @@ for (const c of [
     await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), subnets: [SUBNETS[3]], _totals: { ...dataPayload()._totals, ...c.totals } }));
     await page.goto('/#network?minUtil=70&links=1');
     const l = line(page, 'network-exhaustion');
-    await expect(l).toContainText('None found in the subnets loaded. Not every subnet could be read, so some may be 70% full or more.');
+    await expect(l).toContainText('None found in the networks loaded. Not every network could be read, so some may be 70% full or more.');
   });
 
   test(`a partial subnet list says why it may be short: ${c.name}`, async ({ page }) => {
     await world(page);
     await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), subnets: [SUBNETS[0], SUBNETS[3]], _totals: { ...dataPayload()._totals, ...c.totals } }));
     await page.goto('/#network?minUtil=70&links=1');
-    await expect(line(page, 'network-exhaustion')).toContainText('1 subnet is 70% full or more. Not every subnet could be read, so there may be more.', { timeout: 20_000 });
+    await expect(line(page, 'network-exhaustion')).toContainText('1 network is 70% full or more. Not every network could be read, so there may be more.', { timeout: 20_000 });
   });
 }
 

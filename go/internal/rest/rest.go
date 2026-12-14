@@ -639,9 +639,9 @@ type UpstreamError struct {
 // includes Snippet, which may carry sensitive upstream response content.
 func (e *UpstreamError) Error() string {
 	if e.Status > 0 {
-		return fmt.Sprintf("upstream %s error (status %d) on %s", e.Category, e.Status, e.Path)
+		return fmt.Sprintf("Infoblox %s error (status %d) on %s", e.Category, e.Status, e.Path)
 	}
-	return fmt.Sprintf("upstream %s error on %s", e.Category, e.Path)
+	return fmt.Sprintf("Infoblox %s error on %s", e.Category, e.Path)
 }
 
 // Public is one sanitized sentence fit to show a user — no path, no snippet.

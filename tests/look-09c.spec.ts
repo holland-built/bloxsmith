@@ -11,8 +11,8 @@ const DOUBT = 'The last try may have worked. Check before you make it again.';
 const SITE = { site: 'amer-lab', subnets: [{ id: 'ipam/subnet/1', address: '10.1.0.0/24', name: 'users' }] };
 const SUBNET = { id: 'ipam/subnet/9', address: '10.10.1.0', cidr: 24 };
 const JOBS = {
-  network: { path: '/api/provision/stream', panel: 'provision-subnet-request', make: 'Provision', plan: { subnet: { ...SUBNET, id: null } }, end: { done: true, subnet: SUBNET }, record: null },
-  branch: { path: '/api/provision/site/stream', panel: 'provision-site-request', make: 'Provision site', plan: { result: { ...SITE, dry_run: true } }, end: { done: true, result: SITE }, record: { site: 'amer-lab' } },
+  network: { path: '/api/provision/stream', panel: 'provision-subnet-request', make: 'Create network', plan: { subnet: { ...SUBNET, id: null } }, end: { done: true, subnet: SUBNET }, record: null },
+  branch: { path: '/api/provision/site/stream', panel: 'provision-site-request', make: 'Build site', plan: { result: { ...SITE, dry_run: true } }, end: { done: true, result: SITE }, record: { site: 'amer-lab' } },
   demo: { path: '/api/provision/seed-demo/stream', panel: 'provision-seed-request', make: 'Make demo data', plan: { succeeded: 1, failed: 0, skipped: 0, total: 1 }, end: { done: true, succeeded: 1, failed: 0, skipped: 0, total: 1 }, record: { regions: ['amer', 'emea', 'apac'] } },
 } as const;
 type Id = keyof typeof JOBS;
@@ -40,7 +40,7 @@ async function reviewed(page: Page, id: Id) {
     await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), 'ipam/address_block/look');
   } else if (id === 'branch') await pickOption(box.locator('select').filter({ has: page.locator('option[value="amer/lab/look.yaml"]') }), 'amer/lab/look.yaml');
   await box.getByRole('button', { name: 'Preview', exact: true }).click();
-  const go = box.getByRole('button', { name: /^(Make|Provision|Build)/ }).last();
+  const go = box.getByRole('button', { name: /^(Make|Create network|Build)/ }).last();
   await expect(go).toBeEnabled();
   return { box, go };
 }
@@ -76,7 +76,7 @@ for (const id of IDS) {
     const ends: Record<string, object[]> = {
       made: [STEP, JOBS[id].end],
       refused: [{ error: 'This was previewed on another Infoblox account, so nothing was made.', outcome: 'not-sent' }],
-      failed: [STEP, id === 'network' ? { error: 'the subnet allocation was refused: the block is full — nothing was created' } : { error: 'Infoblox refused the network.', rollback: { outcome: 'complete', attempted: 1, deleted: 1, residual: [] } }],
+      failed: [STEP, id === 'network' ? { error: 'the network allocation was refused: the block is full — nothing was created' } : { error: 'Infoblox refused the network.', rollback: { outcome: 'complete', attempted: 1, deleted: 1, residual: [] } }],
     };
     const frames: object[] = [];
     const w = await world(page, id, frames);
@@ -85,14 +85,14 @@ for (const id of IDS) {
       w.changes.length = 0;
       const { box, go } = await reviewed(page, id);
       await go.click();
-      await expect(box.getByRole(how === 'made' ? 'status' : 'alert').filter({ hasText: how === 'made' ? /made|provisioned/i : /nothing was|refused/ }).first()).toBeVisible();
+      await expect(box.getByRole(how === 'made' ? 'status' : 'alert').filter({ hasText: how === 'made' ? /made|Created network|Site built\./i : /nothing was|refused/ }).first()).toBeVisible();
       await expect(box.locator('[data-job-stop]'), how).toHaveCount(0);
       await steps(page, id, true);
       expect(w.changes, how).toHaveLength(1);
     }
   });
   test(`1: ${id}: an end that is not clear keeps the mark`, async ({ page }) => {
-    const w = await world(page, id, [STEP, id === 'network' ? { error: 'the subnet allocation got no clear answer (status 502), so a subnet may or may not have been created.' }
+    const w = await world(page, id, [STEP, id === 'network' ? { error: 'the network allocation got no clear answer (status 502), so a network may or may not have been created.' }
       : { error: 'No clear answer to create host web.', rollback: { outcome: 'unknown', attempted: 1, deleted: 1, residual: [], note: 'The last create got no clear answer, so it may exist.' } }]);
     const { box, go } = await reviewed(page, id);
     await go.click();
@@ -109,8 +109,9 @@ test('1: a second tab that had already previewed the same network cannot send it
   const two = await reviewed(other, 'network');
   await one.go.click();
   await expect(two.box.locator('[data-job-stop]')).toContainText(DOUBT);
-  await expect(two.box.getByRole('button', { name: /^(Make|Provision|Preview)/ })).toHaveCount(0);
-  expect(w.changes.length + w2.changes.length).toBe(1);
+  await expect(two.box.getByRole('button', { name: /^(Make|Create network|Build|Preview)/ })).toHaveCount(0);
+  // The mark is saved just before the change goes out, so the send can land after it.
+  await expect.poll(() => w.changes.length + w2.changes.length).toBe(1);
 });
 for (const id of ['branch', 'demo'] as const) test(`2: ${id}: a build the server is still running is shown as running, and its end takes the mark or leaves it`, async ({ page }) => {
   const job = { running: true, kind: 'make', ...JOBS[id].record, started: '', ended: null as string | null, frames: [STEP] as object[] };

@@ -26,7 +26,7 @@ import {
 // Every test here fails on v3.88.0, where there is no "…" button to find.
 
 const VIEW = '/api/views/__layout_overview';
-const PANELS = 8;
+const PANELS = 9;
 
 test.beforeEach(async ({ page, request }) => {
   await installBaselineWorld(page);
@@ -144,12 +144,12 @@ test('Take off the page hides the panel, and its menu is shut when the panel is 
 test('dragging Move out of the menu reorders the page and shuts the menu', async ({ page }) => {
   await gotoTab(page, 'overview', PANELS);
   const before = await domOrder(page);
-  expect(before[0]).toBe('dns-hero');
+  expect(before[1]).toBe('dns-hero');
 
   // The helper opens dns-hero's menu, presses on Move and drags: the same
   // gesture tests/layout-drag.spec.ts performs.
-  await dragOntoRightHalfOf(page, 'dns-hero', 1);
-  expect(await domOrder(page)).toEqual([before[1], before[0], ...before.slice(2)]);
+  await dragOntoRightHalfOf(page, 'dns-hero', 2);
+  expect(await domOrder(page)).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
   await expect(panelMenuList(page, 'dns-hero')).toBeHidden();
   await expect(panelMenuToggle(page, 'dns-hero')).toHaveAttribute('aria-expanded', 'false');
   // The press landed on Move, which is now out of sight. Its focus goes to the
@@ -166,15 +166,15 @@ test('by keyboard: Enter on Move starts a move, the menu stays open through it, 
   await tabToHandle(page, id);
   await page.keyboard.press('Enter');
   await expect(moveBtn(page, id)).toHaveAttribute('aria-pressed', 'true');
-  expect(await liveText(page)).toContain(`Position 1 of ${PANELS}`);
+  expect(await liveText(page)).toContain(`Position 2 of ${PANELS}`);
   // The keys are said on screen now, not only to a screen reader.
   await expect(moveBtn(page, id)).toContainText('arrow keys, then Enter');
 
   // An arrow press re-sorts the real DOM, which blurs the Move button. The
   // menu must not shut on that blur: it would take the button away mid-move.
   await page.keyboard.press('ArrowRight');
-  expect(await liveText(page)).toBe(`Moved to position 2 of ${PANELS}`);
-  expect(await domOrder(page)).toEqual([before[1], before[0], ...before.slice(2)]);
+  expect(await liveText(page)).toBe(`Moved to position 3 of ${PANELS}`);
+  expect(await domOrder(page)).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
   await expect(panelMenuList(page, id)).toBeVisible();
   expect(await activeHandlePanel(page)).toBe(id);
 

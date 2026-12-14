@@ -508,7 +508,7 @@ test('R1. Cancel and a subnet change stop an address check that is still running
   await expect(card.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
 });
 
-test('R1. changing the subnet stops an address check that is still running', async ({ page }) => {
+test('R1. changing the network stops an address check that is still running', async ({ page }) => {
   const gate = await holdCheck(page, ADDR_A.id);
   const card = await openTwoAddresses(page);
   await rowOf(card, ADDR_A.address).getByRole('button', { name: 'Release', exact: true }).click();

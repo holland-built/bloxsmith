@@ -28,7 +28,7 @@ import { domOrder, dragOntoRightHalfOf, gotoTab, liveText, tabToHandle } from '.
 const VIEW = '__layout_security';
 
 // Read off Security.jsx's <CardGrid layoutKey="security">, by hand. The first
-// three are one hiddenPanelGroup run, led by Triage Inbox.
+// three are one hiddenPanelGroup run, led by Events to check.
 const DECLARED = [
   'security-triage-inbox',
   'security-response-summary',

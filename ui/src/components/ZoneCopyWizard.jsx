@@ -1,15 +1,17 @@
 import TextInput from './ax/TextInput.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Wizard from './Wizard.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, PreviewApply } from './ui.jsx'
 import ChangeRefField from './ChangeRefField.jsx'
 import { authFetch, tokenFetch, withChangeRef, withToken } from '../lib/authFetch.js'
-import { useChangeRef, useWriteTarget } from '../lib/writeTarget.js'
+import { useChangeRef, useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
 import { canRemoveOriginal, groupCopyRows } from '../lib/zoneCopy.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from './ax/Select.jsx'
 import ScrollBox from './ScrollBox.jsx'
 import './ax/choices.css'
+import './wizard-review.css'
 
 const TH = 'text-left font-medium text-muted px-2 py-1 border-b border-line break-normal'
 const TD = 'px-2 py-1 border-b border-line align-top break-words'
@@ -40,6 +42,16 @@ function CheckTable({ plan }) {
   </>
 }
 
+// The last button of a step stands in the job's bottom row, beside Back, with
+// what has to be read first above both, as in every other job (WizardReview.jsx).
+function AtFoot({ apply }) {
+  const here = useRef(null)
+  const [foot, setFoot] = useState(null)
+  useEffect(() => { setFoot(here.current.closest('[data-wizard]').querySelector('.wizard-nav')) }, [])
+  return <span ref={here} hidden>{foot && apply(undefined, (lines, button) =>
+    <>{createPortal(lines, foot.firstChild)}{createPortal(button, foot.lastChild)}</>)}</span>
+}
+
 // `switched`: the page moved to another Infoblox account while a copy or a
 // removal ran, or after one ended. Its result is shown, and nothing more can be
 // started from it. onRunChange says whether one runs (busy) or has ended (done).
@@ -68,6 +80,7 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
   const stream = useRef(null)
   const cr = useChangeRef()
   const source = useWriteTarget()
+  const inUse = useReadOnly()
   const target = targets.tenants.find(t => t.id === tenant) || targets.tenants.find(t => t.current)
   const refNeeded = forceRef || target?.needs_ref
   const mayRemove = canRemoveOriginal(move, plan, result)
@@ -90,7 +103,8 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
   }, [tenant])
   useEffect(() => () => stream.current?.abort(), [])
   const done = status === 'applied'
-  useEffect(() => { onRunChange?.({ busy, done }); return () => onRunChange?.({ busy: false, done: false }) }, [busy, done, onRunChange])
+  // Before the screen is drawn, so the page always knows a copy is running once it says so.
+  useLayoutEffect(() => { onRunChange?.({ busy, done }); return () => onRunChange?.({ busy: false, done: false }) }, [busy, done, onRunChange])
 
   function clearPlan() {
     setPlan(null); setResult(null); setError(''); setProgress(null); setStatus('idle')
@@ -177,15 +191,15 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       </label>)}</fieldset>
       <p>A move copies and verifies first. Removing the original is a separate step.</p><p>Up to 5,000 records per zone.</p>
     </> },
-    { title: 'Where to', needs: [loading && 'Wait for the destinations to load.', !tenant && 'Choose a tenant.', !view && 'Choose a DNS view.', !fqdn.trim() && 'Enter the zone name there.'], onNext: check, body: <>
-      <label className="grid gap-1">Tenant<Select aria-label="Tenant" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
-        <option value="">Choose a tenant</option>{targets.tenants.map(t => <option key={t.id} value={t.id}>{t.current ? `This tenant (${t.label})` : t.label}{t.writable ? '' : ' (read only)'}</option>)}
+    { title: 'Where to', needs: [loading && 'Wait for the destinations to load.', !tenant && 'Choose an account.', !view && 'Choose a DNS view.', !fqdn.trim() && 'Enter the zone name there.'], onNext: check, body: <>
+      <label className="grid gap-1">Account<Select aria-label="Account" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
+        <option value="">Choose an account</option>{targets.tenants.map(t => <option key={t.id} value={t.id}>{t.current ? `This account (${t.label})` : t.label}{t.writable ? '' : ' (look only)'}</option>)}
       </Select></label>
       <label className="grid gap-1">DNS view<Select aria-label="DNS view" className={FIELD_CLS} value={view} disabled={loading} onChange={e => { clearPlan(); setView(e.target.value) }}>
         <option value="">{loading ? 'Loading views…' : 'Choose a DNS view'}</option>{targets.views.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
       </Select></label>
       <label className="grid gap-1">Zone name there<TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={fqdn} onChange={e => { clearPlan(); setFqdn(e.target.value) }} /></label>
-      {target?.writable === false && <p>That tenant is read only. You can check the copy, but it must allow changes before copying.</p>}
+      {target?.writable === false && <p>That account is look only. You can check the copy, but it must allow changes before copying.</p>}
       {error && <p role="alert" style={{ color: COLORS.crit }}>{error}</p>}
     </> },
     { title: 'Check', body: plan ? <>
@@ -197,7 +211,7 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       <p>{zone?.fqdn} to {fqdn} in {plan.dest?.label || target?.label}, {plan.dest?.view || view}.</p>
       {reference}
       <PreviewApply part="outcome" status={status} onApply={copy} applyLabel="Copy zone and records" error={error}
-        applyDisabled={!target?.writable || (refNeeded && !cr.valid)} applyNote={!target?.writable ? 'The destination must allow changes.' : 'Add a change reference to apply.'} />
+        applyDisabled={!target?.writable || (refNeeded && !cr.valid)} applyNote={!target?.writable ? 'The destination must allow changes.' : 'Add a change reference to apply.'}>{(apply) => <AtFoot apply={apply} />}</PreviewApply>
       {status === 'busy' && <div role="status"><p>{progress?.label || 'Copying the zone and records…'}</p>{progress?.total > 0 && <progress className="w-full" value={progress.done} max={progress.total} aria-label="Records copied" />}</div>}
       {outcome}
       {result && move && !mayRemove && <p style={{ color: COLORS.crit }}>Cannot remove the original. The copy must match with no clashes or unsupported records.</p>}
@@ -209,11 +223,11 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       {removePlan?.plan && <ScrollBox label="Scrollable list of what will be removed" className="max-h-[320px]"><ul>{removePlan.plan.map((r, i) => <li key={i}>{r.label || r.id}</li>)}</ul></ScrollBox>}
       {!removed && <label className="flex items-start gap-2"><input type="checkbox" className="ax-choice" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I have checked the copy and want to remove the original zone and its records.</label>}
       {reference}
-      {source.data?.writable === false && <p>The source tenant is read only. It must allow changes before the original can be removed.</p>}
+      {source.data?.writable === false && <p>The source account is look only. It must allow changes before the original can be removed.</p>}
       <PreviewApply status={removeState} onPreview={() => remove(true)} onApply={() => remove(false)} destructive
         previewLabel="Check removal" applyLabel="Remove the original" error={error}
         applyDisabled={!confirmed || source.checking || source.error || source.data?.writable !== true || (forceRef && !cr.valid)}
-        applyNote="Check the copy and confirm removal first." message={removed ? 'The original zone and its records were removed.' : null} />
+        applyNote="Check the copy and confirm removal first." message={removed ? 'The original zone and its records were removed.' : null}>{(apply) => <AtFoot apply={apply} />}</PreviewApply>
     </> }] : []),
   ]
 
@@ -228,7 +242,7 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
 
   return <div className="my-4 min-w-0">
     <div className="flex justify-end mb-2"><button type="button" className={`wizard-back ${FOCUS_RING}`} disabled={busy} onClick={onClose}>Close copy or move</button></div>
-    <Wizard id="zone-copy" title="Copy or move a DNS zone" steps={steps} flow={{ status: busy ? 'busy' : status }}
+    <Wizard id="zone-copy" title="Copy or move a DNS zone" tenant={inUse} steps={steps} flow={{ status: busy ? 'busy' : status }}
       onFinish={status === 'applied' && (!mayRemove || removed) ? onClose : undefined} finishLabel="Done" />
   </div>
 }

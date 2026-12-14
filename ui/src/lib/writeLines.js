@@ -56,7 +56,7 @@ const zoneSaid = (z) => bareZone(z) + (z?.inView ? `, DNS view ${z.inView}` : ''
 export function allocateLines({ reply, subnet, name = '', dnsName = '', zone, rtype = 'A', ticks = {}, spaceName = '' }) {
   const addrs = (Array.isArray(reply?.addresses) ? reply.addresses : []).map((a) => a?.address).filter(Boolean)
   if (!reply || !addrs.length) return { lines: [], tech: [], about: {}, dnsOn: false, ptrOn: false }
-  const where = cidrOf(subnet) || 'the subnet'
+  const where = cidrOf(subnet) || 'the network'
   const first = addrs[0]
   const fixed = reply.fixed_address
   const lines = []
@@ -127,7 +127,7 @@ export function siteLines({ res, server = false }) {
   for (const [i, n] of subnets.entries()) {
     lines.push({ key: `net${i}`, fixed: true, title: `Make network ${n.address}${n.name ? ` named ${n.name}` : ''}` })
   }
-  if (subnets.length) tech.push(`Create ${plural(subnets.length, 'subnet')}, each marked as made by Bloxsmith`)
+  if (subnets.length) tech.push(`Create ${plural(subnets.length, 'network')}, each marked as made by Bloxsmith`)
   for (const [i, r] of ranges.entries()) {
     lines.push({ key: `range${i}`, fixed: true, title: `Add DHCP range ${r.start} to ${r.end}`, sub: r.name ? `Named ${r.name}.` : undefined })
   }

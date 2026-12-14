@@ -152,9 +152,9 @@ export function useReadOnly() {
     const readOnly = known && data.writable === false
     const writable = known && !!data.writable
     const checking = !data && !t.error
-    const off = writable ? '' : readOnly ? 'This account is read-only'
+    const off = writable ? '' : readOnly ? 'This account is look only'
       : checking ? 'Checking whether this account allows changes' : 'Could not check whether this account allows changes'
-    return { blocked: !writable, off, readOnly, writable, data, id: data?.tenant, name: data?.label || data?.tenant || 'This tenant',
+    return { blocked: !writable, off, readOnly, writable, data, id: data?.tenant, name: data?.label || data?.tenant || 'This account',
       read: known ? 'known' : checking ? 'checking' : 'failed', reload }
   }, [t])
 }

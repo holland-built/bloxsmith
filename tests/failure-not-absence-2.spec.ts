@@ -73,23 +73,23 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
   });
 });
 
-// ---------- 3. Security → Threat Feed Activity (status:"error" folded into Empty) ----------
+// ---------- 3. Security → Threat List Activity (status:"error" folded into Empty) ----------
 
-test.describe('Security → Threat Feed Activity panel', () => {
+test.describe('Security → Threat List Activity panel', () => {
   test('status:"error" shows unavailable wording, not "no data"', async ({ page }) => {
     await page.route('**/api/csp/threats*', (route) => fulfillJson(route, { rows: [], status: 'error' }));
     await page.goto('/#security');
-    const card = page.locator('text=Threat Feed Activity').locator('..').locator('..');
-    await expect(card.getByText(/Couldn't load threat feed activity/i)).toBeVisible();
+    const card = page.locator('text=Threat List Activity').locator('..').locator('..');
+    await expect(card.getByText(/Couldn't load threat list activity/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
   test('a genuinely empty response still renders "no data"', async ({ page }) => {
     await page.route('**/api/csp/threats*', (route) => fulfillJson(route, { rows: [], status: 'ok' }));
     await page.goto('/#security');
-    const card = page.locator('text=Threat Feed Activity').locator('..').locator('..');
-    await expect(card.getByText(/^No threat feed activity found$/i)).toBeVisible();
-    await expect(card.getByText(/Couldn't load threat feed activity/i)).toHaveCount(0);
+    const card = page.locator('text=Threat List Activity').locator('..').locator('..');
+    await expect(card.getByText(/^No threat list activity found$/i)).toBeVisible();
+    await expect(card.getByText(/Couldn't load threat list activity/i)).toHaveCount(0);
   });
 });
 
@@ -135,7 +135,7 @@ test.describe('Topbar connection pill (ConnStatus _meta / _totals.degraded)', ()
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ hosts: 'error', subnets: 'error', leases: 'error' }, true)));
     await page.goto('/#overview');
     const pill = page.locator('span[title*="last data fetch"]');
-    await expect(pill).toContainText("Subnets, hosts, and address leases didn't load");
+    await expect(pill).toContainText("Networks, hosts, and address leases didn't load");
     await expect(pill).not.toContainText('empty');
   });
 

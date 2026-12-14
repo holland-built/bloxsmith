@@ -417,7 +417,7 @@ test('6: every panel is on the page in Advanced, and one click away in Novice', 
   await toView(page, 'Novice');
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
   await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('7 hosts · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown');
-  await expect(page.locator('.net-more').getByRole('link', { name: 'Discovered assets' })).toHaveAttribute('href', '#assets');
+  await expect(page.locator('.net-more').getByRole('link', { name: 'Discovered devices' })).toHaveAttribute('href', '#assets');
   for (const [name, id] of PANELS) {
     await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
     await fold(page, name).locator('summary').click();
@@ -504,6 +504,9 @@ test.describe('on a phone', () => {
 
 test('7: Overview\'s ten-day service history tells a day nobody read from a day with no problem', async ({ page }) => {
   await install(page, { services: [{ name: 'DNS', status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }, { name: 'DHCP', status: 'error', statusLabel: 'unavailable', meta: '', availability: 'error' }] });
+  // No zone has anything wrong, so DNS is clear.
+  const d = dataPayload();
+  await page.route('**/api/data*', (r) => r.fulfill({ json: { ...d, zones: d.zones.map((z) => ({ ...z, issues: [] })) } }));
   await page.goto('/#overview');
   const line = (name: string) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText(name, { exact: true }) });
   await expect(line('DNS').locator('.ov-day').last()).toHaveClass(/\bok\b/, { timeout: 20_000 });

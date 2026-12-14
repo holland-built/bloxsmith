@@ -102,6 +102,7 @@ test('Add to a page keeps show and colour when opened and reloaded', async ({ pa
     await expect(result(page).getByRole('button', { name: 'Sideways bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(result(page).getByRole('button', { name: 'Orange', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await result(page).getByRole('button', { name: 'Table', exact: true }).click();
+    await page.getByRole('button', { name: 'Check and save' }).click();
     await page.getByRole('button', { name: 'Save changes to Appearance check' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
     const changed = await (await request.get(`/api/views/${body.name}`)).json();
@@ -117,6 +118,7 @@ test('Replace keeps appearance on the page', async ({ page, request }) => {
   await result(page).getByRole('button', { name: 'Sideways bar', exact: true }).click();
   await result(page).getByRole('button', { name: 'Orange', exact: true }).click();
   const saving = page.waitForResponse(r => r.url().endsWith('/api/views') && r.request().method() === 'POST' && r.request().postDataJSON().chart);
+  await page.getByRole('button', { name: 'Check and replace' }).click();
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   const response = await saving;
   const body = response.request().postDataJSON();

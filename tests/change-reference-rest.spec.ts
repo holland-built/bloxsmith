@@ -205,7 +205,8 @@ for (const required of [true, false]) {
     const { writes, write } = await setup(page, required);
     await page.route('**/api/made/delete', (r) => r.request().postDataJSON().dry
       ? json(r, { ok: true, made: true, label: NAME, confirm: 'checked-code' })
-      : write(r, writes.length === 0 ? { ok: false, error: 'Test upstream refusal.' } : { ok: true }, writes.length === 0 ? 502 : 200));
+      // A clear refusal: only that may be sent again (no clear answer is looked at first).
+      : write(r, writes.length === 0 ? { ok: false, error: 'Test upstream refusal.' } : { ok: true }, writes.length === 0 ? 400 : 200));
     const row = await made(page);
     await gate(row, 'Delete it', required, 'delete');
     await gate(row, 'Try again', required, 'delete');

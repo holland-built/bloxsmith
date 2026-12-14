@@ -267,7 +267,7 @@ test('checking, empty, refused and failed each say so, and a failed refresh keep
   await expect(item.locator('[data-item-stale]')).toContainText(/Couldn't refresh\. These numbers are from today, \d/);
   await expect(item.locator('[data-addresses="known"]')).toContainText('5 addresses left');
 
-  reply = { availability: 'error', reason: 'the tenant API rejected these credentials — sign in again and retry', rows: [] };
+  reply = { availability: 'error', reason: "the account\'s API rejected these credentials — sign in again and retry", rows: [] };
   await page.goto('/#dossier?kind=network&q=10.31.0.0/24');
   await expect(item.locator('[data-failure-reason]')).toContainText('rejected these credentials');
   reply = ok([]);
@@ -447,7 +447,7 @@ for (const [kind, none] of [['network', /was found in Infoblox/], ['site', /No n
   // The button rests for 5 seconds after each use, so waiting for it takes longer than that.
   const refresh = page.getByRole('button', { name: 'Refresh now' }).first();
   const down = { availability: 'error', status: 502, reason: 'Infoblox did not answer. Try again in a moment.', rows: [] };
-  const refused = { availability: 'error', status: 403, reason: 'the tenant API rejected these credentials — sign in again and retry', rows: [] };
+  const refused = { availability: 'error', status: 403, reason: "the account\'s API rejected these credentials — sign in again and retry", rows: [] };
   const item = page.locator(`[data-item-page="${kind}"]`);
   reply = ok([]);
   await page.goto(`/#dossier?kind=${kind}&q=10.30.0.0/24`);

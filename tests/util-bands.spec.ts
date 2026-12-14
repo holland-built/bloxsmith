@@ -48,7 +48,7 @@ test.beforeEach(async ({ page }) => {
 // The status badge in the row for one subnet, in the panel given.
 
 // Overview's headline counts the whole network; its chart shows the rows read.
-test('Status: the subnet cell counts by the same bands', async ({ page }) => {
+test('Status: the network cell counts by the same bands', async ({ page }) => {
   await page.goto('/#overview');
   const ipam = page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="subnets"]');
   await expect(ipam).toContainText(/1\s*of 4/, { timeout: 20_000 });
@@ -70,16 +70,16 @@ test('Network: the tiles, the chart labels and the table agree with Status', asy
   }
 });
 
-test('Daily: the subnet count is the red band, and opens Network at it', async ({ page }) => {
+test('Daily: the network count is the red band, and opens Network at it', async ({ page }) => {
   await page.goto('/#daily');
-  // The Subnets tile holds the number.
+  // The Networks tile holds the number.
   const row = page.locator('[data-daily-tile="subnets"]');
   await expect(row).toBeVisible({ timeout: 20_000 });
   // One: 91. It counted 88 as well, from 85, until 2026-10-04.
   await expect(row.getByText('1', { exact: true })).toBeVisible();
   await expect(row.getByText('2', { exact: true })).toHaveCount(0);
 
-  await row.getByRole('link', { name: 'Subnets', exact: true }).click();
+  await row.getByRole('link', { name: 'Networks', exact: true }).click();
   await expect(page).toHaveURL(/#network\?minUtil=90&links=1$/);
   // And the list it opens holds that one subnet and not the 88% one.
   const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');

@@ -148,7 +148,7 @@ func TestAssetManageSavedPlanGuardsAndExactUndo(t *testing.T) {
 		t.Fatalf("cross-tenant plan=%d %s", w.Code, w.Body.String())
 	}
 	status, out := request("/api/csp/assets/apply", body, "CHG-1")
-	if status != 200 || out["outcome"] != "verified" || out["changed_count"] != float64(1) || out["checks"] != float64(3) || out["undo_available"] != true {
+	if status != 200 || out["outcome"] != "verified" || out["changed_count"] != float64(1) || out["checks"] != float64(3) || out["undo_available"] != true || fmt.Sprint(out["changed"]) != "[map[cqid:one managed:false name:one]]" {
 		t.Fatalf("apply=%d %+v", status, out)
 	}
 	if status, _ = request("/api/csp/assets/apply", body, "CHG-1"); status != 409 {
@@ -198,5 +198,18 @@ func TestAssetManageViewerAndExpiredPlan(t *testing.T) {
 	d.assetManageApply(w, refReq("POST", "/api/csp/assets/apply", "{}", ""), map[string]any{"plan_id": "old"})
 	if w.Code != 409 {
 		t.Fatalf("expired=%d %s", w.Code, w.Body.String())
+	}
+}
+
+// The page shows this sentence as it is, so it says "account" like the page does.
+func TestAssetManageUnknownAccountIsSaidInThePagesWords(t *testing.T) {
+	t.Parallel()
+	_, d, _ := lockedTestServer(t)
+	r := refReq("POST", "/api/csp/assets/preview", `{}`, "")
+	r = r.WithContext(context.WithValue(r.Context(), pinnedIDKey, pinnedID{"", "not known"}))
+	w := httptest.NewRecorder()
+	d.assetManagePreview(w, r, map[string]any{})
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "The active account could not be identified") {
+		t.Fatalf("unknown account = %d %s", w.Code, w.Body.String())
 	}
 }

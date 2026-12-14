@@ -35,7 +35,7 @@ export default function ChangeRefField({ value, onChange, optional = false, hint
         <div id={`${id}-m`} className="text-note text-dim mt-1">
           {hint || (validRef(value)
             ? 'Saved on the new items as a tag and at the start of the comment.'
-            : 'Your ticket number. This tenant needs one before it will change.')}
+            : 'Your ticket number. This account needs one before it will change.')}
         </div>
       )}
     </div>

@@ -18,7 +18,7 @@ A failed load says what could not be read and offers a next step. It never looks
 
 Preview checks a proposed change without making it. Read every line before pressing Apply or the job's build button. Changing an answer clears the preview. A longer network, site or demo form checks the plan again when you apply it, so changes in Infoblox can change that plan.
 
-Delete has its own confirmation. It permanently removes the items named in that confirmation. On a read-only account, write buttons are off. Use Settings > Write access to allow changes to the account you intend to use.
+Delete has its own confirmation. It permanently removes the items named in that confirmation. On a look only account, write buttons are off. Use Settings > Allow changes to allow changes to the account you intend to use.
 
 Bloxsmith checks where a change came from before accepting it.
 
@@ -30,17 +30,17 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 
 | Page | What it can change |
 |---|---|
-| Overview | Read only |
-| Morning review | Read only |
+| Overview | Look only |
+| Morning review | Look only |
 | Ask AI | Changes your Infoblox |
-| Investigate | Read only |
-| Networks and DHCP | Read only |
+| Investigate | Look only |
+| Networks and DHCP | Look only |
 | DNS | Copy or move zones and their records |
-| Devices and IP history | Manage or unmanage assets |
-| Servers and services | Read only |
+| Devices and IP history | Manage or unmanage devices |
+| Servers and services | Look only |
 | Security events | Changes your Infoblox |
 | Incidents | Changes your Infoblox |
-| Check risky names | Read only |
+| Check risky names | Look only |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
 | Add a DNS record | Changes your Infoblox |
@@ -50,32 +50,32 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
 | Block or allow websites | Changes your Infoblox |
-| Changes by item | Read only |
-| Activity | Read only |
+| Changes by item | Look only |
+| Activity | Look only |
 | Undo a job | Changes your Infoblox |
-| Demos | Read only |
+| Demos | Look only |
 | Build a demo | Changes your Infoblox |
 | Demo server | Changes your Infoblox |
 | Regional sites | Changes your Infoblox |
 | Build a lab | Changes your Infoblox |
-| Practise with a risky name | Read only |
-| Reports | Read only |
-| Check setup | Read only |
-| Grid health report | Read only |
-| Monthly results | Read only |
-| Compare a site | Read only |
-| Build a chart | Read only |
-| Coverage gaps | Read only |
+| Practise with a risky name | Look only |
+| Reports | Look only |
+| Check setup | Look only |
+| Grid health report | Look only |
+| Monthly results | Look only |
+| Compare a site | Look only |
+| Build a chart | Look only |
+| Coverage gaps | Look only |
 
 ## Overview
 
 What it is for: See what needs attention across your network.
 When to use it: Start here when you open Bloxsmith.
-What it can change: Read only. The links open the page with more detail.
+What it can change: Look only. The links open the page with more detail.
 
 ### How do I find what needs attention?
 
-1. Read the key numbers and Needs action list at the top.
+1. Read the Needs action list at the top. Its most urgent line is already open beside it.
 2. Open an issue to see its detail.
 3. Follow the service name to its page.
 
@@ -83,28 +83,30 @@ The buttons under the page name start the jobs people use most. Present a demo o
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
 
-The headline strip shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
+In Advanced, the list has a filter by urgency or service. A line with ten small marks covers the last ten days, newest on the right: the filled marks are the day the problem was first seen and today. An empty mark means no record, not a day without the problem. A problem nobody dated has no marks. In Novice, Filter and trends in Advanced above the list opens both.
+
+Five key numbers, the first panel, shows services down, hosts not online, networks 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Networks uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
 
 Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Updated shows when the inventory arrived. Point at it to see how much was read. Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
-The charts come next:
+In Novice, the panels are under Charts, licenses and saved panels. The other panels are:
 
 - DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
-- Hosts and Subnets give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of subnets comes first.
+- Hosts and Networks give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of networks comes first.
 - Threat lookups shows blocked lookups above the line and allowed lookups below it, for the last 7 days.
 - DNS queries by day shows the last 7 days and their total. A day with no reading stays empty and says No data.
 - Services shows the last 10 days for each of the five services.
 
-Select Arrange panels to move, resize or hide a chart. License inventory shows each licence and when it expires.
+Select Arrange panels to move, resize or hide a chart. License inventory shows each license and when it expires.
 
-Licence use shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
+License use shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
 
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
-| Overview | Licence use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
+| Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 <!-- panel-sources:end -->
 
 <a id="daily-report"></a>
@@ -113,21 +115,25 @@ Licence use shows tokens used per pool from the latest readings in the last 7 da
 
 What it is for: See the issues to review today.
 When to use it: Use it for your morning check.
-What it can change: Read only. It shows the latest network and security readings.
+What it can change: Look only. It shows the latest network and security readings.
 
 ### How do I do a morning check?
 
-1. Open a count under Open Issues.
-2. Review the networks with the fewest free addresses.
-3. Check servers and DNS zones that need attention.
+1. Read the first line. It says what was found, and what could not be checked.
+2. Read what is new since yesterday.
+3. Open a count under Open Issues.
+4. Review the networks with the fewest free addresses.
+5. Check servers and DNS zones that need attention.
 
-Security Today shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Top Capacity Risks. The page normally refreshes every 30 seconds.
+The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
+
+Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the least room. The page normally refreshes every 30 seconds.
 
 ## Investigate
 
 What it is for: Pick where to look when you want to find out what is wrong.
 When to use it: Use it when you have a question but do not know which page answers it.
-What it can change: Read only. Some of the pages it opens, such as Security events and Incidents, can change your Infoblox.
+What it can change: Look only. Some of the pages it opens, such as Security events and Incidents, can change your Infoblox.
 
 ### How do I find the right page?
 
@@ -143,7 +149,7 @@ A page that is switched off in Settings > Pages is not listed.
 
 What it is for: See your networks, available addresses and DHCP leases.
 When to use it: Use it when a network is filling up or a device needs an address.
-What it can change: Read only. Edit links open a separate job.
+What it can change: Look only. Edit links open a separate job.
 
 ### How do I find a network?
 
@@ -185,7 +191,7 @@ Compare views appears when a zone exists in more than one view. Choose the zone 
 4. Copy the zone and records. Bloxsmith reads the destination back to check it matches.
 5. For a verified move, check removal and separately confirm removing the original zone and records. Removal cannot be undone.
 
-A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's write access and required change reference still apply.
+A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's Allow changes setting and required change reference still apply.
 
 Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
@@ -199,7 +205,7 @@ Bloxsmith reads up to 5,000 zones at once. On a larger account the page says the
 
 What it is for: Find the devices Infoblox knows about.
 When to use it: Search when you need a device's addresses, type or last sighting.
-What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
+What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected devices, after a preview. This changes how many managed devices count toward your license.
 
 ### How do I find a device?
 
@@ -209,21 +215,21 @@ What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected
 
 A name search checks every device on the server. An address search checks devices seen in the last seven days, so a device that has been offline longer may not appear. The type filter does not apply to an address search.
 
-Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its detail and Past addresses. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
+Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its details, with Past addresses and Who had this address? behind their names. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
 
 The Coverage gaps panel compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off.
 
-### Manage or unmanage assets
+### Manage or unmanage devices
 
-1. In Asset list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
-2. Tick the assets to change. Ticks stay when you move between pages; switching Managed, Unmanaged or All clears them. The bar offers Manage and Unmanage with their own counts.
-3. Open the preview to see the names, the licence effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
+1. In Device list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
+2. Tick the devices to change. Ticks stay when you search, sort, turn the page or switch Managed, Unmanaged or All. Manage devices, in an open device, ticks that one. The bar offers Manage and Unmanage with their own counts.
+3. Open the preview to see the names, the license effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
 4. Enter a change reference if needed, then press the blue button. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
-5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only assets confirmed changed by this run.
+5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only devices confirmed changed by this run.
 
-These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its asset count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split Assets by Managed; Monthly results counts confirmed asset changes under their own names.
+These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Monthly results counts confirmed device changes under their own names.
 
-Address searches use a managed-only feed covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
+Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
 This page refreshes when you ask, so the table stays still while you read it. Use Refresh at the top for a new reading.
 
@@ -233,7 +239,7 @@ This page refreshes when you ask, so the table stays still while you read it. Us
 
 What it is for: Check the servers and services running Infoblox.
 When to use it: Use it when a server is offline or a service needs attention.
-What it can change: Read only. It shows health, recent jobs and loaded settings.
+What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
@@ -277,9 +283,11 @@ What it can change: Changes your Infoblox. Resolve and Reopen change an action i
 2. Open an incident to read its details.
 3. Mark it Seen when you have reviewed it.
 
+A filter says how many open incidents it hides. Show all brings them back. When only the first incidents were loaded, the number counts those. A dash for a severity means a check could not finish, so the count is not known.
+
 Seen is saved in this browser for 14 days. It does not close an action in Infoblox.
 
-Suggested actions lists Infoblox actions, open ones first. Resolve closes an action in Infoblox. Reopen opens it again. Both need permission to make changes. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
+Suggested actions lists Infoblox actions, open ones first. Resolve closes an action in Infoblox. Reopen opens it again. Both need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
 
 <a id="what-changed"></a>
 
@@ -313,7 +321,7 @@ The list shows at most 500 recent changes. If it does not reach the start of the
 
 What it is for: See who did what in Bloxsmith and the Infoblox Portal.
 When to use it: Use it to trace an action or check the Bloxsmith log.
-What it can change: Read only. Searching or loading older entries changes nothing.
+What it can change: Look only. Searching or loading older entries changes nothing.
 
 ### How do I trace an action?
 
@@ -329,7 +337,7 @@ Search only covers loaded entries. Routine nightly checks with no update share o
 
 What it is for: Pick a check, a result or a chart.
 When to use it: Use it when you need something to review or share.
-What it can change: Read only.
+What it can change: Look only.
 
 ### How do I open a report?
 
@@ -337,7 +345,7 @@ What it can change: Read only.
 2. Click the report you need.
 3. Press Back to return to the list.
 
-Grid health report is listed only when it is turned on for the account, in Settings > Write access.
+Grid health report is listed only when it is turned on for the account, in Settings > Allow changes.
 
 <a id="health-check"></a>
 
@@ -345,7 +353,7 @@ Grid health report is listed only when it is turned on for the account, in Setti
 
 What it is for: Find problems in your Infoblox setup.
 When to use it: Use it before a review or when checking a new setup.
-What it can change: Read only. It lists findings and does not fix them.
+What it can change: Look only. It lists findings and does not fix them.
 
 ### How do I review the findings?
 
@@ -363,7 +371,7 @@ Checks include offline servers, Grid Masters without a backup, older DHCP pair s
 
 What it is for: See security results and completed work over the last 30 days.
 When to use it: Use it for a monthly review or a printed report.
-What it can change: Read only. Printing saves or prints a copy of the report.
+What it can change: Look only. Printing saves or prints a copy of the report.
 
 ### How do I save a monthly report?
 
@@ -380,7 +388,7 @@ Time saved is an estimate of 10 minutes per completed job. Deleted jobs and jobs
 
 What it is for: Compare a saved template with what exists in Infoblox.
 When to use it: Use it when a site should match a known setup.
-What it can change: Read only. It lists differences and does not fix them.
+What it can change: Look only. It lists differences and does not fix them.
 
 ### How do I compare a site?
 
@@ -396,7 +404,7 @@ Missing means the template has an item that Infoblox does not. Changed means a v
 
 What it is for: Make a chart from your Infoblox data.
 When to use it: Use it when you want to compare counts or see a trend.
-What it can change: Read only. Saving a chart changes your Bloxsmith page, not Infoblox.
+What it can change: Look only. Saving a chart changes your Bloxsmith page, not Infoblox.
 
 ### How do I make a chart?
 
@@ -411,7 +419,7 @@ Start from a question fills the choices for a ready-made chart. Only show narrow
 
 Add to a page saves the chart on Overview, DNS, Security events, Networks and DHCP or Servers and services. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
 
-Open these assets in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
+Open these devices in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
 
 ## Ask AI
 
@@ -447,7 +455,7 @@ What it can change: Changes your Infoblox. Preview shows the plan before you run
 
 ### Ask for a change reference
 
-Some teams need a ticket number on every change. In **Settings**, under **Write access**, switch on **Ask for a change reference**. The switch shows once the account allows changes. It starts off, and it belongs to that one account. Only an admin can use it.
+Some teams need a ticket number on every change. In **Settings**, under **Allow changes**, switch on **Ask for a change reference**. The switch shows once the account allows changes. It starts off, and it belongs to that one account. Only an admin can use it.
 
 With it on, a **Change reference** box appears next to every **Apply** button. **Apply** stays off until the box holds a ticket number such as CHG0012345. Use letters, numbers, dashes and underscores, up to 64 characters, with no spaces. Bloxsmith keeps the last number you typed until you close the browser window, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
 
@@ -465,7 +473,7 @@ If a change reaches the server without a valid number, the server refuses it and
 
 Numbered steps stand beside the question on a wide screen and above it on a narrow one. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
 
-Preview works on a read-only account. The last button then reads "Preview only, changes are off". Allow changes appears at the check step; it names the account before you confirm, and you preview again before applying. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
+Preview works on a look only account. The last button then reads "Preview only, changes are off". Allow changes appears at the check step; it names the account before you confirm, and you preview again before applying. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
 
 Other things you can do, on the first step, opens Describe a job, Return an IP or Edit DNS record. Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
 
@@ -473,7 +481,7 @@ More options opens the longer network, site or demo form. The site form can buil
 
 Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers.
 
-In Demos and practice mode, examples appear above the address, DNS name and network questions. Choosing one fills answers and changes nothing. Examples use your demo space, or your real records when the account is read-only and demo data is not ready. Switching to My real network hides examples but does not delete demo data.
+In Demos and practice mode, examples appear above the address, DNS name and network questions. Choosing one fills answers and changes nothing. Examples use your demo space, or your real records when the account is look only and demo data is not ready. Switching to My real network hides examples but does not delete demo data.
 
 The check step offers Ansible and Terraform recipes for one address, one DNS name or one network when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, reverse records and cloud reservations may make a recipe unavailable.
 
@@ -587,7 +595,7 @@ Check that nothing still uses the address first.
 
 What it is for: Change or delete one DNS record.
 When to use it: Use it when a name points to the wrong place or is no longer needed.
-What it can change: Changes your Infoblox. Preview comes before a change. Delete has its own confirmation.
+What it can change: Changes your Infoblox. Preview comes first, then Make this change. Delete has its own confirmation.
 
 ### How do I edit a DNS record?
 
@@ -604,7 +612,7 @@ Only what you changed is sent. To remove a record, press Delete beside it and th
 
 What it is for: Find one item by name and change it in five steps.
 When to use it: Use it when another job does not cover the change you need.
-What it can change: Changes your Infoblox. Preview comes before Apply. Delete has its own confirmation.
+What it can change: Changes your Infoblox. Preview comes first, then Make this change. Delete has its own confirmation.
 
 ### How do I change one item?
 
@@ -674,13 +682,13 @@ Whole-job Remove and demo servers are separate from Undo all. Full forms have th
 
 It gets a new ID. Anything that pointed at the old one will not point at this one. Restore uses the saved copy and the fields shown in the preview; it does not recreate missing parents or restore old links to the item. An old row marked Deleted before Bloxsmith kept a copy cannot be restored. Unsupported kinds, deletes from another account and items already restored have no Restore link.
 
-A read-only account can preview, but Restore it stays off. If the preview is refused, its reason appears with no Restore it button. If Infoblox refuses the change, the result says Nothing was restored and gives the reason. If the answer is uncertain or the item was created but its history could not be saved, check the stated result in Infoblox before trying again. Escape closes the card.
+A look only account can preview, but Restore it stays off. If the preview is refused, its reason appears with no Restore it button. If Infoblox refuses the change, the result says Nothing was restored and gives the reason. If the answer is uncertain or the item was created but its history could not be saved, check the stated result in Infoblox before trying again. Escape closes the card.
 
 ## Demos
 
 What it is for: Pick a way to practise, or prepare an account for a demo.
 When to use it: Use it before a customer call, or to try a job with sample items.
-What it can change: Read only. The list changes nothing, but every page under Prepare a demo account makes real changes.
+What it can change: Look only. The list changes nothing, but every page under Prepare a demo account makes real changes.
 
 ### How do I choose between samples and a demo account?
 
@@ -757,7 +765,7 @@ With a demo server the job takes about 15 minutes, and the server runs on your o
 
 What it is for: Review missing records, device coverage and other findings.
 When to use it: Use it to prepare a visibility assessment.
-What it can change: Read only. Downloading the report changes nothing in Infoblox.
+What it can change: Look only. Downloading the report changes nothing in Infoblox.
 
 ### How do I review the assessment?
 
@@ -773,15 +781,17 @@ Counts are findings, not unique devices. One device can appear more than once. N
 
 What it is for: Check DNS names that can cause problems on a network.
 When to use it: Use it to find risky names and the settings that refer to them.
-What it can change: Read only. The results do not prove a name is blocked.
+What it can change: Look only. The results do not prove a name is blocked.
 
 ### How do I check risky names?
 
-1. Read the result beside each name.
-2. Open a name to see the records and settings that use it.
+1. Read the risk and the result beside each name.
+2. Pick a name to see the records and settings that use it.
 3. Press Check again for fresh results.
 
-Found means a record or setting uses the name. Not found means it was checked and no use was found. Could not check means a read failed. A block rule alone does not prove a lookup is blocked. DHCP checks may take a minute on a large account.
+Only names found is on to begin with, so names nothing uses are hidden. Untick it to see them all. Search names looks in every name.
+
+Found means a record or setting uses the name. Not found means it was checked and no use was found. Could not check means a read failed. Not checked by this screen means Bloxsmith does not look for it. A block rule alone does not prove a lookup is blocked. DHCP checks may take a minute on a large account.
 
 <a id="demo-sandbox"></a>
 
@@ -789,7 +799,7 @@ Found means a record or setting uses the name. Not found means it was checked an
 
 What it is for: Try the risky-name checks with sample items.
 When to use it: Use it to practise the steps before reviewing real findings.
-What it can change: Read only. The buttons change sample items only, not your Infoblox account.
+What it can change: Look only. The buttons change sample items only, not your Infoblox account.
 
 ### How do I try the sample check?
 
@@ -827,11 +837,11 @@ Tear down lists its items first. The result then lists what was deleted, kept on
 
 What it is for: Read a printable report of connected NIOS grids and the problems the Infoblox Portal can show.
 When to use it: Review a grid before a health discussion or download its network map.
-What it can change: Read only. It reads your Infoblox Portal and changes nothing.
+What it can change: Look only. It reads your Infoblox Portal and changes nothing.
 
 ### How do I read a report?
 
-1. Open Settings > Write access and turn on Show the Grid health report for the current account. This switch works for read-only accounts too.
+1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for look only accounts too.
 2. Leave Settings > Pages > Health check on, then open Grid health report in Reports.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
 4. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.

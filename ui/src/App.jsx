@@ -225,8 +225,6 @@ if (import.meta.env?.DEV) {
 // Cmd+K finds pages and jobs by today's name and by the names they used to have.
 const JOB_PICKS = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: JOB_WORDS[id] || '' }))
 
-const groupOf = (tabId) => GROUPS.find((g) => g.id === tabId || g.tabIds.includes(tabId))?.id ?? null
-
 // What fills <main> on a COLD first load, while the landing tab's chunk is
 // still downloading. It is not reachable on a tab switch: React keeps the
 // outgoing tab on screen until the next chunk resolves (measured — see the
@@ -573,15 +571,16 @@ export default function App() {
   // Closing the settings sheet returns focus to the Settings button that opened it. Done
   // here rather than inside the sheet because the sheet is unmounted by the
   // time the focus has to land, and because every route out of it (✕, Escape,
-  // backdrop click, "Lock vault now") runs through this one state change.
+  // backdrop click, "Lock vault now") runs through this one state change. The
+  // setup checklist opens from that sheet, so focus waits until it has closed too.
   const sheetWasOpen = useRef(false)
   useEffect(() => {
-    if (showAccounts) sheetWasOpen.current = true
+    if (showAccounts || showSetup) sheetWasOpen.current = true
     else if (sheetWasOpen.current) {
       sheetWasOpen.current = false
       focusSettings()
     }
-  }, [showAccounts])
+  }, [showAccounts, showSetup])
 
   // Same contract for the control-help dialog, and deliberately a second copy
   // of five lines rather than a shared hook: the two sheets have different
@@ -634,7 +633,7 @@ export default function App() {
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} foot={<>
               {/* Every tab's label is a "## " heading in docs/TABS.md. */}
-              {groupOf(tab) && <PageHelp key={tab} anchor={activeLabel} />}
+              <PageHelp key={tab} anchor={activeLabel} />
               <button type="button" className="frame-foot-row" aria-label="Open Settings" aria-haspopup="dialog" aria-expanded={!!showAccounts} onClick={openSettings}><NavIcon name="settings" size={18} />Settings</button>
             </>} />
             <div className="frame-col">
@@ -664,7 +663,7 @@ export default function App() {
                         <LoadBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
                           <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
                             brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
-                            onHelp={groupOf(tab) ? () => { setOpenGroup(null); setShowPhoneHelp(true) } : undefined}
+                            onHelp={() => { setOpenGroup(null); setShowPhoneHelp(true) }}
                             onSettings={() => { setOpenGroup(null); setShowAccounts(true) }} settingsNote={settingsNote}
                             onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
                             // The chosen row goes with the menu. Choosing the page already open

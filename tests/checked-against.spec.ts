@@ -42,14 +42,14 @@ test('Provision subnet preview says what it checked and what it skipped', async 
 });
 
 test('Provision seed preview lists the first 3 skips and says how many more', async ({ page }) => {
-  const picks = Array.from({ length: 5 }, (_, i) => ({ candidate: `10.9.${i}.0/24`, reason: 'a subnet in lab already uses it' }));
+  const picks = Array.from({ length: 5 }, (_, i) => ({ candidate: `10.9.${i}.0/24`, reason: 'a network in lab already uses it' }));
   await page.route('**/api/provision/seed-demo/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
     body: sse({ done: true, succeeded: 1, failed: 0, skipped: 0, total: 1, checked: CHECKED, skipped_picks: picks }) }));
   await page.goto('/#automate?job=demo&more=1');
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   const box = page.locator('[data-checked-against]');
   await expect(box).toContainText(LINE);
-  await expect(box).toContainText('Skipped 10.9.2.0/24 because a subnet in lab already uses it.');
+  await expect(box).toContainText('Skipped 10.9.2.0/24 because a network in lab already uses it.');
   await expect(box).not.toContainText('10.9.3.0/24');
   await expect(box).toContainText('And 2 more.');
 });

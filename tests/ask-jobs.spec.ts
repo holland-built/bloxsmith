@@ -116,7 +116,7 @@ test('clicking a job example shows its filled form in the chat, with Preview, an
   await expect(job.getByText('Filled from your ask. Check it, then press Preview. Nothing changes until you press the button the preview shows.')).toBeVisible();
   await expect(job.getByLabel('Name (optional)')).toHaveValue('voip-desk-7');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'IP space' }))).toBe(DEMO_SPACE.name);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
   await expect(job.getByRole('button', { name: 'Preview' }).first()).toBeVisible();
   expect(calls.queries).toEqual([]);
   expect(calls.allocate).toEqual([]);
@@ -149,7 +149,7 @@ test('Preview in the chat sends the same request and shows the same preview as o
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
   const inChat = job.locator('[data-result-of="allocate"]');
   await expect(inChat).toContainText('10.250.1.5');
@@ -179,7 +179,7 @@ test('when the account changes, a form in the chat drops its preview and filled 
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
   await expect(runButton(job)).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
@@ -195,7 +195,7 @@ test('nothing is written until the person presses the job button', async ({ page
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
   await expect(runButton(job)).toBeVisible();
   expect(calls.allocate.every((b) => b.dry !== false)).toBe(true);
@@ -209,7 +209,7 @@ test('on a read-only account the chat says so and its job button is as on Automa
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
   await expect(job.locator('[data-read-only-note]')).toBeVisible();
-  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Subnet' }))).toContain('10.250.1.0');
+  await expect.poll(() => picked(job.getByRole('combobox', { name: 'Network' }))).toContain('10.250.1.0');
   await job.getByRole('button', { name: 'Preview' }).first().click();
   await expect(runButton(job)).toBeVisible();
   await expect(runButton(job)).toBeDisabled();

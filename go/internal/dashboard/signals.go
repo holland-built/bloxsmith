@@ -127,7 +127,7 @@ func BuildSignals(data map[string]any) []map[string]any {
 			"entity_id":   "dnssec-posture",
 			"category":    "dnssec-unsigned",
 			"severity":    "info",
-			"message":     fmt.Sprintf("%d of %d DNS zones with public names unsigned (DNSSEC)", unsignedCount, knownCount),
+			"message":     fmt.Sprintf("%d of %d DNS zones with public names not signed (DNSSEC)", unsignedCount, knownCount),
 			"detected_at": now,
 		})
 	}

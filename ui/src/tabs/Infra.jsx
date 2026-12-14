@@ -29,7 +29,7 @@ import { formatWhen } from '../lib/dates.js'
 import './Overview.css'
 // Network.css: the list that fills its panel (net-list) and the folded panels (net-fold).
 import './Network.css'
-import { Fold, KeepPlace } from '../components/PanelFolds.jsx'
+import { Fold, KeepPlace } from '../components/PageFolds.jsx'
 import { staleText } from '../lib/staleRead.js'
 import { hostWord } from '../lib/hostTriage.js'
 import { setView, useView } from '../lib/view.js'
@@ -225,7 +225,7 @@ export default function Infra() {
   )
 
   return (
-    <KeepPlace view={advanced} list=".host-triage">
+    <KeepPlace when={advanced}>
     <div className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">
@@ -252,7 +252,7 @@ export default function Infra() {
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
       {advanced && (staleText(data) || staleText(discovery)) && (
         <p role="status" data-headlines-stale="" className="text-copy mb-[var(--sp-grid-gap)]">
-          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered assets: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
+          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered devices: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
         </p>
       )}
       {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
@@ -542,7 +542,7 @@ function discoveryTile(feed) {
   const dead = !pending && (error || data?.availability === 'error')
   const ok = !pending && !dead && typeof data?.total === 'number'
   return {
-    label: 'Discovered assets',
+    label: 'Discovered devices',
     href: '#assets',
     value: ok ? data.total.toLocaleString() : null,
     loading: pending,

@@ -117,7 +117,7 @@ for (const [how, status, body] of [['200 with an error', 200, EVENTS_ERROR], ['5
     await page.clock.install({ time: new Date('2026-12-13T10:05:00Z') });
     await installFixtures(page, 'overview');
     let failing = false, failed = 0;
-    await page.route('**/api/hub/security*', r => { if (failing) { failed++; return json(r, body, status); } return json(r, { availability: 'ok', complete: true, counts: {}, events: [], returned: 0, truncated: false }); });
+    await page.route('**/api/hub/security*', r => { if (failing) { failed++; return json(r, body, status); } return json(r, { availability: 'ok', complete: true, counts: { critical: 0, high: 0 }, events: [], returned: 0, truncated: false }); });
     await page.route('**/api/hub/health*', r => json(r, ['DNS', 'DHCP', 'Security'].map(name => ({ name, status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }))));
     await page.goto('/#overview');
     await expect(securityDay(page)).toHaveClass(/\bok\b/, SLOW);
@@ -258,7 +258,7 @@ for (const mode of ['light', 'dark']) {
     }
     await expect(members.filter({ hasText: LONG })).toContainText('Equipment room 2');
     // Every cell of every table, the licence expiry included, is inside the report.
-    await expect(report(page).getByRole('table', { name: 'Portal licences' }).getByRole('cell').last()).toContainText('2027-12-10');
+    await expect(report(page).getByRole('table', { name: 'Portal licenses' }).getByRole('cell').last()).toContainText('2027-12-10');
     const outside = await report(page).evaluate(el => {
       const edge = el.getBoundingClientRect();
       return [...el.querySelectorAll('td')].filter(td => {

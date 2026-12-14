@@ -95,11 +95,11 @@ test('B2 R2-B5: Infra with its reads down says so once, without "not checked" or
 test('R2-B2 R2-B8: Assets names its types plainly when they fail', async ({ page }) => {
   await page.goto('/#assets');
   await expect(strip(page)).toContainText('Types');
-  await expect(strip(page)).not.toContainText('Asset types');
+  await expect(strip(page)).not.toContainText(/(Asset|Device) types/);
   await fail(page, '**/api/csp/asset-filters*');
   await page.reload();
-  await expect(page.getByText("Couldn't load Asset Inventory")).toBeVisible();
-  expect(await page.locator('main').innerText()).not.toContain('Asset filter information');
+  await expect(page.getByText("Couldn't load Device Inventory")).toBeVisible();
+  expect(await page.locator('main').innerText()).not.toMatch(/(Asset|Device) filter information/);
 });
 
 test('B2 (review): Infra says when the DNS readings fail even though CPU and memory arrived', async ({ page }) => {

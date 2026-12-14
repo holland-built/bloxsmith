@@ -322,7 +322,7 @@ func TestAssembleAssetDetail_ZeroRowsIsEmptyNotError(t *testing.T) {
 		t.Fatalf("availability = %v, want empty", got["availability"])
 	}
 	if got["availability"] == "error" {
-		t.Fatal(`availability = "error": an asset that no longer exists is not a broken lookup`)
+		t.Fatal(`availability = "error": a device that no longer exists is not a broken lookup`)
 	}
 }
 
@@ -356,7 +356,7 @@ func TestAssembleAssetDetail_AllBlankFieldsIsStillOk(t *testing.T) {
 
 // providers_label, ip_addresses and mac_addresses arrive as JSON ARRAYS
 // serialised into a string. Measured live 2026-08-06: an AWS-discovered asset
-// returns providers_label as the six characters ["AWS"], and an asset with no
+// returns providers_label as the six characters ["AWS"], and a device with no
 // addresses returns the two characters []. Both were reaching the browser raw
 // before this — [] being the worse of the two, since it is a non-empty string
 // and therefore defeats every "is this blank" check downstream.
@@ -431,7 +431,7 @@ func TestAssetDimensionSetsRespectTheGuardrail(t *testing.T) {
 //
 // The third state. assembleAssetInventory used to split only on listRows ==
 // nil — the query failed, or it ran and returned rows — and #138 is neither:
-// rows came back and not one of them carries an asset. Measured live twice, on
+// rows came back and not one of them carries a device. Measured live twice, on
 // two different builds, as a single row of six empty strings under a header
 // claiming 2,355 assets, with has_more false hiding the other ~2,300 and
 // availability "ok", so the bad answer was CACHED and served again.
@@ -536,7 +536,7 @@ func TestAssembleAssetInventory_CqidOnlyRowIsAnAssetAndStillRenders(t *testing.T
 	rows := []map[string]any{assetCubeRow(map[string]any{"cqid": "c9"})}
 	got := assembleAssetInventory(defaultQuery(), rows, countRows("1"))
 	if got["availability"] != "ok" {
-		t.Fatalf("availability = %v, want ok — a sparse asset is still an asset", got["availability"])
+		t.Fatalf("availability = %v, want ok — a sparse asset is still a device", got["availability"])
 	}
 	if n := len(got["rows"].([]any)); n != 1 {
 		t.Errorf("rows = %d, want 1", n)

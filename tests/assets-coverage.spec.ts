@@ -22,9 +22,9 @@ test('a gap tile shows its count and filters the list to those devices', async (
   await expect(page).toHaveURL(/#assets\?gap=Infoblox(\+|%20)Endpoint$/);
   await expect.poll(() => asked.some((u) => new URL(u).searchParams.get('gap') === 'Infoblox Endpoint')).toBe(true);
   const list = page.locator('[data-panel-id="assets-list"]');
-  await expect(list).toContainText('Showing devices seen on the network but not in Infoblox Endpoint');
+  await expect(list).toContainText('All devices seen on the network but not in Infoblox Endpoint');
   await list.getByRole('button', { name: 'Show all devices' }).click();
-  await expect(page).toHaveURL(/#assets$/);
+  await expect(page).toHaveURL(/#assets\?managed=all$/);
   expect(fx.unmatched()).toEqual([]);
   expect(fx.neverCalled()).toEqual([]);
 });
@@ -69,7 +69,7 @@ test('when no tool reported any network device, one tile says so and names every
     gaps: [
       { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
       { source: 'Infoblox Endpoint', role: 'Infoblox agent', count: 827 },
-      { source: 'ServiceNow', role: 'asset register', count: 827 },
+      { source: 'ServiceNow', role: 'device register', count: 827 },
     ],
   } }));
   await page.goto('/#assets');
@@ -80,18 +80,18 @@ test('when no tool reported any network device, one tile says so and names every
   await expect(tiles.first()).toContainText('CrowdStrike Falcon, Infoblox Endpoint or ServiceNow');
 });
 
-test('different gaps keep one tile each, and "an asset register" reads right', async ({ page }) => {
+test('different gaps keep one tile each, and "a device register" reads right', async ({ page }) => {
   await installFixtures(page, 'assets');
   await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: {
     ...ASSET_COVERAGE, networkSeen: 827,
     gaps: [
-      { source: 'ServiceNow', role: 'asset register', count: 827 },
+      { source: 'ServiceNow', role: 'device register', count: 827 },
       { source: 'CrowdStrike Falcon', role: 'security agent', count: 600 },
     ],
   } }));
   await page.goto('/#assets');
   await expect(panel(page).getByRole('link')).toHaveCount(2);
-  await expect(panel(page)).toContainText('Seen on the network, not by an asset register');
+  await expect(panel(page)).toContainText('Seen on the network, not by a device register');
 });
 
 for (const [why, networkSeen] of [['the network total is unknown', null], ['some network devices were seen by a tool', 900]] as const) {
@@ -101,7 +101,7 @@ for (const [why, networkSeen] of [['the network total is unknown', null], ['some
       ...ASSET_COVERAGE, networkSeen,
       gaps: [
         { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
-        { source: 'ServiceNow', role: 'asset register', count: 827 },
+        { source: 'ServiceNow', role: 'device register', count: 827 },
       ],
     } }));
     await page.goto('/#assets');

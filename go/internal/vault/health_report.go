@@ -23,7 +23,7 @@ func (v *Vault) HealthReport(id string) bool {
 func (v *Vault) SetHealthReport(id string, on bool) map[string]any {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return fail("tenant id required")
+		return fail("account id required")
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()

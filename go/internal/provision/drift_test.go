@@ -187,8 +187,8 @@ func TestQuerySiteLive_SubnetReadFails_IsErrorNotFoundFalse(t *testing.T) {
 	if !IsError(err) {
 		t.Fatalf("err = %v (%T), want a *provision.Error the HTTP layer can classify", err, err)
 	}
-	if !strings.Contains(err.Error(), "reading subnets") {
-		t.Fatalf("err = %q, want it to name the failed read (\"reading subnets\")", err.Error())
+	if !strings.Contains(err.Error(), "reading networks") {
+		t.Fatalf("err = %q, want it to name the failed read (\"reading networks\")", err.Error())
 	}
 }
 
@@ -410,7 +410,7 @@ func TestDetectDrift_NotProvisioned_ShortCircuitsAsError(t *testing.T) {
 	entries := driftEntries(t, out)
 	want := []driftEntry{{
 		category: "site", severity: "error", field: "site",
-		message: "Site is not provisioned — no subnets found",
+		message: "Site is not built — no networks found",
 	}}
 	if !reflect.DeepEqual(entries, want) {
 		t.Fatalf("drifts = %+v, want exactly %+v", entries, want)
@@ -436,13 +436,13 @@ func TestDetectDrift_SubnetMissingIsErrorExtraIsWarning_SortedFields(t *testing.
 	entries := driftByCategory(driftEntries(t, DetectDrift(template, live, "site-a")), "subnet")
 	want := []driftEntry{
 		{category: "subnet", severity: "error", field: "network.subnets[data]",
-			message: "Expected subnet 'data' not found in API"},
+			message: "Expected network 'data' not found in API"},
 		{category: "subnet", severity: "error", field: "network.subnets[voice]",
-			message: "Expected subnet 'voice' not found in API"},
+			message: "Expected network 'voice' not found in API"},
 		{category: "subnet", severity: "warning", field: "subnet:cameras",
-			message: "Subnet 'cameras' exists in API but is not in the template"},
+			message: "Network 'cameras' exists in API but is not in the template"},
 		{category: "subnet", severity: "warning", field: "subnet:wifi",
-			message: "Subnet 'wifi' exists in API but is not in the template"},
+			message: "Network 'wifi' exists in API but is not in the template"},
 	}
 	if !reflect.DeepEqual(entries, want) {
 		t.Fatalf("subnet drifts =\n%+v\nwant\n%+v", entries, want)
@@ -539,9 +539,9 @@ func TestDetectDrift_TagMissingVsMismatch_DistinctMessages(t *testing.T) {
 	entries := driftByCategory(driftEntries(t, DetectDrift(template, live, "site-a")), "tags")
 	want := []driftEntry{
 		{category: "tags", severity: "warning", field: "subnet:data.tags.Env",
-			message: "Tag 'Env' on subnet 'data': expected 'prod', live value is 'dev'"},
+			message: "Tag 'Env' on network 'data': expected 'prod', live value is 'dev'"},
 		{category: "tags", severity: "warning", field: "subnet:data.tags.Owner",
-			message: "Tag 'Owner' missing from subnet 'data' tags (expected 'net-team')"},
+			message: "Tag 'Owner' missing from network 'data' tags (expected 'net-team')"},
 	}
 	if !reflect.DeepEqual(entries, want) {
 		t.Fatalf("tag drifts =\n%+v\nwant\n%+v", entries, want)
@@ -587,9 +587,9 @@ func TestDetectDrift_ExpectedHostsMissing_AreSortedWarnings(t *testing.T) {
 	entries := driftByCategory(driftEntries(t, DetectDrift(template, live, "site-a")), "hosts")
 	want := []driftEntry{
 		{category: "hosts", severity: "warning", field: "hosts[camera]",
-			message: "Expected host 'camera' not found in any subnet"},
+			message: "Expected host 'camera' not found in any network"},
 		{category: "hosts", severity: "warning", field: "hosts[scanner]",
-			message: "Expected host 'scanner' not found in any subnet"},
+			message: "Expected host 'scanner' not found in any network"},
 	}
 	if !reflect.DeepEqual(entries, want) {
 		t.Fatalf("host drifts =\n%+v\nwant\n%+v", entries, want)
@@ -751,7 +751,7 @@ func TestDetectDrift_TagsCheckedOnEverySubnet(t *testing.T) {
 
 	got := driftTagsBothOrders(t, driftTagsTemplate(), []any{tagged, untagged})
 	want := []driftEntry{{category: "tags", severity: "warning", field: "subnet:voice.tags.Owner",
-		message: "Tag 'Owner' missing from subnet 'voice' tags (expected 'net-team')"}}
+		message: "Tag 'Owner' missing from network 'voice' tags (expected 'net-team')"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("tag drifts =\n%+v\nwant\n%+v\n— the untagged subnet must be reported whichever "+
 			"row upstream listed first; teardown selects subnets by tag, so an unreported one is "+
@@ -772,7 +772,7 @@ func TestDetectDrift_AllSubnetsTaggedIsClean(t *testing.T) {
 }
 
 // Two subnets, two different faults. Both must be reported, and each row must
-// name the subnet it is about — the old message said "missing from subnet
+// name the network it is about — the old message said "missing from subnet
 // tags", singular and unattributed, so the output never revealed that one
 // subnet had been checked.
 func TestDetectDrift_EachSubnetReportedSeparately(t *testing.T) {
@@ -782,9 +782,9 @@ func TestDetectDrift_EachSubnetReportedSeparately(t *testing.T) {
 	})
 	want := []driftEntry{
 		{category: "tags", severity: "warning", field: "subnet:data.tags.Owner",
-			message: "Tag 'Owner' on subnet 'data': expected 'net-team', live value is 'someone-else'"},
+			message: "Tag 'Owner' on network 'data': expected 'net-team', live value is 'someone-else'"},
 		{category: "tags", severity: "warning", field: "subnet:voice.tags.Owner",
-			message: "Tag 'Owner' missing from subnet 'voice' tags (expected 'net-team')"},
+			message: "Tag 'Owner' missing from network 'voice' tags (expected 'net-team')"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("tag drifts =\n%+v\nwant\n%+v", got, want)
@@ -804,7 +804,7 @@ func TestDetectDrift_SubnetIdentityFallbacks(t *testing.T) {
 		})
 		want := []driftEntry{{category: "tags", severity: "warning",
 			field:   "subnet:ipam/subnet/bbb.tags.Owner",
-			message: "Tag 'Owner' missing from subnet 'ipam/subnet/bbb' tags (expected 'net-team')"}}
+			message: "Tag 'Owner' missing from network 'ipam/subnet/bbb' tags (expected 'net-team')"}}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("tag drifts =\n%+v\nwant\n%+v", got, want)
 		}
@@ -817,7 +817,7 @@ func TestDetectDrift_SubnetIdentityFallbacks(t *testing.T) {
 		})
 		want := []driftEntry{{category: "tags", severity: "warning",
 			field:   "subnet:10.2.0.0/24.tags.Owner",
-			message: "Tag 'Owner' missing from subnet '10.2.0.0/24' tags (expected 'net-team')"}}
+			message: "Tag 'Owner' missing from network '10.2.0.0/24' tags (expected 'net-team')"}}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("tag drifts =\n%+v\nwant\n%+v", got, want)
 		}
@@ -832,9 +832,9 @@ func TestDetectDrift_SubnetIdentityFallbacks(t *testing.T) {
 		})
 		want := []driftEntry{
 			{category: "tags", severity: "warning", field: "subnet:data (ipam/subnet/aaa).tags.Owner",
-				message: "Tag 'Owner' missing from subnet 'data (ipam/subnet/aaa)' tags (expected 'net-team')"},
+				message: "Tag 'Owner' missing from network 'data (ipam/subnet/aaa)' tags (expected 'net-team')"},
 			{category: "tags", severity: "warning", field: "subnet:data (ipam/subnet/bbb).tags.Owner",
-				message: "Tag 'Owner' missing from subnet 'data (ipam/subnet/bbb)' tags (expected 'net-team')"},
+				message: "Tag 'Owner' missing from network 'data (ipam/subnet/bbb)' tags (expected 'net-team')"},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("tag drifts =\n%+v\nwant\n%+v\n— two subnets with one name and two ids are two "+
@@ -852,9 +852,9 @@ func TestDetectDrift_SubnetIdentityFallbacks(t *testing.T) {
 		})
 		want := []driftEntry{
 			{category: "tags", severity: "warning", field: "subnet:data.tags.Owner",
-				message: "Tag 'Owner' on subnet 'data': expected 'net-team', live value is 'wrong-a'"},
+				message: "Tag 'Owner' on network 'data': expected 'net-team', live value is 'wrong-a'"},
 			{category: "tags", severity: "warning", field: "subnet:data.tags.Owner",
-				message: "Tag 'Owner' on subnet 'data': expected 'net-team', live value is 'wrong-b'"},
+				message: "Tag 'Owner' on network 'data': expected 'net-team', live value is 'wrong-b'"},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("tag drifts =\n%+v\nwant\n%+v\n— indistinguishable labels are acceptable; a "+
@@ -868,7 +868,7 @@ func TestDetectDrift_SubnetIdentityFallbacks(t *testing.T) {
 		got := driftTagsBothOrders(t, tmpl, []any{M{"tags": M{}}})
 		want := []driftEntry{{category: "tags", severity: "warning",
 			field:   "subnet:(unnamed).tags.Owner",
-			message: "Tag 'Owner' missing from subnet '(unnamed)' tags (expected 'net-team')"}}
+			message: "Tag 'Owner' missing from network '(unnamed)' tags (expected 'net-team')"}}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("tag drifts =\n%+v\nwant\n%+v", got, want)
 		}

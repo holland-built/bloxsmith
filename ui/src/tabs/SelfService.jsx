@@ -15,7 +15,7 @@ import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
-import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
+import { isUnclear, WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
 import { FormColumns } from '../components/kit.jsx'
@@ -28,10 +28,13 @@ import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOpt
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
-import { useHeld, useHold } from '../lib/useHold.js'
+import { useHeld } from '../lib/useHold.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
+import BeforeAfter, { Facts } from '../components/BeforeAfter.jsx'
+import { ChangeInDoubt, ChangeLeft } from '../components/ListChange.jsx'
+import { useListChange } from '../lib/listChange.js'
 import JobStop from '../components/JobStop.jsx'
 import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
@@ -253,15 +256,15 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   // under the inputs and the Allocate beside the preview never disagree.
   const applyProps = {
     applyDisabled: ro,
-    applyNote: 'This account is read-only, so Apply is off.',
+    applyNote: 'This account is look only, so Apply is off.',
     status: flow.status,
     stale: flow.stale,
     disabled: !target || dnsIncomplete || (device && !macOk),
     needs: [
       !space && 'pick an IP space',
       space && !target && !subnetsApi.loading && (subnets.length === 0
-        ? (block ? 'pick another block (this one has no subnets)' : 'pick another IP space (this one has no subnets)')
-        : `pick a subnet (none has room for ${want})`),
+        ? (block ? 'pick another block (this one has no networks)' : 'pick another IP space (this one has no networks)')
+        : `pick a network (none has room for ${want})`),
       dnsIncomplete && !name.trim() && 'type a Name (it becomes the DNS name)',
       dnsIncomplete && !zone && 'pick a DNS zone',
       device && !mac.trim() && "type the device's MAC address",
@@ -294,16 +297,16 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
           <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
         </Field>
-        <Field label="Subnet" group>
+        <Field label="Network" group>
           <FilterSelect
-            label="Subnet"
+            label="Network"
             value={subnetId}
             onChange={(v) => { setSubnetId(v); flow.markStale() }}
             options={subnets.map((s) => ({ value: s.id, label: subnetLabel(s) }))}
-            placeholder={roomiest ? `Any network with room (now ${subnetLabel(roomiest)})` : space ? 'Pick a subnet' : 'Pick an IP space first'}
+            placeholder={roomiest ? `Any network with room (now ${subnetLabel(roomiest)})` : space ? 'Pick a network' : 'Pick an IP space first'}
             disabled={!space}
           />
-          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="subnets" />
+          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
         </Field>
         <Field label="How many addresses">
           <TextInput {...MACHINE_TEXT}
@@ -466,7 +469,7 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
 
   const applyProps = {
     applyDisabled: ro,
-    applyNote: 'This account is read-only, so Apply is off.',
+    applyNote: 'This account is look only, so Apply is off.',
     status: flow.status,
     stale: flow.stale,
     disabled: !zoneId || !value,
@@ -630,6 +633,21 @@ function useSearchTerm(initial = '') {
   return { text, setText, term }
 }
 
+const bare = (n) => String(n || '').replace(/\.$/, '')
+const orNone = (v) => (v === '' || v == null ? 'None' : String(v))
+const ttlSaid = (v) => (v === '' || v == null ? 'Set by the zone' : `${v} seconds`)
+// The list is taller while one row holds a form or a check, which comes into view as it opens.
+const OPEN_BOX = 'max-h-[max(420px,75dvh)]'
+function useInView(on, what) {
+  const ref = useRef(null)
+  useEffect(() => { if (on) ref.current?.querySelector(what)?.scrollIntoView({ block: 'nearest' }) }, [on, what])
+  return ref
+}
+const SWITCHED_FIRST = 'The Infoblox account was switched before the change was sent. Nothing was changed.'
+// A failed change: whether Infoblox gave a clear answer decides how it is said.
+const failure = (what, text, data) => { const clear = !isUnclear(data, text); return [{ what, tone: clear ? 'crit' : 'warn', text }, { clear }] }
+const toneOf = (change) => (change.result?.tone === 'warn' ? COLORS.warn : COLORS.crit)
+
 // start: a zone and a search, from a demo example (#automate job=records).
 export function ManageRecordsPanel({ start = {}, ro = false }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
@@ -639,9 +657,19 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   const listUrl = zoneId ? `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
   const recordsApi = paged.api
+  const feed = useRef(recordsApi)
+  feed.current = recordsApi
 
   const zones = zonesApi.data?.zones ?? []
-  const records = pagedRows(paged, 'records')
+  // A row read on its own is newer than the list it came from.
+  const [fixed, setFixed] = useState({})
+  const records = pagedRows(paged, 'records').map((x) => (fixed.of === recordsApi.data && fixed.row?.id === x.id ? { ...x, ...fixed.row } : x))
+  const change = useListChange('records')
+  const zoneRow = zones.find((z) => z.id === zoneId)
+  const zoneSaid = zoneRow ? bare(zoneName(zoneRow)) : start.zone_name || zoneId
+  const viewSaid = zonesApi.data?.views?.find((v) => v.id === zoneRow?.view)?.name || zoneRow?.view
+  const recordSaid = (row) => `${row.name_in_zone || '@'} ${row.type} in ${zoneSaid}`
+  const whereFacts = (row) => [['DNS zone', zoneSaid], viewSaid && ['DNS view', viewSaid], ['Name', row.name_in_zone || '@'], ['Type', row.type]]
   const list = { ...paged, canMore: pagedHasMore(paged, records.length), more: () => showMore(paged, 'records', records.length) }
   // Re-read one record by its exact name and type, wherever it sits in the list.
   const rereadUrl = (row) => `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200&name=${encodeURIComponent(row.name_in_zone ?? '')}&type=${encodeURIComponent(row.type ?? '')}`
@@ -652,8 +680,6 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   const [ttl, setTtl] = useState('')
   const [comment, setComment] = useState('')
   const [held, setHeld] = useState(null) // snapshot taken at Preview time
-  const [sending, setSending] = useState(false) // an update or a delete is on its way
-  useHold(sending)
   const previewedOn = useRef() // the account that Preview was made for; the server refuses Update on any other
   const [status, setStatus] = useState('idle')
   const [stale, setStale] = useState(false)
@@ -666,6 +692,18 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   // successful apply/delete needs its own state that survives that unmount.
   const [panelMessage, setPanelMessage] = useState(null)
   const editedWhileBusy = useRef(false)
+  // The row as it was when its form was filled in. Read again after a conflict,
+  // a field nobody touched here follows the record instead of putting the old value back.
+  const base = useRef(null)
+  const [conflict, setConflict] = useState(false)
+  // Each preview gets a number: closing the form, another row or another zone
+  // retires the one on its way, so its late answer cannot arm what is open now.
+  const previewRef = useRef(0)
+  function closeEdit() {
+    previewRef.current += 1
+    setEditingId(null)
+    setStatus('idle'); setPreview(null); setHeld(null); setConflict(false)
+  }
 
   function markStale() {
     if (status === 'previewed') setStale(true)
@@ -678,9 +716,41 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     setValue(row.dns_rdata ?? '')
     setTtl(row.ttl ?? '')
     setComment(row.comment ?? '')
-    setHeld(null)
+    base.current = { value: row.dns_rdata ?? '', ttl: row.ttl ?? '', comment: row.comment ?? '' }
+    previewRef.current += 1
+    setHeld(null); setConflict(false)
     setStatus('idle'); setStale(false); setPreview(null); setMessage(null); setError(null)
-    setPanelMessage(null)
+    setDeleteError(null); setPanelMessage(null); change.clear()
+  }
+
+  // The list as it is now. Rows past the first page are dropped and can be loaded again.
+  async function readAgain() {
+    if (!await change.reread(feed)) return
+    change.clear()
+    closeConfirm(); closeEdit(); setError(null); setDeleteError(null); setPanelMessage(null)
+    paged.setMore({ url: null, rows: [], data: null, busy: false, error: null })
+  }
+  // One record as it is now, wherever it sits in the list. The form stays open.
+  function readRecord(row) {
+    setStatus('busy'); setError(null)
+    const mine = ++previewRef.current
+    fetch(rereadUrl(row), { cache: 'no-store' })
+      .then((r) => { if (!r.ok) throw new Error(failureText(r.status, 'read the record')); return r.json() })
+      .then((j) => {
+        if (mine !== previewRef.current) return
+        const now = (j.records || []).find((x) => x.id === row.id)
+        setStatus('idle')
+        if (!now) { closeEdit(); patchMore(paged, row.id); recordsApi.refetch(); setDeleteError('That record is no longer there. The list has been refreshed.'); return }
+        const is = { value: now.dns_rdata ?? '', ttl: now.ttl ?? '', comment: now.comment ?? '' }
+        const was = base.current
+        if (value === was.value) setValue(is.value)
+        if (String(ttl) === String(was.ttl)) setTtl(is.ttl)
+        if (comment === was.comment) setComment(is.comment)
+        base.current = is
+        setFixed({ of: recordsApi.data, row: { id: now.id, dns_rdata: now.dns_rdata, ttl: now.ttl, comment: now.comment } })
+        setConflict(false)
+      })
+      .catch((e) => { if (mine === previewRef.current) { setStatus('idle'); setError(String(e?.message || e)) } })
   }
 
   // `expected` here is the held snapshot (value/ttl/comment as they were when
@@ -703,6 +773,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     const row = records.find((r) => r.id === editingId)
     if (!row) return
     const snapshot = { value: row.dns_rdata, ttl: row.ttl, comment: row.comment }
+    const mine = ++previewRef.current
+    change.clear()
     setHeld(snapshot)
     editedWhileBusy.current = false
     setStatus('busy'); setError(null); setMessage(null)
@@ -713,7 +785,9 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}))
+        if (mine !== previewRef.current) return
         if (!r.ok || j.error) {
+          if (r.status === 409) setConflict(true)
           setError(j.error || failureText(r.status, 'preview the change'))
           setStatus('idle'); setPreview(null)
           return
@@ -722,9 +796,9 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         setPreview(j.would_update || j)
         setStale(editedWhileBusy.current)
         setStatus('previewed')
-        setMessage('Preview only — nothing has been committed. Review it, then Update.')
+        setMessage('Preview only — nothing has been committed. Review it, then press Make this change.')
       })
-      .catch((e) => { setError(String(e?.message || e)); setStatus('idle'); setPreview(null) })
+      .catch((e) => { if (mine !== previewRef.current) return; setError(String(e?.message || e)); setStatus('idle'); setPreview(null) })
   }
 
   // Held snapshot is captured once at Preview time and never refreshed before
@@ -733,16 +807,25 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   // held snapshot — if anything differs, Apply is aborted rather than
   // silently committing against a record that moved under us.
   function runApply() {
-    if (!held) return
+    if (!held || ro) return
     const editing = records.find((r) => r.id === editingId)
-    if (!editing) return
-    setStatus('busy'); setError(null); setSending(true)
+    if (!editing || !change.start()) return
+    const what = `Change DNS record ${recordSaid(editing)}`
+    // Back to the form, with the reason. How it ended is kept for an account switch.
+    const stop = (text, opts, data) => {
+      setError(text)
+      setStatus('idle'); setPreview(null); setStale(false); setHeld(null)
+      const [said, end] = failure(what, text, data)
+      change.end(said, { ...end, ...opts })
+    }
+    setStatus('busy'); setError(null)
     fetch(rereadUrl(editing), { cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) throw new Error(failureText(r.status, 're-check the record'))
         return r.json()
       })
       .then((j) => {
+        if (change.moved()) { stop(SWITCHED_FIRST, { went: false }); return null }
         const fresh = (j.records || []).find((x) => x.id === editingId)
         const currentSnap = fresh ? { value: fresh.dns_rdata, ttl: fresh.ttl, comment: fresh.comment } : null
         // The re-read genuinely succeeded here (a transport/parse failure would
@@ -751,10 +834,11 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         // point is a real conflict, not a verification failure.
         const changed = !currentSnap || currentSnap.value !== held.value || currentSnap.ttl !== held.ttl || currentSnap.comment !== held.comment
         if (changed) {
-          setError('record changed since you previewed — preview again')
-          setStatus('idle'); setPreview(null); setStale(false); setHeld(null)
+          setConflict(true)
+          stop('Somebody changed this record after your preview. Nothing was sent. Preview again.', { went: false })
           return null
         }
+        change.begin(what, zoneId)
         return tokenFetch('/api/dns/records', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -763,13 +847,14 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           const sent = await r.json().catch(() => null)
           const j2 = sent ?? {}
           if (!r.ok || j2.error || sent === null) {
-            setError(writeFailureText(r.status, sent, 'update the record'))
-            setStatus('idle'); setPreview(null); setHeld(null)
+            if (r.status === 409) setConflict(true)
+            stop(writeFailureText(r.status, sent, 'update the record'), {}, sent)
             return
           }
           setPreview(null); setStale(false); setStatus('applied')
           setEditingId(null)
           setPanelMessage('DNS record updated.')
+          change.end({ what, tone: 'ok', text: 'DNS record updated.' }, { made: true })
           const b = buildBody(held)
           patchMore(paged, editingId, {
             ...(b.value !== undefined && { dns_rdata: b.value }),
@@ -777,23 +862,17 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
             ...(b.comment !== undefined && { comment: b.comment }),
           })
           recordsApi.refetch()
-        }, () => {
           // The update was already sent, so this is not a failed re-check.
-          setError(WRITE_UNKNOWN)
-          setStatus('idle'); setPreview(null); setHeld(null)
-        })
+        }, () => stop(WRITE_UNKNOWN))
       })
-      .catch(() => {
-        setError('could not verify the record before applying — try again')
-        setStatus('idle'); setPreview(null); setStale(false); setHeld(null)
-      })
-      .finally(() => setSending(false))
+      .catch(() => stop('Bloxsmith could not read the record again, so nothing was sent. Try again.', { went: false }))
   }
 
   // Delete opens a confirm box after re-reading the row, so the box shows the
   // current identity. The button itself only opens and closes the box.
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
+  const [armed, setArmed] = useState(null) // the record as the check found it
   const confirmRef = useRef(null)
   // Each check gets a number. Cancel, a new check or a new list retires the
   // running one, so its late answer cannot open a confirm box.
@@ -802,12 +881,17 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     checkRef.current += 1
     setArmedId(null)
   }
+  // Another zone or another search is another list, so nothing stays armed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => closeConfirm(), [listUrl])
 
   function handleDeleteClick(row) {
     if (armedId === row.id) { closeConfirm(); return }
     {
+      // A box already open stays, with its Cancel, until this check has ended.
       setDeleteError(null)
       setPanelMessage(null)
+      change.clear()
       // Arm only on a fresh read that still finds the row, so the confirm
       // label never shows details that may have changed.
       const run = ++checkRef.current
@@ -819,6 +903,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           if (run !== checkRef.current) return
           const fresh = j && (j.records || []).find((x) => x.id === row.id)
           if (!fresh) {
+            closeConfirm()
             setDeleteError(j ? 'That record is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The record was not deleted.` : "Couldn't re-check that record, so it wasn't deleted. Try again.")
             if (j) { patchMore(paged, row.id); recordsApi.refetch() }
             return
@@ -828,11 +913,13 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           return checkDelete('dns_record', row.id).then((c) => {
             if (run !== checkRef.current) return
             if (!c.ok || c.data?.blocked) {
+              closeConfirm()
               setDeleteError(c.data?.blocked || c.data?.error || "Couldn't check that record, so it wasn't deleted. Try again.")
               return
             }
             confirmRef.current = c.data
             setArmLabel(`${whoMade(c.data)} This deletes ${fresh.type} ${nm} -> ${fresh.dns_rdata}`)
+            setArmed(fresh)
             setArmedId(row.id)
           })
         })
@@ -840,36 +927,44 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   }
 
   function confirmDeleteRow(row) {
+    if (ro || !change.start()) return
+    const what = `Delete DNS record ${recordSaid(row)}`
     closeConfirm()
     setDeleteError(null)
-    setSending(true)
+    change.begin(what, zoneId)
     confirmDelete('dns_record', row.id, confirmRef.current)
-      .then(({ ok: rOk, status, data }) => {
-        const r = { ok: rOk, status }
+      .catch(() => ({ ok: false, status: 0, data: null }))
+      .then(({ ok, status: code, data }) => {
         const j = data || {}
-        if (!r.ok || !data || j.error || j.ok === false) {
-          setDeleteError(deleteFailure(r.status, data, 'delete the record', 'The record was not deleted.'))
+        if (!ok || !data || j.error || j.ok === false) {
+          const text = deleteFailure(code, data, 'delete the record', 'The record was not deleted.')
+          setDeleteError(text)
+          change.end(...failure(what, text, data))
           return
         }
+        if (editingId === row.id) closeEdit()
         setPanelMessage(deletedMsg(j, 'DNS record'))
+        change.end({ what, tone: 'ok', text: deletedMsg(j, 'DNS record') }, { made: true })
         patchMore(paged, row.id)
         recordsApi.refetch()
       })
-      .catch(() => setDeleteError(WRITE_UNKNOWN))
-      .finally(() => setSending(false))
   }
 
   const note = truncNote(paged.extra.data ?? recordsApi.data, records)
 
+  const viewRef = useInView(status === 'previewed', '[data-write-preview]')
+  if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
+
   return (
     <FormColumns cols={ONE_COL} form={
     <div>
+      {change.stuck && !change.sending && <ChangeInDoubt what="record" where="zone" doubt={change.doubt} list={zoneId} onRead={readAgain} />}
       <div className="mb-3">
         <fieldset className="flex gap-4 mb-2 text-copy">
           <legend className="sr-only">Which zones to list</legend>
           {[[false, 'Forward zones'], [true, 'Reverse zones']].map(([rev, text]) => (
             <label key={text} className="flex items-center gap-2">
-              <input type="radio" className="ax-choice" name="ss-records-zone-kind" checked={reverse === rev} onChange={() => { setReverse(rev); setZoneId(''); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }} />
+              <input type="radio" className="ax-choice" name="ss-records-zone-kind" checked={reverse === rev} disabled={change.sending} onChange={() => { setReverse(rev); setZoneId(''); closeEdit(); closeConfirm(); setDeleteError(null); setPanelMessage(null); change.clear() }} />
               {text}
             </label>
           ))}
@@ -878,7 +973,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           <FilterSelect
             label="Zone"
             value={zoneId}
-            onChange={(v) => { setZoneId(v); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }}
+            disabled={change.sending}
+            onChange={(v) => { setZoneId(v); closeEdit(); closeConfirm(); setDeleteError(null); setPanelMessage(null); change.clear() }}
             options={zoneOptions(zonesApi.data, reverse)}
             placeholder="Pick a DNS zone"
           />
@@ -900,17 +996,18 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
       )}
     </div>
     } result={
-    <section aria-label="Records" data-result-of="records">
+    <section ref={viewRef} aria-label="Records" data-result-of="records">
       {!zoneId && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Pick a zone to list its records. Each one can be changed or deleted here.</FormHint>}
       {zoneId && (
         <>
           <FetchError error={recordsApi.error} stale={records.length > 0} what="DNS records" />
-          {deleteError && <div role="alert" className="text-note mb-2" style={{ color: COLORS.crit }}>{deleteError}</div>}
+          {deleteError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{deleteError}</div>}
+          {change.sending && !editingId && <p role="status" className="text-note mb-2">Deleting the record…</p>}
           {!deleteError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
-            <ScrollBox label="Scrollable records">
+            <ScrollBox label="Scrollable records" className={editingId || armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">
               {records.map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
@@ -926,16 +1023,18 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
                         <div className="flex items-center gap-1.5">
-                          <Button disabled={paged.api.kept} onClick={() => (isEditing ? setEditingId(null) : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
-                          <Button disabled={paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                          <Button disabled={change.sending || paged.api.kept} onClick={() => (isEditing ? closeEdit() : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
+                          <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
-                        <span className="text-note text-dim">read-only type</span>
+                        <span className="text-note text-dim">look only type</span>
                       )}
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro} onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Delete is off.` : undefined}
+                          extra={<Facts items={[...whereFacts(armed), ['Value', orNone(armed.dns_rdata)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
+                          onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>
@@ -957,11 +1056,13 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                           status={status}
                           stale={stale}
                           hideChangeRef={!!armedId}
+                          mcpWrite
+                          unclear={change.result?.tone === 'warn'}
                           onPreview={runPreview}
                           onApply={runApply}
                           applyLabel={changesLabel(1)}
-                          applyDisabled={ro}
-                          applyNote={`${ro}, so this change is off.`}
+                          applyDisabled={ro || change.stuck}
+                          applyNote={ro ? `${ro}, so this change is off.` : 'The last change here may have worked. Check it first.'}
                           error={error}
                           message={status === 'previewed' ? null : message}
                         >
@@ -976,10 +1077,17 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                             return (
                               <WritePreview apply={apply}
                                 lines={[{ key: 'update', fixed: true, title: `Change DNS record ${owner}`, sub: what.length ? `Set ${what.join(', ')}.` : 'Nothing changed on the form yet.' }]}
-                                tech={[`Update DNS record ${owner} (${row.id})`, `Only if it still holds ${held.value ?? ''}, TTL ${held.ttl ?? 'default'}`]} />
+                                tech={[`Update DNS record ${owner} (${row.id})`, `Only if it still holds ${held.value ?? ''}, TTL ${held.ttl ?? 'default'}`]}>
+                                <BeforeAfter facts={whereFacts(row)} rows={[
+                                  sent.value !== undefined && { label: 'value', now: orNone(held.value), after: orNone(sent.value) },
+                                  sent.ttl !== undefined && { label: 'TTL', now: ttlSaid(held.ttl), after: ttlSaid(sent.ttl) },
+                                  sent.comment !== undefined && { label: 'comment', now: orNone(held.comment), after: orNone(sent.comment) },
+                                ].filter(Boolean)} same="Zone settings and every other record stay the same." />
+                              </WritePreview>
                             )
                           })()}
                         </PreviewApply>
+                        {conflict && !change.sending && <div><Button disabled={status === 'busy'} onClick={() => readRecord(row)} label="Read this record again" /></div>}
                       </div>
                     )}
                   </div>
@@ -998,6 +1106,33 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
 
 // ---------- manage addresses ----------
 
+// Which DNS records point at an address. Read only when asked for, because it
+// is one more question to Infoblox. They are never removed with the address.
+function LinkedRecords({ address }) {
+  const [found, setFound] = useState(null) // null, 'busy', 'failed' or { rows, truncated }
+  async function look() {
+    setFound('busy')
+    const j = await fetch(`/api/search/dns?q=${encodeURIComponent(address)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    setFound(j?.availability === 'ok' && Array.isArray(j.rows) ? j : 'failed')
+  }
+  const rows = found?.rows
+  return (
+    <div className="flex flex-col items-start gap-1 text-note text-txt" data-linked-records="">
+      <div role="status">
+        {!found && <p>DNS records that point at {address} were not checked. They stay when it is released.</p>}
+        {found === 'busy' && <p>Checking DNS records…</p>}
+        {found === 'failed' && <p className="text-warn">Could not check which DNS records point at {address}. They stay when it is released.</p>}
+        {rows?.length === 0 && <p>No DNS record points at {address}.</p>}
+        {rows?.length > 0 && <>
+          <p>{found.truncated ? 'At least these' : 'These'} DNS records point at {address}. They stay when it is released.</p>
+          <ul className="list-disc pl-5">{rows.map((x) => <li key={x.id} className="[overflow-wrap:anywhere]">{bare(x.absolute_name_spec) || x.name_in_zone || '@'} {x.type}</li>)}</ul>
+        </>}
+      </div>
+      {(!found || found === 'failed') && <Button onClick={look} label="Check DNS records" />}
+    </div>
+  )
+}
+
 // start: a space, a subnet and a search, from a demo example (#automate job=giveback).
 export function ManageAddressesPanel({ start = {}, ro = false }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
@@ -1008,6 +1143,10 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   const listUrl = subnetId ? `/api/ipam/addresses?subnet=${encodeURIComponent(subnetId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
   const addressesApi = paged.api
+  const feed = useRef(addressesApi)
+  feed.current = addressesApi
+  const change = useListChange('giveback')
+  const [panelMessage, setPanelMessage] = useState(null)
 
   const spaces = spacesApi.data?.spaces ?? []
   const subnets = subnetsApi.data?.subnets ?? []
@@ -1018,9 +1157,8 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
 
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
+  const [armed, setArmed] = useState(null) // the address as the check found it
   const [releaseError, setReleaseError] = useState(null)
-  const [sending, setSending] = useState(false) // a release is on its way
-  useHold(sending)
   const confirmRef = useRef(null)
   // Each check gets a number. Cancel, a new check or a new list retires the
   // running one, so its late answer cannot open a confirm box.
@@ -1029,11 +1167,24 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
     checkRef.current += 1
     setArmedId(null)
   }
+  // Another network or another search is another list, so nothing stays armed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => closeConfirm(), [listUrl])
+  const subnetSaid = (() => { const n = subnets.find((x) => x.id === subnetId); return n ? subnetLabel(n) : start.network || subnetId })()
+  // The list as it is now, for a change with no clear answer.
+  async function readAgain() {
+    if (!await change.reread(feed)) return
+    change.clear()
+    closeConfirm(); setReleaseError(null); setPanelMessage(null)
+    paged.setMore({ url: null, rows: [], data: null, busy: false, error: null })
+  }
+  const newList = () => { closeConfirm(); setReleaseError(null); setPanelMessage(null); change.clear() }
 
   function handleRelease(row) {
     if (armedId === row.id) { closeConfirm(); return }
     {
-      setReleaseError(null)
+      // A box already open stays, with its Cancel, until this check has ended.
+      setReleaseError(null); setPanelMessage(null); change.clear()
       const run = ++checkRef.current
       let checkStatus = 0
       fetch(rereadUrl(row), { cache: 'no-store' })
@@ -1043,6 +1194,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           if (run !== checkRef.current) return
           const fresh = j && (j.addresses || []).find((x) => x.id === row.id)
           if (!fresh) {
+            closeConfirm()
             setReleaseError(j ? 'That address is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The address was not released.` : "Couldn't re-check that address, so it wasn't released. Try again.")
             if (j) { patchMore(paged, row.id); addressesApi.refetch() }
             return
@@ -1051,11 +1203,13 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           return checkDelete('address', row.id).then((c) => {
             if (run !== checkRef.current) return
             if (!c.ok || c.data?.blocked) {
+              closeConfirm()
               setReleaseError(c.data?.blocked || c.data?.error || "Couldn't check that address, so it wasn't released. Try again.")
               return
             }
             confirmRef.current = c.data
             setArmLabel(`${whoMade(c.data)} This releases ${fresh.address}${fresh.name ? ` (${fresh.name})` : ''}`)
+            setArmed(fresh)
             setArmedId(row.id)
           })
         })
@@ -1063,51 +1217,60 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   }
 
   function confirmRelease(row) {
+    if (ro || !change.start()) return
+    const what = `Release ${row.address}${row.name ? ` (${row.name})` : ''}`
     closeConfirm()
     setReleaseError(null)
-    setSending(true)
+    change.begin(what, subnetId)
     confirmDelete('address', row.id, confirmRef.current)
-      .then(({ ok: rOk, status, data }) => {
-        const r = { ok: rOk, status }
+      .catch(() => ({ ok: false, status: 0, data: null }))
+      .then(({ ok, status, data }) => {
         const j = data || {}
-        if (!r.ok || !data || j.error || j.ok === false) {
-          setReleaseError(deleteFailure(r.status, data, 'release the address', 'The address was not released.'))
+        if (!ok || !data || j.error || j.ok === false) {
+          const text = deleteFailure(status, data, 'release the address', 'The address was not released.')
+          setReleaseError(text)
+          change.end(...failure(what, text, data))
           return
         }
+        const text = j.already_gone ? `${row.address} was already gone.` : `${row.address} was released.`
+        setPanelMessage(text)
+        change.end({ what, tone: 'ok', text }, { made: true })
         patchMore(paged, row.id)
         addressesApi.refetch()
       })
-      .catch(() => setReleaseError(WRITE_UNKNOWN))
-      .finally(() => setSending(false))
   }
 
   const note = truncNote(paged.extra.data ?? addressesApi.data, addresses)
 
+  if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
+
   return (
     <FormColumns cols={ONE_COL} form={
     <div>
+      {change.stuck && !change.sending && <ChangeInDoubt what="address" where="network" doubt={change.doubt} list={subnetId} onRead={readAgain} />}
       <div className="flex flex-col gap-3 mb-3">
         <Field label="IP space" group>
           <FilterSelect
             label="IP space"
             value={space}
-            onChange={(v) => { setSpace(v); setSubnetId(''); closeConfirm(); setReleaseError(null) }}
+            disabled={change.sending}
+            onChange={(v) => { setSpace(v); setSubnetId(''); newList() }}
             options={spaces.map((s) => ({ value: s.id, label: s.name || s.id }))}
             placeholder="Pick an IP space"
           />
           <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
         </Field>
-        <Field label="Subnet" group>
+        <Field label="Network" group>
           <FilterSelect
-            label="Subnet"
+            label="Network"
             value={subnetId}
-            onChange={(v) => { setSubnetId(v); closeConfirm(); setReleaseError(null) }}
+            onChange={(v) => { setSubnetId(v); newList() }}
             options={subnets.map((s) => ({ value: s.id, label: subnetLabel(s) }))}
-            placeholder={space ? 'Pick a subnet' : 'Pick an IP space first'}
-            disabled={!space}
+            placeholder={space ? 'Pick a network' : 'Pick an IP space first'}
+            disabled={!space || change.sending}
           />
-          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="subnets" />
+          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
         </Field>
       </div>
       {subnetId && (
@@ -1124,15 +1287,17 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
     </div>
     } result={
     <section aria-label="Addresses" data-result-of="addresses">
-      {!subnetId && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and a subnet to list the addresses in use. Release one to give it back.</FormHint>}
+      {!subnetId && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and a network to list the addresses in use. Release one to give it back.</FormHint>}
       {subnetId && (
         <>
           <FetchError error={addressesApi.error} stale={addresses.length > 0} what="addresses" />
-          {releaseError && <div className="text-note mb-2" style={{ color: COLORS.crit }}>{releaseError}</div>}
+          {releaseError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{releaseError}</div>}
+          {!releaseError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
+          {change.sending && <p role="status" className="text-note mb-2">Releasing the address…</p>}
           {note && <div className="text-note text-dim mb-2">{note}</div>}
-          {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this subnet'}</Empty>}
+          {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this network'}</Empty>}
           {addresses.length > 0 && (
-            <ScrollBox label="Scrollable addresses">
+            <ScrollBox label="Scrollable addresses" className={armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">
               {addresses.map((row) => {
                 const isArmed = armedId === row.id
@@ -1143,11 +1308,13 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                       <span className="text-note text-muted w-[80px] shrink-0 truncate" title={row.state}>{row.state}</span>
                       <span className="text-note flex-1 basis-full sm:basis-0 min-w-0 truncate" title={row.name}>{row.name}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
-                      <Button disabled={paged.api.kept} aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
+                      <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro} onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Release is off.` : undefined}
+                          extra={<><Facts items={[['IP address', armed.address], ['Held by', armed.name || 'No name recorded'], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['Network', subnetSaid], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.address} /></>}
+                          onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>

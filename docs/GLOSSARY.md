@@ -22,6 +22,6 @@
 - Template: a saved plan for building a network or site.
 - Preview: a check that shows proposed changes without making them.
 - Apply: the action that makes the changes you reviewed.
-- Read only: allowed to look at data, with changes switched off.
+- Look only: allowed to look at data, with changes switched off.
 - Policy: rules that decide what happens to a DNS lookup or website request.
 - Infoblox Portal: the Infoblox website where you manage your account.

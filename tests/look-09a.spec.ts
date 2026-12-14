@@ -399,7 +399,7 @@ test('8: old addresses open the network question, cold and through Back, and mor
   await expect(wizard(page).getByText('This address is for one device, so its MAC address is needed.')).toBeVisible();
   await expect(button(wizard(page), 'Preview')).toBeDisabled();
   await page.goto('/#automate?job=ip&more=1');
-  await expect(page.locator('[data-automate-job="ip"]:visible').getByRole('combobox', { name: 'Subnet' })).toBeVisible();
+  await expect(page.locator('[data-automate-job="ip"]:visible').getByRole('combobox', { name: 'Network' })).toBeVisible();
 });
 
 test('8: a link to a later step stops at the first question with no answer, and a link to nothing says so', async ({ page }) => {

@@ -11,7 +11,7 @@ import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
 import { fullWord, networkUse } from '../../lib/networkUse.js'
 import { hostStatusWord } from '../../lib/plainWords.js'
-import { SEV_WORD } from '../../lib/severity.js'
+import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
 import { statusBucket } from '../../lib/statusBucket.js'
 import { dnsQueryRows, threatDays } from '../../lib/trafficCharts.js'
 
@@ -34,7 +34,7 @@ const ACTION = (key, entity) => {
   const k = String(key)
   if (k.startsWith('svc-')) return 'View services'
   if (k.startsWith('hosts')) return 'View hosts'
-  if (k.startsWith('subnet') || entity === 'subnet') return 'View subnets'
+  if (k.startsWith('subnet') || entity === 'subnet') return 'View networks'
   if (k.startsWith('security-sitelist')) return 'Review list'
   if (k.startsWith('security')) return 'View events'
   if (k.startsWith('dns')) return 'View DNS'
@@ -119,10 +119,12 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   if (hosts.value !== null && host.partial) hosts.unit += ' read'
   const ipam = board.board?.find(row => row.name === 'IPAM')
   const subnetsTotal = board.inventory?.totals?.subnets
-  const subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
-    ? shareNumber('subnets', 'Subnets 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'subnets across the whole network are 90% full or more')
-    : unreadNumber('subnets', 'Subnets 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
+  let subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
+    ? shareNumber('subnets', 'Networks 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'networks across the whole network are 90% full or more')
+    : unreadNumber('subnets', 'Networks 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
   if (subnets.value !== null && ipam.scope) subnets.tip += ` ${ipam.scope}.`
+  const rounded = subnets.value === null ? 0 : roundedFullCount(board.inventory?.subnets)
+  subnets = withNote(subnets, rounded ? `${number(rounded)} more ${rounded === 1 ? 'rounds' : 'round'} to 90%` : '')
   const trend = dnsTrend(dns)
   const queries = trend.state === 'ok'
     ? { key: 'dns', label: 'DNS queries', href: '#dns', value: trend.now, display: rate(trend.now), unit: 'a second', sev: 'none',
@@ -212,15 +214,15 @@ function healthProblem(b) {
 
 /**
  * Subnets 90% full or more with no incident raised for them yet. The IPAM tile
- * reads Review on that count alone (Overview.jsx verdict), so it is an open
- * problem too, or the tile would say Review over an empty list and row.
+ * reads Needs action on that count alone (board.js verdict), so it is an open
+ * problem too, or the tile would say so over an empty list and row.
  */
 function fullProblem(b) {
   if (b.name !== 'IPAM' || !(b.n > 0 || b.nearlyFull > 0) || b.issues.some((r) => r.sev === 'crit' || r.sev === 'warn')) return null
   // Infoblox counts 89.6% as under 90, while the page rounds it to 90%.
   const n = b.n > 0 ? b.n : b.nearlyFull
-  const title = `${n.toLocaleString()} ${n === 1 ? 'subnet is' : 'subnets are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
-  return { key: 'subnet-full', sev: 'warn', title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
+  const title = `${n.toLocaleString()} ${n === 1 ? 'network is' : 'networks are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
+  return { key: 'subnet-full', sev: PROBLEM_SEV.subnetsFull, title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
 }
 
 // At or above this share of lookups failing outright (SERVFAIL) the DNS row
@@ -230,6 +232,14 @@ export const DNS_FAILED_REVIEW = 5
 function lookupsProblem(b) {
   if (b.name !== 'DNS' || !(b.failShare >= DNS_FAILED_REVIEW)) return null
   return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns', ask: 'Why are DNS lookups failing?', seen: null, health: true }
+}
+
+/** The quiet DNS line under the list: the same shares the DNS row shows when it is a problem. */
+export function dnsLineWords(lookups) {
+  const of = (label) => lookups.find(([name]) => name === label)?.[1]
+  const known = [['Failed', 'failed'], ['Name not found', 'had no such name']]
+    .map(([label, words]) => [of(label), words]).filter(([share]) => /\d/.test(share ?? ''))
+  return known.length ? `DNS lookups, last 24 hours: ${known.map(([share, words]) => `${share} ${words}`).join(', ')}.` : 'DNS lookups: no failure numbers to show.'
 }
 
 /** Everything open on one service: its failing health check, then its incidents. */
@@ -351,17 +361,31 @@ export function changeWords(c) {
  * action" and "8 items across 4 of 5 services". A state with nothing listed
  * keeps the verdict's own line.
  */
+// A line that only adds up subnets: the heading counts those subnets, not the line.
+const addsUp = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
+/** Why a filter shows more lines than the heading has items, or ''. */
+export function addsUpWords(rows, ranked, nearlyFull = 0) {
+  const n = ranked.some((r) => r.network) || nearlyFull > 0 ? rows.filter(addsUp).length : 0
+  return !n ? '' : n === 1 ? ' One line is a total.' : ` ${n} lines are totals.`
+}
+
+/**
+ * How many things a list of problems holds. Each nearly full network counts
+ * once, with a line of its own or not, and the line that only adds them up is
+ * then not one more.
+ */
+export function itemCount(problems, nearlyFull = 0) {
+  const rows = problems.filter((r) => r.network)
+  const known = problems.some(addsUp) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
+  const networks = Math.max(rows.length, known)
+  return networks ? problems.filter((r) => !r.network && !addsUp(r)).length + networks : problems.length
+}
+
 export function listHeading(verdict, problems, services, nearlyFull = 0) {
   const base = { tone: verdict.tone, word: verdict.word, detail: verdict.line }
   if (!problems.length || (verdict.tone !== 'crit' && verdict.tone !== 'warn')) return base
   const names = new Set(services.map((s) => s.name))
-  // Each nearly full network counts once, with a line of its own or not, and
-  // the line that only adds them up is then not one more.
-  const sums = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
-  const rows = problems.filter((r) => r.network)
-  const known = problems.some(sums) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
-  const networks = Math.max(rows.length, known)
-  const total = networks ? problems.filter((r) => !r.network && !sums(r)).length + networks : problems.length
+  const total = itemCount(problems, nearlyFull)
   const hit = new Set(problems.map((r) => r.service).filter((n) => names.has(n))).size
   const items = `${total} ${total === 1 ? 'item' : 'items'}`
   return { ...base, detail: hit ? `${items} across ${hit} of ${services.length} services` : items }
@@ -405,7 +429,7 @@ export const networkHref = (n) => itemHref({ kind: 'network', value: cidrOf(n), 
 
 // Fullest first, less the tiny link networks (/29 and smaller) that are always
 // full, as the Networks page leaves them out.
-function measuredNetworks(subnets) {
+export function measuredNetworks(subnets) {
   return subnets.filter((n) => n.addr && (Number(n.cidr) || 0) <= 28).map((n) => ({ n, use: usageOf(n) }))
     .filter(({ use }) => use.pct !== null)
     .sort((a, b) => b.use.pct - a.use.pct || (a.use.free ?? Infinity) - (b.use.free ?? Infinity))
@@ -416,13 +440,29 @@ export const fullestNetwork = (subnets) => measuredNetworks(subnets)[0]?.n ?? nu
 
 // Infoblox counts a network from its exact share, and counts the tiny link
 // networks too, while the rows round and leave those out.
-const countedFull = (subnets) => subnets.filter((n) => {
+export const countedFull = (subnets) => subnets.filter((n) => {
   const { known, used, total, pct } = usageOf(n)
   return (known ? (used / total) * 100 : pct) >= 90
 })
 
+/** Networks listed as 90% full that Infoblox, going by the exact share, does not count. */
+export const roundedFullCount = (subnets) => {
+  const counted = new Set(countedFull(listed(subnets)))
+  return measuredNetworks(listed(subnets)).filter(({ n, use }) => use.state === 'crit' && !counted.has(n)).length
+}
+
 /** How many of the networks read would get a line of their own as nearly full. */
 export const nearlyFullCount = (subnets) => measuredNetworks(listed(subnets)).filter(({ use }) => use.state === 'crit').length
+
+/**
+ * What tells apart two listed networks with one address: the name given to each,
+ * else its site. Infoblox's list gives no name for the IP space itself.
+ */
+export function whereOf(networks) {
+  const all = networks.map(cidrOf)
+  const twice = new Set(all.filter((c, i) => all.indexOf(c) !== i))
+  return (n) => (!twice.has(cidrOf(n)) ? null : n.name && n.name !== n.addr ? n.name : siteOf(n))
+}
 
 /**
  * The ranked list with each nearly full network on a line of its own. They rank
@@ -436,12 +476,12 @@ export function withNetworks(problems, board, keep = null) {
   const full = measuredNetworks(board.inventory?.subnets ?? []).filter(({ use }) => use.state === 'crit')
   if (!full.length) return problems
   const shown = full.filter(({ n }, i) => i < MAX_NETWORKS || `network:${n.id}` === keep)
-  const sev = worst([{ sev: 'warn' }, ...ipam])
-  const repeated = new Set(shown.map(({ n }) => cidrOf(n)).filter((c, i, all) => all.indexOf(c) !== i))
+  const sev = worst([{ sev: PROBLEM_SEV.subnetsFull }, ...ipam])
+  const where = whereOf(shown.map(({ n }) => n))
   const rows = shown.map(({ n }) => ({
     key: `network:${n.id}`, service: 'IPAM', sev, title: cidrOf(n), sub: '', network: n, href: networkHref(n), action: 'Open network', ask: '', seen: null, isNew: false,
     // Two networks with one address: their own names say which is which.
-    where: repeated.has(cidrOf(n)) ? n.name || null : null,
+    where: where(n),
   }))
   const crit = board.inventory?.totals?.subnetsCrit
   const counted = countedFull(board.inventory.subnets)
@@ -450,6 +490,47 @@ export function withNetworks(problems, board, keep = null) {
   const rest = problems.filter((r) => r.key !== 'subnet-full' || !allListed)
   const at = rest.findIndex((r) => (SEV_RANK[r.sev] - SEV_RANK[sev] || KIND_RANK(r.entity === 'subnet' ? 'subnet' : r.key) - KIND_RANK('subnet')) >= 0)
   return at < 0 ? [...rest, ...rows] : [...rest.slice(0, at), ...rows, ...rest.slice(at)]
+}
+
+/** "Critical" or "DNS", for a filter value such as "sev:crit" or "svc:DNS". */
+export const filterWord = (filter) => { const [by, v] = filter.split(':'); return by === 'sev' ? SEV_WORD[v] ?? 'Note' : v }
+
+/** Whether a problem's line passes the list's filter. */
+export function inFilter(r, filter) {
+  const [by, v] = filter.split(':')
+  return !filter || (by === 'sev' ? r.sev : r.service) === v
+}
+
+/**
+ * The filter's choices, each with how many lines it leaves, in the list's own
+ * order. The one in use stays when its last line has gone.
+ */
+export function filterOptions(ranked, inUse = '') {
+  const group = (label, by, read) => {
+    const values = [...new Set([...ranked.map(read), ...(inUse.startsWith(`${by}:`) ? [inUse.slice(by.length + 1)] : [])])]
+    if (by === 'sev') values.sort((a, b) => SEV_RANK[a] - SEV_RANK[b])
+    return { label, options: values.map((v) => ({ value: `${by}:${v}`, word: filterWord(`${by}:${v}`), count: ranked.filter((r) => read(r) === v).length })) }
+  }
+  return [group('How urgent', 'sev', (r) => r.sev), group('Service', 'svc', (r) => r.service)]
+}
+
+/**
+ * What is recorded about when a problem began, or null when nothing is: the day
+ * it was first seen and that it is open now. Nobody recorded the days before or
+ * between, so those marks stay empty and the words say so.
+ */
+export function firstSeen(seen, now = new Date(), days = 10) {
+  if (typeof seen !== 'number' || !(seen > 0)) return null
+  const midnight = (back) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).getTime()
+  const at = Math.min(seen * 1000, now.getTime())
+  const marks = Array.from({ length: days }, (_, i) => {
+    const back = days - 1 - i
+    return back === 0 || (at >= midnight(back) && at < midnight(back - 1))
+  })
+  if (at >= midnight(0)) return { marks, words: 'First seen today. Earlier days: no record.' }
+  const day = new Date(at)
+  const date = day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+  return { marks, words: `First seen ${date}, still open. Other days: no record.` }
 }
 
 /** The one number on a problem's line, or '' when it has none. */

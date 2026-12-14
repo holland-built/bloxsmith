@@ -220,7 +220,7 @@ func (s *Service) roamingMetric(rows []map[string]any) map[string]any {
 				has = has || m.Name == roamingMeasure
 			}
 			if !ok || !has {
-				return map[string]any{"status": "unavailable", "value": nil, "reason": "Not available on this tenant."}
+				return map[string]any{"status": "unavailable", "value": nil, "reason": "Not available on this account."}
 			}
 		}
 		return map[string]any{"status": "error", "value": nil}

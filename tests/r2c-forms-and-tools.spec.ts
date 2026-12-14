@@ -113,25 +113,26 @@ test('R2-D6: no IP spaces reads "No IP spaces yet."', async ({ page }) => {
   await expect(page.getByText('no IP spaces', { exact: true })).toHaveCount(0);
 });
 
-// R2-D9, R2-D10: the Compare button matches Preview, with its hint beside it.
-test('R2-D9/D10: Compare is the Preview button size, with its hint on the same row', async ({ page }) => {
+// R2-D9, R2-D10: Compare is the step's one main button, with its hint in the same footer.
+test('R2-D9/D10: Compare is the size of the other steps\' main button, with its hint right above it', async ({ page }) => {
   await page.goto('/#drift');
   const btn = page.getByRole('button', { name: 'Compare', exact: true });
-  const hint = page.locator('#drift-needs');
   const b = (await btn.boundingBox())!;
-  const h = (await hint.boundingBox())!;
-  expect(b.height).toBeLessThan(34);
-  expect(Math.abs((b.y + b.height / 2) - (h.y + h.height / 2))).toBeLessThan(8);
+  const h = (await page.locator('#drift-needs').boundingBox())!;
+  expect(b.height).toBeGreaterThanOrEqual(40);
+  expect(b.height).toBeLessThan(48);
+  expect(b.y - (h.y + h.height)).toBeGreaterThanOrEqual(0);
+  expect(b.y - (h.y + h.height)).toBeLessThan(24);
 });
 
 // R2-D11: counts read "1 subnet", not "1 subnets".
-test('R2-D11: one subnet reads "1 subnet"', async ({ page }) => {
+test('R2-D11: one network reads "1 network"', async ({ page }) => {
   await page.route('**/api/templates*', (r) => r.fulfill(json([{ name: 'dal', type: 'site' }])));
   await page.route('**/api/drift/check', (r) => r.fulfill(json({ found: true, drifted: false, drifts: [], subnet_count: 1, site: 'dal' })));
   await page.goto('/#drift');
   await pickOption(page.getByRole('combobox', { name: 'Template' }), 'dal');
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
-  await expect(page.getByText('1 subnet', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 network', { exact: true })).toBeVisible();
 });
 
 // R2-D12: the Tags hint is a plain sentence.

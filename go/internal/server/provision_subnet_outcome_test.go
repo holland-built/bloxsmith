@@ -15,8 +15,8 @@ import (
 // three. rest.Write hands an upstream 4xx/5xx back as (errorBody, status, nil),
 // so a refused allocation still ended in `{"done":true,"subnet":{...null}}` and a
 // provision-subnet SUCCESS row carrying `subnet: <nil>`. The UI turns any done
-// frame into "Provisioned — subnet " (ui/src/tabs/Provision.jsx:115,307) and
-// renders the failure frame as the bare words "Subnet allocation result" (:186),
+// frame into "Provisioned — network " (ui/src/tabs/Provision.jsx:115,307) and
+// renders the failure frame as the bare words "Network allocation result" (:186),
 // so the operator had no signal at all.
 //
 // These tests drive the real handler with a real audit.Log on disk, because a
@@ -93,7 +93,7 @@ func TestSubnetStream_AllocationFailures_ReportFailureAndAuditOnlyTheError(t *te
 		},
 		{
 			// A 2xx that allocated nothing. Just as empty as a 400, and it used to be
-			// the exact shape that produced "Provisioned — subnet ".
+			// the exact shape that produced "Provisioned — network ".
 			name:       "2xx with an empty results list",
 			upstream:   subnetUpstream(200, `{"results":[]}`, 0, ""),
 			wantInText: "may or may not have been created",
@@ -182,7 +182,7 @@ func TestSubnetStream_AddressWithoutID_StillSucceeds(t *testing.T) {
 	}
 }
 
-// --- reverse-zone failures: the subnet is REAL and the log must say so --------
+// --- reverse-zone failures: the network is REAL and the log must say so --------
 
 func TestSubnetStream_ZoneFailures_AuditTheCreatedSubnetAndTheFailure(t *testing.T) {
 	cases := []struct {
@@ -219,10 +219,10 @@ func TestSubnetStream_ZoneFailures_AuditTheCreatedSubnetAndTheFailure(t *testing
 				t.Fatalf("error frame = %q, want it to contain %q", msg, tc.wantInText)
 			}
 			// The UI never shows the Result panel after an error frame, so if the
-			// address is not in this sentence the operator cannot find the subnet
+			// address is not in this sentence the operator cannot find the network
 			// that now exists on the customer's network.
 			if !strings.Contains(msg, "was created") {
-				t.Fatalf("error frame = %q, want it to say the subnet WAS created", msg)
+				t.Fatalf("error frame = %q, want it to say the network WAS created", msg)
 			}
 
 			created := uaOnly(t, logPath, "provision-subnet",

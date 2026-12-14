@@ -20,9 +20,8 @@ async function openAI(page: Page, inContainer = false) {
   await expect(page.locator('main h1')).toHaveText('Overview');
   await expect(wizard(page)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
-  const item = page.locator('[data-setup-item="ai"]');
-  await item.getByRole('button', { name: 'Set up', exact: true }).click();
-  return item;
+  await page.locator('[data-setup-item="ai"]').getByRole('button').click();
+  return page.locator('[data-setup-open="ai"]');
 }
 
 test('Get started has five steps; a tested key and optional AI lead to Overview', async ({ page }) => {
@@ -151,7 +150,7 @@ test('saving AI from Finish setting up refreshes its saved state without blockin
   await box.getByRole('button', { name: 'Save AI provider' }).click();
   await expect.poll(() => saved).toBe(true);
   await expect(page.locator('#setup-ai-key')).toHaveValue('');
-  await expect(box.locator('[data-setup-state]')).toHaveText('✓ AI connection saved');
+  await expect(page.locator('[data-setup-item="ai"] [data-setup-state]')).toHaveText('✓ AI connection saved');
   await page.getByRole('dialog', { name: 'Finish setting up' }).getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.locator('main h1')).toHaveText('Overview');
 });
@@ -171,7 +170,7 @@ for (const setupStep of [3, 4, 5]) {
     await page.getByRole('button', { name: 'Setup checklist', exact: true }).click();
     const checklist = page.getByRole('dialog', { name: 'Finish setting up' });
     await expect(checklist.getByRole('heading', { name: 'Look only, or allow changes' })).toBeVisible();
-    await expect(checklist.getByRole('heading', { name: 'AI answers' })).toBeVisible();
+    await expect(checklist.locator('[data-setup-item="ai"]')).toBeVisible();
   });
 }
 

@@ -201,6 +201,24 @@ test('Create a network in search opens the guided form, and its Preview posts th
   expect(streams).toEqual([]);
 });
 
+test('a job opened by its address has focus on its title, with no box round it until a key is pressed', async ({ page }) => {
+  await world(page);
+  // The page reports the ring itself: to the browser, a look from a test counts as a key press.
+  await page.addInitScript(() => document.addEventListener('focusin', (e) => {
+    const el = e.target as HTMLElement;
+    if (el.tagName === 'H2') requestAnimationFrame(() => console.log('ring', getComputedStyle(el).outlineStyle));
+  }));
+  const said = page.waitForEvent('console', (m) => m.text().startsWith('ring'));
+  await page.goto('/#automate?job=network');
+  expect((await said).text()).toBe('ring none');
+  const title = page.locator('main h2[tabindex="-1"]').first();
+  await expect(title).toBeFocused();
+  // The next thing the keyboard reaches shows where it is, as everywhere.
+  await page.keyboard.press('Tab');
+  await expect(title).not.toBeFocused();
+  expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none');
+});
+
 test('opening Describe a job with the keyboard puts a visible focus ring on the page title', async ({ page }) => {
   await world(page);
   await page.goto('/#automate');

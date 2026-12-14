@@ -386,7 +386,7 @@ test('a read-only Preview offers Allow changes in place and confirms the named a
   const allow = box.getByRole('switch', { name: 'Allow changes' });
   await expect(allow).toHaveAttribute('aria-checked', 'false');
   await allow.click();
-  await expect(box).toContainText('Only do this on a tenant you own. You can switch it back in Settings.');
+  await expect(box).toContainText('Only do this on an account you own. You can switch it back in Settings.');
   await expect(box).toContainText('Wizard account');
   expect(permissions).toEqual([]);
   expect(writes).toEqual([]);
@@ -530,6 +530,25 @@ test('ip: a late check and browser Back keep the answers, and the saved device s
     await expect(wizard(page).locator('[data-write-preview]')).toBeVisible();
     expect(posts.map((p) => p.dry)).toEqual([true, true]);
   } finally { release(); }
+});
+
+test('ip: a Back that lands before the page has seen its own step forward still goes back', async ({ page }) => {
+  // The first listener on the page: the step forward is taken back before anything else hears of it.
+  await page.addInitScript(() => {
+    let once = false;
+    window.addEventListener('hashchange', (e) => {
+      if (once || !/job=ip&step=4$/.test(location.hash)) return;
+      once = true;
+      e.stopImmediatePropagation();
+      location.hash = '#automate?job=ip&step=3';
+    });
+  });
+  await page.route('**/api/selfservice/allocate', (r) => r.fulfill({ json: result(r.request().postDataJSON()) }));
+  const box = await details(page, 'ip');
+  await box.getByRole('button', { name: /^(Next|Preview)$/ }).click();
+  await expect(page).toHaveURL(/job=ip&step=3$/);
+  await expectStep(box, 3, 'Name the device');
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
 });
 
 for (const [id, path, apply] of [['ip', '/api/selfservice/allocate', 'Reserve an IP'], ['network', '/api/desk/run', NETWORK], ['dns', '/api/dns/records', 'Create']] as const)

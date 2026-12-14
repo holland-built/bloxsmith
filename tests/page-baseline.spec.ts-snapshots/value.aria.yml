@@ -1,12 +1,7 @@
 - main "Monthly results page":
   - heading "Monthly results" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: /See security results and completed work over the last \d+ days\./
-  - term: When to use it
-  - definition: Use it for a monthly review or a printed report.
-  - term: What it can change
-  - definition: Read only Printing saves or prints a copy of the report.
+  - group: /See security results and completed work over the last \d+ days\. Look only About this page/
   - term: What it reads
   - definition: 30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded
   - term: Account

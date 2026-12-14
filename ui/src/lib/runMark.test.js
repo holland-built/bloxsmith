@@ -22,9 +22,9 @@ test('a run ends as made, as failed, or as nobody knows', () => {
 test('the server’s own words for a network that may be there keep the mark, the others do not', () => {
   const go = readFileSync(new URL('../../../go/internal/server/provision.go', import.meta.url), 'utf8')
   for (const [words, end] of [
-    ['the subnet allocation got no clear answer', ''], ['may or may not have been removed', ''], ['and it could not be removed: remove it under', ''],
+    ['the network allocation got no clear answer', ''], ['may or may not have been removed', ''], ['and it could not be removed: remove it under', ''],
     ['was created, but its reverse DNS zone was not', ''], ['was created, but its reverse DNS zone got no clear answer', ''], ['the run stopped unexpectedly and did NOT finish', ''],
-    ['nothing was created', 'failed'], ['the subnet allocation was refused', 'failed'], ['so it was removed. Preview again', 'failed'], ['block is required', 'failed'], ['no free /', 'failed'],
+    ['nothing was created', 'failed'], ['the network allocation was refused', 'failed'], ['so it was removed. Preview again', 'failed'], ['block is required', 'failed'], ['no free /', 'failed'],
   ]) {
     assert.ok(go.includes(words), `provision.go no longer says: ${words}`)
     assert.equal(runEnd(run({ error: `x ${words} y` })), end, words)

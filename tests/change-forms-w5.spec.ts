@@ -66,7 +66,7 @@ test('D1: the Editor asks for a DNS view, address block and IP space by name, ne
   expect(sent).toMatchObject({ fqdn: 'lab.example.', view: 'dns/view/baseline-1' });
 
   await goToWizardStep(page, 1);
-  await page.getByRole('button', { name: 'Subnet', exact: true }).click();
+  await page.getByRole('button', { name: 'Network', exact: true }).click();
   await newEditorItem(page);
   await expect(form.getByRole('textbox', { name: /Address block ID/ })).toHaveCount(0);
   await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
@@ -251,11 +251,11 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
   await pickOption(tpl, 'baseline-site');
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(page.getByText('7 differences')).toBeVisible();
-  await expect(page.getByText('Subnets', { exact: true })).toBeVisible();
+  await expect(page.getByText('Networks', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '+1 more' }).click();
   await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
   reply = { found: true, site: 'baseline-site', drifted: false, drifts: [] };
-  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  await page.getByRole('button', { name: 'Compare again', exact: true }).click();
   await expect(page.getByText('Matches the template')).toBeVisible();
   await expect(page.getByText(/in-sync|no drift items/)).toHaveCount(0);
 });
@@ -328,7 +328,7 @@ test('D1: a subnet\'s address block is picked within one IP space, so same-addre
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ block_id: 'ipam/address_block/in-b', cidr: 26 });
-  // The space only narrows the list; the subnet create does not take it.
+  // The space only narrows the list; the network create does not take it.
   expect(sent).not.toHaveProperty('space');
   expect(sent).not.toHaveProperty('block_space');
 });

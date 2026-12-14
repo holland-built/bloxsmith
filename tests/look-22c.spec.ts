@@ -152,7 +152,8 @@ test('3: a half-built chart keeps its choices when the menus are read again', as
   await page.getByRole('button', { name: 'Add to a page' }).click();
   await page.getByLabel('Name on the page').fill('My lease chart');
   await switchAccount(page);
-  await expect(heading).toHaveText(was);
+  // The name is asked for on the next step, beside the same chart.
+  await expect(page.locator('[data-chart-review] h3')).toHaveText(was);
   await expect(page.getByLabel('Name on the page')).toHaveValue('My lease chart');
 });
 

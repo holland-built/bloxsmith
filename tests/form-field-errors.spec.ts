@@ -32,7 +32,7 @@ test('Editor: Preview is grey until the required boxes are filled, and the hint 
 
 test('Editor: an empty device count keeps Preview grey and is named in the hint', async ({ page }) => {
   await page.goto('/#editor');
-  await page.getByRole('button', { name: 'Subnet', exact: true }).click();
+  await page.getByRole('button', { name: 'Network', exact: true }).click();
   await newEditorItem(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
   await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
@@ -86,7 +86,7 @@ test('Settings: a greyed-out Add says a key is needed', async ({ page }) => {
 const HINTS: [string, string, number[]][] = [
   ['#automate?job=describe', 'Describe the job', [320, 390]],
   ['#network', 'Search address, hostname, MAC', [320, 390]],
-  ['#assets', 'Search assets by name, IP address or hardware (MAC) address', [390]],
+  ['#assets', 'Search devices by name, IP address or hardware (MAC) address', [390]],
 ];
 for (const [hash, label, widths] of HINTS) {
   for (const width of widths) {

@@ -68,7 +68,7 @@ const CHARTS: Chart[] = [
   { tab: 'dns', panel: 'dns-query-rate', what: 'Query Rate area' },
   { tab: 'dns', panel: 'dns-query-volume-7d', what: 'Query Volume — 7d bars' },
   { tab: 'security', panel: 'security-threat-events', what: 'Threat Events by severity' },
-  { tab: 'security', panel: 'security-threat-feed-activity', what: 'Threat Feed Activity bars' },
+  { tab: 'security', panel: 'security-threat-feed-activity', what: 'Threat List Activity bars' },
   { tab: 'incidents', panel: 'incidents-action-volume', what: 'Action Volume bars' },
 ];
 
@@ -168,7 +168,7 @@ async function chartBox(page: import('@playwright/test').Page, panel: string) {
   // MUST scroll first. mouse.move() and touchscreen.tap() take VIEWPORT
   // coordinates and do not auto-scroll the way locator.hover() does, while
   // boundingBox() returns the box wherever it currently sits. Without this, any
-  // panel below the fold — Security's Threat Feed Activity and Incidents' Action
+  // panel below the fold — Security's Threat List Activity and Incidents' Action
   // Volume, both near the bottom of long tabs — gets swept at coordinates off
   // the bottom of the window and reports "no tooltip anywhere". That is almost
   // certainly what the original hand probe measured, and repeating it here would

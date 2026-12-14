@@ -106,7 +106,7 @@ func TestSearchUpstreamRejectionIsUnsupportedNotEmpty(t *testing.T) {
 				t.Fatalf("availability = %v, want \"unsupported\" (a refused filter is a capability report, not an empty result); body=%s",
 					body["availability"], rr.Body.String())
 			}
-			if body["reason"] != "search across all zones/spaces is not supported by this tenant's API" {
+			if body["reason"] != "search across all zones/spaces is not supported by this account's API" {
 				t.Fatalf("reason = %v, want the capability sentence", body["reason"])
 			}
 			if body["upstream"] != "Unknown field: absolute_name_in_zone" {
@@ -139,20 +139,20 @@ func TestSearchStatusToAvailability(t *testing.T) {
 	}{
 		// The live probe: filtering on a field CSP does not have.
 		// 400 {"error":[{"message":"Unknown field: absolute_name_in_zone"}]}
-		{400, "unsupported", "search across all zones/spaces is not supported by this tenant's API"},
+		{400, "unsupported", "search across all zones/spaces is not supported by this account's API"},
 		// Both handlers send a COMPILE-TIME path with no user input in it, so a
 		// 404 cannot mean "you asked for a record that does not exist" — it can
 		// only mean this tenant's CSP does not serve that collection. Permanent.
-		{404, "unsupported", "search across all zones/spaces is not supported by this tenant's API"},
+		{404, "unsupported", "search across all zones/spaces is not supported by this account's API"},
 		// A GET with no body: the only thing upstream can find semantically
 		// unprocessable is the _filter itself. Same verdict as 400. Permanent.
-		{422, "unsupported", "search across all zones/spaces is not supported by this tenant's API"},
+		{422, "unsupported", "search across all zones/spaces is not supported by this account's API"},
 		// The retryable half. An expired token is the single most likely 401 an
 		// operator will ever see here, and telling them their API is incapable
 		// is the exact wrong instruction.
-		{401, "error", "the tenant API rejected these credentials — sign in again and retry"},
-		{403, "error", "the tenant API rejected these credentials — sign in again and retry"},
-		{429, "error", "the tenant API is rate-limiting these requests — wait and retry"},
+		{401, "error", "the account's API rejected these credentials — sign in again and retry"},
+		{403, "error", "the account's API rejected these credentials — sign in again and retry"},
+		{429, "error", "the account's API is rate-limiting these requests — wait and retry"},
 		// Not a 4xx at all: a dead feed, already covered by the contract test
 		// above; pinned here so the whole ladder is in one place.
 		{500, "error", "Infoblox returned an error (status 500)."},

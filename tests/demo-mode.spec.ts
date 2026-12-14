@@ -314,7 +314,7 @@ test('read-only without demo data uses real records and a click only fills the f
   const box = examples(page);
   await expect(box.locator('summary')).toHaveText('Show 3 examples, in your real data');
   await box.locator('summary').click();
-  await expect(box).toContainText('This account is read-only, so these use your real records. Preview shows what would happen; nothing is changed.');
+  await expect(box).toContainText('This account is look only, so these use your real records. Preview shows what would happen; nothing is changed.');
   await expect(box.locator('[data-demo-example]')).toHaveCount(3);
   expect(subnetSpaces).toContain(REAL_SPACE.id);
   expect(subnetSpaces).not.toContain('');
@@ -508,7 +508,7 @@ test('check 10: read-only, a refused write and an unknown person each show the r
   await page.goto('/#overview');
   const pane = await openPurposeSettings(page);
   await expect(pane.getByRole('button', { name: 'Set up demo data' })).toBeDisabled();
-  await expect(pane).toContainText('Lab is read-only');
+  await expect(pane).toContainText('Lab is look only');
   expect(calls.posts).toEqual([]);
 });
 

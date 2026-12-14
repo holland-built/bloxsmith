@@ -49,7 +49,7 @@ async function setup(page: Page, opts: { required?: boolean; readOnly?: boolean;
 test('Deleted rows offer Restore only when there is a saved copy', async ({ page }) => {
   await setup(page);
   await expect(restore(page)).toBeVisible();
-  await expect(page.locator('[data-made-item]').filter({ hasText: NAME })).toContainText(/Deleted 9 Dec, \d\d:\d\d/);
+  await expect(page.locator('[data-made-item]').filter({ hasText: NAME })).toContainText(/Deleted Dec 9, 2026, \d{1,2}:\d\d\s[AP]M/);
   const old = page.locator('[data-made-item]').filter({ hasText: 'old-test.example.com' });
   await expect(old).toContainText('Deleted before Bloxsmith kept a copy');
   await expect(old.getByRole('button', { name: /Restore/ })).toHaveCount(0);
@@ -108,7 +108,7 @@ test('read-only tenant can preview but cannot restore', async ({ page }) => {
   const { calls } = await setup(page, { readOnly: true, required: true });
   await restore(page).click();
   await expect(card(page).getByRole('button', { name: 'Restore it', exact: true })).toBeDisabled();
-  await expect(card(page)).toContainText('This account is read-only, so Restore is off.');
+  await expect(card(page)).toContainText('This account is look only, so Restore is off.');
   await expect(card(page).getByLabel('Change reference')).toHaveCount(0);
   expect(calls).toHaveLength(1);
 });

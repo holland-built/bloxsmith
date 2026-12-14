@@ -1,0 +1,1 @@
+import{t as e}from"./RealAccount-DwpkK6tl.js";import{t}from"./vendor-react-Bss6qGM2.js";var n=t();function r({tenant:t,asked:r}){return r?(0,n.jsx)(`p`,{className:`text-note text-muted`,children:`The job you described asks for a demo server. Tick the box if you want it.`}):(0,n.jsx)(e,{tenant:t,note:`Build a demo creates real items in Infoblox.`})}export{r as default};

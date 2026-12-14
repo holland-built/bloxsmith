@@ -593,7 +593,7 @@ func TestSubnetCreate_CallerTagsWinOverNameDefault(t *testing.T) {
 	builderWantField(t, calls[1], "tags", map[string]any{"Name": "explicit-name", "made_by": "bloxsmith"})
 }
 
-// TestSubnetCreate_TagPatchIsRetriedExactlyOnce is the D2 proof. The subnet is
+// TestSubnetCreate_TagPatchIsRetriedExactlyOnce is the D2 proof. The network is
 // already live when the tag PATCH fails, and without those tags no teardown
 // query (_tfilter Site==...) can ever see it — so a transient blip on the
 // PATCH strands a real customer subnet. One retry of an idempotent PATCH clears
@@ -639,12 +639,12 @@ func TestSubnetCreate_TagPatchIsRetriedExactlyOnce(t *testing.T) {
 	}
 }
 
-// TestSubnetCreate_TaggingFailureNamesTheId: the subnet EXISTS upstream but is
+// TestSubnetCreate_TaggingFailureNamesTheId: the network EXISTS upstream but is
 // untagged, so it is invisible to teardown. Reporting ok:true here would leak a
 // customer subnet permanently; the id must be returned so an operator can go
 // clean up. Post-D2 this arm is reached only after the retry ALSO failed — the
 // retry is bounded, so exactly two PATCHes are attempted and never a third, and
-// the just-created subnet is never deleted (no DELETE is issued at all).
+// the just-created network is never deleted (no DELETE is issued at all).
 // tagging_failed is what lets the route layer audit the orphan's id
 // (server/edit.go editCreate). Mutation: resources.go's failure condition ->
 // false.
@@ -1020,7 +1020,7 @@ func TestBuilders_TransportErrorNeverRendersStatusZero(t *testing.T) {
 		}, "Bloxsmith did not get an answer, so this may or may not have happened. Refresh and check before trying again."},
 		{"SubnetCreate", func(c *Client) (M, int) {
 			return c.SubnetCreate(M{"block_id": "ipam/address_block/b1", "cidr": 24.0, "dry": false})
-		}, "could not read the address block: no answer from the tenant"},
+		}, "could not read the address block: no answer from Infoblox"},
 		{"SubnetUpdate", func(c *Client) (M, int) {
 			return c.SubnetUpdate(M{"id": "ipam/subnet/s1", "name": "n", "dry": false})
 		}, "Bloxsmith did not get an answer, so this may or may not have happened. Refresh and check before trying again."},

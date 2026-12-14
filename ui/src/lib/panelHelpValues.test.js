@@ -355,9 +355,13 @@ const SEV_COLOUR_PROOFS = [
 // THE CLAIM TABLE.
 // ---------------------------------------------------------------------------
 const CLAIMS = [
-  { panel: 'overview-subnets', says: /The strip counts subnets 90% full across the whole network/, file: 'ui/src/tabs/overview/model.js',
-    proofs: [{ re: /const subnetsTotal = board.inventory\?\.totals\?\.subnets/, expect: 'the share uses the whole-network total' }, { re: /shareNumber\('subnets', 'Subnets 90% full', ipam.n, subnetsTotal/, expect: 'the strip uses the board count and whole-network total' }] },
-  { panel: 'overview-subnets', says: /The strip counts subnets 90% full across the whole network/, file: OVERVIEW,
+  { panel: 'overview-key-numbers', says: /networks 90% full or more, DNS queries a second and threats blocked over the last 7 days/, file: 'ui/src/tabs/overview/model.js',
+    proofs: [{ re: /'Services down'[\s\S]*'Hosts not online'[\s\S]*'Networks 90% full'[\s\S]*unit: 'a second'[\s\S]*'Threats blocked'/, expect: 'the five numbers, in that order' }, { re: /Array\.from\(\{ length: 7 \}/, expect: 'threats cover seven days' }] },
+  { panel: 'overview-key-numbers', says: /A reading that failed says Not checked, never zero/, file: 'ui/src/tabs/overview/model.js',
+    proofs: [{ re: /const display = loading \? 'Loading…' : 'Not checked'\n\s*return \{ key, label, href, value: null/, expect: 'an unread number has no value and says Not checked' }] },
+  { panel: 'overview-subnets', says: /Five key numbers counts networks 90% full across the whole network/, file: 'ui/src/tabs/overview/model.js',
+    proofs: [{ re: /const subnetsTotal = board.inventory\?\.totals\?\.subnets/, expect: 'the share uses the whole-network total' }, { re: /shareNumber\('subnets', 'Networks 90% full', ipam.n, subnetsTotal/, expect: 'the strip uses the board count and whole-network total' }] },
+  { panel: 'overview-subnets', says: /Five key numbers counts networks 90% full across the whole network/, file: 'ui/src/tabs/overview/board.js',
     proofs: [{ re: /const crit = sliceOk\('subnets'\) && typeof totals.subnetsCrit === 'number' \? totals.subnetsCrit : null/, expect: 'the board uses the whole-network critical count only when read' }, { re: /name: 'IPAM'[^\n]+n: crit/, expect: 'IPAM carries that count' }] },
   { panel: 'overview-threat-lookups', says: /Blocked and allowed threat lookups each day over the last 7 days/, file: GO_CSP,
     proofs: [{ re: /"PortunusAggThreat_ch\.timestamp",[\s\S]{0,40}?"dateRange": "last 7 days", "granularity": "day"/, expect: 'the threat endpoint reads seven daily buckets' }] },
@@ -446,7 +450,7 @@ const CLAIMS = [
   },
   {
     panel: 'dns-dnssec-health',
-    says: /lists only the unsigned zones with public names, 150 at most/,
+    says: /lists only the zones with public names that are not signed, 150 at most/,
     file: DNS,
     proofs: [
       { re: /const DNSSEC_CAP = 150/, expect: 'DNSSEC_CAP = 150' },
@@ -459,9 +463,20 @@ const CLAIMS = [
     says: /One row per device, 50 to a page\./,
     file: ASSETS,
     proofs: [
-      { re: /const PAGE_SIZE = 50/, expect: 'PAGE_SIZE = 50' },
       { re: /rowCap=\{PAGE_SIZE\}/, expect: 'the table draws at most PAGE_SIZE rows' },
     ],
+  },
+  {
+    panel: 'assets-list',
+    says: /One row per device, 50 to a page\./,
+    file: 'ui/src/lib/assetList.js',
+    proofs: [{ re: /const PAGE_SIZE = 50/, expect: 'PAGE_SIZE = 50' }],
+  },
+  {
+    panel: 'assets-list',
+    says: /The first 25 show until you ask for more\./,
+    file: 'ui/src/lib/assetList.js',
+    proofs: [{ re: /const SHOWN_AT_FIRST = 25/, expect: 'SHOWN_AT_FIRST = 25' }],
   },
   {
     panel: 'security-exposed-surface',
@@ -615,16 +630,17 @@ const CLAIMS = [
   },
   {
     panel: 'daily-open-issues',
-    says: /subnets 90% full or more \(tiny \/29 to \/32 links included\)/,
+    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
     file: UTIL_BANDS,
     proofs: UTIL_BAND_PROOFS,
   },
   {
     panel: 'daily-open-issues',
-    says: /subnets 90% full or more \(tiny \/29 to \/32 links included\)/,
+    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
     file: DAILY,
     proofs: [
       { re: /utilBand\(Number\(s\.util\) \|\| 0\) === 'crit'\)$/m, expect: "the count is utilBand()'s 'crit' band, inclusive like the drill-down" },
+      { re: /key: 'subnets'[^\n]+value: counts\.subnets\.n, /, expect: "Overview's own count is the number shown" },
       {
         re: /const critReal = critSubnets\.filter\(\(s\) => \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
         expect: 'the count without /29-/32 links keeps prefixes of /28 or shorter',
@@ -635,7 +651,7 @@ const CLAIMS = [
   },
   {
     panel: 'network-exhaustion',
-    says: /A subnet nobody measured says Not known, gets no bar/,
+    says: /A network nobody measured says Not known, gets no bar/,
     file: NETWORK,
     proofs: [{ re: /if \(use\.pct === null\) return <span className="net-use">\{DASH\}<\/span>/, expect: 'an unmeasured subnet gets a dash and no bar; its word is pinned in networkRows.test.js' }],
   },
@@ -676,7 +692,7 @@ const CLAIMS = [
   },
   {
     panel: 'infra-service-health',
-    says: /Green is healthy, amber degraded, red critical/,
+    says: /Green is healthy, amber Review, red critical/,
     file: INFRA,
     proofs: [
       { re: /if \(status === 'ok'\) return \{ background: theme\.pillOkBg, color: theme\.pillOkFg \}/, expect: "'ok' is the green pill" },
@@ -708,7 +724,7 @@ const CLAIMS = [
   },
   {
     panel: 'security-threat-events',
-    says: /an outside threat feed flagged in the last hour/,
+    says: /an outside threat list flagged in the last hour/,
     file: GO_DATA,
     proofs: [{ re: /FetchHubSecurity\(3600, 50\)/, expect: '/api/hub/security asks for a 3600-second window' }],
   },
@@ -732,7 +748,7 @@ const CLAIMS = [
   },
   {
     panel: 'security-threat-feed-activity',
-    says: /matched the threat feed each day/,
+    says: /matched the threat list each day/,
     file: GO_CSP,
     proofs: [
       {
@@ -814,7 +830,7 @@ const CLAIMS = [
     says: /blocked lookups above the baseline and allowed lookups below it/,
     file: SECURITY,
     proofs: [
-      { re: /<Chart\s+type="upDownBars"\s+label="Threat feed activity"/, expect: 'the threat feed uses the approved up and down bars' },
+      { re: /<Chart\s+type="upDownBars"\s+label="Threat list activity"/, expect: 'the threat feed uses the approved up and down bars' },
       { re: /series=\{\[\{ key: 'blocked', name: 'Blocked' \}, \{ key: 'allowed', name: 'Allowed' \}\]\}/, expect: 'Blocked goes up first; Allowed goes down second' },
     ],
   },
@@ -956,7 +972,7 @@ const CLAIMS = [
   // next person can see what the detector actually bought.
   {
     panel: 'daily-hosts-attention',
-    says: /Offline or in error comes first with a red dot, then degraded in amber, then the rest in grey\./,
+    says: /Offline or in error comes first with a red dot, then Review in amber, then the rest in grey\./,
     file: DAILY,
     proofs: [
       { re: /const rank = \{ offline: 0, degraded: 1 \}/, expect: 'offline sorts first, degraded second, the rest after' },
@@ -1089,16 +1105,16 @@ const CLAIMS = [
   },
   {
     panel: 'provision-subnet-request',
-    says: /the blue Provision button appears only after that, and disappears again the moment you edit a field/,
+    says: /the blue Create network button appears only after that, and disappears again the moment you edit a field/,
     file: UI,
     proofs: APPLY_BUTTON_PROOFS,
   },
   {
     panel: 'provision-subnet-request',
-    says: /the blue Provision button appears only after that, and disappears again the moment you edit a field/,
+    says: /the blue Create network button appears only after that, and disappears again the moment you edit a field/,
     file: PROVISION,
     proofs: [
-      { re: /applyLabel="Provision"/, expect: 'the button on this panel is the one labelled Provision' },
+      { re: /applyLabel="Create network"/, expect: 'the button on this panel is the one labelled Create network' },
       { re: /setSpace\(v\); setBlock\(''\); flow\.markStale\(\)/, expect: 'editing the Space field marks the preview stale, which is what withdraws the button' },
     ],
   },

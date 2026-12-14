@@ -39,7 +39,7 @@ func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, d
 		devName = name
 	}
 	if err := validateRecord(dns); err != nil {
-		return M{"ok": false, "error": fmt.Sprintf("invalid dns payload: %s", err.Error())}, 400
+		return M{"ok": false, "error": fmt.Sprintf("the DNS details are not valid: %s", err.Error())}, 400
 	}
 
 	space, prefix, msg, status := c.subnetSpace(objPath)
@@ -72,7 +72,7 @@ func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, d
 	if address != "" {
 		ip, perr := netip.ParseAddr(address)
 		if perr != nil || !prefix.Contains(ip) {
-			return M{"ok": false, "error": fmt.Sprintf("%s is not an address in this subnet (%s)", address, prefix)}, 400
+			return M{"ok": false, "error": fmt.Sprintf("%s is not an address in this network (%s)", address, prefix)}, 400
 		}
 		r := snap.CheckAddr(space, ip)
 		warns = r.Warnings
@@ -97,7 +97,7 @@ func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, d
 			return M{"ok": false, "error": "could not list free addresses: " + publicErr(ferr)}, 502
 		}
 		if len(picks) == 0 {
-			msg := "this subnet has no free address"
+			msg := "this network has no free address"
 			if offered > 0 {
 				msg = fmt.Sprintf("none of the %d addresses Infoblox offered is free of DHCP ranges, reservations and hosts; type an address instead", offered)
 			}
@@ -179,14 +179,14 @@ func (c *Client) reserveForDevice(objPath, subnetID, name string, dns, dhcp M, d
 func (c *Client) subnetSpace(objPath string) (space string, prefix netip.Prefix, msg string, status int) {
 	resp, st, err := c.Rest.GetEx(objPath, map[string]string{"_fields": "space,address,cidr"})
 	if err != nil || st != 200 {
-		return "", prefix, "could not read the subnet: " + statusPhrase(st), statusOr(st, 502)
+		return "", prefix, "could not read the network: " + statusPhrase(st), statusOr(st, 502)
 	}
 	sub := asMap(resultOrSelf(resp))
 	cidr, _ := intCoerce(sub["cidr"])
 	p, perr := netip.ParsePrefix(fmt.Sprintf("%s/%d", pyStr(sub["address"]), cidr))
 	space = pyStr(sub["space"])
 	if perr != nil || space == "" {
-		return "", prefix, "the subnet's address or IP space could not be read", 502
+		return "", prefix, "the network's address or IP space could not be read", 502
 	}
 	return space, p, "", 0
 }

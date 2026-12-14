@@ -4,7 +4,7 @@ export const LIMITS = [
   ['Grid settings', 'Security, authentication and logging settings'],
   ['Capacity and database percent', 'How full each member is'],
   ['Backup schedule', 'Whether backups run and where they go'],
-  ['Grid licences', 'What is licensed and when it ends'],
+  ['Grid licenses', 'What is licensed and when it ends'],
   ['Feature use', 'Which features are switched on and used'],
 ]
 export function reportState(report) {

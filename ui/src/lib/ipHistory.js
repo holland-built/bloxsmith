@@ -65,6 +65,14 @@ export function periodOf(row) {
   return { from: row.heldFrom, lastSeen: row.lastSeen, status: row.status, stillSeen: row.stillSeen, earlier: row.earlier }
 }
 
+/** When a device had the address, in a sentence. A last sighting is never called an end. */
+export function periodLine(period, ip) {
+  if (period.status === 'seen once') return `Seen once with ${ip}, on ${period.from}.`
+  const had = `First seen with ${ip} on ${period.from}`
+  if (period.stillSeen) return `${had}, and again in the last 24 hours.`
+  return period.lastSeen ? `Last seen on ${period.lastSeen}. ${had}.` : `${had}. When it was last seen is not recorded.`
+}
+
 /**
  * The device to show first for an address. `devices` is today's device list,
  * newest first; `rows` is the address's history, or null when it is not known.

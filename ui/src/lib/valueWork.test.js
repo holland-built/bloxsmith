@@ -88,7 +88,7 @@ test('asset audit actions count proven assets once per plan and action without c
   assert.equal(w.jobs, 4)
   assert.equal(w.objects, 1)
   assert.equal(w.assets, 6)
-  assert.deepEqual(w.byAssetAction, [['Assets managed', 1, 3], ['Assets unmanaged', 1, 2], ['Asset changes undone', 1, 1]])
+  assert.deepEqual(w.byAssetAction, [['Devices managed', 1, 3], ['Devices unmanaged', 1, 2], ['Device changes undone', 1, 1]])
 })
 
 test('asset audit failures and truncated history do not appear complete', () => {

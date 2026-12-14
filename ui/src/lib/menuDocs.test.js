@@ -40,7 +40,7 @@ test('every page and every job has a Help heading with exactly its own name, and
 
 test('every page section starts with the three about lines and includes steps', () => {
   for (const [, name, body] of sections) {
-    assert.match(body.trim(), /^What it is for: .+\nWhen to use it: .+\nWhat it can change: (Read only|Changes your Infoblox)\./, name)
+    assert.match(body.trim(), /^What it is for: .+\nWhen to use it: .+\nWhat it can change: (Look only|Changes your Infoblox)\./, name)
     assert.match(body, /### How do I[^\n]*\n\n1\. /, name)
   }
 })
@@ -70,10 +70,12 @@ test('disabled demo routes use the same switch for access and the explanation', 
 
 test('the about marker stays on one line and includes an icon as well as words', () => {
   const about = read('../components/AboutPage.jsx')
-  assert.match(about, /whitespace-nowrap/)
+  assert.match(read('../components/AboutPage.css'), /\.about-mark \{[^}]*white-space: nowrap/)
+  // On the line that is always in view, not in the part that opens.
+  assert.ok(about.indexOf('about-mark') < about.indexOf('</summary>'))
   assert.match(about, /<svg aria-hidden="true"/)
   assert.match(about, /Changes your Infoblox/)
-  assert.match(about, /Read only/)
+  assert.match(about, /Look only/)
 })
 
 

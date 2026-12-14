@@ -96,7 +96,7 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
     else if (bucket === 'offline' || bucket === 'other' && words(host.status)) reasons.push('Not online')
     const stopped = issues.filter((issue) => issue.state !== 'unknown')
     for (const issue of stopped) reasons.push(`A service on it is not running: ${issue.name}`)
-    if (bucket === 'degraded') reasons.push('Degraded')
+    if (bucket === 'degraded') reasons.push('Review')
     if (load.cpu.value >= thresholds.cpu) reasons.push(`CPU ${load.cpu.text}`)
     if (load.memory.value >= thresholds.memory) reasons.push(`Memory ${load.memory.text}`)
     if (bucket === 'unknown' || !words(host.status)) reasons.push('Status not reported')
@@ -148,7 +148,7 @@ export function hostTone(host) {
 }
 
 // These say the state again, which the word beside the host already does.
-const STATE_REASONS = new Set(['Not online', 'Degraded', WAITING])
+const STATE_REASONS = new Set(['Not online', 'Review', WAITING])
 
 /**
  * Why a host needs a look, from what was read about it: a stopped service, a
@@ -158,7 +158,7 @@ const STATE_REASONS = new Set(['Not online', 'Degraded', WAITING])
 export function hostWhy(host) {
   const why = host.reasons.filter((reason) => !STATE_REASONS.has(reason))
   if (why.length) return why.join(', ')
-  return host.reasons.some((reason) => reason === 'Not online' || reason === 'Degraded') ? 'Reason not known' : null
+  return host.reasons.some((reason) => reason === 'Not online' || reason === 'Review') ? 'Reason not known' : null
 }
 
 function hostDNS(host, feed, key, hosts) {

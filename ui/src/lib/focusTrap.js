@@ -47,6 +47,9 @@ export function dialogKeyDown(e, panel, onClose) {
 export function focusPageHeading(heading) {
   if (!heading || heading.ownerDocument.querySelector('[aria-modal="true"]')) return
   heading.tabIndex = -1
+  // A page that has only just opened has no keyboard user to show the place to
+  // yet, and a box round its title reads as a fault. Any key or click ends that.
+  heading.toggleAttribute('data-just-opened', heading.ownerDocument.defaultView?.navigator.userActivation?.hasBeenActive === false)
   heading.focus()
 }
 
