@@ -362,14 +362,17 @@ test('9: History in Novice reaches its three pages, and Undo still leads to Dele
   await expect(page.locator('main')).toContainText('Delete another item');
 });
 
-for (const id of ['investigate', 'demos', 'reports']) test(`9: ${id} ends with the way to every page, in Novice only`, async ({ page }) => {
+test('9: Investigate, Demos and Reports end with the way to every page, in Novice only', async ({ page }) => {
   await world(page);
-  await page.goto(`/#${id}`);
-  await allPages(page.locator('main')).click();
-  await expectView(page, 'Advanced');
-  await expect(nav(page).locator('a').first()).toBeFocused();
-  await expect(allPages(page)).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`#${id}$`));
+  for (const id of ['investigate', 'demos', 'reports']) await test.step(id, async () => {
+    await page.goto(`/#${id}`);
+    await pick(page, 'Novice').click();
+    await allPages(page.locator('main')).click();
+    await expectView(page, 'Advanced');
+    await expect(nav(page).locator('a').first()).toBeFocused();
+    await expect(allPages(page)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+  });
 });
 
 const ON: Record<string, [string, string][]> = {
@@ -991,7 +994,8 @@ for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450],
       if (SHOTS && ['1440', '1000', '390'].includes(String(width))) fs.writeFileSync(`${SHOTS}/${picture}-${width}-${theme}.png`, await page.screenshot());
     });
     for (const name of ['novice', 'advanced'] as const) {
-      for (const id of ['investigate', 'reports', 'changes', 'network']) {
+      // Networks is measured at these sizes by look-06b's "the frame fits".
+      for (const id of ['investigate', 'reports', 'changes']) {
         await page.goto(`/#${id}`);
         await page.locator(`[data-view="${name}"]`).click();
         await expect(page.locator('main h1').first()).toBeVisible();

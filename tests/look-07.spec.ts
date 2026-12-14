@@ -547,8 +547,13 @@ async function openSixty(page: Page) {
   await expect(rows(page).first()).toBeVisible();
 }
 
-test('the last Show 25 more hands the focus to the first new row', async ({ page }) => {
+test('Clear hands the focus to Find, and the last Show 25 more to the first new row', async ({ page }) => {
   await openSixty(page);
+  await find(page).fill('nothing like this');
+  await site(page).getByRole('button', { name: 'Clear' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(25);
+  await expect(find(page)).toBeFocused();
   const more = site(page).getByRole('button', { name: 'Show 25 more' });
   await more.focus();
   await page.keyboard.press('Enter');
@@ -566,15 +571,6 @@ test('the last Load more hands the focus to the first new row', async ({ page })
   await expect(site(page).getByRole('button', { name: 'Load more' })).toHaveCount(0);
   await expect(rows(page).nth(1)).toBeFocused();
   expect(Number((await rows(page).nth(1).getAttribute('data-ev-row'))!.split('/m')[1])).toBeGreaterThanOrEqual(50);
-});
-
-test('Clear hands the focus to Find', async ({ page }) => {
-  await openSixty(page);
-  await find(page).fill('nothing like this');
-  await site(page).getByRole('button', { name: 'Clear' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(rows(page)).toHaveCount(25);
-  await expect(find(page)).toBeFocused();
 });
 
 test('Back from another page with no row picked returns to the row whose detail was shown', async ({ page }) => {
