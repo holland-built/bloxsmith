@@ -499,7 +499,8 @@ for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) t
   const opened = detail(zones(page)).getByRole('heading', { name: 'zone-07.example.' });
   await expect(opened).toBeVisible();
   const at = width > 740 ? row : opened;
-  if (width <= 740) await page.evaluate(() => window.scrollTo(0, 60));
+  if (width <= 740) await opened.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
+  await expect(at).toBeInViewport();
   for (const view of ['Novice', 'Advanced']) {
     const button = page.getByRole('button', { name: view, exact: true }).first();
     if (!(await button.isVisible())) break;
@@ -509,8 +510,7 @@ for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) t
     await expect(page.locator('.dns-folds')).toHaveCount(view === 'Novice' ? 1 : 0);
     await page.waitForTimeout(600);
     await expect(opened).toBeVisible();
-    // At 390 the open zone's heading sits 2.8px apart in the two views.
-    expect(Math.abs((await at.boundingBox())!.y - before), view).toBeLessThanOrEqual(width > 740 ? 2 : 4);
+    expect(Math.abs((await at.boundingBox())!.y - before), view).toBeLessThanOrEqual(2);
     await expect(button).toBeFocused();
   }
 });
