@@ -25,6 +25,10 @@ import Select from '../components/ax/Select.jsx'
 const LazyChecked = lazy(() => import('../components/CheckedAgainst.jsx'))
 import { useReadOnly } from '../lib/writeTarget.js'
 import { accountWords, changeStop, sure } from '../lib/realAccount.js'
+import { DOUBT } from '../lib/sentMark.js'
+import { runEnd, useRunMark } from '../lib/runMark.js'
+import { useDraftAccount } from '../lib/draftAccount.js'
+import JobStop from '../components/JobStop.jsx'
 import { applyFrame, FRESH_RUN, holdStream, leaveStream, SEED_CLOUDS, SEED_REGIONS, streamStore } from '../lib/streamStore.js'
 const RealAccount = lazy(() => import('../components/RealAccount.jsx'))
 const TeardownItems = lazy(() => import('../components/TeardownItems.jsx'))
@@ -138,7 +142,7 @@ function useRole() {
 export default function Provision({ mode, seed }) {
   const role = useRole()
   const isAdmin = role === 'admin'
-  const writeTarget = useWriteAccess()
+  const writeTarget = { ...useWriteAccess(), draftAccount: useDraftAccount() }
 
   return (
     <WriteTarget.Provider value={writeTarget}>
@@ -183,7 +187,10 @@ export default function Provision({ mode, seed }) {
 
 // kept: a run that changes things stays in streamStore.js while this page is
 // closed, so coming back shows it and it cannot be started a second time.
-function useStreamFlow(path, kept = false) {
+// job: whose sent mark a build sets (runMark.js). A teardown makes nothing
+// twice, so it has none, and it stays open to clear up after a build in doubt.
+function useStreamFlow(path, kept = false, job = '') {
+  const sent = useRunMark(job, useContext(WriteTarget).draftAccount)
   const key = kept ? path : ''
   const [store] = useState(() => streamStore(key))
   const state = useSyncExternalStore(store.subscribe, store.get)
@@ -197,6 +204,10 @@ function useStreamFlow(path, kept = false) {
 
   useEffect(() => { holdStream(key, store); return () => leaveStream(key, store) }, [key, store])
 
+  // A build in doubt, from here or any other form or tab, takes the preview with it.
+  const stuck = sent.stuck && status !== 'busy'
+  useEffect(() => { if (stuck && status === 'previewed') store.set({ status: 'idle' }) }, [stuck, status, store])
+
   // Inputs changed while a preview is running: its plan is for the old inputs.
   function markStale() {
     if (store.es) store.changed = true
@@ -208,8 +219,10 @@ function useStreamFlow(path, kept = false) {
   const previewed = status === 'previewed' ? result?.account : undefined
   const stop = status === 'previewed' ? changeStop(writeTarget?.tenant, previewed) : ''
 
-  function run(qs, dry, about = null) {
+  // what: the site or the regions of a build, for its mark.
+  function run(qs, dry, about = null, what = '') {
     if (store.get().status === 'busy' || store.es) return
+    if (job && sent.check()) return
     // A read-only tenant refuses an Apply before it starts, and the browser
     // hides the reason. Say it instead of opening a stream. A Preview (dry run)
     // is let through by the server, so it is not stopped here.
@@ -223,9 +236,18 @@ function useStreamFlow(path, kept = false) {
     store.changed = false
     // withToken: EventSource can't send X-Auth-Token, so a token deployment
     // needs the ?token= query fallback or the stream 403s.
+    if (job && !dry) sent.begin(what)
     const es = new EventSource(withToken(withChangeRef(`${path}?${qs}${account}`)))
     store.es = es
-    const end = (next) => { store.es?.close(); store.es = null; store.set({ status: next }) }
+    // Closed at once, also when it broke off: the browser would otherwise open
+    // the same address again by itself, and that address is the build.
+    const end = (next) => {
+      store.es?.close(); store.es = null; store.set({ status: next })
+      if (!job || dry) return
+      const how = runEnd(store.get())
+      if (how) sent.end(how === 'made')
+      else sent.keep()
+    }
     es.onmessage = (e) => {
       let j = null
       try { j = JSON.parse(e.data) } catch { return }
@@ -247,7 +269,15 @@ function useStreamFlow(path, kept = false) {
     }
   }
 
-  return { status, stale, log, rows, result, error, rollback, live, about: state.about, cut: !!state.cut, refused: !!state.refused, partials: state.partials, stop, running: live && status === 'busy', markStale, run }
+  return { status, stale, log, rows, result, error, rollback, live, about: state.about, cut: !!state.cut, refused: !!state.refused, partials: state.partials, stop, running: live && status === 'busy', markStale, run, stuck, forget: sent.forget }
+}
+
+// Preview and the button of a build. While an earlier one is in doubt there is
+// the warning and Start another instead, above what this run said. going is the
+// server saying that one is still running, which says it better.
+function BuildButtons({ f, going = '', children, ...props }) {
+  if (!f.stuck || going) return <PreviewApply {...props}>{children}</PreviewApply>
+  return <><JobStop flow={{ doubt: DOUBT, forget: f.forget }} /><PreviewApply {...props} status="idle" part="outcome">{children}</PreviewApply></>
 }
 
 // What cleanup could not undo (RollbackReport.jsx), fetched only for a run that failed.
@@ -332,7 +362,7 @@ function SubnetMode({ seed }) {
   const [comment, setComment] = useState('')
   const [makeZone, setMakeZone] = useState(false)
 
-  const flow = useStreamFlow('/api/provision/stream')
+  const flow = useStreamFlow('/api/provision/stream', false, 'network')
 
   function qs(dry) {
     return new URLSearchParams({
@@ -393,7 +423,7 @@ function SubnetMode({ seed }) {
             {space && !blocksApi.loading && !blocksApi.error && blocks.length === 0 && <Empty>No address blocks yet.</Empty>}
           </div>
 
-          <PreviewApply
+          <BuildButtons f={flow}
             status={flow.status}
             stale={flow.stale}
             disabled={!space || !cidr}
@@ -419,7 +449,7 @@ function SubnetMode({ seed }) {
                 <Rollback report={flow.rollback} />
               </>
             )}
-          </PreviewApply>
+          </BuildButtons>
         </div>
       </Card>
 
@@ -477,12 +507,15 @@ function SiteMode({ isAdmin, seed }) {
   const [siteTemplate, setSiteTemplate] = useState(seed.template || '')
   const [tdConfirm, setTdConfirm] = useState('')
 
-  const build = useStreamFlow('/api/provision/site/stream')
+  const build = useStreamFlow('/api/provision/site/stream', false, 'branch')
   const teardown = useStreamFlow('/api/teardown/site/stream', true)
   const torn = teardown.result?.result
   // Set while the server says a run is still going after this page lost touch.
   const [elsewhere, setElsewhere] = useState('')
   const siteTenant = useContext(WriteTarget).tenant
+  // A build in doubt: the server may know it is still running, or how it ended.
+  const [asked, setAsked] = useState(false)
+  if (build.stuck && !asked) setAsked(true)
 
   function baseQs(dry) {
     const q = new URLSearchParams({ template: siteTemplate, dry: dry ? '1' : '0' })
@@ -558,15 +591,16 @@ function SiteMode({ isAdmin, seed }) {
             {!templatesApi.loading && !templatesApi.error && templates.length === 0 && <Empty>No site templates are installed. They come with the app's full release download.</Empty>}
           </div>
 
-          <PreviewApply
+          {asked && <RegionalJob at="site" here={build.running || teardown.running} mine={build.live && !build.cut && !build.refused} onGoing={setElsewhere} />}
+          <BuildButtons f={build} going={elsewhere}
             status={build.status}
             stale={build.stale}
-            disabled={!siteTemplate}
-            needs={[!siteTemplate && 'pick a site template']}
+            disabled={!siteTemplate || !!elsewhere}
+            needs={[!siteTemplate && 'pick a site template', elsewhere]}
             applyDisabled={!!build.stop}
             applyNote={build.stop}
             onPreview={() => build.run(baseQs(true).toString(), true)}
-            onApply={() => build.run(baseQs(false).toString(), false)}
+            onApply={() => build.run(baseQs(false).toString(), false, null, built?.site)}
             applyLabel="Provision site"
             busyLabel="Running…"
             error={build.error}
@@ -584,7 +618,7 @@ function SiteMode({ isAdmin, seed }) {
                 <Rollback report={build.rollback} />
               </>
             )}
-          </PreviewApply>
+          </BuildButtons>
         </div>
       </Card>
 
@@ -662,7 +696,7 @@ function SiteMode({ isAdmin, seed }) {
           >
             {teardown.status === 'previewed' && <Suspense><RealAccount tenant={siteTenant} /><TeardownItems log={teardown.log} /></Suspense>}
             <RunLine f={teardown} says="Deleting" />
-            {teardown.cut && teardown.live && <RegionalJob at="site" onGoing={setElsewhere} />}
+            {!asked && teardown.cut && teardown.live && <RegionalJob at="site" onGoing={setElsewhere} />}
             {teardown.live && !teardown.running && !teardown.refused && teardown.error && <Suspense>
               <RunOutcome kind="remove" rows={{}} cut={teardown.cut} failed log={teardown.log} partials={teardown.partials} going={!!elsewhere} press="Tear down this site" /></Suspense>}
           </PreviewApply>
@@ -722,7 +756,7 @@ function SeedMode({ isAdmin }) {
   const [seedSpace, setSeedSpace] = useState('')
   const [tdConfirm, setTdConfirm] = useState('')
 
-  const seed = useStreamFlow('/api/provision/seed-demo/stream', true)
+  const seed = useStreamFlow('/api/provision/seed-demo/stream', true, 'demo')
   const teardown = useStreamFlow('/api/teardown/seed-demo/stream', true)
 
   // A job this page did not start itself: after a reload, or in another tab.
@@ -791,7 +825,7 @@ function SeedMode({ isAdmin }) {
             {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
           </div>
 
-          <PreviewApply
+          <BuildButtons f={seed} going={elsewhere}
             status={seed.status}
             stale={seed.stale}
             disabled={!regionList.length || teardown.running || !!elsewhere}
@@ -799,7 +833,7 @@ function SeedMode({ isAdmin }) {
             applyDisabled={!!seed.stop}
             applyNote={seed.stop}
             onPreview={() => seed.run(baseQs(true).toString(), true)}
-            onApply={() => seed.run(baseQs(false).toString(), false, about())}
+            onApply={() => seed.run(baseQs(false).toString(), false, about(), regionList.join())}
             applyLabel="Make demo data"
             busyLabel="Running…"
             error={
@@ -821,7 +855,7 @@ function SeedMode({ isAdmin }) {
             <Rollback report={seed.rollback} />
             <RunLine f={seed} says="Making demo data for" />
             {outcome(seed, 'make')}
-          </PreviewApply>
+          </BuildButtons>
         </div>
       </Card>
 
