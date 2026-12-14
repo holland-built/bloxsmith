@@ -32,6 +32,8 @@ import { execSync } from 'node:child_process';
 
 const VIEW = '__layout_overview_persist';
 
+// A test may end while its page is still asking for the saved views.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/views', async (route) => {
     const response = await route.fetch();
