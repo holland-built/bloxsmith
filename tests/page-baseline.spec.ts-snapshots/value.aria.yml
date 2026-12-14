@@ -1,7 +1,7 @@
 - main "Monthly results page":
   - heading "Monthly results" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - group: /See security results and completed work over the last \d+ days\./ Read only About this page
+  - group: /See security results and completed work over the last \d+ days\. Read only About this page/
   - term: What it reads
   - definition: 30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded
   - term: Account

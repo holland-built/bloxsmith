@@ -262,9 +262,4 @@
       - text: as of
       - time: /Jan 1, \d+, \d+:\d+ AM/
       - text: (Management). Other pool dates are not supplied.
-  - term: What it is for
-  - definition: See what needs attention across your network.
-  - term: When to use it
-  - definition: Start here when you open Bloxsmith.
-  - term: What it can change
-  - definition: Read only The links open the page with more detail.
+  - group: See what needs attention across your network. Read only About this page
