@@ -1,0 +1,1 @@
+import{t as e}from"./vendor-react-Bss6qGM2.js";var t=e();function n({rows:e}){return(0,t.jsx)(`dl`,{className:`ip-facts`,children:e.filter(([,e])=>e||e===0).map(([e,n])=>(0,t.jsxs)(`div`,{children:[(0,t.jsx)(`dt`,{children:e}),(0,t.jsx)(`dd`,{children:n})]},e))})}export{n as t};

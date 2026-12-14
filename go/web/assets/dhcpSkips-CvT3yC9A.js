@@ -1,0 +1,1 @@
+function e(e){let n=e?.dhcp_ranges_skipped;return Array.isArray(n)?n.filter(e=>e&&typeof e==`object`).map((e,n)=>{let r=t(e.start),i=t(e.end);return{key:`${t(e.name)||`range`}-${n}`,name:t(e.name)||`DHCP range`,subnet:t(e.subnet),range:r&&i?`${r}–${i}`:``,reason:t(e.reason)||`no reason given`}}):[]}function t(e){return typeof e==`string`?e:e==null?``:String(e)}export{e as t};
