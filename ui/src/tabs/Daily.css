@@ -45,8 +45,9 @@
 .dy-tipwrap:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark) }
 
 /* The answer, above the panels: what was found, what was not read, what is new. */
+.dy-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
 .dy-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
-.dy-answer { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 16px; background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-card) }
+.dy-answer { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 16px; background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface) }
 .dy-answer h2 { margin: 0; font-size: var(--text-figure); font-weight: 600; text-wrap: balance }
 .dy-answer h3 { margin: 4px 0 0; font-size: var(--text-copy); font-weight: 600 }
 .dy-answer p { margin: 0; font-size: var(--text-label); text-wrap: pretty }

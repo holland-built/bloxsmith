@@ -46,9 +46,9 @@ export function ShareButtons({ ready, sections }) {
   }
   return (
     <span className="dy-share">
-      <span role="status" className="dy-muted dy-small">{said}</span>
       <Button onClick={copy} disabled={!ready} label="Copy" />
       <Button onClick={() => window.print()} disabled={!ready} label="Print" />
+      <span role="status" className="dy-muted dy-small">{said}</span>
     </span>
   )
 }

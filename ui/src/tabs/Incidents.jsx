@@ -164,7 +164,7 @@ export default function Incidents() {
             different Card on its error branch, and both are the same panel. */}
         <SeverityKpis panelId="incidents-severity" via={incApi.via} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} severity={severity} onSeverity={setSeverity} />
         <CategoryChips panelId="incidents-categories" via={incApi.via} categories={categories} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} category={category} onCategory={setCategory} degraded={signalsDegraded} meta={incidentsMeta} />
-        {/* What to do comes before the rest (the picked look): suggested actions on the left, every incident beside them. */}
+        {/* What to do comes before the rest (the picked look): suggested actions before every incident, beside them where both tables fit. */}
         <SocQueue
           panelId="incidents-soc-queue"
           via={actionsApi.via}

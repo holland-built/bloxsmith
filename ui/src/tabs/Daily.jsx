@@ -89,6 +89,7 @@ export default function Daily({ onOpenSettings }) {
     <div className="w-full px-6 py-5" data-tip-align="start">
       <div className="dy-head">
         <PageTitle>Morning review</PageTitle>
+        <div className="dy-head-end">
         {/* The shared pill, so a failed refresh reads the same as on every
             other page (screen audit A8). display: contents keeps it in this
             row while .ov-look lends it the pill colours. */}
@@ -96,6 +97,7 @@ export default function Daily({ onOpenSettings }) {
           <UpdatedPill api={data} tip="When the inventory last arrived. It refreshes every 30 seconds." />
         </span>
         <ShareButtons ready={ready} sections={sections} />
+        </div>
       </div>
       <AboutPage page="Morning review" />
       <Answer answer={answer} since={since} onOpenSettings={onOpenSettings} />

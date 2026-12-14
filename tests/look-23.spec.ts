@@ -218,6 +218,8 @@ for (const width of [1440, 1000, 720, 390]) {
             for (const el of [page.getByRole('button', { name: 'Copy', exact: true }), page.getByRole('button', { name: 'Print', exact: true }), page.locator('.dy-found a').first()]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           }
         }
+        await page.goto('/#daily');
+        await expect(page.locator('.dy-answer')).toHaveCSS('border-radius', '12px', SLOW);
         if (!process.env.LOOK23_SHOTS || width === 720) return;
         for (const hash of ['daily', 'incidents']) {
           await page.goto(`/#${hash}`);
