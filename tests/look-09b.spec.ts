@@ -342,8 +342,8 @@ for (const how of ['no clear answer', 'no record'] as const) test(`14: the one-p
   await page.goto('/#automate?job=network&more=1');
   const job = page.locator('[data-automate-job="network"]');
   await job.getByRole('button', { name: 'Fewer options' }).click();
-  await pickOption(job.locator('button[role="combobox"]:visible').first(), { value: BRANCH });
-  await pickOption(job.locator('button[role="combobox"]:visible').nth(1), { value: BLOCK });
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), { value: BRANCH });
+  await pickOption(job.getByRole('combobox', { name: 'Address block' }), { value: BLOCK });
   const press = (name: string) => job.getByRole('button', { name, exact: true }).filter({ visible: true });
   await press('Preview').click();
   await press('Build it').click();

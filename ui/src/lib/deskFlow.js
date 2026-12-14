@@ -25,7 +25,7 @@ export function useDeskFlow(job, onBuilt, account) {
   const [left, setLeft] = useState(null)
   const [doubt, setDoubt] = useState(null)
   // Made, but with no record: the server's sentence. Nothing more goes out from this form.
-  const unsaved = reply?.ok === false ? reply.error || 'It was made, but Bloxsmith has no record of it.' : null
+  const unsaved = reply?.ok === false ? reply.error || DOUBT : null
   // Bumped whenever an answer changes. A reply to an older request is dropped,
   // so a slow Preview cannot show results for answers that are no longer there.
   const gen = useRef(0)

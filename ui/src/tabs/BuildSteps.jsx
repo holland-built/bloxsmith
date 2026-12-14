@@ -1,5 +1,6 @@
 // The second and third questions of Build a site and Create a network
-// (BuildJob.jsx), fetched when the first one is answered.
+// (BuildJob.jsx), fetched when the first one is answered, and what the first
+// one needs only sometimes: its search box and its notes.
 import { useEffect } from 'react'
 import { CLOUDS, siteText, SIZE_MAX, SIZE_MIN } from '../lib/buildChoices.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -7,8 +8,22 @@ import { blockLabel, sizeWords } from '../lib/sizes.js'
 import { DevicesInput } from '../components/kit.jsx'
 import { FetchError, FIELD_CLS } from '../components/ui.jsx'
 import Facts from '../components/Facts.jsx'
+import FilterSelect from '../components/FilterSelect.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import '../components/ax/choices.css'
+
+export const Search = ({ label, value, options, onPick, placeholder }) => <div role="group" aria-label={label} className="ip-field"><span aria-hidden="true">{label}</span>
+  <FilterSelect label={label} value={value || ''} options={options} onChange={onPick} placeholder={placeholder} search /></div>
+
+const WHAT = { space: 'IP space', block: 'address block', template: 'site template' }
+// gone: what was picked and is not listed any more, by name or by kind.
+// missed: what the link names and this account does not have.
+export function PlaceNote({ gone, missed, none }) {
+  if (none) return <p>{`You have no ${none} yet. Create one in Infoblox first, then come back.`}</p>
+  return <p role="status" className="text-warn">{gone ? `${WHAT[gone] ? `The ${WHAT[gone]} you picked` : gone} is no longer in this account’s list. Pick another one.`
+    : missed === 'which' ? 'The link does not say which IP space its address block is in. Pick the IP space, then the block.'
+      : `The ${WHAT[missed]} in the link could not be found in this account. Pick one below.`}</p>
+}
 
 const templateWords = (t) => [t.region, t.environment].filter(Boolean).join(', ')
 const cloudOf = (a) => CLOUDS.find((c) => c.value === a.cloud) || CLOUDS[0]

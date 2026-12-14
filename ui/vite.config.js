@@ -55,6 +55,13 @@ export default defineConfig({
     },
   },
   build: {
+    modulePreload: {
+      // Each lazy part lists the files to fetch with it. The scripts index.html
+      // has already loaded are left out of those lists, which only cost bytes.
+      // Styles stay, and a script left out is still loaded by its own import.
+      resolveDependencies: (_, deps, { hostType }) => (hostType === 'html' ? deps
+        : deps.filter((file) => !/(^|\/)(index|rolldown-runtime|vendor-react|vendor-astryx|preload-helper)-[^/]+\.js$/.test(file))),
+    },
     rollupOptions: {
       // Two pages. present.html is the customer presentation: made-up data
       // only, sharing nothing with the app but React and the font file.

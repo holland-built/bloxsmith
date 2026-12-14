@@ -1,7 +1,7 @@
 // Build a site and Create a network, step by step (look step 9b): first where it
 // goes, then what it is, then its name, the preview and what was really made.
 // Only the first question is in this file, so the page that opens it stays small:
-// BuildSteps.jsx holds the next two, BuildReview.jsx the preview and the result.
+// BuildSteps.jsx holds the next two and its rarer lines, BuildReview.jsx the preview and the result.
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { useDeskFlow } from '../lib/deskFlow.js'
@@ -16,9 +16,10 @@ import PickCards, { CARDS_MAX } from '../components/PickCards.jsx'
 import Wizard, { MoreJobOptions } from '../components/Wizard.jsx'
 import './reserve-ip.css'
 
-const FilterSelect = lazy(() => import('../components/FilterSelect.jsx'))
 const part = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
 const steps = () => import('./BuildSteps.jsx')
+const Search = part(steps, 'Search')
+const PlaceNote = part(steps, 'PlaceNote')
 const Second = part(steps, 'Second')
 const Third = part(steps, 'Third')
 // The review is always read before its button can be pressed, so by the time
@@ -35,8 +36,7 @@ const WAIT = <p role="status">Loading…</p>
 function Pick({ label, value, options, onPick, placeholder }) {
   return options.length <= CARDS_MAX
     ? <PickCards label={label} value={value} options={options} onPick={onPick} />
-    : <div role="group" aria-label={label} className="ip-field"><span aria-hidden="true">{label}</span>
-      <Suspense fallback={WAIT}><FilterSelect label={label} value={value || ''} options={options} onChange={onPick} placeholder={placeholder} search /></Suspense></div>
+    : <Suspense fallback={WAIT}><Search label={label} value={value} options={options} onPick={onPick} placeholder={placeholder} /></Suspense>
 }
 
 export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt, onRestart, onMore, sending }) {
@@ -95,7 +95,7 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
   const unset = settled && !kept && !a.space && !gone && !linked
   useEffect(() => {
     if (lost) {
-      setGone(lost === 'space' ? a.spaceName || 'The IP space you picked' : lost === 'block' ? 'The address block you picked' : 'The site template you picked')
+      setGone(lost === 'space' && a.spaceName || lost)
       setRegion('')
       change({ [lost]: '', ...(lost === 'space' ? { spaceName: '', block: '' } : {}) })
       if (flow.status !== 'idle') goTo(lost === 'template' ? 2 : 1)
@@ -131,23 +131,22 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
     flow.runBuild(input(), (j) => `Done. ${site ? `Site ${a.site} is built` : `${j.run?.objects?.find((o) => o.kind === 'subnet')?.label || 'The network'} is made`}${needsLook(j) ? '. Check the notes below' : ''}.`)
   }
 
-  const goneNote = gone && <p role="status" className="text-warn">{gone} is no longer in this account’s list. Pick another one.</p>
+  const goneNote = gone && <Suspense><PlaceNote gone={gone} /></Suspense>
   const chosenFor = usual && space === usual && !linked
     ? `${spaces.length === 1 ? 'Picked for you: it is your only IP space.' : `Picked for you: ${usual.reason || 'you built here before'}.`}` : ''
   const place = <>
-    {missed && <p role="status" className="text-warn">{missed === 'which' ? 'The link does not say which IP space its address block is in. Pick the IP space, then the block.'
-      : `The ${missed === 'space' ? 'IP space' : 'address block'} in the link could not be found in this account. Pick one below.`}</p>}
+    {missed && <Suspense><PlaceNote missed={missed} /></Suspense>}
     {goneNote}
     {!spaces && !spacesApi.error && <p role="status">Loading IP spaces…</p>}
     <FetchError error={spacesApi.error} stale={!!spaces?.length} what="IP spaces" />
-    {spaces?.length === 0 && !spacesApi.error && <p>You have no IP spaces yet. Create one in Infoblox first, then come back.</p>}
+    {spaces?.length === 0 && !spacesApi.error && <Suspense><PlaceNote none="IP spaces" /></Suspense>}
     {spaces?.length > 0 && <Pick label="IP space" value={a.space} onPick={pickSpace} placeholder="Pick an IP space"
       options={spaces.map((s) => ({ value: s.id, label: s.name || s.id, note: s.reason }))} />}
     {chosenFor && <p className="ip-why">{chosenFor}</p>}
     {!site && a.space && <>
       {!blocks && !blocksApi.error && <p role="status">Loading address blocks…</p>}
       <FetchError error={blocksApi.error} stale={!!blocks?.length} what="address blocks" />
-      {blocks?.length === 0 && !blocksApi.error && <p>You have no address blocks here yet. Create one in Infoblox first, then come back.</p>}
+      {blocks?.length === 0 && !blocksApi.error && <Suspense><PlaceNote none="address blocks here" /></Suspense>}
       {blocks?.length > 0 && <Pick label="Address block" value={settled ? a.block : ''} onPick={pick('block')} placeholder="Pick an address block"
         options={blocks.map((b) => ({ value: b.id, label: blockLabel(b), title: cidrText(b), sub: b.name }))} />}
     </>}
