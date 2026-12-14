@@ -438,13 +438,13 @@ for (const part of [0, 1]) test(`8: in Novice an old address opens its page, col
     await expect(page).toHaveTitle(`${name} — Bloxsmith`);
     expect(await page.evaluate(() => location.hash)).toBe(settles);
     // And from a page that is already open.
-    await page.goto('/#incidents');
-    await expect(page).toHaveTitle('Incidents — Bloxsmith');
+    await page.goto('/#investigate');
+    await expect(page).toHaveTitle('Investigate — Bloxsmith');
     await page.evaluate((h) => { location.hash = h; }, address);
     await expect(page).toHaveTitle(`${name} — Bloxsmith`);
     await twice(page);
     await page.goBack();
-    await expect(page).toHaveTitle('Incidents — Bloxsmith');
+    await expect(page).toHaveTitle('Investigate — Bloxsmith');
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   });
 });

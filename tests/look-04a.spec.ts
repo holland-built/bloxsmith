@@ -98,15 +98,15 @@ for (const { name: part, rows } of PARTS) {
       if (report) await page.route('**/api/vault/write-target', (r) => r.fulfill({ json: { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: true } }));
       await page.goto(`/${row[0]}`);
       await expectPlace(page, row);
-      // From a page that is already open, then away and Back in one press.
-      await page.goto('/#incidents');
-      await expect(page.locator('main h1').first()).toHaveText('Incidents');
+      // From a page that is already open, then away and Back in one press. Both are
+      // index pages: they read nothing, and no row of the table lands on them.
+      await page.goto('/#investigate');
+      await expect(page.locator('main h1').first()).toHaveText('Investigate');
       await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
       const here: Row = row[0] ? row : ['', '#overview', row[2], row[3], row[4]];
       await expectPlace(page, here);
-      const [away, awayName] = row[0] === '#audit' ? ['#changes', 'Changes by item'] : ['#audit', 'Activity'];
-      await page.evaluate((hash) => { location.hash = hash; }, away);
-      await expect(page.locator('main h1').first()).toHaveText(awayName);
+      await page.evaluate(() => { location.hash = '#reports'; });
+      await expect(page.locator('main h1').first()).toHaveText('Reports');
       await page.goBack();
       await expectPlace(page, here);
       expect(writes, 'opening a page changes nothing').toEqual([]);
