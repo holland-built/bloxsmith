@@ -1,0 +1,219 @@
+import type { Page, Route } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
+
+// New look, step 23: Morning review counts by Overview's own rules, says what is
+// new against a named earlier reading, and copies and prints every line.
+// Incidents leads with the suggested action and never hides an open one silently.
+
+test.use({ timezoneId: 'UTC', locale: 'en-US' });
+const SLOW = { timeout: 20_000 };
+const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+const answer = (page: Page) => page.locator('[data-morning-answer]');
+const fresh = (page: Page) => page.locator('[data-morning-new]');
+const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
+const KEY = 'bx:morning:baseline-tenant/-';
+const DAY = 86_400_000;
+const QUIET_SEC = { events: [], counts: { critical: 0, high: 0, medium: 0, low: 0 }, blocked: 0, logged: 0, total: 0, availability: 'ok', counted: 0, returned: 0, truncated: false, complete: true };
+const quiet = () => {
+  const d = dataPayload();
+  return { ...d, hosts: d.hosts.slice(0, 1), subnets: d.subnets.slice(0, 1), zones: d.zones.slice(0, 1), _totals: { ...d._totals, hosts: 1, subnets: 1, subnetsCrit: 0, subnetsWarn: 0 } };
+};
+const yesterday = (read: object) => JSON.stringify({ today: { day: '2025-12-31', read }, before: null });
+const at = FIXED_NOW.getTime() - DAY;
+
+test('All clear in the morning follows Overview: only what was read, whole and fresh', async ({ page }) => {
+  await installBaselineWorld(page);
+  let data: unknown = quiet();
+  let sec: unknown = QUIET_SEC;
+  await page.route('**/api/data*', (r) => json(r, data));
+  await page.route('**/api/hub/security*', (r) => json(r, sec));
+  await page.goto('/#daily');
+  await expect(answer(page)).toHaveText('Nothing found in hosts, networks, DNS zones and security events', SLOW);
+  await expect(page.getByText(/all clear/i)).toHaveCount(0);
+  await expect(page.locator('.dy-answer').getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '#overview');
+
+  sec = { ...QUIET_SEC, truncated: true, complete: false, counted: 50, returned: 50, total: 900 };
+  await page.reload();
+  await expect(answer(page)).toHaveText('Nothing found so far, but not everything could be checked', SLOW);
+  await expect(page.locator('[data-morning-note]').filter({ hasText: 'Security' }).first()).toBeVisible();
+
+  sec = QUIET_SEC;
+  data = { ...quiet(), _meta: { ...quiet()._meta, zones: 'error' } };
+  await page.reload();
+  await expect(page.locator('[data-morning-note]')).toContainText(['DNS zones could not all be read.'], SLOW);
+  await expect(answer(page)).toHaveAttribute('data-morning-answer', 'unsure');
+});
+
+test('what was found is listed first, and each line opens its page', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#daily');
+  await expect(answer(page)).toHaveText(/^\d things to look at$/, SLOW);
+  await expect(page.locator('[data-morning-problem]')).toHaveCount(Number((await answer(page).textContent())!.split(' ')[0]));
+  for (let i = 0; i < 2; i++) {
+    await page.locator('[data-morning-problem="hosts-offline"] a').click();
+    await expect(page).toHaveURL(/#infra\?status=offline/);
+    await page.goBack();
+    await expect(page.locator('[data-morning-problem="hosts-offline"]')).toBeVisible(SLOW);
+  }
+});
+
+test('new since yesterday names the reading it compares with, and the first day says there is none', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#daily');
+  await expect(fresh(page)).toContainText('Nothing to compare with yet', SLOW);
+  await expect(fresh(page)).not.toContainText(/none new/i);
+
+  // Yesterday only the zone was wrong, so the host and the network are new.
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, yesterday({ hosts: { at, ids: [] }, networks: { at, ids: [] }, zones: { at, ids: ['dns/auth_zone/baseline-2'] } })]);
+  await page.reload();
+  await expect(fresh(page)).toContainText('New since yesterday', SLOW);
+  await expect(fresh(page)).toContainText('Compared with');
+  await expect(fresh(page)).toContainText('Dec 31');
+  await expect(page.locator('[data-new-kind="hosts"]')).toContainText('1 new');
+  await expect(page.locator('[data-new-kind="hosts"]')).toContainText('baseline-host-c');
+  await expect(page.locator('[data-new-kind="networks"]')).toContainText('10.30.0.0/24');
+  await expect(page.locator('[data-new-kind="zones"]')).toContainText('None new');
+});
+
+test('another account has its own yesterday', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.addInitScript(([v]) => localStorage.setItem('bx:morning:other-tenant/-', v), [yesterday({ hosts: { at, ids: [] } })]);
+  await page.goto('/#daily');
+  await expect(fresh(page)).toContainText('Nothing to compare with yet', SLOW);
+});
+
+test('Copy and Print keep every line, and opening, copying and printing send nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).copied = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as any).copied = t; } } });
+    window.print = () => { (window as any).printed = true; window.dispatchEvent(new Event('beforeprint')); };
+  });
+  await installBaselineWorld(page);
+  const d = dataPayload();
+  const zones = Array.from({ length: 14 }, (_, i) => ({ id: `z${i}`, fqdn: `zone-${i}.example.`, issues: ['High Neg-TTL'] }));
+  const hosts = Array.from({ length: 13 }, (_, i) => ({ id: `h${i}`, name: `host-${i}`, ip: `10.0.0.${i}`, status: 'offline', type: 'onprem' }));
+  await page.route('**/api/data*', (r) => json(r, { ...d, zones, hosts, _totals: { ...d._totals, hosts: 13 } }));
+  const sent: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/')) sent.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+  await page.goto('/#daily');
+  await expect(answer(page)).toContainText('to look at', SLOW);
+  await expect(panel(page, 'daily-dns-zone-issues').locator('tbody tr')).toHaveCount(10);
+  expect(sent.filter((s) => !s.startsWith('GET'))).toEqual([]);
+  const before = sent.length;
+
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByText('Copied.')).toBeVisible();
+  const text: string = await page.evaluate(() => (window as any).copied);
+  for (const row of [...zones.map((z) => z.fqdn), ...hosts.map((h) => `${h.name}:`), 'Subnets: 1 of 3 90% full or more', 'Hosts: 13 of 13 not online', 'Critical:', 'Logged:', 'Nothing to compare with yet']) expect(text).toContain(row);
+
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  await page.emulateMedia({ media: 'print' });
+  const paper = page.locator('.dy-paper');
+  await expect(paper).toBeVisible();
+  await expect(paper.locator('li')).toHaveText(text.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2)));
+  await expect(page.locator('.dy-answer')).toBeHidden();
+  expect(sent.slice(before).filter((s) => !s.startsWith('GET'))).toEqual([]);
+  expect(sent.filter((s) => /incidents|hub\/health|dns-health|licenses/.test(s))).toEqual([]);
+});
+
+const SIG = (n: number, over: object = {}) => ({ category: 'dns-ttl-anomaly', entity_id: `dns/auth_zone/s${n}`, entity_type: 'zone', severity: 'warn', message: `zone-${n}.example: TTL too low`, detected_at: FIXED_NOW.getTime() / 1000 - n * 3600, ...over });
+
+test('a filter on Incidents says how many open ones it hides, and Show all brings them back', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/incidents*', (r) => json(r, { incidents: [], signals: [SIG(1), SIG(2), SIG(3, { severity: 'crit' })], signals_total: 3, signals_truncated: false, signals_degraded: false, _meta: {} }));
+  await page.goto('/#incidents');
+  const triage = panel(page, 'incidents-triage');
+  await expect(triage.locator('tbody tr')).toHaveCount(3, SLOW);
+  await expect(page.locator('[data-hidden-incidents]')).toHaveCount(0);
+  await panel(page, 'incidents-severity').getByRole('button', { name: /^Critical/ }).click();
+  await expect(triage.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('[data-hidden-incidents]')).toContainText('2 open incidents are hidden by the filter.');
+  await triage.getByLabel('Filter incidents').fill('nothing like this');
+  await expect(page.locator('[data-hidden-incidents]')).toContainText('No incidents match. 3 open incidents are hidden by the filter.');
+  await page.getByRole('button', { name: 'Show all', exact: true }).click();
+  await expect(triage.locator('tbody tr')).toHaveCount(3);
+  await expect(triage.getByLabel('Filter incidents')).toHaveValue('');
+});
+
+test('status, priority and owner are words, and what Infoblox did not say is not made up', async ({ page }) => {
+  await installBaselineWorld(page);
+  const action = { id: 'a1', title: 'Odd one', status: 'active', type: 'investigation', last_activity: FIXED_NOW.toISOString() };
+  await page.route('**/api/actions', (r) => json(r, { success: true, availability: 'ok', actions: [action] }));
+  await page.route('**/api/actions/a1', (r) => json(r, { action }));
+  await page.goto('/#incidents');
+  const queue = panel(page, 'incidents-soc-queue');
+  await expect(queue.getByRole('columnheader', { name: 'Priority' })).toBeVisible(SLOW);
+  await expect(queue.locator('tbody tr')).toContainText('Not recorded');
+  await expect(queue.locator('tbody tr')).toContainText('Open');
+  await queue.getByRole('button', { name: 'Odd one' }).click();
+  const facts = page.locator('[data-action-facts]');
+  await expect(facts).toContainText(/Status\s*Open/);
+  await expect(facts).toContainText(/Priority\s*Not recorded/);
+  await expect(facts).toContainText(/Owner\s*Not recorded by Infoblox/);
+});
+
+test('Resolve and Reopen still ask first and send nothing on Cancel', async ({ page }) => {
+  await installBaselineWorld(page);
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/actions/')) posts.push(r.url()); });
+  await page.goto('/#incidents');
+  for (const [id, verb] of [['baseline-action-1', 'Resolve'], ['baseline-action-2', 'Reopen']]) {
+    await expect(page.locator(`[data-action-status="${id}"]`)).toBeEnabled(SLOW);
+    await page.locator(`[data-action-status="${id}"]`).click();
+    const ask = page.getByRole('dialog', { name: `${verb} this incident?` });
+    await expect(ask).toBeVisible();
+    await expect(ask.getByRole('button', { name: `${verb} this incident` })).toBeVisible();
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ask).toHaveCount(0);
+  }
+  expect(posts).toEqual([]);
+});
+
+test('switching Novice and Advanced changes nothing on either page and reads nothing', async ({ page }) => {
+  await installBaselineWorld(page);
+  for (const hash of ['daily', 'incidents']) {
+    await page.goto(`/#${hash}`);
+    await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
+    await page.waitForLoadState('networkidle');
+    const main = page.locator('[data-panel-id]');
+    const before = await main.allInnerTexts();
+    const sent: string[] = [];
+    const on = (r: { url(): string }) => { if (r.url().includes('/api/')) sent.push(r.url()); };
+    page.on('request', on);
+    for (const name of ['Novice', 'Advanced']) {
+      const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await expect(main.first()).toBeVisible();
+      expect(await main.allInnerTexts()).toEqual(before);
+    }
+    page.off('request', on);
+    expect(sent).toEqual([]);
+  }
+});
+
+for (const width of [1440, 1000, 720, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`${width} ${theme}`, () => {
+      test.use({ viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390, isMobile: width === 390 });
+      test('both pages fit, and a finger can press the new buttons', async ({ page }) => {
+        await page.addInitScript(([t, k, v]) => { localStorage.setItem('theme', t); localStorage.setItem(k, v); }, [theme, KEY, yesterday({ hosts: { at, ids: [] }, networks: { at, ids: [] }, zones: { at, ids: [] } })]);
+        await installBaselineWorld(page);
+        for (const hash of ['daily', 'incidents']) {
+          await page.goto(`/#${hash}`);
+          await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+          if (hash === 'daily' && width === 390) {
+            for (const el of [page.getByRole('button', { name: 'Copy', exact: true }), page.getByRole('button', { name: 'Print', exact: true }), page.locator('.dy-found a').first()]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          }
+        }
+        if (!process.env.LOOK23_SHOTS || width === 720) return;
+        for (const hash of ['daily', 'incidents']) {
+          await page.goto(`/#${hash}`);
+          await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
+          await page.screenshot({ path: `${process.env.LOOK23_SHOTS}/${hash === 'daily' ? 'morning' : hash}-${width}-${theme}.png`, fullPage: true });
+        }
+      });
+    });
+  }
+}

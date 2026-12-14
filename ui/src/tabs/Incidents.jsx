@@ -34,6 +34,7 @@ function sevMeta(s, COLORS) {
   if (v === 'warn' || v === 'medium') return { key: 'medium', label: 'Medium', color: COLORS.warn }
   // info: a minor item such as unsigned public zones (signals.go).
   if (v === 'low' || v === 'info' || v === 'ok') return { key: 'low', label: 'Low', color: 'var(--color-muted)' }
+  if (v === 'not recorded') return { key: 'unknown', label: 'Not recorded', color: COLORS.other }
   return { key: 'unknown', label: v || 'Unknown', color: COLORS.other }
 }
 
@@ -48,7 +49,8 @@ const PRIORITY_TO_SEVERITY = { low: 'low', medium: 'medium', high: 'high' }
 function mcpSeverity(row) {
   if (row?.severity) return row.severity
   const p = String(row?.priority || '').toLowerCase()
-  return PRIORITY_TO_SEVERITY[p] || 'low'
+  // One with no priority is not a low one: it says so.
+  return PRIORITY_TO_SEVERITY[p] || p || 'not recorded'
 }
 
 function ageLabel(epoch) {
@@ -162,6 +164,20 @@ export default function Incidents() {
             different Card on its error branch, and both are the same panel. */}
         <SeverityKpis panelId="incidents-severity" via={incApi.via} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} severity={severity} onSeverity={setSeverity} />
         <CategoryChips panelId="incidents-categories" via={incApi.via} categories={categories} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} category={category} onCategory={setCategory} degraded={signalsDegraded} meta={incidentsMeta} />
+        {/* What to do comes before the rest (the picked look): suggested actions on the left, every incident beside them. */}
+        <SocQueue
+          panelId="incidents-soc-queue"
+          via={actionsApi.via}
+          rows={actionsRows}
+          loading={actionsApi.loading}
+          error={actionsApi.data ? null : actionsApi.error}
+          unavailable={actionsUnavailable}
+          reason={actionsReason}
+          onRetry={retryActions}
+          statusReview={statusReview}
+          openActionId={openActionId}
+          onOpenAction={setOpenActionId}
+        />
         <IncidentsTable
           panelId="incidents-triage"
           via={incApi.via}
@@ -179,19 +195,6 @@ export default function Incidents() {
           acks={acks}
           onToggleAck={toggleAck}
           onClearAcks={() => { setAcks({}); saveAcks({}) }}
-        />
-        <SocQueue
-          panelId="incidents-soc-queue"
-          via={actionsApi.via}
-          rows={actionsRows}
-          loading={actionsApi.loading}
-          error={actionsApi.data ? null : actionsApi.error}
-          unavailable={actionsUnavailable}
-          reason={actionsReason}
-          onRetry={retryActions}
-          statusReview={statusReview}
-          openActionId={openActionId}
-          onOpenAction={setOpenActionId}
         />
         <ActionTrendStrip panelId="incidents-action-volume" via={actionsApi.via} rows={actionsRows} loading={actionsApi.loading} error={actionsApi.data ? null : actionsApi.error} unavailable={actionsUnavailable} reason={actionsReason} onRetry={retryActions} />
       </CardGrid>
@@ -422,6 +425,9 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       // identical mediums because the order was newest only.
       .sort((a, b) => sevRank(a.severity, COLORS) - sevRank(b.severity, COLORS) || (Number(b.detected_at) || 0) - (Number(a.detected_at) || 0))
   }, [signals, category, severity, filter, COLORS])
+  // A filter never hides an incident without saying how many (checks-23, 5).
+  const hidden = signals.length - rows.length
+  const showAll = () => { setFilter(''); onCategory(''); onSeverity('') }
   const filteredBy = [category && categoryWord(category), severity && SEV_TILES.find((t) => t.key === severity)?.label].filter(Boolean).join(' · ')
 
   const columns = [
@@ -510,10 +516,13 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
         />
       ) : signals.length === 0 ? (
         <Empty>Nothing needs attention right now.</Empty>
-      ) : rows.length === 0 ? (
-        <Empty>no signals match</Empty>
       ) : (
         <>
+          {hidden > 0 && (
+            <p role="status" data-hidden-incidents="" className="text-note mb-1.5">
+              {rows.length === 0 ? 'No incidents match. ' : ''}{hidden.toLocaleString()} open {hidden === 1 ? 'incident is' : 'incidents are'} hidden by the filter. <button type="button" className="inc-link" onClick={showAll}>Show all</button>
+            </p>
+          )}
           {degraded && (
             <div className="text-note mb-1.5" style={{ color: COLORS.warn }}>
               incomplete check — {failedFeeds.length ? `could not read: ${failedFeeds.join(', ')}` : 'one or more checks failed'}, some issues may be missing
@@ -524,14 +533,14 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
               showing {signals.length.toLocaleString()} of {signalsTotal.toLocaleString()} signals — filter to narrow
             </div>
           )}
-          <DataTable
+          {rows.length > 0 && <DataTable
             rows={rows}
             columns={columns}
             maxHeight={420}
             rowCap={150}
             rowKey={(s) => ackKey(s)}
             rowStyle={(s) => ({ opacity: acks[ackKey(s)] ? 0.45 : 1 })}
-          />
+          />}
         </>
       )}
     </Card>
@@ -577,7 +586,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
   const columns = [
     {
       key: 'sev',
-      label: 'Severity',
+      label: 'Priority',
       sortable: true,
       comparator: (a, b) => sevRank(mcpSeverity(a), COLORS) - sevRank(mcpSeverity(b), COLORS),
       render: (_v, r) => <SeverityPill severity={mcpSeverity(r)} />,
@@ -938,6 +947,9 @@ function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, con
 
 // ---------- action detail drawer ----------
 
+// Infoblox sends who created an action, never who it belongs to.
+const OWNER_UNKNOWN = 'Not recorded by Infoblox'
+
 // The same modal machinery as DocsPanel, HeaderHelp and TenantManager, shared
 // through lib/focusTrap.js for the reason HeaderHelp.jsx gives. Until this was added the drawer covered
 // the page but took no focus: Tab kept walking the queue behind the scrim, and
@@ -964,6 +976,13 @@ function ActionDetailDrawer({ actionId, onClose }) {
         ) : !action ? (
           <Empty>action not found</Empty>
         ) : (
+          <>
+          {/* The three a person asks about, in words, before what Infoblox sent as it is. */}
+          <dl className="inc-facts" data-action-facts="">
+            {[['Status', actionState(action).word], ['Priority', sevMeta(mcpSeverity(action), {}).label], ['Owner', OWNER_UNKNOWN]].map(([k, v]) => (
+              <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+            ))}
+          </dl>
           <dl className="text-copy space-y-2">
             {Object.entries(action).map(([k, v]) => (
               <div key={k} className="flex flex-col border-b border-line-2 pb-1.5">
@@ -972,6 +991,7 @@ function ActionDetailDrawer({ actionId, onClose }) {
               </div>
             ))}
           </dl>
+          </>
         )}
     </Drawer>
   )

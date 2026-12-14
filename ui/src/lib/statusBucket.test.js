@@ -41,9 +41,10 @@ test('"unknown" only as the whole word; anything else with it in falls through',
 // Daily, Infra and Overview each used to carry their own copy, with a comment
 // asking people to keep the three in step. One copy cannot drift.
 test('no tab defines its own statusBucket', () => {
-  for (const f of ['Daily', 'Infra', 'Overview']) {
-    const src = readFileSync(new URL(`../tabs/${f}.jsx`, import.meta.url), 'utf8')
+  // Overview's and Morning review's counts come from one file of rules.
+  for (const f of ['Infra.jsx', 'overview/board.js', 'Daily.jsx']) {
+    const src = readFileSync(new URL(`../tabs/${f}`, import.meta.url), 'utf8')
     assert.doesNotMatch(src, /function statusBucket\b/, f)
-    assert.match(src, /import \{ statusBucket \} from '\.\.\/lib\/statusBucket\.js'/, f)
+    assert.match(src, /import \{ statusBucket \} from '(?:\.\.\/)*(?:lib\/|\.\/)?statusBucket\.js'/, f)
   }
 })
