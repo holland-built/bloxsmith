@@ -61,6 +61,7 @@ const row = (page: Page, name: string | RegExp) => page.locator('.pv-list').getB
 const detail = (page: Page) => page.locator('.pv-detail');
 
 test('the whole presentation asks for nothing but its own files', async ({ page, context }) => {
+  test.setTimeout(90_000); // every repeat in 90 minutes of the page's clock really runs
   // First prove the watcher sees a live page's requests.
   const live = await context.newPage();
   const seen = watch(live);

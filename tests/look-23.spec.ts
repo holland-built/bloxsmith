@@ -352,6 +352,8 @@ test('switching Novice and Advanced changes nothing on either page and reads not
     await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
     await page.waitForLoadState('networkidle');
     const main = page.locator('[data-panel-id]');
+    // A chart can still be on its way when the last answer is in.
+    await expect(main.filter({ hasText: 'Loading…' })).toHaveCount(0, SLOW);
     const before = await main.allInnerTexts();
     const sent: string[] = [];
     const on = (r: { url(): string }) => { if (r.url().includes('/api/')) sent.push(r.url()); };
