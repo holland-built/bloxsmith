@@ -49,9 +49,10 @@ Go-only work needs no `node_modules` there. A worktree that runs the UI or Playw
 `@playwright/test`, plus the root `package.json`. Without them Playwright cannot load and
 zero tests run, which looks like a pass.
 
-Files under `go/` that are not `*.go`, for example `go/templates/**/*.yaml`, are outside both
-watch lists and are safe to edit in the main checkout. So are config files like
-`.github/dependabot.yml`.
+Files under `go/` that are not `*.go` are outside both watch lists, so saving one rebuilds nothing.
+`go/templates/**/*.yaml` is still live: the preview reads those files from the main checkout each time
+it loads a template, so a half-finished edit can change what Provision or teardown does. Edit them in a
+worktree. Config files like `.github/dependabot.yml` are safe to edit in the main checkout.
 
 `docs/TABS.md` is outside both watch lists too, but not outside the build.
 `ui/src/components/DocsPanel.jsx` imports it into the in-app help, so editing it changes the UI

@@ -19,7 +19,7 @@ A dashboard for an Infoblox Portal account that runs on the user's own computer.
 - Applying a change in the app, or sending a write to the API, alters a real Infoblox account's DNS and DHCP. Checks on live accounts are read-only.
 - The repo is public, so a committed key is exposed. Keys live in the Mac Keychain and the app's vault.
 - `~/Library/Application Support/bloxsmith` holds the vault, settings and audit log. Deleting it loses the saved accounts.
-- Installed copies accept only updates signed with the Keychain key `bloxsmith-release-signing`. Losing it cuts them off from updates.
+- Releases are signed with the Keychain key `bloxsmith-release-signing`. Installed copies accept only the keys listed in `go/signing.go`, so losing the signing key can cut them off from updates.
 
 ## How to tell work is done
 
