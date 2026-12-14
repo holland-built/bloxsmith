@@ -180,6 +180,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const action = wizardAction({ step, total: steps.length, isWrite, flow, finish: !!onFinish, read: tenant?.read })
   const done = action === 'finish'
   const again = /\banother\b/.test(finishLabel)
+  const stuck = action === 'stuck'
   const account = tenant?.name && tenant.name !== 'This tenant' ? tenant.name : ''
   // The second click of a double-click lands on whatever the first one put
   // there, so it does nothing. A phone counts no clicks, so there it is time.
@@ -217,12 +218,13 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
       </div>
       <div className="wizard-nav" ref={setFoot}>
         <div className="wizard-lines" />
-        {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
+        {stuck ? <p className="wizard-reason" role="status">{flow.doubt}</p> : why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
         {done ? again && press('back', finishLabel, onFinish)
           : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
         <div className="wizard-next">
           {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
           {action === 'next' && press('primary', busy ? 'Saving…' : current.next || 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
+          {stuck && press('primary', 'Start another', () => { flow.forget(); onRestart() })}
           {action === 'preview' && press('primary', 'Preview', preview)}
           {action === 'unread' && press('primary', 'Check again', tenant.reload)}
           {action === 'busy' && press('primary', 'Working…', undefined, { disabled: true })}

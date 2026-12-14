@@ -25,11 +25,13 @@ const madeBy = (v) => [
 ]
 const cidrOf = (n) => (n.cidr ? `${n.address}/${n.cidr}` : n.address)
 
+// A preview that could not ask Infoblox holds words where the address goes.
+const isAddress = (v) => /^[\da-f]*[.:][\da-f.:]+(?:\/\d+)?$/i.test(v || '')
 // The networks whose address is not the one the preview offered: [offered, got].
 function movedNetworks(was, result) {
   const would = was?.would_create
-  if (would) return would.address && !would.address_preview && result?.subnet?.address && result.subnet.address !== would.address ? [[cidrOf(would), cidrOf(result.subnet)]] : []
-  return rows(was?.subnets).flatMap((n) => rows(result?.subnets).filter((g) => g.name === n.name && g.address !== n.address).map((g) => [n.address, g.address]))
+  if (would) return isAddress(would.address) && !would.address_preview && isAddress(result?.subnet?.address) && result.subnet.address !== would.address ? [[cidrOf(would), cidrOf(result.subnet)]] : []
+  return rows(was?.subnets).filter((n) => isAddress(n.address)).flatMap((n) => rows(result?.subnets).filter((g) => isAddress(g.address) && g.name === n.name && g.address !== n.address).map((g) => [n.address, g.address]))
 }
 
 /**

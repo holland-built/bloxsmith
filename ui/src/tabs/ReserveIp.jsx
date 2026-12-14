@@ -101,13 +101,13 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
   const ticked = useRef('') // the answers those ticks were made for
   const [made, setMade] = useState(null)
   const link = useNetworkPrefill(start)
-  const flow = useWriteFlow('/api/selfservice/allocate')
+  const flow = useWriteFlow('/api/selfservice/allocate', 'ip', account)
   if (sending) sending.current = flow.applying
   // The answers of a change on its way, or made, are not asked for again.
   const kept = flow.applying || flow.status === 'applied'
   const change = (values) => { setA((v) => ({ ...v, ...values })); setAuto(''); flow.markStale() }
 
-  useEffect(() => { saveDraft(localStorage, DRAFT, account, { ...a, completed: flow.status === 'applied' }) }, [a, account, flow.status])
+  useEffect(() => { if (!flow.stuck) saveDraft(localStorage, DRAFT, account, { ...a, completed: flow.status === 'applied' }) }, [a, account, flow.status, flow.stuck])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (flow.status === 'applied') onBuilt?.() }, [flow.status])
 

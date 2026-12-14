@@ -5,6 +5,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { jobOn, offNames } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { FORMS } from '../components/jobForms.js'
+import { useDraftAccount } from '../lib/draftAccount.js'
+import JobStop from '../components/JobStop.jsx'
+import { DOUBT, useSentMark } from '../lib/sentMark.js'
 import { COLORS, FOCUS_RING } from '../components/ui.jsx'
 
 const fullForms = () => import('./Provision.jsx')
@@ -39,6 +42,8 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
   const [open, setOpen] = useState(!!start.more)
   const [seed, setSeed] = useState(open ? start : null)
   const [short, setShort] = useState(!open)
+  // A change of this job in doubt, from any form or tab, stops the full form too.
+  const sent = useSentMark(job, useDraftAccount(), true)
   const box = useRef(null)
   const moved = useRef(false)
   useEffect(() => {
@@ -60,7 +65,8 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
       {seed && (
         <div hidden={!open}>
           {toggle('fewer', 'Fewer options', () => { setShort(true); setOpen(false) })}
-          <Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /><Shown on={onShown} /></Suspense>
+          {sent.stuck && <JobStop flow={{ doubt: DOUBT, forget: sent.forget }} />}
+          <div hidden={sent.stuck}><Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /><Shown on={onShown} /></Suspense></div>
         </div>
       )}
     </div>

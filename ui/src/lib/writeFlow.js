@@ -2,13 +2,18 @@ import { useRef, useState } from 'react'
 import { tokenFetch } from './authFetch.js'
 import { failureText } from './api.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
+import { DOUBT, useSentMark } from './sentMark.js'
 
 // Shared Preview -> Apply driver for both cards. Preview posts with dry:true so
 // the server does the validating; apply re-posts the same body with dry:false
 // and the account the preview was made for, which the server refuses on any other.
 // Every field setter goes through markStale, so a preview can never outlive the
 // inputs that produced it.
-export function useWriteFlow(url) {
+// `job` and `draftAccount`: the job whose drafts remember a change that was sent
+// (sentMark.js). Pages with no such draft leave them out.
+export function useWriteFlow(url, job = '', draftAccount = '') {
+  const sent = useSentMark(job, draftAccount)
+  const [doubt, setDoubt] = useState(null)
   const [status, setStatus] = useState('idle')
   // The request under way is the change itself, not a check of it.
   const [live, setLive] = useState(false)
@@ -46,6 +51,12 @@ export function useWriteFlow(url) {
     if (status === 'busy') editedWhileBusy.current = true
   }
 
+  // A change that failed: whether the answer was clear.
+  function answered(clear) {
+    if (clear) sent.end(false)
+    else { sent.keep(); if (job) setDoubt(DOUBT) }
+  }
+
   function post(body, dry) {
     const mine = ++generation.current
     editedWhileBusy.current = false
@@ -66,16 +77,18 @@ export function useWriteFlow(url) {
         if (!r.ok || j.error || j.ok === false || (!dry && data === null)) {
           // A preview changes nothing, so only a real write can have an unknown outcome.
           setError(dry ? j.error || failureText(r.status, 'complete this change') : writeFailureText(r.status, data, 'complete this change'))
-          if (!dry) setFailed(data)
+          if (!dry) { setFailed(data); answered(writeFailureText(r.status, data, 'complete this change') !== WRITE_UNKNOWN) }
           setStatus('idle')
           setPreview(null)
           return null
         }
+        if (!dry) { sent.end(true); setDoubt(null) }
         return j
       })
       .catch((e) => {
         if (dry && mine !== generation.current) return null
         setError(dry ? String(e?.message || e) : WRITE_UNKNOWN)
+        if (!dry) answered(false)
         setStatus('idle')
         setPreview(null)
         return null
@@ -83,6 +96,7 @@ export function useWriteFlow(url) {
   }
 
   function runPreview(body, applyVerb) {
+    if (sent.check()) return
     post(body, true).then((j) => {
       if (!j) return
       // Allocate answers with addresses (and, with a DNS name, the record it
@@ -96,6 +110,8 @@ export function useWriteFlow(url) {
   }
 
   function runApply(body, doneMsg) {
+    if (sent.check()) return
+    if (job) sent.begin()
     post({ ...body, account }, false).then((j) => {
       if (!j) return
       setPreview(null)
@@ -106,5 +122,8 @@ export function useWriteFlow(url) {
     })
   }
 
-  return { status, applying: live && status === 'busy', stale, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply }
+  return { status, applying: live && status === 'busy', stale, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply,
+    stuck: sent.stuck, doubt: sent.stuck ? DOUBT : doubt,
+    // Start another: the change in doubt has been looked at.
+    forget() { sent.forget(); setDoubt(null) } }
 }

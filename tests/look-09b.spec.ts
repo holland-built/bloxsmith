@@ -163,6 +163,12 @@ const NOTE = 'Cleanup removed 2 object(s) it had created. The last create got no
 const NOT_SAVED = (labels: string) => `The change was made (${labels}) but Bloxsmith could not save its record, so it cannot be removed from here: write runs.json: no space left on device`;
 const CLEANED = 'Everything it had made was taken out again.', UNDO = 'Check it under Undo a job', BY_HAND = 'Check it under Create or edit an item', NOBODY = /did not get an answer/;
 const DOUBT = 'The last try may have worked. Check before you make it again.';
+/** A change in doubt: the warning, and Start another in place of Next, Preview and Build. */
+async function stopped(box: Locator, id: Id) {
+  await expect(box.locator('.wizard-nav').getByText(DOUBT)).toHaveCount(1);
+  await expect(foot(box, 'Start another')).toBeEnabled();
+  for (const name of ['Next', 'Preview', JOB[id].apply]) await expect(foot(box, name)).toHaveCount(0);
+}
 const FAILED: [string, object | null, (string | RegExp)[], (string | RegExp)[], boolean][] = [
   ['a failed clean-up', failed(REFUSED, { outcome: 'incomplete', attempted: 2, deleted: 0, residual: [{ id: 'ipam/subnet/1' }, { label: 'zone dallas.example' }] }, { objects: [SITE_MADE[0]], note: 'Some parts could not be taken out again.' }),
     [REFUSED, 'May be left behind', 'Network 10.0.50.0/24, dallas-users', 'Zone dallas.example', 'Some parts could not be taken out again.', UNDO], [CLEANED, NOBODY], false],
@@ -185,14 +191,14 @@ for (const [what, reply, says, never, unclear] of FAILED) test(`3: ${what} is ne
   await expectStep(box, 4, 'Check what will be made');
   await expect(foot(box, SITE)).toHaveCount(0);
   expect(sent).toBe(1);
-  // What may already be made is said beside the button, before and after the fresh preview it needs.
-  const doubt = box.locator('.wizard-nav').getByText(DOUBT);
-  await expect(doubt).toHaveCount(unclear ? 1 : 0);
+  // What may already be made is never offered again until Start another.
+  if (unclear) return stopped(box, 'branch');
+  await expect(box.getByText(DOUBT)).toHaveCount(0);
   // A new preview is a new start: the old failure leaves with it.
   await foot(box, 'Preview').click();
   await expect(foot(box, SITE)).toBeEnabled();
   await expect(box.getByText('May be left behind')).toHaveCount(0);
-  await expect(doubt).toHaveCount(unclear ? 1 : 0);
+  await expect(box.getByText(DOUBT)).toHaveCount(0);
   expect(sent).toBe(1);
 });
 const LOST = {
@@ -232,6 +238,130 @@ test('7: Build a demo that was made but not recorded says so, with no way back t
   await expect(box.locator('a[href="#made"]')).toHaveCount(0);
   await expect(box.getByRole('link', { name: 'Open Create or edit an item' })).toBeVisible();
   expect(posts.map((p) => p.dry)).toEqual([true, false]);
+});
+
+// ---------- a change that was sent and has no clear answer ----------
+/** Live posts held until let go, so the page can be left while one is on its way. */
+async function held(page: Page, posts: Body[]) {
+  let letGo = (_made: boolean) => {};
+  const until = new Promise<boolean>((done) => { letGo = done; });
+  await page.route('**/api/desk/run', async (r) => {
+    const b = r.request().postDataJSON();
+    if (b.dry) return r.fallback();
+    posts.push(b);
+    if (await until) await r.fulfill({ json: answer(b) }).catch(() => {}); else await r.abort().catch(() => {});
+  });
+  return letGo;
+}
+const live = (posts: Body[]) => posts.filter((p) => !p.dry).length;
+for (const id of IDS) test(`13: ${id}: a reload during the send never offers it again, until Start another`, async ({ page }) => {
+  const posts = await world(page);
+  await held(page, posts);
+  const box = await reviewed(page, id);
+  await foot(box, JOB[id].apply).click();
+  await expect.poll(() => live(posts)).toBe(1);
+  await page.reload();
+  await stopped(box, id);
+  // Neither another step, nor a fresh visit, nor the full form gets past it.
+  await page.goto('/#overview');
+  await page.goto(`/#automate?job=${id}`);
+  await stopped(box, id);
+  await page.goto(`/#automate?job=${id}&more=1`);
+  const form = page.locator(`[data-automate-job="${id}"]`);
+  await expect(form.locator('[data-job-stop]:visible')).toContainText(DOUBT);
+  await expect(form.locator('[data-provision-page]')).toBeHidden();
+  await page.goto(`/#automate?job=${id}`);
+  await foot(box, 'Start another').click();
+  await expectStep(box, 1, JOB[id].first);
+  await expect(box.getByText(DOUBT)).toHaveCount(0);
+  await expect(chosen(box, 'IP space')).toHaveCount(0);
+  expect([posts.length, live(posts)]).toEqual([2, 1]);
+});
+for (const made of [true, false]) test(`13: another job opened during the send, then back: ${made ? 'made' : 'no answer'}, and sent once`, async ({ page }) => {
+  const posts = await world(page);
+  const letGo = await held(page, posts);
+  const box = await reviewed(page, 'network');
+  await foot(box, NETWORK).click();
+  await expect.poll(() => live(posts)).toBe(1);
+  await page.goto('/#automate?job=branch');
+  await expectStep(box, 1, JOB.branch.first);
+  await expect(foot(box, 'Next')).toHaveCount(1);
+  await page.goto('/#automate?job=network');
+  await stopped(box, 'network');
+  const ended = page.waitForEvent(made ? 'requestfinished' : 'requestfailed', (r) => r.url().includes('/api/desk/run'));
+  letGo(made);
+  await ended;
+  await page.reload();
+  if (made) {
+    await expectStep(box, 1, JOB.network.first);
+    await expect(chosen(box, 'IP space')).toHaveCount(0);
+    await expect(box.getByText(DOUBT)).toHaveCount(0);
+  } else await stopped(box, 'network');
+  expect(live(posts)).toBe(1);
+});
+test('13: a reload after an unclear answer still says to check first', async ({ page }) => {
+  const posts = await world(page);
+  (await held(page, posts))(false);
+  const box = await reviewed(page, 'network');
+  await foot(box, NETWORK).click();
+  await stopped(box, 'network');
+  await page.reload();
+  await stopped(box, 'network');
+  expect([posts.length, live(posts)]).toEqual([2, 1]);
+});
+test('13: a second tab that was already reviewed cannot send the same one', async ({ page, context }) => {
+  const posts = await world(page);
+  await held(page, posts);
+  const box = await reviewed(page, 'network');
+  const other = await context.newPage();
+  const otherPosts = await world(other);
+  const otherBox = await reviewed(other, 'network');
+  await foot(box, NETWORK).click();
+  await expect.poll(() => live(posts)).toBe(1);
+  await stopped(otherBox, 'network');
+  expect(live(posts) + live(otherPosts)).toBe(1);
+});
+test('13: with no room to save the mark it is sent once, and the next try says to check first', async ({ page }) => {
+  await page.addInitScript(() => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k.includes('bloxsmith:wizard')) throw new DOMException('full', 'QuotaExceededError'); put.call(this, k, v); };
+  });
+  const posts = await world(page);
+  (await held(page, posts))(false);
+  const box = await reviewed(page, 'network');
+  await foot(box, NETWORK).click();
+  await expect(box.locator('.wizard-nav').getByText(DOUBT)).toHaveCount(1);
+  await foot(box, 'Preview').click();
+  await expect(foot(box, NETWORK)).toBeEnabled();
+  await expect(box.locator('.wizard-nav').getByText(DOUBT)).toHaveCount(1);
+  expect(live(posts)).toBe(1);
+});
+for (const how of ['no clear answer', 'no record'] as const) test(`14: the one-page form after ${how} warns and offers only Start another`, async ({ page }) => {
+  const posts = await world(page);
+  await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); if (b.dry) return r.fallback(); posts.push(b); return how === 'no record' ? r.fulfill({ status: 500, json: LOST.network }) : r.abort(); });
+  await page.goto('/#automate?job=network&more=1');
+  const job = page.locator('[data-automate-job="network"]');
+  await job.getByRole('button', { name: 'Fewer options' }).click();
+  await pickOption(job.locator('button[role="combobox"]:visible').first(), { value: BRANCH });
+  await pickOption(job.locator('button[role="combobox"]:visible').nth(1), { value: BLOCK });
+  const press = (name: string) => job.getByRole('button', { name, exact: true }).filter({ visible: true });
+  await press('Preview').click();
+  await press('Build it').click();
+  const stop = job.locator('[data-job-stop]:visible');
+  await expect(stop).toContainText(how === 'no record' ? LOST.network.error : DOUBT);
+  if (how === 'no record') await expect(stop.getByRole('link', { name: 'Open Create or edit an item' })).toHaveAttribute('href', '#automate?job=edit');
+  for (const name of ['Preview', 'Build it']) await expect(press(name)).toHaveCount(0);
+  await expect(job.getByRole('status').filter({ hasText: 'could not save its record' })).toHaveCount(0);
+  if (how === 'no clear answer') {
+    await page.goto('/#automate?job=network');
+    await stopped(wizard(page), 'network');
+    await page.goBack();
+    await job.getByRole('button', { name: 'Fewer options' }).click();
+  }
+  await press('Start another').click();
+  await expect(stop).toHaveCount(0);
+  await expect(press('Preview')).toHaveCount(1);
+  expect([posts.length, live(posts)]).toEqual([2, 1]);
 });
 
 // ---------- the review of this step ----------
