@@ -71,7 +71,7 @@ export function JobWizardStart({ job, start, link, allowed, account, onMore, ...
   ]} />
 }
 
-export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse, openAt }) {
+export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse, openAt, params }) {
   const hp = useHashParams()
   // Automate keeps the Editor mounted while another job is open. Its steps
   // and late write replies must not preview or navigate that other job.
@@ -93,7 +93,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const lastStatus = useRef(flow?.status)
   const current = steps[step - 1]
   const isWrite = !!current.write
-  const why = needsSentence(current.needs)
+  const why = current.why ?? needsSentence(current.needs)
   const flowBusy = flow?.status === 'busy'
   // A change on its way, then its result, keep this page and the account the
   // change was made on, even when another tab switches it. A failed one shows
@@ -118,7 +118,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   stepsRef.current = steps
   const move = (n) => {
     setStep(n)
-    if (route) setHashParams(route, { ...(job ? { job } : {}), step: n })
+    if (route) setHashParams(route, { ...params, ...(job ? { job } : {}), step: n })
   }
   useEffect(() => {
     if (!active || !asked) return

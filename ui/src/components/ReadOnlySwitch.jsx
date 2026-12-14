@@ -37,7 +37,7 @@ export default function ReadOnlySwitch({ wt, onClose }) {
         <Button variant="destructive" disabled={busy} onClick={allow} label={busy ? 'Saving…' : 'Yes, allow changes'} />
         <Button disabled={busy} onClick={onClose} label="Cancel" />
       </div>
-      {err && <p className="text-note mt-2" style={{ color: 'var(--color-crit)' }}>{err}</p>}
+      {err && <p role="alert" className="text-note mt-2" style={{ color: 'var(--color-crit)' }}>{err}</p>}
     </div>
   )
 }

@@ -150,3 +150,38 @@ test('replace on a page with no saved layout starts one with only that panel hid
   await replacePanel({ id: 'k3x9q2m7ab12', title: 'Q', tab: 'dns', picks, replaces: 'dns-query-volume-7d' }, store.impl)
   assert.deepEqual(store.views.get('__layout_dns').layout.hidden, ['dns-query-volume-7d'])
 })
+
+// Answers for the store above, except what `down` says about a request.
+const failing = (store, down) => async (url, opts = {}) => {
+  const how = down(opts.method ?? 'GET', url)
+  if (how === 'lost') throw new TypeError('network')
+  if (how === 'garbled') return { ok: true, status: 200, json: async () => { throw new SyntaxError('cut short') } }
+  return how ? { ok: false, status: how, json: async () => ({ error: 'x' }) } : store.impl(url, opts)
+}
+const REPLACING = { id: 'k3x9q2m7ab12', title: 'Q', tab: 'dns', picks, replaces: 'dns-query-volume-7d' }
+const ARRANGED = { name: '__layout_dns', order: ['dns-zones'], layout: { version: 1, spans: { 'dns-zones': 3 }, hidden: ['dns-rpz'] } }
+
+for (const how of [500, 'lost', 'garbled']) for (const url of ['/api/views', '/api/views/__layout_dns']) {
+  test(`replace never saves over an arrangement it could not read (${how} from ${url}), and a second try finishes`, async () => {
+    const store = fakeStore({ __layout_dns: ARRANGED })
+    await assert.rejects(replacePanel(REPLACING, failing(store, (m, u) => m === 'GET' && u === url && how)), /new chart is saved, but the original panel may still be there/)
+    assert.deepEqual(store.views.get('__layout_dns'), ARRANGED)
+    assert.ok(store.views.has('__chart_k3x9q2m7ab12'))
+    await replacePanel(REPLACING, store.impl)
+    assert.deepEqual(store.views.get('__layout_dns').layout.hidden, ['dns-rpz', 'dns-query-volume-7d'])
+    assert.equal([...store.views.keys()].filter((k) => k.startsWith('__chart_')).length, 1)
+  })
+}
+
+test('a refused chart save hides nothing', async () => {
+  const store = fakeStore({ __layout_dns: ARRANGED })
+  await assert.rejects(replacePanel(REPLACING, failing(store, (m) => m === 'POST' && 400)), /^Error: x$/)
+  assert.deepEqual([...store.views.entries()], [['__layout_dns', ARRANGED]])
+})
+
+test('a saved chart that could not be read is not one that is gone', async () => {
+  const rec = { name: '__chart_k3x9q2m7ab12', chart: { v: 1, title: 'Q', tab: 'dns', picks } }
+  const store = fakeStore({ [rec.name]: rec })
+  for (const how of [500, 'lost', 'garbled']) await assert.rejects(loadSavedChart('k3x9q2m7ab12', failing(store, () => how)))
+  assert.equal(await loadSavedChart('nothere12345', store.impl), null)
+})

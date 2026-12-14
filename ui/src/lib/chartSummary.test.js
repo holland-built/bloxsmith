@@ -97,6 +97,7 @@ test('every chart on every page is given a label', () => {
       if (!/\blabel="[^"]+"/.test(tagFrom(src, m.index))) missing.push(`${f}: <${m[1]}>`)
     }
   }
-  assert.equal(seen, 15, 'the number of charts in ui/src/tabs changed; check each new one has a label')
+  // 16 since step 8b: Build a chart shows the chart again where it is saved.
+  assert.equal(seen, 16, 'the number of charts in ui/src/tabs changed; check each new one has a label')
   assert.deepEqual(missing, [])
 })

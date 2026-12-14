@@ -14,17 +14,21 @@ async function open(page: import('@playwright/test').Page, reply: (b: Record<str
   await page.goto('/#drift');
   await pickOption(page.getByRole('combobox', { name: 'Template', exact: true }), 'site-a');
 }
-const compare = (page: import('@playwright/test').Page) => page.locator('[data-drift-form] button', { hasText: /^Compar/ });
+const compare = (page: import('@playwright/test').Page) => page.locator('.wizard-nav').getByRole('button', { name: 'Compare', exact: true });
+// The choices are one step back; going there takes the answer off the screen.
+const back = (page: import('@playwright/test').Page) => page.locator('.wizard-nav').getByRole('button', { name: 'Back', exact: true }).click();
 const result = (page: import('@playwright/test').Page) => page.locator('[data-drift-result]');
 
 test('changing the template or the IP space clears the result', async ({ page }) => {
   await open(page, async (b) => ({ json: answer(b.template) }));
   await compare(page).click();
   await expect(result(page)).toContainText('missing subnet for site-a');
+  await back(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space (optional)' }), 'Default');
   await expect(result(page)).toContainText('Pick a template and press Compare.');
   await compare(page).click();
   await expect(result(page)).toContainText('missing subnet for site-a');
+  await back(page);
   await pickOption(page.getByRole('combobox', { name: 'Template', exact: true }), 'site-b');
   await expect(result(page)).toContainText('Pick a template and press Compare.');
 });
@@ -38,6 +42,7 @@ for (const s of SWITCHES) test(`changing the ${s.what} clears an error`, async (
   await open(page, async () => ({ status: 500, json: { error: 'the template could not be read' } }));
   await compare(page).click();
   await expect(result(page).getByRole('alert')).toHaveText('the template could not be read');
+  await back(page);
   await pickOption(page.getByRole('combobox', { name: s.box, exact: true }), s.to);
   await expect(result(page).getByRole('alert')).toHaveCount(0);
 });
@@ -54,9 +59,10 @@ for (const s of SWITCHES) for (const late of ['an answer', 'an error'] as const)
       return { json: answer('the new choice') };
     });
     await compare(page).click();
-    await expect(compare(page)).toHaveText('Comparing…');
+    await expect(result(page)).toContainText('Comparing…');
+    await back(page);
     await pickOption(page.getByRole('combobox', { name: s.box, exact: true }), s.to);
-    await expect(compare(page)).toHaveText('Compare');
+    await expect(compare(page)).toBeEnabled();
     await compare(page).click();
     await expect(result(page)).toContainText('missing subnet for the new choice');
     const landed = page.waitForResponse((r) => r.url().includes('/api/drift/check'));

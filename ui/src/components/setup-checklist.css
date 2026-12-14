@@ -1,0 +1,22 @@
+/* Finish setting up: the step-by-step box (wizard.css) inside a dialog. */
+.setup-box { display:flex; flex-direction:column; width:min(960px, 100%); max-height:calc(100dvh - 48px); overflow:hidden; background:var(--color-card); border:1px solid var(--color-card-border); border-radius:var(--radius-surface); outline:none; }
+.setup-head { flex:none; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:18px 19px; border-bottom:1px solid var(--color-card-border); }
+.setup-head h2, .setup-title { font-size:var(--text-title); line-height:1.25; font-weight:650; }
+.setup-title { outline:none; }
+.setup-head p { margin-top:4px; color:var(--color-muted); }
+.setup-close { flex:none; display:grid; place-items:center; width:40px; height:40px; color:var(--color-muted); }
+.setup-box .wizard-split { flex:1; min-height:0; border:0; border-radius:0; overflow-y:auto; overscroll-behavior:contain; }
+.setup-box .wizard-main { height:min(560px, 100dvh - 190px); }
+.setup-box .wizard-bar li:first-child { border-top:0; }
+.setup-name, .setup-state { display:block; }
+.setup-state { margin-top:2px; font-size:var(--text-hint); font-weight:400; color:var(--color-muted); }
+.setup-state[data-setup-state=set] { color:var(--color-ok); }
+@container (max-width:839px) {
+  .setup-box .wizard-side { padding:0; border-bottom:1px solid var(--color-card-border); }
+  .setup-box .wizard-bar { display:block; }
+  .setup-box .wizard-bar button { height:auto; min-height:49px; flex-direction:row; justify-content:flex-start; gap:13px; padding:5px 19px; border-radius:0; background:none; text-align:left; font-size:var(--text-copy); }
+  .setup-box .wizard-bar [aria-current=step] button { background:var(--color-accent-muted); box-shadow:inset 3px 0 0 var(--color-accent-mark); }
+  .setup-box .wizard-step-name { display:block; }
+  .setup-box .wizard-main { height:auto; min-height:0; }
+  .setup-box .wizard-question { overflow:visible; }
+}
