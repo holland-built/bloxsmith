@@ -174,7 +174,8 @@ test('key marks match service verdicts and retain known critical problems while 
   for (const [name, id] of [['Hosts', 'hosts'], ['IPAM', 'subnets']]) {
     const board = inventoryBoard(name, 3, 100)
     const b = board.board[0]
-    for (const sev of ['warn', 'crit']) {
+    // Networks 90% full need action on their own count; a tile cannot grade them lower.
+    for (const sev of name === 'IPAM' ? ['crit'] : ['warn', 'crit']) {
       const out = key(id, { board, services: [{ name, b, v: { sev } }] })
       assert.equal(out.sev, sev)
       assert.equal(out.data[0].state, sev)
@@ -302,12 +303,12 @@ test('an empty attention list never reads as fine when no service could be check
   assert.equal(emptyListWords(ok, pageVerdict(ok)), 'No items require attention.')
 })
 
-test('subnets 90% full with no incident are an open IPAM problem, so the list matches the Review tile', () => {
+test('subnets 90% full with no incident are an open IPAM problem, so the list matches the Needs action tile', () => {
   const ipam = { name: 'IPAM', href: '#network?minUtil=90&links=1', n: 1, issues: [], state: null }
   const open = openProblems(ipam)
   assert.equal(open.length, 1)
   assert.equal(open[0].title, '1 subnet is 90% full or more')
-  assert.equal(open[0].sev, 'warn')
+  assert.equal(open[0].sev, 'crit')
   assert.equal(rankProblems({ board: [ipam] }, NOW)[0].action, 'View subnets')
   // An incident already about it is enough; no second row.
   assert.equal(openProblems({ ...ipam, issues: [{ key: 'subnet-utilization', sev: 'warn' }] }).length, 1)
@@ -519,7 +520,7 @@ test('never a healthy heading over a network listed as nearly full', () => {
   const services = ['DNS', 'DHCP', 'IPAM', 'Hosts', 'Security'].map(name => ({ name, v: { word: 'Healthy', sev: 'ok' } }))
   const problems = withNetworks([], boardOf([nearly], [], { subnetsCrit: 0 }))
   const heading = listHeading(provenVerdict(pageVerdict(services), { calm: false, sources: [{ state: 'ok' }], problems }), problems, services)
-  assert.deepEqual([heading.tone, heading.word, heading.detail], ['warn', 'Review recommended', '1 item across 1 of 5 services'])
+  assert.deepEqual([heading.tone, heading.word, heading.detail], ['crit', 'Needs action', '1 item across 1 of 5 services'])
 })
 
 test('a degraded or unknown host and an earlier copy each stop the all-clear; a host waiting to be set up does not', () => {

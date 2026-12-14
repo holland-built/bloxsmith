@@ -15,13 +15,39 @@
   - 'button "Options: Categories"'
   - button "1 Capacity · 1 critical"
   - button "1 DNS · 1 medium"
-  - heading "Triage" [level=2]
+  - heading "Suggested actions" [level=2]
+  - text: From Infoblox threat insights 1 open · 1 resolved
+  - 'button "About: Suggested actions"': "About: ⓘ"
+  - 'button "Options: Suggested actions"'
+  - table:
+    - rowgroup:
+      - row "Priority Action Status":
+        - columnheader "Priority":
+          - button "Priority"
+        - columnheader "Action"
+        - columnheader "Status"
+    - rowgroup:
+      - row "High Baseline suspicious domain Open Resolve":
+        - cell "High"
+        - cell "Baseline suspicious domain":
+          - button "Baseline suspicious domain"
+        - cell "Open Resolve":
+          - text: ""
+          - button "Resolve"
+      - row "Low Baseline resolved lookup Resolved Reopen":
+        - cell "Low"
+        - cell "Baseline resolved lookup":
+          - button "Baseline resolved lookup"
+        - cell "Resolved Reopen":
+          - text: ""
+          - button "Reopen"
+  - heading "Open incidents" [level=2]
   - textbox "Filter incidents":
     - /placeholder: Filter…
   - button "Clear seen marks"
   - text: "2"
-  - 'button "About: Triage"': "About: ⓘ"
-  - 'button "Options: Triage"'
+  - 'button "About: Open incidents"': "About: ⓘ"
+  - 'button "Options: Open incidents"'
   - table:
     - rowgroup:
       - row "Seen Category What Severity Message Age":
@@ -56,32 +82,6 @@
         - cell "Medium"
         - 'cell "other.example.: cache time too short"'
         - cell /\d+[hmsp]+/
-  - heading "Suggested actions" [level=2]
-  - text: From Infoblox threat insights 1 open · 1 resolved
-  - 'button "About: Suggested actions"': "About: ⓘ"
-  - 'button "Options: Suggested actions"'
-  - table:
-    - rowgroup:
-      - row "Severity Action Status":
-        - columnheader "Severity":
-          - button "Severity"
-        - columnheader "Action"
-        - columnheader "Status"
-    - rowgroup:
-      - row "High Baseline suspicious domain Open Resolve":
-        - cell "High"
-        - cell "Baseline suspicious domain":
-          - button "Baseline suspicious domain"
-        - cell "Open Resolve":
-          - text: ""
-          - button "Resolve"
-      - row "Low Baseline resolved lookup Resolved Reopen":
-        - cell "Low"
-        - cell "Baseline resolved lookup":
-          - button "Baseline resolved lookup"
-        - cell "Resolved Reopen":
-          - text: ""
-          - button "Reopen"
   - heading "Action volume" [level=2]
   - text: by day
   - 'button "About: Action volume"': "About: ⓘ"

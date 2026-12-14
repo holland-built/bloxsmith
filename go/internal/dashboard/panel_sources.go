@@ -84,8 +84,8 @@ var panelSources = []PanelSource{
 
 	// ---- Daily ----
 	restPanel("daily-open-issues", "Morning review", "Open Issues", "the subnet, host and zone lists", "the issues are worked out in the app"),
-	restPanel("daily-security-today", "Morning review", "Security Today", srcEvents, whySample),
-	restPanel("daily-top-capacity-risks", "Morning review", "Top Capacity Risks", srcSubnets, whyFullness),
+	restPanel("daily-security-today", "Morning review", "Security, Last Hour", srcEvents, whySample),
+	restPanel("daily-top-capacity-risks", "Morning review", "Networks With the Least Room", srcSubnets, whyFullness),
 	restPanel("daily-hosts-attention", "Morning review", "Hosts Needing Attention", srcHosts, whyList),
 	restPanel("daily-dns-zone-issues", "Morning review", "DNS Zone Issues", srcZones, "the zone problems are worked out in the app"),
 
@@ -156,7 +156,7 @@ var panelSources = []PanelSource{
 	// ---- Incidents ----
 	restPanel("incidents-categories", "Incidents", "Categories", "the app's incident checks over the Infoblox API", whyIncident),
 	restPanel("incidents-severity", "Incidents", "Severity Counts", "the app's incident checks over the Infoblox API", whyIncident),
-	restPanel("incidents-triage", "Incidents", "Triage", "the app's incident checks over the Infoblox API", whyIncident),
+	restPanel("incidents-triage", "Incidents", "Open Incidents", "the app's incident checks over the Infoblox API", whyIncident),
 	restPanel("incidents-soc-queue", "Incidents", "Suggested actions", "Infoblox IQ actions", "it is a list of actions to work through, not a chart"),
 	restPanel("incidents-action-volume", "Incidents", "Action volume", "Infoblox IQ actions", "the actions are counted by day in the app, not read from activity records"),
 

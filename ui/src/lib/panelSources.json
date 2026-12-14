@@ -113,7 +113,7 @@
   {
     "id": "daily-security-today",
     "page": "Morning review",
-    "name": "Security Today",
+    "name": "Security, Last Hour",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
     "builder": "no",
@@ -122,7 +122,7 @@
   {
     "id": "daily-top-capacity-risks",
     "page": "Morning review",
-    "name": "Top Capacity Risks",
+    "name": "Networks With the Least Room",
     "kind": "rest",
     "source": "the subnet list",
     "builder": "no",
@@ -574,7 +574,7 @@
   {
     "id": "incidents-triage",
     "page": "Incidents",
-    "name": "Triage",
+    "name": "Open Incidents",
     "kind": "rest",
     "source": "the app's incident checks over the Infoblox API",
     "builder": "no",

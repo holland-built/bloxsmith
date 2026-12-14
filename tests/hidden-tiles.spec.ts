@@ -60,7 +60,7 @@ const DECLARED_ORDER = [
 // panel id and these assertions fail, which is the point of asserting the words
 // rather than a count.
 const OPEN_ISSUES = { id: 'daily-open-issues', name: 'Open issues' };
-const SECURITY_TODAY = { id: 'daily-security-today', name: 'Security today' };
+const SECURITY_TODAY = { id: 'daily-security-today', name: 'Security, last hour' };
 const HOSTS_ATTENTION = { id: 'daily-hosts-attention', name: 'Hosts needing attention' };
 
 type Page = import('@playwright/test').Page;

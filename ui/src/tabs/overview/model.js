@@ -11,7 +11,7 @@ import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
 import { fullWord, networkUse } from '../../lib/networkUse.js'
 import { hostStatusWord } from '../../lib/plainWords.js'
-import { SEV_WORD } from '../../lib/severity.js'
+import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
 import { statusBucket } from '../../lib/statusBucket.js'
 import { dnsQueryRows, threatDays } from '../../lib/trafficCharts.js'
 
@@ -214,15 +214,15 @@ function healthProblem(b) {
 
 /**
  * Subnets 90% full or more with no incident raised for them yet. The IPAM tile
- * reads Review on that count alone (Overview.jsx verdict), so it is an open
- * problem too, or the tile would say Review over an empty list and row.
+ * reads Needs action on that count alone (board.js verdict), so it is an open
+ * problem too, or the tile would say so over an empty list and row.
  */
 function fullProblem(b) {
   if (b.name !== 'IPAM' || !(b.n > 0 || b.nearlyFull > 0) || b.issues.some((r) => r.sev === 'crit' || r.sev === 'warn')) return null
   // Infoblox counts 89.6% as under 90, while the page rounds it to 90%.
   const n = b.n > 0 ? b.n : b.nearlyFull
   const title = `${n.toLocaleString()} ${n === 1 ? 'subnet is' : 'subnets are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
-  return { key: 'subnet-full', sev: 'warn', title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
+  return { key: 'subnet-full', sev: PROBLEM_SEV.subnetsFull, title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
 }
 
 // At or above this share of lookups failing outright (SERVFAIL) the DNS row
@@ -361,16 +361,23 @@ export function addsUpWords(rows, ranked, nearlyFull = 0) {
   return !n ? '' : n === 1 ? ' One line is a total.' : ` ${n} lines are totals.`
 }
 
+/**
+ * How many things a list of problems holds. Each nearly full network counts
+ * once, with a line of its own or not, and the line that only adds them up is
+ * then not one more.
+ */
+export function itemCount(problems, nearlyFull = 0) {
+  const rows = problems.filter((r) => r.network)
+  const known = problems.some(addsUp) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
+  const networks = Math.max(rows.length, known)
+  return networks ? problems.filter((r) => !r.network && !addsUp(r)).length + networks : problems.length
+}
+
 export function listHeading(verdict, problems, services, nearlyFull = 0) {
   const base = { tone: verdict.tone, word: verdict.word, detail: verdict.line }
   if (!problems.length || (verdict.tone !== 'crit' && verdict.tone !== 'warn')) return base
   const names = new Set(services.map((s) => s.name))
-  // Each nearly full network counts once, with a line of its own or not, and
-  // the line that only adds them up is then not one more.
-  const rows = problems.filter((r) => r.network)
-  const known = problems.some(addsUp) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
-  const networks = Math.max(rows.length, known)
-  const total = networks ? problems.filter((r) => !r.network && !addsUp(r)).length + networks : problems.length
+  const total = itemCount(problems, nearlyFull)
   const hit = new Set(problems.map((r) => r.service).filter((n) => names.has(n))).size
   const items = `${total} ${total === 1 ? 'item' : 'items'}`
   return { ...base, detail: hit ? `${items} across ${hit} of ${services.length} services` : items }
@@ -414,7 +421,7 @@ export const networkHref = (n) => itemHref({ kind: 'network', value: cidrOf(n), 
 
 // Fullest first, less the tiny link networks (/29 and smaller) that are always
 // full, as the Networks page leaves them out.
-function measuredNetworks(subnets) {
+export function measuredNetworks(subnets) {
   return subnets.filter((n) => n.addr && (Number(n.cidr) || 0) <= 28).map((n) => ({ n, use: usageOf(n) }))
     .filter(({ use }) => use.pct !== null)
     .sort((a, b) => b.use.pct - a.use.pct || (a.use.free ?? Infinity) - (b.use.free ?? Infinity))
@@ -425,7 +432,7 @@ export const fullestNetwork = (subnets) => measuredNetworks(subnets)[0]?.n ?? nu
 
 // Infoblox counts a network from its exact share, and counts the tiny link
 // networks too, while the rows round and leave those out.
-const countedFull = (subnets) => subnets.filter((n) => {
+export const countedFull = (subnets) => subnets.filter((n) => {
   const { known, used, total, pct } = usageOf(n)
   return (known ? (used / total) * 100 : pct) >= 90
 })
@@ -440,6 +447,16 @@ export const roundedFullCount = (subnets) => {
 export const nearlyFullCount = (subnets) => measuredNetworks(listed(subnets)).filter(({ use }) => use.state === 'crit').length
 
 /**
+ * What tells apart two listed networks with one address: the name given to each,
+ * else its site. Infoblox's list gives no name for the IP space itself.
+ */
+export function whereOf(networks) {
+  const all = networks.map(cidrOf)
+  const twice = new Set(all.filter((c, i) => all.indexOf(c) !== i))
+  return (n) => (!twice.has(cidrOf(n)) ? null : n.name && n.name !== n.addr ? n.name : siteOf(n))
+}
+
+/**
  * The ranked list with each nearly full network on a line of its own. They rank
  * with the subnet problems, and as severe as the worst of them, so the list and
  * the IPAM tile never grade the same thing twice. The "N subnets are 90% full"
@@ -451,12 +468,12 @@ export function withNetworks(problems, board, keep = null) {
   const full = measuredNetworks(board.inventory?.subnets ?? []).filter(({ use }) => use.state === 'crit')
   if (!full.length) return problems
   const shown = full.filter(({ n }, i) => i < MAX_NETWORKS || `network:${n.id}` === keep)
-  const sev = worst([{ sev: 'warn' }, ...ipam])
-  const repeated = new Set(shown.map(({ n }) => cidrOf(n)).filter((c, i, all) => all.indexOf(c) !== i))
+  const sev = worst([{ sev: PROBLEM_SEV.subnetsFull }, ...ipam])
+  const where = whereOf(shown.map(({ n }) => n))
   const rows = shown.map(({ n }) => ({
     key: `network:${n.id}`, service: 'IPAM', sev, title: cidrOf(n), sub: '', network: n, href: networkHref(n), action: 'Open network', ask: '', seen: null, isNew: false,
     // Two networks with one address: their own names say which is which.
-    where: repeated.has(cidrOf(n)) ? n.name || null : null,
+    where: where(n),
   }))
   const crit = board.inventory?.totals?.subnetsCrit
   const counted = countedFull(board.inventory.subnets)

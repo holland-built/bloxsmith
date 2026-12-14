@@ -81,8 +81,8 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Overview | License Inventory | the license list | No | it is a list, not a chart |
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 | Morning review | Open Issues | the subnet, host and zone lists | No | the issues are worked out in the app |
-| Morning review | Security Today | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Morning review | Top Capacity Risks | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
+| Morning review | Security, Last Hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
+| Morning review | Networks With the Least Room | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
 | Morning review | Hosts Needing Attention | the host list | No | it is a list, not a chart |
 | Morning review | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
 | Networks and DHCP | Utilization Distribution | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
@@ -130,7 +130,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Devices and IP history | Asset detail | Infoblox's asset records | No | it shows one asset's details, not a chart |
 | Incidents | Categories | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Severity Counts | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
-| Incidents | Triage | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
+| Incidents | Open Incidents | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Suggested actions | Infoblox IQ actions | No | it is a list of actions to work through, not a chart |
 | Incidents | Action volume | Infoblox IQ actions | No | the actions are counted by day in the app, not read from activity records |
 | Activity | Activity Summary | this app's own audit log | No | it is this app's own record, not Infoblox's |

@@ -86,7 +86,7 @@ export const PANEL_HELP = {
 
   // ---- Daily ----
   'daily-open-issues': {
-    what: 'Three counts: subnets 90% full or more (tiny /29 to /32 links included), machines offline or in error, and DNS zones with a problem recorded.',
+    what: 'Three counts: networks 90% full or more (tiny /29 to /32 links included), machines offline or in error, and DNS zones with a problem recorded.',
     look: 'Click a count to open the list behind it, or hover or tap the number to see what is behind it. A count reading "unavailable" in red means that one source failed — the other two counts are still real.',
   },
   'daily-security-today': {

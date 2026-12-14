@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // The Status pages (Overview, Daily, Best practices, Value) say only what is
 // true, and say a failure once with what to do next. Findings A3-A15 and step
@@ -63,6 +63,7 @@ test('A14: with the feeds down, New issues says Not checked', async ({ page }) =
 
 test('A13: Hide is a button, the words are whole, and the squares say they are days', async ({ page }) => {
   await installBaselineWorld(page);
+  await page.route('**/api/data*', (r) => { const d = dataPayload(); return json(r, { ...d, zones: d.zones.map((z) => ({ ...z, issues: [] })) }); });
   await page.goto('/#overview');
   const hide = page.getByRole('button', { name: 'Service details', exact: true, expanded: true });
   await expect(hide).toHaveCSS('text-decoration-line', 'none', SLOW);
@@ -104,7 +105,7 @@ test('A11: one dead slice keeps its own word on its tile', async ({ page }) => {
 // A5, after review: the panel lists no events, only totals. So the count by
 // the title is the server's `counted` (the events those totals cover) or
 // nothing, and there is no "Showing the newest" line about rows not shown.
-test('A5: Security today counts only what its totals cover, and names no rows it does not list', async ({ page }) => {
+test('A5: Security, last hour counts only what its totals cover, and names no rows it does not list', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#daily');
   const panel = page.locator('[data-panel-id="daily-security-today"]');
@@ -198,7 +199,7 @@ test('step 12: Passed shows no tick until the checks have answered', async ({ pa
 test('A15: Daily and Overview titles are in sentence case, in plain words', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#daily');
-  for (const t of ['Open issues', 'Security today', 'Top capacity risks', 'Hosts needing attention', 'DNS zone issues']) {
+  for (const t of ['Open issues', 'Security, last hour', 'Networks with the least room', 'Hosts needing attention', 'DNS zone issues']) {
     await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible(SLOW);
   }
   await expect(page.locator('[data-panel-id="daily-top-capacity-risks"]').getByRole('columnheader', { name: 'Used %' })).toBeVisible();
