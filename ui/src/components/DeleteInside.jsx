@@ -9,6 +9,7 @@ import Button from './ax/Button.jsx'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { planInside, replanInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
 import { useRefGate } from '../lib/refGate.js'
+import { useHold } from '../lib/useHold.js'
 
 const RESULT = {
   deleted: ['Deleted', COLORS.ok], gone: ['Already gone', COLORS.ok], working: ['Deleting…', undefined],
@@ -27,6 +28,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   const gate = useRefGate()
   const { kind, id } = container
   const [phase, setPhase] = useState('planning') // planning, confirm, running, done
+  useHold(phase === 'running')
   const [plan, setPlan] = useState(null)
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')

@@ -36,6 +36,7 @@ import { PageTitle } from '../components/kit.jsx'
 import { PanelFold, PanelFolds } from '../components/PanelFold.jsx'
 import { useHashParams } from '../lib/hash.js'
 import { useView } from '../lib/view.js'
+import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import { DaySwitch, LatestJob, Yesterday } from './History.jsx'
 
 // WHAT CHANGED (#changes)
@@ -87,12 +88,14 @@ const FEED_COLUMNS = [
 const COL = Object.fromEntries(FEED_COLUMNS.map((c, i) => [c.key, i + 1]))
 
 // Another account is in use: what was read, and any open check, is the old one's.
+// A removal on its way, or how it ended, is read first.
 export default function Changes() {
   const [account, setAccount] = useState(0)
   useEffect(() => {
     const fresh = () => setAccount((n) => n + 1)
-    window.addEventListener('bx:tenant-changed', fresh)
-    return () => window.removeEventListener('bx:tenant-changed', fresh)
+    const moved = () => whenFree(fresh)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
   }, [])
   return <History key={account} />
 }

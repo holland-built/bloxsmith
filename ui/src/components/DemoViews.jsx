@@ -5,6 +5,7 @@ import RunRow, { OlderDemos } from './RunRow.jsx'
 import { Empty, FeedUnavailable, FetchError, FOCUS_RING } from './ui.jsx'
 import { PageTitle } from './kit.jsx'
 import { useApi } from '../lib/api.js'
+import { useHeld } from '../lib/useHold.js'
 import { sure } from '../lib/realAccount.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import './demo-views.css'
@@ -22,7 +23,9 @@ function Examples() {
 }
 
 function Runs({ tenant }) {
-  const api = useApi('/api/desk/runs')
+  const feed = useApi('/api/desk/runs')
+  const held = useHeld(feed)
+  const api = held.data ? { ...held, data: { ...held.data, tenant: feed.data?.tenant } } : held
   const runs = (api.data?.runs ?? []).filter((r) => r.job === 'demo')
   const demo = api.data?.demo ?? {}
   const older = api.data?.older_demos ?? []

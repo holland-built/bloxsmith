@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { COLORS, FOCUS_RING, GREYED } from './ui.jsx'
 import { useRefGate } from '../lib/refGate.js'
+import { useHold } from '../lib/useHold.js'
 import { failureText } from '../lib/api.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { restoreFailureHeading, restoreItem, restoreOmissions, restoreSummary } from '../lib/madeRestore.js'
@@ -73,6 +74,7 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
   const summary = restoreSummary(item.kind, preview?.would_create)
   const omissions = restoreOmissions(preview?.not_restored)
   const applying = busy && !!preview
+  useHold(applying)
   const disabled = busy || ro || gate.blocked
   return (
     <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} data-restore-card=""

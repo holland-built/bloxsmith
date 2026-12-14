@@ -35,6 +35,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',
+    useHold() {},
     useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
     CLOUDS, SIZE_MAX, SIZE_MIN, siteText, opensAt,
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),

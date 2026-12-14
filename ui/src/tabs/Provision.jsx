@@ -13,6 +13,7 @@ import { networkLines } from '../lib/writeLines.js'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
+import { useHold } from '../lib/useHold.js'
 import { DevicesInput, PageRail } from '../components/kit.jsx'
 import { dhcpSkips } from '../lib/dhcpSkips.js'
 import { authFetch, withChangeRef, withToken } from '../lib/authFetch.js'
@@ -213,6 +214,7 @@ function useStreamFlow(path, kept = false) {
   // and sent them to the audit log to find it.
   const { rollback } = state
 
+  useHold(live && status === 'busy')
   useEffect(() => { holdStream(key, store); return () => leaveStream(key, store) }, [key, store])
 
   // Inputs changed while a preview is running: its plan is for the old inputs.

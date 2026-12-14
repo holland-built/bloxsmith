@@ -3,6 +3,7 @@ import { tokenFetch } from './authFetch.js'
 import { failureText } from './api.js'
 import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 import { DOUBT, useSentMark } from './sentMark.js'
+import { useHold } from './useHold.js'
 
 // Shared Preview -> Apply driver for both cards. Preview posts with dry:true so
 // the server does the validating; apply re-posts the same body with dry:false
@@ -22,6 +23,8 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
   // The whole preview answer, for notes the preview body does not carry.
   const [previewReply, setPreviewReply] = useState(null)
   const account = previewReply?.account
+  const applying = live && status === 'busy'
+  useHold(applying)
   const [message, setMessage] = useState(null)
   const [error, setError] = useState(null)
   // The whole reply to a change that did not finish, for what did land.
@@ -122,7 +125,7 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
     })
   }
 
-  return { status, applying: live && status === 'busy', stale, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply,
+  return { status, applying, stale, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply,
     stuck: sent.stuck, doubt: sent.stuck ? DOUBT : doubt,
     // Start another: the change in doubt has been looked at.
     forget() { sent.forget(); setDoubt(null) } }

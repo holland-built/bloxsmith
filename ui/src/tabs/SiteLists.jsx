@@ -16,7 +16,8 @@ import { failureText, useApi } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
-import { dropWaiting, holdPage, readDraft, saveDraft, whenFree } from '../lib/wizardState.js'
+import { dropWaiting, readDraft, saveDraft, whenFree } from '../lib/wizardState.js'
+import { useHeld, useHold } from '../lib/useHold.js'
 import { MAX_SITES, compareTop, neverAdd, parseCsv, parsePasted, partialRun } from '../lib/siteList.js'
 import { authFetch } from '../lib/authFetch.js'
 import { ColumnHeading, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
@@ -251,9 +252,10 @@ function doneMsg(j) {
 // Lists can hold thousands, so a filter narrows them and 100 are shown at once.
 const SHOW_SITES = 100
 function ListSites({ listId, ro }) {
-  const api = useApi(`/api/lists/items?id=${encodeURIComponent(listId)}`)
+  const api = useHeld(useApi(`/api/lists/items?id=${encodeURIComponent(listId)}`), listId)
+  const [gone, setGone] = useState([]) // deleted here, for a list that is not read again
   const [q, setQ] = useState('')
-  const items = api.data?.items ?? []
+  const items = (api.data?.items ?? []).filter((d) => !api.kept || !gone.includes(d))
   const needle = q.trim().toLowerCase()
   const match = needle ? items.filter((d) => d.includes(needle)) : items
   return (
@@ -273,7 +275,7 @@ function ListSites({ listId, ro }) {
         {match.slice(0, SHOW_SITES).map((d) => (
           <li key={d} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2 border-t border-border text-note">
             <span className="flex-1 min-w-[12rem] break-words">{d}</span>
-            <DeleteCheck kind="list_item" id={`${listId}/${d}`} what={d} ro={ro} onDone={api.refetch} />
+            <DeleteCheck kind="list_item" id={`${listId}/${d}`} what={d} ro={ro || api.kept} onDone={() => { setGone((xs) => [...xs, d]); api.refetch() }} />
           </li>
         ))}
       </ul>
@@ -309,15 +311,8 @@ function proposalLines(name, reply, pr) {
   return { lines, tech }
 }
 
-function Proposal({ p }) {
+function Proposal({ p, kept }) {
   const flow = useWriteFlow('/api/lists/proposal/apply')
-  // An approval on its way keeps the page, and its result stays until the next press.
-  const done = useRef(null)
-  useEffect(() => {
-    if (!flow.applying) return undefined
-    done.current = holdPage()
-    return () => document.addEventListener('click', done.current, { once: true, capture: true })
-  }, [flow.applying])
   const pr = p.proposal
   const body = () => ({ list_id: p.list_id, at: pr.at, fingerprint: flow.previewReply?.fingerprint })
   const left = (pr.risky?.length ?? 0) + (pr.unchecked ?? 0)
@@ -339,7 +334,7 @@ function Proposal({ p }) {
           message={flow.status === 'previewed' ? null : flow.message}
           onPreview={() => flow.runPreview(body(), 'Approve')}
           onApply={() => flow.runApply(body(), (j) => `Done. ${p.list_name}: ${plural(j.add?.to_add?.length ?? 0, 'website')} added, ${plural(j.drop?.length ?? 0, 'website')} dropped.${j.warning ? ` But ${j.warning}.` : ''}`)}
-          applyLabel="Approve">
+          applyLabel="Approve" applyDisabled={kept} disabled={kept}>
           {(apply) => flow.status === 'previewed' && <WritePreview {...proposalLines(p.list_name, flow.previewReply, pr)} back={false} apply={apply} />}
         </PreviewApply>
       )}
@@ -348,10 +343,12 @@ function Proposal({ p }) {
 }
 
 function DailyProposals({ setup, why }) {
-  const props = useApi('/api/lists/proposals')
+  // An approval on its way keeps its proposal, and its result stays until the next press.
+  const props = useHeld(useApi('/api/lists/proposals'))
   const watches = useApi('/api/lists/watches')
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  useHold(busy)
   const ws = Object.values(watches.data?.watches ?? {})
   const waiting = props.data?.proposals ?? []
 
@@ -393,7 +390,7 @@ function DailyProposals({ setup, why }) {
         </ul>
       )}
       {waiting.length > 0
-        ? <ul>{waiting.map((p) => <Proposal key={`${p.list_id}-${p.proposal.at}`} p={p} />)}</ul>
+        ? <ul>{waiting.map((p) => <Proposal key={`${p.list_id}-${p.proposal.at}`} p={p} kept={props.kept} />)}</ul>
         : ws.length > 0 && !props.loading && !props.error && <p className="text-note text-muted">No changes waiting.</p>}
       <FetchError error={watches.error} what="watched lists" />
       <FetchError error={props.error} what="changes waiting for review" />
@@ -531,6 +528,7 @@ function SiteLists() {
   const [neverEdit, setNeverEdit] = useState(null)
   const [neverMsg, setNeverMsg] = useState(null)
   const [neverBusy, setNeverBusy] = useState(false)
+  useHold(neverBusy)
   const readySites = ready?.domains
   const neverKey = savedNever.join('\n')
   const split = useMemo(() => neverAdd(readySites ?? [], neverKey.split('\n')), [readySites, neverKey])
@@ -589,7 +587,9 @@ function SiteLists() {
   }
 
   const isRedirect = action.startsWith('action_redirect')
-  const stepNeeds = siteListNeeds({ source, choose: source === 'top' && !!tops && !use, domains, left: split.left, listMode, listName, listId, policyId, policy, position, policiesFailed: !!targets.error && !policies.length })
+  // The answers of a change on its way, or made, are not asked for again.
+  const kept = flow.applying || flow.status === 'applied'
+  const stepNeeds = kept ? [[], [], []] : siteListNeeds({ source, choose: source === 'top' && !!tops && !use, domains, left: split.left, listMode, listName, listId, policyId, policy, position, policiesFailed: !!targets.error && !policies.length })
   const allNeeds = stepNeeds.flat()
   // Every candidate goes to the server, which leaves out the never-add sites
   // itself and says how many in the preview.

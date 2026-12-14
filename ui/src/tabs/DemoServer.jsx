@@ -8,6 +8,7 @@ import { useApi } from '../lib/api.js'
 import { withChangeRef, withToken } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { useHeld, useHold } from '../lib/useHold.js'
 import { accountStop, serverCost, sure } from '../lib/realAccount.js'
 import RealAccount from '../components/RealAccount.jsx'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
@@ -72,7 +73,8 @@ function Removed({ did, left, unread, error, onClose }) {
 }
 
 export default function DemoServer() {
-  const status = useApi('/api/demo/status')
+  const feed = useApi('/api/demo/status')
+  const status = useHeld(feed)
   const refGate = useRefGate()
   const tenant = sure(useReadOnly())
   const st = status.data
@@ -98,6 +100,7 @@ export default function DemoServer() {
 
   const [removing, setRemoving] = useState(null) // {change, removes, phase, account}
   const [removed, setRemoved] = useState(null) // the last removal: {change, gone, left, error}
+  useHold((busy && !!plan?.ready) || removing?.phase === 'removing')
   const logRef = useRef(null)
   const checking = useRef(false)
 
@@ -269,9 +272,9 @@ export default function DemoServer() {
                         <td className="py-2">
                           {r.status !== 'removed' && removing?.change !== r.change && (
                             <>
-                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!going || !!removing || !!tearDownOff(r, st.tenant)}
-                                aria-describedby={tearDownOff(r, st.tenant) ? `off-${r.change}` : undefined} onClick={() => removePreview(r.change)}>Tear down</button>
-                              {tearDownOff(r, st.tenant) && <div id={`off-${r.change}`} className="text-note text-muted">{tearDownOff(r, st.tenant)}</div>}
+                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!going || !!removing || !!tearDownOff(r, feed.data?.tenant)}
+                                aria-describedby={tearDownOff(r, feed.data?.tenant) ? `off-${r.change}` : undefined} onClick={() => removePreview(r.change)}>Tear down</button>
+                              {tearDownOff(r, feed.data?.tenant) && <div id={`off-${r.change}`} className="text-note text-muted">{tearDownOff(r, feed.data?.tenant)}</div>}
                             </>
                           )}
                           {removing?.change === r.change && removing.phase === 'confirm' && (

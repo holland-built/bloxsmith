@@ -387,7 +387,9 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
     onChange={(v) => change({ [key]: v })} placeholder={placeholder} /></Field>
   const zoneOptions = optionsOf(zonesApi.data, a.type === 'PTR')
-  const whereNeeds = job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space']
+  // The answers of a change on its way, or made, are not asked for again.
+  const kept = f.applying || f.status === 'applied'
+  const whereNeeds = kept ? [] : job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space']
   const detailsNeeds = quickDetailsNeeds(job, a)
   function input(apply = false) {
     if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
