@@ -3,6 +3,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
+import { inBothThemes } from './theme-helpers';
 import { expectStep, nextStep, pickNetwork, startJob, wizard } from './wizard-helpers';
 
 // Step 5 of the new look: one Novice / Advanced switch, always in view. It
@@ -376,24 +377,28 @@ const ON: Record<string, [string, string][]> = {
   health: [['Morning review', '#daily'], ['Investigate', '#investigate']],
   demo: [['Make a change', '#automate'], ['Demos', '#demos']],
 };
-for (const width of [390, 1440]) for (const [on, expected] of Object.entries(ON)) {
-  test(`6: ${width}px with only ${on} on, Novice offers just what is on, and a switched-off page says why`, async ({ page }) => {
+for (const [on, expected] of Object.entries(ON)) {
+  test(`6: with only ${on} on, Novice offers just what is on, on a phone and a computer, and a switched-off page says why`, async ({ page }) => {
     const reads: string[] = [];
     page.on('request', (r) => { if (/\/api\/(network|audit|demo|lab|topology|health-report)/.test(r.url())) reads.push(r.url()); });
     await world(page, { groups: { product: on === 'product', health: on === 'health', demo: on === 'demo' } });
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/');
-    await expect(page.locator('main h1').first()).toBeVisible();
-    await expect(page.locator('main [data-group-off]')).toHaveCount(0);
-    if (width === 390) await menuButton(page).click();
-    const links = width === 390 ? menu(page).locator('a[role="menuitem"]') : nav(page).getByRole('link');
-    await expect(links).toHaveCount(expected.length);
-    expect(await links.evaluateAll((els) => els.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]))).toEqual(expected);
+    const off = on === 'product' ? 'demo' : 'audit';
+    for (const width of [390, 1440]) await test.step(`${width}px`, async () => {
+      await page.goto('about:blank');
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      await expect(page.locator('main h1').first()).toBeVisible();
+      await expect(page.locator('main [data-group-off]')).toHaveCount(0);
+      if (width === 390) await menuButton(page).click();
+      const links = width === 390 ? menu(page).locator('a[role="menuitem"]') : nav(page).getByRole('link');
+      await expect(links).toHaveCount(expected.length);
+      expect(await links.evaluateAll((els) => els.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]))).toEqual(expected);
+    });
     await page.goto('about:blank');
     reads.length = 0;
-    const off = on === 'product' ? 'demo' : 'audit';
-    for (const name of ['Novice', 'Advanced'] as const) {
-      await page.goto(`/#${off}`);
+    await page.goto(`/#${off}`);
+    for (const width of [1440, 390]) for (const name of ['Novice', 'Advanced'] as const) {
+      await page.setViewportSize({ width, height: 844 });
       await pick(page, name).click();
       await expect(page.locator('main [data-group-off]')).toContainText(`Turn on ${on === 'product' ? 'Demo' : 'Product'} in Settings`);
       await expect(page.getByRole('navigation', { name: 'History pages' })).toHaveCount(0);
@@ -422,20 +427,26 @@ const OLD: [string, string, string][] = [
   ['#provision', '#automate?job=network&more=1', 'Create a network'], ['#editor', '#automate?job=edit', 'Create or edit an item'],
   ['#demo-ready', '#automate?job=demo', 'Build a demo'], ['#dossier?q=host.example', '#dossier?q=host.example', 'Search result'], ['#ai', '#ai', 'Ask AI'],
 ];
-for (const [address, settles, name] of OLD) test(`8: in Novice ${address} opens ${name}, cold and by Back`, async ({ page }) => {
+for (const part of [0, 1]) test(`8: in Novice an old address opens its page, cold and by Back, part ${part + 1} of 2`, async ({ page }) => {
+  test.setTimeout(60_000);
   await world(page);
-  await page.goto(`/${address}`);
-  await expectView(page, 'Novice');
-  await expect(page).toHaveTitle(`${name} — Bloxsmith`);
-  expect(await page.evaluate(() => location.hash)).toBe(settles);
-  await page.goto('about:blank');
-  await page.goto('/#incidents');
-  await expect(page).toHaveTitle('Incidents — Bloxsmith');
-  await page.evaluate((h) => { location.hash = h; }, address);
-  await expect(page).toHaveTitle(`${name} — Bloxsmith`);
-  await twice(page);
-  await page.goBack();
-  await expect(page).toHaveTitle('Incidents — Bloxsmith');
+  for (const [address, settles, name] of OLD.slice(part * 7, part * 7 + 7)) await test.step(`${address} opens ${name}`, async () => {
+    // As a first visit finds it: nothing saved, no page open.
+    await page.goto('about:blank');
+    await page.goto(`/${address}`);
+    await expectView(page, 'Novice');
+    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
+    expect(await page.evaluate(() => location.hash)).toBe(settles);
+    // And from a page that is already open.
+    await page.goto('/#incidents');
+    await expect(page).toHaveTitle('Incidents — Bloxsmith');
+    await page.evaluate((h) => { location.hash = h; }, address);
+    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
+    await twice(page);
+    await page.goBack();
+    await expect(page).toHaveTitle('Incidents — Bloxsmith');
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  });
 });
 
 test('8: an old link cannot skip to a result', async ({ page }) => {
@@ -811,7 +822,7 @@ for (const touch of [false, true]) test.describe(touch ? 'reload by tap' : 'relo
 for (const [width, height, touch] of [[390, 844, true], [800, 900, false], [1440, 900, false]] as const) test.describe(`header at ${width}`, () => {
   test.use({ hasTouch: touch, isMobile: touch, viewport: { width, height } });
   const headerBottom = (page: Page) => page.locator('header.frame-top').evaluate((el) => el.getBoundingClientRect().bottom);
-  test(`14: ${width}px${touch ? ' with touch' : ''} and two accounts, a heading scrolled to stops below the whole header`, async ({ page }) => {
+  test(`14: ${width}px${touch ? ' with touch' : ''} and two accounts, a heading scrolled to and everything Shift+Tab reaches stop below the whole header`, async ({ page }) => {
     await world(page);
     await page.goto('/#visibility');
     await expect(page.locator('header button.frame-conn')).toBeVisible();
@@ -827,12 +838,7 @@ for (const [width, height, touch] of [[390, 844, true], [800, 900, false], [1440
       expect(head.top, `category ${i} under a ${header}px header`).toBeGreaterThanOrEqual(header);
       expect(head.bottom).toBeLessThanOrEqual(head.view);
     }
-  });
-  test(`14: ${width}px${touch ? ' with touch' : ''}, Shift+Tab up the page never puts focus under the header`, async ({ page }) => {
-    await world(page);
-    await page.goto('/#visibility');
-    await expect(page.locator('header button.frame-conn')).toBeVisible();
-    await expect(page.locator('.vis-cat')).toHaveCount(4);
+    // Then up the page from its end by keyboard.
     await page.evaluate(() => {
       scrollTo(0, document.documentElement.scrollHeight);
       [...document.querySelectorAll<HTMLElement>('main :is(a[href], button, summary)')].filter((el) => el.getClientRects().length && !el.closest('[hidden]')).at(-1)!.focus();
@@ -942,39 +948,39 @@ const lowContrast = (page: Page) => page.evaluate(() => {
   }).filter((x) => x.ratio < 4.5 || x.cut);
 });
 
-for (const theme of ['light', 'dark'] as const) test(`14: the Novice menu wears the dark green rail in ${theme}, and marks where you are`, async ({ page }) => {
+test('14: the Novice menu wears the dark green rail in light and dark, and marks where you are', async ({ page }) => {
   await world(page);
-  await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#changes');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   const [active, white, bright, link] = ['rgb(26, 48, 39)', 'rgb(255, 255, 255)', 'rgb(95, 237, 131)', 'rgb(134, 244, 172)'];
-  await expect(page.locator('.frame-rail')).toHaveCSS('background-color', 'rgb(11, 25, 21)');
   const current = nav(page).locator('[aria-current]');
-  await expect(current).toHaveAccessibleName('History');
-  await expect(current).toHaveCSS('background-color', active);
-  await expect(current).toHaveCSS('color', white);
-  expect(await current.evaluate((el) => { const s = getComputedStyle(el, '::after'); return [s.backgroundColor, s.width, s.height]; })).toEqual([bright, '8px', '8px']);
-  await expect(allPages(nav(page))).toHaveCSS('color', link);
   const other = nav(page).getByRole('link', { name: 'Demos', exact: true });
-  await other.hover();
-  await expect(other).toHaveCSS('background-color', active);
-  expect(await lowContrast(page)).toEqual([]);
-  await other.focus();
-  await page.keyboard.press('Tab');
-  await expect(allPages(nav(page))).toHaveCSS('outline-color', bright);
+  await inBothThemes(page, async (theme) => {
+    await expect(page.locator('.frame-rail')).toHaveCSS('background-color', 'rgb(11, 25, 21)');
+    await expect(current).toHaveAccessibleName('History');
+    await expect(current).toHaveCSS('background-color', active);
+    await expect(current).toHaveCSS('color', white);
+    expect(await current.evaluate((el) => { const s = getComputedStyle(el, '::after'); return [s.backgroundColor, s.width, s.height]; })).toEqual([bright, '8px', '8px']);
+    await expect(allPages(nav(page))).toHaveCSS('color', link);
+    await other.hover();
+    await expect(other).toHaveCSS('background-color', active);
+    expect(await lowContrast(page), theme).toEqual([]);
+    await other.focus();
+    await page.keyboard.press('Tab');
+    await expect(allPages(nav(page))).toHaveCSS('outline-color', bright);
+    await page.mouse.move(700, 600);
+  });
 });
 
 // Pictures for the side-by-side with the mockup, taken only when asked for.
 const SHOTS = process.env.LOOK05_SHOTS;
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 640]] as const) {
-  test(`14: the switch and both menus fit and read at ${width}x${height} in ${theme}`, async ({ page }) => {
+for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 640]] as const) {
+  test(`14: the switch and both menus fit and read at ${width}x${height} in light and dark`, async ({ page }) => {
     test.setTimeout(120_000);
     await jobWorld(page);
-    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
     await page.setViewportSize({ width, height }); // 720 by 450 is 1440 by 900 at 200% zoom
-    const shot = async (name: string) => { if (SHOTS && ['1440', '1000', '390'].includes(String(width))) fs.writeFileSync(`${SHOTS}/${name}-${width}-${theme}.png`, await page.screenshot()); };
-    const check = async (what: string, covered = false) => {
+    const check = (name: string, picture: string, covered = false) => inBothThemes(page, async (theme) => {
+      const what = `${name} in ${theme}`;
       expect(await sideways(page), what).toBeLessThanOrEqual(0);
       expect(await lowContrast(page), what).toEqual([]);
       await expect(pick(page, 'Novice'), what).toBeInViewport({ ratio: 1 });
@@ -982,20 +988,19 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       // Nothing in the header sits on the switch; only the open phone menu covers it.
       const hit = await view(page).evaluate((el) => [...el.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }));
       if (!covered) expect(hit, what).toBe(true);
-    };
+      if (SHOTS && ['1440', '1000', '390'].includes(String(width))) fs.writeFileSync(`${SHOTS}/${picture}-${width}-${theme}.png`, await page.screenshot());
+    });
     for (const name of ['novice', 'advanced'] as const) {
       for (const id of ['investigate', 'reports', 'changes', 'network']) {
         await page.goto(`/#${id}`);
         await page.locator(`[data-view="${name}"]`).click();
         await expect(page.locator('main h1').first()).toBeVisible();
-        await check(`${name} ${id}`);
-        await shot(`${id}-${name}`);
+        await check(`${name} ${id}`, `${id}-${name}`);
       }
       if (width < 768) {
         await menuButton(page).click();
         await expect(menu(page)).toBeVisible();
-        await check(`${name} menu`, true);
-        await shot(`menu-${name}`);
+        await check(`${name} menu`, `menu-${name}`, true);
         await page.keyboard.press('Escape');
       }
     }
@@ -1005,16 +1010,14 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       await page.locator(`[data-view="${name}"]`).click();
       await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
       await expect(apply(box)).toBeVisible();
-      await check(`${name} preview`);
-      await shot(`preview-${name}`);
+      await check(`${name} preview`, `preview-${name}`);
     }
     // The note someone who used the app before sees: that version saved the menu by itself.
     await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); localStorage.setItem('bloxsmith.nav.open', '["overview"]'); });
     await page.goto('about:blank');
     await page.goto('/#investigate');
     await expect(offer(page)).toBeVisible();
-    await check('note');
-    await shot('note-advanced');
+    await check('note', 'note-advanced');
   });
 }
 
