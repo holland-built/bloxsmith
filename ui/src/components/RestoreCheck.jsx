@@ -92,7 +92,7 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
         </dl>
         <div className="flex items-start gap-2"><StatusIcon tone="warn" /><p><b>Heads up.</b> It gets a new ID. Anything that pointed at the old one will not point at this one.</p></div>
         {!ro && <div className="[&_.text-note]:text-copy">{gate.box}</div>}
-        {ro && <p className="text-muted">This tenant is read-only, so Restore is off. You can still see what would come back.</p>}
+        {ro && <p className="text-muted">{ro}, so Restore is off. You can still see what would come back.</p>}
       </>}
       {result && <div role={result.ok ? 'status' : 'alert'} className="flex items-start gap-2">
         <StatusIcon tone={result.ok ? 'ok' : 'crit'} />

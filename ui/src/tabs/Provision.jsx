@@ -2,7 +2,7 @@ import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
 // FetchError is the same shared component SelfService.jsx uses. /api/ipam/spaces
 // and /api/ipam/blocks answer 502 on an upstream failure and /api/templates
 // answers 500 — and `data?.spaces ?? []` collapses every one of those into the
@@ -23,7 +23,8 @@ import Select from '../components/ax/Select.jsx'
 // Lazy: #provision has almost no room left under tests/bundle-budget.spec.ts,
 // and this line is only needed once a preview has finished.
 const LazyChecked = lazy(() => import('../components/CheckedAgainst.jsx'))
-import { accountStop, accountWords, sure } from '../lib/realAccount.js'
+import { useReadOnly } from '../lib/writeTarget.js'
+import { accountWords, changeStop, sure } from '../lib/realAccount.js'
 import { applyFrame, FRESH_RUN, holdStream, leaveStream, SEED_CLOUDS, SEED_REGIONS, streamStore } from '../lib/streamStore.js'
 const RealAccount = lazy(() => import('../components/RealAccount.jsx'))
 const TeardownItems = lazy(() => import('../components/TeardownItems.jsx'))
@@ -62,36 +63,17 @@ const inputCls = `${FIELD_CLS} w-full`
 // not tell where a write would land". The last is not read-only; it is unknown.
 const WriteTarget = createContext(null)
 
-function useWriteTarget() {
-  const [state, setState] = useState({ loading: true, data: null, error: null })
-  const load = useCallback(async () => {
-    const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
-    if (r.ok && r.data) setState({ loading: false, data: r.data, error: null })
-    else setState((prev) => ({ loading: false, data: prev.data, error: 'Could not read whether this tenant allows changes.' }))
-  }, [])
-  useEffect(() => {
-    // Read again when the permission or the account changes anywhere in the app.
-    const moved = () => { setState({ loading: true, data: null, error: null }); load() }
-    load()
-    window.addEventListener('bx:write-target', load)
-    window.addEventListener('bx:tenant-changed', moved)
-    return () => { window.removeEventListener('bx:write-target', load); window.removeEventListener('bx:tenant-changed', moved) }
-  }, [load])
-  const d = state.data
-  const readOnly = !!(d && d.known && d.writable === false)
-  const name = d?.label || d?.tenant || 'This tenant'
-  // The same shape useReadOnly gives, for the account line and its checks.
-  const failed = !!state.error
-  const tenant = useMemo(() => sure({ read: state.loading ? 'checking' : failed ? 'failed' : 'known', name, id: d?.tenant, readOnly, reload: load }),
-    [state.loading, failed, name, d?.tenant, readOnly, load])
-  return { ...state, readOnly, name, tenant, reload: load }
+function useWriteAccess() {
+  const ro = useReadOnly()
+  const tenant = useMemo(() => sure(ro), [ro])
+  return { ...ro, loading: ro.read === 'checking', error: ro.read === 'failed' && !ro.data && 'Could not read whether this tenant allows changes.', tenant }
 }
 
 function WriteAccessBanner({ isAdmin }) {
   const wt = useContext(WriteTarget)
   const [confirming, setConfirming] = useState(false)
   if (!wt || wt.loading) return null
-  if (wt.error && !wt.data) return <div className="mb-4 text-note" style={{ color: COLORS.warn }}>{wt.error}</div>
+  if (wt.error) return <div className="mb-4 text-note" style={{ color: COLORS.warn }}>{wt.error}</div>
   if (wt.data && !wt.data.known) {
     return (
       <div className="mb-4 text-note" style={{ color: COLORS.warn }}>
@@ -156,7 +138,7 @@ function useRole() {
 export default function Provision({ mode, seed }) {
   const role = useRole()
   const isAdmin = role === 'admin'
-  const writeTarget = useWriteTarget()
+  const writeTarget = useWriteAccess()
 
   return (
     <WriteTarget.Provider value={writeTarget}>
@@ -224,15 +206,15 @@ function useStreamFlow(path, kept = false) {
   // The account the preview named goes back with the change, and the server
   // refuses it on any other (desk.go refuseStream).
   const previewed = status === 'previewed' ? result?.account : undefined
-  const stop = status === 'previewed' ? accountStop(writeTarget?.tenant, previewed) : ''
+  const stop = status === 'previewed' ? changeStop(writeTarget?.tenant, previewed) : ''
 
   function run(qs, dry, about = null) {
     if (store.get().status === 'busy' || store.es) return
     // A read-only tenant refuses an Apply before it starts, and the browser
     // hides the reason. Say it instead of opening a stream. A Preview (dry run)
     // is let through by the server, so it is not stopped here.
-    if (!dry && writeTarget?.readOnly) {
-      store.set({ error: `${writeTarget.name} is read-only, so nothing was sent. Switch it to read-write at the top of this page.` })
+    if (!dry && writeTarget?.blocked) {
+      store.set({ error: `${writeTarget.off}, so nothing was sent.` })
       return
     }
     if (!dry && stop) { store.set({ error: stop }); return }

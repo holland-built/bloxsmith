@@ -136,7 +136,7 @@ function Review({ site, action, reading, account, check, setAction, close, cance
       {account.read === 'failed' && <p role="alert">Could not check whether this account allows changes.</p>}
       <div className="site-buttons">
         {account.read === 'failed' ? <Button variant="primary" onClick={account.reload} label="Check again" />
-          : <Button variant="primary" disabled={!known || account.readOnly || gate.blocked}
+          : <Button variant="primary" disabled={account.blocked || gate.blocked}
             label={account.readOnly ? 'Preview only, changes are off' : block ? 'Add it to the list' : 'Take it off the list'}
             // The second half of a double-click on the button before this one is no confirmation.
             onClick={(e) => { if (!(e?.detail > 1)) send() }} />}

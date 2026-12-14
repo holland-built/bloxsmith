@@ -614,8 +614,8 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
               <button
                 type="button"
                 data-action-status={r.id}
-                disabled={!statusReview.ready || st.pending || st.stale || ro.readOnly || gate.blocked}
-                title={ro.readOnly ? 'Off: this tenant is read-only' : undefined}
+                disabled={!statusReview.ready || st.pending || st.stale || ro.blocked || gate.blocked}
+                title={ro.off || undefined}
                 onClick={() => { if (!gate.blocked) statusReview.open(r.id) }}
                 data-busy={st.pending || st.note ? '' : undefined}
                 className={s.resolved ? 'inc-quiet' : 'inc-act'}

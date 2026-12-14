@@ -309,7 +309,7 @@ function proposalLines(name, reply, pr) {
   return { lines, tech }
 }
 
-function Proposal({ p }) {
+function Proposal({ p, ro }) {
   const flow = useWriteFlow('/api/lists/proposal/apply')
   // An approval on its way keeps the page, and its result stays until the next press.
   const done = useRef(null)
@@ -339,7 +339,7 @@ function Proposal({ p }) {
           message={flow.status === 'previewed' ? null : flow.message}
           onPreview={() => flow.runPreview(body(), 'Approve')}
           onApply={() => flow.runApply(body(), (j) => `Done. ${p.list_name}: ${plural(j.add?.to_add?.length ?? 0, 'website')} added, ${plural(j.drop?.length ?? 0, 'website')} dropped.${j.warning ? ` But ${j.warning}.` : ''}`)}
-          applyLabel="Approve">
+          applyLabel="Approve" applyDisabled={ro.blocked} applyNote={`${ro.off}, so Approve is off.`}>
           {(apply) => flow.status === 'previewed' && <WritePreview {...proposalLines(p.list_name, flow.previewReply, pr)} back={false} apply={apply} />}
         </PreviewApply>
       )}
@@ -347,7 +347,7 @@ function Proposal({ p }) {
   )
 }
 
-function DailyProposals({ setup, why }) {
+function DailyProposals({ setup, why, ro }) {
   const props = useApi('/api/lists/proposals')
   const watches = useApi('/api/lists/watches')
   const [msg, setMsg] = useState(null)
@@ -393,7 +393,7 @@ function DailyProposals({ setup, why }) {
         </ul>
       )}
       {waiting.length > 0
-        ? <ul>{waiting.map((p) => <Proposal key={`${p.list_id}-${p.proposal.at}`} p={p} />)}</ul>
+        ? <ul>{waiting.map((p) => <Proposal key={`${p.list_id}-${p.proposal.at}`} p={p} ro={ro} />)}</ul>
         : ws.length > 0 && !props.loading && !props.error && <p className="text-note text-muted">No changes waiting.</p>}
       <FetchError error={watches.error} what="watched lists" />
       <FetchError error={props.error} what="changes waiting for review" />
@@ -670,8 +670,8 @@ function SiteLists() {
     disabled: allNeeds.length > 0,
     needs: allNeeds,
     onPreview: () => { if (!allNeeds.length) flow.runPreview(body(), 'Add to policy') },
-    onApply: () => { if (!ro.readOnly && !allNeeds.length && flow.status === 'previewed' && !flow.stale) flow.runApply(body(), doneMsg) },
-    applyDisabled: ro.readOnly,
+    onApply: () => { if (!ro.blocked && !allNeeds.length && flow.status === 'previewed' && !flow.stale) flow.runApply(body(), doneMsg) },
+    applyDisabled: ro.blocked,
     applyLabel: flow.status === 'previewed' && flow.previewReply ? changesLabel(tickedCount(planLines(flow.previewReply).lines)) : 'Add to policy',
     error: flow.error,
     // The preview says itself that nothing has changed yet.
@@ -684,7 +684,7 @@ function SiteLists() {
       <AboutPage page="Block or allow websites" />
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
       <Wizard id="site-lists" title="Add websites to a policy" route="lists" tenant={ro}
-        applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.readOnly,
+        applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.blocked,
           renderPreview: (apply) => flow.previewReply && flow.status === 'previewed'
             ? <PlanView plan={flow.previewReply} threatProps={threatProps} left={split.left} apply={apply} /> : run ? <PartialView run={run} /> : null,
         }}
@@ -816,9 +816,9 @@ function SiteLists() {
           { title: 'Check', short: 'Preview', write: true, body: <p>Review the websites and the rule below. Nothing changes until you apply it. Changing a threat choice needs another Preview.</p> },
           { title: 'Done', short: 'Result', body: <p role="status">{flow.message}</p> },
         ]} />
-      {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.readOnly} />}
-      <DailyProposals setup={dailySetup} why={dailyWhy} />
-      <MadeRecent id="lists-made-h" sources={['lists']} ro={ro.readOnly} />
+      {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.off} />}
+      <DailyProposals setup={dailySetup} why={dailyWhy} ro={ro} />
+      <MadeRecent id="lists-made-h" sources={['lists']} ro={ro.off} />
     </div>
   )
 }

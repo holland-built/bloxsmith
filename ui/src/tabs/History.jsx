@@ -123,8 +123,8 @@ export function LatestJob({ api, hidden }) {
           <h2>{running(job) ? 'Job still running' : canUndo(job) ? 'Latest job you can undo' : 'Latest job'}</h2>
           <ul>
             {job.source
-              ? <SingleChange key={job.id} run={job} ro={ro.readOnly} onChanged={refetch} />
-              : <JobLine key={job.id} run={job} ro={ro.readOnly} tenant={tenant} demo={api.data.demo} page="made with Bloxsmith" removeLabel="Review removal" onChanged={refetch} />}
+              ? <SingleChange key={job.id} run={job} ro={ro.off} onChanged={refetch} />
+              : <JobLine key={job.id} run={job} ro={ro.off} tenant={tenant} demo={api.data.demo} page="made with Bloxsmith" removeLabel="Review removal" onChanged={refetch} />}
           </ul>
           <p className="hist-job-foot">
             {newest && newest.id !== job.id && <>{Date.parse(newest.created) > Date.parse(job.created) ? 'There is a newer one' : 'The next one you can undo'}: {newest.title}. <button type="button" className={LINK} onClick={() => setHeldId(newest.id)}>Show it</button>. </>}Every other job is on <a className={LINK} href="#made">Undo a job</a>.

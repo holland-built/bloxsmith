@@ -629,7 +629,7 @@ function useSearchTerm(initial = '') {
 }
 
 // start: a zone and a search, from a demo example (#automate job=records).
-export function ManageRecordsPanel({ start = {} }) {
+export function ManageRecordsPanel({ start = {}, ro = false }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState(start.zone_id || '')
   const [reverse, setReverse] = useState(() => isReverseZone({ fqdn: start.zone_name }))
@@ -928,7 +928,7 @@ export function ManageRecordsPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro} onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>
@@ -953,6 +953,8 @@ export function ManageRecordsPanel({ start = {} }) {
                           onPreview={runPreview}
                           onApply={runApply}
                           applyLabel={changesLabel(1)}
+                          applyDisabled={ro}
+                          applyNote={`${ro}, so this change is off.`}
                           error={error}
                           message={status === 'previewed' ? null : message}
                         >
@@ -990,7 +992,7 @@ export function ManageRecordsPanel({ start = {} }) {
 // ---------- manage addresses ----------
 
 // start: a space, a subnet and a search, from a demo example (#automate job=giveback).
-export function ManageAddressesPanel({ start = {} }) {
+export function ManageAddressesPanel({ start = {}, ro = false }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const [space, setSpace] = useState(start.space || '')
   const subnetsApi = useApi(space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
@@ -1134,7 +1136,7 @@ export function ManageAddressesPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro} onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>

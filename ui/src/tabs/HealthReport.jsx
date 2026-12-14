@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
+import { ReportFacts, ReportSection } from '../components/Report.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
+import { formatWhen } from '../lib/dates.js'
 import { useGroups } from '../lib/groups.js'
 import { gridMembers, LIMITS, problemItems, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
+import { useReportAccount, useReportRun } from '../lib/reportRun.js'
+import { setView, useView } from '../lib/view.js'
 import './HealthReport.css'
 
 const STATUS = {
@@ -88,8 +92,14 @@ function FactTable({ name, section, columns, data }) {
       <ReportTable label={name} columns={columns.map(([label, value]) => [label, row => text(value(row))])} data={data} />}
   </section>
 }
-function MoreFacts({ report }) {
-  return <section aria-labelledby="hr-facts-title"><h2 id="hr-facts-title">More facts</h2>
+const FACTS = ['services', 'service_inventory', 'portal_licences', 'overlaps', 'ip_space_utilization', 'fullest_subnets']
+// Said beside a folded section's name, so closing it never hides a failed read.
+const unread = (sections) => {
+  const n = sections.filter((s) => s?.status !== 'ok').length
+  return n ? `${n} of ${sections.length} not read` : null
+}
+function MoreFacts({ report, fold }) {
+  return <ReportSection name="More facts" fold={fold} note={unread(FACTS.map((key) => report[key]))}>
     <h3>Services</h3>
     <FactTable name="Service rollup" section={report.services} data={rows(report.services?.data)} columns={[
       ['Service', r => r.name], ['Status', r => r.statusLabel], ['Detail', r => r.meta],
@@ -109,16 +119,15 @@ function MoreFacts({ report }) {
     <FactTable name="Fullest subnets" section={report.fullest_subnets} data={rows(report.fullest_subnets?.data)} columns={[
       ['Name', r => r.name], ['Subnet', r => r.addr && r.cidr != null ? `${r.addr}/${r.cidr}` : 'Not reported'], ['Used', r => r.used], ['Total', r => r.total], ['Use', r => percent(r.util)],
     ]} />
-  </section>
+  </ReportSection>
 }
 
-function Limits({ appendix = [] }) {
-  return <section className="hr-card hr-limits" aria-labelledby="hr-limits-title">
-    <h2 id="hr-limits-title">What this report could not see</h2>
+function Limits({ appendix = [], fold }) {
+  return <ReportSection name="What this report could not see" fold={fold}><div className="hr-limits">
     <p className="hr-muted">This report only reads what the Portal shows. A clean result here does not cover these.</p>
     <ul>{LIMITS.map(([name, help]) => <li key={name}><span className="hr-tag">Not read</span><span><strong>{name}.</strong> <span className="hr-muted">{help}</span></span></li>)}</ul>
     {appendix.length > 0 && <ul className="hr-appendix">{appendix.map((line, i) => <li key={i}>{line}</li>)}</ul>}
-  </section>
+  </div></ReportSection>
 }
 
 function Passed({ checks }) {
@@ -130,36 +139,45 @@ function Passed({ checks }) {
   </section>
 }
 
+// The server sets no limit of its own on this report. It gives each read 35
+// seconds and asks once more after up to 3 (go/internal/rest/rest.go), 73
+// seconds in all, and the longest line of reads is the checks' seven, one after
+// the other (go/internal/dashboard/best_practices.go): eight and a half minutes.
+const WAIT_MS = 10 * 60 * 1000
+
+async function readReport(signal) {
+  const r = await authFetch('/api/health-report', { signal, cache: 'no-store' })
+  if (signal.aborted) throw new DOMException('', 'AbortError')
+  if (r.ok && reportState(r.data) !== 'error') return r.data
+  throw Object.assign(new Error(r.data?.reason || r.data?.error || `The report could not be read${r.status ? ` (HTTP ${r.status})` : ''}.`), { status: r.status, off: r.status === 403 && r.data?.error === 'off' })
+}
+
 export default function HealthReport({ healthReport: setting, onOpenSettings }) {
   const groups = useGroups()
-  // What was read, kept with the account it was read for. Another browser tab can
-  // switch accounts, and one account's report must never show under another's name.
-  const [read, setRead] = useState(null)
+  const advanced = useView() === 'advanced'
   const account = setting?.tenant
   const accountRef = useRef(account)
   accountRef.current = account
-  const { result = null, error = '' } = read?.account === account ? read : {}
-  const [attempt, setAttempt] = useState(0)
-  const [mapBusy, setMapBusy] = useState(false)
-  const [mapError, setMapError] = useState('')
+  const facts = useReportAccount(setting)
   const enabled = !!setting?.enabled && groups.health
-  useEffect(() => {
-    setRead(null)
-    setMapError('')
-    if (!enabled) return
-    let live = true
-    const controller = new AbortController()
-    authFetch('/api/health-report', { signal: controller.signal, cache: 'no-store' }).then(r => {
-      if (!live) return
-      if (!r.ok || reportState(r.data) === 'error') setRead({ account, error: r.data?.reason || r.data?.error || `The report could not be read${r.status ? ` (HTTP ${r.status})` : ''}.` })
-      else setRead({ account, result: r.data })
-    })
-    return () => { live = false; controller.abort() }
-  }, [enabled, account, attempt])
+  // The run is the account's, not the page's: leaving and coming back finds it,
+  // and another browser tab's switch drops it (lib/reportRun.js).
+  const waiting = setting?.loading || !!setting?.error
+  const run = useReportRun('health-report', readReport, { account: account || '', on: waiting ? null : enabled, waitMs: WAIT_MS })
+  // The server says the report was turned off since this page read the setting.
+  const turnedOff = !!run.error?.off
+  useEffect(() => { if (turnedOff) window.dispatchEvent(new Event('bx:write-target')) }, [turnedOff])
+  const result = enabled && !turnedOff ? run.data : null
+  const error = run.error?.message || ''
+  const [mapBusy, setMapBusy] = useState(false)
+  const [mapFailed, setMapFailed] = useState(null)
+  const mapError = mapFailed?.account === account ? mapFailed.text : ''
+  const setMapError = (text) => setMapFailed({ account, text })
 
   const loading = setting?.loading || (enabled && !result && !error)
-  const off = !loading && !setting?.error && !enabled
-  const failure = setting?.error || error
+  const off = !loading && !setting?.error && (!enabled || turnedOff)
+  const failure = setting?.error || (!result && error)
+  const refused = !setting?.error && (run.error?.status === 401 || run.error?.status === 403)
   const state = result ? reportState(result) : ''
   const ready = enabled && !!result && !loading && !failure
   const canMap = ready && result.grids.status === 'ok' && result.grids.data.length > 0
@@ -187,30 +205,40 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
     } catch (e) { if (accountRef.current === account) setMapError(e.message || 'The network map could not be read.') }
     finally { setMapBusy(false) }
   }
-  return <article className="health-report" data-health-report="" aria-busy={loading}>
+  const grid = result && result.grids.status === 'ok' ? [result.grids, result.members] : [result?.grids]
+  return <article className="health-report" data-health-report="" aria-busy={loading || run.loading}>
     <header className="hr-header">
-      <div><PageTitle>Grid health report</PageTitle><p className="hr-muted">Reads your Infoblox Portal. Changes nothing.</p>
-        <p className="hr-muted">{setting?.name || 'Checking account…'}{ready && <> · Read <time dateTime={result.read_at}>{new Date(result.read_at).toLocaleString()}</time></>}</p></div>
+      <div><PageTitle>Grid health report</PageTitle><p className="hr-muted">Reads your Infoblox Portal. Changes nothing.</p></div>
       <div className="hr-actions">
         <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
         <button className={`hr-button ${FOCUS_RING}`} disabled={!canMap || mapBusy} aria-describedby={state === 'empty' ? 'hr-no-map' : undefined} onClick={download}>{mapBusy ? 'Downloading network map…' : 'Download network map (.drawio)'}</button>
+        {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
       </div>
     </header>
+    <ReportFacts reads="Grids, members, services, licences, address space and the checks on them" account={facts}
+      at={result?.read_at ? formatWhen(result.read_at) : null} took={result ? run.took : null}
+      since={enabled && run.loading ? run.started : null} limit="It stops after 10 minutes." meanwhile="You can leave this page. It keeps reading." />
+    {ready && error && <p role="alert" className="hr-warn">Couldn't read it again: {error} This is the report from {formatWhen(result.read_at)}.</p>}
     {mapError && <p role="alert">{mapError}</p>}
     {loading ? <div role="status"><div className="hr-tiles" aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <Skeleton key={n} h={84} />)}</div><p>Reading your Infoblox Portal…</p><Skeleton h={180} /></div>
-      : off ? <div className="hr-card"><h2>The Grid health report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Grid health report” in Settings > Write access for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.health ? 'write' : 'pages')}>Open Settings</button></div>
-      : failure ? <div className="hr-card" role="alert"><h2>The report could not be read</h2><p>{failure}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => { if (setting?.error) window.dispatchEvent(new Event('bx:write-target')); else setAttempt(n => n + 1) }}>Try again</button></div>
+      : off ? <div className="hr-card"><h2>The Grid health report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Grid health report” in Settings > Write access for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.health ? 'write' : 'pages')}>Open Settings</button>{enabled && <> <button className={`hr-button ${FOCUS_RING}`} onClick={run.refetch}>Try again</button></>}</div>
+      : failure ? <div className="hr-card" role="alert"><h2>The report could not be read</h2><p>{failure}</p>{refused
+        ? <><p>This account's key is not allowed to read it. Check the key in Settings.</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings('connections')}>Open Settings</button></>
+        : <button className={`hr-button ${FOCUS_RING}`} onClick={() => { if (setting?.error) window.dispatchEvent(new Event('bx:write-target')); else run.refetch() }}>Try again</button>}</div>
       : ready && <>
         {state === 'empty' ? <div className="hr-card"><h2>No NIOS grids are connected to this account</h2><p className="hr-muted">The report reads NIOS grids. When one is connected to {setting.name}, it shows up here.</p><p id="hr-no-map" className="hr-muted">The map button is off because there is no grid to draw.</p></div> : <>
           <ul className="hr-tiles" aria-label="Checks at a glance">{Object.keys(STATUS).map(key => <li className="hr-card" key={key}><span className="kpi-num hr-number">{summary[key] ?? '—'}</span><Mark status={key} />{!summary.read && <span className="hr-muted block">Not read</span>}</li>)}</ul>
           <p className="hr-verdict">{summary.sentence}</p>
-          <section><h2>Your Grid</h2>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(grid => <Grid key={grid.key || `${grid.name}|${grid.gridmaster_ip}`} grid={grid} members={result.members} />)}</section>
           <section><h2>Problems, highest first</h2>{result.checks_status !== 'ok' ? <p>Not read</p> : checks.problems.length ? checks.problems.map(check => <Problem key={check.id} check={check} />) : <p>No problems found in the checks we could read.</p>}</section>
-          {checks.passed.length > 0 && <Passed checks={checks.passed} />}
           {checks.unknown.length > 0 && <section><h2>Checks that could not tell</h2>{checks.unknown.map(check => <div className="hr-card" key={check.id}><h3><Mark status="unknown" /> {check.title}</h3><p className="hr-muted">{check.reason}</p></div>)}</section>}
+          {checks.passed.length > 0 && <Passed checks={checks.passed} />}
         </>}
-        <MoreFacts report={result} />
       </>}
-    <Limits appendix={ready ? result.appendix || [] : []} />
+    <div className={advanced ? 'hr-rest' : 'hr-rest rp-folds'}>
+      {ready && state !== 'empty' && <ReportSection name="Your Grid" fold={!advanced} note={unread(grid)}>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(g => <Grid key={g.key || `${g.name}|${g.gridmaster_ip}`} grid={g} members={result.members} />)}</ReportSection>}
+      {ready && <MoreFacts report={result} fold={!advanced} />}
+      <Limits appendix={ready ? result.appendix || [] : []} fold={!advanced} />
+      {!advanced && <p className="rp-more">To see every section at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>switch to Advanced</button>.</p>}
+    </div>
   </article>
 }

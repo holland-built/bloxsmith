@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { accountName, answerSentence, BLOCKED_COUNTS, buildModel, dailyModel, NO_EARLIER, rangeLabel } from './valueModel.js'
+import { accountName, answerSentence, BLOCKED_COUNTS, buildModel, dailyModel, NO_EARLIER, notRead, rangeLabel, readingsFrom, figureFeeds } from './valueModel.js'
 
 const security = { data: { status: 'ok', metrics: {
   blocked: { status: 'ok', value: 385940, covered: true, previous: null, previous_status: 'partial', window_range: ['2026-10-22', '2026-11-20'] },
@@ -206,4 +206,46 @@ test('held job counts survive a failed refresh', () => {
   const m = model({ runs: { data: { tenant: 't', runs: [] }, error: new Error('refresh failed') } })
   assert.equal(m.work.state, 'none')
   assert.equal(m.workCount.jobs, 0)
+})
+
+test('a report names every figure whose read failed, and only those', () => {
+  const m = model({ daily: { data: { status: 'error' } } })
+  assert.deepEqual(notRead(m), [m.cache_hit.label, 'Lookups blocked each day'])
+})
+
+test('a report is as old as its oldest figures', () => {
+  const at = (ms) => ({ data: {}, readAtRef: { current: new Date(ms) } })
+  assert.equal(Number(readingsFrom([at(3000), at(1000), { data: null, readAtRef: { current: new Date(1) } }])), 1000)
+  assert.equal(readingsFrom([]), null)
+})
+
+test('a failed reply is not a reading, however new it is', () => {
+  const at = (ms, status) => ({ data: { status }, readAtRef: { current: new Date(ms) } })
+  assert.equal(Number(readingsFrom([at(1000, 'error'), at(3000, 'ok')])), 3000)
+  assert.equal(readingsFrom([at(1000, 'error')]), null)
+})
+
+test('the time of reading comes only from figures the report shows', () => {
+  const at = (ms, data) => ({ data, readAtRef: { current: new Date(ms) } })
+  const runs = at(500, { tenant: 't', runs: [] }), audit = at(400, { entries: [] }), bad = { status: 'error' }
+  const time = (feeds) => { const d = readingsFrom(figureFeeds(feeds, buildModel(feeds))); return d && Number(d) }
+  // Every Infoblox read failed: the jobs have no period, so they are not shown.
+  assert.equal(time({ security: at(1, bad), platform: at(2, bad), daily: at(3, bad), runs, audit, vault: at(9, { tenant: 't' }) }), null)
+  const good = { security: at(3000, security.data), platform: at(2000, platform.data), daily: at(1000, bad), vault: at(9, {}) }
+  assert.equal(time({ ...good, runs, audit }), 400)
+  assert.equal(time({ ...good, runs, audit: at(1, { read_error: 'x' }) }), 500)
+  // No job list: its read and the asset history's leave the time alone.
+  assert.equal(time({ ...good, runs: { error: new Error('x') }, audit }), 2000)
+})
+
+test('jobs that cannot be counted because the period is missing are named as not read', () => {
+  const m = model({ security: { data: { status: 'ok', metrics: { zero_day: { status: 'ok', value: 18 } } } }, platform: { data: { status: 'ok', metrics: {} } } })
+  assert.equal(m.range, null)
+  assert.ok(notRead(m).includes('Bloxsmith jobs completed'))
+})
+
+test('the hours saved come with the sum behind them', () => {
+  const run = { source: 'address', status: 'built', tenant: 't', created: '2026-11-10T12:00:00Z', objects: [{}] }
+  const m = model({ runs: { data: { tenant: 't', runs: [run, run, run] } } })
+  assert.match(m.work.note, /0\.5 hours saved \(3 jobs × 10 minutes each\)/)
 })

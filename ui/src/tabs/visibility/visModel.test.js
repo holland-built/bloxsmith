@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CATS, SECS, buildModel, countKind } from './visModel.js'
+import { CATS, SECS, buildModel, countKind, findings, findingsLine } from './visModel.js'
 
 // The 19 counts as GET /api/visibility-counts?view=page sends them.
 const counts = (over = {}) => Array.from({ length: 19 }, (_, i) => {
@@ -71,4 +71,15 @@ test('overlapping cloud DNS zones is row 19 in the high-risk DNS panel', () => {
   assert.equal(sec.outcomes[19], 'One answer for each name')
   assert.equal(countKind(buildModel({ counts: counts({ 19: null }) }).row(19)), 'unread')
   assert.equal(countKind(buildModel({ counts: counts().slice(0, 18) }).row(19)), 'unread')
+})
+
+test('the list puts what was found first, then what was not read, then zeros, and its sentence adds up', () => {
+  const counts = [{ n: 14, count: 0, raw: '0' }, { n: 5, count: 3, raw: '3' }, { n: 1, count: 2, raw: '2' }, { n: 2, count: -1 }]
+  const list = findings(buildModel({ counts }))
+  assert.equal(list.length, 19)
+  assert.deepEqual(list.slice(0, 2).map((r) => r.n), [5, 1])
+  assert.equal(list.at(-1).n, 14)
+  assert.ok(list.slice(2, -1).every((r) => r.kind === 'unread'))
+  assert.equal(findingsLine(list), '2 of 19 checks found something · 16 not read · 1 found none')
+  assert.equal(findingsLine(findings(buildModel({}))), 'None of the 19 counts could be read.')
 })

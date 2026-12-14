@@ -416,6 +416,7 @@ export function __resetAdoptionForTests() {
   seqByUrl.clear()
   asking.clear()
   holding.clear()
+  coming.clear()
   refreshRun += 1
   knownTenant = null
   knownAccount = null
@@ -519,10 +520,14 @@ class RefreshRequest {
 }
 
 const holding = new Map() // panel -> the url Refresh now is about to reload for it
+// Urls about to be reloaded for a new tenant. A page drawn afresh for that
+// tenant waits for the same request instead of sending a second one.
+const coming = new Set()
 let refreshRun = 0 // a newer run, or a tenant change, abandons the one before
 let knownTenant = null
 
 function sendRefresh(url) {
+  coming.delete(url)
   const panels = [...feeds].filter((feed) => feed.url === url)
   for (const panel of panels) holding.delete(panel)
   if (!panels.length) return Promise.resolve()
@@ -531,6 +536,9 @@ function sendRefresh(url) {
   const request = new RefreshRequest(fetch(url, { cache: 'no-store', signal }))
   return Promise.allSettled(panels.map((panel) => panel.reload(request))).finally(cancel)
 }
+
+/** Reload one url now, on every panel showing it. */
+export const reloadFeed = (url) => sendRefresh(url)
 
 /**
  * Reload every mounted feed now, spread over 0-500ms, one request per url.
@@ -541,6 +549,7 @@ function sendRefresh(url) {
 export async function refreshFeeds({ bust = true } = {}) {
   const run = ++refreshRun
   holding.clear()
+  coming.clear()
   for (const feed of feeds) {
     feed.dropOlder()
     if (feed.url) holding.set(feed, feed.url)
@@ -565,12 +574,15 @@ export async function refreshFeeds({ bust = true } = {}) {
     if (!feed.url) continue
     urls.add(feed.url)
     holding.set(feed, feed.url)
+    if (!bust) coming.add(feed.url)
   }
+  // A tenant change draws pages afresh first, so their panels are in on the request.
+  const wait = bust ? 0 : 100
   await Promise.all([...urls].map((url) => new Promise((done) => {
     setTimeout(() => {
       if (run !== refreshRun) done()
       else sendRefresh(url).then(done)
-    }, Math.round(Math.random() * 500))
+    }, Math.round(wait + Math.random() * (500 - wait)))
   })))
 }
 
@@ -609,7 +621,8 @@ function startAfresh() {
   // What the feeds hold goes at once, not when the new answers come: a read that
   // then fails would leave the old account's rows on screen as the new one's.
   for (const feed of feeds) feed.forget(knownTenant)
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('bx:tenant-changed'))
+  // `tenant` is the new account, for a page that may have found out already.
+  if (typeof window !== 'undefined') window.dispatchEvent(Object.assign(new Event('bx:tenant-changed'), { tenant: knownTenant }))
   return refreshFeeds({ bust: false })
 }
 
@@ -713,7 +726,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     if (!url || urlRef.current !== url) return
     const refresh = waited instanceof RefreshRequest ? waited : null
     // Refresh now is about to reload this url, so nothing else asks meanwhile.
-    if (!refresh && holding.get(entryRef.current) === url) return
+    if (!refresh && (holding.get(entryRef.current) === url || coming.has(url))) return
     // Mounted, AND still the url effect run this request was made in.
     const gen = genRef.current
     const live = () => aliveRef.current && genRef.current === gen
