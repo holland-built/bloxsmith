@@ -109,7 +109,7 @@
   - text: blocked
   - strong: "0"
   - text: allowed
-  - application "Threat feed activity chart": /Dec \d+ Dec \d+ \d+ 0 0 0/
+  - application "Threat feed activity chart": /Dec \d+ Dec \d+ \d+ 0/
   - heading "Threat insights" [level=2]
   - text: "1"
   - 'button "About: Threat insights"': "About: ⓘ"

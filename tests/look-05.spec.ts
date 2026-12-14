@@ -449,7 +449,7 @@ test('8: an old link cannot skip to a result', async ({ page }) => {
 
 // ---------- an expert page stays open ----------
 
-for (const address of ['#value', '#overview', '#automate?job=ip&more=1']) {
+for (const address of ['#value', '#automate?job=ip&more=1']) {
   test(`10: ${address} stays exactly as it is through Advanced, Novice, Advanced`, async ({ page }) => {
     const { session } = await world(page);
     await save(page, { 'bloxsmith.view': 'advanced' });
@@ -475,6 +475,36 @@ for (const address of ['#value', '#overview', '#automate?job=ip&more=1']) {
     expect(session.unmatched()).toEqual([]);
   });
 }
+
+// Overview's list has its filter and trends in Advanced only (2026-12-13, step 15b),
+// so those words differ. Everything else, and every place, is the same.
+test('10: #overview keeps its address, list, folds, panels and place through Advanced, Novice, Advanced', async ({ page }) => {
+  const { session } = await world(page);
+  await save(page, { 'bloxsmith.view': 'advanced' });
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.goto('/#overview');
+  await expect(page.locator('[data-ev-row]').first()).toBeVisible();
+  await page.waitForTimeout(1200); // let the page's own reads finish
+  await page.locator('main h1').first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
+  await page.evaluate(() => scrollTo(0, 180));
+  const kept = () => page.evaluate(() => ({ hash: location.hash, y: scrollY, mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark,
+    places: [...document.querySelectorAll('main h1, [data-ev-row], .br-fold h2, #ov-charts-title, [data-panel-id]')].map((el) => Math.round(el.getBoundingClientRect().top)),
+    rows: [...document.querySelectorAll('[data-ev-row] .ev-row-name')].map((r) => (r as HTMLElement).innerText), detail: (document.querySelector('.ev-detail') as HTMLElement).innerText,
+    below: (document.querySelector('.br-below') as HTMLElement).innerText, panels: [...document.querySelectorAll('[data-panel-id]')].map((p) => [p.getAttribute('data-panel-id'), (p as HTMLElement).innerText]) }));
+  const whole = () => page.evaluate(() => (document.querySelector('main') as HTMLElement).innerText);
+  const [before, wholeBefore] = [await kept(), await whole()];
+  const calls: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
+  await press(page, 'Novice');
+  await expect(nav(page).getByRole('link')).toHaveCount(5);
+  expect(await kept()).toEqual(before);
+  await press(page, 'Advanced');
+  await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
+  expect(await kept()).toEqual(before);
+  expect(await whole()).toBe(wholeBefore);
+  expect(calls, 'switching reads nothing').toEqual([]);
+  expect(session.unmatched()).toEqual([]);
+});
 
 // Networks folds its other panels in Novice (2026-12-13, step 16). The address,
 // the page and its filtered rows stay through the switch with the row on screen,

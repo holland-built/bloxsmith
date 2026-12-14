@@ -25,15 +25,15 @@ const nodes = (tree, type) => Array.isArray(tree) ? tree.flatMap(n => nodes(n,ty
 const plain = value => JSON.parse(JSON.stringify(value))
 const inventory = {hosts:[],subnets:[],totals:{},hostsStatus:'ok',subnetsStatus:'ok'}
 
-test('Overview puts the briefing with its service details before the six charts, then About, keeping one arrangeable grid', () => {
+test('Overview puts the briefing with its service details before the key numbers and the eight panels, then About, keeping one arrangeable grid', () => {
   const body = source.slice(source.indexOf('export default function Overview'), source.indexOf('function useBoard'))
   const ids = [...body.matchAll(/panelId="([^"]+)"/g)].map(m => m[1])
-  assert.deepEqual(ids, ['dns-hero','overview-hosts','overview-subnets','overview-threat-lookups','overview-dns-days','overview-services','license-inventory','licence-use'])
+  assert.deepEqual(ids, ['overview-key-numbers','dns-hero','overview-hosts','overview-subnets','overview-threat-lookups','overview-dns-days','overview-services','license-inventory','licence-use'])
   assert.ok(body.indexOf('<Briefing') < body.indexOf('<CardGrid'))
   assert.ok(body.indexOf('</CardGrid>') < body.indexOf('<AboutPage'))
   assert.equal((body.match(/<CardGrid/g) ?? []).length, 1)
   assert.doesNotMatch(body, /<Tiles/)
-  assert.match(body, /<Briefing[^>]*threats=\{threats\}/)
+  assert.match(body, /<KeyNumbers panelId="overview-key-numbers" board=\{board\} services=\{tiles\(board\)\} dns=\{dns\} threats=\{threats\} \/>/)
   const board = source.slice(source.indexOf('function ServiceBoard'), source.indexOf('function appVersionLabel'))
   assert.doesNotMatch(board, /<Strip/)
   assert.match(board, /<IssueList/)

@@ -13,7 +13,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(card).toHaveCSS('border-radius', '12px');
     await expect(card).toHaveCSS('box-shadow', 'none');
     }
-    await expect(page.getByRole('region', { name: 'Key numbers' })).toHaveCSS('border-radius', '12px');
+    await expect(page.locator('[data-panel-id="overview-key-numbers"]')).toHaveCSS('border-radius', '12px');
     const wrap = page.locator('.br-updated .ov-tipwrap').first();
     const tip = await tooltipFor(page, wrap);
     await wrap.hover();

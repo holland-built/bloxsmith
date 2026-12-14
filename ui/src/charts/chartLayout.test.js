@@ -239,3 +239,15 @@ test('with room, counts beside a decimal print in full too', () => {
   assert.deepEqual([48211.26, 1200, 37, 0.04].map(print), ['48,211.3', '1,200', '37', '0.04'])
   assert.equal(layout.labelFormat([12.3, 11], true)(11), '11.0')
 })
+
+test('up and down columns: a part of 0 has no number, and a period of all zeros keeps one', () => {
+  const parts = [{ key: 'part0', name: 'Blocked', sourceKey: 'blocked' }, { key: 'part1', name: 'Allowed', sourceKey: 'allowed' }]
+  const labelled = (blocked, allowed) => {
+    const [row] = layout.upDownRows([{ name: 'day', part0: blocked, part1: allowed }], parts)
+    return parts.filter(part => layout.upDownLabelled(row, parts, part.key)).map(part => part.sourceKey)
+  }
+  assert.deepEqual(labelled(120, 0), ['blocked'])
+  assert.deepEqual(labelled(0, 7), ['allowed'])
+  assert.deepEqual(labelled(120, 7), ['blocked', 'allowed'])
+  assert.deepEqual(labelled(0, 0), ['blocked'])
+})

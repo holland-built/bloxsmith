@@ -242,7 +242,7 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 		}
 	}
 	out.ServiceInventory = reportFeed(inventory, "Service inventory information is unavailable")
-	out.PortalLicences = reportFeed(licences, "Portal licences could not be read.")
+	out.PortalLicences = reportFeed(licences, "Portal licenses could not be read.")
 	out.Overlaps = reportFeed(overlaps, "Overlapping address space could not be read.")
 	out.IPSpaces = reportFeed(spaces, "IP space utilization could not be read.")
 	// Fullest first is the existing subnet read order (ai_tools.go).
@@ -283,7 +283,7 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 		out.Appendix = append(out.Appendix, "Overlapping address space: IP space names were not read; identifiers are shown.")
 	}
 	out.Appendix = append(out.Appendix,
-		"Bloxsmith does not read grid settings, capacity and database percent, backup schedule, grid licences, or feature use. These are not assessed.")
+		"Bloxsmith does not read grid settings, capacity and database percent, backup schedule, grid licenses, or feature use. These are not assessed.")
 	return out
 }
 
@@ -295,7 +295,7 @@ type reportPart struct {
 func (r HealthReportModel) sections() []reportPart {
 	return []reportPart{
 		{"Grid summary", r.Grids}, {"Members", r.Members}, {"Service rollup", r.Services}, {"Service inventory", r.ServiceInventory},
-		{"Portal licences", r.PortalLicences}, {"Overlapping address space", r.Overlaps}, {"IP space utilization", r.IPSpaces}, {"Fullest subnets", r.FullestSubnets},
+		{"Portal licenses", r.PortalLicences}, {"Overlapping address space", r.Overlaps}, {"IP space utilization", r.IPSpaces}, {"Fullest subnets", r.FullestSubnets},
 	}
 }
 

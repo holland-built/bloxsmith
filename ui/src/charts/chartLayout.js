@@ -129,6 +129,10 @@ export function upDownRows(rows, series) {
 // A missing reading makes the total unknown, never smaller.
 export const partTotal = (data, key) => data.every(row => Number.isFinite(row[key])) ? data.reduce((sum, row) => sum + row[key], 0) : null
 
+// A part of 0 has no bar, so it gets no number: the two would print on each
+// other. A period where every part is 0 keeps one 0, so it never reads as missing.
+export const upDownLabelled = (row, parts, key) => row[key] !== 0 || (parts.every(part => !row[part.key]) && key === parts.find(part => row[part.key] === 0)?.key)
+
 export const upDownBox = (box, value) => ({ ...box, y: box.y + (value < 0 ? 1 : -1) })
 
 // Over time, a period with no reading keeps its place as a gap.

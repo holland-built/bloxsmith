@@ -1,31 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import Tip from '../../components/Tip.jsx'
-import Chart from '../../components/Chart.jsx'
-import { allClear, changeSummary, checkedAt, fullestNetwork, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, keyNumbers, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
+import Select from '../../components/ax/Select.jsx'
+import { FIELD_CLS } from '../../components/ui.jsx'
+import { addsUpWords, allClear, changeSummary, checkedAt, filterOptions, filterWord, fullestNetwork, firstSeen, inFilter, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
 import './Briefing.css'
 import { Evidence, FailedSource, FoldMark, Sign } from './Evidence.jsx'
+import { Mark } from './KeyNumbers.jsx'
 import EvidenceList from '../../components/EvidenceList.jsx'
 import { formatTime, formatWhen } from '../../lib/dates.js'
 import { PAGE_NAMES } from '../../lib/pageNames.js'
-import { useView } from '../../lib/view.js'
+import { setView, useView } from '../../lib/view.js'
 import { PageTitle } from '../../components/kit.jsx'
 import OverviewActions from '../../components/OverviewActions.jsx'
 
 // The headline readings and briefing share the board's service verdicts.
-
-const SEV_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note', ok: 'Healthy', none: 'Not checked' }
-
-// A shape as well as a colour, so a state still reads without colour vision.
-function Mark({ sev }) {
-  const shape = {
-    crit: <path d="M8 1.5 15 14H1z" fill="currentColor" />,
-    warn: <path d="M8 2.5 14 13.5H2z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />,
-    ok: <path d="m3 8.5 3.2 3.2L13 4.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
-    note: <circle cx="8" cy="8" r="3" fill="currentColor" />,
-    none: <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />,
-  }
-  return <svg className={`br-mark ${sev}`} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">{shape[sev] ?? shape.none}</svg>
-}
 
 function useClock() {
   const [now, setNow] = useState(() => new Date())
@@ -38,20 +26,6 @@ function useClock() {
 
 function Fact({ label, children, tip }) {
   return <li className="br-fact"><Tip tip={tip || null} className="br-label">{label}</Tip><span>{children}</span></li>
-}
-
-function KeyNumbers({ board, services, dns, threats }) {
-  return <section aria-label="Key numbers" className="ov-card ov-keys">
-    {keyNumbers({ board, services, dns, threats }).map(item => <Tip as="a" key={item.key} data-key={item.key} href={item.href}
-      className="ov-key" tip={item.tip} aria-labelledby={`ov-key-${item.key}-label ov-key-${item.key}-number`}>
-      <span className="ov-key-label" id={`ov-key-${item.key}-label`}>
-        {item.sev !== 'none' && <><Mark sev={item.sev} /><span className="sr-only">{SEV_WORD[item.sev]}: </span></>}{item.label}
-      </span>
-      <span className={`ov-key-number${item.value === null ? ' ov-key-unread' : ''}`} id={`ov-key-${item.key}-number`}>{item.display}{item.unit && <> <small>{item.unit}</small></>}</span>
-      {item.line && <span className={`ov-key-line${item.warning ? ' ov-key-warning' : ''}`}>{item.line}</span>}
-      {item.data.length > 0 && <div className="ov-key-drawing" aria-hidden="true"><Chart type={item.type} label={item.label} data={item.data} /></div>}
-    </Tip>)}
-  </section>
 }
 
 // When the events were read and whether the service check could be. Not a problem
@@ -80,6 +54,23 @@ function licenseWords(l) {
 
 const STATE_KEY = 'overview'
 
+// The filter in use, kept while the app is open, so Back finds the list as it was.
+let keptFilter = ''
+// One account's filter is not the next one's, also while another page is open.
+if (typeof window !== 'undefined') window.addEventListener('bx:tenant-changed', () => { keptFilter = '' })
+
+/** The last 10 days of one problem: filled on the day it was first seen and today. Only for a problem with a date. */
+function Trend({ trend, sev, shown }) {
+  // Novice keeps the room for it, so a switch never changes how a name wraps.
+  if (!shown) return <span className="br-trend" aria-hidden="true">{trend.marks.map((_, i) => <i key={i} />)}</span>
+  return (
+    <span className="br-trend" title={trend.words} data-trend="">
+      {trend.marks.map((known, i) => <i key={i} className={`ov-day ${known ? sev : 'none'}`} aria-hidden="true" />)}
+      <span className="sr-only">{trend.words}</span>
+    </span>
+  )
+}
+
 // What needs action, worst first, beside what is known about the picked line.
 function NeedsAction({ board, services, problems, license, nowMs }) {
   // The row being read, so a network that slips to sixth does not leave with it.
@@ -93,9 +84,37 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
   const at = calm ? checkedAt(sources) : null
   const { subnets = [], totals = {} } = board.inventory ?? {}
   const fullest = calm ? fullestNetwork(subnets) : null
-  const rows = fullest ? [fullestRow(fullest, { loaded: subnets.length, total: totals.subnets })] : ranked.map((r) => {
+  const advanced = useView() === 'advanced'
+  const [filter, setKept] = useState(keptFilter)
+  const setFilter = (next) => { keptFilter = next; setKept(next) }
+  const filtering = calm ? '' : filter
+  const filterRef = useRef(null)
+  // The button the keyboard was on goes away: on to the filter, or in Novice the first line.
+  const [goOn, setGoOn] = useState(false)
+  useEffect(() => {
+    if (!goOn) return
+    const list = document.querySelector(`[data-evidence="${STATE_KEY}"]`)
+    const el = filterRef.current ?? list?.querySelector('[data-ev-row]')
+    el?.focus({ preventScroll: true })
+    setGoOn(false)
+  }, [goOn])
+  useEffect(() => {
+    const clear = () => setFilter('')
+    window.addEventListener('bx:tenant-changed', clear)
+    return () => window.removeEventListener('bx:tenant-changed', clear)
+  }, [])
+  const kept = filtering ? ranked.filter((r) => inFilter(r, filtering)) : ranked
+  // The line being read was in this filter and has left it since. A filter that
+  // never held it just shows its own first line.
+  const reading = `${filtering} ${shownId}`
+  const [held, setHeld] = useState(null)
+  const inList = kept.some((r) => r.key === shownId)
+  useEffect(() => { if (inList) setHeld(reading) }, [inList, reading])
+  const rows = fullest ? [fullestRow(fullest, { loaded: subnets.length, total: totals.subnets })] : kept.map((r) => {
     const row = problemRow(r)
-    return { ...row, lead: <Sign service={r.service} sev={r.sev} />, extra: r.isNew ? <em className="br-new">New</em> : row.extra }
+    const trend = firstSeen(r.seen, new Date(nowMs))
+    const extra = r.isNew ? <em className="br-new">New</em> : row.extra
+    return { ...row, lead: <Sign service={r.service} sev={r.sev} />, extra: trend ? <>{extra}<Trend trend={trend} sev={r.sev} shown={advanced} /></> : extra }
   })
   const failed = sources.filter((s) => s.state === 'failed' || s.state === 'stale' || (s.state === 'partial' && Array.isArray(s.partial)))
   const settled = !board.reading && sources.every((s) => s.state !== 'loading')
@@ -119,6 +138,22 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
   const unsure = unsureHostWords(board.inventory?.hosts)
   const checked = sources.filter((s) => !s.none)
   const silent = sources.filter((s) => s.none).map((s) => s.title)
+  // The same corner in both views, and as tall, so switching moves nothing.
+  const control = (
+    <span className="br-control">
+      {advanced ? (
+        <Select ref={filterRef} aria-label="Filter the list" className={FIELD_CLS} value={filtering} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">All issues</option>
+          {filterOptions(ranked, filtering).map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.options.map((o) => <option key={o.value} value={o.value}>{o.word} ({o.count})</option>)}
+            </optgroup>
+          ))}
+        </Select>
+      ) : <button type="button" className="br-more-tools" onClick={() => { setView('advanced'); setGoOn(true) }}>Filter and trends in Advanced</button>}
+    </span>
+  )
+  const showAll = () => { setFilter(''); setGoOn(true) }
   return (
     <EvidenceList
       stateKey={STATE_KEY}
@@ -126,15 +161,19 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
       heading={calm
         ? <span id="br-look" data-verdict="">Nothing needs action{at && ` · checked ${at.toDateString() === new Date(nowMs).toDateString() ? formatTime(at) : formatWhen(at)}`}</span>
         : <span id="br-look" className={`br-verdict ${heading.tone}`}><span data-verdict="">{heading.word}</span> <span className="br-line">{heading.detail}</span></span>}
-      aside={calm ? `${checked.length} readings checked` : 'Most urgent first'}
+      aside={calm ? `${checked.length} readings checked` : undefined}
+      control={!calm && (ranked.length > 0 || filtering) ? control : undefined}
+      goneText={filtering && held === reading ? 'No longer in this list.' : undefined}
       rows={rows}
       loading={verdict.word === 'Checking'}
       groupLabel="All services"
       findLabel="Find a problem"
-      emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : emptyListWords(services, verdict)}</span>}
+      emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : filtering && ranked.length ? `No issue in this list is ${filterWord(filtering)} now.` : emptyListWords(services, verdict)}</span>}
       renderDetail={rows.length ? ({ raw: r }) => <Evidence key={r.key} r={r} board={board} /> : undefined}
-      notices={failed.map((s) => <FailedSource key={s.id} source={s} aged={s.id === 'security' && eventWords ? <span data-security-reading="">{eventWords}</span> : null}
-        onRetried={({ id, title }) => setRetried({ id, title })} />)}
+      notices={[
+        filtering && <div key="filtered" className="br-unread" data-filtered=""><p>Showing {kept.length} of {ranked.length} lines: {filterWord(filtering)} only.{addsUpWords(kept, ranked, board.inventory?.totals?.subnetsCrit)}</p><button type="button" className="br-down-retry" onClick={showAll}>Show all</button></div>,
+        ...failed.map((s) => <FailedSource key={s.id} source={s} aged={s.id === 'security' && eventWords ? <span data-security-reading="">{eventWords}</span> : null}
+        onRetried={({ id, title }) => setRetried({ id, title })} />)]}
       hold={settled}
       onShown={setShownId}
       footer={<>
@@ -150,7 +189,7 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
   )
 }
 
-export default function Briefing({ board, services, dns, threats, licenses, audit, updated, details }) {
+export default function Briefing({ board, services, licenses, audit, updated, details }) {
   const clock = useClock()
   const nowMs = Date.now()
   const view = useView()
@@ -191,7 +230,6 @@ export default function Briefing({ board, services, dns, threats, licenses, audi
         </section>
         {details}
       </div>
-      <KeyNumbers board={board} services={services} dns={dns} threats={threats} />
     </div>
   )
 }

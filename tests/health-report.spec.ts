@@ -252,7 +252,7 @@ test('Open Settings selects the relevant settings area', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('switch', { name: 'Show the Grid health report' })).toBeVisible();
 });
 const factSections = ['services', 'service_inventory', 'portal_licences', 'overlaps', 'ip_space_utilization', 'fullest_subnets'];
-const factNames = ['Service rollup', 'Service inventory', 'Portal licences', 'Overlapping address space', 'IP space use', 'Fullest subnets'];
+const factNames = ['Service rollup', 'Service inventory', 'Portal licenses', 'Overlapping address space', 'IP space use', 'Fullest subnets'];
 for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status} hides incomplete data independently`, async ({ page }) => {
   await world(page);
   const data = structuredClone(HEALTH_REPORT);

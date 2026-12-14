@@ -68,6 +68,7 @@ func restPanel(id, page, name, source, why string) PanelSource {
 
 var panelSources = []PanelSource{
 	// ---- Overview ----
+	restPanel("overview-key-numbers", "Overview", "Five key numbers", "the service checks, the host and subnet lists, Infoblox's DNS server metrics and its security hit records", "the five numbers are worked out in the app"),
 	{ID: "dns-hero", Page: "Overview", Name: "DNS queries, last 24 hours", Kind: "cube", Source: srcQps, Builder: "copy",
 		Why: "the latest-hour figure and the comparison beside it are worked out in the app", Picks: picksQps},
 	restPanel("overview-hosts", "Overview", "Hosts", srcHosts, "the hosts are counted by status in the app"),
@@ -77,8 +78,8 @@ var panelSources = []PanelSource{
 	{ID: "overview-dns-days", Page: "Overview", Name: "DNS queries by day", Kind: "cube", Source: "Infoblox's DNS activity records",
 		Builder: "copy", Why: "the seven-day total above the bars is worked out in the app", Picks: picksVolume},
 	restPanel("overview-services", "Overview", "Services", "the incident history and current service checks", "the service history is worked out in the app"),
-	restPanel("license-inventory", "Overview", "License Inventory", "the licence list", whyList),
-	{ID: "licence-use", Page: "Overview", Name: "Licence use", Kind: "cube", Source: "Infoblox's V1 token use records", Builder: "no",
+	restPanel("license-inventory", "Overview", "License Inventory", "the license list", whyList),
+	{ID: "licence-use", Page: "Overview", Name: "License use", Kind: "cube", Source: "Infoblox's V1 token use records", Builder: "no",
 		Why: "it reads the newest value per group in each pool; purchased amounts are unavailable"},
 
 	// ---- Daily ----

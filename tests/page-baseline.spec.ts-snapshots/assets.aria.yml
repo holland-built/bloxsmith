@@ -6,7 +6,7 @@
   - term: When to use it
   - definition: Search when you need a device's addresses, type or last sighting.
   - term: What it can change
-  - definition: Changes your Infoblox Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
+  - definition: Changes your Infoblox Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your license.
   - list "Headline numbers":
     - listitem:
       - button "Assets 2"

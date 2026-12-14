@@ -75,7 +75,7 @@ What it can change: Read only. The links open the page with more detail.
 
 ### How do I find what needs attention?
 
-1. Read the key numbers and Needs action list at the top.
+1. Read the Needs action list at the top. Its most urgent line is already open beside it.
 2. Open an issue to see its detail.
 3. Follow the service name to its page.
 
@@ -83,13 +83,15 @@ The buttons under the page name start the jobs people use most. Present a demo o
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
 
-The headline strip shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
+In Advanced, the list has a filter by urgency or service. A line with ten small marks covers the last ten days, newest on the right: the filled marks are the day the problem was first seen and today. An empty mark means no record, not a day without the problem. A problem nobody dated has no marks. In Novice, Filter and trends in Advanced above the list opens both.
+
+Five key numbers, the first panel, shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
 
 Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Updated shows when the inventory arrived. Point at it to see how much was read. Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
-The charts come next:
+In Novice, the panels are under Charts, licenses and saved panels. The other panels are:
 
 - DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
 - Hosts and Subnets give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of subnets comes first.
@@ -97,14 +99,14 @@ The charts come next:
 - DNS queries by day shows the last 7 days and their total. A day with no reading stays empty and says No data.
 - Services shows the last 10 days for each of the five services.
 
-Select Arrange panels to move, resize or hide a chart. License inventory shows each licence and when it expires.
+Select Arrange panels to move, resize or hide a chart. License inventory shows each license and when it expires.
 
-Licence use shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
+License use shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
 
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
-| Overview | Licence use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
+| Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 <!-- panel-sources:end -->
 
 <a id="daily-report"></a>
@@ -199,7 +201,7 @@ Bloxsmith reads up to 5,000 zones at once. On a larger account the page says the
 
 What it is for: Find the devices Infoblox knows about.
 When to use it: Search when you need a device's addresses, type or last sighting.
-What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
+What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your license.
 
 ### How do I find a device?
 
@@ -217,7 +219,7 @@ The Coverage gaps panel compares devices seen on your network with the tools tha
 
 1. In Asset list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
 2. Tick the assets to change. Ticks stay when you move between pages; switching Managed, Unmanaged or All clears them. The bar offers Manage and Unmanage with their own counts.
-3. Open the preview to see the names, the licence effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
+3. Open the preview to see the names, the license effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
 4. Enter a change reference if needed, then press the blue button. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
 5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only assets confirmed changed by this run.
 

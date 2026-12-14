@@ -119,10 +119,12 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   if (hosts.value !== null && host.partial) hosts.unit += ' read'
   const ipam = board.board?.find(row => row.name === 'IPAM')
   const subnetsTotal = board.inventory?.totals?.subnets
-  const subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
+  let subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
     ? shareNumber('subnets', 'Subnets 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'subnets across the whole network are 90% full or more')
     : unreadNumber('subnets', 'Subnets 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
   if (subnets.value !== null && ipam.scope) subnets.tip += ` ${ipam.scope}.`
+  const rounded = subnets.value === null ? 0 : roundedFullCount(board.inventory?.subnets)
+  subnets = withNote(subnets, rounded ? `${number(rounded)} more ${rounded === 1 ? 'rounds' : 'round'} to 90%` : '')
   const trend = dnsTrend(dns)
   const queries = trend.state === 'ok'
     ? { key: 'dns', label: 'DNS queries', href: '#dns', value: trend.now, display: rate(trend.now), unit: 'a second', sev: 'none',
@@ -351,17 +353,24 @@ export function changeWords(c) {
  * action" and "8 items across 4 of 5 services". A state with nothing listed
  * keeps the verdict's own line.
  */
+// A line that only adds up subnets: the heading counts those subnets, not the line.
+const addsUp = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
+/** Why a filter shows more lines than the heading has items, or ''. */
+export function addsUpWords(rows, ranked, nearlyFull = 0) {
+  const n = ranked.some((r) => r.network) || nearlyFull > 0 ? rows.filter(addsUp).length : 0
+  return !n ? '' : n === 1 ? ' One line is a total.' : ` ${n} lines are totals.`
+}
+
 export function listHeading(verdict, problems, services, nearlyFull = 0) {
   const base = { tone: verdict.tone, word: verdict.word, detail: verdict.line }
   if (!problems.length || (verdict.tone !== 'crit' && verdict.tone !== 'warn')) return base
   const names = new Set(services.map((s) => s.name))
   // Each nearly full network counts once, with a line of its own or not, and
   // the line that only adds them up is then not one more.
-  const sums = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
   const rows = problems.filter((r) => r.network)
-  const known = problems.some(sums) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
+  const known = problems.some(addsUp) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
   const networks = Math.max(rows.length, known)
-  const total = networks ? problems.filter((r) => !r.network && !sums(r)).length + networks : problems.length
+  const total = networks ? problems.filter((r) => !r.network && !addsUp(r)).length + networks : problems.length
   const hit = new Set(problems.map((r) => r.service).filter((n) => names.has(n))).size
   const items = `${total} ${total === 1 ? 'item' : 'items'}`
   return { ...base, detail: hit ? `${items} across ${hit} of ${services.length} services` : items }
@@ -421,6 +430,12 @@ const countedFull = (subnets) => subnets.filter((n) => {
   return (known ? (used / total) * 100 : pct) >= 90
 })
 
+/** Networks listed as 90% full that Infoblox, going by the exact share, does not count. */
+export const roundedFullCount = (subnets) => {
+  const counted = new Set(countedFull(listed(subnets)))
+  return measuredNetworks(listed(subnets)).filter(({ n, use }) => use.state === 'crit' && !counted.has(n)).length
+}
+
 /** How many of the networks read would get a line of their own as nearly full. */
 export const nearlyFullCount = (subnets) => measuredNetworks(listed(subnets)).filter(({ use }) => use.state === 'crit').length
 
@@ -450,6 +465,47 @@ export function withNetworks(problems, board, keep = null) {
   const rest = problems.filter((r) => r.key !== 'subnet-full' || !allListed)
   const at = rest.findIndex((r) => (SEV_RANK[r.sev] - SEV_RANK[sev] || KIND_RANK(r.entity === 'subnet' ? 'subnet' : r.key) - KIND_RANK('subnet')) >= 0)
   return at < 0 ? [...rest, ...rows] : [...rest.slice(0, at), ...rows, ...rest.slice(at)]
+}
+
+/** "Critical" or "DNS", for a filter value such as "sev:crit" or "svc:DNS". */
+export const filterWord = (filter) => { const [by, v] = filter.split(':'); return by === 'sev' ? SEV_WORD[v] ?? 'Note' : v }
+
+/** Whether a problem's line passes the list's filter. */
+export function inFilter(r, filter) {
+  const [by, v] = filter.split(':')
+  return !filter || (by === 'sev' ? r.sev : r.service) === v
+}
+
+/**
+ * The filter's choices, each with how many lines it leaves, in the list's own
+ * order. The one in use stays when its last line has gone.
+ */
+export function filterOptions(ranked, inUse = '') {
+  const group = (label, by, read) => {
+    const values = [...new Set([...ranked.map(read), ...(inUse.startsWith(`${by}:`) ? [inUse.slice(by.length + 1)] : [])])]
+    if (by === 'sev') values.sort((a, b) => SEV_RANK[a] - SEV_RANK[b])
+    return { label, options: values.map((v) => ({ value: `${by}:${v}`, word: filterWord(`${by}:${v}`), count: ranked.filter((r) => read(r) === v).length })) }
+  }
+  return [group('How urgent', 'sev', (r) => r.sev), group('Service', 'svc', (r) => r.service)]
+}
+
+/**
+ * What is recorded about when a problem began, or null when nothing is: the day
+ * it was first seen and that it is open now. Nobody recorded the days before or
+ * between, so those marks stay empty and the words say so.
+ */
+export function firstSeen(seen, now = new Date(), days = 10) {
+  if (typeof seen !== 'number' || !(seen > 0)) return null
+  const midnight = (back) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).getTime()
+  const at = Math.min(seen * 1000, now.getTime())
+  const marks = Array.from({ length: days }, (_, i) => {
+    const back = days - 1 - i
+    return back === 0 || (at >= midnight(back) && at < midnight(back - 1))
+  })
+  if (at >= midnight(0)) return { marks, words: 'First seen today. Earlier days: no record.' }
+  const day = new Date(at)
+  const date = day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+  return { marks, words: `First seen ${date}, still open. Other days: no record.` }
 }
 
 /** The one number on a problem's line, or '' when it has none. */

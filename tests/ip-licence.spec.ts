@@ -179,7 +179,7 @@ test('licence full failure has a working Try again', async ({ page }) => {
   let calls = 0;
   await page.route('**/api/csp/licence-use', r => r.fulfill({ json: ++calls === 1 ? { availability: 'error', reason: 'Test connection failed', pools: [] } : LICENCE_USE }));
   await page.goto('/#overview');
-  await expect(licence(page)).toContainText("Couldn't read licence use");
+  await expect(licence(page)).toContainText("Couldn't read license use");
   await licence(page).getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(licence(page)).toContainText('12,480 tokens used');
   expect(calls).toBe(2);

@@ -33,7 +33,7 @@ import { test, expect } from './fixtures';
 // four busiest tabs instead, because a header is only at risk where the header
 // is already crowded.
 
-const LICENSE_HELP = 'Every Infoblox licence on this account';
+const LICENSE_HELP = 'Every Infoblox license on this account';
 // Verbatim out of LAYOUT_HELP_REST in ui/src/components/ui.jsx. Written out
 // here rather than imported so that rewording the string has to come past this
 // file — which is the point, since where these words appear is the whole
@@ -441,5 +441,5 @@ test('an open About ends with how the panel is built and whether Build a chart c
   const licences = page.getByRole('button', { name: 'About: License inventory', exact: true });
   await licences.click();
   const licencesBody = page.locator(`#${await licences.getAttribute('aria-controls')}`);
-  await expect(licencesBody.locator('[data-panel-built]')).toHaveText("Built from the licence list. Build a chart can't redraw it: it is a list, not a chart.");
+  await expect(licencesBody.locator('[data-panel-built]')).toHaveText("Built from the license list. Build a chart can't redraw it: it is a list, not a chart.");
 });

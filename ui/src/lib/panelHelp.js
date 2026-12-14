@@ -47,9 +47,13 @@ export { pageAbout } from './pageAbout.js'
 
 export const PANEL_HELP = {
   // ---- Overview ----
+  'overview-key-numbers': {
+    what: 'Services down, hosts not online, subnets 90% full or more, DNS queries a second and threats blocked over the last 7 days.',
+    look: 'Click a number to open its page. A reading that failed says Not checked, never zero.',
+  },
   'dns-hero': {
     what: 'The average number of DNS lookups a second your servers answered, hour by hour across the last 24 hours.',
-    look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is in the headline strip.',
+    look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is with the key numbers.',
   },
   'overview-hosts': {
     what: 'Hosts grouped by their reported state, using the same counts as Host Status on Servers and services.',
@@ -57,7 +61,7 @@ export const PANEL_HELP = {
   },
   'overview-subnets': {
     what: 'Subnets grouped by how full they are, using the same counts as Utilization Distribution on Network.',
-    look: 'Bars show shares of subnets with a fullness reading, fullest first. Missing readings are named below. The strip counts subnets 90% full across the whole network.',
+    look: 'Bars show shares of subnets with a fullness reading, fullest first. Missing readings are named below. Five key numbers counts subnets 90% full across the whole network.',
   },
   'overview-threat-lookups': {
     what: 'Blocked and allowed threat lookups each day over the last 7 days.',
@@ -72,7 +76,7 @@ export const PANEL_HELP = {
     look: 'Needs action, Review and OK have solid marks. An outlined mark means no data, not a healthy day.',
   },
   'license-inventory': {
-    what: 'Every Infoblox licence on this account, what it covers, when it runs out, and how many you hold.',
+    what: 'Every Infoblox license on this account, what it covers, when it runs out, and how many you hold.',
     look: 'Time Left turns amber under 90 days and red under 30. Sort by that column to see what expires soonest.',
   },
   'licence-use': {

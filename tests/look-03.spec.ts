@@ -258,7 +258,7 @@ for (const mode of ['light', 'dark']) {
     }
     await expect(members.filter({ hasText: LONG })).toContainText('Equipment room 2');
     // Every cell of every table, the licence expiry included, is inside the report.
-    await expect(report(page).getByRole('table', { name: 'Portal licences' }).getByRole('cell').last()).toContainText('2027-12-10');
+    await expect(report(page).getByRole('table', { name: 'Portal licenses' }).getByRole('cell').last()).toContainText('2027-12-10');
     const outside = await report(page).evaluate(el => {
       const edge = el.getBoundingClientRect();
       return [...el.querySelectorAll('td')].filter(td => {

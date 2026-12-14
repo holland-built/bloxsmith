@@ -35,7 +35,7 @@ func (s *Service) CSPLicenceUse() map[string]any {
 	pools := make([]map[string]any, len(licencePools))
 	tasks := make([]func(), len(licencePools))
 	for i, spec := range licencePools {
-		pools[i] = licencePoolError(spec, "The licence lookup failed unexpectedly.")
+		pools[i] = licencePoolError(spec, "The license lookup failed unexpectedly.")
 		tasks[i] = func() {
 			fetch := func() (any, error) {
 				out := s.readLicencePool(spec)
@@ -56,14 +56,14 @@ func (s *Service) CSPLicenceUse() map[string]any {
 		}
 	}
 	fanOut(len(tasks), tasks...)
-	state, reason := "empty", "Infoblox has no licence use readings in the last 7 days."
+	state, reason := "empty", "Infoblox has no license use readings in the last 7 days."
 	var asOf any
 	for _, pool := range pools {
 		if pool["id"] == "management" {
 			asOf = pool["as_of"]
 		}
 		if pool["availability"] == "error" {
-			state, reason = "error", "One or more licence pools couldn't be read; other readings are shown."
+			state, reason = "error", "One or more license pools couldn't be read; other readings are shown."
 		} else if pool["availability"] == "ok" && state != "error" {
 			state, reason = "ok", ""
 		}
@@ -98,7 +98,7 @@ func (s *Service) readLicencePool(spec licencePool) map[string]any {
 		"order":           map[string]string{spec.cube + ".timestamp": "desc"}, "limit": licenceRowLimit,
 	})
 	if err != nil || rows == nil {
-		out["reason"] = failReason(err, "Infoblox could not read this licence pool.")
+		out["reason"] = failReason(err, "Infoblox could not read this license pool.")
 		return out
 	}
 	if len(rows) == 0 {
@@ -106,7 +106,7 @@ func (s *Service) readLicencePool(spec licencePool) map[string]any {
 		return out
 	}
 	if len(rows) >= licenceRowLimit {
-		out["reason"] = "The licence reading reached its row limit; a reliable pool total is unavailable."
+		out["reason"] = "The license reading reached its row limit; a reliable pool total is unavailable."
 		return out
 	}
 	// Sort a copy: never change the slice owned by an upstream reader/cache.
@@ -122,7 +122,7 @@ func (s *Service) readLicencePool(spec licencePool) map[string]any {
 	for _, row := range rows {
 		stamp := getStr(row[spec.cube+".timestamp"])
 		if _, valid := cubeTimestamp(stamp); !valid {
-			out["reason"] = "Infoblox returned a licence reading without a valid timestamp."
+			out["reason"] = "Infoblox returned a license reading without a valid timestamp."
 			return out
 		}
 		group := make([]any, len(spec.groups))
@@ -143,7 +143,7 @@ func (s *Service) readLicencePool(spec licencePool) map[string]any {
 		case string:
 			n, err = strconv.ParseFloat(value, 64)
 		default:
-			out["reason"] = "Infoblox returned a licence reading without a token count."
+			out["reason"] = "Infoblox returned a license reading without a token count."
 			return out
 		}
 		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 {

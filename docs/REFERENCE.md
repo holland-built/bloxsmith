@@ -71,14 +71,15 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
+| Overview | Five key numbers | the service checks, the host and subnet lists, Infoblox's DNS server metrics and its security hit records | No | the five numbers are worked out in the app |
 | Overview | DNS queries, last 24 hours | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | Overview | Hosts | the host list | No | the hosts are counted by status in the app |
 | Overview | Subnets | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
 | Overview | Threat lookups | Infoblox's security hit records | As a copy | the blocked and allowed totals above the bars are worked out in the app |
 | Overview | DNS queries by day | Infoblox's DNS activity records | As a copy | the seven-day total above the bars is worked out in the app |
 | Overview | Services | the incident history and current service checks | No | the service history is worked out in the app |
-| Overview | License Inventory | the licence list | No | it is a list, not a chart |
-| Overview | Licence use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
+| Overview | License Inventory | the license list | No | it is a list, not a chart |
+| Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 | Morning review | Open Issues | the subnet, host and zone lists | No | the issues are worked out in the app |
 | Morning review | Security Today | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
 | Morning review | Top Capacity Risks | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |
