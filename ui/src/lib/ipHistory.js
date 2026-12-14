@@ -45,3 +45,15 @@ export function ipHistoryRows(rows = [], now = Date.now()) {
     }
   }).sort((a, b) => (time(b.from_time) || 0) - (time(a.from_time) || 0))
 }
+
+// Did two devices hold the address at the same moment? A record with no end
+// counts up to when it was last seen.
+export function heldTogether(rows = []) {
+  const spans = rows.map((row) => {
+    const from = time(row.from_time)
+    const ends = [time(row.to_time), time(row.last_discovered)].filter(Number.isFinite)
+    return { who: row.cqid || row.name, from, to: Math.max(from, ...ends) }
+  }).filter((s) => s.who && Number.isFinite(s.from))
+  return spans.some((a, i) => spans.slice(i + 1).some((b) => a.who !== b.who
+    && (a.from === b.from || (a.from < b.to && b.from < a.to))))
+}

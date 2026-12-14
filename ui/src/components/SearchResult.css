@@ -1,0 +1,96 @@
+/* The search result (DossierPage.jsx), from the picked mockup: one box with what
+   was found beside each source's answer, then the sources. Colours are tokens. */
+.sr { color: var(--color-txt); font-size: var(--text-copy); overflow-wrap: anywhere; }
+.sr-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 18px; }
+.sr-box { position: relative; flex: 1 1 280px; max-width: 520px; min-width: 0; }
+.sr-box svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--color-muted); pointer-events: none; }
+.sr-box input { width: 100%; min-height: 40px; padding: 8px 12px 8px 36px; border: 1px solid var(--color-field-border); border-radius: var(--radius-control); background: var(--color-field); color: var(--color-txt); font-size: var(--text-copy); outline: none; }
+.sr-box input:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 1px; }
+.sr-find .ax-button { min-height: 40px; }
+.sr-kind { color: var(--color-muted); font-size: var(--text-hint); }
+.sr-kind b { color: var(--color-txt); font-weight: 600; }
+
+.sr-top, .sr-address, .sr-sources { border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); background: var(--color-card); overflow: clip; }
+.sr-top, .sr-address { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); }
+.sr-address, .sr-sources { margin-top: 24px; }
+.sr-main, .sr-holders { min-width: 0; padding: 18px 19px; border-right: 1px solid var(--color-card-border); }
+.sr-side, .sr-device { min-width: 0; padding: 18px 28px 24px; }
+/* The website card is a box of its own elsewhere; here the page draws the box. */
+.sr-main > .site-card { margin: 0; padding: 0; border: 0; border-radius: 0; }
+.sr-main > h2, .sr-side > h2, .sr-sources > h2 { font-size: var(--text-title); line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+.sr-main > h2 { margin-top: 6px; }
+.sr-answer { margin-top: 14px; font-weight: 600; }
+.sr-checked { margin-top: 6px; color: var(--color-muted); font-size: var(--text-hint); }
+.sr-quiet { color: var(--color-muted); }
+.sr-warn { color: var(--pill-warn-fg); }
+.sr-note { margin-top: 14px; color: var(--color-muted); font-size: var(--text-hint); }
+
+/* One line per source: its name, then what it said. */
+.sr-readings { list-style: none; margin: 8px 0 0; padding: 0; }
+.sr-readings > li { border-bottom: 1px solid var(--color-card-border); }
+.sr-readings button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 45px; padding: 8px 0; text-align: left; color: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sr-readings button > span:nth-child(2) { color: var(--color-muted); }
+.sr-readings strong { margin-left: auto; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sr [data-tone="quiet"] { color: var(--color-muted); font-weight: 400; }
+.sr [data-tone="warn"] { color: var(--pill-warn-fg); }
+.sr [data-tone="crit"] { color: var(--color-crit); }
+
+/* Who had the address, beside one device. */
+.sr-address .ip-history { padding-block: 0; }
+.sr-address .ip-history > h3, .sr-device > h3 { margin-bottom: 12px; font-size: var(--text-title); line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+.sr-device > p { margin-bottom: 12px; }
+.sr-open-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sr-open h4 { min-width: 0; font-size: var(--text-copy); line-height: 1.4; font-weight: 600; outline: none; }
+.sr-open h4:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 3px; border-radius: 2px; }
+.sr-open > p { margin: 4px 0 14px; }
+.sr-open .ip-history { margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--color-card-border); }
+.sr-open .ip-history > h3 { font-size: var(--text-copy); }
+.sr-open .asset-facts { display: block; }
+.sr-open .asset-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--color-card-border); }
+.sr-open .asset-facts > div:last-child { border-bottom: 0; }
+.sr-open .asset-facts dt { flex: none; font-size: var(--text-hint); }
+.sr-open .asset-facts dd { min-width: 0; text-align: right; font-weight: 600; }
+.sr-devices { display: grid; gap: 8px; margin-bottom: 18px; }
+.sr-devices button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); color: var(--color-txt); text-align: left; cursor: pointer; }
+.sr-devices button b { font-weight: 600; }
+.sr-devices button span { color: var(--color-muted); font-size: var(--text-hint); }
+.sr-devices button[aria-pressed="true"] { background: var(--color-pick-bg); border-color: var(--color-accent-mark); }
+.sr-devices .sr-all { color: var(--color-link); font-weight: 600; }
+.sr-spaces { margin-top: 16px; }
+.sr-spaces ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.sr-spaces li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--color-card-border); }
+
+/* The sources in full. Advanced keeps the table of all six; Novice puts each
+   behind its name, which says what it found. */
+.sr-sources > h2 { padding: 18px 19px 12px; border-bottom: 1px solid var(--color-card-border); }
+.sr-part { outline: none; }
+.sr-fold { border-top: 1px solid var(--color-card-border); font-weight: 600; }
+.sr-fold > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 14px 19px; text-align: left; color: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sr-fold > button > span { margin-left: auto; text-align: right; color: var(--color-muted); font-size: var(--text-hint); font-weight: 400; }
+.sr-fold > button::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.8px solid var(--color-muted); border-bottom: 1.8px solid var(--color-muted); transform: rotate(45deg); }
+.sr-fold > button[aria-expanded="true"]::after { transform: rotate(225deg); }
+.sr-readings button:focus-visible, .sr-fold > button:focus-visible, .sr-devices button:focus-visible, .sr-part:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+.sr[data-view="novice"] .sr-sources > h2 { border-bottom: 0; }
+.sr[data-view="novice"] .sr-lane { display: none; }
+.sr[data-view="novice"] .sr-row { grid-template-columns: minmax(0, 1fr); padding: 0 11px; border-bottom: 0; }
+.sr[data-view="novice"] .sr-row > .ledger-cell { grid-column: auto; min-height: 34px; border: 0; }
+.sr[data-view="novice"] .sr-row ~ .sr-row { border-top: 1px solid var(--color-card-border); }
+.sr[data-view="novice"] .sr-body { padding-bottom: 12px; }
+.sr-more { padding: 14px 19px; border-top: 1px solid var(--color-card-border); color: var(--color-muted); font-size: var(--text-hint); }
+
+@media (hover: hover) {
+  .sr-readings button:hover, .sr-fold > button:hover, .sr-devices button:not([aria-pressed="true"]):hover { background: var(--color-fill-row-hover); }
+}
+@media (max-width: 860px) {
+  .sr-top, .sr-address { grid-template-columns: minmax(0, 1fr); }
+  .sr-main, .sr-holders { border-right: 0; border-bottom: 1px solid var(--color-card-border); }
+  .sr-side, .sr-device { padding: 18px 19px; }
+}
+@media (max-width: 740px) {
+  .sr-main, .sr-holders, .sr-side, .sr-device { padding: 14px; }
+  .sr-sources > h2, .sr-fold > button, .sr-more { padding-inline: 14px; }
+  .sr[data-view="novice"] .sr-row { padding: 0 6px; }
+}
+@media (pointer: coarse) {
+  .sr-box input, .sr-find .ax-button, .sr-devices button { min-height: 44px; }
+}

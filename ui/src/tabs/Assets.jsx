@@ -1,7 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import ItemLink from '../components/ItemLink.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { mergeStateKey, nextMergeState } from '../lib/assetColumns.js'
 import { UNCLASSIFIED, parseSeen, rankTypes, seenAgo, shareText, typeTotal, unclassifiedCount } from '../lib/assetTypes.js'
@@ -12,6 +11,7 @@ import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
 import AssetManagePanel from '../components/AssetManagePanel.jsx'
 import { selectionCounts } from '../lib/assetManage.js'
+import AssetDetail from '../components/AssetDetail.jsx'
 import IPHistory from '../components/IPHistory.jsx'
 import { historyAddress } from '../lib/historyAddress.js'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
@@ -197,7 +197,7 @@ export default function Assets() {
             Children.toArray would hand the same key to whatever child sits at
             that index once the detail panel closes. */}
         {selected && (
-          <AssetDetail
+          <AssetPanel
             key="assets-detail"
             panelId="assets-detail"
             cqid={selected.cqid}
@@ -649,16 +649,9 @@ function Pager({ page, onPage, hasMore, total, loading, range }) {
 
 // ---------- row detail ----------
 
-// The fields here are the second budget of six cube dimensions (the cube
-// blocks a seventh outright), fetched per row rather than per page. os is the
-// reason this panel exists at all: it is blank on 72% of assets, so it costs
-// a table column almost nothing is in — but on the one asset someone clicked,
-// it is often the first thing they wanted.
-function AssetDetail({ cqid, row, onClose, panelId }) {
-  const detail = useApi(`/api/csp/asset-detail?cqid=${encodeURIComponent(cqid)}`)
-  const d = detail.data
-  const unavailable = !!detail.error || d?.availability === 'error'
-
+// What a device is and the addresses it has had are drawn by the shared
+// components/AssetDetail.jsx; this is its panel on this page.
+function AssetPanel({ cqid, row, onClose, panelId }) {
   // Opening a row moves focus here, and Close gives it back to the row. Only a
   // keyboard user is scrolled, so a mouse click does not jump the page.
   const closeRef = useRef(null)
@@ -670,20 +663,6 @@ function AssetDetail({ cqid, row, onClose, panelId }) {
     close?.focus({ preventScroll: true })
     if (close?.matches(':focus-visible')) close.scrollIntoView({ block: 'nearest' })
   }, [cqid])
-
-  // Each address opens its own page.
-  const ipLinks = d?.detail?.ip_addresses
-    ? String(d.detail.ip_addresses).split(/[,\s]+/).filter(Boolean).map((ip, i) => (
-      <span key={ip}>{i > 0 && ', '}<ItemLink kind="address" value={ip} /></span>
-    ))
-    : null
-  const fields = [
-    ['OS', d?.detail?.os],
-    ['IP addresses', ipLinks],
-    ['MAC addresses', d?.detail?.mac_addresses],
-    ['Model', d?.detail?.model],
-    ['Location', d?.detail?.location],
-  ]
 
   return (
     <Card
@@ -702,30 +681,7 @@ function AssetDetail({ cqid, row, onClose, panelId }) {
         </button>
       }
     >
-      {detail.loading && !d ? (
-        <Skeleton h={110} />
-      ) : unavailable ? (
-        <FeedUnavailable reason={d?.reason || detail.error?.message} label="Couldn't load Asset detail" onRetry={() => detail.refetch()} />
-      ) : d?.availability === 'empty' ? (
-        // Distinct from the failure above on purpose: the lookup ran and the
-        // asset was not there. An asset can be decommissioned between the page
-        // load and the click, and telling someone the feed broke when the
-        // machine was simply deleted sends them debugging the wrong thing.
-        <Empty>this asset no longer exists — it was removed since the list loaded</Empty>
-      ) : (
-        <dl className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2">
-          {fields.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-note text-muted">{label}</dt>
-              {/* "not recorded", not a blank: these fields are sparse upstream
-                  and the difference between "we know it has none" and "nobody
-                  wrote one down" is worth the four extra words. */}
-              <dd className="text-copy break-words">{value || <span className="text-dim">not recorded</span>}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <IPHistory key={cqid} cqid={cqid} />
+      <AssetDetail cqid={cqid} />
     </Card>
   )
 }

@@ -7,6 +7,9 @@
 // first, or null when it was not asked or failed. verdict: the threat intel
 // verdict (Malicious | Clean | Not assessed) once it has answered, else
 // undefined; it adds a sentence, and never holds the rest back.
+// seen, for a full address only: did its history show a device on it in the last
+// 24 hours? 'reading' while that is still being read, null when it was not asked
+// or could not be read. An address is not called free before it has answered.
 
 const USED_BY = { ipam: 'an IPAM record', dns: 'a DNS record', assets: 'an asset' }
 
@@ -16,15 +19,15 @@ export function subnetName(s) {
   return s.name ? `${net} (${s.name})` : net
 }
 
-export function dossierSummary(q, states, subnets, verdict) {
-  const s = summaryCore(q, states, subnets)
+export function dossierSummary(q, states, subnets, verdict, seen = null) {
+  const s = summaryCore(q, states, subnets, seen)
   if (!s) return s
   if (verdict === 'Malicious') return `${s} Threat intel flags it as malicious.`
   if (verdict === 'Clean') return `${s} No threat intel flags it.`
   return s
 }
 
-function summaryCore(q, states, subnets) {
+function summaryCore(q, states, subnets, seen) {
   if (!q) return null
   // A source that has not reported yet is still loading, not "none".
   if (Object.keys(USED_BY).some((k) => !states[k] || states[k] === 'loading' || states[k] === 'noquery')) return null
@@ -43,7 +46,8 @@ function summaryCore(q, states, subnets) {
   if (unknown.length) {
     return `Nothing found for ${q} so far, but ${unknown.length === 1 ? 'one source' : `${unknown.length} sources`} could not be checked, so it may still be in use.${where}`
   }
-  const lead = subnets?.length ? `${q} looks free.` : `Nothing in Infoblox uses ${q}.`
+  if (seen === 'reading') return null
+  const lead = seen ? `A device was seen on ${q} in the last 24 hours.` : subnets?.length ? `${q} looks free.` : `Nothing in Infoblox uses ${q}.`
   const names = keys.map((k) => USED_BY[k].replace(/^an? /, ''))
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]
   return list ? `${lead}${where} No ${list} uses it.` : `${lead}${where}`

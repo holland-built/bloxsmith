@@ -50,7 +50,8 @@ export function dossierMoreLine(body, rowCount, shownCount) {
   // Capped with no total. There ARE more and how many is not knowable from this
   // response, so the line says exactly that. Printing `hiddenHere` here is the
   // defect: it is a count of what arrived, dressed as a count of what matched.
-  if (body?.truncated === true) {
+  // `has_more` with no total is the device list whose count could not be read.
+  if (body?.truncated === true || body?.has_more === true) {
     const limit = Number.isFinite(body?.limit) ? body.limit : null
     const cap = limit === null ? 'the search was capped' : `the search stopped at the first ${limit.toLocaleString()}`
     return `More results not shown here — ${cap}, so the number left over is unknown.`

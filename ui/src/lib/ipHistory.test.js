@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ipHistoryRows } from './ipHistory.js'
+import { heldTogether, ipHistoryRows } from './ipHistory.js'
 
 const now = Date.parse('2026-12-10T12:00:00Z')
 
@@ -44,4 +44,14 @@ test('IP history missing end uses a recent discovery, and never invents a negati
   assert.equal(held.howLong, '1 hour 15 minutes')
   const [bad] = ipHistoryRows([{ from_time: '2026-12-02T00:00:00.000', to_time: '2026-12-01T00:00:00.000' }], now)
   assert.equal(bad.howLong, 'Unknown')
+})
+
+test('1: two devices in one period are told apart from one after the other', () => {
+  const a = { cqid: 'a', from_time: '2026-12-01T00:00:00Z', to_time: '2026-12-05T00:00:00Z' }
+  assert.equal(heldTogether([a, { cqid: 'b', from_time: '2026-12-04T00:00:00Z', to_time: '2026-12-09T00:00:00Z' }]), true)
+  assert.equal(heldTogether([a, { cqid: 'b', from_time: '2026-12-03T00:00:00Z', to_time: '2026-12-03T00:00:00Z' }]), true, 'seen once inside the other period')
+  assert.equal(heldTogether([a, { cqid: 'b', from_time: '2026-12-05T00:00:00Z', to_time: '2026-12-09T00:00:00Z' }]), false, 'handed over')
+  assert.equal(heldTogether([a, { cqid: 'a', from_time: '2026-12-04T00:00:00Z', to_time: '2026-12-09T00:00:00Z' }]), false, 'the same device twice')
+  assert.equal(heldTogether([{ cqid: 'a', from_time: '2026-12-01T00:00:00Z', last_discovered: '2026-12-08T00:00:00Z' }, { cqid: 'b', from_time: '2026-12-04T00:00:00Z' }]), true, 'no end, seen later')
+  assert.equal(heldTogether([]), false)
 })
