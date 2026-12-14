@@ -361,3 +361,10 @@ export function expectPersistedBlobIsValid(blob: any) {
   const verdict = validateSave({ name: blob.name, order: blob.order, layout: blob.layout });
   expect(verdict.ok, `persisted blob rejected: ${verdict.error}`).toBe(true);
 }
+
+/** The window at another size, with two frames for the page to follow. For a check
+ *  that walks one open page through several widths. */
+export async function resizeTo(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+}

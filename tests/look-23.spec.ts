@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // New look, step 23: Morning review counts by Overview's own rules, says what is
 // new against a named earlier reading, and copies and prints every line.
@@ -113,11 +114,13 @@ test('a failed refresh marks the counts and the security numbers as old too, on 
   let down = false;
   await page.route('**/api/data*', (r) => (down ? json(r, {}, 500) : json(r, dataPayload())));
   await page.route('**/api/hub/security*', (r) => (down ? json(r, {}, 500) : json(r, { ...QUIET_SEC, counts: { critical: 1, high: 0, medium: 0, low: 0 } })));
+  await page.clock.install({ time: FIXED_NOW });
   await page.goto('/#daily');
   await expect(answer(page)).toContainText('to look at', SLOW);
   await expect(page.getByText('The last refresh failed.')).toHaveCount(0);
   down = true;
-  for (const id of ['daily-open-issues', 'daily-security-today']) await expect(panel(page, id)).toContainText('The last refresh failed. These numbers are from the previous read.', { timeout: 60_000 });
+  await page.clock.runFor(61_000); // past the next read of each
+  for (const id of ['daily-open-issues', 'daily-security-today']) await expect(panel(page, id)).toContainText('The last refresh failed. These numbers are from the previous read.', SLOW);
   await browserPrint(page);
   await expect(paper(page).filter({ hasText: 'From an earlier read: the last refresh failed' })).toHaveCount(5);
 });
@@ -182,6 +185,7 @@ test('another account has its own yesterday', async ({ page }) => {
 
 test("rows read for the account before a switch are never compared or kept under the new account's name", async ({ page }) => {
   await installBaselineWorld(page);
+  await page.clock.install({ time: FIXED_NOW });
   let held = false;
   let go = () => {};
   const free = new Promise<void>((done) => { go = done; });
@@ -202,7 +206,8 @@ test("rows read for the account before a switch are never compared or kept under
   expect(await kept()).toBeNull();
   // Its own rows are kept once they arrive, at the next read.
   go();
-  await expect.poll(kept, { timeout: 60_000 }).not.toBeNull();
+  await page.clock.runFor(31_000);
+  await expect.poll(kept, SLOW).not.toBeNull();
   expect(JSON.parse((await kept())!).today.read.hosts.ids).toEqual([]);
 });
 
@@ -362,30 +367,36 @@ test('switching Novice and Advanced changes nothing on either page and reads not
   }
 });
 
-for (const width of [1440, 1000, 720, 390]) {
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`${width} ${theme}`, () => {
-      test.use({ viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390, isMobile: width === 390 });
-      test('both pages fit, and a finger can press the new buttons', async ({ page }) => {
-        await page.addInitScript(([t, k, v]) => { localStorage.setItem('theme', t); localStorage.setItem(k, v); }, [theme, KEY, yesterday({ hosts: { at, ids: [] }, networks: { at, ids: [] }, zones: { at, ids: [] } })]);
-        await installBaselineWorld(page);
-        for (const hash of ['daily', 'incidents']) {
-          await page.goto(`/#${hash}`);
-          await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-          if (hash === 'daily' && width === 390) {
-            for (const el of [page.getByRole('button', { name: 'Copy', exact: true }), page.getByRole('button', { name: 'Print', exact: true }), page.locator('.dy-found a').first()]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-          }
+// No colour is checked here, so one theme is enough; the pictures take both. A
+// phone has a window of its own, because touch cannot be turned on later.
+for (const phone of [false, true]) for (const theme of process.env.LOOK23_SHOTS ? ['light', 'dark'] as const : ['light'] as const) {
+  test.describe(`${phone ? 'phone' : 'window'} ${theme}`, () => {
+    const WIDTHS = phone ? [390] : [1440, 1000, 720];
+    const height = phone ? 844 : 900;
+    test.use({ viewport: { width: WIDTHS[0], height }, hasTouch: phone, isMobile: phone });
+    test(phone ? 'both pages fit, and a finger can press the new buttons' : 'both pages fit at every width', async ({ page }) => {
+      await page.addInitScript(([t, k, v]) => { localStorage.setItem('theme', t); localStorage.setItem(k, v); }, [theme, KEY, yesterday({ hosts: { at, ids: [] }, networks: { at, ids: [] }, zones: { at, ids: [] } })]);
+      await installBaselineWorld(page);
+      for (const hash of ['incidents', 'daily']) await test.step(hash, async () => {
+        await page.goto(`/#${hash}`);
+        await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
+        if (hash === 'daily') await expect(page.locator('.dy-answer')).toHaveCSS('border-radius', '12px', SLOW);
+        for (const width of WIDTHS) {
+          await resizeTo(page, width, height);
+          // Not innerWidth: on a phone it grows with a page that is too wide.
+          expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} wide`).toBeLessThanOrEqual(width);
         }
-        await page.goto('/#daily');
-        await expect(page.locator('.dy-answer')).toHaveCSS('border-radius', '12px', SLOW);
-        if (!process.env.LOOK23_SHOTS || width === 720) return;
-        for (const hash of ['daily', 'incidents']) {
-          await page.goto(`/#${hash}`);
-          await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
-          await page.screenshot({ path: `${process.env.LOOK23_SHOTS}/${hash === 'daily' ? 'morning' : hash}-${width}-${theme}.png`, fullPage: true });
+        if (hash === 'daily' && phone) {
+          for (const el of [page.getByRole('button', { name: 'Copy', exact: true }), page.getByRole('button', { name: 'Print', exact: true }), page.locator('.dy-found a').first()]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
       });
+      if (!process.env.LOOK23_SHOTS) return;
+      for (const width of WIDTHS.filter((w) => w !== 720)) for (const hash of ['daily', 'incidents']) {
+        await resizeTo(page, width, height);
+        await page.goto(`/#${hash}`);
+        await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
+        await page.screenshot({ path: `${process.env.LOOK23_SHOTS}/${hash === 'daily' ? 'morning' : hash}-${width}-${theme}.png`, fullPage: true });
+      }
     });
-  }
+  });
 }

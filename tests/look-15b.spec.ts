@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
-import { domOrder, dragOntoRightHalfOf, grabRightEdge, liveText, openPanelMenu, tabToHandle } from './layout-helpers';
+import { domOrder, dragOntoRightHalfOf, grabRightEdge, liveText, openPanelMenu, resizeTo, tabToHandle } from './layout-helpers';
 
 // New look, step 15b: Overview in Advanced. The key numbers are a panel like the
 // others, the list has a filter and trends, and Novice reaches all of it in one
@@ -331,71 +331,80 @@ test.describe('from Novice', () => {
     expect(novice.filter((s) => !s.startsWith('GET '))).toEqual([]);
   });
 
-  test('one click reaches the filter and trends, with the keyboard on the filter, nothing moved and nothing read', async ({ page }) => {
+  test('the panels open and close by keyboard behind one name, one click reaches the filter and trends, and nothing is read', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await world(page); await open(page);
     await page.waitForLoadState('networkidle');
     await expect(filter(page)).toHaveCount(0);
     await page.waitForTimeout(2500);
     const sent = calls(page);
-    const list15 = async () => (await places(page)).slice(0, 1 + 1 + await lines(page).count());
-    const at = await list15();
-    const y = await page.evaluate(() => scrollY);
-    await toTools(page).click();
-    await expect(filter(page)).toBeFocused();
-    await expect(list(page).locator('[data-trend]').first()).toBeVisible();
-    expect(await list15()).toEqual(at);
-    expect(await page.evaluate(() => scrollY)).toBe(y);
-    await expect(panel(page, NUMBERS)).toBeVisible();
-    expect(sent).toEqual([]);
-  });
-
-  test('the panels are behind one name, open and close by keyboard, and nothing is read', async ({ page }) => {
-    await world(page); await open(page);
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(2500);
-    const sent = calls(page);
-    await expect(fold(page)).toHaveAttribute('aria-expanded', 'false');
-    await fold(page).focus();
-    await page.keyboard.press('Enter');
-    await expect(fold(page)).toHaveAttribute('aria-expanded', 'true');
-    for (const id of [NUMBERS, ...OLD]) await expect(panel(page, id)).toBeVisible();
-    await expect(panel(page, 'dns-hero').locator('.chart-drawing, svg').first()).toBeVisible();
-    await page.keyboard.press('Enter');
-    await expect(panel(page, NUMBERS)).toBeHidden();
-    expect(sent).toEqual([]);
+    await test.step('the panels are behind one name', async () => {
+      await expect(fold(page)).toHaveAttribute('aria-expanded', 'false');
+      await fold(page).focus();
+      await page.keyboard.press('Enter');
+      await expect(fold(page)).toHaveAttribute('aria-expanded', 'true');
+      for (const id of [NUMBERS, ...OLD]) await expect(panel(page, id)).toBeVisible();
+      await expect(panel(page, 'dns-hero').locator('.chart-drawing, svg').first()).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(panel(page, NUMBERS)).toBeHidden();
+      expect(sent).toEqual([]);
+    });
+    await test.step('one click reaches the filter, with the keyboard on it and nothing moved', async () => {
+      await page.evaluate(() => scrollTo(0, 0));
+      const list15 = async () => (await places(page)).slice(0, 1 + 1 + await lines(page).count());
+      const at = await list15();
+      const y = await page.evaluate(() => scrollY);
+      await toTools(page).click();
+      await expect(filter(page)).toBeFocused();
+      await expect(list(page).locator('[data-trend]').first()).toBeVisible();
+      expect(await list15()).toEqual(at);
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+      await expect(panel(page, NUMBERS)).toBeVisible();
+      expect(sent).toEqual([]);
+    });
   });
 });
 
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]]) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
-  test.describe(`${width} ${theme} ${view}`, () => {
-  test.use({ view, viewport: { width, height }, hasTouch: width === 390, isMobile: width === 390 });
-  test(`the list tools and panels fit at ${width} wide, ${theme}, ${view}`, async ({ page }) => {
+// Only sizes are checked here, so one theme is enough; the pictures take both. A
+// phone has a window of its own, because touch cannot be turned on later.
+const WIDE = [[1440, 900], [1000, 900], [720, 450]] as const;
+for (const sizes of [WIDE, [[390, 844]]] as const) for (const theme of process.env.LOOK15_SHOTS ? ['light', 'dark'] : ['light']) for (const view of ['novice', 'advanced'] as const) {
+  const phone = sizes[0][0] === 390;
+  test.describe(`${phone ? 'phone' : 'window'} ${theme} ${view}`, () => {
+  test.use({ view, viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: phone, isMobile: phone });
+  test(`the list tools and panels fit ${phone ? 'on a phone' : 'at every width'}, ${theme}, ${view}`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await world(page); await views(page); await open(page);
     await page.waitForTimeout(2500);
-    const shot = async (name: string) => { if (process.env.LOOK15_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); };
-    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-    expect(await fits()).toBe(true);
+    // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
+    const fits = async () => await page.evaluate(() => document.documentElement.scrollWidth) <= page.viewportSize()!.width;
     const touch = () => page.evaluate(() => matchMedia('(pointer: coarse)').matches);
-    expect(await touch()).toBe(width === 390);
-    const tool = view === 'advanced' ? filter(page) : toTools(page);
-    const box = (await tool.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    if (width === 390) expect(box.height).toBeGreaterThanOrEqual(44);
-    if (view === 'novice') {
-      const f = (await fold(page).boundingBox())!;
-      expect(f.height).toBeGreaterThanOrEqual(44);
-      await fold(page).click();
-    } else {
-      await filter(page).selectOption('svc:IPAM');
-      if (width === 390) expect((await filtered(page).getByRole('button').boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    }
-    await expect(panel(page, NUMBERS)).toBeVisible();
-    expect(await fits()).toBe(true);
-    // Pictures last: a full-page picture can drop the touch setting the sizes above depend on.
-    await shot(view === 'novice' ? 'opened' : 'filtered');
-    if (process.env.LOOK15_SHOTS) console.log(`TOUCH-AFTER-PICTURE ${width} ${await touch()}`);
+    for (const [width, height] of sizes) await test.step(`${width} wide`, async () => {
+      await resizeTo(page, width, height);
+      expect(await fits()).toBe(true);
+      expect(await touch()).toBe(phone);
+      const tool = view === 'advanced' ? filter(page) : toTools(page);
+      const box = (await tool.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      if (phone) expect(box.height).toBeGreaterThanOrEqual(44);
+      if (view === 'novice') {
+        const f = (await fold(page).boundingBox())!;
+        expect(f.height).toBeGreaterThanOrEqual(44);
+        await fold(page).click();
+      } else {
+        await filter(page).selectOption('svc:IPAM');
+        if (phone) expect((await filtered(page).getByRole('button').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await expect(panel(page, NUMBERS)).toBeVisible();
+      expect(await fits()).toBe(true);
+      // Pictures last: a full-page picture can drop the touch setting the sizes above depend on.
+      if (process.env.LOOK15_SHOTS && width !== 720) {
+        await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${view === 'novice' ? 'opened' : 'filtered'}-${width}-${theme}-${view}.png`, fullPage: true });
+        console.log(`TOUCH-AFTER-PICTURE ${width} ${await touch()}`);
+      }
+      // As it was, for the next width.
+      if (view === 'novice') { await fold(page).click(); await expect(panel(page, NUMBERS)).toBeHidden(); } else await filter(page).selectOption('');
+    });
   });
   });
 }

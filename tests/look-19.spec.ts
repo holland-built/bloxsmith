@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { test, expect } from './fixtures';
-import { ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, installBaselineWorld } from './page-fixtures';
+import { ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
+import { resizeTo } from './layout-helpers';
 
 // New look, step 19: the search result. The numbers and letters in the names are
 // the checks in mockups/new-look/checks-19.md and checks-list-pages.md.
@@ -54,12 +55,13 @@ const source = (page: Page, key: string) => page.locator(`[data-dossier-source="
 const fold = (page: Page, name: string) => page.locator('.sr-fold').getByRole('button', { name: new RegExp(`^${name}`) });
 const answer = (page: Page) => page.locator('[data-dossier-summary]');
 // The way an account really changes under an open page: another browser tab
-// switches it and this one's status read says so, up to 30 seconds later.
-const SWITCH = { timeout: 45_000 };
+// switches it and this one's status read says so, up to 30 seconds later. The
+// clock is moved on instead of waited for.
 async function onAccount(page: Page) {
   let active = 'tenant-a';
   await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active, tenants: [] } }));
-  return { change: () => { active = 'tenant-b'; } };
+  await page.clock.install({ time: FIXED_NOW });
+  return { change: () => { active = 'tenant-b'; return page.clock.runFor(31_000); } };
 }
 /** Waits until told, then answers. */
 function gate() {
@@ -265,7 +267,6 @@ test('5: late answers for the address before never show under the next one', asy
 });
 
 test('5: an account switch takes every answer of the last account away', async ({ page }) => {
-  test.setTimeout(90_000);
   const slow = gate();
   let moved = false;
   await world(page, {
@@ -277,8 +278,8 @@ test('5: an account switch takes every answer of the last account away', async (
   await open(page);
   await expect(holder(page)).toContainText('Model of cq/new');
   moved = true;
-  account.change();
-  await expect(page.locator('.sr')).not.toContainText('print-srv-02', SWITCH);
+  await account.change();
+  await expect(page.locator('.sr')).not.toContainText('print-srv-02');
   await expect(page.locator('.sr')).not.toContainText('scanner-12');
   slow.release();
   await expect(holder(page).getByRole('heading', { name: 'other-account-device' })).toBeVisible();
@@ -504,7 +505,6 @@ test.describe('in New York', () => {
 });
 
 test('finding 7: an account switch asks each read once, the history and the device details too', async ({ page }) => {
-  test.setTimeout(90_000);
   const { asked } = await world(page);
   const account = await onAccount(page);
   await open(page);
@@ -512,8 +512,8 @@ test('finding 7: an account switch asks each read once, the history and the devi
   await expect(reading(page, 'kentik')).not.toContainText('Loading');
   const first = asked.toSorted();
   asked.length = 0;
-  account.change();
-  await expect.poll(() => asked.length, SWITCH).toBeGreaterThan(0);
+  await account.change();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
   // The shared refresh spreads itself over half a second; a second ask would come by then.
   await page.waitForTimeout(2500);
   expect(asked.toSorted()).toEqual(first);
@@ -554,19 +554,19 @@ if (PICTURES) mkdirSync(PICTURES, { recursive: true });
 for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) {
   test.describe(`${view} ${theme}`, () => {
     test.use({ view });
-    for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [320, 800]] as const) {
-      test(`J: ${view}, ${theme}, ${width} wide: readable text, nothing sideways`, async ({ page }) => {
-        await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-        await page.setViewportSize({ width, height });
-        await world(page, {
-          ipam: ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]),
-          kentik: { availability: 'error', reason: 'timed out', configured: true, rows: [] },
-        });
-        for (const [name, q] of [['address', IP], ['website', 'watch.baseline.example']]) {
-          await open(page, q);
-          await expect(reading(page, 'threat')).toContainText('Not flagged');
-          if (q === IP) await expect(past(page)).toContainText('10.1.2.77');
-          if (view === 'novice') await fold(page, 'DNS records').click();
+    test(`J: ${view}, ${theme}: readable text, nothing sideways at every width`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      await world(page, {
+        ipam: ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]),
+        kentik: { availability: 'error', reason: 'timed out', configured: true, rows: [] },
+      });
+      for (const [name, q] of [['address', IP], ['website', 'watch.baseline.example']]) {
+        await open(page, q);
+        await expect(reading(page, 'threat')).toContainText('Not flagged');
+        if (q === IP) await expect(past(page)).toContainText('10.1.2.77');
+        if (view === 'novice') await fold(page, 'DNS records').click();
+        for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [320, 800]] as const) await test.step(`${name}, ${width} wide`, async () => {
+          await resizeTo(page, width, height);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
           expect(await page.locator('.sr').evaluate((root) => {
             const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -578,10 +578,10 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
               return { text: el.textContent!.slice(0, 40), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
             }).filter((x) => x.ratio < 4.5);
           })).toEqual([]);
-          if (view === 'novice') await fold(page, 'DNS records').click();
           if (PICTURES && width > 320) { await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); }); await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
-        }
-      });
-    }
+        });
+        if (view === 'novice') await fold(page, 'DNS records').click(); // closed again for the next search
+      }
+    });
   });
 }

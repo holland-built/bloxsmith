@@ -28,7 +28,8 @@ const find = (page: Page) => panel(page).getByRole('searchbox', { name: 'Find a 
 const show = (page: Page) => detail(page).getByRole('button', { name: 'Show', exact: true }).click();
 const toView = (page: Page, view: 'Novice' | 'Advanced') => page.getByRole('button', { name: view, exact: true }).first().click();
 const fold = (page: Page, name: string) => page.locator('.net-fold > summary', { hasText: name });
-const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+// Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
+const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
 let asked: URL[] = [];
 let writes: string[] = [];
@@ -371,7 +372,7 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   // Ten minutes on with every read waiting: a switch is not a read.
   let held = true;
   await page.route('**/api/data*', (r) => (held ? undefined : r.fallback()));
-  await page.clock.runFor(10 * 60_000);
+  await page.clock.fastForward(10 * 60_000);
   await toView(page, 'Novice');
   await expect(checked).toHaveText('Today, 7:00 AM');
   // The same answer again, word for word, is a read.
@@ -379,7 +380,7 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   await page.reload();
   await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
   const was = await checked.textContent();
-  await page.clock.runFor(5 * 60_000);
+  await page.clock.fastForward(5 * 60_000);
   await toView(page, 'Advanced');
   await expect(checked).not.toHaveText(was!);
 });
