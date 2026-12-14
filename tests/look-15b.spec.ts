@@ -279,7 +279,7 @@ test('a read line that leaves the filter says so, a filter with nothing left is 
 test('a filter left behind on another page is not there for the next account', async ({ page }) => {
   await world(page); await open(page);
   await filter(page).selectOption('svc:IPAM');
-  await page.evaluate(() => { location.hash = '#help'; });
+  await page.evaluate(() => { location.hash = '#infra'; });
   await expect(list(page)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await page.evaluate(() => { location.hash = '#overview'; });
