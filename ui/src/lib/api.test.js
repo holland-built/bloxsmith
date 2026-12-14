@@ -12,6 +12,7 @@ import {
   retryDelayMs,
   sameJson,
   __resetAdoptionForTests,
+  noteAccount,
   noteTenant,
   refreshFeeds,
   isNoPermission,
@@ -1555,6 +1556,114 @@ test('after a tenant change, an answer from the old tenant is dropped and feeds 
   await settle()
   await done
   assert.deepEqual(hook.current.data, { tenant: 'b' })
+  hook.unmount()
+})
+
+test('an account change takes away what the old account showed at once, and a failed or late answer never brings it back', async (t) => {
+  const calls = heldFetch(t)
+  noteTenant('tenant-a')
+  const hook = mountHook(() => useApi('/api/feed', { poll: 30_000 }))
+  const other = mountHook(() => useApi('/api/feed'))
+  await settle()
+  calls.forEach((c) => c.answer({ tenant: 'a' }))
+  await settle()
+  assert.deepEqual(hook.current.data, { tenant: 'a' })
+  assert.ok(hook.current.readAtRef.current)
+  hook.current.refetch() // still on its way when the account changes
+  await settle()
+  const late = calls.at(-1)
+
+  const before = calls.length
+  const done = noteTenant('tenant-b')
+  assert.deepEqual([hook.current.data, hook.current.error, hook.current.loading, hook.current.readAtRef.current], [null, null, true, null], 'the old rows stayed until the new answer')
+  await settle()
+  t.mock.timers.tick(500)
+  await settle()
+  assert.equal(calls.length, before + 1, 'one request for the address, however many panels show it')
+  calls.at(-1).fail()
+  await settle()
+  await done
+  assert.ok(hook.current.error, 'the failure shows')
+  assert.equal(hook.current.data, null, "the old account's rows came back as the new one's")
+  late.answer({ tenant: 'a' })
+  await settle()
+  assert.equal(hook.current.data, null)
+
+  // A later read fills it; a failed one after that, on the same account, keeps it.
+  hook.current.refetch()
+  await settle()
+  calls.at(-1).answer({ tenant: 'b' })
+  await settle()
+  hook.current.refetch()
+  await settle()
+  calls.at(-1).fail()
+  await settle()
+  assert.deepEqual(hook.current.data, { tenant: 'b' })
+  assert.ok(hook.current.error)
+  hook.unmount()
+  other.unmount()
+})
+
+test('a switch of account inside one tenant clears and reads again once; a tenant switch is not told twice', async (t) => {
+  const calls = heldFetch(t)
+  const events = []
+  globalThis.window.dispatchEvent = (e) => events.push(e.type)
+  noteTenant('t1')
+  noteAccount('t1/-')
+  const hook = mountHook(() => useApi('/api/feed', { poll: 30_000 }))
+  const idle = mountHook(() => useApi(null))
+  await settle()
+  calls[0].answer({ account: '-' })
+  await settle()
+  noteAccount('t1/-')
+  assert.deepEqual(hook.current.data, { account: '-' })
+
+  noteAccount('t1/two')
+  assert.equal(hook.current.data, null)
+  noteAccount('t1/two')
+  await settle()
+  t.mock.timers.tick(500)
+  await settle()
+  assert.equal(calls.length, 2, 'one read')
+  assert.deepEqual(events.filter((e) => e === 'bx:tenant-changed').length, 1)
+  calls[1].answer({ account: 'two' })
+  await settle()
+  assert.deepEqual(hook.current.data, { account: 'two' })
+
+  // Another tenant: noteTenant tells it, and the account that comes with it adds nothing.
+  noteTenant('t2')
+  noteAccount('t2/-')
+  assert.equal(events.filter((e) => e === 'bx:tenant-changed').length, 2)
+  hook.unmount()
+  idle.unmount()
+})
+
+test('a hook with no address is left as it was by an account change', async (t) => {
+  const calls = heldFetch(t)
+  noteTenant('t1')
+  let url = '/api/feed'
+  const hook = mountHook(() => useApi(url))
+  await settle()
+  calls[0].answer({ n: 1 })
+  await settle()
+  url = null
+  hook.rerender()
+  const before = hook.current.loading
+  noteTenant('t2')
+  assert.equal(hook.current.loading, before)
+  assert.equal(hook.current.data, null)
+  hook.unmount()
+})
+
+test('the answer that named the new account is not taken away by it', async (t) => {
+  const calls = heldFetch(t)
+  noteTenant('tenant-a')
+  const hook = mountHook(() => useApi('/api/vault/status', { poll: 30_000 }))
+  await settle()
+  calls[0].answer({ active: 'tenant-b' })
+  await settle()
+  noteTenant('tenant-b')
+  assert.deepEqual(hook.current.data, { active: 'tenant-b' })
   hook.unmount()
 })
 

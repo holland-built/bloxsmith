@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { noteAccount } from './api.js'
 import { authFetch } from './authFetch.js'
 import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
 
@@ -91,7 +92,11 @@ export function useWriteTarget() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       })
-      .then((data) => { if (mine === asked.current) setState({ checking: false, data, error: false }) })
+      .then((data) => {
+        if (mine !== asked.current) return
+        setState({ checking: false, data, error: false })
+        if (data?.known) noteAccount(data.tenant)
+      })
       .catch(() => { if (mine === asked.current) setState({ checking: false, data: null, error: true }) })
   }, [])
   useEffect(() => {

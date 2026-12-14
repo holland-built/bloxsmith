@@ -19,6 +19,7 @@ import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import { alarmTone } from '../lib/measured.js'
 import { statusBucket } from '../lib/statusBucket.js'
+import { isWaiting } from '../lib/statusBucket.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import HostConfigViewer from '../components/HostConfigViewer.jsx'
@@ -26,6 +27,12 @@ import HostTriage from '../components/HostTriage.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
+// Network.css: the list that fills its panel (net-list) and the folded panels (net-fold).
+import './Network.css'
+import { Fold, KeepPlace } from '../components/PanelFolds.jsx'
+import { staleText } from '../lib/staleRead.js'
+import { hostWord } from '../lib/hostTriage.js'
+import { setView, useView } from '../lib/view.js'
 import Select from '../components/ax/Select.jsx'
 
 // ---------- helpers ----------
@@ -146,8 +153,79 @@ export default function Infra() {
   // Overview's "View services" lands here. status=down belongs to this list,
   // and is not a host status for the inventory to filter on.
   const downService = hp.service && hp.status === 'down' ? hp.service : null
+  const hostStatus = downService ? undefined : hp.status
+  const advanced = useView() === 'advanced'
+  // Kept here, so switching between Novice and Advanced keeps them.
+  const hostFind = useState('')
+  const hostKind = useState('')
+  const hostsShown = useState(false)
+  const hostsLanded = useRef(null)
+
+  // #infra?focus=service-status. ServiceHealth goes to itself.
+  const servicesAsked = hp.focus === 'service-status'
+  const servicesShown = useState(false)
+  const servicesLanded = useRef(null)
+
+  const items = [...headlines(hosts, totalHosts, hostsStatus), discoveryTile(discovery)]
+  // Every panel once, in either view: on the page in Advanced, behind its name in Novice.
+  const list = <HostTriage key="infra-host-triage" panelId="infra-host-triage" triage={hostTriage} services={svcHealth} metrics={hostMetrics} dns={dnsHealth} hp={hp} advanced={advanced} />
+  const statusPanel = <HostStatus key="infra-host-status" panelId="infra-host-status" stale={staleText(data)} via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
+  const inventory = <HostTable key="infra-host-inventory" panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} stale={staleText(data)} hosts={hosts} status={hostStatus} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} find={hostFind} only={hostKind} shown={hostsShown} landedOn={hostsLanded} />
+  const health = <ServiceHealth key="infra-service-health" panelId="infra-service-health" feed={svcHealth} asked={servicesAsked && hp} shown={servicesShown} landedOn={servicesLanded} />
+  // Host Health listed the same machines as Host Inventory, with a Version
+  // column the feed leaves empty, so it was merged away.
+  const apps = (
+    <FeedCard
+      key="infra-onprem-hosts"
+      span={2}
+      panelId="infra-onprem-hosts"
+      title="Host Apps"
+      note="Infoblox Portal"
+      feed={onprem}
+      count
+      columns={[
+        { key: 'name', label: 'Name' },
+        { key: 'ophid', label: 'Host ID', mono: true, priority: 'low' },
+        { key: 'app_count', label: 'Apps', mono: true },
+      ]}
+    />
+  )
+  const jobsPanel = (
+    <FeedCard
+      key="infra-jobs"
+      span={3}
+      panelId="infra-jobs"
+      title="Jobs"
+      feed={jobs}
+      count
+      note={statusNote(jobs, 'recent')}
+      columns={[
+        { key: 'created_at', label: 'Created', mono: true, render: (v) => fmtDate(v) },
+        { key: 'type', label: 'Type', grow: true },
+        ...statusColumn(jobs),
+        // Opaque service-principal string; maxCh is a measured ceiling, not a guess.
+        { key: 'user', label: 'User', maxCh: 20, priority: 'low' },
+      ]}
+    />
+  )
+  const proxies = (
+    <FeedCard
+      key="infra-dfp-services"
+      span={3}
+      panelId="infra-dfp-services"
+      title="DNS forwarding proxies"
+      note={statusNote(dfp, 'from the Infoblox Portal')}
+      feed={dfp}
+      count
+      columns={[
+        { key: 'name', label: 'Name' },
+        ...statusColumn(dfp),
+      ]}
+    />
+  )
 
   return (
+    <KeepPlace view={advanced} list=".host-triage">
     <div className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">
@@ -170,63 +248,85 @@ export default function Infra() {
         </div>
       </div>
       <AboutPage page="Servers and services" />
-      <HeadlineStrip label="Headline numbers" items={[...headlines(hosts, totalHosts, hostsStatus), discoveryTile(discovery)]} />
+      {/* In Novice the host counts are beside Host Inventory's name, on the list they count. */}
+      {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
+      {advanced && (staleText(data) || staleText(discovery)) && (
+        <p role="status" data-headlines-stale="" className="text-copy mb-[var(--sp-grid-gap)]">
+          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered assets: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
+        </p>
+      )}
       {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
-      {/* The panelIds sit on the call sites, not only on the Card each wrapper
+      {/* One grid in both views, so the list is the same list after a switch: the
+          same host open, the same place, and nothing read again.
+          The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
-      <CardGrid layoutKey="infra">
-        <HostTriage panelId="infra-host-triage" triage={hostTriage} services={svcHealth} metrics={hostMetrics} dns={dnsHealth} />
-        <HostStatus panelId="infra-host-status" via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
-        <HostTable panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} hosts={hosts} status={downService ? undefined : hp.status} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} />
-        <ServiceHealth panelId="infra-service-health" feed={svcHealth} />
-        {/* Host Health listed the same machines as Host Inventory, with a
-            Version column the feed leaves empty, so it was merged away. */}
-        <FeedCard
-          span={2}
-          panelId="infra-onprem-hosts"
-          title="Host Apps"
-          note="Infoblox Portal"
-          feed={onprem}
-          count
-          columns={[
-            { key: 'name', label: 'Name' },
-            { key: 'ophid', label: 'Host ID', mono: true, priority: 'low' },
-            { key: 'app_count', label: 'Apps', mono: true },
-          ]}
-        />
-        <FeedCard
-          span={3}
-          panelId="infra-jobs"
-          title="Jobs"
-          feed={jobs}
-          count
-          note={statusNote(jobs, 'recent')}
-          columns={[
-            { key: 'created_at', label: 'Created', mono: true, render: (v) => fmtDate(v) },
-            { key: 'type', label: 'Type', grow: true },
-            ...statusColumn(jobs),
-            // Opaque service-principal string; maxCh is a measured ceiling, not a guess.
-            { key: 'user', label: 'User', maxCh: 20, priority: 'low' },
-          ]}
-        />
-        <FeedCard
-          span={3}
-          panelId="infra-dfp-services"
-          title="DNS forwarding proxies"
-          note={statusNote(dfp, 'from the Infoblox Portal')}
-          feed={dfp}
-          count
-          columns={[
-            { key: 'name', label: 'Name' },
-            ...statusColumn(dfp),
-          ]}
-        />
-        {savedCharts}
+      <CardGrid layoutKey="infra" plain={!advanced}>
+        {list}
+        {advanced && statusPanel}
+        {advanced && inventory}
+        {advanced && health}
+        {advanced && apps}
+        {advanced && jobsPanel}
+        {advanced && proxies}
+        {advanced && savedCharts}
       </CardGrid>
+      {!advanced && (
+        <div className="net-folds">
+          <Fold name="Service Health" failed={servicesUnread(svcHealth)} asked={servicesAsked && hp}>{health}</Fold>
+          <Fold name="Jobs" failed={unread(jobs)}>{jobsPanel}</Fold>
+          <Fold name="Host Inventory" failed={hostsStatus === 'error' ? NOT_READ : staleText(data)} note={countsLine(items, hosts, hostsStatus)} asked={hostStatus && hp}>{inventory}</Fold>
+          <Fold name="Host Status" failed={hostsStatus === 'error' ? NOT_READ : staleText(data) ?? staleText(hostMetrics) ?? staleText(dnsHealth) ?? ((metricsUnread(hostMetrics) || unread(dnsHealth)) && PART_READ)}>{statusPanel}</Fold>
+          <Fold name="Host Apps" failed={unread(onprem)}>{apps}</Fold>
+          <Fold name="DNS forwarding proxies" failed={unread(dfp)}>{proxies}</Fold>
+          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
+          <p className="net-more">
+            <Discovered tile={items.at(-1)} stale={staleText(discovery)} />{' '}
+            To see every panel at once, filter the hosts by reason, or move, resize or hide a panel,{' '}
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+          </p>
+        </div>
+      )}
     </div>
+    </KeepPlace>
   )
+}
+
+// Over numbers that a failed refresh left as they were (lib/staleRead.js).
+function Stale({ text }) {
+  return text ? <p role="status" data-stale="" className="text-copy mb-2">{text}.</p> : null
+}
+
+// ---------- folded panels ----------
+
+// What a closed panel's name says when its read failed, so a fold never hides a
+// failure behind a name that looks fine.
+const NOT_READ = "Couldn't read it"
+const PART_READ = "Couldn't read all of it"
+const settled = (feed) => !feed.loading || !!feed.data
+const unread = (feed) => (settled(feed) && (!!feed.error || !feed.data || feed.data.status === 'error') ? NOT_READ : null)
+const metricsUnread = (feed) => settled(feed) && (!!feed.error || feed.data?.availability !== 'ok')
+function servicesUnread(feed) {
+  if (!settled(feed)) return null
+  const rows = Array.isArray(feed.data) ? feed.data : []
+  if (!rows.length) return feed.error || !feed.data ? NOT_READ : null
+  if (rows.every((b) => b.availability === 'error')) return NOT_READ
+  return staleText(feed) ?? (rows.some((b) => b.availability !== 'ok') ? PART_READ : null)
+}
+
+// The host headline numbers as words.
+function countsLine(items, hosts, hostsStatus) {
+  if (hostsStatus !== 'ok' && hostsStatus !== 'empty') return null
+  const [all, down, review, unknown] = items
+  const of = down.label.includes('loaded') ? ' of those loaded' : ''
+  const waiting = hosts.filter((h) => isWaiting(h.status)).length
+  return `${all.value ?? 'Unknown number of'} ${all.value === '1' ? 'host' : 'hosts'} · ${down.value} not online · ${review.value} Review${waiting ? ` · ${waiting.toLocaleString()} waiting to be set up` : ''} · ${unknown.value} unknown${of}`
+}
+
+// The fifth headline number, and the page that lists those devices.
+function Discovered({ tile, stale }) {
+  return <><a className="text-link underline underline-offset-2" href={tile.href}>{tile.label}</a>: {tile.value ?? (tile.loading ? 'checking' : 'not known')}{stale && `. ${stale}`}.</>
 }
 
 // ---------- services that are down (Overview's landing) ----------
@@ -317,7 +417,7 @@ function headlines(hosts, totalHosts, hostsStatus) {
 
 // ---------- host status ----------
 
-function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetrics, dnsHealth }) {
+function HostStatus({ stale, hosts, totalHosts, hostsStatus, loading, panelId, hostMetrics, dnsHealth }) {
   const loaded = hosts.length
   const total = totalHosts ?? loaded
   const partial = totalHosts != null && totalHosts !== loaded
@@ -326,6 +426,7 @@ function HostStatus({ hosts, totalHosts, hostsStatus, loading, panelId, hostMetr
 
   return (
     <Card span={2} panelId={panelId} title="Host Status">
+      <Stale text={stale} />
       {loading ? (
         // An unfinished read is neither "no hosts" nor a dead feed.
         <ChartLoading type="splitBar" />
@@ -402,6 +503,8 @@ function HostLoad({ hostMetrics, dnsHealth }) {
           </p>
         )
         : <div className="text-note text-muted mb-1">CPU and memory, latest reading</div>}
+      <Stale text={staleText(hostMetrics) && `CPU and memory: ${staleText(hostMetrics)}`} />
+      <Stale text={staleText(dnsHealth) && `DNS: ${staleText(dnsHealth)}`} />
       {rows.length > 0 ? (
         <DataTable rows={rows} columns={columns} maxHeight={220} rowKey={(r) => r.host} />
       ) : (
@@ -460,9 +563,9 @@ function sevRank(s) {
 
 // Status badge. Same pill as DataTable's own `badge` renderer for every status
 // it knows; an unknown one is deliberately not one of those colours — neutral
-// grey and italic, so it never reads as the green of a healthy host or the
-// amber of a pending one, and it carries why in its tooltip.
-function renderStatus(v) {
+// grey and italic, so it never reads as the green of a healthy host, and it
+// carries why in its tooltip.
+function renderStatus(v, said) {
   if (statusBucket(v) === 'unknown') {
     return (
       <span
@@ -470,14 +573,15 @@ function renderStatus(v) {
         style={{ background: 'var(--pill-neutral-bg)', color: 'var(--pill-neutral-fg)' }}
         title="Infoblox reported no status for this host"
       >
-        unknown
+        {said ?? 'unknown'}
       </span>
     )
   }
-  const st = statusPill(v) || { bg: 'var(--pill-neutral-bg)', fg: 'var(--pill-neutral-fg)' }
+  // Waiting to be set up is a normal step, so it is not the amber of a fault.
+  const st = (!isWaiting(v) && statusPill(v)) || { bg: 'var(--pill-neutral-bg)', fg: 'var(--pill-neutral-fg)' }
   // The same words as the Host Status legend and the headline numbers, not
   // Infoblox's raw "ok" or "offline" (lib/plainWords.js hostStatusWord).
-  const word = hostStatusWord(v)
+  const word = said ?? hostStatusWord(v)
   return (
     <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium" style={{ background: st.bg, color: st.fg }}>
       {word || v || '—'}
@@ -500,7 +604,7 @@ const HOST_COLUMNS = [
   { key: 'ip', label: 'IP', mono: true, sortable: true, comparator: (a, b) => ipCompare(a.ip, b.ip), render: itemCell('address', undefined, { mono: true }) },
   // badge stays set so the column keeps its badge width measurement; render
   // takes precedence over it for the actual cell.
-  { key: 'status', label: 'Status', badge: true, sortable: true, render: (v) => renderStatus(v), comparator: (a, b) => sevRank(a.status) - sevRank(b.status) },
+  { key: 'word', label: 'Status', badge: true, sortable: true, render: (word, h) => renderStatus(h.status, word), comparator: (a, b) => sevRank(a.status) - sevRank(b.status) },
   { key: 'type', label: 'Type', priority: 'low', render: (v) => hostType(v) },
 ]
 
@@ -509,10 +613,10 @@ const HOST_COLUMNS = [
 const HOST_TYPE_WORD = { onprem: 'On site' }
 const hostType = (t) => HOST_TYPE_WORD[t] ?? t
 
-function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId }) {
+function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, panelId, find, only, shown, landedOn }) {
   const theme = useThemeColors()
-  const [filter, setFilter] = useState('')
-  const [type, setType] = useState('')
+  const [filter, setFilter] = find
+  const [type, setType] = only
   const [configHost, setConfigHost] = useState(null)
   // A row opens the host's settings only when the feed carries its OPH ID,
   // which is what the settings read is keyed on.
@@ -534,7 +638,8 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
       if (type && h.type !== type) return false
       if (!q) return true
       return [h.name, h.ip, h.status, h.type].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
-    })
+      // The word on screen, so the column is measured for what it shows.
+    }).map((h) => ({ ...h, word: hostWord(h.status) }))
   }, [hosts, filter, type, statusFilter])
 
   const feedDead = hostsStatus === 'error' && hosts.length === 0
@@ -548,14 +653,13 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
   // Nothing here writes to the saved layout.
   const grid = useGridLayout()
   const panelHidden = !!grid?.hidden?.includes(panelId)
-  const [keepShown, setKeepShown] = useState(false)
+  const [keepShown, setKeepShown] = shown
   useEffect(() => {
     if (!panelHidden) setKeepShown(false)
     else if (statusFilter) setKeepShown(true)
-  }, [panelHidden, statusFilter])
+  }, [panelHidden, statusFilter, setKeepShown])
   const offPage = panelHidden && (!!statusFilter || keepShown)
   const landingRef = useRef(null)
-  const landedOn = useRef(null)
   useEffect(() => {
     if (!statusFilter) { landedOn.current = null; return }
     const spot = `${statusFilter}|${offPage}`
@@ -565,7 +669,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     landingRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
     landingRef.current?.focus({ preventScroll: true })
-  }, [statusFilter, offPage, loading, panelId])
+  }, [statusFilter, offPage, loading, panelId, landedOn])
   const statusWord = statusFilter === 'offline' ? 'not online' : String(statusFilter).replace('-', ' ')
   const partialHosts = totalHosts != null && totalHosts !== hosts.length
   const filterLine = feedDead
@@ -608,6 +712,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
   )
   const body = (
     <>
+      <Stale text={stale} />
       {statusFilter && !loading && (
         <div className="flex flex-wrap items-center justify-between gap-2 mt-1" data-host-filter-line="">
           <span role="status" className="text-copy text-txt min-w-0">{filterLine}</span>
@@ -712,7 +817,7 @@ function HostTable({ hosts, status, totalHosts, hostsStatus, loading, panelId })
 //
 // The Go side already refuses to fabricate a healthy rollup; this is the half
 // that refuses to draw one.
-function ServiceHealth({ panelId, feed }) {
+function ServiceHealth({ panelId, feed, asked, shown, landedOn }) {
   const theme = useThemeColors()
   const rows = Array.isArray(feed.data) ? feed.data : []
   // Every bucket carries its own availability, and the whole feed is dead only
@@ -730,8 +835,32 @@ function ServiceHealth({ panelId, feed }) {
     return { background: theme.pillNeutralBg, color: theme.pillNeutralFg }
   }
 
-  return (
-    <Card panelId={panelId} span={2} title="Service Health" note="deployed services">
+  // A link to this panel lands here once, when the answer is in, so a refresh
+  // never pulls the page back. A panel a saved layout hid is shown for this
+  // visit, as Host Inventory is; nothing here writes to the saved layout.
+  const panelHidden = !!useGridLayout()?.hidden?.includes(panelId)
+  const [keepShown, setKeepShown] = shown
+  useEffect(() => {
+    if (!panelHidden) setKeepShown(false)
+    else if (asked) setKeepShown(true)
+  }, [panelHidden, asked, setKeepShown])
+  const offPage = panelHidden && (!!asked || keepShown)
+  const landingRef = useRef(null)
+  const ready = settled(feed)
+  useEffect(() => {
+    if (!asked || !ready) return
+    const was = landedOn.current
+    if (was?.asked === asked && was.offPage === offPage) return
+    landedOn.current = { asked, offPage }
+    if (!offPage) { jumpToPanel(panelId); return }
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    landingRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    landingRef.current?.focus({ preventScroll: true })
+  }, [asked, ready, offPage, panelId, landedOn])
+
+  const body = (
+    <>
+      <Stale text={staleText(feed)} />
       {feed.loading ? (
         <Skeleton h={160} />
       ) : dead ? (
@@ -753,6 +882,17 @@ function ServiceHealth({ panelId, feed }) {
           ))}
         </div>
       )}
-    </Card>
+    </>
+  )
+  return (
+    <>
+      {offPage && (
+        <section ref={landingRef} tabIndex={-1} aria-label="Service Health" data-services-landing="" className={`col-span-full bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)] scroll-mt-[72px] outline-none ${FOCUS_RING}`}>
+          <h2 className="text-copy font-semibold text-txt">Service Health</h2>
+          {body}
+        </section>
+      )}
+      <Card panelId={panelId} span={2} title="Service Health" note="deployed services">{body}</Card>
+    </>
   )
 }

@@ -32,3 +32,6 @@ export function statusBucket(s) {
   if (/\b(failed|failure|error|down|offline)\b/.test(word)) return 'offline'
   return 'other'
 }
+
+/** A host Infoblox says is still to be set up. It is "other" above: not online, and not down. */
+export const isWaiting = (s) => String(s ?? '').trim().toLowerCase() === 'pending'

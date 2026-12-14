@@ -237,9 +237,9 @@ What it can change: Read only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Find it in Host Inventory.
-2. Open its row for details and loaded settings.
-3. Check Host Status and Service Health for related problems.
+1. Look at the first list. The hosts with trouble come first, each with the reason when Infoblox gave one.
+2. Open a host to see its services beside the list. Open Load and settings for its CPU, memory and loaded settings.
+3. Check Host Status and Service Health for related problems. In Novice, open them by name under the list.
 
 Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
 
