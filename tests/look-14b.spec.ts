@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // The ways into the customer demo (/present.html) from the app, and the three
 // job buttons beside it on Overview.
@@ -15,26 +16,28 @@ async function world(page: Page, groups?: Record<string, boolean>) {
     { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups: { ...groups, rev: 1 } } }));
 }
 
-for (const [width, height] of [[1440, 900], [1000, 900], [834, 1112], [768, 1024], [390, 844], [320, 640]]) for (const theme of ['light', 'dark'] as const) {
-  test(`Overview's four buttons fit and read at ${width} wide, ${theme}`, async ({ page }) => {
+for (const theme of ['light', 'dark'] as const) {
+  test(`Overview's four buttons fit and read at every width, ${theme}`, async ({ page }) => {
     await world(page);
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-    await page.setViewportSize({ width, height });
     await page.goto('/#overview');
     const links = actions(page).getByRole('link');
     await expect(links).toHaveText(LINKS.map(([name]) => name));
     expect(await links.evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(LINKS.map(([, href]) => href));
-    const boxes = await links.evaluateAll((els) => els.map((a) => {
-      const r = a.getBoundingClientRect();
-      return { y: Math.round(r.y), w: Math.round(r.width), h: r.height, clipped: a.scrollWidth > a.clientWidth };
-    }));
-    for (const b of boxes) {
-      expect(b.clipped).toBe(false);
-      expect(b.h).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(b.w - boxes[0].w)).toBeLessThanOrEqual(1);
-    }
-    expect(new Set(boxes.map((b) => b.y)).size).toBe(width < 1000 ? 2 : 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const [width, height] of [[1440, 900], [1000, 900], [834, 1112], [768, 1024], [390, 844], [320, 640]]) await test.step(`${width} wide`, async () => {
+      await resizeTo(page, width, height);
+      const boxes = await links.evaluateAll((els) => els.map((a) => {
+        const r = a.getBoundingClientRect();
+        return { y: Math.round(r.y), w: Math.round(r.width), h: r.height, clipped: a.scrollWidth > a.clientWidth };
+      }));
+      for (const b of boxes) {
+        expect(b.clipped).toBe(false);
+        expect(b.h).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(b.w - boxes[0].w)).toBeLessThanOrEqual(1);
+      }
+      expect(new Set(boxes.map((b) => b.y)).size).toBe(width < 1000 ? 2 : 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
     await expect(links.last()).toHaveCSS('background-color', 'rgb(16, 61, 43)');
     await expect(links.last()).toHaveCSS('color', 'rgb(255, 255, 255)');
   });

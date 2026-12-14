@@ -2,6 +2,7 @@ import type { BrowserContext, Page, Route } from '@playwright/test';
 import fs from 'node:fs';
 import { test, expect } from './fixtures';
 import { FIXED_NOW, HEALTH_REPORT, installFixtures, VISIBILITY } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // Step 24 of the new look: the four reports. Made-up data only; the numbers in
 // the names are the checks this step was given.
@@ -398,15 +399,17 @@ const SAID = [
   { id: 'a', severity: 'high', status: 'unknown', title: 'Grid Masters with no candidate', why: 'x', items: [], reason: '2 grids could not be checked.' },
   { id: 'b', severity: 'low', status: 'passed', title: 'Every zone has a secondary', why: 'x', items: [], note: '3 parked zones were left out.' },
 ];
-for (const [width, media] of [[1440, 'screen'], [390, 'screen'], [1000, 'print'], [700, 'print']] as const) test(`review 4: the reason and the note stay on the row at ${width} on ${media}`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 900 });
+test('review 4: the reason and the note stay on the row, on screen and on paper, at every width', async ({ page }) => {
   await world(page, 'best-practices', (p) => p.route('**/api/best-practices', (r) => json(r, { checks: SAID })));
   const rows = page.locator('[data-panel-id="bp-checks"] [data-check-row]');
   await expect(rows).toHaveCount(2, SLOW);
-  await page.emulateMedia({ media });
-  await expect(rows.nth(0).getByText('2 grids could not be checked.')).toBeVisible();
-  await expect(rows.nth(1).getByText('3 parked zones were left out.')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (const [width, media] of [[1440, 'screen'], [390, 'screen'], [1000, 'print'], [700, 'print']] as const) await test.step(`${width} on ${media}`, async () => {
+    await page.emulateMedia({ media });
+    await resizeTo(page, width, 900);
+    await expect(rows.nth(0).getByText('2 grids could not be checked.')).toBeVisible();
+    await expect(rows.nth(1).getByText('3 parked zones were left out.')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
 });
 
 test('review 5: a health report that never answers stops at its limit and can be tried again', async ({ page }) => {
@@ -497,31 +500,26 @@ test('review 9: a permission taken away in another tab, or one that cannot be re
 });
 
 // Pictures go where LOOK24_SHOTS says; the fit is checked either way.
-for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']) for (const width of [1440, 1000, 390]) {
-  test(`J: the four reports fit ${width}px in ${theme}, ${view}`, async ({ page }) => {
+// 720x450 is a 1440x900 window at 200% zoom.
+for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']) {
+  test(`J: the four reports fit at every width and at 200% zoom, ${theme}, ${view}`, async ({ page }) => {
     test.setTimeout(90_000);
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', v); }, [theme, view]);
     await world(page, 'reports');
-    for (const [id] of PAGES) {
+    for (const [id] of PAGES) await test.step(id, async () => {
       await go(page, `#${id}`);
       await expect(facts(page)).toContainText('Took', SLOW);
       await page.waitForTimeout(1500); // the chart has finished growing
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id).toBe(true);
-      if (process.env.LOOK24_SHOTS) await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${id}-${width}-${theme}-${view}.png`, fullPage: true });
-    }
+      for (const [width, height] of [[1440, 900], [1000, 900], [720, 450], [390, 900]]) {
+        await resizeTo(page, width, height);
+        await page.waitForTimeout(150); // and has followed the new width
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id} at ${width}`).toBe(true);
+        if (process.env.LOOK24_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${id}-${width}-${theme}-${view}.png`, fullPage: true });
+      }
+    });
   });
 }
-
-test('J: the four reports fit at 200% zoom', async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 450 });
-  await world(page, 'reports');
-  for (const [id] of PAGES) {
-    await go(page, `#${id}`);
-    await expect(facts(page)).toContainText('Took', SLOW);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id).toBe(true);
-  }
-});
 
 // The mockup beside the built pages: Monthly results and the health report have
 // a screen of their own; Networks is the nearest one for a list with its detail.

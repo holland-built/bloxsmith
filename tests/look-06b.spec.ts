@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
+import { inBothThemes } from './theme-helpers';
 import { startJob } from './wizard-helpers';
 
 // Step 6b of the new look: the frame around every page. Two header rows, the
@@ -91,13 +92,12 @@ const lowContrast = (page: Page) => page.evaluate(() => {
 });
 
 const SHOTS = process.env.LOOK06B_SHOTS;
-for (const theme of ['light', 'dark'] as const) for (const [width, height] of [...SIZES, [720, 450], [320, 640]] as const) {
-  test(`13: ${theme} ${width}x${height}: the frame fits and its words can be read, in both views`, async ({ page }) => {
+for (const [width, height] of [...SIZES, [720, 450], [320, 640]] as const) {
+  test(`13: ${width}x${height} in light and dark: the frame fits and its words can be read, in both views`, async ({ page }) => {
     test.setTimeout(120_000);
     await world(page);
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height }); // 720 by 450 is 1440 by 900 at 200% zoom
-    const shot = async (name: string) => { if (SHOTS) fs.writeFileSync(`${SHOTS}/${name}-${width}-${theme}.png`, await page.screenshot()); };
+    const shot = async (name: string, theme: string) => { if (SHOTS) fs.writeFileSync(`${SHOTS}/${name}-${width}-${theme}.png`, await page.screenshot()); };
     for (const name of ['Novice', 'Advanced'] as const) for (const id of ['overview', 'demos', 'network']) {
       await page.goto(`/#${id}`);
       await view(page, name).click();
@@ -105,16 +105,20 @@ for (const theme of ['light', 'dark'] as const) for (const [width, height] of [.
       if (width >= 768) await expect(rail(page).locator(name === 'Novice' ? '.novice-link' : '.menu-group').first()).toBeVisible();
       await expect(header(page).locator('[data-write]')).toHaveText('Look only');
       if (width >= 768) await expect(header(page).locator('[data-last-read]')).toContainText('Updated');
-      expect(await sideways(page)).toBeLessThanOrEqual(0);
-      const read = await lowContrast(page);
-      expect(read.seen).toBeGreaterThan(5);
-      expect(read.bad, `${name} ${id}`).toEqual([]);
-      await shot(`${id}-${name.toLowerCase()}`);
+      await inBothThemes(page, async (theme) => {
+        expect(await sideways(page)).toBeLessThanOrEqual(0);
+        const read = await lowContrast(page);
+        expect(read.seen).toBeGreaterThan(5);
+        expect(read.bad, `${name} ${id} in ${theme}`).toEqual([]);
+        await shot(`${id}-${name.toLowerCase()}`, theme);
+      });
       if (width >= 768 || id !== 'demos') continue;
       await menuButton(page).click();
       await expect(menu(page)).toHaveClass(/astryx-dropdown-menu/);
-      expect((await lowContrast(page)).bad, `${name} menu`).toEqual([]);
-      await shot(`menu-${name.toLowerCase()}`);
+      await inBothThemes(page, async (theme) => {
+        expect((await lowContrast(page)).bad, `${name} menu in ${theme}`).toEqual([]);
+        await shot(`menu-${name.toLowerCase()}`, theme);
+      });
       await page.keyboard.press('Escape');
     }
   });

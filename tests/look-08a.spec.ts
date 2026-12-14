@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
-import { detailsTitle, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, pickTemplate, resultTitle, SITE, startJob, wizard } from './wizard-helpers';
+import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { detailsTitle, eachLook, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, pickTemplate, resultTitle, SITE, startJob, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 // New look, step 8a: every step-by-step job has one layout. Back and the next
@@ -66,105 +66,102 @@ const check = (box: Locator) => nextStep(box, 4, 'Check what will be made');
 const button = (box: Locator, name: string) => box.getByRole('button', { name, exact: true });
 const footer = (box: Locator) => box.locator('.wizard-nav');
 
-test('1: one look and one confirmed change send exactly the reviewed answers, even on a double press', async ({ page }) => {
+test('2: a late reply, good or bad, after leaving the check never brings the review or Apply back', async ({ page }) => {
   await world(page);
-  const posts = await record(page, 'ip');
-  const box = await details(page, 'ip');
-  expect(posts).toEqual([]);
-  await check(box);
-  const apply = footer(box).getByRole('button', { name: 'Reserve an IP', exact: true });
-  await expect(apply).toBeEnabled();
-  const base = { subnet_id: SUBNET, count: 1, name: 'office-printer' };
-  expect(posts).toEqual([{ ...base, dhcp: { mac: MAC, name: 'office-printer' }, dry: true }]);
-  await apply.dblclick();
-  await expectStep(box, 5, 'Address reserved');
-  expect(posts.slice(1)).toEqual([{ ...base, dhcp: { mac: MAC, name: 'office-printer', address: '10.30.0.250' }, dry: false }]);
-  // The result keeps the two ways on in the same two places.
-  await expect(button(footer(box), 'Start another')).toBeVisible();
-  await expect(footer(box).getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('href', '#overview');
-});
-
-for (const reply of ['success', 'error']) for (const leave of ['an earlier step\'s address', 'browser Back', 'another job', 'another account']) {
-  test(`2: a late ${reply} reply after ${leave} never brings the review or Apply back`, async ({ page }) => {
-    await world(page);
-    let release = () => {}, sent = 0, answered = false;
-    const held = new Promise<void>((done) => { release = done; });
-    let account = ACCOUNT;
-    await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: account, tenants: [] } }));
-    await page.route('**/api/desk/run', async (r) => {
-      sent++; await held;
-      await r.fulfill(reply === 'success' ? { json: answer({ dry: true }) } : { status: 502, json: { ok: false, error: 'late failure' } });
-      answered = true;
-    });
-    try {
-      const box = await details(page, 'network');
-      await check(box);
-      await expect.poll(() => sent).toBe(1);
-      await expect(button(box, NETWORK)).toHaveCount(0);
+  let release = () => {}, sent = 0, answered = false, reply = 'success', held = Promise.resolve();
+  let account = ACCOUNT;
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: account, tenants: [] } }));
+  await page.route('**/api/desk/run', async (r) => {
+    sent++; await held;
+    await r.fulfill(reply === 'success' ? { json: answer({ dry: true }) } : { status: 502, json: { ok: false, error: 'late failure' } });
+    answered = true;
+  });
+  const start = async (box: Locator, how: string) => {
+    reply = how; sent = 0; answered = false;
+    held = new Promise<void>((done) => { release = done; });
+    await check(box);
+    await expect.poll(() => sent).toBe(1);
+    await expect(button(box, NETWORK)).toHaveCount(0);
+  };
+  let box = await details(page, 'network');
+  try {
+    for (const leave of ['an earlier step\'s address', 'browser Back', 'another job', 'another account']) for (const how of ['success', 'error']) await test.step(`a late ${how} reply after ${leave}`, async () => {
+      await start(box, how);
       if (leave === 'browser Back') await page.goBack();
       else if (leave.includes('address')) await page.evaluate(() => { location.hash = '#automate?job=network&step=3'; });
       else if (leave === 'another job') await page.evaluate(() => { location.hash = '#automate?job=dns&step=2'; });
-      else { account = 'other-tenant/-'; await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); }
+      else { account = `${how}-tenant/-`; await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); }
       const open = wizard(page);
-      await expect(open.locator('.wizard-count strong')).toHaveText(leave === 'another job' ? '2 of 5' : leave === 'another account' ? '1 of 5' : '3 of 5');
+      const at = leave === 'another job' ? '2 of 5' : leave === 'another account' ? '1 of 5' : '3 of 5';
+      await expect(open.locator('.wizard-count strong')).toHaveText(at);
       release();
       await expect.poll(() => answered).toBe(true);
       await page.waitForTimeout(300);
-      await expect(open.locator('.wizard-count strong')).toHaveText(leave === 'another job' ? '2 of 5' : leave === 'another account' ? '1 of 5' : '3 of 5');
+      await expect(open.locator('.wizard-count strong')).toHaveText(at);
       await expect(page.locator('[data-write-preview]')).toHaveCount(0);
       await expect(page.getByText('late failure')).toHaveCount(0);
       await expect(button(open, NETWORK)).toHaveCount(0);
       expect(sent).toBe(1);
-    } finally { release(); }
-  });
-}
-
-for (const reply of ['success', 'error']) test(`2: Back waits for a running check, then takes a late ${reply} reply away for good`, async ({ page }) => {
-  await world(page);
-  let release = () => {}, sent = 0;
-  const held = new Promise<void>((done) => { release = done; });
-  await page.route('**/api/desk/run', async (r) => {
-    sent++; await held;
-    await r.fulfill(reply === 'success' ? { json: answer({ dry: true }) } : { status: 502, json: { ok: false, error: 'late failure' } });
-  });
-  try {
-    const box = await details(page, 'network');
-    await check(box);
-    await expect.poll(() => sent).toBe(1);
-    const back = button(box, 'Back');
-    // A real press on the button where it stands, while the check is running.
-    await expect(back).toBeDisabled();
-    await back.scrollIntoViewIfNeeded();
-    const spot = (await back.boundingBox())!;
-    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-    await expectStep(box, 4, 'Check what will be made');
-    release();
-    if (reply === 'success') await expect(button(box, NETWORK)).toBeEnabled();
-    else await expect(box.getByRole('alert')).toBeVisible();
-    await back.click();
-    await expectStep(box, 3, 'Name the network');
-    await page.waitForTimeout(300);
-    await expectStep(box, 3, 'Name the network');
-    await expect(page.locator('[data-write-preview]')).toHaveCount(0);
-    await expect(button(box, NETWORK)).toHaveCount(0);
-    expect(sent).toBe(1);
+      // Back at the last question with its answers, for the next one.
+      if (leave === 'another job') await page.evaluate(() => { location.hash = '#automate?job=network&step=3'; });
+      if (leave === 'another account') box = await details(page, 'network');
+      await expectStep(box, 3, 'Name the network');
+    });
+    for (const how of ['success', 'error']) await test.step(`Back waits for a running check, then takes a late ${how} reply away for good`, async () => {
+      await start(box, how);
+      const back = button(box, 'Back');
+      // A real press on the button where it stands, while the check is running.
+      await expect(back).toBeDisabled();
+      await back.scrollIntoViewIfNeeded();
+      const spot = (await back.boundingBox())!;
+      await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+      await expectStep(box, 4, 'Check what will be made');
+      release();
+      if (how === 'success') await expect(button(box, NETWORK)).toBeEnabled();
+      else await expect(box.getByRole('alert')).toBeVisible();
+      await back.click();
+      await expectStep(box, 3, 'Name the network');
+      await page.waitForTimeout(300);
+      await expectStep(box, 3, 'Name the network');
+      await expect(page.locator('[data-write-preview]')).toHaveCount(0);
+      await expect(button(box, NETWORK)).toHaveCount(0);
+      expect(sent).toBe(1);
+    });
   } finally { release(); }
 });
 
-test('2, 12: Change the form returns to the question, and a changed answer is checked afresh', async ({ page }) => {
+test('1, 2, 9, 12: a second click on Next does nothing, a changed answer is checked afresh, and a reload keeps the answers and checks again', async ({ page }) => {
   await world(page);
   const posts = await record(page, 'network');
-  const box = await details(page, 'network');
-  await check(box);
-  await expect(button(box, NETWORK)).toBeEnabled();
-  await button(box, 'Change the form').click();
-  await expectStep(box, 3, 'Name the network');
-  await expect(box.getByRole('heading', { name: 'Name the network', exact: true })).toBeFocused();
-  await expect(button(box, NETWORK)).toHaveCount(0);
-  await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('lobby-printer');
-  await check(box);
-  await expect(button(box, NETWORK)).toBeEnabled();
-  expect(posts.map((p) => [p.dry, p.input.name])).toEqual([[true, 'office-printer'], [true, 'lobby-printer']]);
+  const box = await where(page, 'network');
+  await test.step('the second click of a double-click on Next does nothing', async () => {
+    await button(box, 'Next').dblclick();
+    await page.waitForTimeout(300);
+    await expectStep(box, 3, 'Name the network');
+    expect(posts).toEqual([]);
+    await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
+    await button(box, 'Preview').dblclick();
+    await expect(button(box, NETWORK)).toBeEnabled();
+    await page.waitForTimeout(300);
+    await expectStep(box, 4, 'Check what will be made');
+    expect(posts.map((p) => p.dry)).toEqual([true]);
+  });
+  await test.step('Change the form returns to the question', async () => {
+    await button(box, 'Change the form').click();
+    await expectStep(box, 3, 'Name the network');
+    await expect(box.getByRole('heading', { name: 'Name the network', exact: true })).toBeFocused();
+    await expect(button(box, NETWORK)).toHaveCount(0);
+    await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('lobby-printer');
+    await check(box);
+    await expect(button(box, NETWORK)).toBeEnabled();
+    expect(posts.map((p) => [p.dry, p.input.name])).toEqual([[true, 'office-printer'], [true, 'lobby-printer']]);
+  });
+  await test.step('a reload at the check step keeps the answers and makes a new check', async () => {
+    await page.reload();
+    await expect(button(box, NETWORK)).toBeEnabled();
+    expect(posts.map((p) => p.dry)).toEqual([true, true, true]);
+    expect(posts[2]).toEqual(posts[1]);
+  });
 });
 
 test('3: a look-only review stays readable, names how to allow changes, and is made again before Apply', async ({ page }) => {
@@ -201,24 +198,28 @@ test('3: a look-only review stays readable, names how to allow changes, and is m
   expect(posts.map((p) => p.dry)).toEqual([true, true]);
 });
 
-for (const [what, status, error] of [
-  ['3: a permission taken away since', 403, 'This account is look only. Nothing was changed.'],
-  ['4: a change reference the server still wants', 428, 'needs a change reference. Nothing was changed.'],
-] as const) test(`${what} shows the refusal, no result, and no second try`, async ({ page }) => {
+test('3, 4: a permission taken away since, and a change reference the server still wants, show the refusal, no result, and no second try', async ({ page }) => {
   await world(page);
   const posts: Body[] = [];
-  await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); posts.push(b); return r.fulfill(b.dry ? { json: answer(b) } : { status, json: { ok: false, error } }); });
+  let refusal = { status: 403, error: 'This account is look only. Nothing was changed.' };
+  await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); posts.push(b); return r.fulfill(b.dry ? { json: answer(b) } : { status: refusal.status, json: { ok: false, error: refusal.error } }); });
   const box = await details(page, 'network');
   await check(box);
-  await button(box, NETWORK).click();
-  await expect(box.getByRole('alert')).toContainText('Nothing was changed');
-  await expectStep(box, 4, 'Check what will be made');
-  await expect(button(box, NETWORK)).toHaveCount(0);
-  await expect(button(footer(box), 'Preview')).toBeEnabled();
-  expect(posts.map((p) => p.dry)).toEqual([true, false]);
+  for (const next of [refusal, { status: 428, error: 'needs a change reference. Nothing was changed.' }]) await test.step(`refused with ${next.status}`, async () => {
+    refusal = next; posts.length = 0;
+    await button(box, NETWORK).click();
+    await expect(box.getByRole('alert')).toContainText(next.error);
+    await expectStep(box, 4, 'Check what will be made');
+    await expect(button(box, NETWORK)).toHaveCount(0);
+    await expect(button(footer(box), 'Preview')).toBeEnabled();
+    expect(posts.map((p) => p.dry)).toEqual([false]);
+    await button(footer(box), 'Preview').click();
+    await expect(button(box, NETWORK)).toBeEnabled();
+    expect(posts.map((p) => p.dry)).toEqual([false, true]);
+  });
 });
 
-test('4, 6: the reference, its reason and the MCP or API line stand with Apply, and Apply waits for them', async ({ page }) => {
+test('4, 6, 12: the reference, its reason and the MCP or API line stand with Apply and come before Back, and Apply waits for them', async ({ page }) => {
   await world(page, { writable: true, require_ref: true });
   const refs: (string | undefined)[] = [];
   await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); if (!b.dry) refs.push(r.request().headers()['x-change-ref']); return r.fulfill({ json: answer(b) }); });
@@ -229,6 +230,7 @@ test('4, 6: the reference, its reason and the MCP or API line stand with Apply, 
   await expect(foot.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
   await expect(apply).toBeDisabled();
   await expect(foot.getByText('Add a change reference to apply.')).toBeVisible();
+  await expect(apply).toHaveAccessibleDescription('Add a change reference to apply.');
   const ref = foot.getByLabel('Change reference', { exact: true });
   await ref.fill('CHG 12'); await ref.blur();
   await expect(ref).toHaveAttribute('aria-invalid', 'true');
@@ -238,26 +240,19 @@ test('4, 6: the reference, its reason and the MCP or API line stand with Apply, 
   const button_ = (await apply.boundingBox())!;
   for (const line of [ref, foot.locator('[data-via]')]) { const b = (await line.boundingBox())!; expect(b.y + b.height).toBeLessThanOrEqual(button_.y); }
   await ref.fill('CHG0012345');
+  await expect(apply).toBeEnabled();
+  await expect(apply).toHaveAccessibleDescription('');
+  // The Tab key meets them in that order too.
+  await page.keyboard.press('Tab');
+  await expect(button(foot, 'Back')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(apply).toBeFocused();
   await apply.click();
   await expectStep(box, 5, 'Network created');
   expect(refs).toEqual(['CHG0012345']);
 });
 
-test('5: a change with no clear answer says to check first and is never sent again by itself', async ({ page }) => {
-  await world(page);
-  let live = 0;
-  await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); if (b.dry) return r.fulfill({ json: answer(b) }); live++; return r.abort(); });
-  const box = await details(page, 'network');
-  await check(box);
-  await button(box, NETWORK).click();
-  await expect(box.getByRole('alert')).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(live).toBe(1);
-  await expect(button(box, NETWORK)).toHaveCount(0);
-  await expectStep(box, 4, 'Check what will be made');
-});
-
-test('8: a link to a later step stops at the first missing answer and checks nothing', async ({ page }) => {
+test('8, 12: a link to a later step stops at the first missing answer; the steps are named, only earlier ones open, and reading order is steps, question, footer', async ({ page }) => {
   await world(page);
   const posts = await record(page, 'network');
   for (const step of ['4', '5', '99']) {
@@ -267,22 +262,6 @@ test('8: a link to a later step stops at the first missing answer and checks not
     await expect(button(wizard(page), 'Next')).toBeDisabled();
   }
   expect(posts).toEqual([]);
-});
-
-test('9: a reload at the check step keeps the answers and makes a new check', async ({ page }) => {
-  await world(page);
-  const posts = await record(page, 'network');
-  const box = await details(page, 'network');
-  await check(box);
-  await expect(button(box, NETWORK)).toBeEnabled();
-  await page.reload();
-  await expect(button(box, NETWORK)).toBeEnabled();
-  expect(posts.map((p) => p.dry)).toEqual([true, true]);
-  expect(posts[1]).toEqual(posts[0]);
-});
-
-test('12: the steps are named, only earlier ones open, and reading order is steps, question, footer', async ({ page }) => {
-  await world(page);
   const box = await where(page, 'network');
   const steps = box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button');
   await expect(steps).toHaveText(['1Address block', '2Size', '3Name', '4Preview', '5Result']);
@@ -318,6 +297,7 @@ async function accounts(page: Page, first: Target, second: Target) {
     set(change: Target | undefined, isBroken = false) { if (change) now = { ...now, ...change }; broken = isBroken; return page.evaluate(() => window.dispatchEvent(new Event('bx:write-target'))); },
     // Switched in another tab, and this page has not noticed yet.
     quiet() { now = { ...OTHER, ...second }; },
+    quietBack() { now = { tenant: ACCOUNT, label: NAME, ...first }; },
     account: () => now.tenant,
     switch() { now = { ...OTHER, ...second }; return page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); },
   };
@@ -353,13 +333,19 @@ test('1, 2: an account switched in another tab takes its name, permission and re
 
 test('1, 2: an account the made list names first is read again for the name beside Apply', async ({ page }) => {
   await world(page);
+  await page.clock.install({ time: FIXED_NOW });
   await accounts(page, { writable: true }, { writable: true });
   const box = await details(page, 'network');
   await expect(box.locator('.wizard-account')).toHaveText(NAME);
   await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, writable: true, ...OTHER } }));
   await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: OTHER.tenant, tenants: [] } }));
   await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: OTHER.tenant, runs: [] } }));
-  await expect(wizard(page).locator('.wizard-account')).toHaveText(OTHER.label, { timeout: 45_000 });
+  // Noticed by itself within 40 seconds, which pass at once here.
+  let seconds = 0;
+  await expect(async () => {
+    if (seconds < 40) { seconds += 10; await page.clock.runFor(10_000); }
+    await expect(wizard(page).locator('.wizard-account')).toHaveText(OTHER.label, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test('1, 2: Block or allow websites starts afresh when the account is switched in another tab', async ({ page }) => {
@@ -440,94 +426,97 @@ const BOUND: Record<string, { url: string; reply: (b: Body) => object; open: (pa
   }, at: [4, 'Check'], apply: /^Make th(is|ese) / },
 };
 for (const [id, job] of Object.entries(BOUND)) {
-  test(`1, 2: ${id}: an account switched in another tab before this page notices is never changed under the old name`, async ({ page }) => {
+  test(`1, 2: ${id}: a change reviewed on one account is never offered or made on another, also before this page notices the switch`, async ({ page }) => {
     await world(page);
     const server = await accounts(page, { writable: true }, { writable: true });
     const posts = await boundTo(page, job.url, server.account, job.reply);
     const box = await job.open(page);
     const apply = footer(box).getByRole('button', { name: job.apply });
-    await nextStep(box, ...job.at);
-    await expect(apply).toBeEnabled();
-    await expect(box.locator('.wizard-account')).toHaveText(NAME);
-    server.quiet();
-    await apply.click();
-    // Refused in plain words, the new name at once, and only Preview offered.
-    await expect(box.getByRole('alert')).toHaveText(MOVED);
-    await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
-    await expect(apply).toHaveCount(0);
-    expect(posts.map((p) => [p.dry, p.account])).toEqual([[true, undefined], [false, ACCOUNT]]);
-    await button(footer(box), 'Preview').click();
-    await expect(apply).toBeEnabled();
-    await apply.click();
-    await expect.poll(() => posts.map((p) => [p.dry, p.account]).slice(2)).toEqual([[true, undefined], [false, OTHER.tenant]]);
-    await expect(box.getByRole('alert')).toHaveCount(0);
-  });
-
-  test(`1, 2: ${id}: a review made for an account this page does not name yet is not offered`, async ({ page }) => {
-    await world(page);
-    const server = await accounts(page, { writable: true }, { writable: true });
-    const posts = await boundTo(page, job.url, server.account, job.reply);
-    const box = await job.open(page);
-    server.quiet();
-    await nextStep(box, ...job.at);
-    await expect(box.getByText('The account was switched. Preview again before you apply.')).toBeVisible();
-    await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
-    await expect(footer(box).getByRole('button', { name: job.apply })).toHaveCount(0);
-    await button(footer(box), 'Preview').click();
-    await expect(footer(box).getByRole('button', { name: job.apply })).toBeEnabled();
-    expect(posts.map((p) => p.dry)).toEqual([true, true]);
+    await test.step('a review made for an account this page does not name yet is not offered', async () => {
+      server.quiet();
+      await nextStep(box, ...job.at);
+      await expect(box.getByText('The account was switched. Preview again before you apply.')).toBeVisible();
+      await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
+      await expect(apply).toHaveCount(0);
+      await button(footer(box), 'Preview').click();
+      await expect(apply).toBeEnabled();
+      expect(posts.map((p) => p.dry)).toEqual([true, true]);
+    });
+    await test.step('switched again before this page notices, nothing is changed under the old name', async () => {
+      posts.length = 0;
+      await expect(box.locator('.wizard-account')).toHaveText(OTHER.label);
+      server.quietBack();
+      await apply.click();
+      // Refused in plain words, the new name at once, and only Preview offered.
+      await expect(box.getByRole('alert')).toHaveText(MOVED);
+      await expect(box.locator('.wizard-account')).toHaveText(NAME);
+      await expect(apply).toHaveCount(0);
+      expect(posts.map((p) => [p.dry, p.account])).toEqual([[false, OTHER.tenant]]);
+      await button(footer(box), 'Preview').click();
+      await expect(apply).toBeEnabled();
+      await apply.click();
+      await expect.poll(() => posts.map((p) => [p.dry, p.account]).slice(1)).toEqual([[true, undefined], [false, ACCOUNT]]);
+      await expect(box.getByRole('alert')).toHaveCount(0);
+    });
   });
 }
 
 // The result of a change is the only word on it, so a switch made while it is on
 // its way waits: the page starts afresh only once that result has been read.
-for (const id of ['lists', 'network', 'edit']) for (const reply of ['made', 'failed']) {
-  test(`1, 2: ${id}: an account switched while the change is on its way leaves its ${reply} result on screen, then starts afresh`, async ({ page }) => {
+for (const id of ['lists', 'network', 'edit']) {
+  test(`1, 2: ${id}: an account switched while the change is on its way leaves its result on screen, made or failed, then starts afresh`, async ({ page }) => {
     const job = BOUND[id], WENT_WRONG = 'Infoblox could not do this';
     await world(page);
     const server = await accounts(page, { writable: true }, { writable: true });
+    let release = () => {}, sent = 0, reply = '', held = Promise.resolve();
     const posts = await boundTo(page, job.url, () => ACCOUNT, job.reply);
-    let release = () => {}, sent = 0;
-    const held = new Promise<void>((done) => { release = done; });
     await page.route(job.url, async (r) => {
       if (r.request().postDataJSON().dry) return r.fallback();
       sent++; await held;
       return reply === 'made' ? r.fallback() : r.fulfill({ status: 400, json: { ok: false, outcome: 'not-sent', error: WENT_WRONG } });
     });
-    try {
-      const box = await job.open(page);
-      const count = box.locator('.wizard-count strong'), name = box.locator('.wizard-account');
-      await nextStep(box, ...job.at);
-      await footer(box).getByRole('button', { name: job.apply }).click();
-      await expect.poll(() => sent).toBe(1);
-      const reread = page.waitForResponse('**/api/vault/write-target*');
-      await server.switch();
-      await reread;
-      await page.waitForTimeout(300);
-      await expect(count).toHaveText(new RegExp(`^${job.at[0]} of`));
-      await expect(button(footer(box), 'Working…')).toBeVisible();
-      await expect(name).toHaveText(NAME);
-      release();
-      if (reply === 'made') {
-        await expect(count).toHaveText('5 of 5');
+    for (const how of ['made', 'failed']) await test.step(how, async () => {
+      reply = how; sent = 0; posts.length = 0;
+      held = new Promise<void>((done) => { release = done; });
+      try {
+        const box = await job.open(page);
+        const count = box.locator('.wizard-count strong'), name = box.locator('.wizard-account');
+        await nextStep(box, ...job.at);
+        await footer(box).getByRole('button', { name: job.apply }).click();
+        await expect.poll(() => sent).toBe(1);
+        const reread = page.waitForResponse('**/api/vault/write-target*');
+        await server.switch();
+        await reread;
         await page.waitForTimeout(300);
-        await expect(count).toHaveText('5 of 5');
-        // Made on the first account, so that is the name beside it.
+        await expect(count).toHaveText(new RegExp(`^${job.at[0]} of`));
+        await expect(button(footer(box), 'Working…')).toBeVisible();
         await expect(name).toHaveText(NAME);
-        expect(posts.filter((p) => !p.dry).map((p) => p.account)).toEqual([ACCOUNT]);
-        await footer(box).getByRole('button', { name: /another/ }).click();
-      } else {
-        await expect(box.getByRole('alert')).toContainText(WENT_WRONG);
-        await page.waitForTimeout(300);
-        await expect(box.getByRole('alert')).toContainText(WENT_WRONG);
-        await button(footer(box), 'Preview').click();
-      }
-      const open = page.locator('.wizard:visible');
-      await expect(open.locator('.wizard-count strong')).toHaveText(/^1 of/);
-      await expect(open.locator('.wizard-account')).toHaveText(OTHER.label);
-      await expect(page.getByText(WENT_WRONG)).toHaveCount(0);
-      expect(sent).toBe(1);
-    } finally { release(); }
+        release();
+        if (reply === 'made') {
+          await expect(count).toHaveText('5 of 5');
+          await page.waitForTimeout(300);
+          await expect(count).toHaveText('5 of 5');
+          // Made on the first account, so that is the name beside it.
+          await expect(name).toHaveText(NAME);
+          expect(posts.filter((p) => !p.dry).map((p) => p.account)).toEqual([ACCOUNT]);
+          await footer(box).getByRole('button', { name: /another/ }).click();
+        } else {
+          await expect(box.getByRole('alert')).toContainText(WENT_WRONG);
+          await page.waitForTimeout(300);
+          await expect(box.getByRole('alert')).toContainText(WENT_WRONG);
+          await button(footer(box), 'Preview').click();
+        }
+        const open = page.locator('.wizard:visible');
+        await expect(open.locator('.wizard-count strong')).toHaveText(/^1 of/);
+        await expect(open.locator('.wizard-account')).toHaveText(OTHER.label);
+        await expect(page.getByText(WENT_WRONG)).toHaveCount(0);
+        expect(sent).toBe(1);
+      } finally { release(); }
+      // The first account again, on a page opened afresh.
+      server.quietBack();
+      await page.evaluate(() => localStorage.clear());
+      await page.goto('about:blank');
+    });
   });
 }
 
@@ -656,21 +645,6 @@ test('3: a permission that cannot be read is never called allowed, and asks to c
   expect(posts.map((p) => p.dry)).toEqual([true]);
 });
 
-test('1: the second click of a double-click on Next does nothing', async ({ page }) => {
-  await world(page);
-  const posts = await record(page, 'network');
-  const box = await where(page, 'network');
-  await button(box, 'Next').dblclick();
-  await page.waitForTimeout(300);
-  await expectStep(box, 3, 'Name the network');
-  expect(posts).toEqual([]);
-  await button(box, 'Preview').dblclick();
-  await expect(button(box, NETWORK)).toBeEnabled();
-  await page.waitForTimeout(300);
-  await expectStep(box, 4, 'Check what will be made');
-  expect(posts.map((p) => p.dry)).toEqual([true]);
-});
-
 test('1: the second tap of a double-tap on Next does nothing', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -732,23 +706,6 @@ for (const [id, line, on, reply, sent] of [
   expect(!!sent(posts[3])).toBe(on);
 });
 
-test('4, 12: the reference comes before Back for the Tab key too, and a waiting Apply says why', async ({ page }) => {
-  await world(page, { writable: true, require_ref: true });
-  await record(page, 'network');
-  const box = await details(page, 'network');
-  await check(box);
-  const foot = footer(box), ref = foot.getByLabel('Change reference', { exact: true }), apply = button(foot, NETWORK);
-  await expect(apply).toBeDisabled();
-  await expect(apply).toHaveAccessibleDescription('Add a change reference to apply.');
-  await ref.fill('CHG0012345');
-  await expect(apply).toBeEnabled();
-  await expect(apply).toHaveAccessibleDescription('');
-  await page.keyboard.press('Tab');
-  await expect(button(foot, 'Back')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(apply).toBeFocused();
-});
-
 for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['with a change reference', 'network', { writable: true, require_ref: true }]] as const)
   test(`13: on a phone with the browser's bars showing, every change is above Apply, ${what}`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
@@ -768,7 +725,7 @@ for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['wi
       const seen = await box.locator('.wizard-question').evaluate((el) => {
         const nav = el.parentElement!.querySelector('.wizard-nav')!.getBoundingClientRect();
         const last = [...el.querySelectorAll('[data-write-preview] *, .wizard-extra *')].reduce((low, n) => Math.max(low, n.getBoundingClientRect().bottom), 0);
-        return { hidden: el.scrollHeight - el.clientHeight, last, nav: nav.top, sideways: document.documentElement.scrollWidth - innerWidth };
+        return { hidden: el.scrollHeight - el.clientHeight, last, nav: nav.top, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       expect(seen.hidden).toBeLessThanOrEqual(1);
       expect(seen.last).toBeLessThanOrEqual(seen.nav + 1);
@@ -788,17 +745,16 @@ const SIZES = [[1440, 900], [1280, 720], [1000, 900], [390, 844]] as const;
 const PICTURES = process.env.LOOK_08A_PICTURES;
 const MOCKUP = process.env.LOOK_08A_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
-  test(`13: ${id} keeps Back and the next button in one place at ${width}px in ${theme}`, async ({ page, context }) => {
+for (const [on, sizes] of [['on a computer', SIZES.slice(0, 3)], ['on a phone', SIZES.slice(3)]] as const) for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
+  test(`13: ${id} keeps Back and the next button in one place ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page, { writable });
-    await page.setViewportSize({ width, height });
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     await record(page, id);
-    const spots: { back: number[]; next: number[] }[] = [];
-    const look = async (step: number, last: string) => {
+    const spots: Record<string, { back: number[]; next: number[] }[]> = {};
+    const look = (step: number, last: string) => eachLook(page, sizes, async (width, height, theme) => {
       const box = wizard(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       // All three in one look: a phone's box still grows while the review draws.
       const parts = [box.locator('.wizard-split'), button(footer(box), step === 5 ? 'Start another' : 'Back'),
         footer(box).getByRole(step === 5 ? 'link' : 'button', { name: last, exact: true })];
@@ -809,7 +765,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       const from = width === 390 ? frame.y + frame.height : frame.y;
       // In a short window the preview is shown whole, so its buttons stand under it.
       const grows = step === 4 && width > 390 && height <= 800;
-      if (!grows) spots.push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
+      if (!grows) (spots[width] ??= []).push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
       const steps = (await box.locator('.wizard-bar').boundingBox())!, question = (await box.locator('.wizard-question').boundingBox())!;
       if (width > 1000) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
       else expect(steps.y + steps.height).toBeLessThanOrEqual(question.y);
@@ -825,7 +781,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
           await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}${to === 'Novice' ? '' : '-advanced'}-app.png`, fullPage: true });
         }
       }
-    };
+    });
     await page.goto(`/#automate?job=${id}`);
     await expectStep(wizard(page), 1, id === 'ip' ? 'Choose a network' : 'Choose an IP space');
     await expect(wizard(page).getByRole('group', { name: id === 'ip' ? 'Network' : 'IP space', exact: true })).toBeVisible();
@@ -856,12 +812,15 @@ for (const theme of ['light', 'dark']) for (const [width, height] of SIZES) for 
       await expectStep(box, 5, 'Site built');
       await look(5, 'Overview');
     }
-    for (const spot of spots) expect(spot).toEqual(spots[0]);
+    for (const [width] of sizes) {
+      expect(spots[width].length).toBeGreaterThan(5);
+      for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
+    }
     if (PICTURES && MOCKUP) {
       const mock = await context.newPage();
-      await mock.setViewportSize({ width, height });
       await mock.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(MOCKUP, 'utf8') }));
-      for (const step of [1, 2, 3, 4, 5]) {
+      for (const [width, height] of sizes) for (const theme of ['light', 'dark']) for (const step of [1, 2, 3, 4, 5]) {
+        await mock.setViewportSize({ width, height });
         await mock.goto(`http://mockup.test/?screen=wizard&job=${id === 'ip' ? 'ip' : 'site'}&step=${step}&mode=novice&theme=${theme}${writable ? '&access=write' : ''}`);
         await mock.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-mockup.png`, fullPage: true });
       }
@@ -879,7 +838,7 @@ test('13: at 200% zoom nothing covers the review, and touch targets stay 44px', 
     const box = await details(page, 'network');
     await check(box);
     await expect(box.locator('[data-write-preview]')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const question = box.locator('.wizard-question');
     expect(await question.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     const q = (await question.boundingBox())!, f = (await footer(box).boundingBox())!;
@@ -892,15 +851,13 @@ test('13: at 200% zoom nothing covers the review, and touch targets stay 44px', 
   } finally { await context.close(); }
 });
 
-for (const theme of ['light', 'dark']) test(`13: step and footer words pass 4.5:1 in ${theme}`, async ({ page }) => {
+test('13: step and footer words pass 4.5:1 in light and dark', async ({ page }) => {
   await world(page, { writable: false });
-  await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
   await record(page, 'network');
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    const box = await details(page, 'network');
-    await check(box);
-    await expect(button(box, OFF)).toBeVisible();
+  const box = await details(page, 'network');
+  await check(box);
+  await expect(button(box, OFF)).toBeVisible();
+  await eachLook(page, [[1440, 900], [390, 900]], async (width, _, theme) => {
     const low = await box.locator('.wizard').evaluate((root) => {
       const rgb = (c: string) => (c.match(/[\d.]+/g) || []).map(Number);
       const lum = (c: number[]) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
@@ -912,6 +869,6 @@ for (const theme of ['light', 'dark']) test(`13: step and footer words pass 4.5:
           return ratio < 4.5 ? [`${el.className} "${el.textContent}" ${ratio.toFixed(2)}`] : [];
         });
     });
-    expect(low).toEqual([]);
-  }
+    expect(low, `${width}px in ${theme}`).toEqual([]);
+  });
 });

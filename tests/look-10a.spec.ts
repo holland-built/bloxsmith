@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { confirmSite, openEvent, siteReview, stubBlockCheck, type BlockCheck } from './block-helpers';
+import { eachLook } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
 // New look, step 10a: Block this website in three clicks. The numbers in the
@@ -94,14 +95,15 @@ test('2: a list whose policies are not known says so, one no policy uses says th
   expect(writes).toEqual([]);
 });
 
-for (const [name, reply] of [
-  ['a timeout', { status: 504, json: UNCERTAIN }],
-  ['no readable reply', { status: 502, json: null }],
-  ['a reply that does not say it was checked', { status: 200, json: { ok: true } }],
-] as [string, Reply][]) {
-  test(`3: ${name} says Infoblox may have added it, and only a check of the list leads on`, async ({ page }) => {
-    let listed = false;
-    const { checks, writes } = await world(page, { check: () => ({ listed }), reply: () => reply });
+test('3: after a timeout or a reply that cannot be trusted it says Infoblox may have added it, and only a check of the list leads on', async ({ page }) => {
+  let listed = false, reply: Reply = {};
+  const { checks, writes } = await world(page, { check: () => ({ listed }), reply: () => reply });
+  for (const [name, next] of [
+    ['a timeout', { status: 504, json: UNCERTAIN }],
+    ['no readable reply', { status: 502, json: null }],
+    ['a reply that does not say it was checked', { status: 200, json: { ok: true } }],
+  ] as [string, Reply][]) await test.step(name, async () => {
+    reply = next; listed = false; checks.length = 0; writes.length = 0;
     await open(page);
     await confirmSite(page);
     const box = siteReview(page);
@@ -113,8 +115,9 @@ for (const [name, reply] of [
     await expect(box).toContainText(`${SITE} is already on Blocked websites, so there is nothing to add.`);
     expect(checks).toHaveLength(2);
     expect(writes).toHaveLength(1);
+    await press(page, 'Close');
   });
-}
+});
 
 test('4: an account switched after the check drops the approval, and the next check is for the new account', async ({ page }) => {
   let account = 't/-';
@@ -507,14 +510,12 @@ test('12: at 390 wide every button is 44px tall, and nothing scrolls sideways at
 const PICTURES = process.env.LOOK_10_PICTURES && `${process.env.LOOK_10_PICTURES}/10a`;
 const MOCKUP = process.env.LOOK_10_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]] as const) {
-  test(`12: text on the card and its review has enough contrast at ${width}px in ${theme}`, async ({ page, context }) => {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+  test(`12: text on the card and its review has enough contrast ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     let now: BlockCheck = {};
     await world(page, { check: () => now });
-    const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-app.png`, fullPage: true }); };
     const contrast = () => card(page).evaluate((root) => {
       const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
       const px = (c: string, under = [255, 255, 255]) => { ctx.fillStyle = `rgb(${under.join(' ')})`; ctx.fillRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
@@ -525,37 +526,38 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
         return { text: el.textContent!.slice(0, 40), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
       }).filter((x) => x.ratio < 4.5);
     });
+    const look = (name: string) => eachLook(page, sizes, async (width, _height, theme) => {
+      // Security's pictures are of another page, without the card.
+      if (name !== 'security') expect(await contrast(), `${name} at ${width}px in ${theme}`).toEqual([]);
+      if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-app.png`, fullPage: true });
+    });
     await page.goto(`/#dossier?q=${SITE}`);
     await expect(card(page).getByRole('button', { name: 'Block this website' })).toBeVisible();
     await expect(page.locator('[data-threat-lookup]')).toBeVisible();
-    expect(await contrast()).toEqual([]);
-    await shot('search');
+    await look('search');
     now = { policies: null, never_add: true };
     await card(page).getByRole('button', { name: 'Block this website' }).click();
     await PART(page, 'ready');
-    expect(await contrast()).toEqual([]);
-    await shot('not-known');
+    await look('not-known');
     await press(page, 'Cancel');
     now = {};
     await card(page).getByRole('button', { name: 'Block this website' }).click();
     await PART(page, 'ready');
-    expect(await contrast()).toEqual([]);
-    await shot('review');
+    await look('review');
     await confirmSite(page);
     await PART(page, 'sent-done');
-    expect(await contrast()).toEqual([]);
-    await shot('result');
+    await look('result');
     if (!PICTURES) return;
     await page.goto('/#security');
     await page.reload(); // the result made above would still be on its row
     await page.locator('[data-block-site]').first().click();
     await PART(page, 'ready');
-    await shot('security');
+    await look('security');
     if (!MOCKUP) return;
     const mock = await context.newPage();
-    await mock.setViewportSize({ width, height });
     await mock.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(MOCKUP, 'utf8') }));
-    for (const [name, at] of [['search', 'screen=search'], ['review', 'screen=wizard&job=block&step=4&access=write'], ['result', 'screen=wizard&job=block&step=5&access=write']]) {
+    for (const [width, height] of sizes) for (const theme of ['light', 'dark']) for (const [name, at] of [['search', 'screen=search'], ['review', 'screen=wizard&job=block&step=4&access=write'], ['result', 'screen=wizard&job=block&step=5&access=write']]) {
+      await mock.setViewportSize({ width, height });
       await mock.goto(`http://mockup.test/?${at}&mode=novice&theme=${theme}`);
       await mock.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-mockup.png`, fullPage: true });
     }

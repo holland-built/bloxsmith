@@ -39,7 +39,8 @@ const fact = (page: Page, name: string) => detail(page).locator('dt', { hasText:
 const summary = (page: Page) => panel(page).locator('[data-sec-summary]');
 const shared = (page: Page) => page.locator('[data-shared-read]');
 const fold = (page: Page, name: string) => page.locator('.net-fold > summary').filter({ hasText: name });
-const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+// Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
+const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 /** A plain press where the button already is: click() first scrolls to reach the fixed page top. */
 async function toView(page: Page, view: 'Novice' | 'Advanced') {
   const button = page.getByRole('button', { name: view, exact: true }).first();
@@ -181,7 +182,7 @@ test('3 C F: a refresh that fails keeps the events and says when they are from',
   await open(page);
   await openEvent(page, 'store.baseline.example');
   await expect(fact(page, 'Last checked')).toHaveText('today, 7:00 AM');
-  await page.clock.runFor(10 * 60_000);
+  await page.clock.fastForward(10 * 60_000);
   for (const bad of [{ json: DEAD }, { status: 500, json: {} }]) {
     answer = () => bad;
     await page.getByRole('button', { name: /Refresh now/ }).first().click();
@@ -544,7 +545,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   };
   for (const width of [320, 720, 390, 1000, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(100);
     await noSideways(page);
   }
   await page.setViewportSize({ width: 390, height: 844 });

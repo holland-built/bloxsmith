@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { COLORS, FOCUS_RING, GREYED } from './ui.jsx'
 import { useRefGate } from '../lib/refGate.js'
 import { useHold } from '../lib/useHold.js'
@@ -28,7 +28,9 @@ export default function RestoreCheck({ item, ro, switched = false, onClose, onSh
   const gate = useRefGate()
   const identity = { run: item.deletion.run, kind: item.kind, id: item.deletion.object.id }
 
-  useEffect(() => {
+  // With the result itself: any later, and an Escape in between gives the focus back
+  // to the list only for this to take it away again.
+  useLayoutEffect(() => {
     if (result) (result.ok ? showResult.current : cancel.current)?.focus()
   }, [result])
 

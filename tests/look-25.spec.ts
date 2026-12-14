@@ -2,6 +2,7 @@ import { pickOption } from './pick-option';
 import { EGRESS_OK_KEY, test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // Step 25: Ask AI, Help, Settings and Check risky names get the new look's
 // headings, the shared list and everyday words. Nothing they do changes.
@@ -361,44 +362,44 @@ test('6: Settings opens from any page and gives back the page, the place and wha
   await expect(row(page, 'mail')).toBeVisible();
 });
 
-for (const theme of ['light', 'dark'] as const) for (const width of [1440, 390] as const) {
-  test(`8: ${theme} ${width}: readable text and no sideways scroll on the four screens`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+for (const theme of ['light', 'dark'] as const) {
+  test(`8: ${theme}: readable text and no sideways scroll on the four screens, wide and on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await world(page);
-    const name = (what: string) => `${what}-${width}-${theme}`;
+    const both = async (scope: string, picture?: string) => {
+      for (const width of [390, 1440]) {
+        await resizeTo(page, width, 900);
+        await noSideways(page);
+        expect(await faint(page, scope), `${picture ?? scope} at ${width}`).toEqual([]);
+        if (picture) await shoot(page, `${picture}-${width}-${theme}`);
+      }
+    };
     await page.goto('/#ai');
     await expect(page.getByRole('heading', { name: 'What do you want to know or do?' })).toBeVisible();
-    await noSideways(page);
-    expect(await faint(page, '.ai-chat')).toEqual([]);
-    await shoot(page, name('ask-ai'));
+    await both('.ai-chat', 'ask-ai');
     await page.goto('/#protected-names');
     await expect(names(page)).toContainText('1 configured in DHCP');
-    await noSideways(page);
-    expect(await faint(page, '.pn-page')).toEqual([]);
     await names(page).locator('.ev').scrollIntoViewIfNeeded();
-    await shoot(page, name('risky-names'));
-    if (width === 390) {
-      await row(page, 'wpad').click();
-      await expect(names(page).getByRole('button', { name: 'Back to the list' })).toBeVisible();
-      await noSideways(page);
-      await shoot(page, name('risky-name-open'));
-      await page.goBack();
-      await expect(row(page, 'wpad')).toBeVisible();
-    }
+    await both('.pn-page', 'risky-names');
+    await resizeTo(page, 390, 900);
+    await row(page, 'wpad').click();
+    await expect(names(page).getByRole('button', { name: 'Back to the list' })).toBeVisible();
+    await noSideways(page);
+    await shoot(page, `risky-name-open-390-${theme}`);
+    await page.goBack();
+    await expect(row(page, 'wpad')).toBeVisible();
+    await resizeTo(page, 1440, 900);
     await openSettings(page);
     for (const section of SECTIONS) {
       await go(page, section);
-      expect(await faint(page, '[role="dialog"]'), section).toEqual([]);
-      await noSideways(page);
-      if (['Connections', 'Integrations', 'Allow changes'].includes(section)) await shoot(page, name(`settings-${section.toLowerCase().replace(' ', '-')}`));
+      await both('[role="dialog"]', ['Connections', 'Integrations', 'Allow changes'].includes(section) ? `settings-${section.toLowerCase().replace(' ', '-')}` : undefined);
     }
     await page.keyboard.press('Escape');
-    if (width === 390) return;
     await page.getByRole('button', { name: 'Help for this page' }).click();
     await expect(page.getByRole('dialog', { name: 'Help: Check risky names' })).toBeVisible();
     expect(await faint(page, '[role="dialog"]')).toEqual([]);
-    await shoot(page, name('help'));
+    await shoot(page, `help-1440-${theme}`);
   });
 }
 

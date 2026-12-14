@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { test, expect } from './fixtures';
-import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, installBaselineWorld } from './page-fixtures';
+import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
+import { resizeTo } from './layout-helpers';
 
 // New look, step 21: Devices and IP history. The numbers and letters in the
 // names are the checks in mockups/new-look/checks-21.md and
@@ -79,7 +80,10 @@ async function press(page: Page, at: Locator) {
   const box = (await at.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
-const SWITCH = { timeout: 45_000 };
+/** Another browser tab switches the account, and this one hears it on its own
+ *  30-second read. The clock is moved on instead of waited for. */
+const ready = (page: Page) => page.clock.install({ time: FIXED_NOW });
+const halfMinute = (page: Page) => page.clock.runFor(31_000);
 
 test('1: ticks, their count and their names stay through Show more, paging, sorting, filtering, searching and a refresh', async ({ page }) => {
   await world(page);
@@ -197,8 +201,8 @@ test('4: a refused change keeps the ticks and claims nothing', async ({ page }) 
 });
 
 test('6: an account switch takes the ticks, the open device and a waiting preview away, and asks each read once', async ({ page }) => {
-  test.setTimeout(90_000);
   const { reads, change, writes } = await world(page);
+  await ready(page);
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await cell(page, 'edge-gw-002').click();
@@ -207,7 +211,8 @@ test('6: an account switch takes the ticks, the open device and a waiting previe
   await expect(review(page)).toContainText('Will change');
   const mark = reads.length;
   change();
-  await expect(cell(page, 'second-gw-001')).toBeVisible(SWITCH);
+  await halfMinute(page);
+  await expect(cell(page, 'second-gw-001')).toBeVisible();
   await expect(review(page)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(detail(page)).toHaveCount(0);
@@ -218,16 +223,17 @@ test('6: an account switch takes the ticks, the open device and a waiting previe
 });
 
 test('6: a change that was already sent keeps its result after an account switch, and cannot be undone on the new account', async ({ page }) => {
-  test.setTimeout(90_000);
   let release = () => {};
   const held = new Promise<void>((done) => { release = done; });
   const { change } = await world(page, { apply: async () => { await held; return { ok: true, outcome: 'verified', changed: devices().slice(0, 1), changed_count: 1, not_confirmed_count: 0, checks: 3, undo_available: true, left_out: [] }; } });
+  await ready(page);
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
   await review(page).getByRole('button', { name: 'Unmanage 1 device' }).click();
   change();
-  await expect(cell(page, 'second-gw-001')).toBeVisible(SWITCH);
+  await halfMinute(page);
+  await expect(cell(page, 'second-gw-001')).toBeVisible();
   release();
   await expect(review(page)).toContainText('Verified: 1 device changed.');
   await expect(review(page)).toContainText('This change was made in Example Lab.');
@@ -443,7 +449,7 @@ for (const width of [1440, 1000, 390]) {
     await open(page);
     await list(page).locator('tbody tr').first().locator('td').nth(1).click();
     await expect(detail(page)).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     if (width === 390) return;
     const box = await list(page).locator('table').first().evaluate((t) => { const b = t.parentElement!; return { over: b.scrollWidth - b.clientWidth, tall: b.scrollHeight > b.clientHeight, inside: b.getBoundingClientRect().right <= document.querySelector('[data-panel-id="assets-list"]')!.getBoundingClientRect().right }; });
     expect(box).toEqual({ over: 0, tall: true, inside: true });
@@ -609,14 +615,15 @@ test('Manage devices on a phone brings the list back, with its button focused', 
 });
 
 test('an account switch with a device open on a phone leaves no extra Back step', async ({ page }) => {
-  test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const { change } = await world(page);
+  await ready(page);
   await open(page);
   await list(page).locator('tbody tr').nth(1).locator('td').nth(1).click();
   await expect.poll(() => page.evaluate(() => !!history.state?.deviceOpen)).toBe(true);
   change();
-  await expect(tick(page, 'second-gw-001')).toBeVisible(SWITCH);
+  await halfMinute(page);
+  await expect(tick(page, 'second-gw-001')).toBeVisible();
   await expect(detail(page)).toHaveCount(0);
   expect(await page.evaluate(() => !!history.state?.deviceOpen)).toBe(false);
 });
@@ -627,58 +634,58 @@ for (const view of ['novice', 'advanced'] as const) {
   test.describe(view, () => {
     test.use({ view, hasTouch: true });
     for (const theme of ['light', 'dark']) {
-      for (const width of [1440, 1000, 390]) {
-        test(`J: ${view}, ${theme}, ${width} wide: readable text, nothing sideways, links a finger can hit`, async ({ page }) => {
-          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-          await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-          const some = devices().map((d, i) => ({ ...d, name: ['baseline-host-a', 'desk-phone-2', 'guest-laptop-3', 'workstation-4'][i] ?? d.name, type: ['Printer', 'Phone', 'Laptop', 'Computer'][i % 4] }));
-          await world(page, { rows: some });
+      test(`J: ${view}, ${theme}: readable text, nothing sideways, links a finger can hit, at every width`, async ({ page }) => {
+        await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+        const some = devices().map((d, i) => ({ ...d, name: ['baseline-host-a', 'desk-phone-2', 'guest-laptop-3', 'workstation-4'][i] ?? d.name, type: ['Printer', 'Phone', 'Laptop', 'Computer'][i % 4] }));
+        await world(page, { rows: some });
+        const measureAt = async (name: string, width: number) => {
+          await resizeTo(page, width, width === 390 ? 844 : 900);
+          if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+          const bad = await page.locator('main').evaluate((root) => {
+            const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+            const rgb = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+            const lum = (v: number[]) => v.slice(0, 3).map((x) => x / 255).map((x) => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);
+            const out: string[] = [];
+            for (const el of root.querySelectorAll('[data-panel-id="assets-list"] *')) {
+              const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.trim()).join('');
+              const box = el.getBoundingClientRect();
+              if (!text || box.width < 2 || box.height < 2 || (el as HTMLButtonElement).disabled || el.closest('[aria-hidden="true"]')) continue;
+              let at: Element | null = el;
+              while (at && rgb(getComputedStyle(at).backgroundColor)[3] < 255) at = at.parentElement;
+              const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(at ?? document.body).backgroundColor))];
+              const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+              if (ratio < 4.5) out.push(`${ratio.toFixed(2)} ${text.slice(0, 40)}`);
+            }
+            return out;
+          });
+          expect(bad, `${name} at ${width}`).toEqual([]);
+        };
+        // A device opens as a page of its own on a phone, so the phone starts again.
+        for (const widths of [[1440, 1000], [390]]) await test.step(`${widths} wide`, async () => {
+          const measure = async (name: string) => { for (const width of widths) await measureAt(name, width); };
+          await page.setViewportSize({ width: widths[0], height: widths[0] === 390 ? 844 : 900 });
+          await page.goto('about:blank');
           await open(page);
           await expect(count(page)).toHaveText('25 of 130');
-          const shot = async (name: string) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); } };
-          const measure = async () => {
-            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-            const bad = await page.locator('main').evaluate((root) => {
-              const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-              const rgb = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
-              const lum = (v: number[]) => v.slice(0, 3).map((x) => x / 255).map((x) => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);
-              const out: string[] = [];
-              for (const el of root.querySelectorAll('[data-panel-id="assets-list"] *')) {
-                const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.trim()).join('');
-                const box = el.getBoundingClientRect();
-                if (!text || box.width < 2 || box.height < 2 || (el as HTMLButtonElement).disabled || el.closest('[aria-hidden="true"]')) continue;
-                let at: Element | null = el;
-                while (at && rgb(getComputedStyle(at).backgroundColor)[3] < 255) at = at.parentElement;
-                const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(at ?? document.body).backgroundColor))];
-                const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-                if (ratio < 4.5) out.push(`${ratio.toFixed(2)} ${text.slice(0, 40)}`);
-              }
-              return out;
-            });
-            expect(bad).toEqual([]);
-          };
-          await shot('list');
-          await measure();
+          await measure('list');
           if (view === 'novice') await row(page, 'baseline-host-a').click();
           else {
             await tick(page, 'desk-phone-2').check();
             await list(page).locator('tbody tr').first().locator('td').nth(1).click();
           }
           await expect(detail(page)).toContainText('Model of cq/edge-1');
-          await shot('device');
-          await measure();
+          await measure('device');
           for (const name of ['Who had this address?', 'Past addresses']) { await part(page, name).locator('summary').click(); await expect(part(page, name).locator('table')).toBeVisible(); }
-          await shot('device-open');
-          await measure();
+          await measure('device-open');
           expect((await detail(page).locator('.as-close').boundingBox())!.height).toBeGreaterThanOrEqual(await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 32);
-          if (view === 'advanced' && width !== 390) {
+          if (view === 'advanced' && widths[0] !== 390) {
             await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
             await expect(review(page)).toContainText('Will change');
-            await shot('review');
-            await measure();
+            await measure('review');
           }
         });
-      }
+      });
     }
   });
 }

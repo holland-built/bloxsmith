@@ -225,7 +225,7 @@ for (const w of [390, 320]) {
         if (key === 'hosts-offline' && w === 390) expect(m.lines, 'a short issue is one line').toBe(1);
         if (key === 'subnet-utilization') expect(m.lines, 'a long issue wraps').toBeGreaterThan(1);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await row('subnet-utilization').getByRole('button').tap();
       const link = page.locator('.ev-detail .br-btn');
       expect(await link.evaluate((e: HTMLElement) => e.offsetHeight)).toBeGreaterThanOrEqual(44);

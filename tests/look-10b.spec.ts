@@ -66,20 +66,25 @@ async function review(page: Page, sites: string, opts = {}) {
   await expect(page.locator('[data-write-preview]')).toBeVisible();
 }
 
-for (const [action, label] of [
-  ['action_block', 'Block'], ['action_allow', 'Allow'], ['action_log', 'Log only'],
-  ['action_redirect', 'Redirect'], ['action_block_nolog', 'Block without logging'], ['action_redirect_nolog', 'Redirect without logging'],
-]) test(`1, 7: ${label} previews without a write, then sends the same request once`, async ({ page }) => {
+test('1, 7: each action previews without a write, then sends the same request once', async ({ page }) => {
   const { sent } = await world(page);
-  const to = action.startsWith('action_redirect') ? 'notice-page' : '';
-  await review(page, 'one.example\ntwo.example', { action, page: to, position: '1' });
-  const want = { domains: ['one.example', 'two.example'], list: { name: 'picked' }, policy_id: 7, action, ...(to ? { redirect_name: to } : {}), position: 1, risky_ok: [], unchecked_ok: false };
-  expect(sent).toEqual([{ ...want, dry: true }]);
-  // The policy's own rules stand in their order around the new one.
-  await expect(page.locator('ol').filter({ hasText: '(new)' }).locator('li')).toHaveText(['Base (named feed), Block', `picked, ${label}${to ? ' to notice-page' : ''} (new)`, 'vip, Redirect to notice-page']);
-  await apply(page).dblclick();
-  await expectStep(wizard(page), 5, 'Done');
-  expect(sent).toEqual([{ ...want, dry: true }, { ...want, dry: false, fingerprint: 'fp-1', account: ACCOUNT }]);
+  for (const [action, label] of [
+    ['action_block', 'Block'], ['action_allow', 'Allow'], ['action_log', 'Log only'],
+    ['action_redirect', 'Redirect'], ['action_block_nolog', 'Block without logging'], ['action_redirect_nolog', 'Redirect without logging'],
+  ]) await test.step(label, async () => {
+    sent.length = 0;
+    const to = action.startsWith('action_redirect') ? 'notice-page' : '';
+    await review(page, 'one.example\ntwo.example', { action, page: to, position: '1' });
+    const want = { domains: ['one.example', 'two.example'], list: { name: 'picked' }, policy_id: 7, action, ...(to ? { redirect_name: to } : {}), position: 1, risky_ok: [], unchecked_ok: false };
+    expect(sent).toEqual([{ ...want, dry: true }]);
+    // The policy's own rules stand in their order around the new one.
+    await expect(page.locator('ol').filter({ hasText: '(new)' }).locator('li')).toHaveText(['Base (named feed), Block', `picked, ${label}${to ? ' to notice-page' : ''} (new)`, 'vip, Redirect to notice-page']);
+    await apply(page).dblclick();
+    await expectStep(wizard(page), 5, 'Done');
+    expect(sent).toEqual([{ ...want, dry: true }, { ...want, dry: false, fingerprint: 'fp-1', account: ACCOUNT }]);
+    // The next action starts on a page opened afresh.
+    await page.goto('about:blank');
+  });
 });
 
 test('2: the review says who else the list reaches, that only this policy does, or that it is not known', async ({ page }) => {

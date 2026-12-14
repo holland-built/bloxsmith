@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // New look, step 15a: Overview leads with the ranked list of what needs action,
 // beside what is known about the picked line. The rule behind most of these
@@ -386,77 +387,88 @@ test('300 problems: find any of them, 25 at a time, by keyboard, and come back t
   await expect(shown).toHaveCount(25);
 });
 
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]]) for (const theme of ['light', 'dark'] as const) for (const view of ['novice', 'advanced'] as const) {
-  test(`Overview fits and reads at ${width} wide, ${theme}, ${view}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
+for (const theme of ['light', 'dark'] as const) for (const view of ['novice', 'advanced'] as const) {
+  test(`Overview fits and reads at every width, ${theme}, ${view}`, async ({ page }) => {
+    const SIZES = [[1440, 900], [1000, 900], [720, 450], [390, 844]] as const;
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', v); }, [theme, view]);
     await installBaselineWorld(page);
-    const shot = async (name: string) => { if (process.env.LOOK15_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); };
+    const shot = async (name: string, width: number) => { if (process.env.LOOK15_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); };
     await open(page);
     await expect(page.locator('[data-panel-id="overview-hosts"]')).toContainText(/\d/, SLOW);
     await page.waitForTimeout(400);
-    expect(await still(page)).toBe(true);
-    await shot('problem');
-    // Small text on what it is drawn on, 4.5:1 or better.
-    const dim = await list(page).evaluate((root) => {
-      const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-      const px = (c: string) => { paint.clearRect(0, 0, 1, 1); paint.fillStyle = c; paint.fillRect(0, 0, 1, 1); return [...paint.getImageData(0, 0, 1, 1).data]; };
-      const lum = (c: number[]) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => { const v = c[i] / 255; return sum + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
-      return [...root.querySelectorAll<HTMLElement>('b, small, strong, p, dt, dd, a, h2, .ev-count, .ev-tag, .ev-extra, .br-line, [data-verdict]')].filter((e) => e.offsetWidth && e.textContent!.trim()).flatMap((e) => {
-        let at: Element | null = e; let back = [0, 0, 0, 0];
-        while (at && back[3] === 0) { back = px(getComputedStyle(at).backgroundColor); at = at.parentElement; }
-        const [a, b] = [lum(px(getComputedStyle(e).color)), lum(back)].sort((x, y) => y - x);
-        const ratio = (a + 0.05) / (b + 0.05);
-        return ratio < 4.5 ? [`${e.textContent!.slice(0, 30)} ${ratio.toFixed(2)}`] : [];
-      });
-    });
-    expect(dim).toEqual([]);
-    if (width <= 740) {
-      // The list is the page: name, one number and the state; the detail opens as a page of its own.
-      await expect(detail(page)).toBeHidden();
-      await expect(row(page, NETWORK).locator('.ev-state')).toHaveText('Nearly full');
-      await expect(row(page, NETWORK).locator('.ev-number')).toHaveText('98%');
-      await row(page, NETWORK).click();
-      await expect(detail(page)).toBeVisible();
-      await expect(list(page).locator('.ev-list')).toBeHidden();
-      for (const gone of [page.getByRole('navigation', { name: 'Start a job' }), page.locator('#br-also'), page.locator('#ov-charts-title')]) await expect(gone).toBeHidden();
-      await expect(detail(page).locator('.chart-address-key')).toContainText('249 of 254 used');
+    // First the page as it opens, at every width; then a line is opened at each.
+    for (const [width, height] of SIZES) await test.step(`as it opens, ${width} wide`, async () => {
+      await resizeTo(page, width, height);
       expect(await still(page)).toBe(true);
-      await shot('detail');
-      await detail(page).getByRole('button', { name: 'Back to the list' }).click();
-      await expect(row(page, NETWORK)).toBeFocused();
-    } else {
-      await row(page, NETWORK).click();
-      await page.mouse.move(0, 0);
-      await shot('network');
-    }
-    await page.keyboard.press('Tab');
-    const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
-    expect(ring).not.toBe('none');
+      await shot('problem', width);
+      // Small text on what it is drawn on, 4.5:1 or better.
+      const dim = await list(page).evaluate((root) => {
+        const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+        const px = (c: string) => { paint.clearRect(0, 0, 1, 1); paint.fillStyle = c; paint.fillRect(0, 0, 1, 1); return [...paint.getImageData(0, 0, 1, 1).data]; };
+        const lum = (c: number[]) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => { const v = c[i] / 255; return sum + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+        return [...root.querySelectorAll<HTMLElement>('b, small, strong, p, dt, dd, a, h2, .ev-count, .ev-tag, .ev-extra, .br-line, [data-verdict]')].filter((e) => e.offsetWidth && e.textContent!.trim()).flatMap((e) => {
+          let at: Element | null = e; let back = [0, 0, 0, 0];
+          while (at && back[3] === 0) { back = px(getComputedStyle(at).backgroundColor); at = at.parentElement; }
+          const [a, b] = [lum(px(getComputedStyle(e).color)), lum(back)].sort((x, y) => y - x);
+          const ratio = (a + 0.05) / (b + 0.05);
+          return ratio < 4.5 ? [`${e.textContent!.slice(0, 30)} ${ratio.toFixed(2)}`] : [];
+        });
+      });
+      expect(dim).toEqual([]);
+    });
+    for (const [width, height] of SIZES.toReversed()) await test.step(`a line opened, ${width} wide`, async () => {
+      await resizeTo(page, width, height);
+      if (width <= 740) {
+        // The list is the page: name, one number and the state; the detail opens as a page of its own.
+        await expect(detail(page)).toBeHidden();
+        await expect(row(page, NETWORK).locator('.ev-state')).toHaveText('Nearly full');
+        await expect(row(page, NETWORK).locator('.ev-number')).toHaveText('98%');
+        await row(page, NETWORK).click();
+        await expect(detail(page)).toBeVisible();
+        await expect(list(page).locator('.ev-list')).toBeHidden();
+        for (const gone of [page.getByRole('navigation', { name: 'Start a job' }), page.locator('#br-also'), page.locator('#ov-charts-title')]) await expect(gone).toBeHidden();
+        await expect(detail(page).locator('.chart-address-key')).toContainText('249 of 254 used');
+        expect(await still(page)).toBe(true);
+        await shot('detail', width);
+        await detail(page).getByRole('button', { name: 'Back to the list' }).click();
+        await expect(row(page, NETWORK)).toBeFocused();
+      } else {
+        await row(page, NETWORK).click();
+        await page.mouse.move(0, 0);
+        await shot('network', width);
+      }
+      await page.keyboard.press('Tab');
+      const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
+      expect(ring).not.toBe('none');
+    });
   });
 }
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark'] as const) {
-  test(`the healthy and the failed page fit at ${width} wide, ${theme}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+for (const theme of ['light', 'dark'] as const) {
+  test(`the healthy and the failed page fit, ${theme}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((t) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', 'novice'); }, theme);
-    const shot = async (name: string) => { if (process.env.LOOK15_SHOTS) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-novice.png`, fullPage: true }); };
+    const fits = async (name: string) => {
+      for (const width of [1440, 390]) {
+        await resizeTo(page, width, 900);
+        expect(await still(page), `${name} at ${width}`).toBe(true);
+        if (process.env.LOOK15_SHOTS) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-novice.png`, fullPage: true });
+      }
+    };
     await calm(page);
     await open(page);
     await expect(heading(page)).toHaveText(/^Nothing needs action/);
     await page.waitForTimeout(400);
-    expect(await still(page)).toBe(true);
-    await shot('healthy');
+    await fits('healthy');
     await page.route('**/api/hub/security*', (r) => json(r, { error: 'Infoblox did not answer' }, 400));
     await page.route('**/api/data', (r) => json(r, { error: 'Infoblox did not answer' }, 400));
     await page.reload();
     await expect(failed(page, 'security')).toBeVisible(SLOW);
     await expect(failed(page, 'inventory')).toBeVisible();
     await page.waitForTimeout(400);
-    expect(await still(page)).toBe(true);
-    await shot('failed');
+    await fits('failed');
   });
 }
 

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import { pickOption } from './pick-option';
 import { ACCOUNT, demoWorld, faults, json, KIT, NAME, sse, switchAccount } from './demo-world';
+import { eachLook } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
 // New look, step 12b: labs, runs and teardown. Each removal names its account
@@ -314,16 +315,18 @@ test('8, 9: the old addresses still open their pages, and a look-only account de
 // Pictures: LOOK_12B_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_12B_PICTURES;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]] as const) {
-  test(`7, 10: lab and runs read and fit at ${width}px in ${theme}, with no thick edge`, async ({ page }) => {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+  test(`7, 10: lab and runs read and fit ${on}, in light and dark, with no thick edge`, async ({ page }) => {
     test.setTimeout(120_000);
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     const { lab } = await labs(page, [LAB], { runs: [KIT] });
     lab.teardown = () => ({ ok: false, error: 'some things were left in place', build: gone(LAB, 'remove-failed', ['Grid network 10.20.0.0/24: it now holds things this build did not make: printer'], ['10.20.0.0/24']) });
-    const look = async (name: string) => {
-      expect(await faults(page, 'main'), name).toEqual([]);
+    // No step has one edge thicker than the others.
+    const plainSteps = async (where: string) => expect(await page.getByRole('navigation', { name: 'Wizard steps' }).getByRole('button').evaluateAll((els) => els.map((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]; }).filter((b) => new Set(b).size > 1)), where).toEqual([]);
+    const look = (name: string) => eachLook(page, sizes, async (width, _height, theme) => {
+      expect(await faults(page, 'main'), `${name} at ${width}px in ${theme}`).toEqual([]);
+      if (name === 'lab') await plainSteps(`${width}px in ${theme}`);
       if (!PICTURES) return;
       await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
       for (const to of ['Advanced', 'Novice'] as const) {
@@ -331,14 +334,12 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
         await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
         await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${to.toLowerCase()}-app.png`, fullPage: true });
       }
-    };
+    });
     await page.goto('/#demos?show=runs');
     await expect(page.locator('main')).toContainText('Demo for lakeside');
     await look('runs');
     await page.goto('/#lab');
     await expect(note(page).first()).toContainText('Account2001');
-    const steps = page.getByRole('navigation', { name: 'Wizard steps' }).getByRole('button');
-    expect(await steps.evaluateAll((els) => els.map((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]; }).filter((b) => new Set(b).size > 1))).toEqual([]);
     await expect(page.getByRole('navigation', { name: 'Wizard steps' }).locator('[aria-current="step"]')).toHaveText('1 Who and where');
     await look('lab');
     const lines = page.getByRole('button', { name: 'Acme', exact: true });

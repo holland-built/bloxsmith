@@ -81,7 +81,18 @@ bash scripts/check-ui-dist.sh --fix  # copy ui/dist into go/web, then commit go/
 
 Six old CI runs failed on that check because `go/web` was not rebuilt before the push. GitHub runs no checks now, so this script is the only thing that catches it before a release.
 
-Browser tests run on the test server: `~/.claude/shared/pw-remote.sh scripts/e2e.sh tests/<spec>`.
+Browser tests run on the test server, app and browsers together, through `scripts/suite.sh`. It tests a
+packed copy, so you can keep editing and committing while it runs:
+
+```bash
+bash scripts/suite.sh pack "$PWD" /tmp/<name>.tgz       # builds the UI and a Linux server, about 20 seconds
+~/.claude/shared/pw-remote.sh bash scripts/suite.sh run "$PWD" /tmp/<name>.tgz tests/<spec> --workers=4 --retries=0
+```
+
+For the full set before a release, run `--shard=1/3`, `2/3` and `3/3` side by side with
+`PW_REMOTE_TIMEOUT_MIN=60`. Between fixes rerun only the failed and touched files. A test that fails
+once gets `--repeat-each=10` before anyone calls it unsteady: on 2026-12-13 that showed a real fault.
+`scripts/e2e.sh` is the older, slower way, where the app runs on the Mac.
 
 ## Agent skills
 

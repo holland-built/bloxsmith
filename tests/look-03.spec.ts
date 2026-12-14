@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { HEALTH_REPORT, installBaselineWorld, installFixtures } from './page-fixtures';
+import { inBothThemes } from './theme-helpers';
 
 // New look, step 3: two things people misread.
 // 1. Overview said "Security not checked" beside real threat counts, because the
@@ -16,12 +17,13 @@ const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key 
 const reading = (page: Page) => page.locator('[data-security-reading]');
 const report = (page: Page) => page.locator('[data-health-report]');
 const problem = (page: Page) => report(page).locator('.hr-problem').filter({ hasText: 'Zones need another name server' });
-const theme = (page: Page, mode: string) => page.addInitScript(t => localStorage.setItem('theme', t), mode);
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-const SHOTS = 'mockups/look-03';
+// Pictures for the reviewer, only when asked: LOOK03_SHOTS=<folder>.
+const SHOTS = process.env.LOOK03_SHOTS;
 const shot = async (page: Page, name: string) => {
+  if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  await inBothThemes(page, async (mode) => { await page.screenshot({ path: `${SHOTS}/${name}-${mode}.png`, fullPage: true }); });
 };
 
 const LONG = 'gm01-primary-grid-master-data-centre-north.corp.baseline.example';
@@ -225,29 +227,29 @@ test('a late report or map from the account before is ignored', async ({ page })
   await expect(report(page)).not.toContainText('Verdict for account A.');
 });
 
-for (const mode of ['light', 'dark']) {
-  for (const width of [1440, 1000, 390]) test(`${mode} ${width}px pages fit and are photographed`, async ({ page }) => {
-    await theme(page, mode);
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await openReport(page);
-    expect(await noSidewaysScroll(page)).toBe(true);
-    // Short values stay in one piece when a long name needs the room.
-    const address = report(page).getByRole('cell', { name: '10.0.0.1', exact: true }).locator('span');
-    expect((await address.evaluate(el => el.getClientRects().length))).toBe(1);
-    await shot(page, `report-${width}-${mode}`);
-    await installBaselineWorld(page);
-    await page.goto('/#overview');
-    await expect(page.locator('[data-problem="security"]')).toBeVisible(SLOW);
-    await expect(page.locator('[data-panel-id="overview-services"]')).toBeVisible();
-    await shot(page, `overview-${width}-${mode}`);
-    expect(await noSidewaysScroll(page)).toBe(true);
-    await expect(reading(page)).toBeVisible();
-  });
+for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000, 390]) test(`${mode} ${width}px pages fit`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: mode });
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await openReport(page);
+  expect(await noSidewaysScroll(page)).toBe(true);
+  // Short values stay in one piece when a long name needs the room.
+  const address = report(page).getByRole('cell', { name: '10.0.0.1', exact: true }).locator('span');
+  expect((await address.evaluate(el => el.getClientRects().length))).toBe(1);
+  await shot(page, `report-${width}`);
+  await installBaselineWorld(page);
+  await page.goto('/#overview');
+  await expect(page.locator('[data-problem="security"]')).toBeVisible(SLOW);
+  await expect(page.locator('[data-panel-id="overview-services"]')).toBeVisible();
+  await shot(page, `overview-${width}`);
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await expect(reading(page)).toBeVisible();
+});
 
-  test(`${mode} phone report keeps each member beside its status and the licence table inside`, async ({ page }) => {
-    await theme(page, mode);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openReport(page);
+test('the phone report: members beside their status, all of it on paper, and a long list that opens by keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openReport(page);
+
+  await test.step('each member is beside its status and the licence table is inside', async () => {
     const members = report(page).getByRole('table', { name: 'corp-grid members', exact: true }).getByRole('row');
     for (const [name, status] of [[LONG, 'Online'], ['dns01.corp.example', 'offline'], ['dns02.corp.example', "Couldn't tell"]]) {
       const row = members.filter({ hasText: name });
@@ -270,28 +272,27 @@ for (const mode of ['light', 'dark']) {
     expect(await noSidewaysScroll(page)).toBe(true);
   });
 
-  test(`${mode} phone print has all 63 names once and the passed checks, on white, with nothing opened`, async ({ page }) => {
-    await theme(page, mode);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openReport(page);
+  await test.step('print has all 63 names once and the passed checks, on white in both themes, with nothing opened', async () => {
     const reads: string[] = [];
     page.on('request', r => { if (/health-report|topology/.test(r.url())) reads.push(r.url()); });
     await page.emulateMedia({ media: 'print' });
-    const paper = await report(page).evaluate(el => (el as HTMLElement).innerText);
-    const names = paper.match(/zone-\d+\.example/g) ?? [];
-    expect(names).toEqual(Array.from({ length: 63 }, (_, i) => `zone-${i + 1}.example`));
-    expect(paper).not.toMatch(/and \d+ more/);
-    for (const words of ['1 check passed', 'Members have names and addresses', LONG, '✓ Online', '▲ offline', '2027-12-10', 'What this report could not see']) expect(paper).toContain(words);
-    for (const part of [page.locator('body'), report(page), problem(page)]) await expect(part).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    fs.mkdirSync(SHOTS, { recursive: true });
-    await page.pdf({ path: `${SHOTS}/report-print-${mode}.pdf`, preferCSSPageSize: true, printBackground: true });
+    await inBothThemes(page, async (mode) => {
+      const paper = await report(page).evaluate(el => (el as HTMLElement).innerText);
+      const names = paper.match(/zone-\d+\.example/g) ?? [];
+      expect(names).toEqual(Array.from({ length: 63 }, (_, i) => `zone-${i + 1}.example`));
+      expect(paper).not.toMatch(/and \d+ more/);
+      for (const words of ['1 check passed', 'Members have names and addresses', LONG, '✓ Online', '▲ offline', '2027-12-10', 'What this report could not see']) expect(paper).toContain(words);
+      for (const part of [page.locator('body'), report(page), problem(page)]) await expect(part).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      if (SHOTS) {
+        fs.mkdirSync(SHOTS, { recursive: true });
+        await page.pdf({ path: `${SHOTS}/report-print-${mode}.pdf`, preferCSSPageSize: true, printBackground: true });
+      }
+    });
     expect(reads).toEqual([]);
+    await page.emulateMedia({ media: null, colorScheme: 'light' });
   });
 
-  test(`${mode} a long affected list starts folded and opens by keyboard to the first 50`, async ({ page }) => {
-    await theme(page, mode);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openReport(page);
+  await test.step('a long affected list starts folded and opens by keyboard to the first 50', async () => {
     const fold = problem(page).locator('details');
     const control = fold.locator('summary');
     await expect(problem(page)).toContainText('Medium');
@@ -302,7 +303,7 @@ for (const mode of ['light', 'dark']) {
     await expect(report(page).locator('.hr-problem').first().getByText('No candidate found')).toBeVisible();
     for (let i = 0; i < 80 && !(await control.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
-    expect(await control.evaluate(el => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' || s.boxShadow !== 'none'; })).toBe(true);
+    await inBothThemes(page, async () => { expect(await control.evaluate(el => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' || s.boxShadow !== 'none'; })).toBe(true); });
     const requests: string[] = [];
     page.on('request', r => { if (/health-report|topology/.test(r.url()) || r.method() !== 'GET') requests.push(`${r.method()} ${r.url()}`); });
     await page.keyboard.press('Enter');
@@ -321,4 +322,4 @@ for (const mode of ['light', 'dark']) {
     await page.keyboard.press('Enter');
     await expect(passed.getByText('Members have names and addresses')).toBeVisible();
   });
-}
+});

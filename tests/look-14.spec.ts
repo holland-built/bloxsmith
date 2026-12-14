@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, FIXED_NOW } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // The customer presentation, /present.html: made-up data only, and no way to
 // send a request. Nothing here fakes an answer for that page, because a fake
@@ -60,6 +61,7 @@ const row = (page: Page, name: string | RegExp) => page.locator('.pv-list').getB
 const detail = (page: Page) => page.locator('.pv-detail');
 
 test('the whole presentation asks for nothing but its own files', async ({ page, context }) => {
+  test.setTimeout(90_000); // every repeat in 90 minutes of the page's clock really runs
   // First prove the watcher sees a live page's requests.
   const live = await context.newPage();
   const seen = watch(live);
@@ -411,19 +413,19 @@ test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', a
     await expect(h1).toHaveText(title);
     await expect(notes).toBeHidden();
     // Far past the planned time: it counts, and stays where it is.
-    await page.clock.runFor('10:00');
+    await page.clock.fastForward('10:00');
     await expect(bar(page)).toContainText(at);
     const time = `${(i + 1) * 10}:00 used`;
     await expect(used).toHaveText(time);
     await press(page, 'Pause');
-    await page.clock.runFor('05:00');
+    await page.clock.fastForward('05:00');
     await page.reload();
     await expect(h1).toHaveText(title);
     await expect(bar(page)).toContainText(at);
     await expect(used).toHaveText(time);
     await expect(notes).toBeHidden();
     await press(page, 'Leave');
-    await page.clock.runFor('05:00');
+    await page.clock.fastForward('05:00');
     await page.getByRole('button', { name: `Resume · Stop ${i + 4}` }).click();
     await expect(h1).toHaveText(title);
     await expect(used).toHaveText(time);
@@ -675,8 +677,8 @@ test('the light or dark choice stays in this tab and never changes the live app'
   expect(await saved(fresh)).toBe('dark');
 });
 
-for (const width of [1440, 1000, 390]) {
-  test(`Tab follows the header as it is drawn, at ${width} wide`, async ({ page }) => {
+test('Tab follows the header as it is drawn, at three widths', async ({ page }) => {
+  for (const width of [1440, 1000, 390]) await test.step(`${width} wide`, async () => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(PAGE);
     const stops: { name: string; top: number; left: number }[] = [];
@@ -694,58 +696,67 @@ for (const width of [1440, 1000, 390]) {
     expect(names).toEqual(width > 940 ? ['My real network', 'Dark mode'] : ['Menu', 'Dark mode', 'My real network']);
     expect(names).toEqual([...stops].sort((a, b) => a.top - b.top || a.left - b.left).map((s) => s.name));
   });
-}
+});
 
-// 720x450 is a 1440x900 window at 200% zoom.
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 568]]) {
-  for (const theme of ['light', 'dark']) {
-    test(`fits and stays readable at ${width} by ${height}, ${theme}`, async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-      await page.setViewportSize({ width, height });
-      await page.goto(PAGE);
-      const check = async (where: string) => {
-        const out = await page.evaluate(() => {
-          const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
-          const lum = (c: number[]) => c.slice(0, 3).map((v) => v / 255)
-            .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-          const weak: string[] = [];
-          for (const el of document.querySelectorAll<HTMLElement>('body *')) {
-            if (!el.offsetParent || !el.checkVisibility()) continue;
-            if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
-            let at: HTMLElement | null = el;
-            while (at && rgb(getComputedStyle(at).backgroundColor)[3] === 0) at = at.parentElement;
-            const bg = rgb(getComputedStyle(at ?? document.body).backgroundColor);
-            const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(bg)].sort((x, y) => y - x);
-            const ratio = (a + 0.05) / (b + 0.05);
-            if (ratio < 4.5) weak.push(`${el.textContent!.trim().slice(0, 30)} ${ratio.toFixed(2)}`);
-          }
-          return { weak, wide: document.documentElement.scrollWidth - innerWidth };
-        });
-        expect(out.weak, where).toEqual([]);
-        expect(out.wide, where).toBeLessThanOrEqual(0);
-      };
-      await check('readiness');
-      await page.getByRole('button', { name: 'Start', exact: true }).click();
-      for (let n = 1; n <= 7; n++) {
-        await expect(bar(page)).toContainText(`Stop ${n} of 7`);
-        await check(`stop ${n}`);
-        const list = page.getByRole('button', { name: 'Back to list' });
-        if (await list.isVisible()) {
-          await list.click();
-          await check(`stop ${n}, the list`);
-        }
-        if (n === 3) {
-          const last = row(page, /baseline-host-l/);
-          await last.scrollIntoViewIfNeeded();
-          await last.click();
-          await expect(detail(page)).toContainText('10.130.0.');
-          await check('server detail');
-        }
-        if (n < 7) await press(page, 'Next');
+// 720x450 is a 1440x900 window at 200% zoom. One walk through the stops: each
+// screen is measured at every size before the next one opens.
+const SIZES = [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 568]] as const;
+for (const theme of ['light', 'dark']) {
+  test(`fits and stays readable at every size, ${theme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await page.goto(PAGE);
+    const measure = () => page.evaluate(() => {
+      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+      const lum = (c: number[]) => c.slice(0, 3).map((v) => v / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const weak: string[] = [];
+      for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+        if (!el.offsetParent || !el.checkVisibility()) continue;
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+        let at: HTMLElement | null = el;
+        while (at && rgb(getComputedStyle(at).backgroundColor)[3] === 0) at = at.parentElement;
+        const bg = rgb(getComputedStyle(at ?? document.body).backgroundColor);
+        const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(bg)].sort((x, y) => y - x);
+        const ratio = (a + 0.05) / (b + 0.05);
+        if (ratio < 4.5) weak.push(`${el.textContent!.trim().slice(0, 30)} ${ratio.toFixed(2)}`);
       }
-      for (const fold of ['Each day', 'Each server']) await page.getByText(fold, { exact: true }).click();
-      await check('stop 7, all open');
+      return { weak, wide: document.documentElement.scrollWidth - innerWidth };
     });
-  }
+    /** The screen as it stands, at every size. */
+    const check = async (where: string) => {
+      for (const [width, height] of SIZES) {
+        await resizeTo(page, width, height);
+        const out = await measure();
+        expect(out.weak, `${where} at ${width}`).toEqual([]);
+        expect(out.wide, `${where} at ${width}`).toBeLessThanOrEqual(0);
+      }
+    };
+    /** Where a detail covers the list, the list is measured too. The last size is a narrow one. */
+    const theList = async (where: string) => {
+      const list = page.getByRole('button', { name: 'Back to list' });
+      if (await list.isVisible()) {
+        await list.click();
+        await check(`${where}, the list`);
+      }
+    };
+    await check('readiness');
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    for (let n = 1; n <= 7; n++) await test.step(`stop ${n}`, async () => {
+      await expect(bar(page)).toContainText(`Stop ${n} of 7`);
+      await check(`stop ${n}`);
+      await theList(`stop ${n}`);
+      if (n === 3) {
+        const last = row(page, /baseline-host-l/);
+        await last.scrollIntoViewIfNeeded();
+        await last.click();
+        await expect(detail(page)).toContainText('10.130.0.');
+        await check('server detail');
+      }
+      if (n < 7) await press(page, 'Next');
+    });
+    for (const fold of ['Each day', 'Each server']) await page.getByText(fold, { exact: true }).click();
+    await check('stop 7, all open');
+  });
 }

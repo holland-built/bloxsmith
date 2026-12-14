@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
+import { inBothThemes } from './theme-helpers';
 import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
 
 // Step 4b of the new look: the index pages Investigate, Demos and Reports, and
@@ -57,7 +58,7 @@ const BODY: Record<string, string> = {
 
 for (const id of IDS) {
   const [title, columns] = INDEX[id];
-  test(`9: ${title} lists its pages in two groups, and every link opens the real page and comes back`, async ({ page }) => {
+  test(`9 and 12: ${title} lists its pages in two groups, every link opens the real page and comes back, and Help opens its own section`, async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#${id}`);
@@ -78,6 +79,19 @@ for (const id of IDS) {
       await page.goBack();
       await expect(page.locator('main h1')).toHaveText(title);
     }
+
+    await test.step('12: Help opens its own section and gives focus back', async () => {
+      const help = page.getByRole('button', { name: 'Help for this page' });
+      await help.click();
+      const panel = page.getByRole('dialog');
+      await expect(panel.getByRole('heading', { level: 2, name: `Help: ${title}`, exact: true })).toBeVisible();
+      for (const text of ['What it is for:', 'When to use it:', 'What it can change:', 'How do I']) await expect(panel).toContainText(text);
+      if (id === 'demos') await expect(panel).toContainText('every page under Prepare a demo account makes real changes');
+      if (id === 'investigate') await expect(panel).toContainText('can change your Infoblox');
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect(help).toBeFocused();
+    });
   });
 
   test(`11: opening ${title} from its name in the menu lands, announces, marks and still folds`, async ({ page }) => {
@@ -109,21 +123,6 @@ for (const id of IDS) {
     await page.reload();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
   });
-
-  test(`12: Help on ${title} opens its own section and gives focus back`, async ({ page }) => {
-    await world(page);
-    await page.goto(`/#${id}`);
-    const help = page.getByRole('button', { name: 'Help for this page' });
-    await help.click();
-    const panel = page.getByRole('dialog');
-    await expect(panel.getByRole('heading', { level: 2, name: `Help: ${title}`, exact: true })).toBeVisible();
-    for (const text of ['What it is for:', 'When to use it:', 'What it can change:', 'How do I']) await expect(panel).toContainText(text);
-    if (id === 'demos') await expect(panel).toContainText('every page under Prepare a demo account makes real changes');
-    if (id === 'investigate') await expect(panel).toContainText('can change your Infoblox');
-    await page.keyboard.press('Escape');
-    await expect(panel).toHaveCount(0);
-    await expect(help).toBeFocused();
-  });
 }
 
 test('11: the phone menu opens an index from its group name, in keyboard order', async ({ page }) => {
@@ -150,7 +149,7 @@ test('6: the indexes ask the server for nothing, and polling is the same as on t
   await page.clock.install();
   const calls: string[] = [];
   page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) calls.push(`${r.method()} ${u.pathname}`); });
-  const minutes = async (n: number) => { for (let t = 0; t < n * 60; t += 5) { await page.clock.runFor(5_000); await page.waitForTimeout(30); } };
+  const minutes = async (n: number) => { for (let t = 0; t < n * 60; t += 15) { await page.clock.runFor(15_000); await page.waitForTimeout(30); } };
   // Only the shell's own reads: the account, the switches, the status dot, the logo and the update check.
   const SHELL = ['GET /api/brand', 'GET /api/data', 'GET /api/update/check', 'GET /api/vault/status', 'GET /api/vault/write-target'];
   // Search result with nothing searched for is the shell and nothing else, on 4a and here.
@@ -421,37 +420,38 @@ for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos
   expect(before.map((c) => (c as { body: { job: string; dry: boolean } }).body.dry)).toEqual(writable ? [true, false] : [true]);
   expect((before[0] as { body: { job: string } }).body.job).toBe('demo');
 });
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]] as const) {
-  test(`13: the indexes fit and read at ${width}x${height} in ${theme}`, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]] as const) {
+  test(`13: the indexes fit and read at ${width}x${height} in light and dark`, async ({ page }) => {
     await world(page);
     // 720 by 450 is a 1440 by 900 window at 200% zoom.
     await page.setViewportSize({ width, height });
     for (const id of IDS) {
       await page.goto(`/#${id}`);
       await expect(page.locator('main h1')).toHaveText(INDEX[id][0]);
-      expect(await sideways(page), id).toBeLessThanOrEqual(0);
-      const lefts = await index(page).locator('section').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-      expect(new Set(lefts).size, `${id} columns`).toBe(width >= 768 ? 2 : 1);
-      const bad = await index(page).evaluate((el) => {
-        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-        const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
-        const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
-        return [...el.querySelectorAll('h2, a strong, .page-index-text span, .page-index-real, .page-index-real strong')].map((node) => {
-          let back: Element | null = node;
-          while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
-          const [lo, hi] = [lum(getComputedStyle(node).color), lum(back ? getComputedStyle(back).backgroundColor : '#fff')].sort((a, b) => a - b);
-          return { text: node.textContent, ratio: (hi + 0.05) / (lo + 0.05), cut: node.scrollWidth - node.clientWidth > 1 };
-        }).filter((x) => x.ratio < 4.5 || x.cut);
-      });
-      expect(bad, id).toEqual([]);
       const first = index(page).locator('a').first();
-      await first.focus();
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Shift+Tab');
-      await expect(first).toBeFocused();
-      expect(await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
+      await inBothThemes(page, async (theme) => {
+        expect(await sideways(page), id).toBeLessThanOrEqual(0);
+        const lefts = await index(page).locator('section').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+        expect(new Set(lefts).size, `${id} columns`).toBe(width >= 768 ? 2 : 1);
+        const bad = await index(page).evaluate((el) => {
+          const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+          const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+          const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
+          return [...el.querySelectorAll('h2, a strong, .page-index-text span, .page-index-real, .page-index-real strong')].map((node) => {
+            let back: Element | null = node;
+            while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
+            const [lo, hi] = [lum(getComputedStyle(node).color), lum(back ? getComputedStyle(back).backgroundColor : '#fff')].sort((a, b) => a - b);
+            return { text: node.textContent, ratio: (hi + 0.05) / (lo + 0.05), cut: node.scrollWidth - node.clientWidth > 1 };
+          }).filter((x) => x.ratio < 4.5 || x.cut);
+        });
+        expect(bad, `${id} in ${theme}`).toEqual([]);
+        await first.focus();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        await expect(first).toBeFocused();
+        expect(await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
+        await first.evaluate((el) => (el as HTMLElement).blur());
+      });
     }
     if (width < 768) await page.locator('header button[data-menu]').click();
     // In a window under 480px high the drawer's foot scrolls with its list. Tried
@@ -647,49 +647,56 @@ test('R4: with Product off neither search offers the AI, a chart or an address f
   await expect(page.getByRole('search')).toContainText('Enter: Look it up');
 });
 
-for (const [typed, says, url] of [
-  ['Reports', 'Reports', /#reports$/], ['Investigate', 'Investigate', /#investigate$/],
-  ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
-] as const) test(`R5: the header box opens "${typed}" by name, as quick search does`, async ({ page }) => {
+test('R5: the header box opens a page by its new or old name, as quick search does', async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const box = page.locator('[data-onebox]');
-  await box.fill(typed);
-  await expect(page.getByRole('search')).toContainText(`Enter: ${says}`);
-  await page.keyboard.press('ControlOrMeta+k');
-  const palette = page.getByRole('dialog', { name: 'Command palette' });
-  await palette.locator('input').fill(typed);
-  await expect(palette.getByRole('option').first()).toContainText(says);
-  await page.keyboard.press('Escape');
-  await box.press('Enter');
-  await expect(page).toHaveURL(url);
+  for (const [typed, says, url] of [
+    ['Reports', 'Reports', /#reports$/], ['Investigate', 'Investigate', /#investigate$/],
+    ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
+  ] as const) await test.step(typed, async () => {
+    await expect(page.locator('main h1').first()).toHaveText('Overview');
+    await box.fill(typed);
+    await expect(page.getByRole('search')).toContainText(`Enter: ${says}`);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await palette.locator('input').fill(typed);
+    await expect(palette.getByRole('option').first()).toContainText(says);
+    await page.keyboard.press('Escape');
+    await box.press('Enter');
+    await expect(page).toHaveURL(url);
+    await page.evaluate(() => { location.hash = '#overview'; });
+  });
 });
 
-for (const width of [1440, 1000, 390]) test(`R7: ${width}px: Tab visits the header in the order it reads`, async ({ page }) => {
+test('R7: Tab visits the header in the order it reads, at every width', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width, height: 844 });
   await page.goto('/#reports');
-  await expect(page.locator('header button.frame-conn')).toBeVisible();
-  // The page must be there for Tab to leave the header, or it goes round again.
-  await expect(page.locator('main').locator('a, button').first()).toBeVisible();
-  await page.locator('.frame-skip').focus();
-  const stops: { name: string; x: number; y: number }[] = [];
-  for (let i = 0; i < 90; i++) {
-    await page.keyboard.press('Tab');
-    const at = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement;
-      const b = el.getBoundingClientRect();
-      return { header: !!el.closest('header.frame-top'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: b.y + b.height / 2 };
-    });
-    if (at.main) break;
-    if (at.header) stops.push({ name: at.name, x: at.x, y: at.y });
-  }
-  expect(stops.length, JSON.stringify(stops)).toBeGreaterThanOrEqual(6);
-  for (let i = 1; i < stops.length; i++) {
-    const [a, b] = [stops[i - 1], stops[i]];
-    expect(Math.abs(a.y - b.y) < 12 ? b.x > a.x : b.y > a.y, `${a.name} then ${b.name}: ${JSON.stringify(stops)}`).toBe(true);
-  }
+  for (const width of [1440, 1000, 390]) await test.step(`${width}px`, async () => {
+    await page.setViewportSize({ width, height: 844 });
+    await frames(page);
+    await expect(page.locator('header button.frame-conn')).toBeVisible();
+    // The page must be there for Tab to leave the header, or it goes round again.
+    await expect(page.locator('main').locator('a, button').first()).toBeVisible();
+    await page.locator('.frame-skip').focus();
+    const stops: { name: string; x: number; y: number }[] = [];
+    for (let i = 0; i < 90; i++) {
+      await page.keyboard.press('Tab');
+      const at = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const b = el.getBoundingClientRect();
+        return { header: !!el.closest('header.frame-top'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: b.y + b.height / 2 };
+      });
+      if (at.main) break;
+      if (at.header) stops.push({ name: at.name, x: at.x, y: at.y });
+    }
+    expect(stops.length, JSON.stringify(stops)).toBeGreaterThanOrEqual(6);
+    for (let i = 1; i < stops.length; i++) {
+      const [a, b] = [stops[i - 1], stops[i]];
+      expect(Math.abs(a.y - b.y) < 12 ? b.x > a.x : b.y > a.y, `${a.name} then ${b.name}: ${JSON.stringify(stops)}`).toBe(true);
+    }
+  });
 });
 
 test('R7: resizing the window keeps the cursor and the text in Search', async ({ page }) => {
