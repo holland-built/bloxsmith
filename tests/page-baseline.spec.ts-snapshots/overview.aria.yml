@@ -217,9 +217,9 @@
     - 'button "About: License inventory"': "About: ⓘ"
     - 'button "Options: License inventory"'
     - text: No licenses found
-    - heading "Licence use" [level=2]
-    - 'button "About: Licence use"': "About: ⓘ"
-    - 'button "Options: Licence use"'
+    - heading "License use" [level=2]
+    - 'button "About: License use"': "About: ⓘ"
+    - 'button "Options: License use"'
     - paragraph: tokens used, by pool
     - region "Management":
       - heading "Management" [level=3]

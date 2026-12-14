@@ -7,7 +7,7 @@ import Tip from '../components/Tip.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
-import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, fullNumbersFit, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownRows, validRows } from './chartLayout.js'
+import { barLayout, barLabelPosition, describeChartPoints, printed, labelFormat, labelIndices, minimumBar, partTotal, fullNumbersFit, sidewaysSegments, stackBox, stackRows, timeRows, upDownBox, upDownLabelled, upDownRows, validRows } from './chartLayout.js'
 
 // Recharts stays behind Chart's lazy import. Sideways bars use normal text so
 // a long name can wrap above its track without losing either end.
@@ -102,7 +102,7 @@ export default function CategoryBars({ type, label, data = [], unit, tickFormat,
   const numberLabel = part => props => {
     const row = rows[props.index]
     const selected = upDown ? labelIndices(rows.map(r => ({ value: r.source[part.sourceKey] })), width, measure, false, false, false, high - low || 1) : layout.labelIndices
-    if (!row || !selected.includes(props.index) || (stacked && lastPart(row) !== part.key)) return null
+    if (!row || !selected.includes(props.index) || (stacked && lastPart(row) !== part.key) || (upDown && !upDownLabelled(row, parts, part.key))) return null
     const value = upDown ? row.source[part.sourceKey] : row.value
     if (!Number.isFinite(value)) return null
     const text = prints[part.key](value)

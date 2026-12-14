@@ -11,7 +11,7 @@ export function licenceModel(data) {
       availability,
       tokens: availability === 'ok' ? pool.tokens : null,
       asOf: pool.as_of ?? null,
-      reason: pool.reason || (availability === 'error' ? 'The licence reading is unavailable.' : ''),
+      reason: pool.reason || (availability === 'error' ? 'The license reading is unavailable.' : ''),
       text: availability === 'error' ? "couldn't read"
         : availability === 'empty' ? 'No readings in the last 7 days'
           : `${pool.tokens.toLocaleString('en-GB')} tokens used`,

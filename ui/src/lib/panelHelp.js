@@ -76,7 +76,7 @@ export const PANEL_HELP = {
     look: 'Needs action, Review and OK have solid marks. An outlined mark means no data, not a healthy day.',
   },
   'license-inventory': {
-    what: 'Every Infoblox licence on this account, what it covers, when it runs out, and how many you hold.',
+    what: 'Every Infoblox license on this account, what it covers, when it runs out, and how many you hold.',
     look: 'Time Left turns amber under 90 days and red under 30. Sort by that column to see what expires soonest.',
   },
   'licence-use': {

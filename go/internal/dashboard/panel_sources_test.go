@@ -171,8 +171,8 @@ func TestPanelSources_MatchTheDocs(t *testing.T) {
 func TestAuditANoteLicenseSource(t *testing.T) {
 	for _, p := range PanelSources() {
 		if p.ID == "license-inventory" {
-			if p.Source != "the licence list" {
-				t.Fatalf("source = %q, want the licence list", p.Source)
+			if p.Source != "the license list" {
+				t.Fatalf("source = %q, want the license list", p.Source)
 			}
 			return
 		}
@@ -185,7 +185,7 @@ func TestPanelSourcesLicenceUse(t *testing.T) {
 	for _, p := range PanelSources() {
 		if p.ID == "licence-use" {
 			found = true
-			if p.Page != "Overview" || p.Name != "Licence use" || p.Kind != "cube" || p.Builder != "no" {
+			if p.Page != "Overview" || p.Name != "License use" || p.Kind != "cube" || p.Builder != "no" {
 				t.Fatalf("licence panel: %+v", p)
 			}
 		}
@@ -203,8 +203,8 @@ func TestPanelSourcesLicenceUse(t *testing.T) {
 		t.Fatal("TABS.md has no panel-sources markers")
 	}
 	for _, line := range strings.Split(PanelSourcesTable(), "\n") {
-		if strings.Contains(line, "| Licence use |") && !strings.Contains(string(doc)[i:j], line) {
-			t.Fatal("Licence use row missing or different in TABS.md")
+		if strings.Contains(line, "| License use |") && !strings.Contains(string(doc)[i:j], line) {
+			t.Fatal("License use row missing or different in TABS.md")
 		}
 	}
 }

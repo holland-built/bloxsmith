@@ -97,7 +97,7 @@ function MoreFacts({ report }) {
     <FactTable name="Service inventory" section={report.service_inventory} data={rows(report.service_inventory?.data?.service_types)} columns={[
       ['Service type', r => r],
     ]} />
-    <FactTable name="Portal licences" section={report.portal_licences} data={rows(report.portal_licences?.data?.licenses)} columns={[
+    <FactTable name="Portal licenses" section={report.portal_licences} data={rows(report.portal_licences?.data?.licenses)} columns={[
       ['Name', r => r.name], ['SKU', r => r.sku], ['State', r => r.state], ['Packages', r => r.packages], ['Quantity', r => r.quantity], ['Expiry', r => r.expiry],
     ]} />
     <FactTable name="Overlapping address space" section={report.overlaps} data={rows(report.overlaps?.data?.groups).flatMap(g => rows(g.members).map(m => ({ ...m, range: g.range })))} columns={[

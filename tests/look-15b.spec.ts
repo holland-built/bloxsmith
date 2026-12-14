@@ -371,3 +371,28 @@ for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]]
   });
   });
 }
+
+test('an empty license list takes only its own room, no other panel moves, and it spells License one way', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await world(page); await views(page); await open(page);
+  const inventory = panel(page, 'license-inventory'); const use = panel(page, 'licence-use');
+  await expect(inventory).toContainText('No licenses found'); await expect(use).toContainText('12,480');
+  const boxes = () => Promise.all([...OLD, NUMBERS].filter((id) => id !== 'license-inventory').map((id) => panel(page, id).boundingBox()));
+  const [a, b] = [(await inventory.boundingBox())!, (await use.boundingBox())!];
+  expect(a.height).toBeLessThan(220);
+  expect(a.y).toBe(b.y);
+  const now = await boxes();
+  await inventory.evaluate((el) => { (el as HTMLElement).style.alignSelf = 'stretch'; });
+  expect(await boxes()).toEqual(now);
+  expect((await inventory.boundingBox())!.height).toBe(b.height);
+  await expect(use.getByRole('heading', { name: 'License use' })).toBeVisible();
+  expect(await page.locator('main').innerText()).not.toMatch(/licence/i);
+});
+
+test('Threat lookups: a part of 0 has no number on its bar, and no two numbers touch', async ({ page }) => {
+  await world(page); await open(page);
+  const numbers = panel(page, 'overview-threat-lookups').locator('.chart-number-label');
+  await expect(numbers).toHaveText(['120', '0']);
+  const boxes = await Promise.all((await numbers.all()).map(async (n) => (await n.boundingBox())!));
+  expect(boxes[0].x + boxes[0].width).toBeLessThan(boxes[1].x);
+});

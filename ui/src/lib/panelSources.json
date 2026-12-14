@@ -88,14 +88,14 @@
     "page": "Overview",
     "name": "License Inventory",
     "kind": "rest",
-    "source": "the licence list",
+    "source": "the license list",
     "builder": "no",
     "why": "it is a list, not a chart"
   },
   {
     "id": "licence-use",
     "page": "Overview",
-    "name": "Licence use",
+    "name": "License use",
     "kind": "cube",
     "source": "Infoblox's V1 token use records",
     "builder": "no",

@@ -99,9 +99,9 @@
               - cell "dns"
             - row "dhcp":
               - cell "dhcp"
-      - region "Portal licences":
-        - heading "Portal licences" [level=3]
-        - table "Portal licences":
+      - region "Portal licenses":
+        - heading "Portal licenses" [level=3]
+        - table "Portal licenses":
           - rowgroup:
             - row "Name SKU State Packages Quantity Expiry":
               - columnheader "Name"
@@ -185,7 +185,7 @@
           - text: Whether backups run and where they go
         - listitem:
           - text: Not read
-          - strong: Grid licences.
+          - strong: Grid licenses.
           - text: What is licensed and when it ends
         - listitem:
           - text: Not read

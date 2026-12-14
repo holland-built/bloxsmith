@@ -177,6 +177,8 @@
 .ov-service-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px }
 .ov-service-key > span { display: inline-flex; gap: 8px; align-items: center }
 .ov-service-key .ov-day { width: 12px; height: 12px; border-radius: 3px }
+/* An empty list takes only the room it needs, however tall the panel beside it. */
+.ov-charts [data-panel-id].ov-short { align-self: start }
 /* The menu takes about 250px, so three cards across need a window this wide. */
 @media (max-width: 1180px) {
   .ov-charts [data-card-grid] { --grid-tracks: 2; grid-template-columns: repeat(2, minmax(0, 1fr)) }

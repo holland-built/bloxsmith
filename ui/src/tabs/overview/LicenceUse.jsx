@@ -44,15 +44,15 @@ export default function LicenceUse({ panelId }) {
   const reading = id => <Reading pool={pool(id)} retry={() => retry(id)} loading={retrying.includes(id)} />
 
   return (
-    <Card panelId={panelId} span={2} fit={false} title="Licence use" className="record-panel">
+    <Card panelId={panelId} span={2} fit={false} title="License use" className="record-panel">
       <p className="text-muted mb-2">tokens used, by pool</p>
       {api.loading && !api.data ? <Skeleton h={220} /> : !readable ? (
-        <FeedUnavailable label="Couldn't read licence use" reason={api.error?.message || api.data?.reason} onRetry={() => retry(null)} />
+        <FeedUnavailable label="Couldn't read license use" reason={api.error?.message || api.data?.reason} onRetry={() => retry(null)} />
       ) : empty ? (
         <p role="status" className="py-3">Nothing on record yet. Infoblox has no token use on record in the last 7 days.</p>
       ) : (
         <>
-          {api.error && <FeedUnavailable label="Couldn't refresh licence use" reason="Showing the previous readings." onRetry={() => retry(null)} />}
+          {api.error && <FeedUnavailable label="Couldn't refresh license use" reason="Showing the previous readings." onRetry={() => retry(null)} />}
           <div>
             <section className="licence-pool" aria-label="Management">
               <div className="licence-reading"><h3 className="font-semibold">Management</h3>{reading('management')}</div>
