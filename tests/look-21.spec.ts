@@ -455,6 +455,27 @@ test('the list keeps the full width, also in a browser that remembers the narrow
   expect(pane.x).toBeGreaterThan(table.x + table.width);
 });
 
+test('the table heading and the corner buttons pass under the top bar, at every scroll', async ({ page }) => {
+  await world(page);
+  await open(page);
+  await expect(cell(page, 'edge-gw-001')).toBeVisible();
+  const covered = await page.evaluate(async () => {
+    const bad: string[] = [];
+    const bar = [...document.querySelectorAll('[data-view-switch] button, header input')];
+    for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight; y += 15) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => requestAnimationFrame(r));
+      for (const el of bar) {
+        const b = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        if (b.width && !el.contains(hit) && !hit?.contains(el)) bad.push(`${y}: ${hit?.textContent?.slice(0, 30)}`);
+      }
+    }
+    return bad;
+  });
+  expect(covered).toEqual([]);
+});
+
 test('J: the keyboard opens a device, closes it back to its row, and reaches the tick beside it', async ({ page }) => {
   await world(page);
   await open(page);

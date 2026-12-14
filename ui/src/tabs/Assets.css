@@ -85,6 +85,10 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 
 /* The list beside one device, as one panel (EvidenceList.css draws the box,
    Network.css makes it the panel's whole body). */
+/* A layer of its own, so the table's heading row and the corner buttons pass under
+   the app's top bar and never cover it. One, so its menu still opens over the
+   panels below. */
+.as-list { z-index: 1 }
 .as-list .ev-head > * + * { margin-top: 10px }
 .as-list .ev-title h2 { outline-offset: 4px }
 .as-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0 }
