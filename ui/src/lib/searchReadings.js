@@ -49,6 +49,36 @@ export function checkedLine(list) {
   return { at: read.length ? new Date(Math.min(...read.map((r) => r.at.getTime()))) : null, missing }
 }
 
+/**
+ * What can be said about how many IP spaces hold an address. `ipam` is that
+ * source's result, `subnet` is { state, truncated } with state one of ok |
+ * reading | failed | refused | v6 (never asked: the subnet search is IPv4 only).
+ * A read that failed or stopped early can hide a space, so the count is then a
+ * floor and the line says why. null when there is nothing worth a line.
+ */
+export function spacesLine(count, ipam, subnet) {
+  const why = []
+  if (ipam?.body?.truncated === true) why.push(`Only the first ${countOf(ipam.body.rows?.length ?? 0, 'address record')} could be read.`)
+  else if (ipam && !['ok', 'none', 'loading'].includes(ipam.state)) why.push('IP address management could not be read.')
+  if (subnet.truncated) why.push('Only the first subnets could be read.')
+  else if (subnet.state === 'failed' || subnet.state === 'refused') why.push('Subnets could not be read.')
+  const cut = why.length > 0
+  if (subnet.state === 'v6') why.push('Subnets are not looked up for IPv6.')
+  if (!ipam || ipam.state === 'loading' || subnet.state === 'reading') why.push('Still checking.')
+  if (count === 0) return null
+  if (count === 1) return cut ? { lead: 'This address is in at least 1 IP space.', rest: `Others could not be checked. ${why.join(' ')}` } : null
+  return why.length
+    ? { lead: `This address is in at least ${countOf(count, 'IP space')}.`, rest: `${why.join(' ')} It can be a different device in each.` }
+    : { lead: `This address is in ${countOf(count, 'IP space')}.`, rest: 'It can be a different device in each.' }
+}
+
+/** The words where a subnet would stand, when none is known for that IP space. */
+export function noSubnetWords({ state, truncated }) {
+  if (state === 'reading') return 'Checking its subnet…'
+  if (state === 'v6') return 'Subnet not looked up for IPv6'
+  return state === 'ok' && !truncated ? 'No subnet on record' : 'Subnet could not be read'
+}
+
 /** The IP spaces an address is in, each once: its subnet there, when one is known. */
 export function spacesOf(ipamRows = [], subnets = []) {
   const found = new Map()

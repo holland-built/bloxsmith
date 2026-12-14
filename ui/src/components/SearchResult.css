@@ -37,7 +37,7 @@
 
 /* Who had the address, beside one device. */
 .sr-address .ip-history { padding-block: 0; }
-.sr-address .ip-history > h3, .sr-device > h3 { margin-bottom: 12px; font-size: var(--text-title); line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+.sr-address .ip-history > h3, .sr-device > h3, .sr-open > h3 { margin-bottom: 12px; font-size: var(--text-title); line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
 .sr-device > p { margin-bottom: 12px; }
 .sr-open-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sr-open h4 { min-width: 0; font-size: var(--text-copy); line-height: 1.4; font-weight: 600; outline: none; }

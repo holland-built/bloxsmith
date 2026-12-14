@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { useApi, SLOW_COLD_TIMEOUT_MS } from '../lib/api.js'
-import { heldTogether, ipHistoryRows } from '../lib/ipHistory.js'
+import { SLOW_COLD_TIMEOUT_MS } from '../lib/api.js'
+import { useAccountApi } from '../lib/accountApi.js'
+import { zoneName } from '../lib/dates.js'
+import { heldTogether, ipHistoryRows, periodOf } from '../lib/ipHistory.js'
 import { FeedUnavailable, Skeleton, FOCUS_RING } from './ui.jsx'
 import ScrollBox from './ScrollBox.jsx'
 import './RecordPanels.css'
@@ -9,16 +11,17 @@ const NOTE = 'This is what Infoblox has on record. It lists addresses it has see
 
 // `onSelect` gets the device and the period it held the address. For a page that
 // says more about the address, `onRead` is told when the history has answered
-// (its rows, or null when it could not be read), and a new `run` reads it again.
+// ({ rows, truncated }, with rows null when it could not be read), and a new `run`
+// reads it again.
 export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked }) {
-  const history = useApi(`/api/csp/ip-history?${cqid ? 'cqid' : 'ip'}=${encodeURIComponent(cqid || ip)}`, { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const history = useAccountApi(`/api/csp/ip-history?${cqid ? 'cqid' : 'ip'}=${encodeURIComponent(cqid || ip)}`, { coldMs: SLOW_COLD_TIMEOUT_MS })
   const data = history.data
   const title = cqid ? 'Past addresses' : `Who has had ${ip}`
   const rows = ipHistoryRows(Array.isArray(data?.rows) ? data.rows : [])
   const failed = !!history.error || (!history.loading && (!['ok', 'empty'].includes(data?.availability) || !Array.isArray(data?.rows)))
   const settled = failed ? null : history.loading && !data ? undefined : data
   useEffect(() => {
-    if (onRead && settled !== undefined) onRead(settled && ipHistoryRows(Array.isArray(settled.rows) ? settled.rows : []))
+    if (onRead && settled !== undefined) onRead({ rows: settled && ipHistoryRows(Array.isArray(settled.rows) ? settled.rows : []), truncated: settled?.truncated === true })
   }, [onRead, settled])
   const ran = useRef(run)
   const { refetch } = history
@@ -44,7 +47,7 @@ export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked 
           <table className="history-table" aria-label={title}>
             <thead><tr>{labels.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{rows.map((row, i) => {
-              const device = row.cqid ? <button type="button" className={`text-link text-left ${FOCUS_RING}`} aria-current={picked === row.cqid || undefined} onClick={() => onSelect({ cqid: row.cqid, name: row.name, period: { from: row.heldFrom, until: row.until, status: row.status, stillSeen: row.stillSeen } })}>{row.name || row.cqid}</button> : <span>{row.name || 'Name not recorded'}</span>
+              const device = row.cqid ? <button type="button" className={`text-link text-left ${FOCUS_RING}`} aria-current={picked === row.cqid || undefined} onClick={() => onSelect({ cqid: row.cqid, name: row.name, period: periodOf(row) })}>{row.name || row.cqid}</button> : <span>{row.name || 'Name not recorded'}</span>
               const cells = [
                 ...(cqid ? [row.ip] : [device, row.resource_type || 'Not recorded']),
                 row.heldFrom,
@@ -57,7 +60,7 @@ export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked 
           </ScrollBox>
         </>
       )}
-      <p className="text-muted mt-3">{NOTE}</p>
+      <p className="text-muted mt-3">{NOTE} Times are in {zoneName()}.</p>
     </section>
   )
 }

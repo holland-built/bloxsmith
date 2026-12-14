@@ -17,7 +17,7 @@
       - status
     - paragraph: You see the list and the policies that use it first. Nothing changes until you confirm.
   - paragraph: "baseline.example is in use: a DNS record, an asset mention it. No threat intel flags it."
-  - paragraph: /Checked \d+:\d+ PM/
+  - paragraph: /Checked \d+:\d+ PM · Times on this page are in UTC\./
   - heading "Recent readings" [level=2]
   - list:
     - listitem:

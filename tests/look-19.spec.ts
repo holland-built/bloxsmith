@@ -7,8 +7,9 @@ import type { Page, Route } from '@playwright/test';
 // the checks in mockups/new-look/checks-19.md and checks-list-pages.md.
 // Made-up data only. The clock stands at 2026-01-01 12:00 UTC.
 const IP = '10.1.2.3';
-const period = (cqid: string, name: string, from: string, to: string, last = to) => ({ cqid, name, ip: IP, resource_type: 'Server', from_time: from, to_time: to, last_discovered: last });
-const NOW = period('cq/new', 'print-srv-02', '2025-12-01T11:00:00Z', '2026-01-01T11:00:00Z');
+test.use({ timezoneId: 'UTC', locale: 'en-US' });
+const period = (cqid: string, name: string, from: string, to: string | null, last = to) => ({ cqid, name, ip: IP, resource_type: 'Server', from_time: from, to_time: to, last_discovered: last });
+const NOW = period('cq/new', 'print-srv-02', '2025-12-01T11:00:00Z', null, '2026-01-01T11:00:00Z');
 const OLD = period('cq/old', 'scanner-12', '2025-10-01T09:00:00Z', '2025-11-20T09:00:00Z');
 const device = (cqid: string, name: string, last_seen: string) => ({ cqid, name, last_seen, type: 'Server', provider: 'DHCP Logs', vendor: 'baseline-vendor' });
 const DEVICES = { ...ASSETS_BY_ADDRESS, address: IP, rows: [device('cq/new', 'print-srv-02', '2026-01-01T11:00:00Z')] };
@@ -51,6 +52,14 @@ const reading = (page: Page, key: string) => page.locator(`[data-dossier-ribbon=
 const source = (page: Page, key: string) => page.locator(`[data-dossier-source="${key}"]`);
 const fold = (page: Page, name: string) => page.locator('.sr-fold').getByRole('button', { name: new RegExp(`^${name}`) });
 const answer = (page: Page) => page.locator('[data-dossier-summary]');
+// The way an account really changes under an open page: another browser tab
+// switches it and this one's status read says so, up to 30 seconds later.
+const SWITCH = { timeout: 45_000 };
+async function onAccount(page: Page) {
+  let active = 'tenant-a';
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active, tenants: [] } }));
+  return { change: () => { active = 'tenant-b'; } };
+}
 /** Waits until told, then answers. */
 function gate() {
   let release = () => {};
@@ -123,13 +132,14 @@ test('1: every holder is dated, and an older one opens with its own dates, never
   await world(page);
   await open(page);
   await expect(who(page).getByRole('row', { name: /print-srv-02/ })).toContainText('still seen');
-  await expect(who(page).getByRole('row', { name: /scanner-12/ })).toContainText('20 Nov 2025');
+  await expect(who(page).getByRole('row', { name: /scanner-12/ })).toContainText('Nov 20, 2025, 9:00 AM');
   await expect(holder(page)).toContainText('Last seen Jan 1, 2026');
+  await expect(result(page).getByRole('heading', { name: 'Device with this address' })).toBeVisible();
   await expect(holder(page)).not.toContainText('Earlier holder');
   await who(page).getByRole('button', { name: 'scanner-12' }).click();
   await expect(holder(page).getByRole('heading', { name: 'scanner-12' })).toBeFocused();
   await expect(holder(page)).toContainText('Earlier holder');
-  await expect(holder(page)).toContainText(`Had ${IP} from 1 Oct 2025, 09:00 UTC until 20 Nov 2025, 09:00 UTC.`);
+  await expect(holder(page)).toContainText(`Had ${IP} from Oct 1, 2025, 9:00 AM until Nov 20, 2025, 9:00 AM.`);
   await expect(holder(page)).toContainText('Model of cq/old');
   // The one seen now is a press away.
   await page.getByRole('group', { name: `Devices seen with ${IP}` }).getByRole('button', { name: /print-srv-02/ }).click();
@@ -148,7 +158,7 @@ test('1: two devices in the same period both show, and the page says they overla
   const group = page.getByRole('group', { name: `Devices seen with ${IP}` });
   await expect(group.getByRole('button')).toHaveText([/print-srv-02.*Last seen Jan 1, 2026/, /badge-reader.*Last seen Dec 31, 2025/]);
   await expect(group.getByRole('button', { name: /print-srv-02/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(result(page)).toContainText('2 devices seen with this address in the last 7 days');
+  await expect(result(page)).toContainText('2 managed devices seen with this address in the last 7 days');
 });
 
 test('2, 10: part of an address, a name and a website ask for no device or history, and typing asks nothing', async ({ page }) => {
@@ -254,6 +264,7 @@ test('5: late answers for the address before never show under the next one', asy
 });
 
 test('5: an account switch takes every answer of the last account away', async ({ page }) => {
+  test.setTimeout(90_000);
   const slow = gate();
   let moved = false;
   await world(page, {
@@ -261,11 +272,12 @@ test('5: an account switch takes every answer of the last account away', async (
     history: async (_r, u) => { if (moved) await slow.held; return ok(u.searchParams.has('cqid') ? PAST : moved ? [] : [NOW, OLD]); },
     threat: async (r) => { if (moved) { await slow.held; return { unavailable: 'Test outage' }; } await r.fallback(); return null; },
   });
+  const account = await onAccount(page);
   await open(page);
   await expect(holder(page)).toContainText('Model of cq/new');
   moved = true;
-  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
-  await expect(page.locator('.sr')).not.toContainText('print-srv-02');
+  account.change();
+  await expect(page.locator('.sr')).not.toContainText('print-srv-02', SWITCH);
   await expect(page.locator('.sr')).not.toContainText('scanner-12');
   slow.release();
   await expect(holder(page).getByRole('heading', { name: 'other-account-device' })).toBeVisible();
@@ -305,8 +317,8 @@ test('7: one address in two IP spaces shows both, and their names come when aske
 test('8, A: nobody in the last 7 days is said as that, unmanaged devices are asked for, and history may be missing', async ({ page }) => {
   const { asked } = await world(page, { devices: { ...ASSETS_BY_ADDRESS_NONE, address: IP }, history: ok([OLD]) });
   await open(page);
-  await expect(result(page)).toContainText('No device with this address was seen in the last 7 days.');
-  await expect(source(page, 'assets')).toContainText('No device with that address was seen in the last 7 days');
+  await expect(result(page)).toContainText('No managed device with this address was seen in the last 7 days.');
+  await expect(source(page, 'assets')).toContainText('No managed device with that address was seen in the last 7 days');
   await expect(who(page)).toContainText('an old holder may be missing');
   expect(asked.find((a) => a.includes('/csp/assets'))).toContain('managed=all');
   // The old holder is listed and not opened by itself.
@@ -352,11 +364,137 @@ test('3: devices that could not be read say so with Try again, beside the histor
   await world(page, { devices: () => (good ? DEVICES : { availability: 'error', reason: 'timed out', rows: [] }) });
   await open(page);
   await expect(result(page)).toContainText('The devices with this address could not be read.');
-  await expect(result(page)).not.toContainText('No device');
+  await expect(result(page)).not.toContainText('No managed device');
   await expect(who(page).locator('tbody tr')).toHaveCount(2);
   good = true;
   await result(page).getByRole('button', { name: 'Try again' }).click();
   await expect(holder(page)).toContainText('Model of cq/new');
+});
+
+const NOBODY = { devices: { ...ASSETS_BY_ADDRESS_NONE, address: IP }, dns: ok([]), ipam: ok([]), subnet: ok([{ id: 's', address: '10.1.2.0', cidr: 24, name: 'branch-lan' }]) };
+
+for (const [why, history] of [
+  ['failed', { availability: 'error', reason: 'timed out', rows: [] }],
+  ['was refused', (r: Route) => r.fulfill({ status: 403, json: { error: 'no' } }).then(() => null)],
+  ['was cut at 200', ok([OLD], { truncated: true })],
+] as [string, Reply][]) {
+  test(`finding 1: an address is not called free when its history ${why}`, async ({ page }) => {
+    await world(page, { ...NOBODY, history });
+    await open(page);
+    await expect(answer(page)).toContainText('Nothing found so far, but who has had it could not be checked, so it may still be in use.');
+    await expect(answer(page)).not.toContainText('looks free');
+  });
+}
+
+test('finding 1: a period that ended an hour ago is not "still seen", and the address is not called free', async ({ page }) => {
+  await world(page, { ...NOBODY, history: ok([period('cq/new', 'print-srv-02', '2025-12-01T11:00:00Z', '2026-01-01T11:00:00Z')]) });
+  await open(page);
+  await expect(answer(page)).toContainText(`${IP} may still be in use: its history has a device on it until Jan 1, 2026, 11:00 AM.`);
+  await expect(who(page).getByRole('row', { name: /print-srv-02/ })).toContainText('Jan 1, 2026, 11:00 AM');
+  await expect(page.locator('.sr')).not.toContainText(/still seen|last 24 hours|looks free/);
+});
+
+test('finding 2: a holder only the history knows opens, not an earlier one from the device list', async ({ page }) => {
+  await world(page, { devices: { ...DEVICES, rows: [device('cq/old', 'scanner-12', '2026-01-01T10:00:00Z')] } });
+  await open(page);
+  await expect(holder(page).getByRole('heading', { name: 'print-srv-02' })).toBeVisible();
+  await expect(holder(page)).toContainText('was seen in the last 24 hours');
+  await expect(result(page).getByRole('heading', { name: 'Device from the address history' })).toBeVisible();
+  await expect(result(page).getByRole('heading', { name: 'Device with this address' })).toHaveCount(0);
+});
+
+test('finding 2: with no managed device, the holder still seen opens and the list says which devices it covers', async ({ page }) => {
+  await world(page, NOBODY);
+  await open(page);
+  await expect(result(page)).toContainText('No managed device with this address was seen in the last 7 days.');
+  await expect(holder(page).getByRole('heading', { name: 'print-srv-02' })).toBeVisible();
+});
+
+test('finding 2: a later holder found on looking again is named above the device that stays open', async ({ page }) => {
+  let more = false;
+  await world(page, { history: (_r, u) => ok(u.searchParams.has('cqid') ? PAST : more ? [period('cq/late', 'late-laptop', '2026-01-01T11:30:00Z', null, '2026-01-01T11:50:00Z'), { ...NOW, to_time: '2026-01-01T11:20:00Z' }] : [NOW, OLD]) });
+  await open(page);
+  await expect(holder(page)).toContainText('Model of cq/new');
+  more = true;
+  await page.getByRole('button', { name: 'Look up again' }).click();
+  await expect(result(page)).toContainText(`The history shows late-laptop still seen on ${IP}.`);
+  await expect(holder(page).getByRole('heading', { name: 'print-srv-02' })).toBeVisible();
+  await result(page).getByRole('button', { name: 'Show it' }).click();
+  await expect(holder(page)).toContainText('Model of cq/late');
+});
+
+test('finding 3: a holder nobody came after is not an earlier holder', async ({ page }) => {
+  await world(page, { ...NOBODY, history: (_r, u) => ok(u.searchParams.has('cqid') ? PAST : [OLD]) });
+  await open(page);
+  await who(page).getByRole('button', { name: 'scanner-12' }).click();
+  await expect(holder(page)).toContainText(`Last seen on Nov 20, 2025, 9:00 AM. Had ${IP} from Oct 1, 2025, 9:00 AM.`);
+  await expect(holder(page)).not.toContainText('Earlier holder');
+  await expect(result(page).getByRole('heading', { name: 'Device from the address history' })).toBeVisible();
+  await expect(result(page).getByRole('heading', { name: 'Device with this address' })).toHaveCount(0);
+});
+
+const TWO = ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]);
+test('finding 4, 6: a subnet read that is under way or failed is never "No subnet on record", and the count is a floor', async ({ page }) => {
+  const slow = gate();
+  let good = false;
+  const { asked } = await world(page, { ipam: TWO, subnet: async () => { await slow.held; return good ? ok([{ id: 's1', address: '10.1.2.0', cidr: 24, name: 'branch-lan', space: SPACE_A }]) : { availability: 'error', reason: 'timed out', rows: [] }; } });
+  await open(page);
+  const spaces = page.locator('[data-address-spaces]');
+  await expect(spaces.getByRole('listitem')).toHaveText([/^Checking its subnet… · used/, /^Checking its subnet… · free/]);
+  slow.release();
+  await expect(spaces.getByRole('listitem')).toHaveText([/^Subnet could not be read · used/, /^Subnet could not be read · free/]);
+  await expect(spaces).toContainText('This address is in at least 2 IP spaces. Subnets could not be read.');
+  const before = asked.length;
+  good = true;
+  await spaces.getByRole('button', { name: 'Try again' }).click();
+  await expect(spaces.getByRole('listitem')).toHaveText([/branch-lan/, /^No subnet on record · free/]);
+  await expect(spaces).toContainText('This address is in 2 IP spaces.');
+  expect(asked.slice(before)).toEqual([`/api/search/subnet?q=${IP}`]);
+});
+
+test('finding 4: an IPv6 address says its subnet was not looked up', async ({ page }) => {
+  await world(page, { ipam: TWO });
+  await open(page, '2001:db8::a1');
+  await expect(page.locator('[data-address-spaces]').getByRole('listitem')).toHaveText([/^Subnet not looked up for IPv6 · used/, /^Subnet not looked up for IPv6 · free/]);
+  await expect(page.locator('[data-address-spaces]')).not.toContainText('No subnet on record');
+});
+
+test('finding 6: one IP space known and a failed read says the others could not be checked', async ({ page }) => {
+  await world(page, { ipam: { availability: 'error', reason: 'timed out', rows: [] }, subnet: ok([{ id: 's1', address: '10.1.2.0', cidr: 24, name: 'branch-lan', space: SPACE_A }]) });
+  await open(page);
+  await expect(page.locator('[data-address-spaces]')).toContainText('This address is in at least 1 IP space. Others could not be checked. IP address management could not be read.');
+});
+
+test.describe('in New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
+  test('finding 5: every time on the page is on one clock, in one style, and the page says which', async ({ page }) => {
+    await world(page);
+    await open(page);
+    await expect(holder(page)).toContainText('Last seen Jan 1, 2026, 6:00 AM');
+    await expect(who(page).getByRole('row', { name: /print-srv-02/ })).toContainText('Dec 1, 2025, 6:00 AM');
+    await expect(past(page)).toContainText('Sep 1, 2025, 5:00 AM');
+    await expect(page.locator('[data-checked]')).toContainText('Checked 7:00 AM');
+    await expect(page.locator('[data-checked]')).toContainText('Times on this page are in Eastern Time.');
+    await expect(page.locator('.sr')).not.toContainText('UTC');
+  });
+});
+
+test('finding 7: an account switch asks each read once, the history and the device details too', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { asked } = await world(page);
+  const account = await onAccount(page);
+  await open(page);
+  await expect(past(page).getByRole('row', { name: /10\.1\.2\.77/ })).toBeVisible();
+  await expect(reading(page, 'kentik')).not.toContainText('Loading');
+  const first = asked.toSorted();
+  asked.length = 0;
+  account.change();
+  await expect.poll(() => asked.length, SWITCH).toBeGreaterThan(0);
+  // The shared refresh spreads itself over half a second; a second ask would come by then.
+  await page.waitForTimeout(2500);
+  expect(asked.toSorted()).toEqual(first);
+  await expect(holder(page)).toContainText('Model of cq/new');
+  await expect(past(page).getByRole('row', { name: /10\.1\.2\.77/ })).toBeVisible();
 });
 
 test('11: Block this website, Copy and Reserve it are where they were', async ({ page, context, baseURL }) => {

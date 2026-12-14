@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkedLine, readingOf, refused, spacesOf } from './searchReadings.js'
+import { checkedLine, noSubnetWords, readingOf, refused, spacesLine, spacesOf } from './searchReadings.js'
 
 const word = (key, res) => readingOf(key, res).word
 
@@ -53,4 +53,33 @@ test('7: one address in two IP spaces is two entries, each with its own smallest
   )
   assert.deepEqual(list.map((s) => [s.id, s.subnet, s.subnetName, s.state]), [['s/a', '10.1.2.0/24', 'Branch', 'used'], ['s/b', '10.1.0.0/16', null, 'free']])
   assert.deepEqual(spacesOf([{ address: '10.1.2.3' }], undefined), [])
+})
+
+test('finding 6: a count of IP spaces is a floor when a read behind it failed or was cut short', () => {
+  const ipam = { state: 'ok', body: { rows: [{}, {}] } }
+  const ok = { state: 'ok' }
+  assert.equal(spacesLine(2, ipam, ok).lead, 'This address is in 2 IP spaces.')
+  for (const [a, b, why] of [
+    [{ state: 'error' }, ok, 'IP address management could not be read.'],
+    [{ state: 'ok', body: { rows: Array(50).fill({}), truncated: true } }, ok, 'Only the first 50 address records could be read.'],
+    [ipam, { state: 'failed' }, 'Subnets could not be read.'],
+    [ipam, { state: 'refused' }, 'Subnets could not be read.'],
+    [ipam, { state: 'ok', truncated: true }, 'Only the first subnets could be read.'],
+    [ipam, { state: 'v6' }, 'Subnets are not looked up for IPv6.'],
+    [{ state: 'loading' }, ok, 'Still checking.'],
+  ]) {
+    assert.equal(spacesLine(2, a, b).lead, 'This address is in at least 2 IP spaces.', why)
+    assert.ok(spacesLine(2, a, b).rest.startsWith(why), why)
+  }
+  assert.equal(spacesLine(1, ipam, ok), null)
+  assert.equal(spacesLine(1, ipam, { state: 'reading' }), null)
+  assert.equal(spacesLine(1, ipam, { state: 'v6' }), null)
+  assert.equal(spacesLine(1, ipam, { state: 'failed' }).rest, 'Others could not be checked. Subnets could not be read.')
+  assert.equal(spacesLine(0, { state: 'error' }, ok), null)
+})
+
+test('finding 4: "No subnet on record" is only said after a read that worked', () => {
+  assert.equal(noSubnetWords({ state: 'ok' }), 'No subnet on record')
+  for (const s of [{ state: 'reading' }, { state: 'failed' }, { state: 'refused' }, { state: 'v6' }, { state: 'ok', truncated: true }]) assert.notEqual(noSubnetWords(s), 'No subnet on record')
+  assert.equal(noSubnetWords({ state: 'v6' }), 'Subnet not looked up for IPv6')
 })

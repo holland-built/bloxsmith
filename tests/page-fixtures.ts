@@ -586,7 +586,7 @@ const ASSETS = {
 export const IP_HISTORY = {
   availability: 'ok', truncated: false,
   rows: [
-    { cqid: 'cq/printer', name: 'print-srv-02', ip: '10.1.2.3', resource_type: 'Server', from_time: '2025-12-01T11:00:00Z', to_time: '2026-01-01T11:00:00Z', last_discovered: '2026-01-01T11:00:00Z' },
+    { cqid: 'cq/printer', name: 'print-srv-02', ip: '10.1.2.3', resource_type: 'Server', from_time: '2025-12-01T11:00:00Z', to_time: null, last_discovered: '2026-01-01T11:00:00Z' },
     { cqid: 'cq/scanner', name: 'scanner-12', ip: '10.1.2.77', resource_type: 'Handheld', from_time: '2025-11-01T12:00:00Z', to_time: '2025-11-01T12:00:00Z', last_discovered: '2025-11-01T12:00:00Z' },
   ],
 };

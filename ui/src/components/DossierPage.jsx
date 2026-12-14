@@ -11,14 +11,16 @@ import WebsiteCheck from './WebsiteCheck.jsx'
 import { itemActions } from '../lib/itemActions.js'
 import { itemHref, parseItem } from '../lib/itemHref.js'
 import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
-import { abortAfter, failureText, useApi } from '../lib/api.js'
+import { abortAfter, failureText, isNoPermission } from '../lib/api.js'
+import { useAccountApi } from '../lib/accountApi.js'
 import { dossierSummary } from '../lib/dossierSummary.js'
 import { useHashParams } from '../lib/hash.js'
 import { dossierMoreLine } from '../lib/dossierMore.js'
 import { announceResolved, canAuditAnswer, classifyIndicator, isCIDR, isIPQuery } from '../lib/indicator.js'
 import { DASH } from '../lib/measured.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { formatTime, formatWhen } from '../lib/dates.js'
+import { formatTime, formatWhen, zoneName } from '../lib/dates.js'
+import { seenOn } from '../lib/ipHistory.js'
 import { searchAddress } from '../lib/historyAddress.js'
 import { countOf } from '../lib/plainWords.js'
 import { checkedLine, readingOf, refused } from '../lib/searchReadings.js'
@@ -157,7 +159,7 @@ const SOURCES = [
     // devices synced in the last 7 days (go/internal/dashboard/assetsearch.go),
     // so an empty answer there says only that. Same words as the Assets tab.
     noneTextFor: (body) =>
-      body?.mode === 'address' ? `No device with that address was seen in the last ${body.window_days} days` : null,
+      body?.mode === 'address' ? `No managed device with that address was seen in the last ${body.window_days} days` : null,
     unknownText: 'whether any asset carries it',
     shape: (body) =>
       rowsOf(body).map((r, i) => ({
@@ -1083,39 +1085,46 @@ function SearchPage({ params }) {
   const [tries, setTries] = useState({})
   const retry = useCallback((key) => setTries((t) => ({ ...t, [key]: (t[key] ?? 0) + 1 })), [])
   // Another Infoblox account: nothing read from the one before may stay.
-  const [{ n: account, subnets: before }, setAccount] = useState({ n: 0, subnets: null })
+  const [account, setAccount] = useState(0)
 
   const [kept, setKept] = useState(false)
-  const announcement = useAnnouncer(q, run, results)
+  const announcement = useAnnouncer(q, `${run}|${account}`, results)
 
   // Who the address's history says had it. Kept with what it was read for.
   const historyFor = `${account}|${address}`
   const [history, setHistory] = useState(null)
-  const onHistory = useCallback((rows) => setHistory({ for: historyFor, rows }), [historyFor])
-  const seen = !address ? null : history?.for !== historyFor ? 'reading' : history.rows ? history.rows.some((r) => r.stillSeen) : null
+  const onHistory = useCallback((read) => setHistory({ for: historyFor, ...read }), [historyFor])
+  const past = history?.for === historyFor ? history : null
 
   // The subnet an IPv4 address sits in. A free address has no IPAM record, so
   // without this the page said "none" and never named where the address lives.
-  const subnetApi = useApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
-  const subnetData = subnetApi.data === before ? null : subnetApi.data
-  const placing = kind?.kind === 'ipv4' && (subnetApi.loading || (!subnetData && !subnetApi.error))
-  const subnets = subnetData?.availability === 'ok' ? subnetData.rows : null
+  const subnetApi = useAccountApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
+  const placing = kind?.kind === 'ipv4' && (subnetApi.loading || (!subnetApi.data && !subnetApi.error))
+  const subnets = subnetApi.data?.availability === 'ok' ? subnetApi.data.rows : null
+  const subnet = {
+    state: kind?.kind !== 'ipv4' ? 'v6' : placing ? 'reading' : ['ok', 'empty'].includes(subnetApi.data?.availability) ? 'ok'
+      : isNoPermission(subnetApi.error) || refused({ body: subnetApi.data, reason: subnetApi.data?.reason }) ? 'refused' : 'failed',
+    truncated: subnetApi.data?.truncated === true,
+    rows: subnets,
+    retry: () => subnetApi.refetch(),
+  }
   useEffect(() => {
     const changed = () => {
-      setAccount((a) => ({ n: a.n + 1, subnets: subnetApi.data }))
+      // The page's own sources ask again on this. Its shared reads (the subnet,
+      // the history and the open device) are asked by the shared refresh.
+      setAccount((n) => n + 1)
       // Sources that are never asked (no q) have nothing of the old account.
       setResults((s) => Object.fromEntries(Object.entries(s).filter(([, r]) => r.q === undefined)))
-      setRun((n) => n + 1)
     }
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
-  }, [subnetApi.data])
+  }, [])
   const summary = dossierSummary(
     q,
     { assets: mine.assets?.state, dns: mine.dns?.state, ipam: mine.ipam?.state },
     placing ? undefined : subnets,
     mine.threat?.state === 'ok' && dossierHasVerdict(mine.threat.body) ? dossierVerdict(mine.threat.body.summary) : undefined,
-    seen,
+    address ? seenOn(past) : null,
   )
   const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
 
@@ -1174,9 +1183,10 @@ function SearchPage({ params }) {
               <p className="sr-checked" data-checked="">
                 {checked.at ? `Checked ${formatTime(checked.at)}` : 'Nothing could be read'}
                 {checked.at && checked.missing > 0 && <span data-tone="warn"> · {countOf(checked.missing, 'source')} could not be read</span>}
+                {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             )}
-            {address && <AddressSpaces key={historyFor} ipam={mine.ipam?.rows && mine.ipam.body?.rows} subnets={subnets ?? undefined} />}
+            {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
           </div>
           <div className="sr-side">
             <h2>Recent readings</h2>
@@ -1186,7 +1196,7 @@ function SearchPage({ params }) {
         </div>
       )}
 
-      {address && <AddressResult key={historyFor} ip={address} devices={mine.assets ?? WAITING} onRetryDevices={() => retry('assets')} onHistory={onHistory} run={run} />}
+      {address && <AddressResult key={address} ip={address} account={account} history={past} devices={mine.assets ?? WAITING} onRetryDevices={() => retry('assets')} onHistory={onHistory} run={run} />}
 
       {!q && (
         <Empty>Type an IP or a hostname above and press Enter to search everything.</Empty>
@@ -1210,7 +1220,7 @@ function SearchPage({ params }) {
       </div>}
 
       {SOURCES.map((src) => (
-        <SourceSection key={src.key} src={src} q={q} run={`${run}|${tries[src.key] ?? 0}`} onResult={report} onRetry={retry} novice={novice} open={open[src.key]} onToggle={toggle} />
+        <SourceSection key={src.key} src={src} q={q} run={`${run}|${account}|${tries[src.key] ?? 0}`} onResult={report} onRetry={retry} novice={novice} open={open[src.key]} onToggle={toggle} />
       ))}
       </div>
 
