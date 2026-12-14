@@ -956,7 +956,7 @@ test('13: at 200% zoom on a touch screen nothing scrolls sideways and every targ
   try {
     await world(page);
     const fits = async () => {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       const small = await wizard(page).evaluate((el) => [...el.querySelectorAll<HTMLElement>('.wizard-body button, .wizard-body input:not([type=checkbox]), .wizard-body summary, .wizard-body label.ip-tick, .wizard-nav button')].filter((n) => n.offsetParent && n.getBoundingClientRect().height < 43.5).map((n) => `${n.textContent || n.getAttribute('aria-label')} ${n.getBoundingClientRect().height}`));
       expect(small).toEqual([]);
       expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 50).length)).toBe(0);

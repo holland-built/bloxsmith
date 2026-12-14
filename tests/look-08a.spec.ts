@@ -725,7 +725,7 @@ for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['wi
       const seen = await box.locator('.wizard-question').evaluate((el) => {
         const nav = el.parentElement!.querySelector('.wizard-nav')!.getBoundingClientRect();
         const last = [...el.querySelectorAll('[data-write-preview] *, .wizard-extra *')].reduce((low, n) => Math.max(low, n.getBoundingClientRect().bottom), 0);
-        return { hidden: el.scrollHeight - el.clientHeight, last, nav: nav.top, sideways: document.documentElement.scrollWidth - innerWidth };
+        return { hidden: el.scrollHeight - el.clientHeight, last, nav: nav.top, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       expect(seen.hidden).toBeLessThanOrEqual(1);
       expect(seen.last).toBeLessThanOrEqual(seen.nav + 1);
@@ -754,7 +754,7 @@ for (const [on, sizes] of [['on a computer', SIZES.slice(0, 3)], ['on a phone', 
     const spots: Record<string, { back: number[]; next: number[] }[]> = {};
     const look = (step: number, last: string) => eachLook(page, sizes, async (width, height, theme) => {
       const box = wizard(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       // All three in one look: a phone's box still grows while the review draws.
       const parts = [box.locator('.wizard-split'), button(footer(box), step === 5 ? 'Start another' : 'Back'),
         footer(box).getByRole(step === 5 ? 'link' : 'button', { name: last, exact: true })];
@@ -838,7 +838,7 @@ test('13: at 200% zoom nothing covers the review, and touch targets stay 44px', 
     const box = await details(page, 'network');
     await check(box);
     await expect(box.locator('[data-write-preview]')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const question = box.locator('.wizard-question');
     expect(await question.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     const q = (await question.boundingBox())!, f = (await footer(box).boundingBox())!;

@@ -891,7 +891,7 @@ for (const id of IDS) test(`12: ${id}: at 320px and on a touch phone nothing scr
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 800 });
         expect(await page.evaluate(() => innerWidth)).toBe(width);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         const small = await wizard(page).evaluate((el) => [...el.querySelectorAll<HTMLElement>('.wizard-body button, .wizard-body input:not([type=checkbox]):not([type=radio]), .wizard-body summary, .wizard-body label.ip-tick, .wizard-nav button')].filter((n) => n.offsetParent && n.getBoundingClientRect().height < 43.5).map((n) => `${n.textContent || n.getAttribute('aria-label')} ${n.getBoundingClientRect().height}`));
         expect(small, `${width}px`).toEqual([]);
       }
