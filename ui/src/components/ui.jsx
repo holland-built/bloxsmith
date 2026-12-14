@@ -1761,6 +1761,9 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
 
       const ac = new AbortController()
       const { signal } = ac
+      // The menu lies over the panel. Where that is a link (the five key numbers),
+      // the browser starts dragging the link and takes the pointer away from this.
+      document.addEventListener('dragstart', (ev) => ev.preventDefault(), { capture: true, signal })
 
       // Nothing is created until the pointer has actually travelled. Below the
       // threshold this is a click on a button, and a button that is also a
