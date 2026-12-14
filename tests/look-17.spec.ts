@@ -35,7 +35,8 @@ const rows = (p: ReturnType<typeof failed>) => p.locator('[data-ev-row]');
 const detail = (p: ReturnType<typeof failed>) => p.getByRole('region', { name: / details$/ });
 const total = (page: Page) => failed(page).locator('[data-failed-total] dd');
 const fold = (page: Page, name: string) => page.locator('.dns-folds > .net-fold > summary', { hasText: name });
-const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+// Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
+const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 const press = async (page: Page, on: ReturnType<Page['locator']>) => { const b = (await on.boundingBox())!; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 let writes: string[] = [];

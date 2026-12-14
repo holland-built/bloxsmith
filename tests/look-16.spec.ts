@@ -28,7 +28,8 @@ const find = (page: Page) => panel(page).getByRole('searchbox', { name: 'Find a 
 const show = (page: Page) => detail(page).getByRole('button', { name: 'Show', exact: true }).click();
 const toView = (page: Page, view: 'Novice' | 'Advanced') => page.getByRole('button', { name: view, exact: true }).first().click();
 const fold = (page: Page, name: string) => page.locator('.net-fold > summary', { hasText: name });
-const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+// Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
+const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
 let asked: URL[] = [];
 let writes: string[] = [];

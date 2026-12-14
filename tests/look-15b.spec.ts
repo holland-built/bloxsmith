@@ -376,7 +376,8 @@ for (const sizes of [WIDE, [[390, 844]]] as const) for (const theme of process.e
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await world(page); await views(page); await open(page);
     await page.waitForTimeout(2500);
-    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
+    const fits = async () => await page.evaluate(() => document.documentElement.scrollWidth) <= page.viewportSize()!.width;
     const touch = () => page.evaluate(() => matchMedia('(pointer: coarse)').matches);
     for (const [width, height] of sizes) await test.step(`${width} wide`, async () => {
       await resizeTo(page, width, height);

@@ -383,7 +383,8 @@ for (const phone of [false, true]) for (const theme of process.env.LOOK23_SHOTS 
         if (hash === 'daily') await expect(page.locator('.dy-answer')).toHaveCSS('border-radius', '12px', SLOW);
         for (const width of WIDTHS) {
           await resizeTo(page, width, height);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} wide`).toBeLessThanOrEqual(0);
+          // Not innerWidth: on a phone it grows with a page that is too wide.
+          expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} wide`).toBeLessThanOrEqual(width);
         }
         if (hash === 'daily' && phone) {
           for (const el of [page.getByRole('button', { name: 'Copy', exact: true }), page.getByRole('button', { name: 'Print', exact: true }), page.locator('.dy-found a').first()]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
