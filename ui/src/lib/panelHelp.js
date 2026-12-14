@@ -283,7 +283,7 @@ export const PANEL_HELP = {
   },
   'assets-list': {
     what: 'One row per device, 50 to a page. Searching, sorting and paging all happen on the server, so a sort reorders every device, not this page.',
-    look: 'Click a row to open its extra fields below. Provider and Vendor share one column while every row agrees on both, and split back into two when they stop.',
+    look: 'The first 25 show until you ask for more. Click a row to open its details. Provider and Vendor share one column while every row agrees on both, and split back into two when they stop.',
   },
   'assets-detail': {
     what: 'The five fields kept out of the table because most devices have none of them: operating system, IP and MAC addresses, model and location.',

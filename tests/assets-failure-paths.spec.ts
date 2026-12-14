@@ -170,8 +170,8 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    await expect(list.locator('[data-feed-unavailable="Couldn\'t load Asset list"]')).toBeVisible();
-    await expect(list.getByText("Couldn't load Asset list")).toBeVisible();
+    await expect(list.locator('[data-feed-unavailable="Couldn\'t load Devices"]')).toBeVisible();
+    await expect(list.getByText("Couldn't load Devices")).toBeVisible();
 
     // THE ASSERTION WITH TEETH. `rows: []` arrives on the error body too, so
     // once L290's guard stops firing the same fixture falls through to L375-376
@@ -188,6 +188,8 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     const list = panel(page, 'assets-list');
     // 50 is the whole page: DataTable renders sorted.slice(0, rowCap) with
     // rowCap = PAGE_SIZE and no virtualization, so every row is in the DOM.
+    await expect(list.locator('tbody tr')).toHaveCount(25);
+    await list.getByRole('button', { name: 'Show 25 more', exact: true }).click();
     await expect(list.locator('tbody tr')).toHaveCount(50);
     await expect(list.getByText('host-0.example.internal', { exact: true })).toBeVisible();
 
@@ -291,15 +293,17 @@ test.describe('Assets → range label + pager (unknown is not zero)', () => {
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('1–50', { exact: true })).toBeVisible();
+    await expect(list.getByText('25, more not counted', { exact: true })).toBeVisible();
     await expect(list.getByText('Page 1', { exact: true })).toBeVisible();
     // has_more on its own must keep paging alive (L409-410). A build that
     // needed a total to offer Next would strand the operator on page 1 of a
     // list it just told them has more.
+    await list.getByRole('button', { name: 'Show 25 more', exact: true }).click();
+    await expect(list.getByText('50, more not counted', { exact: true })).toBeVisible();
     await expect(list.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     await expect(list.getByText(/of 0/)).toHaveCount(0);
-    await expect(list.getByText(/1–50 of/)).toHaveCount(0);
+    await expect(list.getByText(/^(25|50|1–50) of/)).toHaveCount(0);
     await expect(list.getByText(/Page 1 of/)).toHaveCount(0);
   });
 
@@ -308,7 +312,7 @@ test.describe('Assets → range label + pager (unknown is not zero)', () => {
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('1–50 of 2,375', { exact: true })).toBeVisible();
+    await expect(list.getByText('25 of 2,375', { exact: true })).toBeVisible();
     // 48 is hand-written: 2,375 assets at 50 a page is 48 pages, the last one
     // partial. Deriving it with Math.ceil here would agree with the component
     // even if the component's own arithmetic were wrong.
@@ -317,7 +321,7 @@ test.describe('Assets → range label + pager (unknown is not zero)', () => {
     // Implied by the two exact-match assertions above, for the reason given at
     // the top of this describe: kept as a duplicate-label guard, not as the
     // thing that catches a dropped total.
-    await expect(list.getByText('1–50', { exact: true })).toHaveCount(0);
+    await expect(list.getByText(/not counted/)).toHaveCount(0);
     await expect(list.getByText('Page 1', { exact: true })).toHaveCount(0);
   });
 });

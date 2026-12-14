@@ -148,7 +148,7 @@ func TestAssetManageSavedPlanGuardsAndExactUndo(t *testing.T) {
 		t.Fatalf("cross-tenant plan=%d %s", w.Code, w.Body.String())
 	}
 	status, out := request("/api/csp/assets/apply", body, "CHG-1")
-	if status != 200 || out["outcome"] != "verified" || out["changed_count"] != float64(1) || out["checks"] != float64(3) || out["undo_available"] != true {
+	if status != 200 || out["outcome"] != "verified" || out["changed_count"] != float64(1) || out["checks"] != float64(3) || out["undo_available"] != true || fmt.Sprint(out["changed"]) != "[map[cqid:one managed:false name:one]]" {
 		t.Fatalf("apply=%d %+v", status, out)
 	}
 	if status, _ = request("/api/csp/assets/apply", body, "CHG-1"); status != 409 {

@@ -442,7 +442,9 @@ function applyLayout(grid, items, overrides) {
     const id = panelIdOf(el)
     let need = entry?.need ?? null
     if (need != null && id) rememberNeed(id, need)
-    else if (need == null && id) need = readNeeds()[id] ?? null
+    // A panel with fit={false} keeps its own width, also where this browser
+    // remembers a narrower one from before.
+    else if (need == null && id && el.dataset.fit !== 'off') need = readNeeds()[id] ?? null
     const measuredSpan = need != null ? spanFor(need) : null
     // trackCount is read live above, so a saved span 6 clamps to 2 on the base
     // grid and back to 6 at xl — the ResizeObserver below re-runs this across
@@ -2766,6 +2768,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     <div
       ref={setRef}
       data-panel-id={panelId}
+      data-fit={fitEnabled ? undefined : 'off'}
       // `relative` is the positioning context for the resize hotspot below.
       // It is inert on its own — no offsets are set on the card itself — so it
       // changes no geometry, and the hotspot is absolutely positioned, so it

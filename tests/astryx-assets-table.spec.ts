@@ -87,7 +87,7 @@ for (const fail of [false, true]) {
       await expect(all).toBeChecked({ indeterminate: true });
       await all.check();
       await expect(list.getByText('2 selected', { exact: true })).toBeVisible();
-      await expect(list.getByText('Showing managed assets only.', { exact: false })).toBeVisible();
+      await expect(list.getByText('Managed devices, last seen first.', { exact: false })).toBeVisible();
       await list.getByRole('button', { name: 'Name', exact: true }).click();
       await expect(list.getByRole('columnheader', { name: 'Name', exact: true })).toHaveAttribute('aria-sort', 'descending');
       const row = list.getByRole('button', { name: 'View details for edge-gateway', exact: true });

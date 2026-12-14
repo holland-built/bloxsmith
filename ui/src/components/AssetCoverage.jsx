@@ -1,4 +1,3 @@
-import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { Card, FeedUnavailable, Skeleton } from './ui.jsx'
 import { HeadlineStrip } from './kit.jsx'
 
@@ -27,8 +26,8 @@ function orList(xs) {
   return xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 }
 
-export default function AssetCoverage({ panelId, gap }) {
-  const cov = useApi('/api/csp/asset-coverage', { coldMs: SLOW_COLD_TIMEOUT_MS })
+// `read` is the page's own read of /api/csp/asset-coverage.
+export default function AssetCoverage({ panelId, gap, read: cov }) {
   const d = cov.data
   const unavailable = !!cov.error || d?.availability === 'error'
   const gaps = d?.gaps ?? []

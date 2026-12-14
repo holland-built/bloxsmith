@@ -22,7 +22,7 @@ test('a gap tile shows its count and filters the list to those devices', async (
   await expect(page).toHaveURL(/#assets\?gap=Infoblox(\+|%20)Endpoint$/);
   await expect.poll(() => asked.some((u) => new URL(u).searchParams.get('gap') === 'Infoblox Endpoint')).toBe(true);
   const list = page.locator('[data-panel-id="assets-list"]');
-  await expect(list).toContainText('Showing devices seen on the network but not in Infoblox Endpoint');
+  await expect(list).toContainText('All devices seen on the network but not in Infoblox Endpoint');
   await list.getByRole('button', { name: 'Show all devices' }).click();
   await expect(page).toHaveURL(/#assets$/);
   expect(fx.unmatched()).toEqual([]);

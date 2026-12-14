@@ -32,6 +32,7 @@ import { setView, useView } from '../lib/view.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import { Actions, AddressesLeft, DetailList } from '../components/ItemPage.jsx'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
+import PanelFold from '../components/PanelFold.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { useCloudPlan } from '../lib/cloudPlanReads.js'
@@ -233,15 +234,15 @@ export default function Network() {
             ...SERVICE_GROUPS.dhcp,
             state: owned,
             children: [
-              <Fold key="leases" name="DHCP Leases" asked={hp.lease || (hp.focus === 'leases' && 'leases')}>{leases}</Fold>,
-              <Fold key="requests" name="DHCP Requests" failed={requestsFailed(dhcpRequests)}>{requests}</Fold>,
+              <PanelFold key="leases" name="DHCP Leases" asked={hp.lease || (hp.focus === 'leases' && 'leases')}>{leases}</PanelFold>,
+              <PanelFold key="requests" name="DHCP Requests" failed={requestsFailed(dhcpRequests)}>{requests}</PanelFold>,
             ],
           })}
-          <Fold name="Utilization Distribution">{bands}</Fold>
-          <Fold name="IP spaces — most used">{spaces}</Fold>
-          <Fold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</Fold>
-          <Fold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</Fold>
-          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
+          <PanelFold name="Utilization Distribution">{bands}</PanelFold>
+          <PanelFold name="IP spaces — most used">{spaces}</PanelFold>
+          <PanelFold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</PanelFold>
+          <PanelFold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</PanelFold>
+          {savedCharts.map((c) => <PanelFold key={c.key} name={c.props.chart.title}>{c}</PanelFold>)}
           <p className="net-more">
             To see every panel at once, move, resize or hide one, or sort the list,{' '}
             <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
@@ -250,22 +251,6 @@ export default function Network() {
       )}
     </div>
     </KeepPlace>
-  )
-}
-
-// One panel behind its name. `asked` is an address that points at this panel
-// (an old link to the leases, or to one space's overlaps): it opens by itself,
-// and again for the next such address after somebody closed it. `failed` is said
-// on the closed name when its numbers could not be read. Once drawn, the
-// panel stays, so closing the name loses nothing typed in it.
-function Fold({ name, asked, failed, children }) {
-  const [state, setState] = useState({ open: !!asked, drawn: !!asked, asked })
-  if (asked !== state.asked) setState({ open: !!asked || state.open, drawn: !!asked || state.drawn, asked })
-  return (
-    <details className="net-fold" open={state.open} onToggle={(e) => { const open = e.currentTarget.open; setState((s) => ({ ...s, open, drawn: s.drawn || open })) }}>
-      <summary>{name}{failed && <span className="net-fold-failed">{failed}</span>}</summary>
-      {state.drawn && <CardGrid>{children}</CardGrid>}
-    </details>
   )
 }
 
