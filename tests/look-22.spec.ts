@@ -417,7 +417,7 @@ test('6: every panel is on the page in Advanced, and one click away in Novice', 
   await toView(page, 'Novice');
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
   await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('7 hosts · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown');
-  await expect(page.locator('.net-more').getByRole('link', { name: 'Discovered assets' })).toHaveAttribute('href', '#assets');
+  await expect(page.locator('.net-more').getByRole('link', { name: 'Discovered devices' })).toHaveAttribute('href', '#assets');
   for (const [name, id] of PANELS) {
     await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
     await fold(page, name).locator('summary').click();

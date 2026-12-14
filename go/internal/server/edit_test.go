@@ -225,10 +225,10 @@ func auditDetail(t *testing.T, rows []map[string]any, event string) map[string]a
 }
 
 // TestEditCreate_SubnetTaggingFailure_AuditsTheOrphanId is the D2 route proof.
-// The upstream creates the subnet and then refuses every tag PATCH, so the
-// subnet is live but carries no Site tag — invisible to every teardown query.
+// The upstream creates the network and then refuses every tag PATCH, so the
+// network is live but carries no Site tag — invisible to every teardown query.
 // Before this change the route audited only ok results, so this left NO record
-// at all that the subnet had ever been created. The row below is the only thing
+// at all that the network had ever been created. The row below is the only thing
 // that makes the orphan recoverable.
 // Mutation: drop the taggingFailed arm in editCreate -> no row -> red.
 func TestEditCreate_SubnetTaggingFailure_AuditsTheOrphanId(t *testing.T) {
@@ -256,7 +256,7 @@ func TestEditCreate_SubnetTaggingFailure_AuditsTheOrphanId(t *testing.T) {
 		t.Fatalf("status = %d, want 500: body=%s", rr.Code, rr.Body.String())
 	}
 	if body := decodeBody(t, rr); body["ok"] != false {
-		t.Fatalf("ok = %v, want false — an untagged subnet is not a completed create", body["ok"])
+		t.Fatalf("ok = %v, want false — an untagged network is not a completed create", body["ok"])
 	}
 	if patches != 2 {
 		t.Fatalf("%d tag PATCHes, want exactly 2 (one attempt + one bounded retry)", patches)

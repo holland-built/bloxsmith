@@ -217,8 +217,8 @@ function useBoard(dns, dnsHealth, licenses, audit) {
     { name: 'DHCP', href: '#network?focus=leases', state: svcState('DHCP'), partial: notFull(svcState('DHCP')), n: activeLeases, of: sliceOk('leases') ? leases.length : null,
       measure: m(sliceOk('leases'), data.loading, `${n0(activeLeases)} active ${noun(activeLeases, 'lease')}`), scope: sliceOk('leases') ? `of ${n0(leases.length)} ${noun(leases.length, 'lease')} loaded` : '' },
     { name: 'IPAM', href: '#network?minUtil=90&links=1', state: null, partial: totals.degraded === true, n: crit, nearlyFull: nearlyFullCount(subnets), of: typeof totals.subnets === 'number' ? totals.subnets : null,
-      measure: m(crit !== null, data.loading, `${n0(crit)} of ${n0(totals.subnets)} ${noun(totals.subnets, 'subnet')} 90% full or more`),
-      scope: crit !== null && typeof totals.subnetsWarn === 'number' ? `${n0(totals.subnetsWarn - crit)} more at 70–89% · all subnets` : '' },
+      measure: m(crit !== null, data.loading, `${n0(crit)} of ${n0(totals.subnets)} ${noun(totals.subnets, 'network')} 90% full or more`),
+      scope: crit !== null && typeof totals.subnetsWarn === 'number' ? `${n0(totals.subnetsWarn - crit)} more at 70–89% · all networks` : '' },
     { name: 'Hosts', href: '#infra?status=offline', state: null, partial: hostsShort, n: offline, of: sliceOk('hosts') ? hosts.length : null,
       measure: m(offline !== null, data.loading, `${n0(offline)} of ${n0(hosts.length)} not online`),
       scope: offline !== null ? (typeof totals.hosts === 'number' && hosts.length >= totals.hosts ? 'all hosts' : `${n0(hosts.length)} loaded of ${n0(totals.hosts)}`) : '' },
@@ -241,7 +241,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
     data.loading && !data.data && 'Checking inventory…',
     feedDown && 'The inventory could not be read',
     fetchedAt && (older ? 'Inventory is an earlier copy' : `Inventory fetched ${formatTime(fetchedAt)}`),
-    typeof totals.subnets === 'number' && `subnets: ${n0(subnets.length)} of ${n0(totals.subnets)} loaded`,
+    typeof totals.subnets === 'number' && `networks: ${n0(subnets.length)} of ${n0(totals.subnets)} loaded`,
     typeof totals.hosts === 'number' && `hosts: ${n0(hosts.length)} of ${n0(totals.hosts)} loaded`,
     svcRows.some((s) => s.availability === 'partial') && 'services: partial list (500-row limit)',
     totals.degraded && 'some whole-network counts could not be fetched this cycle',
@@ -281,8 +281,8 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   const quietDns = dnsOk && !rows.some((r) => dnsReading(r.avg_value) > 0)
   const sources = [
     { id: 'inventory', title: 'Inventory', feed: data, bad: slices.length === 3, stale: older, older,
-      without: 'Hosts, subnets and leases cannot be checked. Bloxsmith tries again every 30 seconds.',
-      partial: slices.length > 0 && slices, kept: data.data ? `${n0(hosts.length)} ${noun(hosts.length, 'host')} and ${n0(subnets.length)} ${noun(subnets.length, 'subnet')}` : '' },
+      without: 'Hosts, networks and leases cannot be checked. Bloxsmith tries again every 30 seconds.',
+      partial: slices.length > 0 && slices, kept: data.data ? `${n0(hosts.length)} ${noun(hosts.length, 'host')} and ${n0(subnets.length)} ${noun(subnets.length, 'network')}` : '' },
     { id: 'security', title: 'Security', feed: sec, bad: !secOk, reason: sec.data?.availability === 'error' ? sec.data.reason : '', stale: security.stale, partial: secOk && events.complete === false,
       without: 'Security events are not checked.' },
     { id: 'health', title: 'Service health', feed: health, bad: badHealth, reason: badHealth ? health.data?.[0]?.reason : '',
@@ -755,14 +755,14 @@ function OverviewSubnets({ panelId, inventory }) {
   const { subnets, totals, subnetsStatus, loading, stale } = inventory
   const { counts, measured, unmeasured } = subnetBands(subnets)
   return (
-    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={2} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
+    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={2} title="Networks" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
       {loading ? <ChartLoading type="stateRows" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
         <FeedUnavailable label="Couldn't load Utilization Distribution" />
-      ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (
+      ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No networks found'}</Empty> : (
         <>
-          <Chart type="stateRows" label="Subnets" data={counts.toReversed()} unit="subnets" />
-          {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} subnets have no fullness reading</p>}
-          {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} subnets</p>}
+          <Chart type="stateRows" label="Networks" data={counts.toReversed()} unit="networks" />
+          {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} networks have no fullness reading</p>}
+          {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} networks</p>}
           {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
         </>
       )}
@@ -776,8 +776,8 @@ function ThreatLookups({ panelId, threats }) {
   return (
     <Card panelId={panelId} via={threats.via} span={2} title="Threat lookups" right={<span className="text-copy text-muted">Last 7 days</span>}>
       {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || threats.data?.status === 'error' ? (
-        <FeedUnavailable label="Couldn't load Threat feed activity" />
-      ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
+        <FeedUnavailable label="Couldn't load Threat list activity" />
+      ) : rows.length === 0 ? <Empty>No threat list activity found</Empty> : (
         <>
           <Chart type="upDownBars" label="Threat lookups" data={data} series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]} tickFormat={fmtShortDay} unit="lookups" />
           {threats.error && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}

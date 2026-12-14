@@ -62,7 +62,7 @@ test('each service row shows its state from the health feed, and a partial servi
   await expect(page.locator('main')).not.toContainText('Security not checked');
   // The coverage line is the Updated pill's tip, which describes the pill.
   await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/services: partial list \(500-row limit\)/);
-  // An incident about subnets is on the IPAM row, matching the subnet cell.
+  // An incident about subnets is on the IPAM row, matching the network cell.
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });
 

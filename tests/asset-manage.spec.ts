@@ -37,7 +37,7 @@ async function setup(page: Page, options: { requireRef?: boolean; unverified?: b
       const left = options.leftOut ? eligible.pop() : null;
       saved = { plan_id: 'server-plan', action: body.action, assets: eligible };
       return json(r, { ok: true, ...saved, selected_count: picked.length, change_count: eligible.length,
-        left_out: left ? [{ cqid: left.cqid, name: left.name, reason: 'No longer returned by the asset inventory' }] : [] });
+        left_out: left ? [{ cqid: left.cqid, name: left.name, reason: 'No longer returned by the device inventory' }] : [] });
     }
     if (u.pathname.endsWith('/apply') || u.pathname.endsWith('/undo')) {
       const undo = u.pathname.endsWith('/undo');
@@ -176,7 +176,7 @@ test('C1: preview names, token use, left-outs, required reference, apply checks 
   await expect(panel.getByRole('heading', { name: 'Manage 1 device' })).toBeVisible();
   await expect(panel).toContainText('1 more managed device counts toward your license');
   await expect(panel).toContainText('printer-4f');
-  await expect(panel).toContainText('cam-lobby-2: No longer returned by the asset inventory');
+  await expect(panel).toContainText('cam-lobby-2: No longer returned by the device inventory');
   await expect(panel).toContainText('Through the Infoblox API: the MCP has no tool');
   const apply = panel.getByRole('button', { name: 'Manage 1 device' });
   await expect(apply).toBeDisabled();
@@ -244,7 +244,7 @@ test('read-only tenant can preview but cannot apply', async ({ page }) => {
   await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
   await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await expect(panel).toContainText('is read-only. Changes are off.');
+  await expect(panel).toContainText('is look only. Changes are off.');
   await expect(panel.getByRole('button', { name: 'Unmanage 1 device' })).toBeDisabled();
   expect(calls.map(x => x.path)).toEqual(['/api/csp/assets/preview']);
 });
@@ -302,7 +302,7 @@ test('optional reference validation preserves the entered reference', async ({ p
   await expect(list.getByRole('button', { name: 'Managed 100', exact: true })).toBeFocused();
 });
 
-test('Refresh updates selected action counts when an asset changes state', async ({ page }) => {
+test('Refresh updates selected action counts when a device changes state', async ({ page }) => {
   const { rows } = await setup(page);
   const list = page.locator('[data-panel-id="assets-list"]');
   await list.getByRole('button', { name: 'All 103', exact: true }).click();

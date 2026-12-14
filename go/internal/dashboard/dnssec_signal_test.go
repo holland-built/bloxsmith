@@ -42,7 +42,7 @@ func TestBuildSignals_DNSSEC_AllUnsigned(t *testing.T) {
 	if sig["severity"] != "info" {
 		t.Errorf("expected info severity when all known zones unsigned, got %v", sig["severity"])
 	}
-	want := "3 of 3 DNS zones with public names unsigned (DNSSEC)"
+	want := "3 of 3 DNS zones with public names not signed (DNSSEC)"
 	if sig["message"] != want {
 		t.Errorf("message = %q, want %q", sig["message"], want)
 	}
@@ -70,7 +70,7 @@ func TestBuildSignals_DNSSEC_Mixed(t *testing.T) {
 	if got[0]["severity"] != "info" {
 		t.Errorf("expected info severity for mixed fleet, got %v", got[0]["severity"])
 	}
-	want := "2 of 3 DNS zones with public names unsigned (DNSSEC)"
+	want := "2 of 3 DNS zones with public names not signed (DNSSEC)"
 	if got[0]["message"] != want {
 		t.Errorf("message = %q, want %q", got[0]["message"], want)
 	}
@@ -102,7 +102,7 @@ func TestBuildSignals_DNSSEC_UnknownStatusExcluded(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected exactly 1 dnssec signal, got %d", len(got))
 	}
-	want := "1 of 1 DNS zones with public names unsigned (DNSSEC)"
+	want := "1 of 1 DNS zones with public names not signed (DNSSEC)"
 	if got[0]["message"] != want {
 		t.Errorf("message = %q, want %q (unknown-status zones must be excluded)", got[0]["message"], want)
 	}
@@ -143,7 +143,7 @@ func TestBuildSignals_DNSSEC_CapRegression(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected exactly 1 dnssec signal for %d zones, got %d", total, len(got))
 	}
-	want := "1532 of 1533 DNS zones with public names unsigned (DNSSEC)"
+	want := "1532 of 1533 DNS zones with public names not signed (DNSSEC)"
 	if got[0]["message"] != want {
 		t.Errorf("message = %q, want %q", got[0]["message"], want)
 	}
@@ -174,7 +174,7 @@ func TestBuildSignals_DNSSEC_InternalZonesNotCounted(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want 1 dnssec signal, got %d", len(got))
 	}
-	if want := "1 of 2 DNS zones with public names unsigned (DNSSEC)"; got[0]["message"] != want {
+	if want := "1 of 2 DNS zones with public names not signed (DNSSEC)"; got[0]["message"] != want {
 		t.Errorf("message = %q, want %q", got[0]["message"], want)
 	}
 }

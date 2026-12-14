@@ -73,7 +73,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const soaRow = rowLocator(page, soa.dns_rdata);
-    await expect(soaRow.getByText('read-only type')).toBeVisible();
+    await expect(soaRow.getByText('look only type')).toBeVisible();
     await expect(soaRow.getByRole('button', { name: 'Edit' })).toHaveCount(0);
     await expect(soaRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 

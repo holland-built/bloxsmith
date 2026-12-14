@@ -15,7 +15,7 @@
       - text: Zones with public names, such as .com, that are not signed against tampering. Internal zones (reverse, .local, .lab) need no signing and are not counted.
     - listitem:
       - button "DNS services 1"
-      - text: DNS services on this tenant. Infoblox gives no up or down state, so this is a count, not a health check.
+      - text: DNS services on this account. Infoblox gives no up or down state, so this is a count, not a health check.
   - button "Arrange panels"
   - button "About Failed Lookups": ⓘ
   - button "Options for Failed Lookups": ⋯

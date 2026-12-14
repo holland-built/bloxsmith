@@ -422,7 +422,7 @@ func replaceServer(t *testing.T, writes *[]string, createStatus int, createBody,
 	return srv
 }
 
-// Live: the clean subnet is checked against a fresh read once made. A subnet
+// Live: the clean network is checked against a fresh read once made. A subnet
 // in its own space that appeared since is a clash: it is removed, and the
 // create fails instead of tagging it.
 func TestSubnetCreate_LiveRemovesACleanPickThatClashesOnAFreshRead(t *testing.T) {

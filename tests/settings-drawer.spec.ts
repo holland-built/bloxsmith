@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   // The CSP account picker only draws when the account list answers, and the
-  // write block only offers "Allow changes" when the tenant is read-only.
+  // write block only offers "Allow changes" when the tenant is look only.
   await page.route('**/api/accounts*', (route) =>
     json(route, { accounts: [{ id: 'a1', name: 'Example Sales' }, { id: 'a2', name: 'Example Lab' }], active: 'a1' }),
   );

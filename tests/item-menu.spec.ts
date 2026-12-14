@@ -327,7 +327,7 @@ test('Reserve an IP full form: a plain visit clears the link prefill, keeps type
   await page.goto('/' + link);
   const panel = page.locator('[data-automate-job="ip"]');
   const space = panel.getByRole('combobox', { name: 'IP space' });
-  const subnet = panel.getByRole('combobox', { name: 'Subnet' });
+  const subnet = panel.getByRole('combobox', { name: 'Network' });
   const lock = panel.getByRole('checkbox', { name: 'Lock to one device (MAC address)' });
   await expect(space).toHaveValue('ipam/ip_space/baseline-1');
   await expect(subnet).toHaveValue('ipam/subnet/baseline-3');
@@ -379,11 +379,11 @@ test('Reserve an IP: following a second link with another space picks that link\
   });
   await page.goto('/#selfservice?more=1&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
   const panel = page.locator('[data-automate-job="ip"]');
-  await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/baseline-3');
+  await expect(panel.getByRole('combobox', { name: 'Network' })).toHaveValue('ipam/subnet/baseline-3');
 
   await setHash(page, '#selfservice?more=1&space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Ftwo-1');
   await expect(panel.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/a');
-  await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/two-1');
+  await expect(panel.getByRole('combobox', { name: 'Network' })).toHaveValue('ipam/subnet/two-1');
 });
 
 test('Reserve an IP: a Block picked by hand stays when a plain visit takes the link back', async ({ page }) => {
@@ -419,7 +419,7 @@ test('Editor: a new subnet in the hash replaces the IP space the last lookup fil
   await expect(box).toHaveValue('ipam/ip_space/b');
 });
 
-test('Editor: an IP space picked by hand stays when the subnet in the hash changes', async ({ page }) => {
+test('Editor: an IP space picked by hand stays when the network in the hash changes', async ({ page }) => {
   await rangeLookups(page);
   await page.goto('/#editor?type=dhcp_range&subnet=ipam%2Fsubnet%2Fa');
   await newEditorItem(page);

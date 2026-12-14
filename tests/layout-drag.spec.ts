@@ -491,7 +491,7 @@ test('move mode ends when focus leaves the handle, and the data poll never takes
   await expect(handle).toHaveAttribute('aria-pressed', 'true');
 
   // The operator gives up on the move and goes back to work. Overview has no
-  // text box of its own since the service board replaced the subnet table, so
+  // text box of its own since the service board replaced the network table, so
   // this is the header's search box, which every page has.
   const box = page.locator('[data-onebox]');
   await box.click();
@@ -688,7 +688,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 
 // tabId -> the number of panels that tab renders against the live dev feeds,
 // counted in the browser on 2026-08-08 and written down by hand. `provision`
-// is the subnet mode, which is the one it opens on.
+// is the network mode, which is the one it opens on.
 const TAB_PANEL_COUNTS: Record<string, number> = {
   overview: 9, // 3 until 2026-12-12, when the five new charts joined; 8 until 2026-12-13, when the key numbers became a panel
   daily: 5,
@@ -918,7 +918,7 @@ const TAB_CASES: TabCase[] = [
       'security-inventory',
     ],
     resizeSubject: 'security-response-summary',
-    // Triage Inbox leads (the Risk tabs lead with their working table) and is
+    // Events to check leads (the Risk tabs lead with their working table) and is
     // already full width, so the keyboard step narrows it instead.
     firstDeclaredSpan: 6,
   },

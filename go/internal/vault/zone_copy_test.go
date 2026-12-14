@@ -10,7 +10,7 @@ func TestKeyForTenantDoesNotSwitchAndRefusesLocked(t *testing.T) {
 		t.Fatalf("wrong lookup: %q %q %v", key, label, ok)
 	}
 	if _, _, ok := v.KeyForTenant("missing"); ok {
-		t.Fatal("unknown tenant accepted")
+		t.Fatal("unknown account accepted")
 	}
 	v.unlocked = false
 	if key, _, ok := v.KeyForTenant("dest"); ok || key != "" {

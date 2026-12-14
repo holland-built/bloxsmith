@@ -47,7 +47,7 @@ func (e *Engine) QuerySiteLive(site, ipSpace, dnsView, dnsZone string) (M, error
 	subnetsRaw, err := e.Rest.GetStrict("/api/ddi/v1/ipam/subnet", map[string]string{
 		"_filter": fmt.Sprintf(`space=="%s"`, spaceQ), "_tfilter": fmt.Sprintf(`Site=="%s"`, siteQ)})
 	if err != nil {
-		return nil, perrWrap(err, "reading subnets for site %q: %s", site, upstreamPublic(err))
+		return nil, perrWrap(err, "reading networks for site %q: %s", site, upstreamPublic(err))
 	}
 	found := len(subnetsRaw) > 0
 	var allHosts []any
@@ -140,7 +140,7 @@ func DetectDrift(template, live M, siteName string) M {
 
 	liveSubnets := getList(live, "subnets")
 	if len(liveSubnets) == 0 && !truthy(live["found"], false) {
-		drift("site", "error", "site", "Site is not provisioned — no subnets found")
+		drift("site", "error", "site", "Site is not built — no networks found")
 		return M{"site": resolvedSite, "found": false, "drifted": true, "subnet_count": 0,
 			"drifts": drifts, "summary": M{"total": 1, "errors": 1, "warnings": 0}}
 	}
@@ -163,10 +163,10 @@ func DetectDrift(template, live M, siteName string) M {
 		}
 	}
 	for _, name := range sortedDiff(expectedSubnetNames, liveSubnetNames) {
-		drift("subnet", "error", fmt.Sprintf("network.subnets[%s]", name), fmt.Sprintf("Expected subnet '%s' not found in API", name))
+		drift("subnet", "error", fmt.Sprintf("network.subnets[%s]", name), fmt.Sprintf("Expected network '%s' not found in API", name))
 	}
 	for _, name := range sortedDiff(liveSubnetNames, expectedSubnetNames) {
-		drift("subnet", "warning", "subnet:"+name, fmt.Sprintf("Subnet '%s' exists in API but is not in the template", name))
+		drift("subnet", "warning", "subnet:"+name, fmt.Sprintf("Network '%s' exists in API but is not in the template", name))
 	}
 
 	wantsZone := !isFalsy(dns["create_zone"])
@@ -204,10 +204,10 @@ func DetectDrift(template, live M, siteName string) M {
 			expectedVal := pyStr(tagsTmpl[key])
 			if liveTags[key] == nil {
 				drift("tags", "warning", "subnet:"+ls.label+".tags."+key,
-					fmt.Sprintf("Tag '%s' missing from subnet '%s' tags (expected '%s')", key, ls.label, expectedVal))
+					fmt.Sprintf("Tag '%s' missing from network '%s' tags (expected '%s')", key, ls.label, expectedVal))
 			} else if pyStr(liveTags[key]) != expectedVal {
 				drift("tags", "warning", "subnet:"+ls.label+".tags."+key,
-					fmt.Sprintf("Tag '%s' on subnet '%s': expected '%s', live value is '%s'",
+					fmt.Sprintf("Tag '%s' on network '%s': expected '%s', live value is '%s'",
 						key, ls.label, expectedVal, pyStr(liveTags[key])))
 			}
 		}
@@ -234,7 +234,7 @@ func DetectDrift(template, live M, siteName string) M {
 		}
 	}
 	for _, hostname := range sortedDiff(expectedHosts, liveHosts) {
-		drift("hosts", "warning", fmt.Sprintf("hosts[%s]", hostname), fmt.Sprintf("Expected host '%s' not found in any subnet", hostname))
+		drift("hosts", "warning", fmt.Sprintf("hosts[%s]", hostname), fmt.Sprintf("Expected host '%s' not found in any network", hostname))
 	}
 	for _, hostname := range sortedDiff(liveHosts, expectedHosts) {
 		drift("hosts", "info", "host:"+hostname, fmt.Sprintf("Host '%s' exists in API but is not in the template", hostname))

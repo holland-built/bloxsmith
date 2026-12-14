@@ -1,6 +1,6 @@
 - main "Search result page":
   - heading "Search result — everything about baseline.example" [level=1]
-  - status: "Assets: loaded. DNS records: loaded. IP address management: not applicable. Threat intel: loaded. Recent changes: not applicable. Traffic (Kentik): not applicable. All sources have answered."
+  - status: "Devices: loaded. DNS records: loaded. IP address management: not applicable. Threat intel: loaded. Recent changes: not applicable. Traffic (Kentik): not applicable. All sources have answered."
   - text: Search everything
   - textbox "Search everything": baseline.example
   - button "Search again":
@@ -16,14 +16,14 @@
       - text: Block this website
       - status
     - paragraph: You see the list and the policies that use it first. Nothing changes until you confirm.
-  - paragraph: "baseline.example is in use: a DNS record, an asset mention it. No threat intel flags it."
+  - paragraph: "baseline.example is in use: a DNS record, a device mention it. No threat intel flags it."
   - paragraph: /Checked \d+:\d+ PM · Times on this page are in UTC\./
   - heading "Recent readings" [level=2]
   - list:
     - listitem:
-      - button "Loaded Assets 1 match":
+      - button "Loaded Devices 1 match":
         - img "Loaded"
-        - text: Assets
+        - text: Devices
         - strong: 1 match
     - listitem:
       - button "Loaded DNS records 1 match":
@@ -53,7 +53,7 @@
   - paragraph: Each source is asked on its own, so a slow one holds nothing else up.
   - heading "Where this came from" [level=2]
   - img "Loaded"
-  - text: /Assets Loaded baseline-asset-a Type Server Provider baseline-provider Last seen Jan 1, \d+, 7:\d+ AM/
+  - text: /Devices Loaded baseline-asset-a Type Server Provider baseline-provider Last seen Jan 1, \d+, 7:\d+ AM/
   - img "Loaded"
   - text: DNS records Loaded — Record A TTL — Zone —
   - img "Not applicable"

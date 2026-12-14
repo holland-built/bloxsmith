@@ -521,7 +521,7 @@ func dispatchCreateBody(resource string) M {
 }
 
 // dispatchCreateRoutes answers the create call each builder makes. Method first,
-// then path — a substring-keyed handler would feed the subnet fixture to the
+// then path — a substring-keyed handler would feed the network fixture to the
 // address_block POST, since one path is a prefix of the other.
 func dispatchCreateRoutes(t *testing.T) func(dispatchReq) (int, string) {
 	t.Helper()
@@ -541,7 +541,7 @@ func dispatchCreateRoutes(t *testing.T) func(dispatchReq) (int, string) {
 				return 201, `{"result":{"id":"ipam/host/h-1"}}`
 			}
 		case http.MethodPatch:
-			// SubnetCreate tags the subnet it just carved out (resources.go:173).
+			// SubnetCreate tags the network it just carved out (resources.go:173).
 			if r.Path == "/api/ddi/v1/ipam/subnet/s-1" {
 				return 200, `{"result":{"id":"ipam/subnet/s-1","address":"10.9.1.0"}}`
 			}

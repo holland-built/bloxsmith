@@ -36,7 +36,7 @@ for (const [route, name] of PAGES) {
     const changes = lead[2].startsWith('Changes your Infoblox.');
     // What it is for and whether it can change anything are always in view.
     await expect(about.locator('.about-what')).toHaveText(lead[0]);
-    await expect(about.locator('.about-mark')).toHaveText(changes ? 'Changes your Infoblox' : 'Read only');
+    await expect(about.locator('.about-mark')).toHaveText(changes ? 'Changes your Infoblox' : 'Look only');
     for (const part of ['.about-what', '.about-mark']) await expect(about.locator(part)).toBeVisible();
     await expect(about.locator('svg')).toHaveCount(1);
     await expect(about.locator('svg')).toHaveAttribute('aria-hidden', 'true');

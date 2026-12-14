@@ -41,7 +41,7 @@ const text = (v) => v || DASH
 
 const COLUMNS = [
   { key: 'state', label: 'State', render: (v) => <span className={`whitespace-nowrap ${STATE[v]?.cls}`}><span aria-hidden="true">{STATE[v]?.mark} </span>{STATE[v]?.word}</span> },
-  { key: 'prefix', label: 'Subnet', mono: true },
+  { key: 'prefix', label: 'Network', mono: true },
   { key: 'plan_name', label: 'Plan name', render: text },
   { key: 'cloud', label: 'Cloud', render: (v, r) => (v ? <span title={[r.detail, r.owner && `Owner ${r.owner}`].filter(Boolean).join(' · ') || undefined}>{v}</span> : DASH) },
   { key: 'account', label: 'Account', render: text },
@@ -73,8 +73,8 @@ function Report({ space, report, filtering }) {
   const pageRows = shown.slice(at * PAGE, (at + 1) * PAGE)
   return (
     <>
-      {d.planned === 0 && <p className="text-copy mb-1">This IP space has no subnets.</p>}
-      {d.discovered === 0 && <p className="text-copy mb-1">No cloud subnets have been discovered.</p>}
+      {d.planned === 0 && <p className="text-copy mb-1">This IP space has no networks.</p>}
+      {d.discovered === 0 && <p className="text-copy mb-1">No cloud networks have been discovered.</p>}
       {rows.length > 0 && (
         <>
           <div role="group" aria-label="Show" className="flex flex-wrap gap-1 mb-2">
@@ -95,17 +95,17 @@ function Report({ space, report, filtering }) {
           </div>
           <TextInput {...MACHINE_TEXT}
             type="search"
-            aria-label="Search subnets"
+            aria-label="Search networks"
             placeholder="Address, name, account or VPC"
             value={q}
             onChange={(e) => change({ q: e.target.value, page: 0 })}
             className={`${FIELD_CLS} w-[260px] max-w-full mb-2`}
           />
-          <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} rowCap={PAGE} maxHeight={420} emptyText="No subnets match" />
+          <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} rowCap={PAGE} maxHeight={420} emptyText="No networks match" />
           {pages > 1 && (
             <div className="mt-2 flex items-center justify-end gap-3 text-note">
               <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === 0} onClick={() => change({ page: at - 1 })}>Previous</button>
-              <span className="text-muted">Page {at + 1} of {pages} · {shown.length.toLocaleString()} subnets</span>
+              <span className="text-muted">Page {at + 1} of {pages} · {shown.length.toLocaleString()} networks</span>
               <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === pages - 1} onClick={() => change({ page: at + 1 })}>Next</button>
             </div>
           )}

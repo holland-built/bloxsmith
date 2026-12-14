@@ -440,8 +440,8 @@ test('choosing no split starts over time again, and one total stays a choice', (
 test('assets are counted as they are now, by type or by problem', () => {
   assert.deepEqual(choicesFor(OPTIONS, picks('assets', 'atype')).window, ['now'])
   assert.deepEqual(choicesFor(OPTIONS, picks('assets', 'atype', 'now')).over, ['none'])
-  assert.equal(sentence(OPTIONS, picks('assets', 'atype', 'now', 'none', 10), false), 'Top 10 asset types by Assets, latest inventory')
-  assert.equal(sentence(OPTIONS, picks('assets', 'missing', 'now', 'none'), false), 'Assets by missing record, latest inventory')
+  assert.equal(sentence(OPTIONS, picks('assets', 'atype', 'now', 'none', 10), false), 'Top 10 device types by Devices, latest inventory')
+  assert.equal(sentence(OPTIONS, picks('assets', 'missing', 'now', 'none'), false), 'Devices by missing record, latest inventory')
   assert.equal(sentence(OPTIONS, picks('assets', 'none', 'now', 'none'), true), 'AssetDetails_ch_agg.assetsCount, now')
   assert.equal(chartKind(picks('assets', 'where', 'now', 'none', 5)), 'donut')
 })
@@ -473,7 +473,7 @@ test('new assets run over first seen, by week', () => {
     { 'AssetDetails_ch_agg.first_seen.week': '2026-08-31T00:00:00.000', 'AssetDetails_ch_agg.assetsCount': '16' },
   ]
   assert.deepEqual(chartData(OPTIONS, p, rows, false).map((d) => d.value), [16, 37])
-  assert.equal(sentence(OPTIONS, p, false), 'New assets still held by week, last 90 days')
+  assert.equal(sentence(OPTIONS, p, false), 'New devices still held by week, last 90 days')
 })
 
 test('longer windows: by week for 30 or 90 days, by day for a calendar month', () => {
@@ -511,7 +511,7 @@ test('the sentence and the how-it-was-made lines say what is filtered', () => {
   const p = withOnly(picks('threats', 'policy', '7d', 'none', 10), 'action', 'is', 'Block')
   assert.equal(sentence(OPTIONS, p, false), 'Top 10 policies by Security hits, last 7 days, only where What happened is Blocked')
   const a = withOnly(picks('assets', 'atype', 'now', 'none', 10), 'missing', 'not', 'IPAM')
-  assert.equal(sentence(OPTIONS, a, false), 'Top 10 asset types by Assets, latest inventory, only where Missing record does not include IPAM record')
+  assert.equal(sentence(OPTIONS, a, false), 'Top 10 device types by Devices, latest inventory, only where Missing record does not include IPAM record')
   assert.ok(describePicks(OPTIONS, p, false).some((l) => l.label === 'Only showing' && l.text === 'What happened is Blocked'))
   assert.ok(describePicks(OPTIONS, p, true).some((l) => l.text === 'PortunusAggThreat_ch.action equals Block'))
 })

@@ -45,7 +45,7 @@ test('chart bars carry their numbers, and a short top 10 says why it is short', 
   await expect(numbers.filter({ hasText: '9,120' })).toBeVisible();
 });
 
-test('a subnet is found by typing, and the preview lists the change in words', async ({ page }) => {
+test('a network is found by typing, and the preview lists the change in words', async ({ page }) => {
   const subnets = Array.from({ length: 300 }, (_, i) => ({ id: `ipam/subnet/${i}`, address: `10.${i >> 8}.${i & 255}.0`, cidr: 24, name: `site-${i}` }));
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [] })));
@@ -56,7 +56,7 @@ test('a subnet is found by typing, and the preview lists the change in words', a
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
   await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
-  await panel.getByRole('combobox', { name: 'Subnet', exact: true }).fill('site-42');
+  await panel.getByRole('combobox', { name: 'Network', exact: true }).fill('site-42');
   await panel.getByRole('option', { name: '10.0.42.0/24 (256 addresses) — site-42', exact: true }).click();
   await panel.getByPlaceholder('host-01').fill('printer-3');
   await panel.getByRole('button', { name: 'Preview' }).click();

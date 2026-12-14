@@ -9,7 +9,7 @@ import (
 )
 
 // When the clean subnet's create gets no clear answer, the audit log records
-// it as unknown, and the message does not say the subnet is there.
+// it as unknown, and the message does not say the network is there.
 func TestReplaceSharedPick_NoClearAnswerIsAuditedAsUnknown(t *testing.T) {
 	for _, st := range []int{500, 501, 502, 503, 504, 505} {
 		d, logPath := newInventoryDeps(t, func(w http.ResponseWriter, r *http.Request) {

@@ -79,7 +79,7 @@ export function notRead(m) {
     ...(m.daily?.state === 'error' ? ['Lookups blocked each day'] : []),
     // With no period there is nothing to count the jobs in.
     ...(m.work?.state === 'error' || m.workCount?.noPeriod ? [m.work.label] : []),
-    ...(m.workCount?.assetNote ? ['Some asset changes'] : []),
+    ...(m.workCount?.assetNote ? ['Some device changes'] : []),
   ]
 }
 

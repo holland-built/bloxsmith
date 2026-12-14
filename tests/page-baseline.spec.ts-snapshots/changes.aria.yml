@@ -53,11 +53,11 @@
         - cell "actor-beta"
         - cell "automated account"
         - cell "Out of hours"
-    - rowgroup "Subnet — 1 change · 1 worked":
-      - row "Subnet 1 change · 1 worked":
+    - rowgroup "Network — 1 change · 1 worked":
+      - row "Network 1 change · 1 worked":
         - cell
-        - rowheader "Subnet":
-          - heading "Subnet" [level=3]
+        - rowheader "Network":
+          - heading "Network" [level=3]
         - cell "1 change · 1 worked"
       - row /Routine \d+-\d+-\d+:\d+:\d+ Changed Worked actor-beta automated account/:
         - cell "Routine"

@@ -120,7 +120,7 @@ func subnetRow(id, address, space string) string {
 }
 
 // The preview used to say only "Would create /24 in block <id>". It now names
-// the subnet and the reverse zone the live run would most likely create.
+// the network and the reverse zone the live run would most likely create.
 func TestSubnetStream_DryRun_NamesTheSubnetItWouldCreate(t *testing.T) {
 	d, logPath := newInventoryDeps(t, previewBlockUpstream(t,
 		`{"results":[`+subnetRow("a", "172.16.128.0", "")+`,`+subnetRow("b", "172.16.129.0", "")+`],"page":{"total_size":"2"}}`))
@@ -161,7 +161,7 @@ func TestSubnetStream_DryRun_RefusesWhenTheCheckCannotRun(t *testing.T) {
 		"unreadable child":        `{"results":[{"id":"ipam/subnet/x","address":"","cidr":24}],"page":{"total_size":"1"}}`,
 		// The same page at every offset: the list never reaches an empty page.
 		"no total and a list that never ends": `{"results":[` + subnetRow("a", "172.16.128.0", "") + `]}`,
-		"the subnet list answers 503":         "503",
+		"the network list answers 503":        "503",
 	} {
 		up := previewBlockUpstream(t, subnets)
 		if subnets == "503" {
@@ -184,7 +184,7 @@ func TestSubnetStream_DryRun_RefusesWhenTheCheckCannotRun(t *testing.T) {
 		done := terminalFrameOf(t, parseSSEFrames(t, body))
 		msg, _ := done["message"].(string)
 		if done["check_failed"] != true || done["subnet"] != nil ||
-			!strings.Contains(msg, "Couldn't check which addresses are free, so no subnet is offered") {
+			!strings.Contains(msg, "Couldn't check which addresses are free, so no network is offered") {
 			t.Errorf("%s: done frame = %v, want check_failed, no subnet and the plain reason", name, done)
 		}
 	}
@@ -414,7 +414,7 @@ func replaceRun(t *testing.T, createStatus int, createBody, late string) (body s
 
 const cleanCreated = `{"result":{"id":"ipam/subnet/clean-1","address":"172.16.129.0","cidr":24}}`
 
-// The clean subnet is checked against a fresh read once made: a subnet in the
+// The clean network is checked against a fresh read once made: a subnet in the
 // block's own space that appeared since is a clash, so it is removed and the
 // run fails.
 func TestSubnetStream_Apply_RemovesACleanPickThatClashesOnAFreshRead(t *testing.T) {
@@ -437,8 +437,8 @@ func TestSubnetStream_Apply_FailsWhenTheCleanCreateIsRefused(t *testing.T) {
 }
 
 // When Infoblox's answer to the clean create is lost (a gateway error) or names
-// no subnet, the subnet may exist: the run fails without saying nothing was
-// made, and the log names the subnet that may exist.
+// no subnet, the network may exist: the run fails without saying nothing was
+// made, and the log names the network that may exist.
 func TestSubnetStream_Apply_SaysACleanCreateWithNoAnswerMayExist(t *testing.T) {
 	for _, tc := range []struct {
 		status int
@@ -512,7 +512,7 @@ func applyPickTest(t *testing.T, otherRow string, refused bool) {
 		t.Fatalf("subnet read filters = %v, want a read scoped to the pick", filters)
 	}
 	if n := len(auditEntries(t, logPath, "provision-subnet")); n != 0 {
-		t.Fatalf("%d provision-subnet rows, want none: the subnet was removed", n)
+		t.Fatalf("%d provision-subnet rows, want none: the network was removed", n)
 	}
 	if n := len(auditEntries(t, logPath, "provision-subnet-error")); n != 1 {
 		t.Fatalf("%d provision-subnet-error rows, want 1", n)

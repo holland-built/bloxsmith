@@ -53,8 +53,8 @@ test('unavailable shows the reason', () => {
   const m = platformMetric(feed(live), 'uptime')
   assert.equal(m.state, 'unavailable')
   assert.equal(m.text, "Not available: Infoblox does not state what its DNS status metric measures.")
-  assert.equal(platformMetric(feed({ roaming: { status: 'unavailable', reason: 'Not available on this tenant.' } }), 'roaming').text, 'Not available on this tenant.')
-  assert.equal(platformMetric(feed({ roaming: { status: 'unavailable' } }), 'roaming').text, 'Not available on this tenant.')
+  assert.equal(platformMetric(feed({ roaming: { status: 'unavailable', reason: 'Not available on this account.' } }), 'roaming').text, 'Not available on this account.')
+  assert.equal(platformMetric(feed({ roaming: { status: 'unavailable' } }), 'roaming').text, 'Not available on this account.')
 })
 
 test('loading before the first answer', () => {

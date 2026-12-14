@@ -67,7 +67,7 @@ test('Threat Events by hour says its bars come from fewer rows than its legend c
   await expect(page.locator('[data-panel-id="daily-security-today"] [data-legend-note]')).toHaveCount(0);
 });
 
-test('a subnet is labelled with the count Infoblox reports, which Used plus Free add up to', async ({ page }) => {
+test('a network is labelled with the count Infoblox reports, which Used plus Free add up to', async ({ page }) => {
   await page.goto('/#network');
   // The fixture reports 254 for this /24; a live tenant reports 256. Either way
   // the details give the server's count, never one worked out from the prefix.

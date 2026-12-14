@@ -41,7 +41,7 @@ test('a clear no keeps its reason', () => {
     [502, { outcome: 'not-sent', error: 'Infoblox did not answer within 30s. Nothing was sent.' }],
     [409, { outcome: 'not-sent', error: 'This was previewed on another Infoblox account.' }],
     [428, { error: 'needs a change reference. Nothing was changed.' }],
-    [403, { error: 'this account is read-only' }],
+    [403, { error: 'this account is look only' }],
   ]) assert.deepEqual(blockOutcome(reply(data, status)), { state: 'refused', text: data.error })
   assert.match(blockOutcome(reply({ error: 'unauthorized' }, 401)).text, /dashboard token is required/)
 })

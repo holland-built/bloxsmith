@@ -35,7 +35,7 @@ test('a half-built site is named for tearing down before the retry', () => {
 })
 
 test('a delete with no clear answer is listed by name', () => {
-  const unconfirmed = [['delete DNS zone', 'amer-lab.test'], ['delete DHCP range', 'ipam/range/1'], ['delete reverse zone', ZONE], ['delete subnet', '10.1.0.0/24'], ['delete host', 'printer.amer-lab.test'], ['something new', 'x']]
+  const unconfirmed = [['delete DNS zone', 'amer-lab.test'], ['delete DHCP range', 'ipam/range/1'], ['delete reverse zone', ZONE], ['delete network', '10.1.0.0/24'], ['delete host', 'printer.amer-lab.test'], ['something new', 'x']]
     .map(([action, label]) => ({ action, label, id: 'i', status: 504 }))
   assert.deepEqual(unconfirmedItems({ unconfirmed }), ['DNS zone amer-lab.test', 'DHCP range ipam/range/1', `Reverse DNS zone ${ZONE}`, 'Network 10.1.0.0/24', 'Host printer.amer-lab.test', 'x'])
   assert.deepEqual(unconfirmedItems({}), [])

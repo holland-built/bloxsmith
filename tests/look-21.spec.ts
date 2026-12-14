@@ -239,7 +239,7 @@ test('6: look only shows the preview and sends no change; a needed reference hol
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  await expect(review(page)).toContainText('Example Lab is read-only. Changes are off.');
+  await expect(review(page)).toContainText('Example Lab is look only. Changes are off.');
   await expect(review(page).getByRole('button', { name: 'Unmanage 1 device' })).toBeDisabled();
   expect(look.writes).toHaveLength(1);
   const ask = await world(page, { requireRef: true });

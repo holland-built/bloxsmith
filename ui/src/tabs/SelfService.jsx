@@ -256,15 +256,15 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   // under the inputs and the Allocate beside the preview never disagree.
   const applyProps = {
     applyDisabled: ro,
-    applyNote: 'This account is read-only, so Apply is off.',
+    applyNote: 'This account is look only, so Apply is off.',
     status: flow.status,
     stale: flow.stale,
     disabled: !target || dnsIncomplete || (device && !macOk),
     needs: [
       !space && 'pick an IP space',
       space && !target && !subnetsApi.loading && (subnets.length === 0
-        ? (block ? 'pick another block (this one has no subnets)' : 'pick another IP space (this one has no subnets)')
-        : `pick a subnet (none has room for ${want})`),
+        ? (block ? 'pick another block (this one has no networks)' : 'pick another IP space (this one has no networks)')
+        : `pick a network (none has room for ${want})`),
       dnsIncomplete && !name.trim() && 'type a Name (it becomes the DNS name)',
       dnsIncomplete && !zone && 'pick a DNS zone',
       device && !mac.trim() && "type the device's MAC address",
@@ -297,16 +297,16 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
           <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
         </Field>
-        <Field label="Subnet" group>
+        <Field label="Network" group>
           <FilterSelect
-            label="Subnet"
+            label="Network"
             value={subnetId}
             onChange={(v) => { setSubnetId(v); flow.markStale() }}
             options={subnets.map((s) => ({ value: s.id, label: subnetLabel(s) }))}
-            placeholder={roomiest ? `Any network with room (now ${subnetLabel(roomiest)})` : space ? 'Pick a subnet' : 'Pick an IP space first'}
+            placeholder={roomiest ? `Any network with room (now ${subnetLabel(roomiest)})` : space ? 'Pick a network' : 'Pick an IP space first'}
             disabled={!space}
           />
-          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="subnets" />
+          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
         </Field>
         <Field label="How many addresses">
           <TextInput {...MACHINE_TEXT}
@@ -469,7 +469,7 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
 
   const applyProps = {
     applyDisabled: ro,
-    applyNote: 'This account is read-only, so Apply is off.',
+    applyNote: 'This account is look only, so Apply is off.',
     status: flow.status,
     stale: flow.stale,
     disabled: !zoneId || !value,
@@ -1027,7 +1027,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                           <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
-                        <span className="text-note text-dim">read-only type</span>
+                        <span className="text-note text-dim">look only type</span>
                       )}
                     </div>
                     {isArmed && (
@@ -1261,16 +1261,16 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
         </Field>
-        <Field label="Subnet" group>
+        <Field label="Network" group>
           <FilterSelect
-            label="Subnet"
+            label="Network"
             value={subnetId}
             onChange={(v) => { setSubnetId(v); newList() }}
             options={subnets.map((s) => ({ value: s.id, label: subnetLabel(s) }))}
-            placeholder={space ? 'Pick a subnet' : 'Pick an IP space first'}
+            placeholder={space ? 'Pick a network' : 'Pick an IP space first'}
             disabled={!space || change.sending}
           />
-          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="subnets" />
+          <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
         </Field>
       </div>
       {subnetId && (
@@ -1287,7 +1287,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
     </div>
     } result={
     <section aria-label="Addresses" data-result-of="addresses">
-      {!subnetId && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and a subnet to list the addresses in use. Release one to give it back.</FormHint>}
+      {!subnetId && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and a network to list the addresses in use. Release one to give it back.</FormHint>}
       {subnetId && (
         <>
           <FetchError error={addressesApi.error} stale={addresses.length > 0} what="addresses" />
@@ -1295,7 +1295,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           {!releaseError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
           {change.sending && <p role="status" className="text-note mb-2">Releasing the address…</p>}
           {note && <div className="text-note text-dim mb-2">{note}</div>}
-          {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this subnet'}</Empty>}
+          {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this network'}</Empty>}
           {addresses.length > 0 && (
             <ScrollBox label="Scrollable addresses" className={armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">

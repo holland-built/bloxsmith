@@ -157,7 +157,7 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 					if ue, ok := gerr.(*rest.UpstreamError); ok {
 						msg = ue.Public()
 					}
-					msg = "Couldn't check which addresses are free, so no subnet is offered. " + msg
+					msg = "Couldn't check which addresses are free, so no network is offered. " + msg
 					emit(map[string]any{"step": "[DRY-RUN] " + msg})
 					emit(map[string]any{"done": true, "check_failed": true, "message": msg, "subnet": nil})
 					return nil
@@ -217,7 +217,7 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 			}
 			result, status, werr := d.restFor(r).Write("POST", blockPath+"/nextavailablesubnet",
 				body, map[string]string{"cidr": strconv.Itoa(cidrN)})
-			emit(map[string]any{"step": "Subnet allocation result", "status": status, "result": result})
+			emit(map[string]any{"step": "Network allocation result", "status": status, "result": result})
 			subnet := firstRowLocal(result)
 
 			// ALL THREE of these used to be discarded (`result, status, _`), and the
@@ -246,11 +246,11 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case werr != nil || (plain && addr == "") || (!plain && rest.UnclearFailure(status)):
 				errDetail = map[string]any{"phase": "allocate", "outcome": "unknown"}
-				return fmt.Errorf("the subnet allocation got no clear answer (status %d), so a subnet may or may not "+
+				return fmt.Errorf("the network allocation got no clear answer (status %d), so a network may or may not "+
 					"have been created. Check the block under Create or edit an item before trying again", status)
 			case !plain:
 				errDetail = map[string]any{"phase": "allocate"}
-				return fmt.Errorf("the subnet allocation was refused%s — nothing was created",
+				return fmt.Errorf("the network allocation was refused%s — nothing was created",
 					upstreamDetail(status, result))
 			}
 			// Infoblox picked inside the block's own space only. A pick that
@@ -305,13 +305,13 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 					d.auditAppend("provision-subnet", httpx.Actor(r), map[string]any{
 						"block": block, "cidr": cidr, "subnet": addr})
 					errDetail = map[string]any{"phase": "reverse-zone", "subnet": addr}
-					return fmt.Errorf("subnet %s was created, but its reverse DNS zone was not: %s", addr, reason)
+					return fmt.Errorf("network %s was created, but its reverse DNS zone was not: %s", addr, reason)
 				}
 				zoneUnknown := func(st int) error {
 					d.auditAppend("provision-subnet", httpx.Actor(r), map[string]any{
 						"block": block, "cidr": cidr, "subnet": addr})
 					errDetail = map[string]any{"phase": "reverse-zone", "subnet": addr, "outcome": "unknown"}
-					return fmt.Errorf("subnet %s was created, but its reverse DNS zone got no clear answer (status %d), "+
+					return fmt.Errorf("network %s was created, but its reverse DNS zone got no clear answer (status %d), "+
 						"so the zone may or may not exist. Check it under Create or edit an item before trying again", addr, st)
 				}
 				emit(map[string]any{"step": "Creating DNS zone…"})
@@ -382,7 +382,7 @@ func blockOf(c *rest.Client, blockPath string) (netip.Prefix, string, error) {
 
 // errPickKept marks a verify failure that left the subnet on the network
 // (its removal failed), so the caller records that it exists.
-var errPickKept = errors.New("the subnet is still there")
+var errPickKept = errors.New("the network is still there")
 
 // pickMaybeKept is handled like errPickKept, but its message does not say the
 // subnet is still there, because the delete got no clear answer.
@@ -474,7 +474,7 @@ func replaceSharedPick(c *rest.Client, subnet map[string]any, addr string, cidrN
 		// The create may have been applied: its answer was lost or names no
 		// subnet. It is not looked for or removed blind.
 		return nil, clean.Addr().String(), false, pickMaybeKept(fmt.Sprintf("Infoblox picked %s, which another IP space also uses, so it was removed. "+
-			"No clear answer to create the clean subnet %s (status %d). It may have been created, or it may not. "+
+			"No clear answer to create the clean network %s (status %d). It may have been created, or it may not. "+
 			"Check it under Create or edit an item before trying again", made, clean, status))
 	}
 	if werr != nil || status < 200 || status > 299 {
@@ -582,7 +582,7 @@ func (d *Deps) provisionSiteStream(w http.ResponseWriter, r *http.Request) {
 		}
 		// Read first, so a switch during the check is refused later.
 		account, _ := d.requestIdentity(r)
-		emit(map[string]any{"step": fmt.Sprintf("Provisioning site: %s", cfg.Site)})
+		emit(map[string]any{"step": fmt.Sprintf("Building site: %s", cfg.Site)})
 		result, err := d.prov(r).NewSiteProvisioner(cfg, emitter(emit)).Provision()
 		if err != nil {
 			// Provision's failure value carries the rollback report

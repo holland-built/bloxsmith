@@ -199,7 +199,7 @@ for (const [width, height] of SIZES) test(`6: ${width}px: a long name, a switche
   await expect(settings(page)).toContainText(why);
   await page.keyboard.press('Escape');
   await page.mouse.move(0, 0); // Off the page, so none of its own tips is open.
-  for (const [part, words] of [['.frame-conn-body > span:first-child', LONG], ['[data-state]', "Subnets, hosts, and address leases didn't load"], ['[data-write]', 'Changes allowed in another account']]) {
+  for (const [part, words] of [['.frame-conn-body > span:first-child', LONG], ['[data-state]', "Networks, hosts, and address leases didn't load"], ['[data-write]', 'Changes allowed in another account']]) {
     const el = header(page).locator(part);
     await expect(el).toHaveText(words);
     const seen = await el.evaluate((n) => {
@@ -257,7 +257,7 @@ for (const name of ['Novice', 'Advanced'] as const) test(`7: 390px ${name}: the 
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
   await page.keyboard.press('Escape');
   await header(page).getByRole('button', { name: /Baseline Tenant/ }).click();
-  await expect(page.getByRole('listbox', { name: 'Switch tenant' })).toContainText('Second account');
+  await expect(page.getByRole('listbox', { name: 'Switch account' })).toContainText('Second account');
   await page.keyboard.press('Escape');
   await header(page).locator('[data-theme-toggle]').click();
   await header(page).getByRole('button', { name: 'Edit brand' }).click();
@@ -485,7 +485,7 @@ test('R2-1: a second account switch waits for the first, and a late refusal is s
   await page.route('**/api/vault/active', async (r) => { sent += 1; await held; return json(r, { ok: false, error: 'That account was refused.' }); });
   await page.goto('/#network');
   const chip = header(page).getByRole('button', { name: /Baseline Tenant/ });
-  const second = page.getByRole('listbox', { name: 'Switch tenant' }).getByRole('option', { name: 'Second account' });
+  const second = page.getByRole('listbox', { name: 'Switch account' }).getByRole('option', { name: 'Second account' });
   await chip.click();
   await second.click();
   await expect.poll(() => sent).toBe(1);

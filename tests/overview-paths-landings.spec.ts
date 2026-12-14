@@ -78,7 +78,7 @@ async function expectLanded(page: Page, panel: string) {
 }
 
 const CASES = [
-  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 subnets are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
+  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 networks are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
   { name: 'security', hash: '#security?severity=high', panel: 'security-triage-inbox', text: 'Showing 3 critical or high events, critical first.', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
   { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /Showing 1 zone with this problem/, rows: ['low.example.'], cleared: /#dns$/ },
   { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: 'Showing 2 zones with DNS timing problems.', rows: ['low.example.', 'neg.example.'], cleared: /#dns$/ },
@@ -212,14 +212,14 @@ for (const c of [
     await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), subnets: [SUBNETS[3]], _totals: { ...dataPayload()._totals, ...c.totals } }));
     await page.goto('/#network?minUtil=70&links=1');
     const l = line(page, 'network-exhaustion');
-    await expect(l).toContainText('None found in the subnets loaded. Not every subnet could be read, so some may be 70% full or more.');
+    await expect(l).toContainText('None found in the networks loaded. Not every network could be read, so some may be 70% full or more.');
   });
 
   test(`a partial subnet list says why it may be short: ${c.name}`, async ({ page }) => {
     await world(page);
     await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), subnets: [SUBNETS[0], SUBNETS[3]], _totals: { ...dataPayload()._totals, ...c.totals } }));
     await page.goto('/#network?minUtil=70&links=1');
-    await expect(line(page, 'network-exhaustion')).toContainText('1 subnet is 70% full or more. Not every subnet could be read, so there may be more.', { timeout: 20_000 });
+    await expect(line(page, 'network-exhaustion')).toContainText('1 network is 70% full or more. Not every network could be read, so there may be more.', { timeout: 20_000 });
   });
 }
 

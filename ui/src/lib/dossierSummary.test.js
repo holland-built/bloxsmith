@@ -4,9 +4,9 @@ import { dossierSummary, subnetName } from './dossierSummary.js'
 
 const net = [{ address: '10.80.0.0', cidr: 22, name: 'dub-wired' }]
 
-test('a free address names the subnet that holds it', () => {
+test('a free address names the network that holds it', () => {
   const s = dossierSummary('10.80.0.5', { assets: 'none', dns: 'none', ipam: 'none' }, net)
-  assert.equal(s, "10.80.0.5 looks free. It's inside subnet 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or asset uses it.")
+  assert.equal(s, "10.80.0.5 looks free. It's inside network 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or device uses it.")
 })
 
 test('an address something uses says what uses it', () => {
@@ -30,7 +30,7 @@ test('nothing is said until every source has answered', () => {
 
 test('a hostname, where IPAM does not apply, is not called free', () => {
   const s = dossierSummary('app.example.com', { assets: 'none', dns: 'none', ipam: 'na' }, null)
-  assert.equal(s, 'Nothing in Infoblox uses app.example.com. No DNS record or asset uses it.')
+  assert.equal(s, 'Nothing in Infoblox uses app.example.com. No DNS record or device uses it.')
 })
 
 test('a subnet with no name is its network alone', () => {
@@ -41,7 +41,7 @@ test('a subnet with no name is its network alone', () => {
 test('an address in several IP spaces names each subnet', () => {
   const two = [{ address: '10.80.0.0', cidr: 24, name: 'a' }, { address: '10.80.0.0', cidr: 22, name: 'b' }]
   const s = dossierSummary('10.80.0.5', { assets: 'none', dns: 'none', ipam: 'none' }, two)
-  assert.match(s, /It's inside 2 subnets, one per IP space: 10\.80\.0\.0\/24 \(a\); 10\.80\.0\.0\/22 \(b\)\./)
+  assert.match(s, /It's inside 2 networks, one per IP space: 10\.80\.0\.0\/24 \(a\); 10\.80\.0\.0\/22 \(b\)\./)
 })
 
 test('the threat verdict is said once it has answered, and never holds the answer back', () => {
@@ -49,7 +49,7 @@ test('the threat verdict is said once it has answered, and never holds the answe
   const sub = [{ address: '10.103.145.0', cidr: 24 }]
   assert.equal(
     dossierSummary('10.103.145.88', st, sub, 'Clean'),
-    "10.103.145.88 is in use: an IPAM record mentions it. It's inside subnet 10.103.145.0/24. No threat intel flags it.",
+    "10.103.145.88 is in use: an IPAM record mentions it. It's inside network 10.103.145.0/24. No threat intel flags it.",
   )
   assert.match(dossierSummary('10.103.145.88', st, sub, 'Malicious'), /Threat intel flags it as malicious\.$/)
   assert.doesNotMatch(dossierSummary('10.103.145.88', st, sub, 'Not assessed'), /threat/i)
@@ -62,7 +62,7 @@ test('A: an address is not called free while its history is unread, or when a de
   assert.equal(dossierSummary('10.80.0.5', none, net, undefined, 'reading'), null)
   assert.equal(
     dossierSummary('10.80.0.5', none, net, undefined, { last: 'Dec 10, 2026, 11:00 AM' }),
-    "10.80.0.5 may still be in use: a device was last seen on it Dec 10, 2026, 11:00 AM. It's inside subnet 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or asset uses it.",
+    "10.80.0.5 may still be in use: a device was last seen on it Dec 10, 2026, 11:00 AM. It's inside network 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or device uses it.",
   )
   assert.match(dossierSummary('10.80.0.5', none, net, undefined, false), /^10\.80\.0\.5 looks free\./)
   assert.match(dossierSummary('10.80.0.5', { ...none, ipam: 'ok' }, net, undefined, 'reading'), /is in use/)
@@ -72,7 +72,7 @@ test('finding 1: an address whose history could not be read, or has only just en
   const none = { assets: 'none', dns: 'none', ipam: 'none' }
   assert.equal(
     dossierSummary('10.80.0.5', none, net, undefined, 'unread'),
-    "Nothing found so far, but who has had it could not be checked, so it may still be in use. It's inside subnet 10.80.0.0/22 (dub-wired).",
+    "Nothing found so far, but who has had it could not be checked, so it may still be in use. It's inside network 10.80.0.0/22 (dub-wired).",
   )
   const undated = dossierSummary('10.80.0.5', none, net, undefined, { last: null })
   assert.match(undated, /^10\.80\.0\.5 may still be in use: its history has a device on it with no record of when it was last seen\./)

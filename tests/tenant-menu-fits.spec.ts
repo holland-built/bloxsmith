@@ -27,7 +27,7 @@ for (const [width, height] of [[320, 640], [390, 844]] as const) {
 
     const chip = page.locator('header button[aria-haspopup="listbox"]');
     await chip.click();
-    const list = page.getByRole('listbox', { name: 'Switch tenant' });
+    const list = page.getByRole('listbox', { name: 'Switch account' });
     await expect(list).toBeVisible();
     await expect(list.getByRole('option')).toHaveCount(TENANTS.length);
 

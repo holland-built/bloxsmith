@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { parseAst } from 'vite'
+import { describeChartPoints, unitWord } from '../charts/chartLayout.js'
 import { removeChart, saveChart } from './savedCharts.js'
 import { NO_PERMISSION, failureText } from './api.js'
 import { isUnclear, MADE_UNREAD, WRITE_NO_PERMISSION, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
@@ -184,4 +186,122 @@ test('a refusal is clear, and what is still reserved keeps the server words', ()
   }
   const kept = { created_unreadable: true, accepted: true, addresses: [{}], error: 'The record was made. 10.0.0.5 stays reserved.' }
   assert.equal(writeFailureText(201, kept, 'x'), kept.error)
+})
+
+// One word per thing, on every screen (wording pass, 2026-12-13). The code
+// keeps the old names for ids, addresses and fields; a reader never sees them.
+const OLD_WORDS = [
+  [/\b(?:read|view)[- ]only\b|\bread-write\b|\bwrite access\b/i, 'Look only / Changes allowed / Allow changes'],
+  [/\btenants?\b/i, 'account'],
+  [/\bsubnets?\b/i, 'network'],
+  [/\bassets?\b/i, 'device'],
+  [/\bunsigned\b/i, 'not signed'],
+  [/\b(?:upstream|feeds?|payloads?|postures?|triage|entity|entities|provision(?:s|ed|ing)?|roll-?ups?|degraded|signals?)\b/i, 'an everyday word'],
+]
+// Text kept on purpose. Each one must still be there, so this list cannot rot.
+const KEPT = [
+  ['lib/pageNames.js', /^(?:ipam subnet leases|assets asset inventory|build a network or site provision|make a new network provision|set up a branch office build a network or site provision)$/, 'older names the search box still finds'],
+  ['lib/panelHelp.js', /from the Visibility Assessment\.$|^Assets with no DNS forward record|^Cloud assets left behind|^Assets on the network that the CMDB/, "Infoblox's own words on Coverage gaps"],
+  ['tabs/Visibility.jsx', /^19 counts of assets, subnets and DNS records$/, "Infoblox's own words on Coverage gaps"],
+  ['lib/protectedNamesComparison.js', /^DHCP subnet $/, 'read from the server to tell the kind, never shown'],
+  ['lib/labResult.js', /^ network, subnet and DNS zone$/, "the cloud's own name for its parts"],
+  ['tabs/Lab.jsx', /^ (?:network and subnet|subnets)$/, "the cloud's own name for its parts"],
+  ['lib/askJobs.js', /^Give voip-desk-7 an address in my demo subnet$/, 'a question, worded as people ask it'],
+  ['lib/inboxRows.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
+  ['tabs/Ai.jsx', /^Which subnets are over 80% full\?$/, 'a question, worded as people ask it'],
+  ['lib/layout.js', /^unknown payload key/, 'an error for a developer'],
+  ['lib/data.js', /thinner payload/, 'an error for a developer'],
+]
+// Being changed in another branch on the day of the pass.
+const NOT_YET = /^(?:tabs\/(?:Daily|Incidents|ChartBuilder|Drift)\.jsx|tabs\/daily\/.*|tabs\/overview\/(?:model|board)\.js|tabs\/visibility\/.*|components\/(?:WizardAccess|SetupChecklist)\.jsx|lib\/savedCharts\.js)$/
+const SHOWN_ATTRS = /^(?:title|label|tip|alt|aria-.+|placeholder|emptyText|panelName|unit|hint|what)$/
+const HIDDEN_ATTRS = /^(?:className|id|key|href|type|data-.+)$/
+
+// Strings a reader can meet: text between tags, labels, and any string with a
+// space in it or a lone capitalised word. Parsed, so a comment never counts.
+function shownText(code) {
+  const out = []
+  const add = (text, sure) => {
+    const t = text.replace(/\s+/g, ' ')
+    if (/^[a-z]+: ?$/.test(t)) return // the start of a key
+    if (/^[./#?]|^\W*\/api\/|^\[data-/.test(t)) return
+    if (sure || / /.test(t.trim()) || /^[A-Z][a-z]+$/.test(t.trim())) out.push(t)
+  }
+  const walk = (node, parent, key, attr) => {
+    if (!node || typeof node.type !== 'string') return
+    if (/^(?:Import|ExportAll)/.test(node.type)) return
+    if (node.type === 'JSXAttribute') attr = node.name.name ?? ''
+    if (attr !== null && typeof attr === 'string' && HIDDEN_ATTRS.test(attr)) return
+    if (node.type === 'JSXText') add(node.value, true)
+    if (node.type === 'TemplateElement') add(node.value.cooked ?? '', SHOWN_ATTRS.test(attr ?? '') || /^ [a-z]|[a-z:] $/i.test(node.value.cooked ?? ''))
+    if (node.type === 'Literal' && typeof node.value === 'string') {
+      const compared = parent.type === 'SwitchCase' || (parent.type === 'BinaryExpression' && /==/.test(parent.operator))
+      const keyed = (parent.type === 'Property' && key === 'key') || parent.type === 'MemberExpression'
+      if (!compared && !keyed) add(node.value, parent.type === 'JSXAttribute' && SHOWN_ATTRS.test(attr ?? ''))
+    }
+    for (const [k, child] of Object.entries(node)) {
+      for (const c of Array.isArray(child) ? child : [child]) if (c && typeof c === 'object') walk(c, node, k, attr)
+    }
+  }
+  walk(parseAst(code, { lang: 'jsx' }), {}, '', null)
+  return out
+}
+const oldWord = (text) => OLD_WORDS.find(([re]) => re.test(text))
+
+test('the reader of words sees labels and text, and no comment, address or field name', () => {
+  const read = shownText("// the tenant is read-only\nconst a = { tenant: 1, path: '/api/ipam/subnets?x=a b' }\nexport const A = () => <p title=\"unsigned\" className=\"asset card\">Pick a tenant {`${a.n} subnets`}</p>")
+  assert.deepEqual(read.filter(oldWord).map((t) => t.trim()).sort(), ['Pick a tenant', 'subnets', 'unsigned'])
+})
+
+test('no screen brings back an old word', () => {
+  const src = new URL('../', import.meta.url)
+  const files = readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.jsx?$/.test(f) && !f.endsWith('.test.js') && !NOT_YET.test(f))
+  assert.ok(files.length > 200, `only ${files.length} files read`)
+  const found = []
+  const used = new Set()
+  for (const file of files) {
+    const code = readFileSync(new URL(file, src), 'utf8')
+    // A counted word stands alone: countOf(n, 'device').
+    for (const [call] of code.matchAll(/\b(?:noun|countOf|plural|count)\([^'\n]*'(?:subnet|asset|tenant|feed)s?'/g)) found.push(`${file}: ${call}`)
+    for (const text of shownText(code)) {
+      const hit = oldWord(text)
+      if (!hit) continue
+      const kept = KEPT.find(([f, re]) => f === file && (re.test(text) || re.test(text.trim())))
+      if (kept) used.add(kept)
+      else found.push(`${file}: "${text.trim().slice(0, 100)}" → ${hit[1]}`)
+    }
+  }
+  assert.deepEqual(found, [])
+  assert.deepEqual(KEPT.filter((k) => !used.has(k)).map(([f, , why]) => `${f}: ${why}`), [], 'kept text that is gone: take it off the list')
+})
+
+test('the in-app help and the server messages do not bring back an old word', () => {
+  const root = new URL('../../../', import.meta.url)
+  const help = readFileSync(new URL('docs/TABS.md', root), 'utf8').split('\n')
+    .filter((l) => oldWord(l) && !/older names such as/.test(l)) // the names that still open a page
+    .filter((l) => !/Open these assets in Infoblox/.test(l)) // the button in tabs/ChartBuilder.jsx
+  assert.deepEqual(help, [])
+  const KEEP = /^assets: upstream read failed|^Subnet use$|Read only \(MCP Server User group\)|define network\.subnets with/ // Infoblox's own role name, a field in a site file, a panel of Coverage gaps, and an error only the code reads
+  // Coverage gaps keeps Infoblox's own words; the ai_ files write the figures given to the AI.
+  const NOT_READ = /^(?:ai_|visibility_).*\.go$/
+  const found = []
+  for (const dir of ['server', 'dashboard', 'vault', 'account', 'edit', 'provision', 'rest']) {
+    const at = new URL(`go/internal/${dir}/`, root)
+    for (const file of readdirSync(at).filter((f) => f.endsWith('.go') && !f.endsWith('_test.go') && !NOT_READ.test(f))) {
+      const code = readFileSync(new URL(file, at), 'utf8').split('\n').filter((l) => !/^\s*\/\/|log\.Print|Audit\(|fmt\.Fprint/.test(l)).join('\n')
+      for (const [, text] of code.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
+        if (/ /.test(text.trim()) && !/^(?:GET|POST|PUT|DELETE|PATCH) /.test(text) && /\b(?:tenants?|read-only|read-write|unsigned|subnets? (?!")|upstream (?!"))/i.test(text) && !KEEP.test(text)) found.push(`${dir}/${file}: ${text.slice(0, 100)}`)
+      }
+    }
+  }
+  assert.deepEqual(found, [])
+})
+
+test('a chart says "1 host", not "1 hosts"', () => {
+  for (const [unit, one] of [['hosts', 'host'], ['queries', 'query'], ['queries per second', 'query per second'], ['addresses', 'address'], ['IQ actions', 'IQ action'], ['status', 'status'], ['DNS', 'DNS'], ['', '']]) {
+    assert.equal(unitWord(1, unit), one)
+    for (const n of [0, 2, 1.5, null]) assert.equal(unitWord(n, unit), unit)
+  }
+  for (const file of ['StateRows', 'SplitBar', 'CategoryBars']) assert.match(readFileSync(new URL(`../charts/${file}.jsx`, import.meta.url), 'utf8'), /unitWord\(row/, file)
+  assert.equal(describeChartPoints([{ name: 'Online', value: 1 }], 'hosts'), 'Hosts: Online 1.')
 })

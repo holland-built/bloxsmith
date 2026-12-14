@@ -318,7 +318,7 @@ func (m TopologyModel) DrawIO() ([]byte, error) {
 	pages := []topologyDiagram{topologyPage("Overview", "overview"), topologyPage("Services", "services"), topologyPage("Address space", "address-space")}
 	for i := range pages {
 		pages[i].box("stamp", "as read on "+m.AsReadOn, "stamp", "1", "text;", 20, 10, 780, 30)
-		pages[i].box("legend", "Online (green) · Offline/error (red) · Pending/stopped/degraded (amber) · Unknown (grey)", "legend", "1", "text;", 20, 45, 780, 45)
+		pages[i].box("legend", "Online (green) · Offline/error (red) · Pending/stopped/review (amber) · Unknown (grey)", "legend", "1", "text;", 20, 45, 780, 45)
 	}
 	// Each site owns its grid boxes; each host owns exactly one cell.
 	sites := map[string][]TopologyHost{}

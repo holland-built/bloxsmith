@@ -1,6 +1,6 @@
 - main "Compare a site page":
   - heading "Compare a site" [level=1]
-  - group: Compare a saved template with what exists in Infoblox. Read only About this page
+  - group: Compare a saved template with what exists in Infoblox. Look only About this page
   - region "Compare a site":
     - paragraph: Compare a site
     - list "Steps":

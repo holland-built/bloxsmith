@@ -359,7 +359,7 @@ test('1, 2, 3: yesterday is midnight to midnight here, read only when pressed, a
   await expect(day(page)).not.toContainText('too.late');
   // B: the line counts exactly the rows below it.
   await expect(day(page)).toContainText('2 by people · 2 automatic · 1 by someone not known · 1 Bloxsmith job started');
-  await expect(rows(page).nth(0)).toContainText('Tried to delete a subnet');
+  await expect(rows(page).nth(0)).toContainText('Tried to delete a network');
   await expect(rows(page).nth(0)).toContainText('Failed');
   await expect(rows(page).nth(1)).toContainText('sam.rivera · Infoblox Portal');
   await expect(rows(page).nth(2)).toContainText('Bloxsmith job');

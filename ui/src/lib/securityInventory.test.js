@@ -53,7 +53,7 @@ test('every endpoint reporting unknown is said out loud, not shown as nine healt
 })
 
 test('empty-and-ok is a real zero and says why, which is not what unavailable looks like', () => {
-  // This tenant genuinely has no anycast members. That answer and a failed read
+  // This account genuinely has no anycast members. That answer and a failed read
   // must not render the same, which is the oldest rule in this codebase.
   assert.deepEqual(inventoryRow('anycast_ha', LIVE), { value: 0, note: 'none configured' })
 

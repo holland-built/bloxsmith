@@ -6,7 +6,7 @@
     - /url: /api/visibility-counts
   - link "Counts (CSV)":
     - /url: /api/visibility-counts?format=csv
-  - group: Review missing records, device coverage and other findings. Read only About this page
+  - group: Review missing records, device coverage and other findings. Look only About this page
   - term: What it reads
   - definition: 19 counts of assets, subnets and DNS records
   - term: Account

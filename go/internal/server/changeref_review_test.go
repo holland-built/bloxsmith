@@ -57,7 +57,7 @@ func TestChangeRef_EmptyBodyStillStamped(t *testing.T) {
 	}
 }
 
-// G1: handlers that rebuild their own bodies (desk, seed-demo, the subnet stream)
+// G1: handlers that rebuild their own bodies (desk, seed-demo, the network stream)
 // read the accepted reference from the request context.
 func TestChangeRef_HandlerSeesAcceptedRefInContext(t *testing.T) {
 	d, _, _ := refGate(t, true)

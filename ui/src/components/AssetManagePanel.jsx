@@ -121,7 +121,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       </>}
       {attempted && result?.undo_available && !moved && refBox}
       {moved && <p role="status" className="text-warn">This change was made in {movedFrom}. Bloxsmith is now on another account, so it cannot be undone from here.</p>}
-      {off && <p className="text-note text-muted">{readOnly ? `${tenantName} is read-only` : off}. Changes are off.</p>}
+      {off && <p className="text-note text-muted">{readOnly ? `${tenantName} is look only` : off}. Changes are off.</p>}
       {writing && <p role="status" className="mt-3">{busy === 'undo' ? 'Undoing the change' : 'Applying the change'} and checking the inventory. This can take up to 60 seconds.</p>}
       {result && !writing && <div ref={resultLine} tabIndex={-1} role="status" className="mt-3">
         <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${countDevices(result.changed_count)} changed.`

@@ -37,7 +37,7 @@ function inventory(page: import('@playwright/test').Page, body: unknown) {
   return page.route('**/api/service-inventory', (route) => fulfillJson(route, body));
 }
 
-// This tenant's real answer, minus whichever types a given case is testing.
+// This account's real answer, minus whichever types a given case is testing.
 const OWNS_NO_DNS = { availability: 'ok', service_types: ['dfp', 'dhcp', 'discovery', 'ntp', 'orpheus'] };
 const OWNS_NO_SECURITY = { availability: 'ok', service_types: ['dhcp', 'discovery', 'dns', 'ntp'] };
 const OWNS_NO_DHCP = { availability: 'ok', service_types: ['dfp', 'discovery', 'dns', 'ntp', 'orpheus'] };
@@ -98,7 +98,7 @@ test.describe('a service the tenant does not own', () => {
     // Unmapped Security panels are not part of the group and must not move.
     //
     // CTEM is matched by its HEADING, not by its text. getByText is a
-    // case-insensitive substring match, so `getByText('CTEM Exposure')` also
+    // case-insensitive substring match, so `getByText('Exposure by severity')` also
     // matches this panel's own error state, "Couldn't load CTEM exposure" —
     // two elements, and a strict-mode violation — on any day the CTEM feed is
     // down. What this line is actually asserting is that the panel is still on

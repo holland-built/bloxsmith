@@ -6,7 +6,7 @@ import CHART_OPTIONS from './chart-options.json';
 // The full menu.
 test.use({ view: 'advanced' });
 
-// "Open in Infoblox": an asset chart links to the Infoblox Portal's Asset
+// "Open in Infoblox": a device chart links to the Infoblox Portal's Asset
 // Inventory with the same filter, as a link under the chart and on each bar.
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test('an asset chart links to the same assets in the Infoblox Portal', async ({ page }) => {
+test('a device chart links to the same assets in the Infoblox Portal', async ({ page }) => {
   await page.goto('/#chart?count=assets&split=atype&window=now&over=none&top=10');
   const all = page.getByRole('link', { name: 'Open these assets in Infoblox' });
   await expect(all).toHaveAttribute('href', 'https://csp.infoblox.com/#/workspace/assets/details/managed-assets?hideBreadcrumbs=true');

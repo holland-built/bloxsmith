@@ -10,7 +10,7 @@ import (
 	"bloxsmith/internal/dashboard"
 )
 
-// unusedUpstream fakes the subnet endpoint and records the last query it was
+// unusedUpstream fakes the network endpoint and records the last query it was
 // sent. The handler runs on the test server's goroutine, so the query is held
 // behind a mutex for -race.
 func unusedUpstream(t *testing.T, body string) (*Deps, func() url.Values, func()) {

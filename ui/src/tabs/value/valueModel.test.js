@@ -20,7 +20,7 @@ test('printed work reports asset actions separately from created objects', () =>
   const m = model({ audit: { data: { entries: ['asset-manage', 'asset-unmanage', 'asset-undo'].map((event, i) => ({ event, ts: Date.parse('2026-11-10T12:00:00Z') / 1000, detail: { tenant: 't', count: i + 1, plan_id: `p${i}` } })) } } })
   assert.equal(m.work.text, '3')
   assert.equal(m.workCount.assets, 6)
-  assert.match(m.work.note, /0 objects created; assets managed: 1; assets unmanaged: 2; asset changes undone: 3/)
+  assert.match(m.work.note, /0 objects created; devices managed: 1; devices unmanaged: 2; device changes undone: 3/)
 })
 
 test('a number that was not read is a word, never 0', () => {

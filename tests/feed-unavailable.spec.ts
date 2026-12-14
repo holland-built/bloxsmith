@@ -90,7 +90,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
     );
     await page.goto('/#network');
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
-    await expect(card.getByText(/^No subnets found$/i)).toBeVisible();
+    await expect(card.getByText(/^No networks found$/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);
   });
 
@@ -168,8 +168,8 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     await expect(card.getByText(/2 recorded events/i)).toBeVisible();
     // The kinds themselves, not just the count: a tally that lost its grouping
     // would still print "2 recorded events" over a blank panel.
-    await expect(card.getByText('Subnet created')).toBeVisible();
-    await expect(card.getByText('Change blocked (read-only)')).toBeVisible();
+    await expect(card.getByText('Network created')).toBeVisible();
+    await expect(card.getByText('Change blocked (look only)')).toBeVisible();
     await expect(card.getByText(/Couldn't load audit log/i)).toHaveCount(0);
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });

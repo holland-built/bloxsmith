@@ -6,7 +6,7 @@ import { dataPayload, installBaselineWorld, openTask } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 
 // The words customers should never read, checked in the text each main page
-// really shows. "Threat feed" stays: it is the Infoblox product term.
+// really shows. "Threat list" stays: it is the Infoblox product term.
 const BANNED: [string, RegExp][] = [
   ['feed', /(?<!threat )(?<![-\w])feeds?\b(?!-)/i],
   ['upstream', /\bupstream\b/i],
@@ -369,8 +369,8 @@ test('first load shows neither an empty network list nor an empty connection', a
   await page.goto('/#network');
   const bands = page.locator('[data-panel-id="network-utilization-distribution"]');
   await expect(bands).toBeVisible();
-  await expect(bands).not.toContainText('No subnets found');
-  await expect(page.locator('[data-panel-id="network-exhaustion"]')).not.toContainText('No subnets found');
+  await expect(bands).not.toContainText('No networks found');
+  await expect(page.locator('[data-panel-id="network-exhaustion"]')).not.toContainText('No networks found');
   await expect(page.locator('.frame-conn-body [data-state]')).toHaveText('checking');
   release();
 });

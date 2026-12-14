@@ -228,12 +228,8 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 	if saveErr != nil {
 		// The change was made but its record was not saved, so Remove cannot
 		// see it. Say exactly what was made; the audit row above names it too.
-		labels := []string{}
-		for _, o := range objs {
-			labels = append(labels, o.Label)
-		}
 		d.json(w, r, 500, map[string]any{"ok": false, "result": res,
-			"error": "The change was made (" + strings.Join(labels, ", ") + ") but Bloxsmith could not save its record, so it cannot be removed from here: " + saveErr.Error()})
+			"error": "The change was made" + inBrackets(objs) + " but Bloxsmith could not save its record, so it cannot be removed from here: " + saveErr.Error()})
 		return
 	}
 	if ok && jobID == "demo" && in["include_server"] == true {
@@ -323,10 +319,10 @@ func subnetObjects(res, in map[string]any) ([]runs.Object, string) {
 	note := ""
 	if len(missed) > 0 {
 		note = "The network was made, but these addresses were not held back: " + strings.Join(missed, "; ") +
-			". Reserve them by hand on the Subnet page before anything uses them."
+			". Reserve them by hand on the Networks page before anything uses them."
 	}
 	if e := anyStr(res["hold_error"]); e != "" {
-		note = "The network was made, but " + e + ". Reserve them by hand on the Subnet page."
+		note = "The network was made, but " + e + ". Reserve them by hand on the Networks page."
 	}
 	return objs, note
 }
@@ -861,7 +857,7 @@ func containerBlocker(cli *edit.Client, kind, id string, ours map[string]bool, f
 // addresses (Infoblox lists those two as addresses in every IPv4 network) and
 // no DHCP range. When it cannot check, it does not delete.
 func subnetBlocker(cli *edit.Client, id string, ours map[string]bool) (why string, unread bool) {
-	const cantCheck = "Bloxsmith could not check whether this network holds anything else, so it was not deleted. Try again, or delete it on the Subnet page."
+	const cantCheck = "Bloxsmith could not check whether this network holds anything else, so it was not deleted. Try again, or delete it on the Networks page."
 	p, err := edit.ObjectPath("ipam/subnet", id)
 	if err != nil {
 		return "not a valid Infoblox ID", false
@@ -924,4 +920,19 @@ func subnetOwnAddresses(prefix string) map[string]bool {
 	own[pfx.Addr().String()] = true
 	own[netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}).String()] = true
 	return own
+}
+
+// inBrackets names what was made, as " (a, b)". With nothing to name it is
+// empty, so the sentence never reads "The change was made ()".
+func inBrackets(objs []runs.Object) string {
+	labels := []string{}
+	for _, o := range objs {
+		if o.Label != "" {
+			labels = append(labels, o.Label)
+		}
+	}
+	if len(labels) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(labels, ", ") + ")"
 }

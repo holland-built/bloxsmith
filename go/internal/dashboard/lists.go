@@ -390,7 +390,7 @@ func (s *Service) plan(p ListPlan) (*planned, int, error) {
 			return nil, 409, fmt.Errorf("a list called %q already exists. Pick it under Add to a list I have", p.ListName)
 		}
 		if custom >= MaxCustomLists {
-			return nil, 409, fmt.Errorf("this tenant already has %d website lists, the most Infoblox allows. Add to a list you have, or delete one you no longer need", MaxCustomLists)
+			return nil, 409, fmt.Errorf("this account already has %d website lists, the most Infoblox allows. Add to a list you have, or delete one you no longer need", MaxCustomLists)
 		}
 		pl.listName = p.ListName
 	}

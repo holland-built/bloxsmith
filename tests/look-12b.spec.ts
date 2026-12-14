@@ -176,8 +176,8 @@ test('1, 2, 3: a site tear down needs Preview and the typed name, names each ite
 test('2, 3: regional sites are deleted only on the account previewed, and the result lists deleted and kept apart', async ({ page }) => {
   const w = await demoWorld(page);
   await page.route('**/api/teardown/seed-demo/stream?*', (r) => r.fulfill(r.request().url().includes('dry=1')
-    ? sse({ step: '[amer/hq.yaml] [DRY-RUN] Deleting subnet: 10.1.0.0/24  name=users  id=1' }, { step: '[amer/hq.yaml] [DRY-RUN] Keeping reverse DNS zone: 1.10.in-addr.arpa  other networks use it' }, { done: true, dry_run: true, account: w.target.tenant, succeeded: 1, failed: 0, total: 1, summary: {} })
-    : sse({ step: '[amer/hq.yaml] Deleting subnet: 10.1.0.0/24  name=users  id=1' }, { step: '[amer/hq.yaml] Keeping reverse DNS zone: 1.10.in-addr.arpa  other networks use it' }, { template: 'amer/hq.yaml', phase: 'succeeded' }, { done: true, succeeded: 1, failed: 0, total: 1, summary: {} })));
+    ? sse({ step: '[amer/hq.yaml] [DRY-RUN] Deleting network: 10.1.0.0/24  name=users  id=1' }, { step: '[amer/hq.yaml] [DRY-RUN] Keeping reverse DNS zone: 1.10.in-addr.arpa  other networks use it' }, { done: true, dry_run: true, account: w.target.tenant, succeeded: 1, failed: 0, total: 1, summary: {} })
+    : sse({ step: '[amer/hq.yaml] Deleting network: 10.1.0.0/24  name=users  id=1' }, { step: '[amer/hq.yaml] Keeping reverse DNS zone: 1.10.in-addr.arpa  other networks use it' }, { template: 'amer/hq.yaml', phase: 'succeeded' }, { done: true, succeeded: 1, failed: 0, total: 1, summary: {} })));
   await page.goto('/#demo-data');
   const card = page.locator('[data-panel-id="provision-seed-teardown"]');
   const go = card.getByRole('button', { name: 'Tear down demo', exact: true });

@@ -122,7 +122,7 @@ test('Subnet mode previews and applies against /api/provision/stream', async ({ 
   expect(seen[1], 'apply must run with dry=0').toContain('dry=0');
 });
 
-test('Full site mode uses /api/provision/site/stream, not the subnet one', async ({ page }) => {
+test('Full site mode uses /api/provision/site/stream, not the network one', async ({ page }) => {
   const site = await stubStream(page, '/api/provision/site/stream', OK_RUN);
   const subnet = await stubStream(page, '/api/provision/stream', OK_RUN);
   await openMode(page, 'Full site');
@@ -132,7 +132,7 @@ test('Full site mode uses /api/provision/site/stream, not the subnet one', async
   // The negative half is the point: /api/provision/stream is a live route in
   // this test, so a mis-wired site button would succeed silently and only this
   // assertion would catch it.
-  expect(subnet, 'Full site must not call the subnet stream').toEqual([]);
+  expect(subnet, 'Full site must not call the network stream').toEqual([]);
 });
 
 // THE APPLY BUTTON DOES NOT EXIST UNTIL A PREVIEW HAS SUCCEEDED. PreviewApply
@@ -187,7 +187,7 @@ test('site teardown uses /api/teardown/site/stream and surfaces a failure', asyn
 // subnet. That is a failed preview: its message shows and Provision stays off.
 // Before, every done frame counted as a good preview and enabled Provision.
 test('Subnet mode: a preview that could not check keeps Provision off', async ({ page }) => {
-  const msg = "Couldn't check which addresses are free, so no subnet is offered. Couldn't read every subnet, so nothing is offered: a missing one could already use the addresses.";
+  const msg = "Couldn't check which addresses are free, so no network is offered. Couldn't read every subnet, so nothing is offered: a missing one could already use the addresses.";
   const seen = await stubStream(page, '/api/provision/stream', sse(
     { step: 'Resolving block ipam/address_block/blk-1…' },
     { step: '[DRY-RUN] ' + msg },

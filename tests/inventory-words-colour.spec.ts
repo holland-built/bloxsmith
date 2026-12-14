@@ -255,7 +255,7 @@ test.describe('ok state', () => {
 });
 
 test.describe('fail state', () => {
-  // Two widths. At 1440 on a Mac the subnet table fits 4 of the 6 columns
+  // Two widths. At 1440 on a Mac the network table fits 4 of the 6 columns
   // with about 7px to spare; on Linux text is a little wider and it takes a
   // row of its own, which is what CI saw (#524). At 1408 it takes its own row
   // everywhere. A failed read has no table to measure, so before the fix it

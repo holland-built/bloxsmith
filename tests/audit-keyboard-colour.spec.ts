@@ -244,7 +244,7 @@ test('Security: the events panel is by hour, with plain totals and no colour key
   await expect(card.locator('i.rounded-mark')).toHaveCount(0);
 });
 
-test('Security: Threat Feed Activity prints its two totals, with their colours, above the chart', async ({ page }) => {
+test('Security: Threat List Activity prints its two totals, with their colours, above the chart', async ({ page }) => {
   await open(page, 'security');
   const card = page.locator('[data-panel-id="security-threat-feed-activity"]');
   await expect(card.getByText('Last 7 days', { exact: true })).toBeVisible({ timeout: 20_000 });

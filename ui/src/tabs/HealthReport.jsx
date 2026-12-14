@@ -101,7 +101,7 @@ const unread = (sections) => {
 function MoreFacts({ report, fold }) {
   return <ReportSection name="More facts" fold={fold} note={unread(FACTS.map((key) => report[key]))}>
     <h3>Services</h3>
-    <FactTable name="Service rollup" section={report.services} data={rows(report.services?.data)} columns={[
+    <FactTable name="Service summary" section={report.services} data={rows(report.services?.data)} columns={[
       ['Service', r => r.name], ['Status', r => r.statusLabel], ['Detail', r => r.meta],
     ]} />
     <FactTable name="Service inventory" section={report.service_inventory} data={rows(report.service_inventory?.data?.service_types)} columns={[
@@ -116,8 +116,8 @@ function MoreFacts({ report, fold }) {
     <FactTable name="IP space use" section={report.ip_space_utilization} data={rows(report.ip_space_utilization?.data?.rows)} columns={[
       ['IP space', r => r.label || r.id], ['Used', r => r.used], ['Total', r => r.total], ['Use', r => percent(r.pct)],
     ]} />
-    <FactTable name="Fullest subnets" section={report.fullest_subnets} data={rows(report.fullest_subnets?.data)} columns={[
-      ['Name', r => r.name], ['Subnet', r => r.addr && r.cidr != null ? `${r.addr}/${r.cidr}` : 'Not reported'], ['Used', r => r.used], ['Total', r => r.total], ['Use', r => percent(r.util)],
+    <FactTable name="Fullest networks" section={report.fullest_subnets} data={rows(report.fullest_subnets?.data)} columns={[
+      ['Name', r => r.name], ['Network', r => r.addr && r.cidr != null ? `${r.addr}/${r.cidr}` : 'Not reported'], ['Used', r => r.used], ['Total', r => r.total], ['Use', r => percent(r.util)],
     ]} />
   </ReportSection>
 }

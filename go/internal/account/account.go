@@ -229,7 +229,7 @@ func (m *Manager) SwitchAccount(accountID string) (map[string]any, error) {
 		if !m.auth.SetOverrideAt("Bearer "+jwt, accountID, epoch) {
 			return map[string]any{
 				"ok":    false,
-				"error": "the active tenant changed during the account switch; nothing was applied — switch again",
+				"error": "the active account changed during the account switch; nothing was applied — switch again",
 			}, nil
 		}
 		m.jwtIssue = time.Now()

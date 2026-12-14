@@ -82,9 +82,9 @@
     - region "More facts":
       - heading "More facts" [level=2]
       - heading "Services" [level=3]
-      - region "Service rollup":
-        - heading "Service rollup" [level=3]
-        - table "Service rollup":
+      - region "Service summary":
+        - heading "Service summary" [level=3]
+        - table "Service summary":
           - rowgroup:
             - row "Service Status Detail":
               - columnheader "Service"
@@ -157,13 +157,13 @@
               - cell "0"
               - cell "100"
               - cell "0%"
-      - region "Fullest subnets":
-        - heading "Fullest subnets" [level=3]
-        - table "Fullest subnets":
+      - region "Fullest networks":
+        - heading "Fullest networks" [level=3]
+        - table "Fullest networks":
           - rowgroup:
-            - row "Name Subnet Used Total Use":
+            - row "Name Network Used Total Use":
               - columnheader "Name"
-              - columnheader "Subnet"
+              - columnheader "Network"
               - columnheader "Used"
               - columnheader "Total"
               - columnheader "Use"

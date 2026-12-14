@@ -1,7 +1,7 @@
 - main "Servers and services page":
   - heading "Servers and services" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - group: Check the servers and services running Infoblox. Read only About this page
+  - group: Check the servers and services running Infoblox. Look only About this page
   - list "Headline numbers":
     - listitem:
       - button "Hosts 3"
@@ -12,7 +12,7 @@
     - listitem:
       - button "Unknown 0"
     - listitem:
-      - link "Discovered assets 2":
+      - link "Discovered devices 2":
         - /url: "#assets"
   - button "Arrange panels"
   - button "About Hosts to look at first": ⓘ

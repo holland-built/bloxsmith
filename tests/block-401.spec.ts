@@ -1,7 +1,7 @@
 import { openEvent, confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 import { test, expect } from './fixtures';
 
-// Precondition (the Triage Inbox must have at least one row before the Block
+// Precondition (the Events to check must have at least one row before the Block
 // button can even be clicked) is stubbed deterministically instead of relying
 // on live tenant data — see go/internal/dashboard/hub.go's FetchHubSecurity
 // for the `availability: "ok"` shape and tests/hub-security-availability.spec.ts

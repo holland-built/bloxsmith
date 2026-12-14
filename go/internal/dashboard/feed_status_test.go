@@ -9,7 +9,7 @@ import (
 // healthy, empty responses by default, except for the paths in overrides
 // (matched by exact URL path), which get whatever the override writes. This
 // keeps each test focused on the one feed under test while still letting
-// buildAggregate run to completion (the subnet endpoint alone is hit four
+// buildAggregate run to completion (the network endpoint alone is hit four
 // different ways: main page, >=70 at-risk, >=90 crit, and the _limit=1
 // count).
 func feedStatusHandler(t *testing.T, overrides map[string]http.HandlerFunc) http.HandlerFunc {

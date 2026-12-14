@@ -249,7 +249,7 @@ test('another Infoblox account under the same connection clears the finder and r
   // Coming back to this browser tab reads the write target again.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('[data-found]')).toHaveCount(0);
-  await expect(page.locator('[data-read-only-note]')).toContainText('Example two is read-only.');
+  await expect(page.locator('[data-read-only-note]')).toContainText('Example two is look only.');
   await find(page);
   await printer.getByRole('button', { name: /^Delete/ }).click();
   await expect(printer.getByRole('button', { name: 'Delete it' })).toBeDisabled();
@@ -360,7 +360,7 @@ test('a screen reader hears the count, an empty result and what blocks a delete'
 test('on a look-only account the check runs and only the final Delete is off', async ({ page }) => {
   await world(page, { writable: false });
   await page.goto('/#made?other=1');
-  await expect(page.locator('[data-read-only-note]')).toContainText('Example is read-only.');
+  await expect(page.locator('[data-read-only-note]')).toContainText('Example is look only.');
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id).getByRole('button', { name: 'Delete it' })).toBeDisabled();

@@ -69,7 +69,7 @@ test('when no tool reported any network device, one tile says so and names every
     gaps: [
       { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
       { source: 'Infoblox Endpoint', role: 'Infoblox agent', count: 827 },
-      { source: 'ServiceNow', role: 'asset register', count: 827 },
+      { source: 'ServiceNow', role: 'device register', count: 827 },
     ],
   } }));
   await page.goto('/#assets');
@@ -80,18 +80,18 @@ test('when no tool reported any network device, one tile says so and names every
   await expect(tiles.first()).toContainText('CrowdStrike Falcon, Infoblox Endpoint or ServiceNow');
 });
 
-test('different gaps keep one tile each, and "an asset register" reads right', async ({ page }) => {
+test('different gaps keep one tile each, and "a device register" reads right', async ({ page }) => {
   await installFixtures(page, 'assets');
   await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: {
     ...ASSET_COVERAGE, networkSeen: 827,
     gaps: [
-      { source: 'ServiceNow', role: 'asset register', count: 827 },
+      { source: 'ServiceNow', role: 'device register', count: 827 },
       { source: 'CrowdStrike Falcon', role: 'security agent', count: 600 },
     ],
   } }));
   await page.goto('/#assets');
   await expect(panel(page).getByRole('link')).toHaveCount(2);
-  await expect(panel(page)).toContainText('Seen on the network, not by an asset register');
+  await expect(panel(page)).toContainText('Seen on the network, not by a device register');
 });
 
 for (const [why, networkSeen] of [['the network total is unknown', null], ['some network devices were seen by a tool', 900]] as const) {
@@ -101,7 +101,7 @@ for (const [why, networkSeen] of [['the network total is unknown', null], ['some
       ...ASSET_COVERAGE, networkSeen,
       gaps: [
         { source: 'CrowdStrike Falcon', role: 'security agent', count: 827 },
-        { source: 'ServiceNow', role: 'asset register', count: 827 },
+        { source: 'ServiceNow', role: 'device register', count: 827 },
       ],
     } }));
     await page.goto('/#assets');

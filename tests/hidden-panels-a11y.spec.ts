@@ -23,7 +23,7 @@ function inventory(page: import('@playwright/test').Page, body: unknown) {
   return page.route('**/api/service-inventory', (route) => fulfillJson(route, body));
 }
 
-// This tenant's real answer with the DNS types taken out — the same literal
+// This account's real answer with the DNS types taken out — the same literal
 // tests/hidden-panels.spec.ts uses.
 const OWNS_NO_DNS = { availability: 'ok', service_types: ['dfp', 'dhcp', 'discovery', 'ntp', 'orpheus'] };
 

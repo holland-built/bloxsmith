@@ -50,7 +50,7 @@ test('nothing is compared until a space is picked; then all three states, and to
 });
 
 test('an incomplete read says so and shows no rows or states', async ({ page }) => {
-  await serve(page, { status: 'incomplete', error: "Couldn't read every subnet and IP space, so nothing is compared." });
+  await serve(page, { status: 'incomplete', error: "Couldn't read every network and IP space, so nothing is compared." });
   await page.goto('/#network');
   await pick(page, 'a');
   await expect(panel(page)).toContainText('Incomplete');
@@ -79,8 +79,8 @@ test('empty plan and empty discovery are said plainly', async ({ page }) => {
   await serve(page, { status: 'ok', planned: 0, discovered: 0, rows: [], totals: { built: 0, not_built: 0, not_planned: 0, ambiguous: 0 } });
   await page.goto('/#network');
   await pick(page, 'a');
-  await expect(panel(page)).toContainText('This IP space has no subnets.');
-  await expect(panel(page)).toContainText('No cloud subnets have been discovered.');
+  await expect(panel(page)).toContainText('This IP space has no networks.');
+  await expect(panel(page)).toContainText('No cloud networks have been discovered.');
 });
 
 test('a late reply for the space you left never replaces the one you picked', async ({ page }) => {
@@ -124,7 +124,7 @@ test('every row can be reached, by paging or by search', async ({ page }) => {
   for (let i = 0; i < 6; i++) await panel(page).getByRole('button', { name: 'Next' }).click();
   await expect(body).toHaveCount(50);
   await expect(panel(page)).toContainText('10.2.137.0/24');
-  await panel(page).getByLabel('Search subnets').fill('vpc-649');
+  await panel(page).getByLabel('Search networks').fill('vpc-649');
   await expect(body).toHaveCount(1);
   await expect(panel(page)).toContainText('10.2.137.0/24');
 });

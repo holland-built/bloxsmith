@@ -33,7 +33,7 @@ export function inboxRows({ hosts, incidents, signals, sec, sitelists }) {
     rows.push({ key: 'hosts-offline', sev: 'crit', title: `${fmt(offline)} of ${fmt(hosts.length)} ${hosts.length === 1 ? 'host' : 'hosts'} ${offline === 1 ? 'is' : 'are'} not online`, sub: '', href: '#infra?status=offline', ask: 'Which hosts are not online?' })
   }
   if (sec && sec.critical + sec.high > 0) {
-    rows.push({ key: 'security', sev: sec.critical ? 'crit' : 'warn', title: `${fmt(sec.critical + sec.high)} critical or high security events`, sub: sec.note, href: '#security?severity=high', ask: 'Which domains are on threat feeds?' })
+    rows.push({ key: 'security', sev: sec.critical ? 'crit' : 'warn', title: `${fmt(sec.critical + sec.high)} critical or high security events`, sub: sec.note, href: '#security?severity=high', ask: 'Which domains are on threat lists?' })
   }
   for (const i of incidents ?? []) {
     // An incident is a group of findings. When it holds exactly one, that

@@ -16,14 +16,14 @@ test('a skipped range is rendered with its subnet, range and reason', () => {
     dhcp_ranges_skipped: [{
       name: 'hq-lan-dhcp', subnet: '10.20.30.0/25',
       start: '10.20.30.10', end: '10.20.30.250',
-      reason: 'offsets 10-250 fall outside subnet 10.20.30.0/25',
+      reason: 'offsets 10-250 fall outside network 10.20.30.0/25',
     }],
   })
   assert.equal(rows.length, 1)
   assert.equal(rows[0].name, 'hq-lan-dhcp')
   assert.equal(rows[0].subnet, '10.20.30.0/25')
   assert.equal(rows[0].range, '10.20.30.10–10.20.30.250')
-  assert.match(rows[0].reason, /fall outside subnet/)
+  assert.match(rows[0].reason, /fall outside network/)
 })
 
 test('a skip with no computable addresses shows no range, not an empty one', () => {

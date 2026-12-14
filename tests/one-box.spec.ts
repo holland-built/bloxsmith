@@ -217,7 +217,7 @@ test('it is off until the question before it is answered, and closes when that i
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets })));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'addresses');
-  const subnet = card.getByRole('combobox', { name: 'Subnet', exact: true });
+  const subnet = card.getByRole('combobox', { name: 'Network', exact: true });
   await expect(subnet).toBeDisabled();
   const space = card.getByRole('combobox', { name: 'IP space', exact: true });
   await space.fill('site 5');
@@ -225,11 +225,11 @@ test('it is off until the question before it is answered, and closes when that i
   await expect(subnet).toBeEnabled();
   await expect(subnet).toHaveJSProperty('tagName', 'INPUT');
   await subnet.click();
-  await expect(card.getByRole('listbox', { name: 'Subnet' })).toBeVisible();
+  await expect(card.getByRole('listbox', { name: 'Network' })).toBeVisible();
   await space.click();
   await rows(page).filter({ hasText: 'Pick an IP space' }).click();
   await expect(subnet).toBeDisabled();
-  await expect(card.getByRole('listbox', { name: 'Subnet' })).toHaveCount(0);
+  await expect(card.getByRole('listbox', { name: 'Network' })).toHaveCount(0);
 });
 
 for (const width of [1440, 390]) {

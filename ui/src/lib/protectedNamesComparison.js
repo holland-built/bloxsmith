@@ -23,7 +23,7 @@ function dhcpText(status, hits) {
   if (status === 'none') return 'Not by DHCP'
   if (status === 'account_wide') return `Account-wide, ${count(hits.length, 'place')}`
   if (hits.some(hit => hit.code !== 252)) return `Used by DHCP, ${count(hits.length, 'place')}`
-  const kind = hits.every(hit => hit.where.startsWith('DHCP subnet ')) ? 'subnet' : 'place'
+  const kind = hits.every(hit => hit.where.startsWith('DHCP subnet ')) ? 'network' : 'place'
   return `Option 252 on ${count(hits.length, kind)}`
 }
 

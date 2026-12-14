@@ -1005,3 +1005,18 @@ func TestDeskRemove_UncheckedItemKeepsAnUnknownOutcome(t *testing.T) {
 		t.Fatalf("remove = %d %v, run %+v, deletes %v; want the unknown outcome kept and nothing sent", code, res, got, f.deletes)
 	}
 }
+
+func TestInBracketsNeverEmpty(t *testing.T) {
+	for _, c := range []struct {
+		objs []runs.Object
+		want string
+	}{
+		{nil, ""},
+		{[]runs.Object{{Label: ""}}, ""},
+		{[]runs.Object{{Label: "web-1"}, {}, {Label: "web-2"}}, " (web-1, web-2)"},
+	} {
+		if got := inBrackets(c.objs); got != c.want {
+			t.Errorf("inBrackets(%v) = %q, want %q", c.objs, got, c.want)
+		}
+	}
+}

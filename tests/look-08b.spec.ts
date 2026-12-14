@@ -23,9 +23,9 @@ async function switchAccount(page: Page) {
 
 // ---------- Compare a site ----------
 const MIXED = { found: true, site: 'dal-1', drifted: true, subnet_count: 3, summary: { total: 9, errors: 7, warnings: 2 }, drifts: [
-  ...Array.from({ length: 7 }, (_, i) => ({ category: 'subnets', severity: 'error', message: `Subnet 'n${i}' is missing` })),
-  { category: 'subnets', severity: 'warning', message: "Subnet 'old' exists in API but is not in the template" },
-  { category: 'tags', severity: 'warning', message: "Tag 'Env' on subnet 'voice': expected 'prod', live value is 'dev'" },
+  ...Array.from({ length: 7 }, (_, i) => ({ category: 'subnets', severity: 'error', message: `Network 'n${i}' is missing` })),
+  { category: 'subnets', severity: 'warning', message: "Network 'old' exists in API but is not in the template" },
+  { category: 'tags', severity: 'warning', message: "Tag 'Env' on network 'voice': expected 'prod', live value is 'dev'" },
 ] };
 async function compare(page: Page, reply: (r: Route) => unknown = (r) => json(r, MIXED)) {
   await installBaselineWorld(page);

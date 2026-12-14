@@ -44,7 +44,7 @@ async function chartsInAccessibilityTree(page: Page) {
 const PAGES: [string, string[]][] = [
   ['overview', ['DNS queries, last 24 hours chart', 'Threat lookups chart', 'DNS queries by day chart']],
   ['dns', ['DNS Query Rate — 24h chart', 'Query Volume — 7d chart']],
-  ['security', ['Threat events by hour chart', 'Threat feed activity chart']],
+  ['security', ['Threat events by hour chart', 'Threat list activity chart']],
   ['incidents', ['Action volume chart']],
 ];
 
@@ -82,8 +82,8 @@ for (const [tab, name, says] of [
   // "ok" counts as online (lib/statusBucket.js); it used to be drawn as Other.
   ['infra', 'Host Status chart', 'Hosts: Not online 1, Review 1, Active 1.'],
   ['overview', 'Hosts chart', 'Hosts: Not online 1, Review 1, Active 1.'],
-  ['network', 'Utilization Distribution chart', 'Subnets: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
-  ['overview', 'Subnets chart', 'Subnets: 90% full or more 1, 70 to 89% full 1, Under 70% full 1.'],
+  ['network', 'Utilization Distribution chart', 'Networks: Under 70% full 1, 70 to 89% full 1, 90% full or more 1.'],
+  ['overview', 'Networks chart', 'Networks: 90% full or more 1, 70 to 89% full 1, Under 70% full 1.'],
 ] as const) {
   test(`a state bar says each part: ${name} on "${tab}"`, async ({ page }) => {
     await page.goto(`/#${tab}`);
@@ -92,7 +92,7 @@ for (const [tab, name, says] of [
     const parts = bar.locator(tab === 'overview' ? '.chart-sideways-row' : '.chart-split-part');
     await expect(parts).toHaveCount(3);
     await parts.first().hover();
-    await expect(page.getByRole('tooltip').filter({ visible: true })).toContainText(/ 1 /);
+    await expect(page.getByRole('tooltip').filter({ visible: true })).toContainText(/: 1 (host|network) \(\d+%\)/);
   });
 }
 

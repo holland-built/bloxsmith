@@ -55,7 +55,7 @@ func TestCoverageRole_SortsSourcesIntoNetworkAndInventory(t *testing.T) {
 		"CrowdStrike Falcon": {"inventory", "security agent"},
 		"SentinelOne":        {"inventory", "security agent"},
 		"Microsoft Defender": {"inventory", "security agent"},
-		"ServiceNow":         {"inventory", "asset register"},
+		"ServiceNow":         {"inventory", "device register"},
 		"Microsoft Intune":   {"inventory", "device management"},
 		"Jamf":               {"inventory", "device management"},
 		"AWS":                {"", ""},

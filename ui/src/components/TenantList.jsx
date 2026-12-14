@@ -37,8 +37,8 @@ export default function TenantList({ tenants, active, switching, error, onSwitch
     <>
       {/* Click-away, behind the menu. A menu that only closes by reselecting
           is a trap on a narrow screen. */}
-      <button type="button" aria-label="Close tenant menu" className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
-      <div ref={listRef} role="listbox" onKeyDown={onKeyDown} aria-label="Switch tenant" className="frame-tenant-list mt-1.5 z-50 rounded-surface border border-border bg-card shadow-[var(--shadow-overlay)] py-1">
+      <button type="button" aria-label="Close account menu" className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
+      <div ref={listRef} role="listbox" onKeyDown={onKeyDown} aria-label="Switch account" className="frame-tenant-list mt-1.5 z-50 rounded-surface border border-border bg-card shadow-[var(--shadow-overlay)] py-1">
         {tenants.map((t) => {
           const isActive = t.id === active
           return (

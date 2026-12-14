@@ -3041,7 +3041,7 @@
       "filters": null,
       "id": "assets",
       "measure": "AssetDetails_ch_agg.assetsCount",
-      "name": "Assets",
+      "name": "Devices",
       "time": "AssetDetails_ch_agg.timestamp"
     },
     {
@@ -3050,13 +3050,13 @@
       "filters": null,
       "id": "newassets",
       "measure": "AssetDetails_ch_agg.assetsCount",
-      "name": "New assets still held",
+      "name": "New devices still held",
       "time": "AssetDetails_ch_agg.first_seen"
     }
   ],
   "names": {
-    "AssetDetails_ch_agg": "Assets",
-    "AssetDetails_ch_agg.assetsCount": "Assets",
+    "AssetDetails_ch_agg": "Devices",
+    "AssetDetails_ch_agg.assetsCount": "Devices",
     "AssetDetails_ch_agg.deploymentContext": "Cloud or on-premises",
     "AssetDetails_ch_agg.first_seen": "First seen",
     "AssetDetails_ch_agg.insight_classifications_label": "Problem",
@@ -3066,7 +3066,7 @@
     "AssetDetails_ch_agg.provider_label": "Found by",
     "AssetDetails_ch_agg.region_label": "Region",
     "AssetDetails_ch_agg.taxonomy_super_category_label": "Category",
-    "AssetDetails_ch_agg.taxonomy_type_label": "Asset type",
+    "AssetDetails_ch_agg.taxonomy_type_label": "Device type",
     "AssetDetails_ch_agg.vendor": "Vendor",
     "DhcpLeaseActivityV1": "DHCP lease activity",
     "DhcpLeaseActivityV1.lease_op": "What changed",
@@ -3131,7 +3131,7 @@
   ],
   "questions": [
     {
-      "name": "Which kinds of asset have no DNS name?",
+      "name": "Which kinds of device have no DNS name?",
       "picks": {
         "count": "assets",
         "split": "atype",
@@ -3144,7 +3144,7 @@
       }
     },
     {
-      "name": "Which kinds of asset is IPAM not tracking?",
+      "name": "Which kinds of device is IPAM not tracking?",
       "picks": {
         "count": "assets",
         "split": "atype",
@@ -3157,7 +3157,7 @@
       }
     },
     {
-      "name": "Where are the zombie assets found?",
+      "name": "Where are the zombie devices found?",
       "picks": {
         "count": "assets",
         "split": "source",
@@ -3170,7 +3170,7 @@
       }
     },
     {
-      "name": "Which kinds of asset are noncompliant?",
+      "name": "Which kinds of device are noncompliant?",
       "picks": {
         "count": "assets",
         "split": "atype",
@@ -3183,7 +3183,7 @@
       }
     },
     {
-      "name": "Who found the assets nobody could identify?",
+      "name": "Who found the devices nobody could identify?",
       "picks": {
         "count": "assets",
         "split": "source",
@@ -3209,7 +3209,7 @@
       }
     },
     {
-      "name": "Which regions hold the cloud assets?",
+      "name": "Which regions hold the cloud devices?",
       "picks": {
         "count": "assets",
         "split": "region",
@@ -3222,7 +3222,7 @@
       }
     },
     {
-      "name": "What problems do on-premises assets have?",
+      "name": "What problems do on-premises devices have?",
       "picks": {
         "count": "assets",
         "split": "problem",
@@ -3235,7 +3235,7 @@
       }
     },
     {
-      "name": "What kinds of asset appeared this month?",
+      "name": "What kinds of device appeared this month?",
       "picks": {
         "count": "newassets",
         "split": "atype",
@@ -3369,8 +3369,8 @@
         "AssetDetails_ch_agg.taxonomy_type_label"
       ],
       "id": "atype",
-      "name": "Asset type",
-      "plural": "asset types",
+      "name": "Device type",
+      "plural": "device types",
       "portal": {
         "field": "asset.Type",
         "op": "IN"

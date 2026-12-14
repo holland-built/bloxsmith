@@ -42,7 +42,7 @@ const FIELD_SPECS = {
     ],
   },
   subnet: {
-    label: 'Subnet', endpoint: '/api/edit/subnet', fields: [
+    label: 'Network', endpoint: '/api/edit/subnet', fields: [
       // The IP space only narrows the block list (listOnly: never sent). Two
       // blocks can share an address in different spaces, and the block list
       // does not say which space each is in, so blocks are picked within one.
@@ -92,7 +92,7 @@ const FIELD_SPECS = {
 
 const EDITOR_TYPES = [
   { key: 'dns_zone', label: 'DNS zone' },
-  { key: 'subnet', label: 'Subnet' },
+  { key: 'subnet', label: 'Network' },
   { key: 'address_block', label: 'Address block' },
   { key: 'dhcp_range', label: 'DHCP range' },
   { key: 'host', label: 'Host' },

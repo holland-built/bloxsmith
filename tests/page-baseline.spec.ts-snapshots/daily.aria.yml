@@ -1,7 +1,7 @@
 - main "Morning review page":
   - heading "Morning review" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - group: See the issues to review today. Read only About this page
+  - group: See the issues to review today. Look only About this page
   - button "Arrange panels"
   - heading "Open issues" [level=2]
   - 'button "About: Open issues"': "About: ⓘ"

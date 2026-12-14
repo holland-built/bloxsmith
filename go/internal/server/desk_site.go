@@ -95,7 +95,7 @@ var sampleNames = []string{"www", "mail", "app", "vpn", "files"}
 func (d *Deps) buildSite(r *http.Request, template, site, spaceName string, dry bool) (map[string]any, int) {
 	e := d.prov(r)
 	if e == nil {
-		return map[string]any{"ok": false, "error": "site provisioning is not available on this install"}, 500
+		return map[string]any{"ok": false, "error": "building a site is not available on this install"}, 500
 	}
 	tpl, err := e.LoadTemplate(template)
 	if err != nil {

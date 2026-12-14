@@ -84,7 +84,7 @@ func TestValidateSite_HostOffset(t *testing.T) {
 		{"four", "Must be an integer"},
 		{0, "outside 1-14"},
 		{15, "outside 1-14"},
-		{10, "inside the subnet's DHCP range"},
+		{10, "inside the network's DHCP range"},
 	}
 	for _, c := range cases {
 		res := ValidateTemplate(base(c.offset), "t")
@@ -101,7 +101,7 @@ func TestValidateSite_HostOffset(t *testing.T) {
 // Every cloud site template keeps its hosts and DHCP ranges off the addresses
 // the cloud keeps for itself: AWS and Azure the network address, +1 to +3 and
 // the last; Google Cloud the network address, +1, the second-to-last and the
-// last. AWS subnets are /28 or larger, the smallest AWS accepts.
+// last. AWS networks are /28 or larger, the smallest AWS accepts.
 func TestCloudSiteTemplates_AvoidReservedAddresses(t *testing.T) {
 	e := New(nil, "../../templates")
 	reserved := func(cloud string, cidr int) map[int]bool {
