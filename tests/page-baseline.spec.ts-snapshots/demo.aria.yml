@@ -7,12 +7,7 @@
       - listitem:
         - button "Runs"
   - heading "Demo server" [level=1]
-  - term: What it is for
-  - definition: Set up and build a demo DNS server in five steps.
-  - term: When to use it
-  - definition: Use it to show a Proxmox server being built and answering a DNS lookup.
-  - term: What it can change
-  - definition: Changes your Infoblox It also builds a server on Proxmox after Preview and Build it. Tear down has its own confirmation.
+  - group: Set up and build a demo DNS server in five steps. Changes your Infoblox About this page
   - paragraph:
     - strong: Real changes.
     - text: Building a demo server creates real items in Infoblox and a server on your Proxmox computer. Use a separate demo account, never a customer’s.

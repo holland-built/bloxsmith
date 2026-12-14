@@ -2,12 +2,7 @@
   - heading "Build a chart" [level=1]
   - switch "Show technical names"
   - text: Show technical names
-  - term: What it is for
-  - definition: Make a chart from your Infoblox data.
-  - term: When to use it
-  - definition: Use it when you want to compare counts or see a trend.
-  - term: What it can change
-  - definition: Read only Saving a chart changes your Bloxsmith page, not Infoblox.
+  - group: Make a chart from your Infoblox data. Read only About this page
   - region "Choose":
     - heading "Choose" [level=2]
     - text: Start from a question

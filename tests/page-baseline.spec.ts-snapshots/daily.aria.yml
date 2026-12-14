@@ -1,12 +1,7 @@
 - main "Morning review page":
   - heading "Morning review" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: See the issues to review today.
-  - term: When to use it
-  - definition: Use it for your morning check.
-  - term: What it can change
-  - definition: Read only It shows the latest network and security readings.
+  - group: See the issues to review today. Read only About this page
   - button "Arrange panels"
   - heading "Open issues" [level=2]
   - 'button "About: Open issues"': "About: ⓘ"

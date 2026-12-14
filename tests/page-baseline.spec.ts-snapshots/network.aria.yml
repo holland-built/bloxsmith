@@ -1,12 +1,7 @@
 - main "Networks and DHCP page":
   - heading "Networks and DHCP" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: See your networks, available addresses and DHCP leases.
-  - term: When to use it
-  - definition: Use it when a network is filling up or a device needs an address.
-  - term: What it can change
-  - definition: Read only Edit links open a separate job.
+  - group: See your networks, available addresses and DHCP leases. Read only About this page
   - list "Headline numbers":
     - listitem:
       - button "Subnets 3"

@@ -1,12 +1,7 @@
 - main "Devices and IP history page":
   - heading "Devices and IP history" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: Find the devices Infoblox knows about.
-  - term: When to use it
-  - definition: Search when you need a device's addresses, type or last sighting.
-  - term: What it can change
-  - definition: Changes your Infoblox Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your license.
+  - group: Find the devices Infoblox knows about. Changes your Infoblox About this page
   - list "Headline numbers":
     - listitem:
       - button "Assets 2"
