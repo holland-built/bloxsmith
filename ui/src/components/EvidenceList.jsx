@@ -43,7 +43,7 @@ import './EvidenceList.css'
 //   address  (those four) => the "#page?…" that says them, kept in the address bar
 // arriving={false} says the list was already on screen in this visit: it then
 // takes neither the page nor the focus back to its row.
-// alwaysFind keeps the find box on a list short enough to read without it.
+// alwaysFind keeps the find box on a list short enough to read without it, and on one with no rows.
 // goneText is said in the detail when the row being shown leaves the list, so
 // the detail never turns into another row by itself.
 
@@ -365,7 +365,7 @@ export default function EvidenceList({
           </div>
           {summary && <p className="ev-summary">{summary}</p>}
           {stale && <p className="ev-summary" role="status" data-ev-stale="">{stale}</p>}
-          {ready && (searchable || sorts.length > 1) && (
+          {(ready || (alwaysFind && !loading && !failed)) && (searchable || sorts.length > 1) && (
             <div className="ev-tools">
               {searchable && <TextInput {...MACHINE_TEXT} type="search" aria-label={findLabel} placeholder={findLabel} value={find} onChange={(e) => change(setFind)(e.target.value)} className={`${FIELD_CLS} ev-find`} />}
               {sorts.length > 1 && (

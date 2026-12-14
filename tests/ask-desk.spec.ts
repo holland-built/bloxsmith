@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [1440, 390]) {
-  test(`one centered chat at ${width}px: the heading, then the box, then the ideas, and no Threat lookup`, async ({ page }) => {
+  test(`one chat at ${width}px: the heading, then the box, then the ideas, and no Threat lookup`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#ai');
     const card = (await page.locator('[data-panel-id="ai-ask"]').boundingBox())!;
@@ -23,10 +23,9 @@ for (const width of [1440, 390]) {
     expect(idea.y).toBeGreaterThan(box.y + box.height - 1);
     // Beside the box, outside it.
     expect(button.x).toBeGreaterThan(box.x + box.width);
-    // Centered in the page, 760px at most.
-    const left = heading.x + heading.width / 2;
-    expect(Math.abs(left - (card.x + card.width / 2))).toBeLessThan(2);
-    expect(heading.width).toBeLessThanOrEqual(760);
+    // Heading and box start at the same left edge, inside the card (the new look, 2026-12-13).
+    expect(Math.abs(heading.x - box.x)).toBeLessThan(16);
+    expect(heading.x - card.x).toBeLessThan(40);
     expect(await page.locator('[data-panel-id="ai-threat-lookup"]').count()).toBe(0);
     expect(await page.getByRole('heading', { name: 'Threat lookup' }).count()).toBe(0);
     // Nothing to arrange, so no layout buttons.

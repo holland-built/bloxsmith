@@ -414,7 +414,7 @@ func (d *Deps) writeLockRefusal(id, unknown, path string) map[string]any {
 	return map[string]any{
 		"ok": false,
 		"error": "refused: " + who + " is read-only. Nothing was changed. " +
-			"Mark this tenant writable in Settings to allow " + path + ".",
+			"Turn on Allow changes for this account in Settings to allow " + path + ".",
 		"writable": false,
 		"reason":   "tenant-read-only",
 		"tenant":   id,

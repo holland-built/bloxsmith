@@ -455,7 +455,7 @@ func (d *Deps) zoneCopyMay(r *http.Request, id string) error {
 		return fmt.Errorf("operator required")
 	}
 	if d.Vault == nil || !d.Vault.WriteAllowed(id) {
-		return fmt.Errorf("This tenant is read-only. Turn writing on in Settings and check again.")
+		return fmt.Errorf("This tenant is read-only. Turn on Allow changes in Settings and check again.")
 	}
 	if d.Vault.RequireRef(id) {
 		if _, ok := refFrom(r); !ok {

@@ -235,7 +235,7 @@ test('a new change reference closes the review; the one reviewed is the one sent
 });
 
 for (const [what, status, body, said, heading] of [
-  ['403', 403, { ok: false, error: 'operator required' }, 'You need permission to make changes. Check Settings > Write access.', 'Nothing was changed'],
+  ['403', 403, { ok: false, error: 'operator required' }, 'You need permission to make changes. Check Settings > Allow changes.', 'Nothing was changed'],
   ['428', 428, { ok: false, error: 'This account needs a change reference. Nothing was changed.' }, 'This account needs a change reference. Nothing was changed.', 'Nothing was changed'],
   ['not sent', 400, { ok: false, outcome: 'not-sent', error: 'Infoblox actions are not available' }, 'Infoblox actions are not available', 'Nothing was changed'],
   ['unknown outcome', 502, { ok: false, outcome: 'unknown', error: 'timed out, but nothing was sent back' }, 'this may or may not have happened', 'No clear answer from Infoblox'],

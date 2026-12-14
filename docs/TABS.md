@@ -18,7 +18,7 @@ A failed load says what could not be read and offers a next step. It never looks
 
 Preview checks a proposed change without making it. Read every line before pressing Apply or the job's build button. Changing an answer clears the preview. A longer network, site or demo form checks the plan again when you apply it, so changes in Infoblox can change that plan.
 
-Delete has its own confirmation. It permanently removes the items named in that confirmation. On a read-only account, write buttons are off. Use Settings > Write access to allow changes to the account you intend to use.
+Delete has its own confirmation. It permanently removes the items named in that confirmation. On a read-only account, write buttons are off. Use Settings > Allow changes to allow changes to the account you intend to use.
 
 Bloxsmith checks where a change came from before accepting it.
 
@@ -337,7 +337,7 @@ What it can change: Read only.
 2. Click the report you need.
 3. Press Back to return to the list.
 
-Grid health report is listed only when it is turned on for the account, in Settings > Write access.
+Grid health report is listed only when it is turned on for the account, in Settings > Allow changes.
 
 <a id="health-check"></a>
 
@@ -447,7 +447,7 @@ What it can change: Changes your Infoblox. Preview shows the plan before you run
 
 ### Ask for a change reference
 
-Some teams need a ticket number on every change. In **Settings**, under **Write access**, switch on **Ask for a change reference**. The switch shows once the account allows changes. It starts off, and it belongs to that one account. Only an admin can use it.
+Some teams need a ticket number on every change. In **Settings**, under **Allow changes**, switch on **Ask for a change reference**. The switch shows once the account allows changes. It starts off, and it belongs to that one account. Only an admin can use it.
 
 With it on, a **Change reference** box appears next to every **Apply** button. **Apply** stays off until the box holds a ticket number such as CHG0012345. Use letters, numbers, dashes and underscores, up to 64 characters, with no spaces. Bloxsmith keeps the last number you typed until you close the browser window, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
 
@@ -777,11 +777,13 @@ What it can change: Read only. The results do not prove a name is blocked.
 
 ### How do I check risky names?
 
-1. Read the result beside each name.
-2. Open a name to see the records and settings that use it.
+1. Read the risk and the result beside each name.
+2. Pick a name to see the records and settings that use it.
 3. Press Check again for fresh results.
 
-Found means a record or setting uses the name. Not found means it was checked and no use was found. Could not check means a read failed. A block rule alone does not prove a lookup is blocked. DHCP checks may take a minute on a large account.
+Only names found is on to begin with, so names nothing uses are hidden. Untick it to see them all. Search names looks in every name.
+
+Found means a record or setting uses the name. Not found means it was checked and no use was found. Could not check means a read failed. Not checked by this screen means Bloxsmith does not look for it. A block rule alone does not prove a lookup is blocked. DHCP checks may take a minute on a large account.
 
 <a id="demo-sandbox"></a>
 
@@ -831,7 +833,7 @@ What it can change: Read only. It reads your Infoblox Portal and changes nothing
 
 ### How do I read a report?
 
-1. Open Settings > Write access and turn on Show the Grid health report for the current account. This switch works for read-only accounts too.
+1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for read-only accounts too.
 2. Leave Settings > Pages > Health check on, then open Grid health report in Reports.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
 4. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.

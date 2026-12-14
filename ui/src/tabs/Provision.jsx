@@ -94,7 +94,7 @@ function WriteAccessBanner({ isAdmin }) {
         <strong>{wt.name} is read-only.</strong> Preview works, because it changes nothing. Apply is off until the tenant is switched to read-write.
       </p>
       {!isAdmin ? (
-        <p className="text-note text-muted mt-1">An admin can switch it to read-write in Settings.</p>
+        <p className="text-note text-muted mt-1">An admin can allow changes in Settings.</p>
       ) : !confirming ? (
         <Button className="mt-2" onClick={() => setConfirming(true)} label="Switch to read-write" />
       ) : (

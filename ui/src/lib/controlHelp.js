@@ -64,7 +64,7 @@ export const CONTROL_HELP = {
   },
   settings: {
     label: 'Settings',
-    what: 'Connections, write access, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault. Also at the foot of the menu.',
+    what: 'Connections, allowing changes, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault. Also at the foot of the menu.',
   },
   purpose: {
     label: 'My real network · Demos and practice',

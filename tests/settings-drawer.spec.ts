@@ -15,7 +15,7 @@ import { installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SECTIONS = ['Connections', 'Pages', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
 const SETTINGS = { name: 'Settings', exact: true };
 
 test.beforeEach(async ({ page }) => {
@@ -101,8 +101,8 @@ test('each section holds what it should, and nothing from the others', async ({ 
   await go("What it's for");
   await expect(sheet.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
   await expect(sheet.getByRole('radio', { name: 'My real network' })).toBeChecked();
-  await go('Write access');
-  await expect(sheet.getByText('Changing this tenant')).toBeVisible();
+  await go('Allow changes');
+  await expect(sheet.getByText('Changing this account')).toBeVisible();
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toBeVisible();
   await go('Appearance');
@@ -183,15 +183,15 @@ test('what you typed is still there after you look at another section', async ({
   await go('Integrations');
   await sheet.getByLabel('Axur API key').fill('axur-half');
   // An unconfirmed grant.
-  await go('Write access');
-  await sheet.getByRole('button', { name: /Allow changes to this tenant/ }).click();
+  await go('Allow changes');
+  await sheet.getByRole('button', { name: /Allow changes to this account/ }).click();
 
   await go('Updates');
   await go('Connections');
   await expect(sheet.getByLabel('Infoblox API key')).toHaveValue('half-typed');
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toHaveValue('axur-half');
-  await go('Write access');
+  await go('Allow changes');
   await expect(sheet.getByRole('button', { name: 'Yes, allow changes' })).toBeVisible();
 });
 

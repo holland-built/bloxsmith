@@ -5,7 +5,7 @@
 | Vault locked | Bloxsmith cannot read your saved keys. | Unlock it with the vault passphrase. |
 | Couldn't load | A request failed, so the result is unknown. | Press Try again or Refresh. If it still fails, check the connection in Settings > Connections. |
 | No permission or HTTP 403 | Infoblox refused this request. The message alone does not identify the missing permission. | Ask your Infoblox account administrator to check the key's permissions. Settings > Connections > Test MCP checks its AI connection. |
-| Read-only, or a write button is off | Changes are switched off, or your key cannot make this change. | Check the account in Settings > Write access. Allow changes only for the intended account. |
+| Look only, or a write button is off | Changes are switched off, or your key cannot make this change. | Check the account in Settings > Allow changes. Allow changes only for the intended account. |
 | The demo server never joins the Infoblox Portal | The join step failed. An expired join token is one possible reason. | Check the run's error. If it names the join token, save a fresh token on Demos > Demo server. Remove the failed run before building again. |
 | Demo server not ready | A setting or required tool is missing. | Open Demos > Demo server and press Preview. Fix the failed check it names. The Docker version cannot run this job. |
 | Port 8080 is already in use | Another program is using that port. | Change PORT in docker-compose.yml, or start Bloxsmith with a different port. |

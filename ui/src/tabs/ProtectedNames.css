@@ -1,14 +1,15 @@
 .pn-page { padding: 24px 28px 60px; max-width: 1420px; margin: 0 auto; color: var(--color-txt); background: var(--color-bg); font-size: var(--text-copy); line-height: 1.45; min-width: 0 }
 .pn-page * { box-sizing: border-box }
 .pn-page h1 { font-size: var(--text-title); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; margin: 0 }
-.pn-page h2 { font-size: var(--text-copy); font-weight: 600; margin: 0 0 8px }
-.pn-page h3 { font-size: var(--text-copy); font-weight: 600; margin: 12px 0 4px }
+/* The shared list (.ev) brings its own headings, rows and buttons; only what this page puts in its detail (.pn-body) is styled here. */
+.pn-page h2:where(:not(.ev *), .pn-body *) { font-size: var(--text-copy); font-weight: 600; margin: 0 0 8px }
+.pn-page h3:where(:not(.ev *), .pn-body *) { font-size: var(--text-copy); font-weight: 600; margin: 12px 0 4px }
 .pn-page p { margin: 4px 0; color: var(--color-muted); overflow-wrap: anywhere }
-.pn-page ul, .pn-page ol { margin: 8px 0; padding-left: 22px }
+.pn-page ul:where(:not(.ev *), .pn-body *), .pn-page ol { margin: 8px 0; padding-left: 22px }
 .pn-page li { overflow-wrap: anywhere }
 .pn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .pn-head, .pn-spread { justify-content: space-between }
-.pn-page button, .pn-page select { font: inherit; color: var(--color-txt); background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 6px 12px; max-width: 100%; cursor: pointer; overflow-wrap: anywhere }
+.pn-page button:where(:not(.ev *), .pn-body *), .pn-page select { font: inherit; color: var(--color-txt); background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 6px 12px; max-width: 100%; cursor: pointer; overflow-wrap: anywhere }
 .pn-page select { border-color: var(--color-field-border) }
 .pn-page button.pn-primary { background: var(--color-accent); border-color: transparent; color: var(--color-on-accent); font-weight: 500 }
 @media (pointer: coarse) { .pn-page :is(button, select) { min-height: 44px } }

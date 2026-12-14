@@ -39,7 +39,7 @@ export default function HeaderHelp({ onClose }) {
   return (
     <Dialog appearance="help" panelRef={panelRef} onClose={onClose} aria-labelledby="hh-title">
         <div className="flex items-center mb-4">
-          <h2 id="hh-title" className="text-copy font-semibold">What these controls do</h2>
+          <h2 id="hh-title" className="text-[length:var(--text-title)] font-semibold">What these controls do</h2>
           <span className="flex-1" />
           <button className="text-muted text-copy" onClick={onClose} aria-label="Close">✕</button>
         </div>
@@ -52,8 +52,8 @@ export default function HeaderHelp({ onClose }) {
         <dl className="m-0">
           {Object.entries(CONTROL_HELP).map(([id, { label, what }]) => (
             <div key={id} className="mb-3 last:mb-0">
-              <dt className="text-note font-semibold text-field-txt">{label}</dt>
-              <dd className="m-0 mt-0.5 text-note leading-relaxed text-muted">{what}</dd>
+              <dt className="text-copy font-semibold text-field-txt">{label}</dt>
+              <dd className="m-0 mt-0.5 text-copy leading-relaxed text-muted">{what}</dd>
             </div>
           ))}
         </dl>

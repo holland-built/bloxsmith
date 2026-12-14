@@ -15,7 +15,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Write access', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
     await expect(sheet.locator('.astryx-switch:visible')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);
     if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/fix-${phase}-${theme}-${width}-tenant.png` });
