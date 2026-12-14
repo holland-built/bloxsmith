@@ -494,6 +494,8 @@ test.describe('Novice, round 2', () => {
 
   test('R7: the next link to a panel opens it again after it was closed, and goes there', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 700 });
+    // No glide: the jumps to the top below would stop one half way, and the browser then drops the next.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await world(page, SIXTEEN);
     await open(page, '#network?lease=baseline-host-a');
     const leases = page.locator('[data-panel-id="network-dhcp-leases"]');
