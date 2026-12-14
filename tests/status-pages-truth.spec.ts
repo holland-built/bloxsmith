@@ -180,8 +180,9 @@ test('A10: Check setup says it only reads and cannot fix findings in its introdu
   await installBaselineWorld(page);
   await page.goto('/#best-practices');
   await expect(page.locator('[data-about-page="Check setup"]')).toContainText('Read only', SLOW);
-  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('It lists findings and does not fix them.');
   await expect(page.locator('[data-about-page="Check setup"]').getByText('Read only', { exact: true })).toHaveCount(1);
+  await page.locator('[data-about-page="Check setup"]').getByText('About this page', { exact: true }).click();
+  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('It lists findings and does not fix them.');
 });
 
 test('step 12: Passed shows no tick until the checks have answered', async ({ page }) => {

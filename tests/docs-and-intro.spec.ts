@@ -137,3 +137,16 @@ test('typed and palette demo shortcuts open the demo job with its own introducti
   await expect(page).toHaveURL(/#automate\?job=demo$/);
   await expect(page.locator('[data-automate-job="demo"]')).toBeVisible();
 });
+
+test('About this page fetches its words on the first press, and says so when they cannot load', async ({ page }) => {
+  let asked = 0;
+  await page.route(/TABS-.*\.js|about-more/, (r) => { asked += 1; return r.abort(); });
+  await page.goto('/#dns');
+  const about = page.locator('main [data-about-page="DNS"]');
+  await expect(about.locator('.about-what')).toBeVisible();
+  expect(asked, 'nothing is fetched before the press').toBe(0);
+  await about.getByText('About this page', { exact: true }).click();
+  await expect(about).toContainText('Reload the page and try again.');
+  expect(asked).toBeGreaterThan(0);
+  await expect(about.locator('.about-mark')).toHaveText('Changes your Infoblox');
+});
