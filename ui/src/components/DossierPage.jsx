@@ -1,29 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { dossierHasVerdict, dossierVerdict } from '../lib/dossierVerdict.js'
+import AddressResult, { AddressSpaces } from './AddressResult.jsx'
 import DossierPanel from './DossierPanel.jsx'
+import Button from './ax/Button.jsx'
+import { PageTitle } from './kit.jsx'
 import ItemLink from './ItemLink.jsx'
 import ItemPage from './ItemPage.jsx'
 import WebsiteCheck from './WebsiteCheck.jsx'
 import { itemActions } from '../lib/itemActions.js'
 import { itemHref, parseItem } from '../lib/itemHref.js'
 import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
-import { abortAfter, failureText, useApi } from '../lib/api.js'
+import { abortAfter, failureText, isNoPermission } from '../lib/api.js'
+import { useAccountApi } from '../lib/accountApi.js'
 import { dossierSummary } from '../lib/dossierSummary.js'
 import { useHashParams } from '../lib/hash.js'
 import { dossierMoreLine } from '../lib/dossierMore.js'
 import { announceResolved, canAuditAnswer, classifyIndicator, isCIDR, isIPQuery } from '../lib/indicator.js'
 import { DASH } from '../lib/measured.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { formatWhen } from '../lib/dates.js'
+import { formatTime, formatWhen, zoneName } from '../lib/dates.js'
+import { seenOn } from '../lib/ipHistory.js'
+import { searchAddress } from '../lib/historyAddress.js'
+import { countOf } from '../lib/plainWords.js'
+import { checkedLine, cutShort, readingOf, refused } from '../lib/searchReadings.js'
+import { setView, useView } from '../lib/view.js'
+import { isWebsite } from '../lib/websiteBlock.js'
+import './SearchResult.css'
 
 // Everything about one thing — the page a palette search lands on.
 //
-// LAYOUT IS SURFACE B of .mockups/build-bloxsmith-ux/bloxsmith-ux-v11.html,
-// which is the approved design and therefore the spec: one ruled ledger, one
-// row per source, three fixed left lanes (jack 30px / source 178px / state
-// 98px), then an identity and exactly three fields. Edge to edge, square
-// corners, no cards. The lane widths, the row heights, the jack's three fill
-// shapes and the fold at 560px are transcribed from it rather than reinvented.
+// LAYOUT (new look, step 19): what was found beside one line per source, then
+// for a full address who has had it beside the device (AddressResult.jsx), then
+// every source in full. Advanced draws the sources as one ruled ledger: one row
+// per source, three fixed left lanes (jack, name, state), then an identity and
+// exactly three fields. Novice draws the same rows behind each source's name.
+// The tree is the same in both, so a switch reads nothing again.
 //
 // FIVE SOURCES, FIVE INDEPENDENT FETCHES. This is decision D3 and it is the
 // reason this file has no combined loading state anywhere in it: each source
@@ -129,10 +141,7 @@ function rowsOf(body) {
 // ---------------------------------------------------------------------------
 //
 // Each entry owns its URL, its identity/field extraction, and the two sentences
-// its `why` block needs. `short` is the ribbon's label and is written out per
-// source rather than derived: the ribbon used to take the first word of `label`,
-// which turned "IP address management" into "IP" and "Recent changes" into
-// "Recent". The five words below are transcribed from SURFACE B of the mockup.
+// its `why` block needs.
 // `noneText` is the wording for a genuine zero-row
 // answer and is written per source, because "no matching DNS records" and "no
 // assets carry this address" are different facts and collapsing them into one
@@ -142,7 +151,6 @@ const SOURCES = [
   {
     key: 'assets',
     label: 'Assets',
-    short: 'Assets',
     tab: 'assets',
     tabLabel: 'Assets',
     url: (q) => `/api/csp/assets?q=${encodeURIComponent(q)}&managed=all`,
@@ -151,7 +159,7 @@ const SOURCES = [
     // devices synced in the last 7 days (go/internal/dashboard/assetsearch.go),
     // so an empty answer there says only that. Same words as the Assets tab.
     noneTextFor: (body) =>
-      body?.mode === 'address' ? `No device with that address was seen in the last ${body.window_days} days` : null,
+      body?.mode === 'address' ? `No managed device with that address was seen in the last ${body.window_days} days` : null,
     unknownText: 'whether any asset carries it',
     shape: (body) =>
       rowsOf(body).map((r, i) => ({
@@ -167,7 +175,6 @@ const SOURCES = [
   {
     key: 'dns',
     label: 'DNS records',
-    short: 'DNS',
     tab: 'dns',
     tabLabel: 'DNS',
     url: (q) => `/api/search/dns?q=${encodeURIComponent(q)}`,
@@ -187,7 +194,6 @@ const SOURCES = [
   {
     key: 'ipam',
     label: 'IP address management',
-    short: 'IPAM',
     tab: 'network',
     tabLabel: 'Network',
     url: (q) => `/api/search/ipam?q=${encodeURIComponent(q)}`,
@@ -217,7 +223,6 @@ const SOURCES = [
   {
     key: 'threat',
     label: 'Threat intel',
-    short: 'Threat',
     url: (q) => `/api/dossier?q=${encodeURIComponent(q)}`,
     noneText: 'no threat intelligence source returned anything about this',
     unknownText: 'whether any threat source knows it',
@@ -262,7 +267,6 @@ const SOURCES = [
   {
     key: 'changes',
     label: 'Recent changes',
-    short: 'Changes',
     tab: 'audit',
     tabLabel: 'Audit',
     applies: canAuditAnswer,
@@ -278,7 +282,6 @@ const SOURCES = [
   {
     key: 'kentik',
     label: 'Traffic (Kentik)',
-    short: 'Traffic',
     applies: isIPQuery,
     url: (q) => `/api/kentik/traffic?q=${encodeURIComponent(q)}`,
     naText: 'Kentik is searched by IP address, and this query is not one — so there was nothing to ask it.',
@@ -409,14 +412,14 @@ function useSource(src, q, run) {
         // for THIS section the answer is genuinely unknown.
         if (r.status === 503 && body && (body.locked === true || body.error === 'vault locked')) {
           window.dispatchEvent(new Event('bx:vault-locked'))
-          setRes({ q, state: 'error', rows: [], reason: 'vault locked', body: null })
+          setRes({ q, state: 'error', rows: [], reason: 'vault locked', body: null, at: new Date() })
           return
         }
         // A non-200 has no availability body to read (that is the whole reason
         // these routes answer 200), so it can only be an error — and it must
         // never fall through to a "none" reading.
         if (!r.ok) {
-          setRes({ q, state: 'error', rows: [], reason: (body && (body.error || body.reason)) || failureText(r.status, 'run this lookup'), body: null })
+          setRes({ q, state: 'error', rows: [], reason: (body && (body.error || body.reason)) || failureText(r.status, 'run this lookup'), body: null, status: r.status })
           return
         }
         const state = src.state ? src.state(body) : stateOf(body, rowsOf(body))
@@ -426,6 +429,8 @@ function useSource(src, q, run) {
           rows: state === 'ok' ? src.shape(body) : [],
           reason: body?.reason ?? body?.upstream ?? body?.unavailable ?? null,
           body,
+          // When this answer arrived, for the page's own "Checked" line.
+          at: new Date(),
         })
       })
       .catch((e) => {
@@ -696,13 +701,13 @@ function SkeletonCell({ w }) {
 function LeftLanes({ state, label }) {
   return (
     <>
-      <div className="row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] flex justify-center items-start @ledger:items-center pt-2 @ledger:pt-0 border-r border-line">
+      <div className="sr-lane row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] flex justify-center items-start @ledger:items-center pt-2 @ledger:pt-0 border-r border-line">
         <Jack state={state} />
       </div>
-      <div className={CELL + ' text-note font-semibold tracking-[0.05em] text-txt whitespace-nowrap overflow-hidden text-ellipsis'}>
+      <div className={CELL + ' sr-lane text-note font-semibold tracking-[0.05em] text-txt whitespace-nowrap overflow-hidden text-ellipsis'}>
         {label}
       </div>
-      <div className={CELL + ' text-note font-bold whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
+      <div className={CELL + ' sr-lane text-note font-bold whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
         {JACK[state]?.label ?? 'Unavailable'}
       </div>
     </>
@@ -728,10 +733,10 @@ function MessageCell({ tone = 'warn', children }) {
 // The mockup's `why` block: the wrong reading, then the right one. It exists
 // only for the two unknown states, and it is the reason this page cannot be
 // misread as a clean bill of health for a source that was never reached.
-function Why({ src, q, state, reason }) {
+function Why({ src, q, state, reason, denied, onRetry }) {
   const subject = q || 'this query'
   return (
-    <div className={'grid grid-cols-[30px_1fr] border-b border-line bg-card'} data-dossier-why={src.key}>
+    <div className="sr-why grid grid-cols-[30px_1fr] border-b border-line bg-card" data-dossier-why={src.key}>
       <div className="border-r border-line" />
       <div className="px-3 pt-2 pb-3" style={{ background: 'var(--pill-warn-bg)' }}>
         <div className="flex flex-col min-[561px]:flex-row gap-2 items-baseline text-note leading-[1.5] mb-1 text-dim">
@@ -750,16 +755,32 @@ function Why({ src, q, state, reason }) {
             {reason ? <> Reported reason: <span className="font-mono text-note">{reason}</span></> : null}
           </span>
         </div>
-        {src.tab && <div className="mt-2 flex gap-2">
-          <a
+        {denied && <p className="mt-1 text-note">This account may not read it. Check the key in Settings.</p>}
+        {(src.tab || onRetry) && <div className="mt-2 flex gap-2">
+          {onRetry && <button type="button" className="inline-flex items-center h-[23px] px-2 text-note border border-border bg-field text-field-txt hover:border-border-hover" onClick={onRetry}>Try again</button>}
+          {src.tab && <a
             href={`#${src.tab}`}
             className="inline-flex items-center h-[23px] px-2 text-note no-underline border border-border bg-field text-field-txt hover:border-border-hover"
           >
             Open {src.tabLabel} tab
-          </a>
+          </a>}
         </div>}
       </div>
     </div>
+  )
+}
+
+const partId = (key) => `sr-${key}`
+
+// Novice: a source behind its name, which says what it found or that it failed.
+function FoldName({ id, name, res, open, onToggle }) {
+  const { word, tone } = readingOf(id, res)
+  return (
+    <h3 className="sr-fold">
+      <button type="button" aria-expanded={!!open} aria-controls={`${partId(id)}-body`} onClick={() => onToggle(id)}>
+        {name} <span data-tone={tone}>{word}</span>
+      </button>
+    </h3>
   )
 }
 
@@ -769,7 +790,7 @@ function Why({ src, q, state, reason }) {
 // no real row is silently dropped.
 const MAX_ROWS = 6
 
-function SourceSection({ src, q, run, onResult }) {
+function SourceSection({ src, q, run, onResult, onRetry, novice, open, onToggle }) {
   const res = useSource(src, q, run)
   const { state, rows, reason } = res
 
@@ -791,9 +812,11 @@ function SourceSection({ src, q, run, onResult }) {
   const moreLine = dossierMoreLine(res.body, rows.length, shown.length)
 
   return (
-    <div data-dossier-section={src.key}>
+    <div data-dossier-section={src.key} id={partId(src.key)} className="sr-part" tabIndex={-1}>
+      {novice && <FoldName id={src.key} name={src.label} res={res} open={open} onToggle={onToggle} />}
+      <div id={`${partId(src.key)}-body`} className="sr-body" hidden={novice && !open}>
       <div
-        className={LANES + ' border-b border-line bg-card hover:bg-fill-row-hover'}
+        className={LANES + ' sr-row border-b border-line bg-card hover:bg-fill-row-hover'}
         data-dossier-source={src.key}
         data-dossier-state={state}
       >
@@ -828,10 +851,10 @@ function SourceSection({ src, q, run, onResult }) {
 
       {state === 'ok' &&
         shown.slice(1).map((r) => (
-          <div key={r.id} className={LANES + ' border-b border-line bg-card hover:bg-fill-row-hover'} data-dossier-extra={src.key}>
-            <div className="row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] border-r border-line" />
-            <div className={CELL} />
-            <div className={CELL} />
+          <div key={r.id} className={LANES + ' sr-row border-b border-line bg-card hover:bg-fill-row-hover'} data-dossier-extra={src.key}>
+            <div className="sr-lane row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] border-r border-line" />
+            <div className={CELL + ' sr-lane'} />
+            <div className={CELL + ' sr-lane'} />
             <div className={CELL + ' font-mono text-copy font-semibold text-txt truncate'}>{r.identity ?? DASH}</div>
             {r.fields.map(([k, v, title]) => (
               <FieldCell key={k} k={k} v={v} title={title} />
@@ -840,22 +863,23 @@ function SourceSection({ src, q, run, onResult }) {
         ))}
 
       {state === 'ok' && moreLine && (
-        <div className={LANES + ' border-b border-line bg-card'}>
-          <div className="border-r border-line" />
+        <div className={LANES + ' sr-row border-b border-line bg-card'}>
+          <div className="sr-lane border-r border-line" />
           <div className={CELL + ' @ledger:col-span-6 @ledger:border-r-0 text-note text-muted'}>
             {moreLine}
           </div>
         </div>
       )}
 
-      {(state === 'unsupported' || state === 'error') && <Why src={src} q={q} state={state} reason={reason} />}
-
+      {(state === 'unsupported' || state === 'error') && <Why src={src} q={q} state={state} reason={reason} denied={refused(res)} onRetry={state === 'error' && !refused(res) ? () => onRetry(src.key) : undefined} />}
+      </div>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// the ribbon: the same five jacks, compressed to one line
+// Recent readings: every source's answer in a few words, beside what was found.
+// Pressing one goes to that source below
 // ---------------------------------------------------------------------------
 
 // A section that has not reported yet is LOADING, not unavailable. `results` is
@@ -867,26 +891,22 @@ function SourceSection({ src, q, run, onResult }) {
 // state words: one frame to an eye, the whole story to a screen reader.
 const ribbonState = (results, key) => results[key]?.state ?? 'loading'
 
-function Ribbon({ results }) {
+function Ribbon({ results, onOpen }) {
   return (
-    <div className="flex flex-wrap min-[561px]:h-[25px] border-b border-card-border bg-card">
-      {SOURCES.map((s) => (
-        <div
-          key={s.key}
-          data-dossier-ribbon={s.key}
-          className="flex items-center gap-2 px-3 h-[24px] min-[561px]:h-auto w-1/2 min-[561px]:w-auto border-r border-line text-note"
-        >
-          <Jack state={ribbonState(results, s.key)} />
-          <span className="text-muted">{s.short}</span>
-          <span className={'font-mono tracking-[0.08em] font-bold text-note ' + (STATE_TONE[ribbonState(results, s.key)] ?? '')}>
-            {JACK[ribbonState(results, s.key)]?.label ?? ''}
-          </span>
-        </div>
-      ))}
-      <div className="flex-1 flex items-center px-3 py-2 min-[561px]:py-0 text-note text-dim leading-[1.45]">
-        Each source is asked on its own — a slow one holds nothing else up.
-      </div>
-    </div>
+    <ul className="sr-readings">
+      {SOURCES.map((s) => {
+        const { word, tone } = readingOf(s.key, results[s.key])
+        return (
+          <li key={s.key} data-dossier-ribbon={s.key}>
+            <button type="button" onClick={() => onOpen(s.key)}>
+              <Jack state={ribbonState(results, s.key)} />
+              <span>{s.label}</span>
+              <strong data-tone={tone}>{word}</strong>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -942,6 +962,8 @@ function useAnnouncer(q, run, results) {
 
     for (const src of SOURCES) {
       const state = results[src.key]?.state
+      // Asked again on its own: its next answer is news.
+      if (state === 'loading') announced.current.delete(src.key)
       if (!state || state === 'loading' || announced.current.has(src.key)) continue
       announced.current.add(src.key)
       pending.current.add(src.key)
@@ -1001,7 +1023,7 @@ function SearchActions({ q }) {
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
   return (
-    <div data-item-actions className="ledger-cell px-[var(--sp-ledger-inset)] py-2 border-b border-line bg-card">
+    <div data-item-actions>
       <button
         type="button"
         className="text-copy text-link underline underline-offset-2"
@@ -1013,26 +1035,36 @@ function SearchActions({ q }) {
   )
 }
 
+// What was searched for, as the tag over its name. A website has its own card.
+function tagOf(q, address) {
+  if (address) return 'IP address'
+  return /^([\da-f]{2}[:-]){5}[\da-f]{2}$/i.test(q) ? 'Hardware address' : 'Name'
+}
+
 function SearchPage({ params }) {
-  const q = (params.q || '').trim()
-  const [draft, setDraft] = useState(q)
+  const typed = (params.q || '').trim()
+  // A full address is asked about in one spelling, however it was typed.
+  const address = searchAddress(typed)
+  const q = address || typed
+  const [draft, setDraft] = useState(typed)
   const kind = classifyIndicator(q)
+  const novice = useView() === 'novice'
 
   // The hash is the source of truth: arriving from the palette, from the AI
   // tab, or from a pasted URL all have to fill the box the same way.
   useEffect(() => {
-    setDraft(q)
-  }, [q])
+    setDraft(typed)
+  }, [typed])
 
   const submit = () => {
     const v = draft.trim()
     // The address is already this search, so it would not ask again by itself.
-    if (v && v === q) { again(); return }
+    if (v && v === typed) { again(); return }
     window.location.hash = v ? `dossier?q=${encodeURIComponent(v)}` : 'dossier'
   }
 
-  // Five states, lifted only so the ribbon can show the same five jacks the
-  // rail below shows. Each source still owns its own fetch; this is a mirror,
+  // Six states, lifted only so the readings beside the answer can show what the
+  // sources below show. Each source still owns its own fetch; this is a mirror,
   // not a coordinator, and nothing waits on it.
   const [results, setResults] = useState({})
   // useCallback with an empty dep list: `setStates` is stable, so this identity
@@ -1043,28 +1075,72 @@ function SearchPage({ params }) {
     (key, res) => setResults((s) => (s[key] === res ? s : { ...s, [key]: res })),
     [],
   )
+  // Right after the query changes these are still the query before's.
+  const mine = Object.fromEntries(Object.entries(results).filter(([, r]) => r.q === undefined || r.q === q))
 
   // Ask the same search again. Never while its lookup is still running.
   const [run, setRun] = useState(0)
   const again = () => { if (results.entities?.state !== 'loading') setRun((n) => n + 1) }
+  // Or only the one source that failed.
+  const [tries, setTries] = useState({})
+  const retry = useCallback((key) => setTries((t) => ({ ...t, [key]: (t[key] ?? 0) + 1 })), [])
+  // Another Infoblox account: nothing read from the one before may stay.
+  const [account, setAccount] = useState(0)
 
   const [kept, setKept] = useState(false)
+  const announcement = useAnnouncer(q, `${run}|${account}`, results)
 
-  const announcement = useAnnouncer(q, run, results)
+  // Who the address's history says had it. Kept with what it was read for.
+  const historyFor = `${account}|${address}`
+  const [history, setHistory] = useState(null)
+  const onHistory = useCallback((read) => setHistory({ for: historyFor, ...read }), [historyFor])
+  const past = history?.for === historyFor ? history : null
+
   // The subnet an IPv4 address sits in. A free address has no IPAM record, so
   // without this the page said "none" and never named where the address lives.
-  const subnetApi = useApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
+  const subnetApi = useAccountApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
+  const placing = kind?.kind === 'ipv4' && (subnetApi.loading || (!subnetApi.data && !subnetApi.error))
   const subnets = subnetApi.data?.availability === 'ok' ? subnetApi.data.rows : null
+  const subnet = {
+    state: kind?.kind !== 'ipv4' ? 'v6' : placing ? 'reading' : ['ok', 'empty'].includes(subnetApi.data?.availability) ? 'ok'
+      : isNoPermission(subnetApi.error) || refused({ body: subnetApi.data, reason: subnetApi.data?.reason }) ? 'refused' : 'failed',
+    truncated: cutShort(subnetApi.data),
+    rows: subnets,
+    retry: () => subnetApi.refetch(),
+  }
+  useEffect(() => {
+    const changed = () => {
+      // The page's own sources ask again on this. Its shared reads (the subnet,
+      // the history and the open device) are asked by the shared refresh.
+      setAccount((n) => n + 1)
+      // Sources that are never asked (no q) have nothing of the old account.
+      setResults((s) => Object.fromEntries(Object.entries(s).filter(([, r]) => r.q === undefined)))
+    }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [])
   const summary = dossierSummary(
     q,
-    { assets: results.assets?.state, dns: results.dns?.state, ipam: results.ipam?.state },
-    kind?.kind === 'ipv4' && subnetApi.loading ? undefined : subnets,
-    results.threat?.state === 'ok' && dossierHasVerdict(results.threat.body) ? dossierVerdict(results.threat.body.summary) : undefined,
+    { assets: mine.assets?.state, dns: mine.dns?.state, ipam: mine.ipam?.state },
+    placing ? undefined : subnets,
+    mine.threat?.state === 'ok' && dossierHasVerdict(mine.threat.body) ? dossierVerdict(mine.threat.body.summary) : undefined,
+    address ? seenOn(past) : null,
   )
+  const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
+
+  // Novice: which sources are open. A reading opens its own and goes to it.
+  const [open, setOpen] = useState({})
+  const toggle = useCallback((key) => setOpen((o) => ({ ...o, [key]: !o[key] })), [])
+  const goTo = (key) => {
+    flushSync(() => setOpen((o) => ({ ...o, [key]: true })))
+    const part = document.getElementById(partId(key))
+    part?.scrollIntoView({ block: 'start' })
+    part?.focus({ preventScroll: true })
+  }
 
   return (
-    <div>
-      <h1 className="sr-only">Search result — everything about {q || 'one thing'}</h1>
+    <div className="sr w-full px-6 py-5" data-view={novice ? 'novice' : 'advanced'}>
+      <PageTitle>Search result<span className="sr-only"> — everything about {q || 'one thing'}</span></PageTitle>
 
       {/* The one thing on this page that is for listening rather than reading.
           It is in the tree from the first render — an aria-live region added at
@@ -1073,49 +1149,65 @@ function SearchPage({ params }) {
         {announcement}
       </div>
 
-      {/* Query bar */}
-      <div className="flex flex-col min-[561px]:flex-row min-[561px]:h-[40px] border-b border-border bg-field">
-        <div className="flex items-center px-3 h-[34px] min-[561px]:h-auto border-b min-[561px]:border-b-0 min-[561px]:border-r border-card-border text-note text-dim">
-          Search
-        </div>
-        <label className="flex-1 flex items-center px-3 focus-within:ring-2 focus-within:ring-accent focus-within:ring-inset h-[34px] min-[561px]:h-auto min-w-0 border-b min-[561px]:border-b-0 min-[561px]:border-r border-card-border">
+      <div className="sr-find">
+        <label className="sr-box">
           <span className="sr-only">Search everything</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Zm4-1.5 3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
           <input {...MACHINE_TEXT}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') submit()
             }}
-            className="bg-transparent outline-none border-0 font-mono text-copy font-semibold text-txt tracking-[0.04em] w-full min-w-0"
           />
         </label>
-        <div className="flex items-center gap-2 px-4 h-[34px] min-[561px]:h-auto">
-          <span className="text-note text-dim">Recognised as</span>
-          <span className="text-note text-field-txt font-semibold">
-            {kind ? kind.label : q ? 'Free text' : DASH}
-          </span>
-        </div>
+        <Button label="Search again" onClick={submit} />
+        <span className="sr-kind">
+          Recognised as <b>{kind ? kind.label : q ? 'Free text' : DASH}</b>
+          {address && address !== typed && <> · searched as {address}</>}
+        </span>
+        {q && <SearchActions key={q} q={q} />}
       </div>
 
-      {q && <SearchActions q={q} />}
-      {q && <WebsiteCheck q={q} off={kept ? 'Off while an earlier result is shown. Look it up again first.' : ''} />}
-
-      {summary && (kind?.kind !== 'ipv4' || !subnetApi.loading) && (
-        <p data-dossier-summary className="ledger-cell px-[var(--sp-ledger-inset)] py-4 border-b border-line bg-card text-copy font-semibold text-txt">
-          {summary}
-        </p>
-      )}
-
       {q && (
-        <h2 className="ledger-cell px-[var(--sp-ledger-inset)] pt-4 pb-2 text-copy font-semibold">
-          Where this came from
-        </h2>
+        <div className="sr-top">
+          <div className="sr-main">
+            <WebsiteCheck q={q} off={kept ? 'Off while an earlier result is shown. Look it up again first.' : ''} />
+            {!isWebsite(q) && <><span className="site-tag">{tagOf(q, address)}</span><h2>{q}</h2></>}
+            {summary && !placing && (
+              <p data-dossier-summary className="sr-answer">
+                {summary}
+              </p>
+            )}
+            {checked && (
+              <p className="sr-checked" data-checked="">
+                {checked.at ? `Checked ${formatTime(checked.at)}` : 'Nothing could be read'}
+                {checked.at && checked.missing > 0 && <span data-tone="warn"> · {countOf(checked.missing, 'source')} could not be read</span>}
+                {checked.at && ` · Times on this page are in ${zoneName()}.`}
+              </p>
+            )}
+            {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
+          </div>
+          <div className="sr-side">
+            <h2>Recent readings</h2>
+            <Ribbon results={mine} onOpen={goTo} />
+            <p className="sr-note">Each source is asked on its own, so a slow one holds nothing else up.</p>
+          </div>
+        </div>
       )}
-      <Ribbon results={results} />
+
+      {address && <AddressResult key={address} ip={address} account={account} history={past} devices={mine.assets ?? WAITING} onRetryDevices={() => retry('assets')} onHistory={onHistory} run={run} />}
+
+      {!q && (
+        <Empty>Type an IP or a hostname above and press Enter to search everything.</Empty>
+      )}
+
+      <div className="sr-sources" hidden={novice && !q}>
+      {q && <h2>Where this came from</h2>}
 
       <div className="@container">
       {/* Ledger head */}
-      <div className={'hidden @ledger:grid ' + LANE_COLS + ' bg-field border-b border-border'}>
+      {!novice && <div className={'hidden @ledger:grid ' + LANE_COLS + ' bg-field border-b border-border'}>
         <div />
         {['Source', 'State', 'Identity'].map((h) => (
           <div key={h} className="ledger-cell h-6 flex items-center px-[var(--sp-ledger-inset)] border-r border-line text-note text-dim font-semibold">
@@ -1125,10 +1217,10 @@ function SearchPage({ params }) {
         <div className="ledger-cell col-span-3 h-6 flex items-center px-[var(--sp-ledger-inset)] text-note text-dim font-semibold">
           Fields returned by this source
         </div>
-      </div>
+      </div>}
 
       {SOURCES.map((src) => (
-        <SourceSection key={src.key} src={src} q={q} run={run} onResult={report} />
+        <SourceSection key={src.key} src={src} q={q} run={`${run}|${account}|${tries[src.key] ?? 0}`} onResult={report} onRetry={retry} novice={novice} open={open[src.key]} onToggle={toggle} />
       ))}
       </div>
 
@@ -1137,11 +1229,22 @@ function SearchPage({ params }) {
           sits BELOW the whole ledger rather than inside it: a 300px panel
           between rows 4 and 5 breaks the single vertical scan of five jacks
           that is the point of the ledger. */}
-      {q && <ThreatLookup q={q} run={run} threat={results.threat} onResult={report} onAgain={again} onKept={setKept} />}
-
-      {!q && (
-        <Empty>Type an IP or a hostname above and press Enter to search everything.</Empty>
+      {q && (
+        <div className="sr-part" id={partId('lookup')}>
+          {novice && <FoldName id="lookup" name="Threat matches and full report" res={mine.entities} open={open.lookup} onToggle={toggle} />}
+          <div id={`${partId('lookup')}-body`} className="sr-body" hidden={novice && !open.lookup}>
+            {address && <p className="sr-more">This is about the address itself. It does not say which device had it at the time: compare the dates with Who has had {address}.</p>}
+            <ThreatLookup key={account} q={q} run={run} threat={results.threat} onResult={report} onAgain={again} onKept={setKept} />
+          </div>
+        </div>
       )}
+      {novice && q && (
+        <p className="sr-more">
+          To see every source at once,{' '}
+          <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+        </p>
+      )}
+      </div>
     </div>
   )
 }

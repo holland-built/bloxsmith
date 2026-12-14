@@ -14,7 +14,7 @@ test('an IP no device carries says "not seen in the last 7 days"', async ({ page
 
   const row = page.locator('[data-dossier-source="assets"]');
   await expect(row).toHaveAttribute('data-dossier-state', 'none');
-  await expect(row).toContainText('No device with that address was seen in the last 7 days');
+  await expect(row).toContainText('No managed device with that address was seen in the last 7 days');
   await expect(row).not.toContainText('inventory holds none');
 });
 
