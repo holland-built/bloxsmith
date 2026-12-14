@@ -116,3 +116,23 @@ export async function checkWizard(page: Page) {
     await wizard(page).getByRole('button', { name: 'Preview', exact: true }).click();
   } else await goToWizardStep(page, 4);
 }
+
+/**
+ * Looks at the page as it stands at each size, in light and in dark, so one visit
+ * covers them all. The app follows the browser's colours while no theme is saved.
+ */
+export async function eachLook(page: Page, sizes: readonly (readonly [number, number])[], look: (width: number, height: number, theme: 'light' | 'dark') => Promise<void>) {
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      // Drawn at this size, and no colour still on its way from the last one.
+      await page.evaluate(async () => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        for (const a of document.getAnimations()) if (Number.isFinite(Number(a.effect?.getComputedTiming().endTime))) a.finish();
+      });
+      await look(width, height, theme);
+    }
+  }
+}

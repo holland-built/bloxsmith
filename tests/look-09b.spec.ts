@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { chosen, expectStep, NETWORK, nextStep, pickBlock, pickIn, pickTemplate, SITE, wizard } from './wizard-helpers';
+import { chosen, eachLook, expectStep, NETWORK, nextStep, pickBlock, pickIn, pickTemplate, SITE, wizard } from './wizard-helpers';
 
 // New look, step 9b: Build a site and Create a network, from the press that
 // names them to what was really made. Numbers in the names are the checks in
@@ -79,14 +79,20 @@ const reviewed = async (page: Page, id: Id) => { const box = await answers(page,
 const part = (box: Locator, name: string) => box.locator('.build-part').filter({ has: box.page().getByRole('heading', { name, exact: true }) });
 const IDS = ['network', 'branch'] as const;
 
+/** From a result to the first question again, with nothing left of the old answers. */
+const another = async (page: Page, id: Id) => { await foot(wizard(page), 'Start another').click(); await expectStep(wizard(page), 1, JOB[id].first); await expect(chosen(wizard(page), 'IP space')).toHaveCount(0); };
+/** After Start another: the address names only the job, and the page has read it, so a link set next is a new one. */
+const bare = async (page: Page, job: string) => {
+  await expect(page).toHaveURL(new RegExp(`#automate\\?job=${job}$`));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+};
+
 // ---------- 1: the request ----------
-for (const cloud of ['None', 'AWS', 'Azure', 'Google Cloud', 'a site'] as const) test(`1: ${cloud === 'a site' ? cloud : `a network for ${cloud}`} sends one preview and one build, with the body and headers it always sent, even on a double press`, async ({ page }) => {
-  const id: Id = cloud === 'a site' ? 'branch' : 'network';
-  const posts = await world(page);
-  const requests: { method: string; path: string; type?: string }[] = [];
-  page.on('request', (r) => { if (r.method() !== 'GET') { const u = new URL(r.url()); requests.push({ method: r.method(), path: u.pathname + u.search, type: r.headers()['content-type'] }); } });
+const CODE = { None: undefined, AWS: 'aws', Azure: 'azure', 'Google Cloud': 'gcp' } as const;
+async function sendsOnce(page: Page, posts: Body[], requests: { method: string; path: string; type?: string }[], id: Id, cloud: keyof typeof CODE) {
+  posts.length = 0; requests.length = 0;
   const box = await answers(page, id);
-  if (cloud !== 'None' && cloud !== 'a site') {
+  if (cloud !== 'None') {
     await foot(box, 'Back').click();
     await box.getByRole('radio', { name: cloud, exact: true }).check();
     await nextStep(box, 3, 'Name the network');
@@ -94,10 +100,11 @@ for (const cloud of ['None', 'AWS', 'Azure', 'Google Cloud', 'a site'] as const)
   expect(posts).toEqual([]);
   await check(box);
   await expect(foot(box, JOB[id].apply)).toBeEnabled();
-  const code = { AWS: 'aws', Azure: 'azure', 'Google Cloud': 'gcp' }[cloud as string];
+  const code = CODE[cloud];
   const input = id === 'branch' ? { space: BRANCH, space_name: 'Branch offices', template: SMALL, site: 'dallas' }
     : { space: BRANCH, block_id: BLOCK, cidr: 28, name: 'lab', ...(code ? { cloud: code } : {}) };
   expect(posts).toEqual([{ job: id, input, dry: true }]);
+  if (id === 'branch') await expect(page.getByText(/tear down/i)).toHaveCount(0);
   await foot(box, JOB[id].apply).dblclick();
   await expectStep(box, 5, JOB[id].done);
   await page.waitForTimeout(300);
@@ -105,6 +112,30 @@ for (const cloud of ['None', 'AWS', 'Azure', 'Google Cloud', 'a site'] as const)
   expect(posts.slice(1)).toEqual([{ job: id, input, dry: false, account: ACCOUNT }]);
   const one = { method: 'POST', path: '/api/desk/run', type: 'application/json' };
   expect(requests.filter((r) => r.path.startsWith('/api/desk/'))).toEqual([one, one]);
+  return box;
+}
+const listen = (page: Page) => {
+  const requests: { method: string; path: string; type?: string }[] = [];
+  page.on('request', (r) => { if (r.method() !== 'GET') { const u = new URL(r.url()); requests.push({ method: r.method(), path: u.pathname + u.search, type: r.headers()['content-type'] }); } });
+  return requests;
+};
+test('1: a network, for each cloud or none, sends one preview and one build, with the body and headers it always sent, even on a double press', async ({ page }) => {
+  const posts = await world(page), requests = listen(page);
+  for (const cloud of ['None', 'AWS', 'Azure', 'Google Cloud'] as const) await test.step(cloud, async () => {
+    await sendsOnce(page, posts, requests, 'network', cloud);
+    await another(page, 'network');
+  });
+});
+test('1, 3, 8: a site sends one preview and one build, then lists what was made, what to do next and how to undo it; tear down is only in the full form', async ({ page }) => {
+  const posts = await world(page);
+  const box = await sendsOnce(page, posts, listen(page), 'branch', 'None');
+  await expect(part(box, 'Created').getByRole('listitem')).toHaveText(['Network 10.0.50.0/24, dallas-users', 'Network 10.0.51.0/24, dallas-voice', 'Zone dallas.example']);
+  for (const none of ['Skipped', 'May be left behind']) await expect(part(box, none)).toHaveCount(0);
+  await expect(box.getByRole('heading', { name: 'How to undo this job' })).toBeVisible();
+  await expect(box.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
+  await expect(page.getByText(/tear down/i)).toHaveCount(0);
+  await page.goto('/#automate?job=branch&more=1');
+  await expect(page.locator('[data-provision-page]').getByText(/tear down/i).first()).toBeVisible();
 });
 
 // ---------- 2: the account ----------
@@ -126,34 +157,63 @@ for (const id of IDS) test(`2: ${id}: an account switched after the preview is r
 });
 
 // ---------- 3: the result ----------
-test('3: a whole site lists what was made, what to do next and how to undo it', async ({ page }) => {
-  await world(page);
-  const box = await reviewed(page, 'branch');
-  await foot(box, SITE).click();
-  await expectStep(box, 5, 'Site built');
-  await expect(part(box, 'Created').getByRole('listitem')).toHaveText(['Network 10.0.50.0/24, dallas-users', 'Network 10.0.51.0/24, dallas-voice', 'Zone dallas.example']);
-  for (const none of ['Skipped', 'May be left behind']) await expect(part(box, none)).toHaveCount(0);
-  await expect(box.getByRole('heading', { name: 'How to undo this job' })).toBeVisible();
-  await expect(box.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
+test('3: a site built in part, or with hosts that were there already, says so in its heading, with what was skipped and why; a large one fits', async ({ page }) => {
+  let reply: World['reply'];
+  await world(page, { reply: (b) => reply!(b) });
+  await test.step('built in part', async () => {
+    const result = { ...SITE_PARTS, dns_zone_created: false, dhcp_ranges_skipped: [{ name: 'voice', start: '10.0.51.20', end: '10.0.51.250', reason: 'the network is too small for it' }] };
+    reply = (b) => b.dry ? { ...answer(b), dhcp_ranges_skipped: result.dhcp_ranges_skipped } : { ok: true, run: { objects: SITE_MADE.slice(0, 2), note: 'Infoblox did not return an ID for one host, so it cannot be removed from here.' }, result };
+    const box = await reviewed(page, 'branch');
+    await expect(part(box, 'Will be skipped')).toContainText('voice (10.0.51.20 to 10.0.51.250): the network is too small for it.');
+    await foot(box, SITE).click();
+    await expectStep(box, 5, 'Site built, but check it');
+    await expect(part(box, 'Created').getByRole('listitem')).toHaveCount(2);
+    await expect(part(box, 'Skipped').getByRole('listitem')).toHaveText(['voice (10.0.51.20 to 10.0.51.250): the network is too small for it.', 'Zone dallas.example was already there, so it was kept.']);
+    await expect(box.getByText('Infoblox did not return an ID for one host')).toBeVisible();
+    await another(page, 'branch');
+  });
+  await test.step('hosts that were there already or never came are named', async () => {
+    const at = (fqdn: string, id: string) => ({ fqdn, id, ip: '10.0.50.10' });
+    reply = (b) => b.dry ? { ...answer(b), hosts: ['web', 'dns', 'ntp'].map((n) => at(`${n}.dallas.example`, '(dry-run)')) }
+      : { ok: true, run: { objects: SITE_MADE }, result: { ...SITE_PARTS, hosts: [at('web.dallas.example', 'ipam/host/1'), at('dns.dallas.example', '(exists)')] } };
+    const box = await reviewed(page, 'branch');
+    await foot(box, SITE).click();
+    await expectStep(box, 5, 'Site built, but check it');
+    await expect(part(box, 'Skipped').getByRole('listitem')).toHaveText(['Host dns.dallas.example was already there, so it was not made again.', 'Host ntp.dallas.example was in the preview but was not made.']);
+    await another(page, 'branch');
+  });
+  await test.step('12: what to do next and how to undo a large site are on screen at 1440px without a scroll', async () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ id: `ipam/subnet/${i}`, kind: 'subnet', label: `network 10.0.${50 + i}.0/24, dallas-${i}`, state: 'created' }));
+    reply = (b) => (b.dry ? answer(b) : { ok: true, run: { id: 'r2', objects: many }, result: SITE_PARTS });
+    const box = await reviewed(page, 'branch');
+    await foot(box, SITE).click();
+    await expectStep(box, 5, 'Site built');
+    const q = (await box.locator('.wizard-question').boundingBox())!;
+    const cards = await box.locator('.ip-next').all();
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      const c = (await card.boundingBox())!;
+      expect(c.y).toBeGreaterThanOrEqual(q.y);
+      expect(c.y + c.height).toBeLessThanOrEqual(q.y + q.height);
+      expect(c.y + c.height).toBeLessThanOrEqual(900);
+    }
+    await expect(box.getByText('Network 10.0.63.0/24, dallas-13')).toHaveCount(1);
+  });
 });
-test('3: a site built in part says so in its heading, with what was skipped and why', async ({ page }) => {
-  const result = { ...SITE_PARTS, dns_zone_created: false, dhcp_ranges_skipped: [{ name: 'voice', start: '10.0.51.20', end: '10.0.51.250', reason: 'the network is too small for it' }] };
-  await world(page, { reply: (b) => b.dry ? { ...answer(b), dhcp_ranges_skipped: result.dhcp_ranges_skipped } : { ok: true, run: { objects: SITE_MADE.slice(0, 2), note: 'Infoblox did not return an ID for one host, so it cannot be removed from here.' }, result } });
-  const box = await reviewed(page, 'branch');
-  await expect(part(box, 'Will be skipped')).toContainText('voice (10.0.51.20 to 10.0.51.250): the network is too small for it.');
-  await foot(box, SITE).click();
-  await expectStep(box, 5, 'Site built, but check it');
-  await expect(part(box, 'Created').getByRole('listitem')).toHaveCount(2);
-  await expect(part(box, 'Skipped').getByRole('listitem')).toHaveText(['voice (10.0.51.20 to 10.0.51.250): the network is too small for it.', 'Zone dallas.example was already there, so it was kept.']);
-  await expect(box.getByText('Infoblox did not return an ID for one host')).toBeVisible();
-});
-test('3: a network whose held address is not certain lists it apart, and the heading says to check', async ({ page }) => {
-  await world(page, { reply: (b) => b.dry ? answer(b) : { ok: true, run: { objects: [...NET_MADE, { kind: 'address', label: '10.0.60.1', state: 'error' }], note: 'One address may not be held back.' }, result: {} } });
-  const box = await reviewed(page, 'network');
+test('3: a network whose held address is not certain, or at another address than the preview offered, says to check', async ({ page }) => {
+  let live: object = { ok: true, run: { objects: [...NET_MADE, { kind: 'address', label: '10.0.60.1', state: 'error' }], note: 'One address may not be held back.' }, result: {} };
+  await world(page, { reply: (b) => b.dry ? answer(b) : live });
+  let box = await reviewed(page, 'network');
   await foot(box, NETWORK).click();
   await expectStep(box, 5, 'Network created, but check it');
   await expect(part(box, 'Created').getByRole('listitem')).toHaveText(['10.0.60.0/28']);
   await expect(part(box, 'May be left behind').getByRole('listitem')).toHaveText(['10.0.60.1']);
+  await another(page, 'network');
+  live = { ok: true, run: { objects: [{ ...NET_MADE[0], label: '10.0.61.0/28, lab' }] }, result: { ok: true, subnet: { id: 'ipam/subnet/9', address: '10.0.61.0', cidr: 28 } } };
+  box = await reviewed(page, 'network');
+  await foot(box, NETWORK).click();
+  await expectStep(box, 5, 'Network created, but check it');
+  await expect(box.getByText('The preview offered 10.0.60.0/28. Infoblox gave 10.0.61.0/28 instead.')).toBeVisible();
 });
 // A failed site is a 502 whose reply carries its own clean-up report (go/internal/server/desk_site.go, desk.go).
 const failed = (error: string, rollback: object, run: object = {}) => ({ status: 502, json: { ok: false, error, run: { id: 'r3', status: 'failed', objects: [], ...run }, result: { ok: false, error, rollback: { attempted: 0, deleted: 0, residual: [], ...rollback } } } });
@@ -180,47 +240,61 @@ const FAILED: [string, object | null, (string | RegExp)[], (string | RegExp)[], 
   ['a cut connection', null, [/may or may not have happened/, UNDO], [CLEANED], true],
   ['an answer cut short', { status: 200, body: '{"ok":tr', contentType: 'application/json' }, [/may or may not have happened/, UNDO], [CLEANED], true],
 ];
-for (const [what, reply, says, never, unclear] of FAILED) test(`3: ${what} is never called built, and says what is known`, async ({ page }) => {
+for (const doubt of [false, true]) test(`3: a build that failed ${doubt ? 'with no clear answer' : 'and says how it ended'} is never called built, and says what is known`, async ({ page }) => {
   await world(page);
-  let sent = 0;
+  let sent = 0, reply: object | null = null;
   await page.route('**/api/desk/run', (r) => { if (r.request().postDataJSON().dry) return r.fallback(); sent++; return reply ? r.fulfill(reply) : r.abort(); });
   const box = await reviewed(page, 'branch');
-  await foot(box, SITE).click();
-  for (const text of says) await expect(box.getByText(text).first()).toBeVisible();
-  for (const text of [...never, 'Site built', 'is built']) await expect(box.getByText(text)).toHaveCount(0);
-  await expectStep(box, 4, 'Check what will be made');
-  await expect(foot(box, SITE)).toHaveCount(0);
-  expect(sent).toBe(1);
-  // What may already be made is never offered again until Start another.
-  if (unclear) return stopped(box, 'branch');
-  await expect(box.getByText(DOUBT)).toHaveCount(0);
-  // A new preview is a new start: the old failure leaves with it.
-  await foot(box, 'Preview').click();
-  await expect(foot(box, SITE)).toBeEnabled();
-  await expect(box.getByText('May be left behind')).toHaveCount(0);
-  await expect(box.getByText(DOUBT)).toHaveCount(0);
-  expect(sent).toBe(1);
+  for (const [what, answered, says, never, unclear] of FAILED.filter((f) => f[4] === doubt)) await test.step(what, async () => {
+    reply = answered; sent = 0;
+    await foot(box, SITE).click();
+    for (const text of says) await expect(box.getByText(text).first()).toBeVisible();
+    for (const text of [...never, 'Site built', 'is built']) await expect(box.getByText(text)).toHaveCount(0);
+    await expectStep(box, 4, 'Check what will be made');
+    await expect(foot(box, SITE)).toHaveCount(0);
+    expect(sent).toBe(1);
+    // What may already be made is never offered again until Start another, also after a reload.
+    if (unclear) {
+      await stopped(box, 'branch');
+      await page.reload();
+      await stopped(box, 'branch');
+      expect(sent).toBe(1);
+      await another(page, 'branch');
+      await reviewed(page, 'branch');
+      return;
+    }
+    await expect(box.getByText(DOUBT)).toHaveCount(0);
+    // A new preview is a new start: the old failure leaves with it.
+    await foot(box, 'Preview').click();
+    await expect(foot(box, SITE)).toBeEnabled();
+    await expect(box.getByText('May be left behind')).toHaveCount(0);
+    await expect(box.getByText(DOUBT)).toHaveCount(0);
+    expect(sent).toBe(1);
+  });
 });
 const LOST = {
   network: { ok: false, error: NOT_SAVED('10.0.60.0/28, lab'), result: { ok: true, subnet: { id: 'ipam/subnet/9', address: '10.0.60.0', cidr: 28, name: 'lab' } } },
   branch: { ok: false, error: NOT_SAVED('network 10.0.50.0/24, dallas-users'), result: { ok: true, ...SITE_PARTS, subnets: SITE_PARTS.subnets.map((n, i) => ({ ...n, id: `ipam/subnet/${i + 1}` })) } },
 };
-for (const id of IDS) for (const then of ['Back', 'a reload', 'Start another'] as const) test(`7: ${id}: one that was made but not recorded is sent once, through a double press and ${then}`, async ({ page }) => {
+for (const id of IDS) test(`7: ${id}: one that was made but not recorded is sent once, through a double press and then Back, a reload or Start another`, async ({ page }) => {
   const posts = await world(page);
   await page.route('**/api/desk/run', (r) => { const b = r.request().postDataJSON(); if (b.dry) return r.fallback(); posts.push(b); return r.fulfill({ status: 500, json: LOST[id] }); });
-  const box = await reviewed(page, id);
-  await foot(box, JOB[id].apply).dblclick();
-  await expectStep(box, 5, `${JOB[id].done}, but check it`);
-  await expect(box.getByText(LOST[id].error)).toBeVisible();
-  await expect(part(box, 'Created').getByRole('listitem').first()).toHaveText(id === 'network' ? 'Network 10.0.60.0/28, lab' : 'Network 10.0.50.0/24, dallas-users');
-  await expect(box.locator('a[href="#made"]')).toHaveCount(0);
-  await expect(box.getByRole('link', { name: 'Open Create or edit an item' })).toHaveAttribute('href', '#automate?job=edit');
-  if (then === 'Back') await page.goBack(); else if (then === 'a reload') await page.reload(); else await foot(box, then).click();
-  await expectStep(wizard(page), 1, JOB[id].first);
-  // Nothing of the old answers is left to send again.
-  await expect(chosen(box, 'IP space')).toHaveCount(0);
-  await expect(foot(box, 'Next')).toBeDisabled();
-  expect(posts.map((p) => p.dry)).toEqual([true, false]);
+  for (const then of ['Back', 'a reload', 'Start another'] as const) await test.step(then, async () => {
+    posts.length = 0;
+    const box = await reviewed(page, id);
+    await foot(box, JOB[id].apply).dblclick();
+    await expectStep(box, 5, `${JOB[id].done}, but check it`);
+    await expect(box.getByText(LOST[id].error)).toBeVisible();
+    await expect(part(box, 'Created').getByRole('listitem').first()).toHaveText(id === 'network' ? 'Network 10.0.60.0/28, lab' : 'Network 10.0.50.0/24, dallas-users');
+    await expect(box.locator('a[href="#made"]')).toHaveCount(0);
+    await expect(box.getByRole('link', { name: 'Open Create or edit an item' })).toHaveAttribute('href', '#automate?job=edit');
+    if (then === 'Back') await page.goBack(); else if (then === 'a reload') await page.reload(); else await foot(box, then).click();
+    await expectStep(wizard(page), 1, JOB[id].first);
+    // Nothing of the old answers is left to send again.
+    await expect(chosen(box, 'IP space')).toHaveCount(0);
+    await expect(foot(box, 'Next')).toBeDisabled();
+    expect(posts.map((p) => p.dry)).toEqual([true, false]);
+  });
 });
 test('7: Build a demo that was made but not recorded says so, with no way back through History', async ({ page }) => {
   const posts = await world(page);
@@ -277,37 +351,31 @@ for (const id of IDS) test(`13: ${id}: a reload during the send never offers it 
   await expect(chosen(box, 'IP space')).toHaveCount(0);
   expect([posts.length, live(posts)]).toEqual([2, 1]);
 });
-for (const made of [true, false]) test(`13: another job opened during the send, then back: ${made ? 'made' : 'no answer'}, and sent once`, async ({ page }) => {
+test('13: another job opened during the send, then back: with no answer, then made, and each sent once', async ({ page }) => {
   const posts = await world(page);
-  const letGo = await held(page, posts);
-  const box = await reviewed(page, 'network');
-  await foot(box, NETWORK).click();
-  await expect.poll(() => live(posts)).toBe(1);
-  await page.goto('/#automate?job=branch');
-  await expectStep(box, 1, JOB.branch.first);
-  await expect(foot(box, 'Next')).toHaveCount(1);
-  await page.goto('/#automate?job=network');
-  await stopped(box, 'network');
-  const ended = page.waitForEvent(made ? 'requestfinished' : 'requestfailed', (r) => r.url().includes('/api/desk/run'));
-  letGo(made);
-  await ended;
-  await page.reload();
-  if (made) {
-    await expectStep(box, 1, JOB.network.first);
-    await expect(chosen(box, 'IP space')).toHaveCount(0);
-    await expect(box.getByText(DOUBT)).toHaveCount(0);
-  } else await stopped(box, 'network');
-  expect(live(posts)).toBe(1);
-});
-test('13: a reload after an unclear answer still says to check first', async ({ page }) => {
-  const posts = await world(page);
-  (await held(page, posts))(false);
-  const box = await reviewed(page, 'network');
-  await foot(box, NETWORK).click();
-  await stopped(box, 'network');
-  await page.reload();
-  await stopped(box, 'network');
-  expect([posts.length, live(posts)]).toEqual([2, 1]);
+  for (const made of [false, true]) await test.step(made ? 'made' : 'no answer', async () => {
+    posts.length = 0;
+    const letGo = await held(page, posts);
+    const box = await reviewed(page, 'network');
+    await foot(box, NETWORK).click();
+    await expect.poll(() => live(posts)).toBe(1);
+    await page.goto('/#automate?job=branch');
+    await expectStep(box, 1, JOB.branch.first);
+    await expect(foot(box, 'Next')).toHaveCount(1);
+    await page.goto('/#automate?job=network');
+    await stopped(box, 'network');
+    const ended = page.waitForEvent(made ? 'requestfinished' : 'requestfailed', (r) => r.url().includes('/api/desk/run'));
+    letGo(made);
+    await ended;
+    await page.reload();
+    if (made) {
+      await expectStep(box, 1, JOB.network.first);
+      await expect(chosen(box, 'IP space')).toHaveCount(0);
+      await expect(box.getByText(DOUBT)).toHaveCount(0);
+    } else await stopped(box, 'network');
+    expect([posts.length, live(posts)]).toEqual([2, 1]);
+    if (!made) await another(page, 'network');
+  });
 });
 test('13: a second tab that was already reviewed cannot send the same one', async ({ page, context }) => {
   const posts = await world(page);
@@ -364,37 +432,21 @@ for (const how of ['no clear answer', 'no record'] as const) test(`14: the one-p
   expect([posts.length, live(posts)]).toEqual([2, 1]);
 });
 
-// ---------- the review of this step ----------
-test('3: hosts that were there already or never came are named, and the heading says to check', async ({ page }) => {
-  const at = (fqdn: string, id: string) => ({ fqdn, id, ip: '10.0.50.10' });
-  await world(page, { reply: (b) => b.dry ? { ...answer(b), hosts: ['web', 'dns', 'ntp'].map((n) => at(`${n}.dallas.example`, '(dry-run)')) }
-    : { ok: true, run: { objects: SITE_MADE }, result: { ...SITE_PARTS, hosts: [at('web.dallas.example', 'ipam/host/1'), at('dns.dallas.example', '(exists)')] } } });
-  const box = await reviewed(page, 'branch');
-  await foot(box, SITE).click();
-  await expectStep(box, 5, 'Site built, but check it');
-  await expect(part(box, 'Skipped').getByRole('listitem')).toHaveText(['Host dns.dallas.example was already there, so it was not made again.', 'Host ntp.dallas.example was in the preview but was not made.']);
-});
-test('3: a network made at another address than the preview offered says so', async ({ page }) => {
-  await world(page, { reply: (b) => b.dry ? answer(b) : { ok: true, run: { objects: [{ ...NET_MADE[0], label: '10.0.61.0/28, lab' }] }, result: { ok: true, subnet: { id: 'ipam/subnet/9', address: '10.0.61.0', cidr: 28 } } } });
-  const box = await reviewed(page, 'network');
-  await foot(box, NETWORK).click();
-  await expectStep(box, 5, 'Network created, but check it');
-  await expect(box.getByText('The preview offered 10.0.60.0/28. Infoblox gave 10.0.61.0/28 instead.')).toBeVisible();
-});
-for (const scheme of ['light', 'dark'] as const) test(`12: a card under the mouse does not look picked (${scheme})`, async ({ page }) => {
+test('12: a card under the mouse does not look picked, in light or dark', async ({ page }) => {
   await world(page);
-  await page.addInitScript((v) => localStorage.setItem('theme', v), scheme);
   const box = await open(page, 'network');
   const cards = box.getByRole('group', { name: 'IP space', exact: true }).getByRole('button');
   await cards.nth(0).click();
-  await cards.nth(1).hover();
-  const look = (n: number) => cards.nth(n).evaluate((e) => getComputedStyle(e).backgroundColor);
   await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
-  expect(await look(1)).not.toBe(await look(0));
-  await page.mouse.move(0, 0);
-  const rest = await look(1);
-  await cards.nth(1).hover();
-  expect(await look(1), 'the mouse still shows').not.toBe(rest);
+  await eachLook(page, [[1440, 900]], async (_w, _h, theme) => {
+    const look = (n: number) => cards.nth(n).evaluate((e) => getComputedStyle(e).backgroundColor);
+    await cards.nth(1).hover();
+    expect(await look(1), theme).not.toBe(await look(0));
+    await page.mouse.move(0, 0);
+    const rest = await look(1);
+    await cards.nth(1).hover();
+    expect(await look(1), `the mouse still shows in ${theme}`).not.toBe(rest);
+  });
 });
 
 // ---------- 4: permission and reference ----------
@@ -473,12 +525,14 @@ test('5: the space a link means wins over the usual one, even when its blocks an
     await nextStep(box, 2, 'How big should it be?');
   } finally { release(); }
 });
-for (const [query, says] of [['&space=nowhere', 'The IP space in the link could not be found in this account.'], [`&space=${BRANCH}&block=10.9.0.0/16`, 'The address block in the link could not be found in this account.']] as const) test(`5: a link to something that is not here (${says.includes('block') ? 'block' : 'space'}) says so and picks nothing`, async ({ page }) => {
+test('5: a link to a space or a block that is not here says so and picks nothing', async ({ page }) => {
   await world(page, { spaces: USUAL });
-  const box = await open(page, 'network', query);
-  await expect(box.getByText(says)).toBeVisible();
-  await expect(chosen(box, query.includes('block') ? 'Address block' : 'IP space')).toHaveCount(0);
-  await expect(foot(box, 'Next')).toBeDisabled();
+  for (const [query, says] of [['&space=nowhere', 'The IP space in the link could not be found in this account.'], [`&space=${BRANCH}&block=10.9.0.0/16`, 'The address block in the link could not be found in this account.']] as const) await test.step(says, async () => {
+    const box = await open(page, 'network', query);
+    await expect(box.getByText(says)).toBeVisible();
+    await expect(chosen(box, query.includes('block') ? 'Address block' : 'IP space')).toHaveCount(0);
+    await expect(foot(box, 'Next')).toBeDisabled();
+  });
 });
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `ipam/ip_space/${i}`, name: `Site ${i}`, yours: false, reason: '' }));
 test('5: six spaces are cards, and seven are one box to search', async ({ page }) => {
@@ -546,16 +600,6 @@ test('7: old addresses open the right question, and more=1 the full form with it
   }
   expect(posts).toEqual([]);
 });
-test('8: tear down is only in the full form', async ({ page }) => {
-  await world(page);
-  const box = await reviewed(page, 'branch');
-  await expect(page.getByText(/tear down/i)).toHaveCount(0);
-  await foot(box, SITE).click();
-  await expectStep(box, 5, 'Site built');
-  await expect(page.getByText(/tear down/i)).toHaveCount(0);
-  await page.goto('/#automate?job=branch&more=1');
-  await expect(page.locator('[data-provision-page]').getByText(/tear down/i).first()).toBeVisible();
-});
 test('7: More options takes what was typed, and Back comes back to it', async ({ page }) => {
   await world(page);
   const box = await answers(page, 'network');
@@ -573,24 +617,26 @@ class Counter {
   async click(target: Locator) { await target.click(); this.presses++; }
   async type(target: Locator, text: string) { await target.fill(text); this.presses++; }
 }
-for (const [width, height] of [[1440, 900], [390, 844]]) test(`10: a branch office from a template takes five presses to the preview and six to the result at ${width}px`, async ({ page }) => {
+test('10: a branch office from a template takes five presses to the preview and six to the result, on a computer and on a phone', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width, height });
-  await page.goto('/#overview');
-  await expect(page.locator('main h1').first()).toHaveText('Overview');
-  const c = new Counter();
-  await c.click(page.getByRole('navigation', { name: 'Start a job' }).getByRole('link', { name: 'Build a site', exact: true }));
-  const box = wizard(page);
-  await expectStep(box, 1, 'Choose an IP space');
-  await c.click(box.getByRole('button', { name: /Branch offices/ }));
-  await c.click(box.getByRole('button', { name: /Small office/ }));
-  await c.type(box.getByRole('textbox', { name: 'Site name' }), 'dallas');
-  await c.click(foot(box, 'Preview'));
-  await expect(box.locator('[data-write-preview]')).toContainText('Make network 10.0.50.0/24 named dallas-users');
-  expect(c.presses).toBe(5);
-  await c.click(foot(box, SITE));
-  await expect(part(box, 'Created')).toContainText('10.0.50.0/24');
-  expect(c.presses).toBe(6);
+  for (const [width, height] of [[1440, 900], [390, 844]]) await test.step(`${width}px`, async () => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/#overview');
+    await expect(page.locator('main h1').first()).toHaveText('Overview');
+    const c = new Counter();
+    await c.click(page.getByRole('navigation', { name: 'Start a job' }).getByRole('link', { name: 'Build a site', exact: true }));
+    const box = wizard(page);
+    await expectStep(box, 1, 'Choose an IP space');
+    await c.click(box.getByRole('button', { name: /Branch offices/ }));
+    await c.click(box.getByRole('button', { name: /Small office/ }));
+    await c.type(box.getByRole('textbox', { name: 'Site name' }), 'dallas');
+    await c.click(foot(box, 'Preview'));
+    await expect(box.locator('[data-write-preview]')).toContainText('Make network 10.0.50.0/24 named dallas-users');
+    expect(c.presses).toBe(5);
+    await c.click(foot(box, SITE));
+    await expect(part(box, 'Created')).toContainText('10.0.50.0/24');
+    expect(c.presses).toBe(6);
+  });
 });
 
 // ---------- 11: a sentence fills the same steps ----------
@@ -646,22 +692,21 @@ for (const id of IDS) test(`14: ${id}: another link, Back and a second press whi
     await expect(chosen(wizard(page), 'IP space')).toHaveAttribute('data-value', HQ);
     expect(posts.map((p) => p.dry)).toEqual([true, false]);
   } finally { release(); }
-});
-for (const [id, query] of [['network', `&space=${encodeURIComponent(BRANCH)}`], ['branch', `&space=${encodeURIComponent(BRANCH)}`]] as const) test(`14: ${id}: after Start another, the same link is followed again`, async ({ page }) => {
-  await world(page);
-  const box = await answers(page, id);
-  await page.evaluate((h) => { location.hash = h; }, `#automate?job=${id}${query}`);
-  await expect(chosen(box, 'IP space')).toHaveAttribute('data-value', BRANCH);
-  if (id === 'network') { await pickIn(box, 'Address block', BLOCK); await nextStep(box, 3, 'Name the network'); } else { await nextStep(box, 2, 'Choose a template'); await pickIn(box, 'Site template', SMALL); await box.getByRole('textbox', { name: 'Site name' }).fill('dallas'); }
-  await check(box);
-  await foot(box, JOB[id].apply).click();
-  await expectStep(box, 5, JOB[id].done);
-  await foot(box, 'Start another').click();
-  await expectStep(wizard(page), 1, JOB[id].first);
-  await expect(page).toHaveURL(new RegExp(`#automate\\?job=${id}$`));
-  await expect(chosen(wizard(page), 'IP space')).toHaveCount(0);
-  await page.evaluate((h) => { location.hash = h; }, `#automate?job=${id}${query}`);
-  await expect(chosen(wizard(page), 'IP space')).toHaveAttribute('data-value', BRANCH);
+  await test.step('after Start another, the same link is followed again', async () => {
+    const box = await answers(page, id);
+    await page.evaluate((h) => { location.hash = h; }, `#automate?job=${id}&space=${encodeURIComponent(BRANCH)}`);
+    await expect(chosen(box, 'IP space')).toHaveAttribute('data-value', BRANCH);
+    if (id === 'network') { await pickIn(box, 'Address block', BLOCK); await nextStep(box, 3, 'Name the network'); } else { await nextStep(box, 2, 'Choose a template'); await pickIn(box, 'Site template', SMALL); await box.getByRole('textbox', { name: 'Site name' }).fill('dallas'); }
+    await check(box);
+    await foot(box, JOB[id].apply).click();
+    await expectStep(box, 5, JOB[id].done);
+    await foot(box, 'Start another').click();
+    await expectStep(wizard(page), 1, JOB[id].first);
+    await bare(page, id);
+    await expect(chosen(wizard(page), 'IP space')).toHaveCount(0);
+    await page.evaluate((h) => { location.hash = h; }, `#automate?job=${id}&space=${encodeURIComponent(BRANCH)}`);
+    await expect(chosen(wizard(page), 'IP space')).toHaveAttribute('data-value', BRANCH);
+  });
 });
 test('14: Add a DNS record: after Start another, the same link is followed again', async ({ page }) => {
   await world(page);
@@ -680,6 +725,7 @@ test('14: Add a DNS record: after Start another, the same link is followed again
   await expectStep(box, 5, 'Built');
   await foot(box, 'Start another').click();
   await expectStep(wizard(page), 1, 'What do you want to do');
+  await bare(page, 'dns');
   await page.evaluate((h) => { location.hash = h; }, link);
   await nextStep(wizard(page), 2, 'Where');
   await expect(zone()).toHaveValue('dns/auth_zone/b');
@@ -772,22 +818,21 @@ const LOW = (root: Element) => {
   return [...root.querySelectorAll<HTMLElement>('.wizard-body *')].filter((el) => el.offsetParent && !el.matches(':disabled, [aria-hidden=true]') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .flatMap((el) => { const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(behind(el))].sort((x, y) => y - x); const ratio = (a + .05) / (b + .05); return ratio < 4.5 ? [`${el.className} "${el.textContent}" ${ratio.toFixed(2)}`] : []; });
 };
-for (const id of IDS) for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) {
-  test(`12: ${id}: every step fits, reads and keeps its buttons in one place at ${width}px in ${theme}`, async ({ page, context }) => {
+for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+  test(`12: ${id}: every step fits, reads and keeps its buttons in one place ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page);
-    await page.setViewportSize({ width, height });
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     const view = (name: string) => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
-    const spots: number[][] = [];
-    const look = async (step: number, next: string) => {
+    const spots: Record<string, number[][]> = {};
+    const look = (step: number, next: string) => eachLook(page, sizes, async (width, _height, theme) => {
       const box = wizard(page);
       const right = box.locator('.wizard-nav').getByRole(step === 5 ? 'link' : 'button', { name: next, exact: true });
       await expect(right).toBeVisible();
       const b = (await right.boundingBox())!;
-      spots.push([Math.round(b.x + b.width), Math.round(b.y + await page.evaluate(() => scrollY))]);
+      (spots[width] ??= []).push([Math.round(b.x + b.width), Math.round(b.y + await page.evaluate(() => scrollY))]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-      expect(await box.evaluate(LOW)).toEqual([]);
+      expect(await box.evaluate(LOW), `${width}px in ${theme}`).toEqual([]);
       for (const card of await box.locator('.pick-cards button').all()) await expect(card).toHaveCSS('border-radius', '10px');
       expect(await box.locator('.wizard-body').evaluate((el) => [...el.querySelectorAll<HTMLElement>('button, dd, strong, p, li')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent))).toEqual([]);
       if (PICTURES) {
@@ -798,7 +843,9 @@ for (const id of IDS) for (const theme of ['light', 'dark']) for (const [width, 
           await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}${to === 'Novice' ? '' : '-advanced'}-app.png`, fullPage: true });
         }
       }
-    };
+      // What to do next and how to undo it are on screen without a scroll inside the question.
+      if (step === 5 && width === 1440) expect(await box.locator('.wizard-question').evaluate((el) => el.querySelector('a[href="#made"]')!.closest('.ip-next')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    });
     const box = await open(page, id);
     await expect(box.getByRole('group', { name: 'IP space', exact: true })).toBeVisible();
     if (id === 'network') { await pickIn(box, 'IP space', BRANCH); await expect(box.getByRole('group', { name: 'Address block', exact: true })).toBeVisible(); }
@@ -817,14 +864,16 @@ for (const id of IDS) for (const theme of ['light', 'dark']) for (const [width, 
     await expectStep(box, 5, JOB[id].done);
     await expect(part(box, 'Created')).toBeVisible();
     await look(5, 'Overview');
-    if (width === 1440) expect(await box.locator('.wizard-question').evaluate((el) => el.querySelector('a[href="#made"]')!.closest('.ip-next')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
-    if (width > 390) for (const spot of spots) expect(spot).toEqual(spots[0]);
+    for (const [width] of sizes) {
+      expect(spots[width]).toHaveLength(10);
+      if (width > 390) for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
+    }
     // The mockup draws Build a site only.
     if (PICTURES && MOCKUP && id === 'branch') {
       const mock = await context.newPage();
-      await mock.setViewportSize({ width, height });
       await mock.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(MOCKUP, 'utf8') }));
-      for (const step of [1, 2, 3, 4, 5]) {
+      for (const [width, height] of sizes) for (const theme of ['light', 'dark']) for (const step of [1, 2, 3, 4, 5]) {
+        await mock.setViewportSize({ width, height });
         await mock.goto(`http://mockup.test/?screen=wizard&job=site&step=${step}&mode=novice&theme=${theme}&access=write`);
         await mock.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-mockup.png`, fullPage: true });
       }
@@ -834,33 +883,35 @@ for (const id of IDS) for (const theme of ['light', 'dark']) for (const [width, 
 }
 
 for (const id of IDS) test(`12: ${id}: at 320px and on a touch phone nothing scrolls sideways and every target is 44px`, async ({ browser, baseURL }) => {
-  for (const width of [390, 320]) {
-    const context = await browser.newContext({ baseURL, viewport: { width, height: 800 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-    const page = await context.newPage();
-    try {
-      await world(page);
-      const fits = async () => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  try {
+    await world(page);
+    const fits = async () => {
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await page.evaluate(() => innerWidth)).toBe(width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         const small = await wizard(page).evaluate((el) => [...el.querySelectorAll<HTMLElement>('.wizard-body button, .wizard-body input:not([type=checkbox]):not([type=radio]), .wizard-body summary, .wizard-body label.ip-tick, .wizard-nav button')].filter((n) => n.offsetParent && n.getBoundingClientRect().height < 43.5).map((n) => `${n.textContent || n.getAttribute('aria-label')} ${n.getBoundingClientRect().height}`));
-        expect(small).toEqual([]);
-      };
-      const box = await open(page, id);
-      await expect(box.getByRole('group', { name: 'IP space', exact: true })).toBeVisible();
-      await fits();
-      if (id === 'network') { await pickBlock(box, BRANCH, BLOCK); await expect(box.locator('[data-size-words]')).toBeVisible(); await fits(); await nextStep(box, 3, 'Name the network'); } else {
-        await pickIn(box, 'IP space', BRANCH); await expect(box.getByRole('group', { name: 'Site template', exact: true })).toBeVisible(); await fits();
-        await pickIn(box, 'Site template', SMALL); await expectStep(box, 3, 'Name your site');
-        await box.getByRole('textbox', { name: 'Site name' }).fill('dallas');
+        expect(small, `${width}px`).toEqual([]);
       }
-      await fits();
-      await check(box);
-      await expect(foot(box, JOB[id].apply)).toBeEnabled();
-      await fits();
-      await foot(box, JOB[id].apply).click();
-      await expectStep(box, 5, JOB[id].done);
-      await fits();
-    } finally { await context.close(); }
-  }
+    };
+    const box = await open(page, id);
+    await expect(box.getByRole('group', { name: 'IP space', exact: true })).toBeVisible();
+    await fits();
+    if (id === 'network') { await pickBlock(box, BRANCH, BLOCK); await expect(box.locator('[data-size-words]')).toBeVisible(); await fits(); await nextStep(box, 3, 'Name the network'); } else {
+      await pickIn(box, 'IP space', BRANCH); await expect(box.getByRole('group', { name: 'Site template', exact: true })).toBeVisible(); await fits();
+      await pickIn(box, 'Site template', SMALL); await expectStep(box, 3, 'Name your site');
+      await box.getByRole('textbox', { name: 'Site name' }).fill('dallas');
+    }
+    await fits();
+    await check(box);
+    await expect(foot(box, JOB[id].apply)).toBeEnabled();
+    await fits();
+    await foot(box, JOB[id].apply).click();
+    await expectStep(box, 5, JOB[id].done);
+    await fits();
+  } finally { await context.close(); }
 });
 
 test('15: Build a demo opens on its own first question from the Demos page, the menu and search, and only Make a change asks which job', async ({ page }) => {
@@ -920,19 +971,3 @@ test('15: the menu link after a finished demo starts a new one, with nothing lef
   expect(posts).toHaveLength(2);
 });
 
-test('12: what to do next and how to undo a large site are on screen at 1440px without a scroll', async ({ page }) => {
-  const many = Array.from({ length: 14 }, (_, i) => ({ id: `ipam/subnet/${i}`, kind: 'subnet', label: `network 10.0.${50 + i}.0/24, dallas-${i}`, state: 'created' }));
-  await world(page, { reply: (b) => (b.dry ? answer(b) : { ok: true, run: { id: 'r2', objects: many }, result: SITE_PARTS }) });
-  const box = await answers(page, 'branch');
-  await check(box);
-  await foot(box, SITE).click();
-  await expectStep(box, 5, 'Site built');
-  const q = (await box.locator('.wizard-question').boundingBox())!;
-  for (const card of await box.locator('.ip-next').all()) {
-    const c = (await card.boundingBox())!;
-    expect(c.y).toBeGreaterThanOrEqual(q.y);
-    expect(c.y + c.height).toBeLessThanOrEqual(q.y + q.height);
-    expect(c.y + c.height).toBeLessThanOrEqual(900);
-  }
-  await expect(box.getByText('Network 10.0.63.0/24, dallas-13')).toHaveCount(1);
-});
