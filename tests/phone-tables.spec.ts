@@ -75,7 +75,13 @@ test('Audit: an entry\'s Event and a Portal entry\'s Result are on screen', asyn
 test('DNS zones: Issues are on screen', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#dns');
-  expect(await cellOnScreen(page, 'dns-zones', /^Issues/)).toBe('ok');
+  // The problem is the line under the zone's name since 2026-12-13.
+  const says = page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'other.example.' }).locator('.ev-state', { hasText: 'Cache time too short' });
+  await says.scrollIntoViewIfNeeded();
+  const box = (await says.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(await says.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
 
 test('a phone table shows each row as a block headed by its name, and swipes nowhere', async ({ page }) => {

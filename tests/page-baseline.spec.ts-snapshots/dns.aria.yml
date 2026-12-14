@@ -22,6 +22,110 @@
       - button "DNS services 1"
       - text: DNS services on this tenant. Infoblox gives no up or down state, so this is a count, not a health check.
   - button "Arrange panels"
+  - button "About Failed Lookups": ⓘ
+  - button "Options for Failed Lookups": ⋯
+  - region "Failed lookups":
+    - heading "Failed lookups" [level=2]
+    - text: 2 names
+    - paragraph:
+      - combobox "Time window":
+        - option "Today" [selected]
+        - option "Yesterday"
+        - option "This week"
+        - option /Last \d+ days/
+      - text: /\d+,\d+ failed · \d+,\d+ said “Name not found” Reasons cover all names\. Each name has a count only\./
+    - combobox "Sort by":
+      - 'option "Failures: most first" [selected]'
+      - 'option "Failures: fewest first"'
+      - 'option "Name: A to Z"'
+      - 'option "Name: Z to A"'
+    - list:
+      - listitem:
+        - button /missing\.baseline\.example\. \d+% of all failures \d+/:
+          - text: ""
+          - strong: /\d+/
+      - listitem:
+        - button /old-printer\.baseline\.example\. \d+% of all failures \d+/:
+          - text: ""
+          - strong: /\d+/
+    - paragraph: /These 2 names had \d+,\d+ of the \d+,\d+ failures\. Only the \d+ names that failed most are listed\./
+    - status: 2 of 2, sorted by Failures, most first.
+  - region "missing.baseline.example. details":
+    - button "Back to the list"
+    - heading "missing.baseline.example." [level=2]
+    - paragraph: /\d+% of all failures/
+    - paragraph: /\d+ failed lookups, today\. Infoblox gives no reason for a single name\./
+    - heading "Reasons for all names, today" [level=3]
+    - term: Failed lookups
+    - definition: /\d+,\d+/
+    - term: Name not found
+    - definition: /\d+,\d+/
+    - term: Server failed
+    - definition: /\d+/
+    - term: Refused
+    - definition: /\d+/
+    - term: Other
+    - definition: "5"
+    - paragraph: Every number is for today, from the failed-lookup records.
+    - paragraph: "/Last checked: Today, \\d+:\\d+ PM/"
+  - button "About DNS Zones": ⓘ
+  - button "Options for DNS Zones": ⋯
+  - region "DNS zones":
+    - heading "DNS zones" [level=2]
+    - text: 2 of 2
+    - paragraph:
+      - button "Copy or move"
+      - link "Check risky names":
+        - /url: "#protected-names"
+    - combobox "Sort by":
+      - 'option "Issues: most first" [selected]'
+      - 'option "Issues: fewest first"'
+      - 'option "Zone: A to Z"'
+      - 'option "Zone: Z to A"'
+      - 'option "DNS view: A to Z"'
+      - 'option "DNS view: Z to A"'
+      - 'option "Records: most first"'
+      - 'option "Records: fewest first"'
+      - 'option "Cache time: shortest first"'
+      - 'option "Cache time: longest first"'
+    - list:
+      - listitem:
+        - button "other.example. Cache time too short · 5 minutes 3 records":
+          - text: ""
+          - strong: 3 records
+      - listitem:
+        - button /baseline\.example\. No issues · 1 hour \d+ records/:
+          - text: ""
+          - strong: /\d+ records/
+    - status: 2 of 2, sorted by Issues, most first.
+  - region "other.example. details":
+    - button "Back to the list"
+    - heading "other.example." [level=2]
+    - paragraph: Cache time too short · 5 minutes
+    - text: Cache time too short
+    - term: DNS view
+    - definition: baseline-view
+    - term: Issues
+    - definition: cache time too short
+    - term: Cache time
+    - definition: 5 minutes
+    - term: Remembers “not found” for
+    - definition: /\d+ minutes/
+    - term: Records
+    - definition: 3 records
+    - term: Last checked
+    - definition: /Today, \d+:\d+ PM/
+    - link "Add a DNS record":
+      - /url: "#automate?job=dns&zone=other.example&zone_id=dns%2Fauth_zone%2Fbaseline-2"
+    - link "Edit its records":
+      - /url: "#automate?job=records&zone=other.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-2"
+    - link "Open other.example.":
+      - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
+    - link "Edit":
+      - /url: "#automate?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-2&q=other.example"
+    - button "Copy"
+    - status
+    - button "Copy or move this zone"
   - heading /DNS Query Rate — \d+[hmsp]+/ [level=2]
   - text: queries per second
   - 'button /About: DNS Query Rate — \d+[hmsp]+/': "About: ⓘ"
@@ -47,51 +151,6 @@
   - definition: /\d+%/
   - term: Timeouts
   - definition: /\d+ a second/
-  - heading "Failed Lookups" [level=2]
-  - combobox "Time window":
-    - option "Today" [selected]
-    - option "Yesterday"
-    - option "This week"
-    - option /Last \d+ days/
-  - 'button "About: Failed Lookups"': "About: ⓘ"
-  - 'button "Options: Failed Lookups"'
-  - term: Failed lookups
-  - definition: /\d+,\d+/
-  - term: Name not found
-  - definition: /\d+,\d+/
-  - term: Server failed
-  - definition: /\d+/
-  - term: Refused
-  - definition: /\d+/
-  - term: Other
-  - definition: "5"
-  - text: /The \d+ names that failed most/
-  - table:
-    - rowgroup:
-      - row "Name Failed":
-        - columnheader "Name"
-        - columnheader "Failed"
-    - rowgroup:
-      - row /missing\.baseline\.example\. \d+/:
-        - cell "missing.baseline.example."
-        - cell /\d+/
-      - row /old-printer\.baseline\.example\. \d+/:
-        - cell "old-printer.baseline.example."
-        - cell /\d+/
-  - text: Every number is for today, from the failed-lookup records.
-  - heading "Zone problems" [level=2]
-  - 'button "About: Zone problems"': "About: ⓘ"
-  - 'button "Options: Zone problems"'
-  - text: Issues by kind
-  - list "Zone issues by kind":
-    - listitem:
-      - 'button "cache time too short: 1 zone. Show them."'
-  - term: Forward
-  - definition: "2"
-  - term: Reverse
-  - definition: "0"
-  - term: Unusual settings
-  - definition: "1"
   - heading "DNS Services" [level=2]
   - text: 1 service
   - 'button "About: DNS Services"': "About: ⓘ"
@@ -107,52 +166,19 @@
         - cell "baseline-dns-service"
         - cell "baseline"
         - cell "pool/baseline-1"
-  - heading "Query Volume — 7d" [level=2]
-  - 'button "About: Query Volume — 7d"': "About: ⓘ"
-  - 'button "Options: Query Volume — 7d"'
-  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
-  - heading "DNS Zones" [level=2]
-  - button "Copy or move"
-  - text: 2 zones
-  - textbox "Filter zones":
-    - /placeholder: Filter…
-  - 'button "About: DNS Zones"': "About: ⓘ"
-  - 'button "Options: DNS Zones"'
-  - table:
-    - rowgroup:
-      - row "Zone View Records Cache time Issues Actions":
-        - columnheader "Zone":
-          - button "Zone"
-        - columnheader "View":
-          - button "View"
-        - columnheader "Records":
-          - button "Records"
-        - columnheader "Cache time":
-          - button "Cache time"
-        - columnheader "Issues":
-          - button "Issues"
-        - columnheader "Actions"
-    - rowgroup:
-      - row "other.example. baseline-view 3 5 minutes cache time too short":
-        - cell "other.example.":
-          - link "other.example.":
-            - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
-        - cell "baseline-view"
-        - cell "3"
-        - cell "5 minutes"
-        - cell "cache time too short"
-        - cell:
-          - group: …
-      - row /baseline\.example\. baseline-view \d+ 1 hour —/:
-        - cell "baseline.example.":
-          - link "baseline.example.":
-            - /url: "#dossier?kind=zone&q=baseline.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-1"
-        - cell "baseline-view"
-        - cell /\d+/
-        - cell "1 hour"
-        - cell "—"
-        - cell:
-          - group: …
+  - heading "Zone problems" [level=2]
+  - 'button "About: Zone problems"': "About: ⓘ"
+  - 'button "Options: Zone problems"'
+  - text: Issues by kind
+  - list "Zone issues by kind":
+    - listitem:
+      - 'button "cache time too short: 1 zone. Show them."'
+  - term: Forward
+  - definition: "2"
+  - term: Reverse
+  - definition: "0"
+  - term: Unusual settings
+  - definition: "1"
   - heading "Zone signing" [level=2]
   - text: 1 unsigned
   - 'button "About: Zone signing"': "About: ⓘ"
@@ -176,6 +202,10 @@
           - link "other.example.":
             - /url: "#dossier?kind=zone&q=other.example.&id=dns%2Fauth_zone%2Fbaseline-2"
         - cell "baseline-view"
+  - heading "Query Volume — 7d" [level=2]
+  - 'button "About: Query Volume — 7d"': "About: ⓘ"
+  - 'button "Options: Query Volume — 7d"'
+  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
   - heading "Blocklist zones" [level=2]
   - text: 1 zone
   - 'button "About: Blocklist zones"': "About: ⓘ"

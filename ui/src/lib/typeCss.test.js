@@ -38,6 +38,8 @@ const DISPLAY = new Set([
   'components/EvidenceList.css|15px',
   // The same look: the name each folded panel is behind on Networks and DHCP.
   'tabs/Network.css|16px',
+  // The same look: the name each folded panel is behind on DNS in Novice.
+  'tabs/Dns.css|16px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

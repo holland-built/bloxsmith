@@ -629,7 +629,7 @@ function useSearchTerm(initial = '') {
 export function ManageRecordsPanel({ start = {} }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState(start.zone_id || '')
-  const [reverse, setReverse] = useState(false)
+  const [reverse, setReverse] = useState(() => isReverseZone({ fqdn: start.zone_name }))
   const search = useSearchTerm(start.q || '')
   const listUrl = zoneId ? `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)

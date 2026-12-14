@@ -881,21 +881,21 @@ const TAB_CASES: TabCase[] = [
   {
     id: 'dns',
     declared: [
-      'dns-query-rate', // hiddenPanelGroup run #1
-      'dns-answers', // hiddenPanelGroup run #1
       'dns-failed-lookups', // hiddenPanelGroup run #1
-      'dns-zone-kpis',
-      'dns-services', // hiddenPanelGroup run #2
-      'dns-query-volume-7d',
       'dns-zones',
+      'dns-query-rate', // hiddenPanelGroup run #2
+      'dns-answers', // hiddenPanelGroup run #2
+      'dns-services', // hiddenPanelGroup run #2
+      'dns-zone-kpis',
       'dns-dnssec-health',
+      'dns-query-volume-7d',
       'dns-rpz',
       'dns-dtc-lbdn',
     ],
-    // DNS Answers (span 2) fills the first row beside DNS Query Rate (span 4),
-    // so Zone Counts now starts its row already flush at span 4 (2026-11-20).
+    // DNS Answers (span 2) sits beside DNS Query Rate (span 4). Failed Lookups
+    // leads and is already full width, so the keyboard step narrows it (2026-12-13).
     resizeSubject: 'dns-answers',
-    firstDeclaredSpan: 4,
+    firstDeclaredSpan: 6,
   },
   {
     id: 'security',

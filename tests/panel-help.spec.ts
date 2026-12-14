@@ -302,7 +302,7 @@ test('a titleless panel still gets its ⓘ button', async ({ page }) => {
   // in the same absolute top-right slot the drag handle uses. (Overview's own
   // titleless panel became the headline tiles on 2026-10-03, and the DNS
   // zone counts got the title "Zone problems" in GUI audit B11.)
-  const btn = page.getByRole('button', { name: 'About incidents-severity', exact: true });
+  const btn = page.getByRole('button', { name: 'About Severity Counts', exact: true });
   await expect(btn).toBeVisible();
   await btn.click();
   await expect(btn).toHaveAttribute('aria-expanded', 'true');
