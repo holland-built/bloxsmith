@@ -34,13 +34,20 @@ test('the preview names the website it will add', async ({ page }) => {
   await main.getByRole('combobox', { name: /Policy/ }).first().selectOption('7');
   await next();
   await expect(main.locator('[data-adding]')).toHaveText('Website to add: games.example.com');
-  await expect(main.locator('[data-adding]')).toBeInViewport();
+  // Read before the button, in a short window too, and not scrolled away inside the box.
+  for (const height of [720, 900]) {
+    await page.setViewportSize({ width: 1280, height });
+    const apply = main.getByRole('button', { name: 'Make these 2 changes' });
+    const [name, button] = [(await main.locator('[data-adding]').boundingBox())!, (await apply.boundingBox())!];
+    expect(name.y + name.height).toBeLessThan(button.y);
+    expect(await main.locator('.wizard-question').evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible');
+  }
 });
 
 test('a search result has Help in the menu like every other page', async ({ page }) => {
   await page.goto('/#dossier?q=10.1.2.3');
   await page.getByRole('button', { name: 'Help for this page' }).click();
-  await expect(page.getByRole('dialog', { name: 'Help: Moving around' })).toContainText('Search');
+  await expect(page.getByRole('dialog', { name: /^Help/ })).toContainText('Moving around');
 });
 
 test('the demo ends with a way back to Demos', async ({ page }) => {
