@@ -96,9 +96,9 @@ test('read-only account can flip the setting using the keyboard', async ({ page 
   await expect(report(page)).toContainText('Turn on “Show');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Allow changes', exact: true }).click();
   const toggle = dialog.getByRole('switch', { name: 'Show the Grid health report' });
-  await expect(toggle).toBeVisible(); await expect(dialog).toContainText('Read-only');
+  await expect(toggle).toBeVisible(); await expect(dialog).toContainText('Look only');
   await toggle.focus(); await page.keyboard.press('Space'); await expect(toggle).toBeChecked();
   await expect(dialog).toContainText('On: the Grid health report page shows in the menu.');
   expect(w.writes).toEqual([{ health_report: true }]);
@@ -240,7 +240,7 @@ for (const role of ['viewer', 'operator']) test(`${role} cannot change the repor
   await page.goto('/#health-report');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await dialog.getByRole('button', { name: 'Write access', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Allow changes', exact: true }).click();
   await expect(dialog.getByRole('switch', { name: 'Show the Grid health report' })).toBeDisabled();
   await expect(dialog).toContainText('Only an admin can change this');
   expect(w.writes).toEqual([]);

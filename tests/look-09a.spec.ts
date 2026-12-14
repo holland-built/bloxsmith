@@ -754,6 +754,7 @@ test('10: cards work from the keyboard: arrows move, Escape goes back to the pic
   await expect(space(/Head office/)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(space(/Branch offices/)).toBeFocused();
+  await expect(box.getByRole('button', { name: /printers/ })).toBeVisible(); // the networks of that space have come
   await page.keyboard.press('Tab');
   await page.keyboard.press('End');
   await expect(box.getByRole('button', { name: /printers/ })).toBeFocused();

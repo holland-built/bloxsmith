@@ -706,7 +706,7 @@ function reviewStale(review, { rows, target, ref, current }) {
 // success status that does not say ok is not a yes.
 function statusOutcome(res, body) {
   if (res.ok && body?.ok === true) return { ok: true, old: STATUS_WORD[rawStatus({ status: body.old_status })] }
-  if (res.status === 403) return { text: 'You need permission to make changes. Check Settings > Write access.' }
+  if (res.status === 403) return { text: 'You need permission to make changes. Check Settings > Allow changes.' }
   const said = body?.refused === true || body?.outcome === 'refused' || body?.outcome === 'not-sent'
   if (!said && (body?.outcome === 'unknown' || res.ok)) return { unknown: true, text: WRITE_UNKNOWN }
   return { unknown: !said && res.status >= 500, text: writeFailureText(res.status, body, 'update this action') }

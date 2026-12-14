@@ -97,3 +97,9 @@ test('a missing body behaves like an uncapped search', () => {
   assert.equal(dossierMoreLine(null, 0, MAX_ROWS), null)
   assert.equal(dossierMoreLine(undefined, 8, MAX_ROWS), '2 more results not shown here — this ledger shows one line per result.')
 })
+
+test('4: a device list that goes on, with its count unread, never counts only what arrived', () => {
+  const line = dossierMoreLine({ has_more: true, total: null }, 50, MAX_ROWS)
+  assert.match(line, /the number left over is unknown/)
+  assert.doesNotMatch(line, /44/)
+})

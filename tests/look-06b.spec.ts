@@ -332,7 +332,7 @@ for (const [width, height] of SIZES) test(`9: ${width}px: the keyboard opens Set
   await page.keyboard.press('Enter');
   const sections = settings(page).getByRole('navigation', { name: 'Settings sections' });
   await expect(sections).toBeVisible();
-  const names = ['Connections', 'Pages', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+  const names = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
   await expect(sections.getByRole('button')).toHaveText(names);
   await sections.getByRole('button').first().focus();
   for (const [i, name] of names.entries()) {
@@ -814,8 +814,8 @@ test('R4-3: at 1000px the Novice menu that cannot load still shows All pages in 
   await page.goto('/#network');
   const all = rail(page).getByRole('button', { name: 'All pages, reports and settings' });
   await expect(all).toBeVisible();
-  const b = (await all.boundingBox())!;
-  expect(b.width).toBeGreaterThan(150);
+  // Asked again until it stays: the button is drawn anew when its part fails to load.
+  await expect.poll(async () => (await all.boundingBox())?.width ?? 0).toBeGreaterThan(150);
   expect(await all.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 

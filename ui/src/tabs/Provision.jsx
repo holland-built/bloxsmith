@@ -13,6 +13,7 @@ import { networkLines } from '../lib/writeLines.js'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
+import { useHold } from '../lib/useHold.js'
 import { DevicesInput, PageRail } from '../components/kit.jsx'
 import { dhcpSkips } from '../lib/dhcpSkips.js'
 import { authFetch, withChangeRef, withToken } from '../lib/authFetch.js'
@@ -93,7 +94,7 @@ function WriteAccessBanner({ isAdmin }) {
         <strong>{wt.name} is read-only.</strong> Preview works, because it changes nothing. Apply is off until the tenant is switched to read-write.
       </p>
       {!isAdmin ? (
-        <p className="text-note text-muted mt-1">An admin can switch it to read-write in Settings.</p>
+        <p className="text-note text-muted mt-1">An admin can allow changes in Settings.</p>
       ) : !confirming ? (
         <Button className="mt-2" onClick={() => setConfirming(true)} label="Switch to read-write" />
       ) : (
@@ -202,6 +203,7 @@ function useStreamFlow(path, kept = false, job = '') {
   // and sent them to the audit log to find it.
   const { rollback } = state
 
+  useHold(live && status === 'busy')
   useEffect(() => { holdStream(key, store); return () => leaveStream(key, store) }, [key, store])
 
   // A build in doubt, from here or any other form or tab, takes the preview with it.

@@ -15,7 +15,7 @@ function mount(file, name, supplied, args = []) {
   const slots = [], effects = []
   const cell = (first) => { const i = at++; if (!(i in slots)) slots[i] = first(); return i }
   const context = {
-    lazy: () => 'lazy', Suspense: 'suspense', React: { Fragment: 'fragment' }, FOCUS_RING: '', localStorage: {},
+    lazy: () => 'lazy', Suspense: 'suspense', React: { Fragment: 'fragment' }, FOCUS_RING: '', localStorage: {}, useHold() {},
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
     useState(first) { const i = cell(() => (typeof first === 'function' ? first() : first)); return [slots[i], (next) => { const v = typeof next === 'function' ? next(slots[i]) : next; if (!Object.is(v, slots[i])) { slots[i] = v; dirty = true } }] },
     useRef(first) { return slots[cell(() => ({ current: first }))] },

@@ -103,11 +103,11 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
   // Refused, and the refusal NAMES the reason. Incidents.jsx special-cases 403
   // to name the missing permission and where to check it, so a person
   // can get access instead of retrying the same refused change.
-  await expect(page.getByText('You need permission to make changes. Check Settings > Write access.', { exact: true })).toBeVisible();
+  await expect(page.getByText('You need permission to make changes. Check Settings > Allow changes.', { exact: true })).toBeVisible();
   await expect(page.getByText(/failed \(403\)/)).toHaveCount(0);
   // And the row did NOT flip to resolved: the handler is deliberately not
   // optimistic, so a refused write must leave the queue exactly as it was.
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByText('You need permission to make changes. Check Settings > Write access.', { exact: true })).toBeVisible();
+  await expect(page.getByText('You need permission to make changes. Check Settings > Allow changes.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resolve', exact: true }).first()).toBeVisible();
 });

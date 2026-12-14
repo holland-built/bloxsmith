@@ -34,7 +34,7 @@ const zones = (page: Page) => page.locator('[data-panel-id="dns-zones"]');
 const rows = (p: ReturnType<typeof failed>) => p.locator('[data-ev-row]');
 const detail = (p: ReturnType<typeof failed>) => p.getByRole('region', { name: / details$/ });
 const total = (page: Page) => failed(page).locator('[data-failed-total] dd');
-const fold = (page: Page, name: string) => page.locator('.dns-fold > summary', { hasText: name });
+const fold = (page: Page, name: string) => page.locator('.dns-folds > .net-fold > summary', { hasText: name });
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 const press = async (page: Page, on: ReturnType<Page['locator']>) => { const b = (await on.boundingBox())!; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
@@ -720,7 +720,7 @@ test.describe('Novice', () => {
     await open(page);
     const PANELS = [['DNS Answers — 24h', 'dns-answers'], ['DNS Services', 'dns-services'], ['DNS Query Rate — 24h', 'dns-query-rate'], ['Zone problems', 'dns-zone-kpis'], ['DNS Zones', 'dns-zones'],
       ['Query Volume — 7d', 'dns-query-volume-7d'], ['Zone signing', 'dns-dnssec-health'], ['Blocklist zones', 'dns-rpz'], ['Load-balanced names', 'dns-dtc-lbdn']];
-    await expect(page.locator('.dns-fold > summary')).toHaveText(PANELS.map(([n]) => n));
+    await expect(page.locator('.dns-folds > .net-fold > summary')).toHaveText(PANELS.map(([n]) => n));
     await expect(page.locator('[data-dns-summary]')).toContainText(/zones/i);
     for (const [name, id] of PANELS) {
       await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);

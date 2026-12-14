@@ -56,3 +56,25 @@ test('the threat verdict is said once it has answered, and never holds the answe
   assert.doesNotMatch(dossierSummary('10.103.145.88', st, sub, undefined), /threat/i)
   assert.equal(dossierSummary('10.103.145.88', { ...st, dns: 'loading' }, sub, 'Clean'), null)
 })
+
+test('A: an address is not called free while its history is unread, or when a device was just seen on it', () => {
+  const none = { assets: 'none', dns: 'none', ipam: 'none' }
+  assert.equal(dossierSummary('10.80.0.5', none, net, undefined, 'reading'), null)
+  assert.equal(
+    dossierSummary('10.80.0.5', none, net, undefined, { last: 'Dec 10, 2026, 11:00 AM' }),
+    "10.80.0.5 may still be in use: a device was last seen on it Dec 10, 2026, 11:00 AM. It's inside subnet 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or asset uses it.",
+  )
+  assert.match(dossierSummary('10.80.0.5', none, net, undefined, false), /^10\.80\.0\.5 looks free\./)
+  assert.match(dossierSummary('10.80.0.5', { ...none, ipam: 'ok' }, net, undefined, 'reading'), /is in use/)
+})
+
+test('finding 1: an address whose history could not be read, or has only just ended, is never called free', () => {
+  const none = { assets: 'none', dns: 'none', ipam: 'none' }
+  assert.equal(
+    dossierSummary('10.80.0.5', none, net, undefined, 'unread'),
+    "Nothing found so far, but who has had it could not be checked, so it may still be in use. It's inside subnet 10.80.0.0/22 (dub-wired).",
+  )
+  const undated = dossierSummary('10.80.0.5', none, net, undefined, { last: null })
+  assert.match(undated, /^10\.80\.0\.5 may still be in use: its history has a device on it with no record of when it was last seen\./)
+  assert.doesNotMatch(undated, /looks free/)
+})

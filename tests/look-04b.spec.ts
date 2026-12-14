@@ -48,7 +48,7 @@ const IDS = Object.keys(INDEX) as (keyof typeof INDEX)[];
 // Something only the real page draws below its heading.
 const BODY: Record<string, string> = {
   '#network': '[data-panel-id="network-exhaustion"]', '#dns': '[data-panel-id]', '#assets': '[data-panel-id]', '#infra': '[data-panel-id]', '#security': '[data-panel-id]',
-  '#incidents': '[data-panel-id]', '#protected-names': '[aria-label="Production DNS comparison"]', '#protected-demo': '.pn-note', '#demo-data': 'button', '#demo': 'button',
+  '#incidents': '[data-panel-id]', '#protected-names': '[aria-label="Risky names on this account"]', '#protected-demo': '.pn-note', '#demo-data': 'button', '#demo': 'button',
   '#demos?show=examples': '[data-demo-data]', '#demos?show=runs': '[data-demo-view="runs"] section',
   '#automate?job=demo': '[data-automate-job="demo"]', '#lab': 'button', '#best-practices': '[data-panel-id]', '#health-report': '[data-health-report]', '#value': 'section, [data-panel-id]',
   'present.html': '.pv-ready', 'present.html#readiness': '.pv-fold',
@@ -670,6 +670,8 @@ for (const width of [1440, 1000, 390]) test(`R7: ${width}px: Tab visits the head
   await page.setViewportSize({ width, height: 844 });
   await page.goto('/#reports');
   await expect(page.locator('header button.frame-conn')).toBeVisible();
+  // The page must be there for Tab to leave the header, or it goes round again.
+  await expect(page.locator('main').locator('a, button').first()).toBeVisible();
   await page.locator('.frame-skip').focus();
   const stops: { name: string; x: number; y: number }[] = [];
   for (let i = 0; i < 90; i++) {

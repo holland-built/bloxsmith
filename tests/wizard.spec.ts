@@ -532,6 +532,25 @@ test('ip: a late check and browser Back keep the answers, and the saved device s
   } finally { release(); }
 });
 
+test('ip: a Back that lands before the page has seen its own step forward still goes back', async ({ page }) => {
+  // The first listener on the page: the step forward is taken back before anything else hears of it.
+  await page.addInitScript(() => {
+    let once = false;
+    window.addEventListener('hashchange', (e) => {
+      if (once || !/job=ip&step=4$/.test(location.hash)) return;
+      once = true;
+      e.stopImmediatePropagation();
+      location.hash = '#automate?job=ip&step=3';
+    });
+  });
+  await page.route('**/api/selfservice/allocate', (r) => r.fulfill({ json: result(r.request().postDataJSON()) }));
+  const box = await details(page, 'ip');
+  await box.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page).toHaveURL(/job=ip&step=3$/);
+  await expectStep(box, 3, 'Name the device');
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+});
+
 for (const [id, path, apply] of [['ip', '/api/selfservice/allocate', 'Reserve an IP'], ['network', '/api/desk/run', NETWORK], ['dns', '/api/dns/records', 'Create']] as const)
 for (const way of ['one step back', 'back to the start', 'the menu']) {
   test(`${id}: ${way} while the change is sent keeps the step, and its result shows once`, async ({ page }) => {

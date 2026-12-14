@@ -759,6 +759,8 @@ test('13: the Novice phone menu marks the choice you are inside, and looks the s
     await expect(here).toHaveCount(1);
     await expect(here).toHaveAttribute('aria-current', 'true');
     await expect(here).toHaveAccessibleName('Investigate');
+    // Measured once it has finished opening: it grows to its size.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
     return page.evaluate(() => {
       const host = document.querySelector('[data-novice-menu]')!;
       const rows = [...host.querySelectorAll('[role="menuitem"]')];

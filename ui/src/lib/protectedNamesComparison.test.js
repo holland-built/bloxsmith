@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
-import { MACHINE_TEXT } from './machineText.js'
 
 test('comparison preserves all 213 workbook rows, including duplicate names and source fields', async () => {
   const { workbookNames } = await import('./protectedNamesComparison.js')
@@ -59,7 +58,11 @@ async function mountComparison() {
   })
   assert.deepEqual(errors, [])
   const Component = vm.runInNewContext(`${code.replace('export default ', '')}\nProtectedNamesComparison`, {
-    ...data, useState, useRef, useEffect, authFetch, MACHINE_TEXT, AbortController, Select: 'select', React: { Fragment: 'fragment' },
+    ...data, useState, useRef, useEffect, useCallback: fn => fn, authFetch, AbortController, Select: 'select',
+    // The shared list: its own tests cover finding and picking. Here it shows its rows and takes what is typed.
+    window: { location: { hash: '#protected-names' } }, StatusTag: ({ status }) => ({ type: 'span', props: { children: [status.word] } }),
+    EvidenceList: ({ rows, address, emptyText }) => ({ type: 'list', props: { address, children: rows.length ? rows.map(row => [row.title, row.extra]) : [emptyText] } }),
+    React: { Fragment: 'fragment' },
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
   })
   let nodes = []
@@ -79,7 +82,7 @@ async function mountComparison() {
     calls, render,
     text: () => nodes.map(text).join(' '),
     find,
-    search(value) { find(n => n.type === 'input' && n.props.type === 'search').props.onChange({ target: { value } }); render() },
+    search(value) { assert.equal(find(n => n.type === 'list').props.address({ find: value }), '#protected-names'); render() },
     again() { find(n => n.type === 'button' && text(n) === 'Check again').props.onClick(); render() },
     async answer(index, body, ok = true) { calls[index].resolve({ ok, status: ok ? 200 : 403, data: body }); await new Promise(resolve => setImmediate(resolve)); render() },
     unmount() { slots.forEach(slot => slot?.cleanup?.()) },

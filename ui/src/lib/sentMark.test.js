@@ -37,7 +37,7 @@ function hook(files, name, tab, supplied, args) {
   let at = 0, dirty = false, now
   const slots = [], effects = []
   const cell = (first) => { const i = at++; if (!(i in slots)) slots[i] = first(); return i }
-  const context = { ...wizardState, ...tab, Event: class { constructor(type) { this.type = type } },
+  const context = { ...wizardState, ...tab, useHold() {}, Event: class { constructor(type) { this.type = type } },
     useState(first) { const i = cell(() => (typeof first === 'function' ? first() : first)); return [slots[i], (next) => { const v = typeof next === 'function' ? next(slots[i]) : next; if (!Object.is(v, slots[i])) { slots[i] = v; dirty = true } }] },
     useRef: (first) => slots[cell(() => ({ current: first }))], useCallback: (fn) => fn,
     useEffect(fn, deps) { const i = cell(() => ({})); if (!slots[i].deps || deps.some((d, j) => !Object.is(d, slots[i].deps[j]))) { const was = slots[i]; slots[i] = { deps }; effects.push(() => { was.off?.(); slots[i].off = fn() }) } },

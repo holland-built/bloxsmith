@@ -122,20 +122,23 @@ test('the chart tooltip paints at the note and surface tokens', async ({ page })
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme}: selected table status text uses the readable theme colours`, async ({ page }) => {
+  test(`${theme}: the picked row of the list keeps its words readable`, async ({ page }) => {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#security');
-    // Inspect the existing row's selected styling without sending an Ack.
-    const selectedText = await page.locator('main tr').filter({ has: page.locator('input[type="checkbox"]') }).first().evaluate(el => {
-      const checkbox = el.querySelector('input') as HTMLInputElement;
-      checkbox.checked = true;
-      const status = el.querySelector('span[style*="color"]')!;
-      const cs = getComputedStyle(status);
-      const td = status.closest('td')!;
-      return { text: cs.color, bg: getComputedStyle(td).backgroundColor };
+    // The picked row: its risk word and its name stay readable on the picked colour.
+    await page.locator('[data-ev-row]').first().click();
+    const row = page.locator('[data-ev-row][aria-current]');
+    await expect(row).toHaveCount(1);
+    const found = await row.evaluate((el) => {
+      const rgb = (c: string) => { const x = document.createElement('canvas').getContext('2d')!; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
+      const light = ([r, g, b]: number[]) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const behind = (n: Element): number[] => { const c = rgb(getComputedStyle(n).backgroundColor); return c[3] === 255 || !n.parentElement ? c : behind(n.parentElement); };
+      const words = [...el.querySelectorAll('*')].filter((n) => [...n.childNodes].some((t) => t.nodeType === 3 && t.textContent!.trim()) && n.getClientRects().length);
+      return { bg: getComputedStyle(el).backgroundColor, words: words.map((n) => { const [a, b] = [light(rgb(getComputedStyle(n).color)), light(behind(n))]; return { text: n.textContent, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; }) };
     });
-    expect(selectedText.bg).toBe(theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
-    expect(selectedText.text).toBe(theme === 'light' ? 'rgb(175, 40, 31)' : 'rgb(255, 155, 146)');
+    expect(found.bg).toBe(theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    expect(found.words.length).toBeGreaterThan(2);
+    expect(found.words.filter((w) => w.ratio < 4.5)).toEqual([]);
   });
 }
 

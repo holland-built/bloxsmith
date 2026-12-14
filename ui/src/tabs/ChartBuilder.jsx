@@ -1,7 +1,7 @@
 import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
-import { useEffect, useState, useId } from 'react'
+import { useEffect, useRef, useState, useId } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
 import { ColumnHeading, FormColumns, PageTitle } from '../components/kit.jsx'
@@ -15,6 +15,8 @@ import Switch from '../components/Switch.jsx'
 import { setCubeNames, useCubeNames } from '../lib/cubeNames.js'
 import { SAVED_CHART_PAGES, loadSavedChart, newChartId, replacePanel, saveChart } from '../lib/savedCharts.js'
 import { useHashParams } from '../lib/hash.js'
+import { useHeld, useHold } from '../lib/useHold.js'
+import { pageHeld } from '../lib/wizardState.js'
 import PANEL_SOURCES from '../lib/panelSources.json'
 import {
   DEFAULT_PICKS, chartUrl, choiceName, choicesFor, describePicks, picksFromParams, sampleTable, sentence, settlePicks, toCsv, pickOne, filterFields, valueLabel, isBucketSplit,
@@ -256,6 +258,7 @@ function ResultPanel({ opts, picks, onAppearance, params, result, cube, any }) {
   const heading = any ? anySentence(opts, any.set, any.picks, cube) : sentence(opts, picks, cube)
   const status = result.data?.status
   const [lying, setLying] = useState()
+  const ready = !result.loading && !result.error && (status === 'ok' || status === 'empty')
   return (
     <section aria-labelledby="chart-result-h" data-chart-result="">
       <ColumnHeading id="chart-result-h">{heading}</ColumnHeading>
@@ -273,15 +276,16 @@ function ResultPanel({ opts, picks, onAppearance, params, result, cube, any }) {
           <OpenInInfoblox opts={opts} picks={picks} rows={result.data?.rows ?? []} cube={cube} />
         </>
       )}
-      {!any && !result.loading && !result.error && (status === 'ok' || status === 'empty') && (
-        // Opened to replace a panel, to change a saved chart, or neither.
-        params.replace ? (
-          <ReplaceForm panelId={params.replace} picks={picks} />
+      {!any && (ready || result.loading || pageHeld()) && (
+        // Opened to replace a panel, to change a saved chart, or neither. Kept
+        // out of sight while the chart is read again, so a typed name stays.
+        <div hidden={!ready && !pageHeld()}>{params.replace ? (
+          <ReplaceForm key={JSON.stringify(picks)} panelId={params.replace} picks={picks} />
         ) : params.saved ? (
           <SaveChanges key={JSON.stringify(picks)} id={params.saved} picks={picks} defaultTitle={sentence(opts, picks, false)} />
         ) : (
           <AddToPage key={JSON.stringify(picks)} picks={picks} defaultTitle={sentence(opts, picks, false)} />
-        )
+        )}</div>
       )}
     </section>
   )
@@ -302,6 +306,7 @@ function AddToPage({ picks, defaultTitle }) {
   const [tab, setTab] = useState(SAVED_CHART_PAGES[0].id)
   const [state, setState] = useState({ busy: false, error: null, added: null })
   const page = (id) => SAVED_CHART_PAGES.find((p) => p.id === id)
+  useHold(state.busy)
 
   if (!open) {
     return (
@@ -379,6 +384,7 @@ function ReplaceForm({ panelId, picks }) {
   // chart instead of leaving a second one on the page.
   const [id] = useState(newChartId)
   const [state, setState] = useState({ busy: false, error: null, done: false })
+  useHold(state.busy)
   if (!src) return null
   if (state.done) return <div className="mt-3"><Done text={`Replaced on ${pageName(tab)}.`} tab={tab} /></div>
   const replace = async (e) => {
@@ -417,6 +423,7 @@ function ReplaceForm({ panelId, picks }) {
 function SaveChanges({ id, picks, defaultTitle }) {
   const [chart, setChart] = useState(undefined)
   const [state, setState] = useState({ busy: false, error: null, done: false })
+  useHold(state.busy)
   useEffect(() => {
     let live = true
     loadSavedChart(id).then((c) => live && setChart(c))
@@ -529,6 +536,7 @@ function HowPanel({ opts, picks, result, cube, any }) {
 // link with picks that no longer fit opens on the nearest ones that do.
 function Builder({ opts, params }) {
   const cube = useCubeNames()
+  const [menus, setMenus] = useState(opts)
   const [picks, setPicks] = useState(() => settlePicks(opts, picksFromParams(params) ?? DEFAULT_PICKS))
   // "Chart other Infoblox data": any data set, in the same three panels. The
   // common picks are kept for coming back.
@@ -538,6 +546,8 @@ function Builder({ opts, params }) {
   const onMore = params.saved || params.replace ? null : () => setOther(true)
   const any = useAnyChart(other, opts)
   const result = useApi(other ? null : chartUrl(picks))
+  // Other menus came (another account is in use): the choices stay where they fit.
+  if (menus !== opts) { setMenus(opts); setPicks((p) => settlePicks(opts, p)) }
   const onPick = (level, value) => setPicks((p) => pickOne(opts, p, level, value))
   const onFilter = (change) => setPicks((p) => settlePicks(opts, { ...p, ...change }))
   return (
@@ -562,9 +572,13 @@ function Builder({ opts, params }) {
 }
 
 export default function ChartBuilder() {
-  const options = useApi('/api/chart/options', SHARE_PICKER)
+  // A chart being saved, and how that ended, stays in sight (useHold.js).
+  const options = useHeld(useApi('/api/chart/options', SHARE_PICKER))
   const params = useHashParams()
   const cube = useCubeNames()
+  const menus = useRef(null)
+  const shown = options.kept || (!options.loading && !options.error && !!options.data?.combos)
+  if (shown) menus.current = options.data
   return (
     <div className="w-full px-6 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-1">
@@ -572,11 +586,12 @@ export default function ChartBuilder() {
         <Switch checked={cube} onChange={setCubeNames} label="Show technical names" />
       </div>
       <AboutPage page="Build a chart" />
-      {options.loading ? <Skeleton h={220} /> : options.error || !options.data?.combos ? (
-        <FeedUnavailable label="The chart menus could not be loaded" />
-      ) : (
+      {!shown && (options.loading ? <Skeleton h={220} /> : <FeedUnavailable label="The chart menus could not be loaded" />)}
+      {menus.current && (
         // Keyed on the link, so following another #chart?… link starts afresh.
-        <Builder key={JSON.stringify(params)} opts={options.data} params={params} />
+        // Out of sight, never gone, while the menus are read again: a half-built
+        // chart keeps its choices.
+        <div hidden={!shown}><Builder key={JSON.stringify(params)} opts={menus.current} params={params} /></div>
       )}
     </div>
   )
