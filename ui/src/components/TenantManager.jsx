@@ -26,7 +26,7 @@ const SECTIONS = [
   { id: 'connections', label: 'Connections' },
   { id: 'pages', label: 'Pages' },
   { id: 'purpose', label: "What it's for" },
-  { id: 'write', label: 'Write access' },
+  { id: 'write', label: 'Allow changes' },
   { id: 'integrations', label: 'Integrations' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'updates', label: 'Updates' },
@@ -475,7 +475,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
           <button className="w-8 h-8 text-muted text-copy hover:text-txt disabled:opacity-50" disabled={saving} onClick={onClose} aria-label="Close">✕</button>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col">
+        {/* The small lines here are 12.5px, not the 11px text-note is elsewhere: these are sentences people read before they save a key or allow changes. */}
+        <div className="flex-1 min-h-0 flex flex-col" style={{ '--text-note': 'var(--text-hint)' }}>
           {/* The section list: rows of tabs that wrap, so every section is in view
               on a 320px phone. A row that scrolled sideways hid four of them
               behind a cut-off word. */}
@@ -712,8 +713,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               <McpTest />
             </section>
 
-            <section className={section === 'write' ? '' : 'hidden'} aria-label="Write access">
-            <SectionTitle says="Say whether Bloxsmith may change this account.">Write access</SectionTitle>
+            <section className={section === 'write' ? '' : 'hidden'} aria-label="Allow changes">
+            <SectionTitle says="Say whether Bloxsmith may change this account.">Allow changes</SectionTitle>
               {/* Per-tenant write lock. Tenants are read-only until opted in, so
                   this is the only place the dangerous routes can be turned on.
                   See go/internal/vault/writelock.go. */}
@@ -735,7 +736,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 <div className="mb-4 rounded-control border border-border bg-field p-3">
                   <div className="flex items-center gap-2">
                     <span className="text-note" style={{ color: writeTarget.writable ? 'var(--color-warn)' : 'var(--color-ok)' }}>
-                      {writeTarget.writable ? '● Changes allowed' : '● Read-only'}
+                      {writeTarget.writable ? '● Changes allowed' : '● Look only'}
                     </span>
                     <span className="flex-1" />
                     <span className="text-note text-dim truncate" title={writeTarget.tenant}>
@@ -763,7 +764,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   {writeTarget.writable ? (
                     <>
                     <Button className="w-full mt-2.5" disabled={grantBusy} onClick={() => setWritable(false)}
-                      label={grantBusy ? 'Saving…' : 'Make read-only'} />
+                      label={grantBusy ? 'Saving…' : 'Make look only'} />
                     <div className="mt-3 pt-3 border-t border-card-border">
                       <Switch
                         checked={!!writeTarget.require_ref}

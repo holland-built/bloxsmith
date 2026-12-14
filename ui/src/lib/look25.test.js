@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { PAGE_NAMES } from './pageNames.js'
 import { JOB_TITLES } from './automateJobs.js'
 
@@ -81,4 +82,25 @@ test('look 25: the buttons Help names on these four screens are there', () => {
   says('Check risky names', ['../tabs/ProtectedNamesComparison.jsx', './protectedNamesComparison.js'], ['Check again', 'Not found', 'Could not check', 'Only names found', 'Not checked by this screen'])
   says('Practise with a risky name', ['../tabs/ProtectedNames.jsx'], ['Create sample conflict', 'Run demo check', 'Reset demo data'])
   for (const word of ['Your first 10 minutes', 'Words used in Bloxsmith']) assert.ok(read('../components/HeaderHelp.jsx').includes(word), word)
+})
+
+// One thing, one name: the top bar says "Look only" and "Changes allowed", and
+// Settings has the section Allow changes. Nothing may send people to a name
+// that is gone, in the app, its Help or the server's messages.
+test('look 25: everything that points to the switch in Settings calls it Allow changes', () => {
+  const root = fileURLToPath(new URL('../../../', import.meta.url))
+  const files = []
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`
+      if (entry.isDirectory()) { if (!['web', 'node_modules'].includes(entry.name)) walk(path) }
+      else if (/\.(jsx?|md|go)$/.test(entry.name) && !/(\.test\.js|_test\.go)$/.test(entry.name)) files.push(path)
+    }
+  }
+  for (const dir of ['ui/src', 'docs', 'go']) walk(root + dir)
+  assert.ok(files.length > 300, `only ${files.length} files were read`)
+  const gone = /Settings\W+Write access|under \W*Write access|Open Write access|Make read-only|writable in Settings|writing on in Settings|read-write in Settings/i
+  const found = files.flatMap((file) => readFileSync(file, 'utf8').split('\n')
+    .flatMap((line, i) => (gone.test(line.replace(/^\s*(\/\/|\*).*/, '')) ? [`${file.slice(root.length)}:${i + 1}: ${line.trim().slice(0, 120)}`] : [])))
+  assert.deepEqual(found, [])
 })

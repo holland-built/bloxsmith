@@ -68,7 +68,7 @@ for (const fail of [false, true]) {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Write access', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
     for (const name of ['Show the Grid health report', 'Ask for a change reference']) {
       const input = sheet.locator('.ax-switch-fallback').filter({ hasText: name }).getByRole('switch');
       await expect.soft(input).toHaveAccessibleName(name);

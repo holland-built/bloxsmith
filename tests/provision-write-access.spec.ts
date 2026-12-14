@@ -92,7 +92,7 @@ test('a non-admin is told who can switch it, and gets no switch', async ({ page 
   await page.goto('/#provision');
 
   await expect(page.getByText('Baseline Tenant is read-only.')).toBeVisible();
-  await expect(page.getByText('An admin can switch it to read-write in Settings.')).toBeVisible();
+  await expect(page.getByText('An admin can allow changes in Settings.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Switch to read-write' })).toHaveCount(0);
 });
 

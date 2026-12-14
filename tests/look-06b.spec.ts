@@ -332,7 +332,7 @@ for (const [width, height] of SIZES) test(`9: ${width}px: the keyboard opens Set
   await page.keyboard.press('Enter');
   const sections = settings(page).getByRole('navigation', { name: 'Settings sections' });
   await expect(sections).toBeVisible();
-  const names = ['Connections', 'Pages', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+  const names = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
   await expect(sections.getByRole('button')).toHaveText(names);
   await sections.getByRole('button').first().focus();
   for (const [i, name] of names.entries()) {

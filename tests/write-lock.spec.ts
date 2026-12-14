@@ -13,7 +13,7 @@ test.describe('per-tenant write lock', () => {
   test('Settings states plainly whether this tenant can be changed', async ({ page }) => {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Write access', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Allow changes', exact: true }).click();
 
     const section = page.getByText('Changing this account');
     await expect(section).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('per-tenant write lock', () => {
     // Exactly one of the three states, and they must be distinguishable — a
     // failed permission read must never render as "read-only", which would be a
     // verdict we never reached.
-    const readOnly = page.getByText('● Read-only');
+    const readOnly = page.getByText('● Look only');
     const allowed = page.getByText('● Changes allowed');
     const unknown = page.getByText(/Cannot tell which account|Write permission unknown/);
 
@@ -57,7 +57,7 @@ test.describe('per-tenant write lock', () => {
   test('granting is behind an explicit confirmation that names the risk', async ({ page }) => {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Write access', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Allow changes', exact: true }).click();
     await page.getByRole('button', { name: /Allow changes to this account/ }).click();
 
     // The confirmation has to say what it actually enables, in those words.
@@ -68,7 +68,7 @@ test.describe('per-tenant write lock', () => {
     // Backing out must leave it read-only. Deliberately NOT clicking confirm.
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(page.getByText('● Read-only')).toBeVisible();
+    await expect(page.getByText('● Look only')).toBeVisible();
   });
 
   test('a refused write comes back naming the tenant, not a bare failure', async ({ page }) => {

@@ -7,7 +7,7 @@ import { installBaselineWorld } from './page-fixtures';
 // headings, the shared list and everyday words. Nothing they do changes.
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const SECTIONS = ['Connections', 'Pages', "What it's for", 'Write access', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const go = (page: Page, name: string) => sheet(page).getByRole('navigation').getByRole('button', { name, exact: true }).click();
 const pane = (page: Page, name: string) => sheet(page).locator(`section[aria-label="${name}"]`);
@@ -45,6 +45,7 @@ async function openSettings(page: Page) {
 }
 const names = (page: Page) => page.getByRole('region', { name: 'Risky names on this account' });
 const row = (page: Page, name: string) => names(page).locator(`.ev-row[data-ev-row="${name}"]`);
+const order = (page: Page) => names(page).locator('.ev-row').evaluateAll((rows) => rows.map((el) => (el as HTMLElement).dataset.evRow));
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 const shoot = async (page: Page, name: string) => { if (process.env.LOOK25_SHOTS) await page.screenshot({ path: `${process.env.LOOK25_SHOTS}/${name}.png` }); };
 
@@ -97,9 +98,9 @@ test('1: every setting is found by its name, under a heading that says what the 
   for (const name of ['Product', 'Health check', 'Demo']) await expect(pane(page, 'Pages').getByRole('switch', { name }).or(pane(page, 'Pages').getByRole('checkbox', { name })).first()).toBeAttached();
   await go(page, "What it's for");
   for (const name of ['My real network', 'Demos and practice']) await expect(s.getByRole('radio', { name })).toBeAttached();
-  await go(page, 'Write access');
+  await go(page, 'Allow changes');
   await expect(s.getByText('Changing this account')).toBeVisible();
-  await expect(s.getByText('● Read-only')).toBeVisible();
+  await expect(s.getByText('● Look only')).toBeVisible();
   await expect(s.getByText('Show the Grid health report')).toBeVisible();
   await s.getByRole('button', { name: 'Allow changes to this account…' }).click();
   await expect(s.getByText(/lets Bloxsmith delete real DNS zones, networks and address blocks in Example Sales\. Only do this on an account you own\./)).toBeVisible();
@@ -115,6 +116,34 @@ test('1: every setting is found by its name, under a heading that says what the 
   await go(page, 'Security');
   await expect(s.getByLabel('Dashboard token')).toBeVisible();
   await button('Lock vault now');
+});
+
+test('1: no line in Settings is smaller than 12.5px', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  await openSettings(page);
+  const small = () => sheet(page).evaluate((el) => [...el.querySelectorAll<HTMLElement>('*')]
+    .filter((e) => e.offsetHeight && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12.5)
+    .map((e) => `${getComputedStyle(e).fontSize} ${e.textContent!.trim().slice(0, 40)}`));
+  for (const name of SECTIONS) {
+    await go(page, name);
+    expect(await small(), name).toEqual([]);
+  }
+  await go(page, 'Connections');
+  await sheet(page).getByRole('button', { name: '+ Add connection' }).click();
+  expect(await small(), 'the add form').toEqual([]);
+});
+
+test('1: Allow changes uses the same words as the top bar, in both states', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: 'sales/-', label: 'Example Sales', writable: true }));
+  await page.goto('/#overview');
+  await expect(page.locator('header')).toContainText('Changes allowed');
+  await openSettings(page);
+  await go(page, 'Allow changes');
+  await expect(pane(page, 'Allow changes')).toContainText('● Changes allowed');
+  await expect(pane(page, 'Allow changes').getByRole('button', { name: 'Make look only' })).toBeVisible();
+  await expect(sheet(page)).not.toContainText(/read-only|write access/i);
 });
 
 test('1: nothing in Settings is sent or turned on by looking at it', async ({ page }) => {
@@ -198,7 +227,8 @@ test('4: the risk, the two answers and not checked stay apart, in the shared lis
   await world(page);
   await page.goto('/#protected-names');
   await expect(names(page).locator('.ev-row')).toHaveCount(4);
-  await expect(names(page).locator('.ev-row').nth(0)).toContainText('* wildcard');
+  // Worst first: the wildcard's Check comes after Critical and High.
+  expect(await order(page)).toEqual(['wpad', 'proxy', '*', 'ldap']);
   // The rows look as they do on every other page: no box of their own, inside the list's edges.
   await expect(row(page, 'wpad')).toHaveCSS('border-top-width', '0px');
   expect(await names(page).locator('.ev-rows').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.ev-row')!.getBoundingClientRect(); return Math.abs(a.left - b.left) + Math.abs(a.right - b.right); })).toBeLessThan(1);
@@ -241,6 +271,45 @@ test('4: picking a name shows where it is used; Search reaches hidden names; the
   await expect(row(page, 'wpad')).toContainText('1 record');
   expect(reads).toEqual(['GET', 'GET']);
   expect(page.url()).toMatch(/#protected-names$/);
+});
+
+test('4: with nothing found the search box stays, also while the last letter is deleted', async ({ page }) => {
+  await world(page);
+  const clean = { ...NAMES, wildcards: [], names: [entry('isatap', 3, 'Critical', 'none'), entry('mail', 6, 'Low', 'none')] };
+  await page.route('**/api/protected-names/comparison**', (r) => json(r, r.request().url().includes('/dhcp') ? { ok: true, errors: [], names: {} } : clean));
+  await page.goto('/#protected-names');
+  await expect(names(page)).toContainText('No names found.');
+  const box = names(page).getByLabel('Search names');
+  await expect(box).toBeVisible();
+  await box.click();
+  await page.keyboard.type('is');
+  await expect(row(page, 'isatap')).toBeVisible();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(names(page)).toContainText('No names found.');
+  await expect(box).toBeFocused();
+  await page.keyboard.type('mail');
+  await expect(row(page, 'mail')).toBeVisible();
+});
+
+test('4: a late DHCP answer with a worse name does not swap the open details', async ({ page }) => {
+  await world(page);
+  let release = () => {};
+  const late = new Promise<void>((resolve) => { release = resolve; });
+  const dns = { ...NAMES, wildcards: [], names: [entry('wpad', 2, 'Critical', 'none'), entry('ldap', 5, 'Medium', 'found', [place('r1')])] };
+  await page.route('**/api/protected-names/comparison**', async (r) => {
+    if (!r.request().url().includes('/dhcp')) return json(r, dns);
+    await late;
+    return json(r, DHCP);
+  });
+  await page.goto('/#protected-names');
+  await expect(names(page).getByRole('region', { name: 'ldap details' })).toBeVisible();
+  expect(await order(page)).toEqual(['ldap']);
+  release();
+  await expect(row(page, 'wpad')).toBeVisible();
+  expect(await order(page)).toEqual(['wpad', 'ldap']);
+  await expect(names(page).getByRole('region', { name: 'ldap details' })).toBeVisible();
+  await expect(row(page, 'ldap')).toHaveAttribute('aria-current', 'true');
 });
 
 test('5: every key box in Settings is masked and never shows what is saved', async ({ page }) => {
@@ -320,7 +389,7 @@ for (const theme of ['light', 'dark'] as const) for (const width of [1440, 390] 
       await go(page, section);
       expect(await faint(page, '[role="dialog"]'), section).toEqual([]);
       await noSideways(page);
-      if (['Connections', 'Integrations', 'Write access'].includes(section)) await shoot(page, name(`settings-${section.toLowerCase().replace(' ', '-')}`));
+      if (['Connections', 'Integrations', 'Allow changes'].includes(section)) await shoot(page, name(`settings-${section.toLowerCase().replace(' ', '-')}`));
     }
     await page.keyboard.press('Escape');
     if (width === 390) return;

@@ -305,7 +305,7 @@ export const PANEL_HELP = {
   },
   'incidents-soc-queue': {
     what: 'Work raised outside this dashboard that still needs somebody to act on it.',
-    look: 'Open items come first. Click one for the full record. Resolve and Reopen change it in Infoblox. Both need permission to make changes; check Settings > Write access.',
+    look: 'Open items come first. Click one for the full record. Resolve and Reopen change it in Infoblox. Both need permission to make changes; check Settings > Allow changes.',
   },
   'incidents-action-volume': {
     what: 'The same work items counted by the day each was last touched, so a growing backlog is visible.',

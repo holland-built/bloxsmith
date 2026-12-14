@@ -145,12 +145,12 @@ test('granting or revoking in Settings changes the chip without waiting for a po
   await expect(chip(page)).toHaveText('Look only');
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Write access', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Allow changes', exact: true }).click();
   await page.getByRole('button', { name: /Allow changes to this account/ }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(chip(page)).toHaveText('Changes allowed');
 
-  await page.getByRole('button', { name: 'Make read-only' }).click();
+  await page.getByRole('button', { name: 'Make look only' }).click();
   await expect(chip(page)).toHaveText('Look only');
 });
 

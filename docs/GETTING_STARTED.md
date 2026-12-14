@@ -44,12 +44,12 @@ The three lines under each page title explain its purpose, when to use it and wh
 ## Turn on changes when you need them
 
 1. Open Settings at the top right. On a phone it is beside Search, and at the foot of All pages.
-2. Open Write access.
+2. Open Allow changes.
 3. Check the account named there.
-4. Press the Allow changes button.
+4. Press Allow changes to this account.
 5. Read the confirmation.
 6. Confirm only when this is the account you intend to change.
 
-Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make read-only turns changes off again.
+Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make look only turns changes off again.
 
 Use a demo account for Build a demo, Demo server and Regional sites. They make real items.

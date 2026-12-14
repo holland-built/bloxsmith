@@ -145,7 +145,7 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
       </div>
       {ro.readOnly && action && (
         <p role="status" className="text-note text-warn mt-2">
-          {ro.name} is read-only, so demo data cannot be made or removed here. An admin can switch it to read-write in Settings.
+          {ro.name} is read-only, so demo data cannot be made or removed here. An admin can allow changes in Settings.
         </p>
       )}
       {busy && <p role="status" className="text-copy text-muted mt-2">Checking…</p>}
