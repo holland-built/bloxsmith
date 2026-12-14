@@ -4,13 +4,15 @@ import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
-import { Component, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
+import { Fold, KeepPlace } from '../components/PageFolds.jsx'
+import { onScreen } from '../lib/onScreen.js'
 import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useHashParams, setHashParams } from '../lib/hash.js'
@@ -79,7 +81,6 @@ function unusedNote(page, total) {
 // list, and a failed read takes the list away until the next good one. This
 // keeps what is being looked at where it is on the screen, which not every
 // browser does by itself. At the top of the page, the top stays in view.
-const onScreen = (el) => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < window.innerHeight }
 // After a view switch: the open row, or the first one on screen.
 function rowInView() {
   const on = [...document.querySelectorAll('.net-list [data-ev-row]')].filter(onScreen)
@@ -93,20 +94,8 @@ function besideList() {
   if (focused && focused !== document.body && !list?.contains(focused) && onScreen(focused)) return focused
   return list && list.getBoundingClientRect().top < 0 ? [...document.querySelectorAll('[data-panel-id]')].find((el) => !list.contains(el) && onScreen(el)) : null
 }
-class KeepPlace extends Component {
-  getSnapshotBeforeUpdate(was) {
-    const { view, listed } = this.props
-    if (window.scrollY === 0) return null
-    const el = was.view !== view ? rowInView() : was.listed !== listed ? besideList() : null
-    return el ? { el, top: el.getBoundingClientRect().top } : null
-  }
-
-  componentDidUpdate(_props, _state, place) {
-    if (place?.el.isConnected) window.scrollBy({ top: place.el.getBoundingClientRect().top - place.top, behavior: 'instant' })
-  }
-
-  render() { return this.props.children }
-}
+// `when` is the view and whether the list is there, as one word each.
+const lookedAt = (was, now) => (was.split(' ')[0] !== now.split(' ')[0] ? rowInView() : besideList())
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -188,7 +177,7 @@ export default function Network() {
   const requests = <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />
 
   return (
-    <KeepPlace view={advanced} listed={subnets.length > 0}>
+    <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head net-h1">
@@ -250,22 +239,6 @@ export default function Network() {
       )}
     </div>
     </KeepPlace>
-  )
-}
-
-// One panel behind its name. `asked` is an address that points at this panel
-// (an old link to the leases, or to one space's overlaps): it opens by itself,
-// and again for the next such address after somebody closed it. `failed` is said
-// on the closed name when its numbers could not be read. Once drawn, the
-// panel stays, so closing the name loses nothing typed in it.
-function Fold({ name, asked, failed, children }) {
-  const [state, setState] = useState({ open: !!asked, drawn: !!asked, asked })
-  if (asked !== state.asked) setState({ open: !!asked || state.open, drawn: !!asked || state.drawn, asked })
-  return (
-    <details className="net-fold" open={state.open} onToggle={(e) => { const open = e.currentTarget.open; setState((s) => ({ ...s, open, drawn: s.drawn || open })) }}>
-      <summary>{name}{failed && <span className="net-fold-failed">{failed}</span>}</summary>
-      {state.drawn && <CardGrid>{children}</CardGrid>}
-    </details>
   )
 }
 
