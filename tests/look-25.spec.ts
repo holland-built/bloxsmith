@@ -42,6 +42,8 @@ async function world(page: Page, { noKey = false } = {}) {
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
   await expect(sheet(page)).toBeVisible();
+  // The keyboard moves into the sheet as it opens; Escape is the sheet's own from then on.
+  await expect.poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
 }
 const names = (page: Page) => page.getByRole('region', { name: 'Risky names on this account' });
 const row = (page: Page, name: string) => names(page).locator(`.ev-row[data-ev-row="${name}"]`);

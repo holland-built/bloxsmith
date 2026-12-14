@@ -33,6 +33,12 @@
   color: var(--color-on-error, #fff);
 }
 
+/* The last press of a delete, release or remove is one solid red everywhere. */
+.ax-button[data-variant="destructive"] {
+  background-color: var(--color-crit);
+  color: var(--color-on-crit);
+}
+
 /* Greyed, not faded: the label remains readable in either house theme. */
 .ax-button:disabled {
   background-color: var(--color-fill-quiet);

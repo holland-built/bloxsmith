@@ -92,12 +92,12 @@ test.describe('tips', () => {
 
   test('the pointer can move from the word onto its tip without the tip closing', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, 'overview', '.ov-day');
+    await open(page, 'overview', '.ov-tipwrap.ov-day');
     // The charts above change height as their data arrives, so let the page
     // settle: measuring while it moves points the mouse at the wrong place.
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-panel-id="dns-hero"] .recharts-bar-rectangle').first()).toBeAttached();
-    const day = page.locator('.ov-day').first();
+    const day = page.locator('.ov-tipwrap.ov-day').first();
     await day.scrollIntoViewIfNeeded();
     await day.hover();
     const tip = await tooltipFor(page, day);
@@ -178,7 +178,7 @@ test.describe('Ask', () => {
 });
 
 test('a warning day differs from a critical day by more than colour', async ({ page }) => {
-  await open(page, 'overview', '.ov-day');
+  await open(page, 'overview', '.ov-tipwrap.ov-day');
   await page.evaluate(() => {
     const host = document.querySelector('.ov-strip')!;
     host.insertAdjacentHTML('beforeend', '<span id="w" class="ov-day warn"></span><span id="c" class="ov-day crit"></span>');
@@ -189,7 +189,7 @@ test('a warning day differs from a critical day by more than colour', async ({ p
 });
 
 test('a day tile with an open problem names its severity first', async ({ page }) => {
-  await open(page, 'overview', '.ov-day');
+  await open(page, 'overview', '.ov-tipwrap.ov-day');
   const days = page.locator('.ov-strip :is(.ov-day.crit, .ov-day.warn)');
   expect(await days.count()).toBeGreaterThan(0);
   for (const day of await days.all()) await expect(day).toHaveAccessibleDescription(/^(Review|Needs action)\b/);

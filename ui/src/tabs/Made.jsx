@@ -15,11 +15,13 @@ import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { Card, COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import MadeList from '../components/MadeList.jsx'
+import { ChangeLeft } from '../components/ListChange.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { FIND_KINDS, KIND_WORDS, when } from '../lib/madeDelete.js'
+import { useOnAccountChange } from '../lib/useKept.js'
 import { failureText } from '../lib/api.js'
-import { dropWaiting, pageHeld, whenFree } from '../lib/wizardState.js'
+import { dropWaiting, holdPage, pageHeld, whenFree } from '../lib/wizardState.js'
 import Select from '../components/ax/Select.jsx'
 
 const HINTS = {
@@ -47,6 +49,12 @@ function FindOther({ ro }) {
   const last = useRef(null) // the newest search asked for, which a refresh runs again
   const [gone, setGone] = useState('')
   const [turns, pick] = useOneCheck()
+  // A delete that ended after an account switch (DeleteCheck.jsx holds the page).
+  const [left, setLeft] = useState(null)
+  const moved = useRef(false)
+  useOnAccountChange(() => { moved.current = true })
+  // The row that held the page is gone by then, so its result holds it until Close.
+  useEffect(() => (left ? holdPage() : undefined), [left])
 
   function pickKind(next) {
     asked.current++
@@ -85,12 +93,15 @@ function FindOther({ ro }) {
     if (!r.ok || !r.data || r.data.ok === false) return
     const own = !r.data.id || String(r.data.id).toLowerCase() === String(id).toLowerCase()
     const name = own ? label : r.data.label
+    if (moved.current) setLeft({ what: `Delete ${name || 'an item'}`, tone: 'ok', text: r.data.already_gone ? 'It was already gone.' : 'It was deleted.' })
     setGone(r.data.already_gone ? `${name || 'That item'} was already gone.` : '')
     if (own) setFound((xs) => xs?.filter((x) => x.id !== id))
   }
 
   const count = !found || error ? '' : found.length === 0 ? (gone ? 'Nothing else is listed.' : 'Nothing found. Up to 25 matches are shown.')
     : `${found.length} ${found.length === 1 ? 'item' : 'items'} listed. Up to 25 matches are shown.`
+
+  if (left) return <ChangeLeft change={{ sending: false, result: left }} onClose={() => setLeft(null)} />
 
   return (
     <Card panelId="made-find" title="Find an item" span={6}
@@ -185,7 +196,7 @@ function DeleteAnother({ params, onAccount, left }) {
       </div>
       <Note ro={ro} what="Delete still shows its check. Its final button is off." />
       {/* Off until the permission is known for this account. */}
-      <FindOther ro={ro.off || left} />
+      <FindOther ro={left ? 'The Infoblox account was switched' : ro.off} />
     </>
   )
 }

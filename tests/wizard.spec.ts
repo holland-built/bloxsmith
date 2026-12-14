@@ -545,7 +545,7 @@ test('ip: a Back that lands before the page has seen its own step forward still 
   });
   await page.route('**/api/selfservice/allocate', (r) => r.fulfill({ json: result(r.request().postDataJSON()) }));
   const box = await details(page, 'ip');
-  await box.getByRole('button', { name: 'Next', exact: true }).click();
+  await box.getByRole('button', { name: /^(Next|Preview)$/ }).click();
   await expect(page).toHaveURL(/job=ip&step=3$/);
   await expectStep(box, 3, 'Name the device');
   await expect(box.locator('[data-write-preview]')).toHaveCount(0);

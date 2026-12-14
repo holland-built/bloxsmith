@@ -261,7 +261,11 @@ test('a failed delete of one inside item with a 500 or no answer keeps the reaso
     await list.getByRole('button', { name: 'Delete Address block 10.241.0.0/16' }).click();
     await list.getByRole('button', { name: 'Delete it' }).click();
     await expect(list.locator('[data-delete-failure]')).toContainText(/may or may not have happened/);
-    await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    // It may be gone already, so it is looked at again before anything is sent.
+    await list.getByRole('button', { name: 'Check again' }).click();
+    await expect(list.getByRole('button', { name: 'Delete it' })).toBeEnabled();
+    await expect(list.locator('[data-delete-failure]')).toHaveCount(0);
     await p.close();
   }
 });

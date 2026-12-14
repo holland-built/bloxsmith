@@ -110,7 +110,8 @@ test('1: a second tab that had already previewed the same network cannot send it
   await one.go.click();
   await expect(two.box.locator('[data-job-stop]')).toContainText(DOUBT);
   await expect(two.box.getByRole('button', { name: /^(Make|Provision|Preview)/ })).toHaveCount(0);
-  expect(w.changes.length + w2.changes.length).toBe(1);
+  // The mark is saved just before the change goes out, so the send can land after it.
+  await expect.poll(() => w.changes.length + w2.changes.length).toBe(1);
 });
 for (const id of ['branch', 'demo'] as const) test(`2: ${id}: a build the server is still running is shown as running, and its end takes the mark or leaves it`, async ({ page }) => {
   const job = { running: true, kind: 'make', ...JOBS[id].record, started: '', ended: null as string | null, frames: [STEP] as object[] };

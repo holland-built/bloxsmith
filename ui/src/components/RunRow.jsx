@@ -1,6 +1,6 @@
 // One Automate job with its whole-job Remove, on Automate and on Made with
 // Bloxsmith, and the demo servers made on the Demo server page.
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { COLORS } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import WritePreview from './WritePreview.jsx'
@@ -135,12 +135,21 @@ function useRemoval(body, onChanged) {
 // target, when the page has it, is the connection and account it would happen on.
 function RemovePlan({ plan, created, busy, off, onYes, onCancel, target }) {
   const refGate = useRefGate()
+  const box = useRef(null)
+  // It opens on Cancel, so a second Enter cannot delete, and Cancel gives the
+  // keyboard back to the button that opened it.
+  useEffect(() => { [...box.current.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')?.focus() }, [])
+  const cancel = () => {
+    const from = box.current.parentElement
+    onCancel()
+    setTimeout(() => from?.querySelector('[data-open-removal]')?.focus(), 0)
+  }
   if (plan.length === 0) {
     return (
-      <div data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
+      <div ref={box} data-remove-plan="" className="rounded-control border border-border bg-field px-3 py-2 flex flex-col gap-2">
         <p className="text-note">Nothing from this change is left to remove.</p>
         <div className="flex gap-2">
-          <Button onClick={onCancel} label="Cancel" />
+          <Button onClick={cancel} label="Cancel" />
         </div>
       </div>
     )
@@ -155,13 +164,14 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel, target }) {
   }))
   const n = tickedCount(lines)
   return (
-    <div data-remove-plan="">
+    <div ref={box} data-remove-plan="">
       {target && <RealAccount tenant={target} />}
-      <WritePreview lines={lines} back={{ label: 'Cancel', onClick: onCancel }}
+      <WritePreview lines={lines} back={{ label: 'Cancel', onClick: cancel }}
         checked={`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`}
         tech={plan.filter((o) => o.exists && !o.blocked).map((o) => `Delete ${o.label} (${o.id})`)}
         apply={n > 0 && (
           <>
+          {off && <p className="basis-full text-note text-warn" data-remove-off="">{String(off).replace(/\.$/, '')}, so nothing can be removed.</p>}
           {refGate.box}
           <Button variant="destructive" disabled={busy || off || refGate.blocked} onClick={() => onYes(plan.filter((o) => o.exists && !o.blocked).map((o) => o.id))}
             label={busy ? 'Removing…' : changesLabel(n)} />
@@ -177,7 +187,7 @@ export function DemoDelete({ id, what, created, ro, onChanged }) {
   return (
     <div className="flex flex-col items-start gap-1">
       {!plan && (
-        <button type="button" disabled={busy} onClick={() => call(true)} aria-label={`Delete ${what}`}
+        <button type="button" data-open-removal="" disabled={busy} onClick={() => call(true)} aria-label={`Delete ${what}`}
           className="text-copy underline underline-offset-2" style={{ color: COLORS.link }}>
           {busy ? 'Checking…' : 'Delete'}
         </button>
@@ -210,7 +220,7 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
           </p>
         </div>
         {canRemove && !plan && (
-          <Button disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
+          <Button data-open-removal="" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
             label={busy ? 'Checking…' : 'Remove'} />
         )}
       </div>
@@ -231,8 +241,8 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
             ))}
         </ul>
       )}
-      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} target={target} />}
-      {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
+      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} target={target} />}
+      {error && <p role="alert" className="text-note" style={{ color: error === WRITE_UNKNOWN ? COLORS.warn : COLORS.crit }}>{error}</p>}
     </li>
   )
 }
@@ -258,15 +268,15 @@ export function JobLine({ run, onChanged, ro, tenant, demo = {}, page, removeLab
           </p>
         </div>
         {canRemove && !plan && (
-          <Button disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
+          <Button data-open-removal="" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
             label={busy ? 'Checking…' : removeLabel} />
         )}
       </div>
       {off && <p id={offId} className="text-note text-muted">{off}</p>}
       {run.error && <p className="text-note" style={{ color: COLORS.warn }}>{run.error}</p>}
       {run.note && <p className="text-note text-muted">{run.note}</p>}
-      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
-      {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
+      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
+      {error && <p role="alert" className="text-note" style={{ color: error === WRITE_UNKNOWN ? COLORS.warn : COLORS.crit }}>{error}</p>}
     </li>
   )
 }
