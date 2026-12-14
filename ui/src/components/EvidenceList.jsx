@@ -28,6 +28,7 @@ import './EvidenceList.css'
 //
 // Around the rows the caller may also give `heading` (drawn in place of
 // `label`), `aside` (said in place of the count while every row is shown),
+// `control` (always in that corner, however many rows there are),
 // `notices` (above the rows) and `footer` (under them).
 //
 // `hold` says the readings have settled: from then on the row being shown stays
@@ -129,7 +130,7 @@ function Row({ row, picked, width, onPick }) {
 export default function EvidenceList({
   label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
   stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2, start, arriving = true, address: addressFor, alwaysFind = false, hold = false, onShown, goneText,
-  heading, aside, notices, footer,
+  heading, aside, control, notices, footer,
 }) {
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
   const [find, setFind] = useState((start ? start.find : was?.find) ?? '')
@@ -359,7 +360,7 @@ export default function EvidenceList({
         <div className="ev-head">
           <div className="ev-title">
             <H id={`${ids}-h`}>{heading ?? label}</H>
-            {ready && (aside && !searchable ? <span className="ev-count">{aside}</span> : <span className="ev-count" data-ev-count="">{count}</span>)}
+            {control ? <span className="ev-count">{control}</span> : ready && (aside && !searchable ? <span className="ev-count">{aside}</span> : <span className="ev-count" data-ev-count="">{count}</span>)}
           </div>
           {summary && <p className="ev-summary">{summary}</p>}
           {stale && <p className="ev-summary" role="status" data-ev-stale="">{stale}</p>}
@@ -372,6 +373,7 @@ export default function EvidenceList({
                   {sorts.flatMap((s) => (s.first === 'desc' ? ['desc', 'asc'] : ['asc', 'desc']).map((dir) => <option key={`${s.key}:${dir}`} value={`${s.key}:${dir}`}>{s.label}: {s[dir]}</option>))}
                 </Select>
               )}
+              {control && searchable && <span className="ev-count" data-ev-count="">{count}</span>}
               {groups.length > 0 && (
                 <Select aria-label={groupLabel} className={FIELD_CLS} value={group} onChange={(e) => change(setGroup)(e.target.value)}>
                   <option value="">{groupLabel}</option>

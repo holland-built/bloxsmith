@@ -35,7 +35,7 @@
           - text: ""
           - strong: /\d+%/
       - listitem:
-        - 'button /Review: 2 subnets close to full; 1 is \d+% full or more Open on 1 of the last \d+ days 2/':
+        - 'button /Review: 2 subnets close to full; 1 is \d+% full or more First seen today\. Earlier days: no record\. 2/':
           - text: ""
           - strong: "2"
     - status

@@ -591,12 +591,38 @@ test('the list filter counts its own lines, keeps the rank order and the choice 
   assert.equal(model.filterWord('sev:note'), 'Note')
 })
 
-test('a trend is drawn only from a recorded start, one mark a day, oldest first', () => {
-  const now = new Date(2026, 0, 10, 12)
-  const at = (day, hour) => new Date(2026, 0, day, hour).getTime() / 1000
-  assert.equal(model.openDays(null, now), null)
-  assert.equal(model.openDays(undefined, now), null)
-  assert.deepEqual(model.openDays(at(8, 23), now), [...Array(7).fill(false), true, true, true])
-  assert.deepEqual(model.openDays(at(10, 11), now), [...Array(9).fill(false), true])
-  assert.deepEqual(model.openDays(0, now), Array(10).fill(true))
+test('a trend says only the first sight and that it is open now, never the days between', () => {
+  const now = new Date(2026, 5, 10, 12)
+  const at = (day, hour, month = 5) => new Date(2026, month, day, hour).getTime() / 1000
+  for (const none of [null, undefined, 0]) assert.equal(model.firstSeen(none, now), null)
+  const marks = (...on) => Array.from({ length: 10 }, (_, i) => on.includes(i))
+  assert.deepEqual(model.firstSeen(at(7, 23), now), { marks: marks(6, 9), words: 'First seen Jun 7, still open. Other days: no record.' })
+  assert.deepEqual(model.firstSeen(at(10, 1), now), { marks: marks(9), words: 'First seen today. Earlier days: no record.' })
+  // Older than the ten days: only today is known.
+  assert.deepEqual(model.firstSeen(at(3, 5, 1), now), { marks: marks(9), words: 'First seen Feb 3, still open. Other days: no record.' })
+  assert.match(model.firstSeen(new Date(2025, 11, 30).getTime() / 1000, now).words, /^First seen Dec 30, 2025, still open/)
+  // A server clock a little ahead is still today.
+  assert.match(model.firstSeen(at(10, 13), now).words, /^First seen today/)
+})
+
+test('a network that only rounds to 90% is named beside the count that leaves it out', () => {
+  const ipam = (n) => ({ name: 'IPAM', n, nearlyFull: 1, href: '#network', issues: [] })
+  const read = (subnets, n) => key('subnets', { board: { ...boardOf(subnets, [ipam(n)], { subnets: 500 }) }, services: [] })
+  const zero = read([nearly], 0)
+  assert.equal(zero.value, 0)
+  assert.match(zero.line, /1 more rounds to 90%/)
+  assert.match(zero.tip, /1 more rounds to 90%/)
+  assert.match(read([nearly, net(6, 249), { ...nearly, id: 9, addr: '10.0.9.0' }], 1).line, /2 more round to 90%/)
+  // Counted by Infoblox, or a link network the list leaves out: nothing to add.
+  assert.doesNotMatch(read([net(6, 249), tiny], 2).line ?? '', /round/)
+})
+
+test('a filter says which line is a total, so its lines and the heading agree', () => {
+  const network = { key: 'network:1', service: 'IPAM', network: nearly }
+  const other = { key: 'dns-x', service: 'DNS' }
+  assert.equal(model.addsUpWords([network, FULL_LINE], [network, FULL_LINE, other]), ' One line is a total.')
+  assert.equal(model.addsUpWords([FULL_LINE], [FULL_LINE, other], 900), ' One line is a total.')
+  assert.equal(model.addsUpWords([other], [network, FULL_LINE, other]), '')
+  // With no network behind it the heading counts the line itself.
+  assert.equal(model.addsUpWords([FULL_LINE], [FULL_LINE]), '')
 })

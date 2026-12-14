@@ -236,8 +236,8 @@ test('a trend is drawn only for a problem with a recorded start, and Novice has 
   await expect(list(page).locator('[data-trend]')).toHaveCount(1);
   const trend = line(page, 'dns-three-days').locator('[data-trend]');
   await expect(trend.locator('i')).toHaveCount(10);
-  await expect(trend.locator('i.warn')).toHaveCount(4);
-  await expect(line(page, 'dns-three-days')).toHaveAccessibleName(/Open on 4 of the last 10 days/);
+  await expect(trend.locator('i.warn')).toHaveCount(2);
+  await expect(line(page, 'dns-three-days')).toHaveAccessibleName(/First seen Dec 29, 2025, still open\. Other days: no record\./);
   await press(page, 'Novice');
   await expect(list(page).locator('[data-trend]')).toHaveCount(0);
 });
@@ -270,17 +270,43 @@ test('a read line that leaves the filter says so, a filter with nothing left is 
   await expect(list(page).locator('.ev-detail, .ev-list').getByText('No longer in this list.').or(list(page).getByText('No issue in this list is Hosts now.')).first()).toBeVisible();
   await expect(list(page).locator('[data-verdict]')).not.toContainText(/Nothing needs action|healthy/);
   await expect(filtered(page)).toContainText(/Showing 0 of \d+ lines: Hosts only\./);
+  await expect(filter(page)).toHaveValue('svc:Hosts');
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(filter(page)).toHaveValue('');
   await expect(filtered(page)).toHaveCount(0);
+});
+
+test('a filter left behind on another page is not there for the next account', async ({ page }) => {
+  await world(page); await open(page);
+  await filter(page).selectOption('svc:IPAM');
+  await page.evaluate(() => { location.hash = '#help'; });
+  await expect(list(page)).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await page.evaluate(() => { location.hash = '#overview'; });
+  await expect(lines(page).first()).toBeVisible(SLOW);
+  await expect(filter(page)).toHaveValue('');
 });
 
 test('with 40 problems the filter is still there beside Find', async ({ page }) => {
   await world(page);
   await page.route('**/api/incidents', (r) => json(r, INCIDENTS(Array.from({ length: 40 }, (_, i) => ({ key: `dns-${i}`, category: `dns-${i}`, severity: 'medium', count: 1, message: `problem ${i}` })))));
   await open(page);
-  await expect(list(page).getByRole('searchbox', { name: 'Find a problem' })).toBeVisible();
+  const find = list(page).getByRole('searchbox', { name: 'Find a problem' });
+  await expect(find).toBeVisible();
   await expect(filter(page)).toHaveCount(1);
+  await filter(page).evaluate((el) => { (el as any).sameBox = true; });
+  const corner = (await filter(page).boundingBox())!;
+  // Text in Find and a filter that leaves a few: the box stays, with the keyboard on it.
+  await find.fill('problem');
+  await filter(page).focus();
+  await filter(page).selectOption('sev:note');
+  await expect(filter(page)).toBeFocused();
+  expect(await filter(page).evaluate((el) => (el as any).sameBox)).toBe(true);
+  const now = (await filter(page).boundingBox())!;
+  expect([now.x, now.y]).toEqual([corner.x, corner.y]);
+  await filter(page).selectOption('');
+  await expect(filter(page)).toBeFocused();
+  await find.fill('');
   await filter(page).selectOption('sev:note');
   await expect(lines(page)).toHaveCount(1);
   await filtered(page).getByRole('button', { name: 'Show all' }).click();

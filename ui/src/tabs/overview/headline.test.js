@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as model from './model.js'
+import { mergeVia } from '../../lib/via.js'
 
 const read = name => {
   const source = readFileSync(new URL(name, import.meta.url), 'utf8')
@@ -11,7 +12,7 @@ const read = name => {
   assert.deepEqual(errors, [])
   return code
 }
-const world = () => ({ ...model, React: { Fragment: 'fragment' }, Card: 'card', Tip: 'tip', Chart: 'chart', PageTitle: 'h1', OverviewActions: 'actions', Select: 'select', FIELD_CLS: 'field', FIRST_ROWS: 25, Mark: 'mark',
+const world = () => ({ ...model, React: { Fragment: 'fragment' }, Card: 'card', Tip: 'tip', Chart: 'chart', PageTitle: 'h1', OverviewActions: 'actions', Select: 'select', FIELD_CLS: 'field', mergeVia, Mark: 'mark',
   EvidenceList: 'evidence-list', Evidence: 'evidence', FailedSource: 'failed-source', Sign: 'sign', FoldMark: 'fold-mark',
   PAGE_NAMES: { daily: 'Morning review' }, useView: () => 'advanced', setView() {}, formatTime: String, formatWhen: String,
   useMemo: fn => fn(), useEffect() {}, useRef: current => ({ current }), useState: init => [typeof init === 'function' ? init() : init, () => {}],
@@ -81,4 +82,17 @@ test('key link names include the number and a screen-reader severity word', () =
   const labels = link.props['aria-labelledby'].split(' ')
   assert.equal(labels.map(id => words(nodes(link, node => node.props.id === id)[0])).join(' '), 'Critical: Hosts not online 3 of 10')
   assert.equal(nodes(link, node => node.type === 'chart')[0].props.type, 'shareBar')
+})
+
+test('the key numbers name every source they use, so one number by API is never called MCP', () => {
+  const mcp = { mcp: 1, api: 0 }
+  const tree = drawNumbers({ ...props(), panelId: 'overview-key-numbers', board: { ...props().board, via: mcp }, dns: { via: { mcp: 0, api: 2, why: 'x' } }, threats: { via: { mcp: 0, api: 1 } } })
+  assert.equal(tree.props.via.mcp, 1)
+  assert.equal(tree.props.via.api, 3)
+})
+
+test('the filter kept for Back is dropped on a change of account, also with Overview closed', () => {
+  const heard = []
+  vm.runInNewContext(read('./Briefing.jsx'), { ...world(), window: { addEventListener: (name, fn) => heard.push([name, fn]) } })
+  assert.deepEqual(heard.map(([name]) => name), ['bx:tenant-changed'])
 })

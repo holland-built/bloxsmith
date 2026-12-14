@@ -1,6 +1,7 @@
 import Chart from '../../components/Chart.jsx'
 import { Card } from '../../components/ui.jsx'
 import Tip from '../../components/Tip.jsx'
+import { mergeVia } from '../../lib/via.js'
 import { keyNumbers } from './model.js'
 
 const SEV_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note', ok: 'Healthy', none: 'Not checked' }
@@ -21,7 +22,7 @@ export function Mark({ sev }) {
 // hides like the others. Each number opens its page.
 export default function KeyNumbers({ panelId, board, services, dns, threats }) {
   return (
-    <Card panelId={panelId} via={board.via} span={6} title="Five key numbers">
+    <Card panelId={panelId} via={mergeVia([board.via, dns.via, threats.via])} span={6} title="Five key numbers">
       <div className="ov-look ov-keys-box" data-tip-align="start" data-tip-narrow="">
         <section aria-label="Key numbers" className="ov-keys">
           {keyNumbers({ board, services, dns, threats }).map(item => <Tip as="a" key={item.key} data-key={item.key} href={item.href}

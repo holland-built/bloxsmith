@@ -83,7 +83,7 @@ The buttons under the page name start the jobs people use most. Present a demo o
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
 
-In Advanced, the list has a filter by urgency or service. A line with ten small marks shows its trend: each filled mark is a day the problem was open, newest on the right. A problem nobody dated has no trend. In Novice, Filter and trends in Advanced above the list opens both.
+In Advanced, the list has a filter by urgency or service. A line with ten small marks covers the last ten days, newest on the right: the filled marks are the day the problem was first seen and today. An empty mark means no record, not a day without the problem. A problem nobody dated has no marks. In Novice, Filter and trends in Advanced above the list opens both.
 
 Five key numbers, the first panel, shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
 

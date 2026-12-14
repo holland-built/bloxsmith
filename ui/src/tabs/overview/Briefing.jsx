@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Tip from '../../components/Tip.jsx'
 import Select from '../../components/ax/Select.jsx'
 import { FIELD_CLS } from '../../components/ui.jsx'
-import { allClear, changeSummary, checkedAt, filterOptions, filterWord, fullestNetwork, inFilter, openDays, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
+import { addsUpWords, allClear, changeSummary, checkedAt, filterOptions, filterWord, fullestNetwork, firstSeen, inFilter, provenVerdict, withNetworks, changeWords, emptyListWords, fullestRow, licenseSummary, listHeading, newIssuesWords, pageVerdict, problemRow, rankProblems, securityWords, uncheckedServices, unsureHosts, unsureHostWords } from './model.js'
 import './Briefing.css'
 import { Evidence, FailedSource, FoldMark, Sign } from './Evidence.jsx'
 import { Mark } from './KeyNumbers.jsx'
@@ -10,7 +10,6 @@ import EvidenceList from '../../components/EvidenceList.jsx'
 import { formatTime, formatWhen } from '../../lib/dates.js'
 import { PAGE_NAMES } from '../../lib/pageNames.js'
 import { setView, useView } from '../../lib/view.js'
-import { FIRST_ROWS } from '../../lib/evidenceRows.js'
 import { PageTitle } from '../../components/kit.jsx'
 import OverviewActions from '../../components/OverviewActions.jsx'
 
@@ -57,16 +56,17 @@ const STATE_KEY = 'overview'
 
 // The filter in use, kept while the app is open, so Back finds the list as it was.
 let keptFilter = ''
+// One account's filter is not the next one's, also while another page is open.
+if (typeof window !== 'undefined') window.addEventListener('bx:tenant-changed', () => { keptFilter = '' })
 
-/** The last 10 days of one problem: filled on each day it was open. Only for a problem with a date. */
-function Trend({ days, sev, shown }) {
+/** The last 10 days of one problem: filled on the day it was first seen and today. Only for a problem with a date. */
+function Trend({ trend, sev, shown }) {
   // Novice keeps the room for it, so a switch never changes how a name wraps.
-  if (!shown) return <span className="br-trend" aria-hidden="true">{days.map((_, i) => <i key={i} />)}</span>
-  const words = `Open on ${days.filter(Boolean).length} of the last ${days.length} days`
+  if (!shown) return <span className="br-trend" aria-hidden="true">{trend.marks.map((_, i) => <i key={i} />)}</span>
   return (
-    <span className="br-trend" title={words} data-trend="">
-      {days.map((open, i) => <i key={i} className={`ov-day ${open ? sev : 'none'}`} aria-hidden="true" />)}
-      <span className="sr-only">{words}</span>
+    <span className="br-trend" title={trend.words} data-trend="">
+      {trend.marks.map((known, i) => <i key={i} className={`ov-day ${known ? sev : 'none'}`} aria-hidden="true" />)}
+      <span className="sr-only">{trend.words}</span>
     </span>
   )
 }
@@ -98,7 +98,6 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
     el?.focus({ preventScroll: true })
     setGoOn(false)
   }, [goOn])
-  // One account's filter is not the next one's.
   useEffect(() => {
     const clear = () => setFilter('')
     window.addEventListener('bx:tenant-changed', clear)
@@ -113,9 +112,9 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
   useEffect(() => { if (inList) setHeld(reading) }, [inList, reading])
   const rows = fullest ? [fullestRow(fullest, { loaded: subnets.length, total: totals.subnets })] : kept.map((r) => {
     const row = problemRow(r)
-    const days = openDays(r.seen, new Date(nowMs))
+    const trend = firstSeen(r.seen, new Date(nowMs))
     const extra = r.isNew ? <em className="br-new">New</em> : row.extra
-    return { ...row, lead: <Sign service={r.service} sev={r.sev} />, extra: days ? <>{extra}<Trend days={days} sev={r.sev} shown={advanced} /></> : extra }
+    return { ...row, lead: <Sign service={r.service} sev={r.sev} />, extra: trend ? <>{extra}<Trend trend={trend} sev={r.sev} shown={advanced} /></> : extra }
   })
   const failed = sources.filter((s) => s.state === 'failed' || s.state === 'stale' || (s.state === 'partial' && Array.isArray(s.partial)))
   const settled = !board.reading && sources.every((s) => s.state !== 'loading')
@@ -162,7 +161,8 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
       heading={calm
         ? <span id="br-look" data-verdict="">Nothing needs action{at && ` · checked ${at.toDateString() === new Date(nowMs).toDateString() ? formatTime(at) : formatWhen(at)}`}</span>
         : <span id="br-look" className={`br-verdict ${heading.tone}`}><span data-verdict="">{heading.word}</span> <span className="br-line">{heading.detail}</span></span>}
-      aside={calm ? `${checked.length} readings checked` : control}
+      aside={calm ? `${checked.length} readings checked` : undefined}
+      control={!calm && (ranked.length > 0 || filtering) ? control : undefined}
       goneText={filtering && held === reading ? 'No longer in this list.' : undefined}
       rows={rows}
       loading={verdict.word === 'Checking'}
@@ -171,9 +171,7 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
       emptyText={<span data-empty-list="">{calm ? 'No network has sent a fullness reading.' : filtering && ranked.length ? `No issue in this list is ${filterWord(filtering)} now.` : emptyListWords(services, verdict)}</span>}
       renderDetail={rows.length ? ({ raw: r }) => <Evidence key={r.key} r={r} board={board} /> : undefined}
       notices={[
-        // Past the first 25 the list has its own tools where the filter sits.
-        !calm && kept.length > FIRST_ROWS && <div key="filter" className="br-unread">{control}</div>,
-        filtering && <div key="filtered" className="br-unread" data-filtered=""><p>Showing {kept.length} of {ranked.length} lines: {filterWord(filtering)} only.</p><button type="button" className="br-down-retry" onClick={showAll}>Show all</button></div>,
+        filtering && <div key="filtered" className="br-unread" data-filtered=""><p>Showing {kept.length} of {ranked.length} lines: {filterWord(filtering)} only.{addsUpWords(kept, ranked, board.inventory?.totals?.subnetsCrit)}</p><button type="button" className="br-down-retry" onClick={showAll}>Show all</button></div>,
         ...failed.map((s) => <FailedSource key={s.id} source={s} aged={s.id === 'security' && eventWords ? <span data-security-reading="">{eventWords}</span> : null}
         onRetried={({ id, title }) => setRetried({ id, title })} />)]}
       hold={settled}
