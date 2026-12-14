@@ -125,9 +125,9 @@ What it can change: Read only. It shows the latest network and security readings
 4. Review the networks with the fewest free addresses.
 5. Check servers and DNS zones that need attention.
 
-The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. Copy and Print include every line, also the ones a table on the screen leaves out.
+The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
 
-Security Today shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Top Capacity Risks. The page normally refreshes every 30 seconds.
+Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the least room. The page normally refreshes every 30 seconds.
 
 ## Investigate
 
@@ -283,7 +283,7 @@ What it can change: Changes your Infoblox. Resolve and Reopen change an action i
 2. Open an incident to read its details.
 3. Mark it Seen when you have reviewed it.
 
-A filter says how many open incidents it hides. Show all brings them back.
+A filter says how many open incidents it hides. Show all brings them back. When only the first incidents were loaded, the number counts those. A dash for a severity means a check could not finish, so the count is not known.
 
 Seen is saved in this browser for 14 days. It does not close an action in Infoblox.
 

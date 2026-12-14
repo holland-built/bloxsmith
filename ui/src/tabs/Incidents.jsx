@@ -153,7 +153,7 @@ export default function Incidents() {
       <div className="ov-look inc-head">
         <div className="ov-head">
           <PageTitle>Incidents</PageTitle>
-          <UpdatedPill api={incApi} tip="Incidents to triage, by category and severity. The list refreshes every 20 seconds."  />
+          <UpdatedPill api={incApi} tip="Open incidents, by category and severity. The list refreshes every 20 seconds."  />
         </div>
       </div>
       <AboutPage page="Incidents" />
@@ -162,7 +162,7 @@ export default function Incidents() {
             whole Triage table, so the page's answer was the last thing on it.
             panelId sits on the wrapper, not on the Card: SeverityKpis renders a
             different Card on its error branch, and both are the same panel. */}
-        <SeverityKpis panelId="incidents-severity" via={incApi.via} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} severity={severity} onSeverity={setSeverity} />
+        <SeverityKpis panelId="incidents-severity" via={incApi.via} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} severity={severity} onSeverity={setSeverity} degraded={signalsDegraded} />
         <CategoryChips panelId="incidents-categories" via={incApi.via} categories={categories} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} category={category} onCategory={setCategory} degraded={signalsDegraded} meta={incidentsMeta} />
         {/* What to do comes before the rest (the picked look): suggested actions before every incident, beside them where both tables fit. */}
         <SocQueue
@@ -269,7 +269,7 @@ function CategoryChips({ categories: fromServer, signals = [], truncated = false
         />
       ) : categories.length === 0 && degraded ? (
         <FeedUnavailable
-          label="Category check incomplete"
+          label="Categories could not all be checked"
           reason={failed.length ? `Information unavailable for: ${failed.join(', ')}` : undefined}
         />
       ) : categories.length === 0 ? (
@@ -317,7 +317,7 @@ const SEV_TILES = [
 // high are the loudest marks on the page when they are above zero; medium is
 // plain ink with an amber dot; low and every zero stay grey. A tile picks the
 // severity Triage shows, the way a category chip picks a category.
-function SeverityKpis({ signals, truncated, loading, error, panelId, severity, onSeverity }) {
+function SeverityKpis({ signals, truncated, loading, error, panelId, severity, onSeverity, degraded }) {
   const { COLORS } = useChartTheme()
   const counts = { critical: 0, high: 0, medium: 0, low: 0 }
   for (const s of signals) {
@@ -328,8 +328,10 @@ function SeverityKpis({ signals, truncated, loading, error, panelId, severity, o
   const tiles = SEV_TILES.map((c) => {
     const n = counts[c.key]
     const on = severity === c.key
-    const tip = `${n.toLocaleString()} ${c.label.toLowerCase()} of ${total.toLocaleString()}${truncated ? ' shown' : ''}.${on ? ' Triage shows only these; select again to show all.' : n ? ' Select to show only these in Triage.' : ''}`
-    return { c, n, on, tone: n > 0 ? c.tone : 'none', tip }
+    // A check failed, so nothing found is not a count of none.
+    const unknown = degraded && !n
+    const tip = unknown ? `Not known: a check could not finish, so ${c.label.toLowerCase()} incidents may be missing.` : `${n.toLocaleString()} ${c.label.toLowerCase()} of ${total.toLocaleString()}${truncated ? ' shown' : degraded ? ' found' : ''}.${on ? ' The list shows only these; select again to show all.' : n ? ' Select to show only these in the list.' : ''}`
+    return { c, n, on, unknown, tone: n > 0 ? c.tone : 'none', tip }
   })
 
   // A failed fetch leaves `signals` at [], so every count is 0. Printing those
@@ -355,14 +357,14 @@ function SeverityKpis({ signals, truncated, loading, error, panelId, severity, o
       // four tiles are their own labels, so there is no heading to read and the
       // popup used to list it as "incidents-severity".
       panelName="Severity Counts"
-      note={truncated ? 'of shown signals — list is capped' : undefined}
     >
       {loading ? (
         <Skeleton h={88} />
       ) : (
         <div className="ov-look inc-look">
+          {(degraded || truncated) && <p role="status" data-counts-note="" className="text-note mb-1.5">{degraded ? `Counts not known${total ? ' in full' : ''}: a check could not finish.` : 'Counted from the incidents listed below. There are more.'}</p>}
           <div className="inc-kpis" role="group" aria-label="Incidents by severity">
-            {tiles.map(({ c, n, on, tone, tip }) => {
+            {tiles.map(({ c, n, on, unknown, tone, tip }) => {
               return (
                 <button
                   key={c.key}
@@ -376,8 +378,8 @@ function SeverityKpis({ signals, truncated, loading, error, panelId, severity, o
                 >
                   <span className="ov-kpi-in">
                     <span className="ov-kpi-top inc-sev"><i aria-hidden="true" className={`ov-dot ${tone === 'none' ? '' : tone}`} />{c.label}</span>
-                    <span className={`ov-num inc-num ${tone}`}>{n.toLocaleString()}</span>
-                    <span className="ov-muted ov-small">of {total.toLocaleString()}</span>
+                    <span className={`ov-num inc-num ${tone}`}>{unknown ? '—' : n.toLocaleString()}</span>
+                    <span className="ov-muted ov-small">{unknown ? 'Not known' : `of ${total.toLocaleString()}${degraded ? ' found' : ''}`}</span>
                   </span>
                 </button>
               )
@@ -476,7 +478,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
     <Card
       panelId={panelId}
       span={4}
-      title="Triage"
+      title="Open incidents"
       note={filteredBy ? `only ${filteredBy}` : undefined}
       right={
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -520,17 +522,17 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
         <>
           {hidden > 0 && (
             <p role="status" data-hidden-incidents="" className="text-note mb-1.5">
-              {rows.length === 0 ? 'No incidents match. ' : ''}{hidden.toLocaleString()} open {hidden === 1 ? 'incident is' : 'incidents are'} hidden by the filter. <button type="button" className="inc-link" onClick={showAll}>Show all</button>
+              {rows.length === 0 ? 'No incidents match. ' : ''}{hidden.toLocaleString()} {signalsTruncated ? `of the ${signals.length.toLocaleString()} loaded` : 'open'} {hidden === 1 && !signalsTruncated ? 'incident' : 'incidents'} {hidden === 1 ? 'is' : 'are'} hidden by the filter. <button type="button" className="inc-link" onClick={showAll}>Show all</button>
             </p>
           )}
           {degraded && (
             <div className="text-note mb-1.5" style={{ color: COLORS.warn }}>
-              incomplete check — {failedFeeds.length ? `could not read: ${failedFeeds.join(', ')}` : 'one or more checks failed'}, some issues may be missing
+              Not everything could be checked: {failedFeeds.length ? `could not read ${failedFeeds.join(', ')}` : 'one or more checks failed'}. Some incidents may be missing.
             </div>
           )}
           {signalsTruncated && (
             <div className="text-note text-muted mb-1.5">
-              showing {signals.length.toLocaleString()} of {signalsTotal.toLocaleString()} signals — filter to narrow
+              Showing {signals.length.toLocaleString()} of {signalsTotal.toLocaleString()} incidents. Filter to narrow.
             </div>
           )}
           {rows.length > 0 && <DataTable

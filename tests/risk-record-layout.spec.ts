@@ -10,7 +10,8 @@ import { installBaselineWorld } from './page-fixtures';
 // one rule. Incidents now puts its
 // severity tiles first (owner, 2026-11-10): the counts used to sit under the
 // whole Triage table, so the page's answer was the last thing on it. Triage is
-// still the lead table, with the chips that filter it directly above it.
+// now after Suggested actions, what to do before every incident (picked look,
+// step 23).
 //
 // Changes left the record layout on 2026-11-10 for the dashboard look the
 // owner picked (soft round cards, as on Overview). It still keeps "Worth a
@@ -19,7 +20,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const CASES = [
   { tab: 'security', first: ['security-triage-inbox'], lead: 'security-triage-inbox' },
-  { tab: 'incidents', first: ['incidents-severity', 'incidents-categories', 'incidents-triage'], lead: 'incidents-triage' },
+  { tab: 'incidents', first: ['incidents-severity', 'incidents-categories', 'incidents-soc-queue', 'incidents-triage'], lead: 'incidents-triage' },
   { tab: 'audit', first: ['audit-log'], lead: 'audit-log' },
 ];
 

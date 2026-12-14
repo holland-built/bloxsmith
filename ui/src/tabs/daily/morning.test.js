@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boardFrom, tiles } from '../overview/board.js'
-import { keyNumbers, nearlyFullCount, rankProblems, withNetworks } from '../overview/model.js'
-import { asText, dayOf, keepToday, morningAnswer, morningBoard, morningCounts, newSince, wrongNow } from './morning.js'
+import { keyNumbers, listHeading, nearlyFullCount, pageVerdict, rankProblems, withNetworks } from '../overview/model.js'
+import { asText, dayOf, earlierDay, keepToday, morningAnswer, morningBoard, morningCounts, newSince, wrongNow } from './morning.js'
 
 const feed = (data, over = {}) => ({ loading: false, error: null, data, readAtRef: { current: null }, refetch() {}, ...over })
 const net = (id, used, util) => ({ id, addr: `10.${id}.0.0`, cidr: 24, total: 1000, used, util })
@@ -45,7 +45,7 @@ test('the same hosts, networks and events give the same counts and words as Over
 test('an incident only Overview reads never turns this page into an all clear about it', () => {
   const quiet = morningAnswer(morning(payload(QUIET), QUIET_SEC))
   assert.equal(quiet.state, 'clear')
-  assert.equal(quiet.words, 'Nothing found in hosts, networks, DNS zones and security events')
+  assert.equal(quiet.words, 'Nothing found in hosts, networks, DNS zones and the last hour of security events')
   assert.doesNotMatch(quiet.words, /all clear|healthy|incidents|services/i)
 })
 
@@ -60,6 +60,8 @@ test('"Nothing found" needs every reading, whole and fresh', () => {
     ['security capped', state(payload(QUIET), { ...QUIET_SEC, truncated: true, counted: 50 }), /only the latest 50 events/],
     ['hosts cut short', state(payload({ ...QUIET, totals: { subnetsCrit: 0, hosts: 9 } }), QUIET_SEC), /1 loaded of 9/],
     ['zones failed', state(payload({ ...QUIET, meta: { zones: 'error' } }), QUIET_SEC), /DNS zones could not all be read/],
+    ['zone list cut short', state({ ...payload(QUIET), _cut: { zones: 5000 } }, QUIET_SEC), /^DNS zones: only the first 5,000 were read\.$/],
+    ['security without counts', state(payload(QUIET), { ...QUIET_SEC, counts: undefined }), /Security could not be read/],
     ['a host in no known state', state(payload({ ...QUIET, hosts: [{ id: 'h', name: 'x', status: 'degraded' }] }), QUIET_SEC), /not confirmed as working/],
   ]) {
     assert.equal(answer.state, 'unsure', why)
@@ -104,4 +106,88 @@ test('a reading that was not whole is never compared or kept as if it were', () 
 
 test('the copied text keeps every line, under its heading', () => {
   assert.equal(asText([{ title: 'A', lines: ['1', '2'] }, { title: 'B', lines: ['3'] }]), 'A\n- 1\n- 2\n\nB\n- 3')
+})
+
+test('networks 90% full need action on Overview too, with or without an incident', () => {
+  const inc = { incidents: [{ category: 'subnet-utilization', entity_type: 'subnet', severity: 'warn', count: 2, message: '2 subnets' }], signals: [] }
+  for (const ov of [overview(payload()), overview(payload(), SEC, inc)]) {
+    const ipam = tiles(ov).find((t) => t.name === 'IPAM').v
+    assert.deepEqual([ipam.word, ipam.sev], ['Needs action', 'crit'])
+    const rows = withNetworks(rankProblems(ov, 0), ov).filter((r) => r.service === 'IPAM')
+    assert.deepEqual([...new Set(rows.map((r) => r.sev))], ['crit'])
+    assert.equal(pageVerdict(tiles(ov)).word, 'Needs action')
+  }
+  // From 70% is still worth a look only.
+  const calm = overview(payload({ subnets: [net(1, 750, 75)], totals: { subnetsCrit: 0, subnetsWarn: 1 } }), SEC, inc)
+  assert.equal(tiles(calm).find((t) => t.name === 'IPAM').v.sev, 'warn')
+})
+
+test('Morning review and Overview count the same number of things', () => {
+  const many = payload({ subnets: Array.from({ length: 14 }, (_, i) => net(i + 1, 950, 95)), totals: { subnetsCrit: 14, subnetsWarn: 14 } })
+  for (const data of [many, payload()]) {
+    const ov = overview(data)
+    const services = tiles(ov)
+    const heading = listHeading(pageVerdict(services), withNetworks(rankProblems(ov, 0), ov), services, data._totals.subnetsCrit)
+    assert.equal(morningAnswer(morning(data), 0).words.split(' ')[0], heading.detail.split(' ')[0])
+  }
+  assert.equal(morningAnswer(morning(many), 0).words, '17 things to look at')
+})
+
+test("a zone with issues is an open issue on Overview's DNS row, once, as Morning review counts it", () => {
+  const dns = (b) => b.board.find((r) => r.name === 'DNS')
+  const ov = overview(payload())
+  assert.deepEqual(dns(ov).issues.map((r) => [r.title, r.sev, r.href]), [['1 DNS zone with issues', 'warn', '#dns?issues=1']])
+  assert.equal(tiles(ov).find((t) => t.name === 'DNS').v.word, 'Review')
+  const raised = overview(payload(), SEC, { incidents: [{ category: 'dns-ttl-anomaly', entity_type: 'zone', severity: 'warn', count: 1, message: '1 dns ttl anomaly' }], signals: [] })
+  assert.deepEqual(dns(raised).issues.map((r) => r.title), ['1 DNS zone with issues'])
+  assert.ok(morningAnswer(morning(payload())).problems.some((p) => p.title === '1 DNS zone with issues'))
+  assert.equal(dns(overview(payload({ zones: [] }))).issues.length, 0)
+  assert.equal(overview({ ...payload(QUIET), _cut: { zones: 5000 } }).noneLabel.DNS, 'none among the first 5,000 zones')
+})
+
+test('an answer marked ok without its counts is not an all clear on Overview either', () => {
+  const ov = overview(payload(QUIET), { ...QUIET_SEC, counts: {} })
+  assert.equal(tiles(ov).find((t) => t.name === 'Security').v.word, 'Not checked')
+})
+
+test('each line says its period, "network", and "full" at 100%', () => {
+  const titles = (data, sec) => morningAnswer(morning(data, sec)).problems.map((p) => p.title)
+  assert.ok(titles(payload()).includes('3 critical or high security events in the last hour'))
+  assert.ok(titles(payload(), { ...SEC, truncated: true, complete: false, counted: 50 }).includes('3 critical or high security events in the latest 50 events, within the last hour'))
+  assert.deepEqual(titles(payload({ subnets: [net(1, 1000, 100), net(2, 950, 95)], totals: { subnetsCrit: 2 } })).filter((t) => /full/.test(t)), ['10.1.0.0/24 is full', '10.2.0.0/24 is nearly full'])
+  const links = payload({ subnets: [{ ...net(1, 8, 100), cidr: 29, total: 8 }], totals: { subnetsCrit: 1 } })
+  assert.ok(titles(links).includes('1 network is 90% full or more'))
+  assert.doesNotMatch(titles(links).join(), /subnet/)
+})
+
+test('one address twice is told apart by the name or the site given to each', () => {
+  const data = payload({ subnets: [{ ...net(1, 950, 95), name: 'Lab' }, { ...net(1, 950, 95), id: 2, name: '10.1.0.0', site: 'Leeds' }], totals: { subnetsCrit: 2 } })
+  const board = morning(data)
+  assert.deepEqual(morningAnswer(board).problems.filter((p) => p.key.startsWith('network:')).map((p) => p.title), ['10.1.0.0/24 (Lab) is nearly full', '10.1.0.0/24 (Leeds) is nearly full'])
+  assert.deepEqual(wrongNow(board).networks.map((n) => n.name), ['10.1.0.0/24 (Lab)', '10.1.0.0/24 (Leeds)'])
+})
+
+test('new networks are the ones exactly 90% full, without the tiny ones, and a cut zone list is not compared', () => {
+  const data = payload({ subnets: [net(1, 950, 95), net(2, 896, 90), { ...net(3, 8, 100), cidr: 29, total: 8 }] })
+  assert.deepEqual(wrongNow(morning(data)).networks.map((n) => n.name), ['10.1.0.0/24'])
+  assert.equal('zones' in wrongNow(morning({ ...data, _cut: { zones: 5000 } })), false)
+})
+
+test('a failed reading on the next day says Not compared and keeps what was kept', () => {
+  const kept = keepToday(null, wrongNow(morning(payload())), JAN1)
+  const day2 = JAN1 + 24 * HOUR
+  assert.equal(keepToday(kept, {}, day2), kept)
+  const since = newSince(earlierDay(kept, day2), {}, day2)
+  assert.match(since.compared, /^Not compared\. The last full reading in this browser is from /)
+  assert.deepEqual(since.kinds.map((k) => k.words), Array(3).fill('Not compared: not read in full now'))
+  assert.equal(keepToday(null, {}, JAN1), null)
+})
+
+test('a kept day that has not come yet is dropped', () => {
+  const later = { day: '2026-03-01', read: { hosts: { at: JAN1, ids: [] } } }
+  const past = { day: '2025-12-31', read: { hosts: { at: JAN1 - 24 * HOUR, ids: [] } } }
+  assert.equal(earlierDay({ today: later, before: null }, JAN1), null)
+  assert.equal(earlierDay({ today: later, before: past }, JAN1).day, '2025-12-31')
+  const kept = keepToday({ today: later, before: past }, wrongNow(morning(payload())), JAN1)
+  assert.deepEqual([kept.today.day, kept.before.day], ['2026-01-01', '2025-12-31'])
 })

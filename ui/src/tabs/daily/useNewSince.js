@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isAccount, useWriteTarget } from '../../lib/writeTarget.js'
-import { keepToday, newSince, wrongNow } from './morning.js'
+import { earlierDay, keepToday, newSince, NO_ACCOUNT, wrongNow } from './morning.js'
 
 const keyFor = (tenant) => `bx:morning:${tenant}`
 function load(tenant) {
@@ -10,9 +10,13 @@ function save(tenant, kept) {
   try { localStorage.setItem(keyFor(tenant), JSON.stringify(kept)) } catch { /* storage off: nothing to compare with tomorrow */ }
 }
 
-/** Today's problems against the last earlier day's, for the account the rows belong to. */
+/**
+ * Today's problems against the last earlier day's, for the account the rows
+ * belong to. `board` must hold nothing from the account before (useAccountFeed).
+ */
 export function useNewSince(board) {
-  const { data } = useWriteTarget()
+  const target = useWriteTarget()
+  const { data } = target
   const tenant = data?.known ? data.tenant : ''
   // After a switch the rows are the new account's before its name is read again.
   const [moved, setMoved] = useState('')
@@ -21,17 +25,20 @@ export function useNewSince(board) {
     window.addEventListener('bx:tenant-changed', on)
     return () => window.removeEventListener('bx:tenant-changed', on)
   }, [])
-  const sure = !!tenant && (!moved || isAccount(tenant, moved)) && !!board.data
   const payload = board.data
+  // A read that failed with nothing to show is still compared, as "Not compared".
+  const sure = !!tenant && (!moved || isAccount(tenant, moved)) && (!!payload || board.feedDown)
   const old = board.inventoryStale
   const read = useMemo(() => {
     if (!sure) return null
     const ms = Date.now()
     const now = wrongNow(board)
-    const kept = keepToday(load(tenant), now, ms)
-    return { tenant, kept, since: newSince(kept.before, now, ms) }
+    const was = load(tenant)
+    const kept = keepToday(was, now, ms)
+    return { tenant, kept: kept === was ? null : kept, since: newSince(earlierDay(was, ms), now, ms) }
     // One reading is compared once: a render caused by the clock is not a reading.
   }, [sure, tenant, payload, old]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (read) save(read.tenant, read.kept) }, [read])
-  return read?.since ?? null
+  useEffect(() => { if (read?.kept) save(read.tenant, read.kept) }, [read])
+  if (read) return read.since
+  return target.error || (data && !tenant) ? NO_ACCOUNT : null
 }

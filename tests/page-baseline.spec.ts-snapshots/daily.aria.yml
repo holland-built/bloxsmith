@@ -17,11 +17,11 @@
         - link "1 of 3 hosts is not online":
           - /url: "#infra?status=offline"
       - listitem:
-        - link "3 critical or high security events":
-          - /url: "#security?severity=high"
-      - listitem:
         - link "10.30.0.0/24 is nearly full":
           - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+      - listitem:
+        - link "3 critical or high security events in the last hour":
+          - /url: "#security?severity=high"
       - listitem:
         - link "1 DNS zone with issues":
           - /url: "#dns?issues=1"
@@ -32,7 +32,7 @@
   - heading "Open issues" [level=2]
   - 'button "About: Open issues"': "About: ⓘ"
   - 'button "Options: Open issues"'
-  - link "Subnets":
+  - link "Networks":
     - /url: "#network?minUtil=90&links=1"
   - text: /Needs action 1 \d+% full or more of 3/
   - link "Hosts":
@@ -41,9 +41,9 @@
   - link "DNS zones":
     - /url: "#dns?issues=1"
   - text: Review 1 with issues of 2
-  - heading "Security today" [level=2]
-  - 'button "About: Security today"': "About: ⓘ"
-  - 'button "Options: Security today"'
+  - heading "Security, last hour" [level=2]
+  - 'button "About: Security, last hour"': "About: ⓘ"
+  - 'button "Options: Security, last hour"'
   - term: critical
   - definition: "1"
   - term: high
@@ -56,10 +56,10 @@
   - definition: /\d+/
   - term: logged
   - definition: "8"
-  - heading "Top capacity risks" [level=2]
-  - text: /least room left top \d+/
-  - 'button "About: Top capacity risks"': "About: ⓘ"
-  - 'button "Options: Top capacity risks"'
+  - heading "Networks with the least room" [level=2]
+  - text: /top \d+/
+  - 'button "About: Networks with the least room"': "About: ⓘ"
+  - 'button "Options: Networks with the least room"'
   - table:
     - rowgroup:
       - row "Network Site Used % Used Free":

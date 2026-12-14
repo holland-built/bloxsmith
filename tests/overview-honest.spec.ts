@@ -38,9 +38,9 @@ test('subnets 90% full with no incident yet are on the list and the IPAM row, ma
   await installBaselineWorld(page);
   await page.route('**/api/incidents*', (r) => json(r, { incidents: [], signals: [] }));
   await page.goto('/#overview');
-  await expect(today(page, 'IPAM')).toHaveClass(/\bwarn\b/, { timeout: 20_000 });
+  await expect(today(page, 'IPAM')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });
   await expect(key(page, 'subnets')).toContainText(/1\s*of 3/);
-  await expect(key(page, 'subnets').locator('.br-mark')).toHaveClass(/\bwarn\b/);
+  await expect(key(page, 'subnets').locator('.br-mark')).toHaveClass(/\bcrit\b/);
   // The one full subnet has a line of its own, so the line that would count it is not repeated.
   await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('10.30.0.0/24');
   await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('98%');

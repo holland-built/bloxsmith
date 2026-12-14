@@ -28,7 +28,7 @@ test('Incidents lists the critical one first, by name, in plain words', async ({
     signals_degraded: false, signals_total: 4, signals_truncated: false, snoozes: {},
   })));
   await page.goto('/#incidents');
-  const triage = page.locator('[data-panel-id]').filter({ has: page.getByRole('heading', { name: 'Triage' }) });
+  const triage = page.locator('[data-panel-id]').filter({ has: page.getByRole('heading', { name: 'Open incidents' }) });
   const firstRow = triage.getByRole('row').nth(1);
   await expect(firstRow).toContainText('602 of 602 DNS zones not signed (DNSSEC)');
   await expect(firstRow).toContainText('All DNS zones');

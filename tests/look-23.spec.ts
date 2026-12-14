@@ -29,7 +29,7 @@ test('All clear in the morning follows Overview: only what was read, whole and f
   await page.route('**/api/data*', (r) => json(r, data));
   await page.route('**/api/hub/security*', (r) => json(r, sec));
   await page.goto('/#daily');
-  await expect(answer(page)).toHaveText('Nothing found in hosts, networks, DNS zones and security events', SLOW);
+  await expect(answer(page)).toHaveText('Nothing found in hosts, networks, DNS zones and the last hour of security events', SLOW);
   await expect(page.getByText(/all clear/i)).toHaveCount(0);
   await expect(page.locator('.dy-answer').getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '#overview');
 
@@ -42,6 +42,92 @@ test('All clear in the morning follows Overview: only what was read, whole and f
   data = { ...quiet(), _meta: { ...quiet()._meta, zones: 'error' } };
   await page.reload();
   await expect(page.locator('[data-morning-note]')).toContainText(['DNS zones could not all be read.'], SLOW);
+  await expect(answer(page)).toHaveAttribute('data-morning-answer', 'unsure');
+});
+
+const paper = (page: Page) => page.locator('.dy-paper li');
+const browserPrint = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); });
+
+test("the browser's own print says only that it is still checking until both readings are in", async ({ page }) => {
+  await installBaselineWorld(page);
+  const release: Record<string, () => void> = {};
+  for (const [name, body] of [['data', quiet()], ['hub/security', QUIET_SEC]] as const) {
+    const open = new Promise<void>((done) => { release[name] = done; });
+    await page.route(`**/api/${name}*`, async (r) => { await open; await json(r, body).catch(() => {}); });
+  }
+  await page.goto('/#daily');
+  await expect(answer(page)).toHaveText('Checking…', SLOW);
+  const WAIT = ['Still checking. Print again when the page has loaded.'];
+  await browserPrint(page);
+  await expect(paper(page)).toHaveText(WAIT);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  release.data();
+  await expect(panel(page, 'daily-open-issues').locator('[data-daily-tile]')).toHaveCount(3, SLOW);
+  await browserPrint(page);
+  await expect(paper(page)).toHaveText(WAIT);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  release['hub/security']();
+  await expect(answer(page)).toContainText('Nothing found in hosts', SLOW);
+  await browserPrint(page);
+  await expect(paper(page).filter({ hasText: 'All hosts online' })).toHaveCount(1);
+});
+
+test('an empty list speaks only for what was loaded, on screen and on paper', async ({ page }) => {
+  await installBaselineWorld(page);
+  let data: any = { ...quiet(), _cut: { zones: 5000 } };
+  data._totals = { ...data._totals, hosts: 1200 };
+  await page.route('**/api/data*', (r) => json(r, data));
+  await page.route('**/api/hub/security*', (r) => json(r, QUIET_SEC));
+  await page.goto('/#daily');
+  const hosts = panel(page, 'daily-hosts-attention');
+  const zones = panel(page, 'daily-dns-zone-issues');
+  await expect(hosts).toContainText('None offline among the 1 loaded of 1,200', SLOW);
+  await expect(zones).toContainText('None with issues among the first 5,000 zones');
+  await expect(page.locator('[data-daily-tile="zones"]')).toContainText('Partly checked');
+  await expect(page.locator('[data-morning-note]').filter({ hasText: 'DNS zones: only the first 5,000 were read.' })).toHaveCount(1);
+  await expect(answer(page)).toHaveText('Nothing found so far, but not everything could be checked');
+  await browserPrint(page);
+  await expect(paper(page).filter({ hasText: /^None offline among the 1 loaded of 1,200$/ })).toHaveCount(1);
+  await expect(paper(page).filter({ hasText: /All hosts online|No DNS zone issues/ })).toHaveCount(0);
+
+  data = { ...quiet(), hosts: [], zones: [], _totals: { ...quiet()._totals, hosts: 0 } };
+  await page.reload();
+  await expect(hosts).toContainText('No hosts found', SLOW);
+  await expect(zones).toContainText('No DNS zones found');
+  await expect(page.getByText('All hosts online')).toHaveCount(0);
+});
+
+test('a count that was not read in full is unavailable, never None found', async ({ page }) => {
+  await installBaselineWorld(page);
+  const { subnetsCrit: _c, ...totals } = quiet()._totals as any;
+  await page.route('**/api/data*', (r) => json(r, { ...quiet(), _totals: { ...totals, degraded: true } }));
+  await page.goto('/#daily');
+  const tile = page.locator('[data-daily-tile="subnets"]');
+  await expect(tile).toContainText('unavailable', SLOW);
+  await expect(tile).not.toContainText(/None found|0/);
+  await expect(page.locator('[data-daily-tile="hosts"]')).not.toContainText('unavailable');
+});
+
+test('a failed refresh marks the counts and the security numbers as old too, on screen and on paper', async ({ page }) => {
+  await installBaselineWorld(page);
+  let down = false;
+  await page.route('**/api/data*', (r) => (down ? json(r, {}, 500) : json(r, dataPayload())));
+  await page.route('**/api/hub/security*', (r) => (down ? json(r, {}, 500) : json(r, { ...QUIET_SEC, counts: { critical: 1, high: 0, medium: 0, low: 0 } })));
+  await page.goto('/#daily');
+  await expect(answer(page)).toContainText('to look at', SLOW);
+  await expect(page.getByText('The last refresh failed.')).toHaveCount(0);
+  down = true;
+  for (const id of ['daily-open-issues', 'daily-security-today']) await expect(panel(page, id)).toContainText('The last refresh failed. These numbers are from the previous read.', { timeout: 60_000 });
+  await browserPrint(page);
+  await expect(paper(page).filter({ hasText: 'From an earlier read: the last refresh failed' })).toHaveCount(5);
+});
+
+test('an answer marked ok without its counts is not four zeros', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/data*', (r) => json(r, quiet()));
+  await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', events: [] }));
+  await page.goto('/#daily');
+  await expect(panel(page, 'daily-security-today')).toContainText("Couldn't load Threat information", SLOW);
   await expect(answer(page)).toHaveAttribute('data-morning-answer', 'unsure');
 });
 
@@ -94,6 +180,51 @@ test('another account has its own yesterday', async ({ page }) => {
   await expect(fresh(page)).toContainText('Nothing to compare with yet', SLOW);
 });
 
+test("rows read for the account before a switch are never compared or kept under the new account's name", async ({ page }) => {
+  await installBaselineWorld(page);
+  let held = false;
+  let go = () => {};
+  const free = new Promise<void>((done) => { go = done; });
+  await page.route('**/api/data*', async (r) => { if (held) await free; await json(r, held ? quiet() : dataPayload()).catch(() => {}); });
+  let account = 'baseline-tenant/-';
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: account, label: 'An account', writable: true }));
+  await page.goto('/#daily');
+  await expect(fresh(page)).toContainText('Nothing to compare with yet', SLOW);
+  const kept = () => page.evaluate(() => localStorage.getItem('bx:morning:other-tenant/-'));
+  held = true;
+  account = 'other-tenant/-';
+  const named = page.waitForResponse('**/api/vault/write-target*');
+  await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('bx:tenant-changed'), { tenant: 'other-tenant' })));
+  await named;
+  await expect(answer(page)).toHaveText('Checking…');
+  await expect(fresh(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await kept()).toBeNull();
+  // Its own rows are kept once they arrive, at the next read.
+  go();
+  await expect.poll(kept, { timeout: 60_000 }).not.toBeNull();
+  expect(JSON.parse((await kept())!).today.read.hosts.ids).toEqual([]);
+});
+
+test('an account that cannot be named gets a line why, and nothing is kept', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: false }));
+  await page.goto('/#daily');
+  await expect(fresh(page)).toContainText('Not compared: Bloxsmith could not tell which Infoblox account this is.', SLOW);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('bx:morning:')))).toEqual([]);
+});
+
+test('a failed reading the next day says Not compared and saves nothing over yesterday', async ({ page }) => {
+  await installBaselineWorld(page);
+  const v = yesterday({ hosts: { at, ids: [] }, networks: { at, ids: [] }, zones: { at, ids: [] } });
+  await page.addInitScript(([k, s]) => localStorage.setItem(k, s), [KEY, v]);
+  await page.route('**/api/data*', (r) => json(r, {}, 500));
+  await page.goto('/#daily');
+  await expect(fresh(page)).toContainText('Not compared. The last full reading in this browser is from', SLOW);
+  await expect(fresh(page)).toContainText('Dec 31');
+  expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe(v);
+});
+
 test('Copy and Print keep every line, and opening, copying and printing send nothing', async ({ page }) => {
   await page.addInitScript(() => {
     (window as any).copied = '';
@@ -116,7 +247,7 @@ test('Copy and Print keep every line, and opening, copying and printing send not
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(page.getByText('Copied.')).toBeVisible();
   const text: string = await page.evaluate(() => (window as any).copied);
-  for (const row of [...zones.map((z) => z.fqdn), ...hosts.map((h) => `${h.name}:`), 'Subnets: 1 of 3 90% full or more', 'Hosts: 13 of 13 not online', 'Critical:', 'Logged:', 'Nothing to compare with yet']) expect(text).toContain(row);
+  for (const row of [...zones.map((z) => z.fqdn), ...hosts.map((h) => `${h.name}:`), 'Networks: 1 of 3 90% full or more', 'Hosts: 13 of 13 not online', 'Critical:', 'Logged:', 'Nothing to compare with yet']) expect(text).toContain(row);
 
   await page.getByRole('button', { name: 'Print', exact: true }).click();
   await page.emulateMedia({ media: 'print' });
@@ -145,6 +276,34 @@ test('a filter on Incidents says how many open ones it hides, and Show all bring
   await page.getByRole('button', { name: 'Show all', exact: true }).click();
   await expect(triage.locator('tbody tr')).toHaveCount(3);
   await expect(triage.getByLabel('Filter incidents')).toHaveValue('');
+});
+
+test('a check that could not finish shows no zero for a severity, and says the counts are not known', async ({ page }) => {
+  await installBaselineWorld(page);
+  let signals: object[] = [];
+  await page.route('**/api/incidents*', (r) => json(r, { incidents: [], signals, signals_total: signals.length, signals_truncated: false, signals_degraded: true, _meta: { subnets: 'error' } }));
+  await page.goto('/#incidents');
+  const tiles = panel(page, 'incidents-severity');
+  await expect(tiles).toContainText('Counts not known: a check could not finish.', SLOW);
+  await expect(tiles.locator('.inc-num')).toHaveText(['—', '—', '—', '—']);
+  signals = [SIG(1)];
+  await page.reload();
+  await expect(tiles.locator('.inc-num')).toHaveText(['—', '—', '1', '—'], SLOW);
+  await expect(tiles).toContainText('Counts not known in full: a check could not finish.');
+  await expect(panel(page, 'incidents-triage')).toContainText('Not everything could be checked: could not read subnets. Some incidents may be missing.');
+});
+
+test('over a capped list the hidden count says it counts the loaded incidents, in everyday words', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/incidents*', (r) => json(r, { incidents: [{ category: 'dns-ttl-anomaly', count: 40, severity: 'warn' }], signals: [SIG(1), SIG(2), SIG(3, { severity: 'crit' })], signals_total: 40, signals_truncated: true, signals_degraded: false, _meta: {} }));
+  await page.goto('/#incidents');
+  await panel(page, 'incidents-severity').getByRole('button', { name: /^Critical/ }).click(SLOW);
+  await expect(page.locator('[data-hidden-incidents]')).toContainText('2 of the 3 loaded incidents are hidden by the filter.');
+  const list = panel(page, 'incidents-triage');
+  await expect(list).toContainText('Showing 3 of 40 incidents. Filter to narrow.');
+  await expect(list.getByRole('heading', { name: 'Open incidents' })).toBeVisible();
+  await expect(panel(page, 'incidents-severity')).toContainText('Counted from the incidents listed below. There are more.');
+  for (const id of ['incidents-triage', 'incidents-severity']) await expect(panel(page, id)).not.toContainText(/triage|signals/i);
 });
 
 test('status, priority and owner are words, and what Infoblox did not say is not made up', async ({ page }) => {

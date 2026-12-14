@@ -165,8 +165,9 @@ test('worst first: outages before full networks, then reviews, then a waiting li
   const at = (k: string) => { const i = order.indexOf(k); expect(i, `${k} in ${order}`).toBeGreaterThanOrEqual(0); return i; };
   const proposal = order.find((k) => k.startsWith('security-sitelist-'))!;
   for (const down of ['svc-DHCP', 'hosts-offline']) expect(at(down)).toBeLessThan(at(NETWORK));
-  expect(at('power')).toBeLessThan(at(NETWORK));
-  expect(at(NETWORK)).toBeLessThan(at(proposal));
+  // All four need action: what is down first, then full networks, then a kind this page does not know.
+  expect(at(NETWORK)).toBeLessThan(at('power'));
+  expect(at('power')).toBeLessThan(at('dns-ttl-anomaly'));
   expect(at('dns-ttl-anomaly')).toBeLessThan(at(proposal));
   expect(at(proposal)).toBe(order.length - 1);
   await expect(heading(page)).toHaveText('Needs action');
@@ -494,7 +495,7 @@ test('a nearly full network and a full link network: the count line stays', asyn
   await open(page);
   await expect(row(page, 'subnet-full')).toContainText('1 subnet is 90% full or more');
   await row(page, 'subnet-full').click();
-  await expect(heading(page)).toHaveText('Review recommended');
+  await expect(heading(page)).toHaveText('Needs action');
 });
 
 test('no healthy heading over a network drawn as 90% full that the count leaves out', async ({ page }) => {
@@ -502,7 +503,7 @@ test('no healthy heading over a network drawn as 90% full that the count leaves 
   await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
   await open(page);
   await expect(list(page).locator('[data-problem^="network:"]')).toContainText('90%');
-  await expect(heading(page)).toHaveText('Review recommended');
+  await expect(heading(page)).toHaveText('Needs action');
   await expect(list(page).locator('.br-line')).toHaveText('1 item across 1 of 5 services');
 });
 
@@ -730,8 +731,8 @@ test.describe('a network rounded up to 90%, in Novice', () => {
     await calm(page);
     await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
     await open(page);
-    await expect(heading(page)).toHaveText('Review recommended');
+    await expect(heading(page)).toHaveText('Needs action');
     await expect(list(page).locator('[data-problem]')).toHaveCount(1);
-    await expect(page.locator('[data-board-summary]')).toHaveText('IPAM 1 warning');
+    await expect(page.locator('[data-board-summary]')).toHaveText('IPAM 1 critical');
   });
 });

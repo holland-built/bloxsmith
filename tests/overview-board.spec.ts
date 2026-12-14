@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // Overview as a service board (2026-11-09, plans/ui-audit/AUDIT.md problem 1).
 // One row per service, its open issues first with their age, and each measure
@@ -13,6 +13,9 @@ const json = (route: Route, body: unknown) => route.fulfill({ status: 200, conte
 const row = (page: Page, name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
 const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
 const today = (page: Page, name: string) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText(name, { exact: true }) }).locator('.ov-day').last();
+
+// No zone has anything wrong, so the DNS row has only the dead or silent feeds to go by.
+const cleanZones = (page: Page) => page.route('**/api/data*', (route) => { const d = dataPayload(); return json(route, { ...d, zones: d.zones.map((z) => ({ ...z, issues: [] })) }); });
 
 test('the board has a row per service, each linking to its page', async ({ page }) => {
   await installBaselineWorld(page);
@@ -47,7 +50,7 @@ test('an issue first seen today says new; one the board cannot place goes under 
   ], signals: [] }));
   await page.goto('/#overview');
   await expect(row(page, 'IPAM')).toContainText('subnets close to full', { timeout: 20_000 });
-  await expect(row(page, 'IPAM')).toContainText('Warning, new');
+  await expect(row(page, 'IPAM')).toContainText('Critical, new');
   await expect(row(page, 'Other')).toContainText('widgets out of step');
 });
 
@@ -90,6 +93,7 @@ test('a dead inventory feed says unavailable and not checked, never a number or 
 
 test('a dead incidents feed leaves the service rows "not checked", not "None open"', async ({ page }) => {
   await installBaselineWorld(page);
+  await cleanZones(page);
   await page.route('**/api/incidents*', down);
   await page.goto('/#overview');
   await expect(row(page, 'DNS')).toContainText('Not checked', { timeout: 20_000 });
@@ -119,6 +123,7 @@ test('a clear Security row over a truncated sample says it is only clear for tha
 
 test('with the incidents and health feeds dead, no service count or row says Healthy and no day is green', async ({ page }) => {
   await installBaselineWorld(page);
+  await cleanZones(page);
   await page.route('**/api/incidents*', down);
   await page.route('**/api/hub/health*', down);
   await page.goto('/#overview');
@@ -130,8 +135,18 @@ test('with the incidents and health feeds dead, no service count or row says Hea
   await expect(page.locator('.ov-strip .ov-day.ok')).toHaveCount(0);
 });
 
+test('with the incidents feed dead, a zone with an issue is still on the DNS row, and no day is green', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/incidents*', down);
+  await page.goto('/#overview');
+  await expect(row(page, 'DNS')).toContainText('1 DNS zone with issues', { timeout: 20_000 });
+  await expect(row(page, 'DNS')).not.toContainText('No open issues');
+  await expect(today(page, 'DNS')).toHaveClass(/\bwarn\b/);
+});
+
 test('a service whose health check answers unknown is not Healthy', async ({ page }) => {
   await installBaselineWorld(page);
+  await cleanZones(page);
   await page.route('**/api/incidents*', (route) => json(route, { incidents: [] }));
   await page.route('**/api/hub/health*', (route) => json(route, ['DNS', 'DHCP', 'Security'].map((name) => ({ name, status: 'unknown', meta: '' }))));
   await page.goto('/#overview');

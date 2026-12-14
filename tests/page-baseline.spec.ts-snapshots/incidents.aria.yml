@@ -46,13 +46,13 @@
         - cell "Resolved Reopen":
           - text: ""
           - button "Reopen"
-  - heading "Triage" [level=2]
+  - heading "Open incidents" [level=2]
   - textbox "Filter incidents":
     - /placeholder: Filter…
   - button "Clear seen marks"
   - text: "2"
-  - 'button "About: Triage"': "About: ⓘ"
-  - 'button "Options: Triage"'
+  - 'button "About: Open incidents"': "About: ⓘ"
+  - 'button "Options: Open incidents"'
   - table:
     - rowgroup:
       - row "Seen Category What Severity Message Age":

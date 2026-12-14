@@ -112,10 +112,10 @@ test('unsigned public zones are a grey Note below warnings, "Ask AI" shows on ho
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
   await expect(page.locator('[data-board]')).toBeHidden();
-  // IPAM's warning is the 3 subnets 90% full in the fake inventory.
-  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 warning · some items not checked');
+  // IPAM needs action for the 3 subnets 90% full in the fake inventory.
+  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 critical · some items not checked');
   await page.reload();
-  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 warning · some items not checked', { timeout: 20_000 });
+  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 critical · some items not checked', { timeout: 20_000 });
   await toggle.click();
   await expect(page.locator('[data-board]')).toBeVisible();
 });

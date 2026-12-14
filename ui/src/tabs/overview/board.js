@@ -10,7 +10,7 @@ import { statusBucket } from '../../lib/statusBucket.js'
 import { dataVia, mergeVia } from '../../lib/via.js'
 import { formatTime } from '../../lib/dates.js'
 import { noun } from '../../lib/plainWords.js'
-import { SEV_WORD } from '../../lib/severity.js'
+import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
 import { DNS_FAILED_REVIEW, nearlyFullCount, sourceState, worst } from './model.js'
 
 const DAY_S = 86400
@@ -53,13 +53,14 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, l
   const subnets = data.data?.subnets ?? []
   const leases = data.data?.leases ?? []
 
-  const secOk = !sec.loading && !!events
+  // Marked ok without its counts, it has not said there are none.
+  const secOk = !sec.loading && Number.isFinite(events?.counts?.critical) && Number.isFinite(events?.counts?.high)
   const secCounts = secOk ? { critical: events.counts?.critical ?? 0, high: events.counts?.high ?? 0, note: events.truncated ? `in the latest ${n0(countedOf(events))} events` : events.complete === true ? 'last hour' : '' } : null
   const incOk = !inc.loading && (!inc.error || !!inc.data) && Array.isArray(inc.data?.incidents)
   const incidents = incOk ? inc.data.incidents : []
   const firstSeen = Object.fromEntries(incidents.map((i) => [i.key || i.category, i.first_detected_at]))
   const now = Date.now() / 1000
-  const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, incidents, signals: inc.data?.signals, sec: secCounts, sitelists: sitelists.data?.proposals }).map((r) => {
+  const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, zones: data.data?.zones, incidents, signals: inc.data?.signals, sec: secCounts, sitelists: sitelists.data?.proposals }).map((r) => {
     const t = firstSeen[r.key]
     return { ...r, seen: typeof t === 'number' ? t : null, fresh: typeof t === 'number' && now - t < DAY_S }
   })
@@ -70,6 +71,9 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, l
     for (const full of issues.filter((r) => r.key === 'subnet-utilization' || r.entity === 'subnet')) {
       const at90 = totals.subnetsCrit ? `${n0(totals.subnetsCrit)} ${totals.subnetsCrit === 1 ? 'is' : 'are'} 90% full or more` : 'none at 90% yet'
       full.title = `${full.title}; ${at90}`
+      // Networks that full need action, whatever the incident was raised at. Its
+      // earlier days keep the grade it was raised with.
+      if (totals.subnetsCrit > 0) Object.assign(full, { raisedSev: full.sev, sev: worst([full, { sev: PROBLEM_SEV.subnetsFull }]) })
     }
   }
 
@@ -142,7 +146,9 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, l
   const issuesChecked = { DNS: incChecked, DHCP: incChecked, IPAM: incChecked, Hosts: checked(data.loading, sliceOk('hosts')), Security: checked(sec.loading, secOk && !security.stale), Other: incChecked }
   // A clear Security row over a truncated sample is only clear for that sample.
   // Likewise a clear Hosts row over part of the hosts is only clear for those.
+  const zonesCut = data.data?._cut?.zones ?? null
   const noneLabel = {
+    DNS: zonesCut ? `none among the first ${n0(zonesCut)} zones` : null,
     Security: secOk && events.truncated ? `none in the latest ${n0(countedOf(events))} events` : null,
     Hosts: hostsPartial ? `none among the ${n0(hosts.length)} loaded` : null,
   }
@@ -184,7 +190,7 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, l
     // Every read the service states and issues are worked out from.
     via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,
-    inventory: { via: data.via, hosts, subnets, zones: sliceState(data.data, 'zones').rows, totals, readAtRef: data.readAtRef, loading: data.loading, stale: inventoryStale, older,
+    inventory: { via: data.via, hosts, subnets, zonesCut, zones: sliceState(data.data, 'zones').rows, totals, readAtRef: data.readAtRef, loading: data.loading, stale: inventoryStale, older,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
   }
 }
@@ -210,11 +216,11 @@ export function verdict(b, checked) {
   if (b.measure === 'Loading…' || checked === 'loading' || b.state?.loading) return { word: 'Checking', sev: 'none' }
   const w = worst(b.issues)
   const st = b.state?.status
+  // Subnets 90% full need action even before an incident is raised, so the tile
+  // never says Healthy, or less than its own list, beside a count of them.
+  if (b.name === 'IPAM' && (b.n > 0 || b.nearlyFull)) return { word: SEV_WORD[PROBLEM_SEV.subnetsFull], sev: PROBLEM_SEV.subnetsFull }
   if (w === 'crit' || st === 'crit') return { word: SEV_WORD.crit, sev: 'crit' }
   if (w === 'warn' || st === 'warn') return { word: SEV_WORD.warn, sev: 'warn' }
-  // Subnets 90% full are worth a look even before an incident is raised, so
-  // the tile never says Healthy beside a count of them.
-  if (b.name === 'IPAM' && (b.n > 0 || b.nearlyFull)) return { word: SEV_WORD.warn, sev: 'warn' }
   // Likewise DNS when a real share of lookups failed outright, whatever the
   // service check says (Codex review of GUI audit R3-A1: 100% failed still
   // read Healthy). "Name not found" is left out: it is normal.

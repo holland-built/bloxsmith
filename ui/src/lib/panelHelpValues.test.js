@@ -619,17 +619,17 @@ const CLAIMS = [
   },
   {
     panel: 'daily-open-issues',
-    says: /subnets 90% full or more \(tiny \/29 to \/32 links included\)/,
+    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
     file: UTIL_BANDS,
     proofs: UTIL_BAND_PROOFS,
   },
   {
     panel: 'daily-open-issues',
-    says: /subnets 90% full or more \(tiny \/29 to \/32 links included\)/,
+    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
     file: DAILY,
     proofs: [
       { re: /utilBand\(Number\(s\.util\) \|\| 0\) === 'crit'\)$/m, expect: "the count is utilBand()'s 'crit' band, inclusive like the drill-down" },
-      { re: /key: 'subnets'[^\n]+value: counts\.subnets\.n \?\? critSubnets\.length/, expect: "Overview's own count is the number shown" },
+      { re: /key: 'subnets'[^\n]+value: counts\.subnets\.n, /, expect: "Overview's own count is the number shown" },
       {
         re: /const critReal = critSubnets\.filter\(\(s\) => \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
         expect: 'the count without /29-/32 links keeps prefixes of /28 or shorter',

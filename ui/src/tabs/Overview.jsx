@@ -152,7 +152,7 @@ function Strip({ issues, state, v, days = 10 }) {
     const end = midnight(days - 2 - i)
     const today = i === days - 1
     const open = issues.filter((r) => (r.seen ?? now) < end)
-    let sev = worst(open)
+    let sev = worst(today ? open : open.map((r) => ({ sev: r.raisedSev ?? r.sev })))
     if (sev === 'note') sev = null
     if (today) sev = v.sev === 'none' ? sev : v.sev
     return { start, sev, n: open.length, today }

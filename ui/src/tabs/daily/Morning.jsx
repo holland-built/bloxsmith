@@ -53,7 +53,7 @@ export function ShareButtons({ ready, sections }) {
   )
 }
 
-/** The paper copy. Drawn only while printing, also from the browser's own menu. */
+/** The paper copy, also while the page still loads, when it says only that. Drawn only while printing, also from the browser's own menu. */
 export function PaperCopy({ sections }) {
   const [on, setOn] = useState(false)
   useEffect(() => {

@@ -15,8 +15,11 @@ import Tip from '../components/Tip.jsx'
 import { statusBucket } from '../lib/statusBucket.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Daily.css'
+import { whereOf } from './overview/model.js'
 import { useLastGood } from './overview/useLastGood.js'
-import { morningAnswer, morningBoard, morningCounts, zonesWithIssues } from './daily/morning.js'
+import { zonesWithIssues } from '../lib/inboxRows.js'
+import { useAccountFeed } from '../lib/useKept.js'
+import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
 import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
 import { useNewSince } from './daily/useNewSince.js'
 import { formatWhen } from '../lib/dates.js'
@@ -54,8 +57,9 @@ function feedStatus(api, name) {
 // keyboard focus or tap, never a sentence under every number.
 
 export default function Daily({ onOpenSettings }) {
-  const data = useApi('/api/data', { poll: 30000 })
-  const sec = useApi('/api/hub/security', { poll: 30000 })
+  // Nothing from the account before is shown, counted, copied or kept.
+  const data = useAccountFeed(useApi('/api/data', { poll: 30000 }))
+  const sec = useAccountFeed(useApi('/api/hub/security', { poll: 30000 }))
 
   const subnets = data.data?.subnets ?? []
   const hosts = data.data?.hosts ?? []
@@ -83,7 +87,9 @@ export default function Daily({ onOpenSettings }) {
   const answer = morningAnswer(board)
   const since = useNewSince(board)
   const ready = !data.loading && !sec.loading
-  const sections = () => reviewSections({ answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at: fetchedAt })
+  const none = { hosts: noHostsWords(hosts, totals, meta.hosts), zones: noZonesWords(zones, board.inventory.zonesCut, meta.zones) }
+  // The browser's own Print works before the page is ready, when every count is still an empty list.
+  const sections = () => (!ready ? STILL_CHECKING : reviewSections({ none, zonesCut: board.inventory.zonesCut, answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at: fetchedAt }))
 
   return (
     <div className="w-full px-6 py-5" data-tip-align="start">
@@ -106,11 +112,11 @@ export default function Daily({ onOpenSettings }) {
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
       <CardGrid layoutKey="daily">
-        <IssueKpis panelId="daily-open-issues" via={dataVia(data.via, 'subnets', 'hosts', 'zones')} subnets={subnets} hosts={hosts} zones={zones} totals={totals} meta={meta} counts={counts} loading={data.loading} />
+        <IssueKpis panelId="daily-open-issues" via={dataVia(data.via, 'subnets', 'hosts', 'zones')} subnets={subnets} hosts={hosts} zones={zones} totals={totals} meta={meta} counts={counts} zonesCut={board.inventory.zonesCut} stale={stale} loading={data.loading} />
         <SecurityToday panelId="daily-security-today" sec={sec} />
         <TopCapacityRisks panelId="daily-top-capacity-risks" via={dataVia(data.via, 'subnets')} subnets={subnets} loading={data.loading} subnetsStatus={meta.subnets} stale={stale} />
-        <HostsAttention panelId="daily-hosts-attention" via={dataVia(data.via, 'hosts')} hosts={hosts} loading={data.loading} hostsStatus={meta.hosts} stale={stale} />
-        <DnsZoneIssues panelId="daily-dns-zone-issues" via={dataVia(data.via, 'zones')} zones={zones} loading={data.loading} zonesStatus={meta.zones} stale={stale} />
+        <HostsAttention panelId="daily-hosts-attention" via={dataVia(data.via, 'hosts')} hosts={hosts} loading={data.loading} hostsStatus={meta.hosts} none={none.hosts} stale={stale} />
+        <DnsZoneIssues panelId="daily-dns-zone-issues" via={dataVia(data.via, 'zones')} zones={zones} loading={data.loading} zonesStatus={meta.zones} none={none.zones} stale={stale} />
       </CardGrid>
       <PaperCopy sections={sections} />
     </div>
@@ -120,10 +126,26 @@ export default function Daily({ onOpenSettings }) {
 // ---------- the whole review in lines, for Copy and Print ----------
 
 const NOT_READ = 'Could not be read'
-function reviewSections({ answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at }) {
-  const all = (status, rows, none, line) => [
-    ...(status === 'error' ? [rows.length ? 'Read only in part' : NOT_READ] : stale ? ['From an earlier read: the last refresh failed'] : []),
-    ...(rows.length ? rows.map(line) : status === 'error' ? [] : [none]),
+const OLD_READ = 'From an earlier read: the last refresh failed'
+const STILL_CHECKING = [{ title: 'Morning review', lines: ['Still checking. Print again when the page has loaded.'] }]
+
+// An empty list speaks only for what was loaded.
+function noHostsWords(hosts, totals, status) {
+  const total = typeof totals?.hosts === 'number' ? totals.hosts : null
+  if (!hosts.length) return total ? `None of the ${total.toLocaleString()} hosts were loaded` : 'No hosts found'
+  if (status !== 'error' && total !== null && hosts.length >= total) return 'All hosts online'
+  return `None offline among the ${hosts.length.toLocaleString()} loaded${total !== null && total > hosts.length ? ` of ${total.toLocaleString()}` : ''}`
+}
+function noZonesWords(zones, cut, status) {
+  if (!zones.length) return 'No DNS zones found'
+  if (cut) return `None with issues among the first ${cut.toLocaleString()} zones`
+  return status === 'error' ? `None with issues among the ${zones.length.toLocaleString()} loaded` : 'No DNS zone issues'
+}
+
+function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at }) {
+  const all = (status, rows, words, line) => [
+    ...(status === 'error' ? [rows.length ? 'Read only in part' : NOT_READ] : stale ? [OLD_READ] : []),
+    ...(rows.length ? rows.map(line) : status === 'error' ? [] : [words]),
   ]
   const of = (n) => (typeof n === 'number' ? ` of ${n.toLocaleString()}` : '')
   const count = (status, n, total, unit) => (status === 'error' || n === null ? NOT_READ.toLowerCase() : `${n.toLocaleString()}${of(total)} ${unit}`)
@@ -132,21 +154,24 @@ function reviewSections({ answer, since, counts, meta, totals, sec, subnets, hos
     { title: 'Morning review', lines: [at ? `Inventory read ${formatWhen(at)}` : 'The inventory could not be read', answer.words, ...answer.problems.map((p) => p.title), ...answer.notes, 'Services, incidents and licenses are checked on Overview.'] },
     ...(since ? [{ title: since.heading, lines: [since.compared, ...since.kinds.flatMap((k) => [`${k.label}: ${k.words}`, ...k.rows.map((r) => `New: ${r.name}`)])] }] : []),
     { title: 'Open issues', lines: [
-      `Subnets: ${count(meta.subnets, counts.subnets.n, totals?.subnets, `${UTIL_CRIT}% full or more`)}${note}`,
+      ...(stale ? [OLD_READ] : []),
+      `Networks: ${count(meta.subnets, counts.subnets.n, totals?.subnets, `${UTIL_CRIT}% full or more`)}${note}`,
       `Hosts: ${count(meta.hosts, counts.hosts.n, counts.hosts.of, 'not online')}`,
-      `DNS zones: ${count(meta.zones, zonesWithIssues(zones).length, zones.length, 'with issues')}`,
+      `DNS zones: ${count(meta.zones, zonesWithIssues(zones).length, zones.length, `with issues${zonesCut ? `, counted in the first ${zonesCut.toLocaleString()} only` : ''}`)}`,
     ] },
-    { title: 'Security today', lines: secDown(sec) ? [NOT_READ] : [...secCounts(sec).map((c) => `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.value.toLocaleString()}`), ...[sampleScopeNote(sec.data, 'events')].filter(Boolean)] },
-    { title: 'Top capacity risks, least room left', lines: all(meta.subnets, capacityRows(subnets).slice(0, 10), 'No networks to list', (s) => `${cidr(s)}${s.site ? `, ${s.site}` : ''}: ${s.util === null ? 'fullness unknown' : `${s.util}% full`}, ${s.free === null ? 'free addresses unknown' : `${s.free.toLocaleString()} free`}`) },
-    { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), 'All hosts online', (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}`) },
-    { title: 'DNS zone issues', lines: all(meta.zones, zonesWithIssues(zones), 'No DNS zone issues', (z) => `${z.fqdn}: ${z.issues.map(issueWord).join(', ')}`) },
+    { title: 'Security, last hour', lines: secDown(sec) ? [NOT_READ] : [...(secStale(sec) ? [OLD_READ] : []), ...secCounts(sec).map((c) => `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.value.toLocaleString()}`), ...[sampleScopeNote(sec.data, 'events')].filter(Boolean)] },
+    { title: 'Networks with the least room', lines: all(meta.subnets, capacityRows(subnets).slice(0, 10), 'No networks to list', (s) => `${cidr(s)}${s.where ? ` (${s.where})` : ''}${s.site ? `, ${s.site}` : ''}: ${s.util === null ? 'fullness unknown' : `${s.util}% full`}, ${s.free === null ? 'free addresses unknown' : `${s.free.toLocaleString()} free`}`) },
+    { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), none.hosts, (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}`) },
+    { title: 'DNS zone issues', lines: all(meta.zones, zonesWithIssues(zones), none.zones, (z) => `${z.fqdn}: ${z.issues.map(issueWord).join(', ')}`) },
   ]
 }
 const cidr = (s) => (s.addr && s.cidr != null && s.cidr !== '' ? `${s.addr}/${s.cidr}` : s.network)
 
 // ---------- KPI cards ----------
 
-function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, loading, panelId }) {
+const PARTLY = 'Partly checked'
+
+function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, zonesCut, stale, loading, panelId }) {
   const { COLORS } = useChartTheme()
   // `subnets` (data.subnets) is the union of the first-5,000 page and every
   // subnet with util >= 70, deduped. That union is COMPLETE for any threshold
@@ -186,20 +211,23 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, loading, 
   // while the other two are fine, so the gate is per-tile, not per-card.
   // `detail` is what is behind the number, from the same rows it counts; it
   // is the number's tip. `of` is what the number is out of.
+  // A count that was not read in full is "unavailable", never 0 or the rows in
+  // hand, and one over part of the list is not "None found".
+  const unread = (status, n) => (n === null && status !== undefined ? 'error' : status)
   const cells = [
     {
-      key: 'subnets', name: 'Subnets', unit: `${UTIL_CRIT}% full or more`, value: counts.subnets.n ?? critSubnets.length, note: counts.subnets.note, sev: PROBLEM_SEV.subnetsFull, hash: `network?minUtil=${UTIL_CRIT}&links=1`, status: meta.subnets,
+      key: 'subnets', name: 'Networks', unit: `${UTIL_CRIT}% full or more`, value: counts.subnets.n, ok: counts.subnets.partial ? PARTLY : undefined, note: counts.subnets.note, sev: PROBLEM_SEV.subnetsFull, hash: `network?minUtil=${UTIL_CRIT}&links=1`, status: unread(meta.subnets, counts.subnets.n),
       of: typeof totals?.subnets === 'number' ? totals.subnets : null,
       detail: `${critReal.length.toLocaleString()} without tiny networks (8 addresses or fewer).`,
     },
     {
-      key: 'hosts', name: 'Hosts', unit: 'not online', value: counts.hosts.n ?? badHosts.length, ok: counts.hosts.word, sev: PROBLEM_SEV.hostsDown, hash: 'infra?status=offline', status: meta.hosts,
+      key: 'hosts', name: 'Hosts', unit: 'not online', value: counts.hosts.n, ok: counts.hosts.word, sev: PROBLEM_SEV.hostsDown, hash: 'infra?status=offline', status: unread(meta.hosts, counts.hosts.n),
       of: hosts.length,
       detail: `${hosts.length.toLocaleString()} hosts loaded.` +
         (badHosts.length ? ' ' + Object.entries(byStatus).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n.toLocaleString()} ${k}`).join(', ') + '.' : ''),
     },
     {
-      key: 'zones', name: 'DNS zones', unit: 'with issues', value: badZones.length, sev: PROBLEM_SEV.zoneIssues, hash: 'dns?issues=1', status: meta.zones,
+      key: 'zones', name: 'DNS zones', unit: 'with issues', value: badZones.length, ok: zonesCut ? PARTLY : undefined, note: zonesCut ? 'the first ones only' : '', sev: PROBLEM_SEV.zoneIssues, hash: 'dns?issues=1', status: meta.zones,
       of: zones.length,
       detail: commonTypes.length ? `Most common: ${commonTypes.map(([t, n]) => `${issueWord(t)} (${n.toLocaleString()})`).join(', ')}.` : '',
     },
@@ -217,6 +245,8 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, loading, 
       ) : allDead ? (
         <FeedUnavailable label="Couldn't load Inventory information" />
       ) : (
+        <>
+        {stale && <StaleNote what="numbers" />}
         <div className="dy-tiles-box">
         <div className="dy-tiles">
           {cells.map((c) => {
@@ -252,17 +282,21 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, loading, 
           })}
         </div>
         </div>
+        </>
       )}
     </Card>
   )
 }
 
-// ---------- security today ----------
+// ---------- security, last hour ----------
 
 // A dead threat feed is not a quiet day. The fetch failing, or finishing with
 // no body at all, is the same "we do not know" as an explicit
 // availability:"error" — never four zeros and "0 events".
-const secDown = (sec) => !sec.loading && (!sec.data || sec.data.availability === 'error')
+// An answer marked ok without its counts has not said there were none.
+const noSecCounts = (sec) => !Number.isFinite(sec.data?.counts?.critical) || !Number.isFinite(sec.data?.counts?.high)
+const secDown = (sec) => !sec.loading && (!sec.data || sec.data.availability === 'error' || noSecCounts(sec))
+const secStale = (sec) => !!sec.error && !!sec.data
 
 function secCounts(sec, COLORS = {}) {
   const counts = sec.data?.counts ?? {}
@@ -289,6 +323,7 @@ function SecurityToday({ sec, panelId }) {
   const chips = secCounts(sec, COLORS)
 
   const secDead = !sec.loading && (!sec.data || sec.data.availability === 'error')
+  const unread = secDead || secDown(sec)
 
   // The four chips are counted from the rows the server had in hand, and until
   // 2026-08-20 nothing said so: the feed is fetched with a row limit, and on a
@@ -313,9 +348,9 @@ function SecurityToday({ sec, panelId }) {
     <Card
       span={2}
       panelId={panelId}
-      title="Security today"
+      title="Security, last hour"
       // No count at all while it is unknown, rather than "— events".
-      right={sec.loading || secDead || !countLabel ? null : (
+      right={sec.loading || unread || !countLabel ? null : (
         <Tip tip={scopeTip} prefix="dy" className="text-note text-muted" data-tip-align="end">
           <span>{countLabel}</span>
         </Tip>
@@ -323,9 +358,11 @@ function SecurityToday({ sec, panelId }) {
     >
       {sec.loading ? (
         <Skeleton h={160} />
-      ) : secDead ? (
+      ) : unread ? (
         <FeedUnavailable reason={sec.data?.reason} label="Couldn't load Threat information" />
       ) : (
+        <>
+        {secStale(sec) && <StaleNote what="numbers" />}
         <dl className="dy-sec">
           {chips.map((c) => (
             <div key={c.label}>
@@ -334,22 +371,23 @@ function SecurityToday({ sec, panelId }) {
             </div>
           ))}
         </dl>
+        </>
       )}
     </Card>
   )
 }
 
-// ---------- top capacity risks ----------
+// ---------- networks with the least room ----------
 
 // A refresh that fails after a good one leaves the last rows in place (useApi
 // keeps its data on error). Those rows are still worth seeing, but not as if
-// they were current: Open issues already says "unavailable" for the same feed.
-function StaleNote() {
-  return <p className="text-note text-warn mb-2">The last refresh failed. These rows are from the previous read.</p>
+// they were current.
+function StaleNote({ what = 'rows' }) {
+  return <p className="text-note text-warn mb-2">The last refresh failed. These {what} are from the previous read.</p>
 }
 
 function capacityRows(subnets) {
-  return [...subnets]
+  const rows = [...subnets]
     .filter((s) => (s.addr || s.cidr) && (Number(s.cidr) || 0) <= 28)
     .map((s) => ({
       ...s,
@@ -365,6 +403,9 @@ function capacityRows(subnets) {
     }))
     // Unmeasured last. A subnet with no figure is not the one with least room.
     .sort((a, b) => cmpMaybe(a.free, b.free, 'asc'))
+  // Two with one address: the name given to each says which is which.
+  const where = whereOf(rows.slice(0, 10))
+  return rows.map((r) => ({ ...r, where: where(r) }))
 }
 
 function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
@@ -396,17 +437,16 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
     <Card
       span={2}
       panelId={panelId}
-      title="Top capacity risks"
-      note="least room left"
+      title="Networks with the least room"
       right={<Tip tip="The 10 with the fewest free addresses. Tiny networks (8 addresses or fewer) are left out." prefix="dy" className="text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
     >
       {!loading && stale && !feedDead && <StaleNote />}
       {loading ? (
         <Skeleton h={220} />
       ) : feedDead ? (
-        <FeedUnavailable label="Couldn't load Subnet information" />
+        <FeedUnavailable label="Couldn't load Network information" />
       ) : rows.length === 0 ? (
-        <Empty>{subnets.length > 0 ? 'No networks of /28 or larger in the loaded data' : 'No subnets found'}</Empty>
+        <Empty>{subnets.length > 0 ? 'No networks of /28 or larger in the loaded data' : 'No networks found'}</Empty>
       ) : (
         <DataTable
           rows={rows}
@@ -434,7 +474,7 @@ function attentionRows(hosts) {
     .map(({ h }) => h)
 }
 
-function HostsAttention({ hosts, loading, hostsStatus, stale, panelId }) {
+function HostsAttention({ hosts, loading, hostsStatus, none, stale, panelId }) {
   const { COLORS } = useChartTheme()
   const rows = attentionRows(hosts)
   const feedDead = hostsStatus === 'error' && hosts.length === 0
@@ -480,7 +520,7 @@ function HostsAttention({ hosts, loading, hostsStatus, stale, panelId }) {
       ) : feedDead ? (
         <FeedUnavailable label="Couldn't load Host information" />
       ) : rows.length === 0 ? (
-        <Empty>all hosts online</Empty>
+        <Empty>{none}</Empty>
       ) : (
         <DataTable
           rows={rows}
@@ -495,7 +535,7 @@ function HostsAttention({ hosts, loading, hostsStatus, stale, panelId }) {
 
 // ---------- DNS zone issues ----------
 
-function DnsZoneIssues({ zones, loading, zonesStatus, stale, panelId }) {
+function DnsZoneIssues({ zones, loading, zonesStatus, none, stale, panelId }) {
   const rows = zones
     .filter((z) => Array.isArray(z.issues) && z.issues.length > 0)
     // rowLabel names the row's button for the zone. Without it the name comes
@@ -534,7 +574,7 @@ function DnsZoneIssues({ zones, loading, zonesStatus, stale, panelId }) {
       ) : feedDead ? (
         <FeedUnavailable label="Couldn't load DNS zone information" />
       ) : rows.length === 0 ? (
-        <Empty>no DNS zone issues</Empty>
+        <Empty>{none}</Empty>
       ) : (
         <DataTable
           rows={rows}

@@ -134,7 +134,7 @@ test.describe('Panel header', () => {
     await installBaselineWorld(page);
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-triage');
-    const title = card.getByRole('heading', { name: 'Triage' });
+    const title = card.getByRole('heading', { name: 'Open incidents' });
     await expect(title).toBeVisible();
     const t = (await title.boundingBox())!;
     const about = (await card.getByRole('button', { name: /^About/ }).boundingBox())!;

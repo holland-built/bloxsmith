@@ -1,4 +1,5 @@
 import { plainMessage } from './plainWords.js'
+import { PROBLEM_SEV } from './severity.js'
 import { statusBucket } from './statusBucket.js'
 
 // The open issues on Overview's service board, worst first, each with the page
@@ -26,8 +27,17 @@ const FIX = {
 
 const fmt = (n) => Number(n).toLocaleString()
 
-export function inboxRows({ hosts, incidents, signals, sec, sitelists }) {
+/** The zones with something recorded against them: the one rule for every page that counts them. */
+export const zonesWithIssues = (zones) => (zones ?? []).filter((z) => Array.isArray(z.issues) && z.issues.length > 0)
+
+const ZONES = 'dns-ttl-anomaly'
+
+export function inboxRows({ hosts, zones, incidents, signals, sec, sitelists }) {
   const rows = []
+  // Counted from the zones themselves, whether or not an incident was raised yet.
+  const badZones = zonesWithIssues(zones).length
+  const zonesTitle = `${fmt(badZones)} DNS ${badZones === 1 ? 'zone' : 'zones'} with issues`
+  if (badZones && !(incidents ?? []).some((i) => i.category === ZONES)) rows.push({ key: ZONES, sev: PROBLEM_SEV.zoneIssues, title: zonesTitle, sub: '', ...FIX[ZONES] })
   const offline = hosts ? hosts.filter((h) => isOffline(h.status)).length : 0
   if (offline) {
     rows.push({ key: 'hosts-offline', sev: 'crit', title: `${fmt(offline)} of ${fmt(hosts.length)} ${hosts.length === 1 ? 'host' : 'hosts'} ${offline === 1 ? 'is' : 'are'} not online`, sub: '', href: '#infra?status=offline', ask: 'Which hosts are not online?' })
@@ -44,7 +54,7 @@ export function inboxRows({ hosts, incidents, signals, sec, sitelists }) {
     // The server's group message starts with its count ("11 dns ttl anomaly");
     // one that does not still gets it, so the row never loses the number.
     if (text !== own[0]?.message && !/^\d/.test(text)) text = `${i.count} ${text}`
-    rows.push({ key: i.key || i.category, entity: i.entity_type, sev: i.severity === 'crit' ? 'crit' : i.severity === 'info' ? 'note' : 'warn', title: plainMessage(text).replace(/^\d+/, (n) => fmt(n)), sub: '', ...(FIX[i.category] ?? { href: '#incidents', ask: '' }) })
+    rows.push({ key: i.key || i.category, entity: i.entity_type, sev: i.severity === 'crit' ? 'crit' : i.severity === 'info' ? 'note' : 'warn', title: i.category === ZONES && badZones ? zonesTitle : plainMessage(text).replace(/^\d+/, (n) => fmt(n)), sub: '', ...(FIX[i.category] ?? { href: '#incidents', ask: '' }) })
   }
   // Site lists' daily proposals wait here for approval (owner, 2026-11-13).
   // The "security" key puts them on the board's Security row.

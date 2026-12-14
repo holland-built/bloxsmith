@@ -51,7 +51,7 @@ test.describe('Daily → Security Today panel (threat-event feed)', () => {
   test('dead feed shows unavailable wording, not zeroed chips', async ({ page }) => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#daily');
-    const card = page.locator('text=Security today').locator('..').locator('..');
+    const card = page.locator('text=Security, last hour').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load threat information/i)).toBeVisible();
     await expect(card.getByText('critical', { exact: true })).toHaveCount(0);
   });
@@ -59,7 +59,7 @@ test.describe('Daily → Security Today panel (threat-event feed)', () => {
   test('genuinely empty feed still renders the zeroed chip grid', async ({ page }) => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#daily');
-    const card = page.locator('text=Security today').locator('..').locator('..');
+    const card = page.locator('text=Security, last hour').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load threat information/i)).toHaveCount(0);
     await expect(card.getByText('critical', { exact: true })).toBeVisible();
   });
@@ -127,7 +127,7 @@ test.describe('Incidents → Triage panel (signals_degraded)', () => {
   test('degraded read never claims metrics are within normal thresholds', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, DEGRADED));
     await page.goto('/#incidents');
-    const card = page.locator('text=Triage').locator('..').locator('..');
+    const card = page.locator('text=Open incidents').locator('..').locator('..');
     await expect(card.getByText(/check could not be completed/i)).toBeVisible();
     await expect(card.getByText(/no issues detected/i)).toHaveCount(0);
   });
@@ -135,7 +135,7 @@ test.describe('Incidents → Triage panel (signals_degraded)', () => {
   test('a genuinely clean read still renders the all-clear message', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
-    const card = page.locator('text=Triage').locator('..').locator('..');
+    const card = page.locator('text=Open incidents').locator('..').locator('..');
     await expect(card.getByText(/Nothing needs attention right now\./)).toBeVisible();
     await expect(card.getByText(/check could not be completed/i)).toHaveCount(0);
   });

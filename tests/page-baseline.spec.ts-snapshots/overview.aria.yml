@@ -13,8 +13,8 @@
       - /url: "#lists"
     - link "Present a demo":
       - /url: present.html
-  - region "Needs action 4 items across 4 of 5 services":
-    - heading "Needs action 4 items across 4 of 5 services" [level=2]
+  - region "Needs action 5 items across 5 of 5 services":
+    - heading "Needs action 5 items across 5 of 5 services" [level=2]
     - combobox "Filter the list":
       - option "All issues" [selected]
     - list:
@@ -23,28 +23,32 @@
           - text: ""
           - strong: "1"
       - listitem:
+        - 'button /Needs action: \d+\.\d+\.0\.0\/\d+ other-site 5 free \d+%/':
+          - text: ""
+          - strong: /\d+%/
+      - listitem:
         - 'button "Needs action: 3 critical or high security events 3"':
           - text: ""
           - strong: "3"
+      - listitem:
+        - 'button /Needs action: 2 subnets close to full; 1 is \d+% full or more First seen today\. Earlier days: no record\. 2/':
+          - text: ""
+          - strong: "2"
       - listitem:
         - 'button "Review: DHCP services: 1 of 2 up 1 stopped · 1/2 up 1 down"':
           - text: ""
           - strong: 1 down
       - listitem:
-        - 'button /Review: \d+\.\d+\.0\.0\/\d+ other-site 5 free \d+%/':
+        - 'button "Review: 1 DNS zone with issues 1"':
           - text: ""
-          - strong: /\d+%/
-      - listitem:
-        - 'button /Review: 2 subnets close to full; 1 is \d+% full or more First seen today\. Earlier days: no record\. 2/':
-          - text: ""
-          - strong: "2"
+          - strong: "1"
     - status
     - paragraph: /Security service status unknown\. Events last read at \d+:\d+ PM\./
     - paragraph:
       - text: "1 host is not confirmed as working: baseline-host-b (Review)."
       - link "View hosts":
         - /url: "#infra"
-    - status: 5 of 5.
+    - status: 6 of 6.
   - region "1 of 3 hosts is not online details":
     - button "Back to the list"
     - heading "1 of 3 hosts is not online" [level=2]
@@ -70,7 +74,6 @@
       - listitem: /New issues Not yet available\. Requires \d+ hours of history\./
       - listitem: DHCP leases 1 active
       - listitem: Licenses No licenses reported
-      - listitem: Healthy services DNS
   - region "Service details":
     - heading "Service details" [level=2]:
       - button "Service details" [expanded]
@@ -81,11 +84,20 @@
             - columnheader "Service"
             - columnheader "Open issues"
         - rowgroup:
-          - row "DNS No open issues":
+          - 'row "DNS 1 DNS zone with issues Open: 1 DNS zone with issues Ask the AI: Are any of my DNS zones misconfigured?"':
             - rowheader "DNS":
               - link "DNS":
                 - /url: "#dns"
-            - cell "No open issues"
+            - 'cell "1 DNS zone with issues Open: 1 DNS zone with issues Ask the AI: Are any of my DNS zones misconfigured?"':
+              - list:
+                - listitem:
+                  - text: 1 DNS zone with issues
+                  - 'link "Open: 1 DNS zone with issues"':
+                    - /url: "#dns?issues=1"
+                    - text: ""
+                  - 'link "Ask the AI: Are any of my DNS zones misconfigured?"':
+                    - /url: "#ai?q=Are%20any%20of%20my%20DNS%20zones%20misconfigured%3F"
+                    - text: Ask AI
           - 'row "DHCP DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask the AI: Which DHCP services are not running?"':
             - rowheader "DHCP":
               - link "DHCP":
@@ -152,7 +164,7 @@
       - 'link "Critical: Hosts not online 1 of 3"':
         - /url: "#infra?status=offline"
         - text: ""
-      - 'link /Warning: Subnets \d+% full 1 of 3/':
+      - 'link /Critical: Subnets \d+% full 1 of 3/':
         - /url: "#network?minUtil=90&links=1"
         - text: ""
       - link /DNS queries \d+ a second/:
@@ -211,7 +223,7 @@
     - text: /Last \d+ days/
     - 'button "About: Services"': "About: ⓘ"
     - 'button "Options: Services"'
-    - text: /DNS No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ OK, Thu, Jan 1 DHCP No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 IPAM No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 Hosts No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Security No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Dec \d+ Today Needs action Review OK No record/
+    - text: /DNS No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 DHCP No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 IPAM No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Hosts No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Security No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Dec \d+ Today Needs action Review OK No record/
     - heading "License inventory" [level=2]
     - text: 0 licenses
     - 'button "About: License inventory"': "About: ⓘ"

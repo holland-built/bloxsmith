@@ -117,7 +117,7 @@ test('Space opens a row too', async ({ page }) => {
   await page.goto('/#daily');
   const p = panel(page, 'daily-top-capacity-risks');
   await expect(p.locator('[data-row-open]').first()).toBeAttached({ timeout: 20_000 });
-  await tabToRowButton(page, p.getByRole('button', { name: 'Options: Top capacity risks' }));
+  await tabToRowButton(page, p.getByRole('button', { name: 'Options: Networks with the least room' }));
   await page.keyboard.press('Space');
   await expect(page).toHaveURL(/#network\?subnet=/);
 });
