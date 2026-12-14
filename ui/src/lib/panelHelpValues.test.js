@@ -354,9 +354,13 @@ const SEV_COLOUR_PROOFS = [
 // THE CLAIM TABLE.
 // ---------------------------------------------------------------------------
 const CLAIMS = [
-  { panel: 'overview-subnets', says: /The strip counts subnets 90% full across the whole network/, file: 'ui/src/tabs/overview/model.js',
+  { panel: 'overview-key-numbers', says: /subnets 90% full or more, DNS queries a second and threats blocked over the last 7 days/, file: 'ui/src/tabs/overview/model.js',
+    proofs: [{ re: /'Services down'[\s\S]*'Hosts not online'[\s\S]*'Subnets 90% full'[\s\S]*unit: 'a second'[\s\S]*'Threats blocked'/, expect: 'the five numbers, in that order' }, { re: /Array\.from\(\{ length: 7 \}/, expect: 'threats cover seven days' }] },
+  { panel: 'overview-key-numbers', says: /A reading that failed says Not checked, never zero/, file: 'ui/src/tabs/overview/model.js',
+    proofs: [{ re: /const display = loading \? 'Loading…' : 'Not checked'\n\s*return \{ key, label, href, value: null/, expect: 'an unread number has no value and says Not checked' }] },
+  { panel: 'overview-subnets', says: /Five key numbers counts subnets 90% full across the whole network/, file: 'ui/src/tabs/overview/model.js',
     proofs: [{ re: /const subnetsTotal = board.inventory\?\.totals\?\.subnets/, expect: 'the share uses the whole-network total' }, { re: /shareNumber\('subnets', 'Subnets 90% full', ipam.n, subnetsTotal/, expect: 'the strip uses the board count and whole-network total' }] },
-  { panel: 'overview-subnets', says: /The strip counts subnets 90% full across the whole network/, file: OVERVIEW,
+  { panel: 'overview-subnets', says: /Five key numbers counts subnets 90% full across the whole network/, file: OVERVIEW,
     proofs: [{ re: /const crit = sliceOk\('subnets'\) && typeof totals.subnetsCrit === 'number' \? totals.subnetsCrit : null/, expect: 'the board uses the whole-network critical count only when read' }, { re: /name: 'IPAM'[^\n]+n: crit/, expect: 'IPAM carries that count' }] },
   { panel: 'overview-threat-lookups', says: /Blocked and allowed threat lookups each day over the last 7 days/, file: GO_CSP,
     proofs: [{ re: /"PortunusAggThreat_ch\.timestamp",[\s\S]{0,40}?"dateRange": "last 7 days", "granularity": "day"/, expect: 'the threat endpoint reads seven daily buckets' }] },

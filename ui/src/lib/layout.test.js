@@ -713,3 +713,14 @@ test('an Overview layout saved with the DNS chart off the page keeps its own ord
   })
   assert.deepEqual((await loadLayout('overview', fetchImpl)).order, ['license-inventory', 'licence-use'])
 })
+
+test('a layout saved before the key numbers were a panel puts them after everything saved, and first only on a fresh page', async () => {
+  const saved = ['licence-use', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory']
+  const record = { name: '__layout_overview', order: saved, layout: { version: 1, spans: { 'dns-hero': 4 }, hidden: ['overview-hosts'] } }
+  const { fetchImpl } = fakeServer({ listed: ['__layout_overview'], record })
+  const loaded = await loadLayout('overview', fetchImpl)
+  assert.deepEqual(loaded, { order: saved, spans: { 'dns-hero': 4 }, hidden: ['overview-hosts'] })
+  const page = ['overview-key-numbers', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']
+  assert.deepEqual(sortByOrder(page, loaded.order, (id) => id), [...saved, 'overview-key-numbers'])
+  assert.deepEqual(sortByOrder(page, [], (id) => id), page)
+})

@@ -20,6 +20,7 @@ import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import Briefing from './overview/Briefing.jsx'
 import { FoldMark } from './overview/Evidence.jsx'
+import KeyNumbers from './overview/KeyNumbers.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { DNS_FAILED_REVIEW, dnsTrend, nearlyFullCount, openProblems, sourceState, uncheckedServices, vsWords, worst } from './overview/model.js'
 import './Overview.css'
@@ -30,7 +31,7 @@ import { useUpdate } from '../lib/updateState.js'
 import { useView } from '../lib/view.js'
 
 // What needs action leads, beside the evidence for the picked line; the day's
-// facts, the services and the key numbers follow, then the panels.
+// facts and the services follow, then the panels, the key numbers first.
 
 // Draws its children once the box is within 400px of the screen, or once the
 // browser is idle after the first draw, whichever comes first, with ChartLoading
@@ -88,10 +89,10 @@ export default function Overview() {
 
   return (
     <div className="w-full px-6 py-5">
-      <Briefing board={board} services={tiles(board)} dns={dns} threats={threats} licenses={licenses} audit={audit} updated={<Updated board={board} />} details={<ServiceBoard board={board} services={tiles(board)} />} />
-      <section className="ov-charts" aria-labelledby="ov-charts-title">
-        <h2 id="ov-charts-title" className="text-copy font-semibold mt-8 mb-2">Charts</h2>
+      <Briefing board={board} services={tiles(board)} licenses={licenses} audit={audit} updated={<Updated board={board} />} details={<ServiceBoard board={board} services={tiles(board)} />} />
+      <Panels>
         <CardGrid layoutKey="overview">
+          <KeyNumbers panelId="overview-key-numbers" board={board} services={tiles(board)} dns={dns} threats={threats} />
           <DnsHero panelId="dns-hero" dns={dns} health={health} />
           <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
           <OverviewSubnets panelId="overview-subnets" inventory={board.inventory} />
@@ -102,9 +103,26 @@ export default function Overview() {
           <LicenceUse panelId="licence-use" />
           {savedCharts}
         </CardGrid>
-      </section>
+      </Panels>
       <AboutPage page="Overview" />
     </div>
+  )
+}
+
+// The panels are always on the page in Advanced. Novice keeps them behind one
+// name, closed on arrival. They are drawn either way, so opening them or
+// switching asks Infoblox for nothing, and panels on screen stay there.
+function Panels({ children }) {
+  const advanced = useView() === 'advanced'
+  const [open, setOpen] = useState(advanced)
+  if (advanced && !open) setOpen(true)
+  return (
+    <section className="ov-charts" aria-labelledby="ov-charts-title">
+      <h2 id="ov-charts-title">
+        {advanced ? 'Panels' : <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="ov-panels">Charts, licenses and saved panels<FoldMark /></button>}
+      </h2>
+      <div id="ov-panels" hidden={!open}>{children}</div>
+    </section>
   )
 }
 

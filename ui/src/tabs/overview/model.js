@@ -452,6 +452,38 @@ export function withNetworks(problems, board, keep = null) {
   return at < 0 ? [...rest, ...rows] : [...rest.slice(0, at), ...rows, ...rest.slice(at)]
 }
 
+/** "Critical" or "DNS", for a filter value such as "sev:crit" or "svc:DNS". */
+export const filterWord = (filter) => { const [by, v] = filter.split(':'); return by === 'sev' ? SEV_WORD[v] ?? 'Note' : v }
+
+/** Whether a problem's line passes the list's filter. */
+export function inFilter(r, filter) {
+  const [by, v] = filter.split(':')
+  return !filter || (by === 'sev' ? r.sev : r.service) === v
+}
+
+/**
+ * The filter's choices, each with how many lines it leaves, in the list's own
+ * order. The one in use stays when its last line has gone.
+ */
+export function filterOptions(ranked, inUse = '') {
+  const group = (label, by, read) => {
+    const values = [...new Set([...ranked.map(read), ...(inUse.startsWith(`${by}:`) ? [inUse.slice(by.length + 1)] : [])])]
+    if (by === 'sev') values.sort((a, b) => SEV_RANK[a] - SEV_RANK[b])
+    return { label, options: values.map((v) => ({ value: `${by}:${v}`, word: filterWord(`${by}:${v}`), count: ranked.filter((r) => read(r) === v).length })) }
+  }
+  return [group('How urgent', 'sev', (r) => r.sev), group('Service', 'svc', (r) => r.service)]
+}
+
+/**
+ * On which of the last days a problem was open, oldest first, or null when
+ * nobody recorded when it began: a trend is never guessed.
+ */
+export function openDays(seen, now = new Date(), days = 10) {
+  if (typeof seen !== 'number') return null
+  // Local midnights by date, so a clock change never skips a day.
+  return Array.from({ length: days }, (_, i) => seen * 1000 < new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 2 - i)).getTime())
+}
+
 /** The one number on a problem's line, or '' when it has none. */
 export function problemNumber(r) {
   if (r.network) { const { pct } = usageOf(r.network); return pct === null ? 'Not known' : `${pct}%` }

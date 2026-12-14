@@ -67,10 +67,10 @@ test.beforeEach(async ({ page }, testInfo) => {
 const VIEW = '__layout_overview';
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-// Eight since the big chart panels joined (2026-12-12). dns-hero is declared
+// Nine since the key numbers became a panel (2026-12-13). dns-hero is declared
 // across all six tracks. Tests below compare against the span a panel had
 // before the gesture rather than asserting an empty inline span.
-const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+const DECLARED_ORDER = ['overview-key-numbers', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
 
 type Page = import('@playwright/test').Page;
 
@@ -177,10 +177,10 @@ test('P9a: dragging card A past card B persists the new order and it survives a 
   await gotoOverview(page, 1920, 2400);
   expect(await domOrder(page)).toEqual(DECLARED_ORDER);
 
-  // dns-hero is first; drop it on the right half of the card in slot 1.
-  await dragOntoRightHalfOf(page, 'dns-hero', 1);
+  // dns-hero is second; drop it on the right half of the card in slot 2.
+  await dragOntoRightHalfOf(page, 'dns-hero', 2);
 
-  const AFTER_DRAG = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+  const AFTER_DRAG = ['overview-key-numbers', 'overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
   expect(await domOrder(page)).toEqual(AFTER_DRAG);
 
   const blob = await savedBlob(request);
@@ -202,13 +202,13 @@ test('two drags in a row keep DOM order and visual order in step', async ({ page
   test.setTimeout(120_000);
   await gotoOverview(page, 1920, 2400);
 
-  // Swap the first two panels twice; the rest stay where they are.
-  await dragOntoRightHalfOf(page, 'dns-hero', 1);
-  expect(await domOrder(page)).toEqual(['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
+  // Swap the two panels after the key numbers twice; the rest stay where they are.
+  await dragOntoRightHalfOf(page, 'dns-hero', 2);
+  expect(await domOrder(page)).toEqual(['overview-key-numbers', 'overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
 
-  // Dropped on the RIGHT half of the card in slot 1, so it lands after that
+  // Dropped on the RIGHT half of the card in slot 2, so it lands after that
   // card, not before it.
-  await dragOntoRightHalfOf(page, 'overview-hosts', 1);
+  await dragOntoRightHalfOf(page, 'overview-hosts', 2);
   expect(await domOrder(page)).toEqual(DECLARED_ORDER);
 
   // Visual order is read off the rendered boxes (top, then left) and must be
@@ -239,7 +239,7 @@ test('pressing Escape while dragging a panel gives the drag up: nothing moves, n
   test.setTimeout(120_000);
   await gotoOverview(page, 1920, 2400);
   expect(await domOrder(page)).toEqual(DECLARED_ORDER);
-  const targetBox = await cardBox(page, DECLARED_ORDER[1]!);
+  const targetBox = await cardBox(page, DECLARED_ORDER[2]!);
 
   // The same aim P9a uses to move dns-hero past host-status.
   await beginPanelDrag(page, 'dns-hero');
@@ -363,13 +363,13 @@ test('P9c: a keyboard-only run moves a card a position, changes its span, and bo
   await page.keyboard.press('Enter');
   expect(await activeHandlePanel(page)).toBe('dns-hero');
   await expect(page.locator('[data-panel-id="dns-hero"] [data-layout-handle]')).toHaveAttribute('aria-pressed', 'true');
-  expect(await liveText(page)).toContain('Position 1 of 8');
+  expect(await liveText(page)).toContain('Position 2 of 9');
 
   // One position right: dns-hero lands between Hosts and Subnets.
   await page.keyboard.press('ArrowRight');
-  expect(await liveText(page)).toBe('Moved to position 2 of 8');
+  expect(await liveText(page)).toBe('Moved to position 3 of 9');
 
-  const AFTER_MOVE = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+  const AFTER_MOVE = ['overview-key-numbers', 'overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
   expect(await domOrder(page)).toEqual(AFTER_MOVE);
   // Focus survived two re-sorts of the real DOM children.
   expect(await activeHandlePanel(page)).toBe('dns-hero');
@@ -690,7 +690,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 // counted in the browser on 2026-08-08 and written down by hand. `provision`
 // is the subnet mode, which is the one it opens on.
 const TAB_PANEL_COUNTS: Record<string, number> = {
-  overview: 8, // 3 until 2026-12-12, when the five new charts joined
+  overview: 9, // 3 until 2026-12-12, when the five new charts joined; 8 until 2026-12-13, when the key numbers became a panel
   daily: 5,
   network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups

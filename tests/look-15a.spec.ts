@@ -59,9 +59,9 @@ test('the first line is picked and its evidence is beside it', async ({ page }) 
   const [a, b] = [await list(page).locator('.ev-list').boundingBox(), await detail(page).boundingBox()];
   expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width - 1);
   await expect(detail(page).locator('.br-btn')).toHaveCount(1);
-  // Order down the page: jobs, the list, the day, the services, the numbers, the panels.
+  // Order down the page: jobs, the list, the day, the services, the panels with the numbers first.
   const tops = await Promise.all([page.getByRole('navigation', { name: 'Start a job' }), list(page), page.locator('#br-also'), page.locator('#ov-board'),
-    page.getByRole('region', { name: 'Key numbers' }), page.locator('#ov-charts-title')].map(async (l) => (await l.boundingBox())!.y));
+    page.locator('#ov-charts-title'), page.getByRole('region', { name: 'Key numbers' })].map(async (l) => (await l.boundingBox())!.y));
   expect(tops).toEqual([...tops].sort((x, y) => x - y));
 });
 

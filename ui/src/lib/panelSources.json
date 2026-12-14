@@ -1,5 +1,14 @@
 [
   {
+    "id": "overview-key-numbers",
+    "page": "Overview",
+    "name": "Five key numbers",
+    "kind": "rest",
+    "source": "the service checks, the host and subnet lists, Infoblox's DNS server metrics and its security hit records",
+    "builder": "no",
+    "why": "the five numbers are worked out in the app"
+  },
+  {
     "id": "dns-hero",
     "page": "Overview",
     "name": "DNS queries, last 24 hours",

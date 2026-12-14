@@ -71,7 +71,7 @@ for (const extra of [0, 6]) {
       const box = await at.boundingBox();
       expect(box!.y + box!.height).toBeLessThanOrEqual(900);
     }
-    const tops = await Promise.all(['.ev', '#br-also', '#ov-board', '.ov-keys', '#ov-charts-title'].map(async (s) => (await page.locator(s).first().boundingBox())!.y));
+    const tops = await Promise.all(['.ev', '#br-also', '#ov-board', '#ov-charts-title', '.ov-keys'].map(async (s) => (await page.locator(s).first().boundingBox())!.y));
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
   });
 }

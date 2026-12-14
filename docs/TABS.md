@@ -75,7 +75,7 @@ What it can change: Read only. The links open the page with more detail.
 
 ### How do I find what needs attention?
 
-1. Read the key numbers and Needs action list at the top.
+1. Read the Needs action list at the top. Its most urgent line is already open beside it.
 2. Open an issue to see its detail.
 3. Follow the service name to its page.
 
@@ -83,13 +83,15 @@ The buttons under the page name start the jobs people use most. Present a demo o
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
 
-The headline strip shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
+In Advanced, the list has a filter by urgency or service. A line with ten small marks shows its trend: each filled mark is a day the problem was open, newest on the right. A problem nobody dated has no trend. In Novice, Filter and trends in Advanced above the list opens both.
+
+Five key numbers, the first panel, shows services down, hosts not online, subnets 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Subnets uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
 
 Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Updated shows when the inventory arrived. Point at it to see how much was read. Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
-The charts come next:
+In Novice, the panels are under Charts, licenses and saved panels. The other panels are:
 
 - DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
 - Hosts and Subnets give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of subnets comes first.

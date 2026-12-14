@@ -579,3 +579,24 @@ test('a network rounded up to 90% is an open problem on its service too, and its
   assert.equal(openProblems({ ...b, n: 3, nearlyFull: 4 })[0].title, '3 subnets are 90% full or more')
   assert.deepEqual(openProblems({ ...b, nearlyFull: 0 }), [])
 })
+
+test('the list filter counts its own lines, keeps the rank order and the choice in use', () => {
+  const ranked = [{ sev: 'crit', service: 'DNS' }, { sev: 'crit', service: 'IPAM' }, { sev: 'warn', service: 'DNS' }]
+  const choices = (inUse) => model.filterOptions(ranked, inUse).flatMap(g => g.options.map(o => [o.value, o.word, o.count]))
+  assert.deepEqual(choices(), [['sev:crit', 'Needs action', 2], ['sev:warn', 'Review', 1], ['svc:DNS', 'DNS', 2], ['svc:IPAM', 'IPAM', 1]])
+  for (const [value, , count] of choices()) assert.equal(ranked.filter(r => model.inFilter(r, value)).length, count, value)
+  assert.equal(ranked.filter(r => model.inFilter(r, '')).length, 3)
+  // Its last line has gone: the choice stays, at none, so it can still be seen and left.
+  assert.deepEqual(choices('svc:Hosts').at(-1), ['svc:Hosts', 'Hosts', 0])
+  assert.equal(model.filterWord('sev:note'), 'Note')
+})
+
+test('a trend is drawn only from a recorded start, one mark a day, oldest first', () => {
+  const now = new Date(2026, 0, 10, 12)
+  const at = (day, hour) => new Date(2026, 0, day, hour).getTime() / 1000
+  assert.equal(model.openDays(null, now), null)
+  assert.equal(model.openDays(undefined, now), null)
+  assert.deepEqual(model.openDays(at(8, 23), now), [...Array(7).fill(false), true, true, true])
+  assert.deepEqual(model.openDays(at(10, 11), now), [...Array(9).fill(false), true])
+  assert.deepEqual(model.openDays(0, now), Array(10).fill(true))
+})

@@ -317,7 +317,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const words of [key(page, 'services').locator('.ov-key-line'), key(page, 'services').locator('.ov-key-number small'), key(page, 'threats').locator('.ov-key-unread')]) {
       const ratio = await words.evaluate(el => {
         const lum = (s: string) => s.match(/[\d.]+/g)!.slice(0, 3).map(n => +n / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
-        const [a, b] = [getComputedStyle(el).color, getComputedStyle(el.closest('.ov-card')!).backgroundColor].map(lum).sort((x, y) => y - x);
+        const [a, b] = [getComputedStyle(el).color, getComputedStyle(el.closest('[data-panel-id]')!).backgroundColor].map(lum).sort((x, y) => y - x);
         return (a + .05) / (b + .05);
       });
       expect(ratio).toBeGreaterThanOrEqual(4.5);

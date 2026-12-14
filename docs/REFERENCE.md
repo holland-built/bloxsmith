@@ -71,6 +71,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
+| Overview | Five key numbers | the service checks, the host and subnet lists, Infoblox's DNS server metrics and its security hit records | No | the five numbers are worked out in the app |
 | Overview | DNS queries, last 24 hours | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | Overview | Hosts | the host list | No | the hosts are counted by status in the app |
 | Overview | Subnets | the subnet list | No | how full each subnet is, and its colour band, is worked out in the app |

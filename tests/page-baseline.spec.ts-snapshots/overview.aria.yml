@@ -15,7 +15,8 @@
       - /url: present.html
   - region "Needs action 4 items across 4 of 5 services":
     - heading "Needs action 4 items across 4 of 5 services" [level=2]
-    - text: Most urgent first
+    - combobox "Filter the list":
+      - option "All issues" [selected]
     - list:
       - listitem:
         - 'button "Needs action: 1 of 3 hosts is not online 1"':
@@ -34,7 +35,7 @@
           - text: ""
           - strong: /\d+%/
       - listitem:
-        - 'button /Review: 2 subnets close to full; 1 is \d+% full or more 2/':
+        - 'button /Review: 2 subnets close to full; 1 is \d+% full or more Open on 1 of the last \d+ days 2/':
           - text: ""
           - strong: "2"
     - status
@@ -138,25 +139,28 @@
                   - 'link "Ask the AI: Which domains are on threat feeds?"':
                     - /url: "#ai?q=Which%20domains%20are%20on%20threat%20feeds%3F"
                     - text: Ask AI
-  - region "Key numbers":
-    - 'link "Warning: Services down 1 of 4"':
-      - /url: "#infra"
-      - text: "/Warning: Services down 1 of 4 \\d+% · Security service status unknown/"
-    - 'link "Critical: Hosts not online 1 of 3"':
-      - /url: "#infra?status=offline"
-      - text: ""
-    - 'link /Warning: Subnets \d+% full 1 of 3/':
-      - /url: "#network?minUtil=90&links=1"
-      - text: ""
-    - link /DNS queries \d+ a second/:
-      - /url: "#dns"
-      - text: /DNS queries \d+ a second ▲ \d+% vs \d+[hmsp]+ ago/
-    - link /Threats blocked \d+/:
-      - /url: "#security"
-      - text: /Threats blocked \d+ 2 of 7 days read/
-  - region "Charts":
-    - heading "Charts" [level=2]
+  - region "Panels":
+    - heading "Panels" [level=2]
     - button "Arrange panels"
+    - heading "Five key numbers" [level=2]
+    - 'button "About: Five key numbers"': "About: ⓘ"
+    - 'button "Options: Five key numbers"'
+    - region "Key numbers":
+      - 'link "Warning: Services down 1 of 4"':
+        - /url: "#infra"
+        - text: "/Warning: Services down 1 of 4 \\d+% · Security service status unknown/"
+      - 'link "Critical: Hosts not online 1 of 3"':
+        - /url: "#infra?status=offline"
+        - text: ""
+      - 'link /Warning: Subnets \d+% full 1 of 3/':
+        - /url: "#network?minUtil=90&links=1"
+        - text: ""
+      - link /DNS queries \d+ a second/:
+        - /url: "#dns"
+        - text: /DNS queries \d+ a second ▲ \d+% vs \d+[hmsp]+ ago/
+      - link /Threats blocked \d+/:
+        - /url: "#security"
+        - text: /Threats blocked \d+ 2 of 7 days read/
     - heading /DNS queries, last \d+ hours/ [level=2]:
       - button /DNS queries, last \d+ hours/
     - text: a second

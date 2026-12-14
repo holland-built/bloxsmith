@@ -66,19 +66,19 @@ test('each service row shows its state from the health feed, and a partial servi
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });
 
-test('the panels on Overview are the six charts and the two licence lists', async ({ page }) => {
+test('the panels on Overview are the key numbers, the six charts and the two licence lists', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });
   const ids = await page.locator('[data-panel-id]').evaluateAll((els) => els.map((el) => el.getAttribute('data-panel-id')));
-  expect(ids).toEqual(['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
+  expect(ids).toEqual(['overview-key-numbers', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
 });
 
 test('the six charts sit three, two and one to a row as the window narrows', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });
-  const perRow = () => page.locator('[data-panel-id="dns-hero"], [data-panel-id^="overview-"]').evaluateAll((els) => {
+  const perRow = () => page.locator('[data-panel-id="dns-hero"], [data-panel-id^="overview-"]:not([data-panel-id="overview-key-numbers"])').evaluateAll((els) => {
     const tops = els.map((el) => Math.round(el.getBoundingClientRect().top));
     return [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
   });
@@ -102,7 +102,7 @@ test('a saved layout that names panels Overview no longer has does not list them
     }),
   );
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8, { timeout: 20_000 });
+  await expect(page.locator('[data-panel-id]')).toHaveCount(9, { timeout: 20_000 });
   // "Take off the page" lives in every panel's menu, so match the notice, and
   // the old panels' names, rather than the bare phrase.
   await expect(page.getByText(/(is|are) off the page/)).toHaveCount(0);
@@ -112,5 +112,6 @@ test('a saved layout that names panels Overview no longer has does not list them
   await expect(page.locator('[data-arrange-dialog]')).not.toContainText(/Subnet Heatmap|Host Status|Off this page/);
   await page.keyboard.press('Escape');
   const ids = await page.locator('[data-panel-id]').evaluateAll((els) => els.map((el) => el.getAttribute('data-panel-id')));
-  expect(ids).toEqual(['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
+  // The saved panels first, as saved; what the layout never knew goes after them.
+  expect(ids).toEqual(['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'overview-key-numbers', 'licence-use']);
 });
