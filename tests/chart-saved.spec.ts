@@ -70,7 +70,7 @@ test('a chart added to a page shows there as a panel, and stays after a reload',
 test('cancel saves nothing', async ({ page, request }) => {
   await page.goto('/#chart');
   await page.getByRole('button', { name: 'Add to a page' }).click();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByLabel('Name on the page')).toHaveCount(0);
   const views = (await (await request.get('/api/views')).json()).views as { name: string }[];
   expect(views.filter((v) => v.name.startsWith('__chart_'))).toEqual([]);

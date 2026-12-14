@@ -1,11 +1,12 @@
 import Button from '../components/ax/Button.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 // FetchError is the same shared component SelfService.jsx uses — /api/templates
 // answers 500 and /api/ipam/spaces answers 502 on an upstream failure, and both
 // collapse into the same empty list a tenant that owns nothing produces.
-import { ColumnHeading, FormColumns, PageTitle } from '../components/kit.jsx'
+import { PageTitle } from '../components/kit.jsx'
+import Wizard from '../components/Wizard.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { COLORS, Empty, FetchError, FormHint, Skeleton } from '../components/ui.jsx'
 import { failureText, useApi } from '../lib/api.js'
@@ -25,6 +26,13 @@ const PILL = {
   missing: { label: 'missing', bg: 'var(--pill-crit-bg)', fg: 'var(--pill-crit-fg)' },
 }
 
+// "5 missing, 2 changed": every finding in the group, shown or folded away.
+function groupCount(items) {
+  const n = {}
+  for (const d of items) { const k = driftItemKind(d); n[k] = (n[k] ?? 0) + 1 }
+  return Object.keys(PILL).reverse().filter((k) => n[k]).map((k) => `${n[k]} ${PILL[k].label}`).join(', ')
+}
+
 export default function Drift() {
   const templatesApi = useApi('/api/templates')
   const spacesApi = useApi('/api/ipam/spaces')
@@ -41,13 +49,20 @@ export default function Drift() {
   // An answer belongs to the template and IP space it was asked for. Changing
   // either clears it, and a reply still on its way for the old choice is dropped.
   const askSeq = useRef(0)
-  const pick = (set) => (v) => {
+  const clear = () => {
     askSeq.current++
-    set(v)
     setResult(null)
     setErr(null)
     setChecking(false)
   }
+  const pick = (set) => (v) => { clear(); set(v) }
+  // Another Infoblox account: the answer and the IP space are the old one's.
+  // The templates come with the app, so the one picked stays.
+  useEffect(() => {
+    const moved = () => { clear(); setIpSpace('') }
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => window.removeEventListener('bx:tenant-changed', moved)
+  }, [])
 
   function check() {
     if (checking || !template) return
@@ -65,12 +80,15 @@ export default function Drift() {
         try { body = await r.json() } catch { body = null }
         if (seq !== askSeq.current) return
         if (!r.ok || body?.error) { setErr(body?.error || failureText(r.status, 'compare to the template')); setChecking(false); return }
-        setResult(body)
+        // Only an answer that says what it found may be read as a match.
+        const said = body && (body.found === false || (typeof body.drifted === 'boolean' && (!body.drifted || Array.isArray(body.drifts))))
+        if (said) setResult(body)
+        else setErr('The answer could not be read, so nothing was compared. Compare again.')
         setChecking(false)
       })
-      .catch((e) => {
+      .catch(() => {
         if (seq !== askSeq.current) return
-        setErr(String(e?.message || e))
+        setErr(failureText(0, 'compare to the template'))
         setChecking(false)
       })
   }
@@ -96,11 +114,9 @@ export default function Drift() {
     setOpenCats((s) => { const n = new Set(s); if (n.has(cat)) n.delete(cat); else n.add(cat); return n })
   }
 
-  // Inputs on the left, the answer on the right (owner, 2026-11-11): the
-  // result appears beside the button that asked for it. Below lg they stack.
   const form = (
-    <section aria-labelledby="drift-form-h" data-drift-form="">
-      <ColumnHeading id="drift-form-h">Compare</ColumnHeading>
+    <div data-drift-form="" className="flex flex-col gap-4">
+      <p>Nothing in Infoblox changes.</p>
       <div className="flex flex-col gap-3">
         <div role="group" aria-label="Template" className="text-note text-muted flex flex-col gap-1">
           Template
@@ -135,16 +151,11 @@ export default function Drift() {
           <FetchError error={spacesApi.error} stale={spaces.length > 0} what="IP spaces" />
           {!spacesApi.loading && !spacesApi.error && spaces.length === 0 && <Empty>No IP spaces yet.</Empty>}
         </div>
-        {/* The same size as Preview on the other forms, with its hint beside it. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {/* Greyed, not faded, when off: ax/Button.css. */}
-          <Button variant="primary" disabled={checking || !template} onClick={check}
-            aria-describedby={!template ? 'drift-needs' : undefined}
-            label={checking ? 'Comparing…' : 'Compare'} />
-          {!template && <span id="drift-needs" className="text-note text-muted">To compare, pick a template.</span>}
-        </div>
       </div>
-    </section>
+      <div data-drift-result="">
+        <FormHint missing={templatesApi.error && templates.length === 0 && 'site templates'}>Pick a template and press Compare. The differences are listed next.</FormHint>
+      </div>
+    </div>
   )
 
   const findings = result && (
@@ -180,13 +191,16 @@ export default function Drift() {
           {sortedCats.length === 0 ? (
             <Empty>No differences.</Empty>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-5">
               {sortedCats.map(([cat, items]) => {
                 const open = openCats.has(cat)
                 const shown = open ? items : items.slice(0, 6)
                 return (
                   <div key={cat}>
-                    <div className="text-note font-medium text-dim mb-1.5">{cat.charAt(0).toUpperCase() + cat.slice(1)}</div>
+                    <h3 className="text-copy font-semibold mb-1.5">
+                      <span>{cat.charAt(0).toUpperCase() + cat.slice(1)}</span>{' '}
+                      <span className="font-normal text-muted" data-drift-count="">{groupCount(items)}</span>
+                    </h3>
                     <div className="flex flex-col gap-1.5">
                       {shown.map((d, i) => {
                         const st = PILL[driftItemKind(d)]
@@ -205,6 +219,8 @@ export default function Drift() {
                     </div>
                     {items.length > 6 && (
                       <button
+                        type="button"
+                        aria-expanded={open}
                         onClick={() => toggleCat(cat)}
                         className="text-note text-dim mt-1.5 underline underline-offset-2"
                       >
@@ -220,26 +236,33 @@ export default function Drift() {
       )
   )
 
-  const resultCol = (
-    <section aria-labelledby="drift-result-h" data-drift-result="">
-      <ColumnHeading id="drift-result-h">Result</ColumnHeading>
+  const answer = (
+    <div data-drift-result="">
+      {/* First, so a long list of differences never hides it. */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p>{template}, compared with {ipSpace ? <>the IP space <strong>{ipSpace}</strong></> : "the template's own IP space"}.</p>
+        <Button disabled={checking} onClick={check} label="Compare again" />
+      </div>
       {err ? (
         <div role="alert" className="text-copy" style={{ color: COLORS.crit }}>{err}</div>
       ) : checking ? (
-        <p role="status" className="text-copy text-muted">Comparing…</p>
-      ) : result ? (
-        <div role="status">{findings}</div>
+        <p role="status">Comparing…</p>
       ) : (
-        <FormHint missing={templatesApi.error && templates.length === 0 && 'site templates'}>Pick a template and press Compare. The differences are listed here.</FormHint>
+        <div role="status">{findings}</div>
       )}
-    </section>
+    </div>
   )
 
   return (
     <div className="w-full px-6 py-5">
       <PageTitle className="mb-1">Compare a site</PageTitle>
       <AboutPage page="Compare a site" />
-      <FormColumns form={form} result={resultCol} />
+      {/* An answer is on screen only while it belongs to these choices, so the
+          second step is there only once one was asked for. Back drops it. */}
+      <Wizard id="drift" title="Compare a site" route="drift" openAt={1} maxStep={checking || result || err ? 2 : 1} flow={{ reset: clear }} steps={[
+        { title: 'What to compare', body: form, next: 'Compare', needs: [!template && 'pick a template'], why: template ? '' : 'To compare, pick a template.', onNext: check },
+        { title: 'What is different', short: 'Differences', body: answer },
+      ]} />
     </div>
   )
 }

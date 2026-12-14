@@ -86,9 +86,10 @@ test('Drift already uses themed status pills and control corners', () => {
     assert.ok(source.includes(`var(--pill-${role}-bg)`))
     assert.ok(source.includes(`var(--pill-${role}-fg)`))
   }
-  // Compare is the shared primary button now (ax/Button), whose corners and
-  // accent fill come from the house theme, greyed when off (ax/Button.css).
-  assert.match(source, /<Button variant="primary"[^>]*label=\{checking \? 'Comparing…' : 'Compare'\}/)
+  // Compare is the step's main button (Wizard.jsx), whose corners and accent
+  // fill come from wizard.css, greyed when off; Compare again is ax/Button.
+  assert.match(source, /next: 'Compare', needs: \[!template && 'pick a template'\]/)
+  assert.match(source, /<Button disabled=\{checking\} onClick=\{check\} label="Compare again"/)
 })
 
 test('Unread Visibility rows retain a one-pixel edge in both themes', () => {
