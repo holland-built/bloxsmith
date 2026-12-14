@@ -57,8 +57,12 @@ test.afterEach(async ({ request }) => {
   await request.delete(`/api/views/${VIEW}`);
 });
 
-const gotoSecurity = (page: import('@playwright/test').Page) =>
-  gotoTab(page, 'security', DECLARED.length, 1600, 2400);
+// This server cannot reach Infoblox. Its answer puts a note above the cards and
+// moves them all down, so nothing is dragged before the note is there.
+const gotoSecurity = async (page: import('@playwright/test').Page) => {
+  await gotoTab(page, 'security', DECLARED.length, 1600, 2400);
+  await expect(page.locator('.sec-read')).toBeVisible({ timeout: 20_000 });
+};
 
 // EVERY TEXT THE PILL EVER HELD, recorded rather than sampled.
 //
