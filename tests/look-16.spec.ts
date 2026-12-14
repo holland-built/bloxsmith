@@ -506,6 +506,7 @@ test.describe('Novice, round 2', () => {
     await page.evaluate(() => { location.hash = '#network?overlaps=ipam/ip_space/a'; });
     await expect(overlaps).toBeInViewport();
     await fold(page, 'Overlapping ranges').click();
+    await expect(overlaps).toBeHidden();
     await page.evaluate(() => { scrollTo(0, 0); location.hash = '#network?overlaps=ipam/ip_space/b'; });
     await expect(overlaps).toBeInViewport();
     await expect(overlaps).toContainText('Only ranges Lab shares');
@@ -842,12 +843,13 @@ test.describe('Novice, round 3', () => {
 
   test('11: from a fresh Overview, any nearly full network and its free count are two clicks away', async ({ page }) => {
     await world(page, SIXTEEN.map((s) => (s.id.endsWith('o40') ? { ...s, used: 240, util: 94 } : s)));
+    await page.route('**/api/item/network*', (r) => r.fulfill(json({ availability: 'ok', total: 1, limit: 50, offset: 0, rows: [{ id: 'ipam/subnet/o40', address: '10.40.0.0', cidr: 24, name: 'o40', space: 'ipam/ip_space/a', utilization: { total: '254', used: '240', free: '14', utilization: 94 } }] })));
     await page.goto('/');
     // The key numbers are folded for a Novice (step 15b); the list's own line names the networks.
     await page.getByRole('button', { name: /90% full or more/ }).first().click(); // 1
     await page.getByRole('link', { name: '10.40.0.0/24', exact: true }).click(); // 2
-    await expect(detail(page).getByRole('heading')).toHaveText('10.40.0.0/24');
-    await expect(detail(page)).toContainText('14 addresses left');
+    await expect(page.locator('main h1')).toHaveText('10.40.0.0/24');
+    await expect(page.locator('main')).toContainText('14 addresses left');
   });
 });
 

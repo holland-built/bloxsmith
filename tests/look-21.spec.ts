@@ -146,12 +146,12 @@ test('3: the licence effect is shown before Apply, and is "Not known" when the p
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  await expect(review(page)).toContainText('1 fewer managed device counts toward your licence');
+  await expect(review(page)).toContainText('1 fewer managed device counts toward your license');
   await review(page).getByRole('button', { name: 'Cancel' }).click();
   known = false;
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
   await expect(review(page).locator('dl')).toContainText('Not known');
-  await expect(review(page)).not.toContainText('toward your licence');
+  await expect(review(page)).not.toContainText('toward your license');
 });
 
 test('4, 5: confirmed, unconfirmed and left-out devices are listed apart, Undo covers the confirmed ones, one request per press', async ({ page }) => {
@@ -593,7 +593,7 @@ test('the list, a device and a change say device and account, never asset or ten
   await cell(page, 'edge-gw-002').click();
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  await expect(review(page).locator('dt').nth(1)).toHaveText('Licence');
+  await expect(review(page).locator('dt').nth(1)).toHaveText('License');
   await expect(review(page)).toContainText('Required for this account.');
   expect(await list(page).evaluate((el) => el.innerText.match(/.*\b(assets?|tenants?|token)\b.*/gi))).toBeNull();
 });

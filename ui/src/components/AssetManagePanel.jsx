@@ -114,7 +114,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       {preview && !attempted && <>
         <dl className="as-manage-facts">
           <dt>Will change</dt><dd className="as-names">{namesOf(preview.assets || []) || 'None'}</dd>
-          <dt>Licence</dt><dd>{licenceLine(action, preview.change_count)}</dd>
+          <dt>License</dt><dd>{licenceLine(action, preview.change_count)}</dd>
           <dt>Left out</dt><dd>{preview.left_out?.length ? <ul>{preview.left_out.map(row => <li key={row.cqid} className="text-warn">{row.name || rows.find(selected => selected.cqid === row.cqid)?.name || row.cqid}: {row.reason}</li>)}</ul> : 'None'}</dd>
           <dt>Change reference</dt><dd className="as-manage-ref">{refBox}</dd>
         </dl>

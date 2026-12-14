@@ -26,8 +26,8 @@ test('2: a hundred can go, a hundred and one cannot and says how many to untick'
 })
 
 test('3: the licence effect is the previewed count or "Not known", never a guess', () => {
-  assert.equal(licenceLine('manage', 1), '1 more managed device counts toward your licence')
-  assert.equal(licenceLine('unmanage', 12), '12 fewer managed devices count toward your licence')
+  assert.equal(licenceLine('manage', 1), '1 more managed device counts toward your license')
+  assert.equal(licenceLine('unmanage', 12), '12 fewer managed devices count toward your license')
   assert.equal(licenceLine('manage', 0), 'None')
   for (const v of [undefined, null, '3', NaN]) assert.equal(licenceLine('manage', v), 'Not known')
 })

@@ -215,7 +215,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
         {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
       </div>
     </header>
-    <ReportFacts reads="Grids, members, services, licences, address space and the checks on them" account={facts}
+    <ReportFacts reads="Grids, members, services, licenses, address space and the checks on them" account={facts}
       at={result?.read_at ? formatWhen(result.read_at) : null} took={result ? run.took : null}
       since={enabled && run.loading ? run.started : null} limit="It stops after 10 minutes." meanwhile="You can leave this page. It keeps reading." />
     {ready && error && <p role="alert" className="hr-warn">Couldn't read it again: {error} This is the report from {formatWhen(result.read_at)}.</p>}

@@ -174,7 +174,7 @@ test('C1: preview names, token use, left-outs, required reference, apply checks 
   await list.getByRole('button', { name: 'Manage 2', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
   await expect(panel.getByRole('heading', { name: 'Manage 1 device' })).toBeVisible();
-  await expect(panel).toContainText('1 more managed device counts toward your licence');
+  await expect(panel).toContainText('1 more managed device counts toward your license');
   await expect(panel).toContainText('printer-4f');
   await expect(panel).toContainText('cam-lobby-2: No longer returned by the asset inventory');
   await expect(panel).toContainText('Through the Infoblox API: the MCP has no tool');
@@ -200,7 +200,7 @@ test('optional reference is shown, and Cancel sends no apply', async ({ page }) 
   await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
   await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await expect(panel).toContainText('1 fewer managed device counts toward your licence');
+  await expect(panel).toContainText('1 fewer managed device counts toward your license');
   await expect(panel.getByLabel('Change reference', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(panel).toHaveCount(0);

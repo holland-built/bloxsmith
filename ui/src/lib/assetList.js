@@ -48,7 +48,7 @@ export function tooManyLine(count, action) {
 export function licenceLine(action, count) {
   if (!Number.isInteger(count)) return 'Not known'
   if (count === 0) return 'None'
-  return `${n(count)} ${action === 'manage' ? 'more' : 'fewer'} managed ${count === 1 ? 'device counts' : 'devices count'} toward your licence`
+  return `${n(count)} ${action === 'manage' ? 'more' : 'fewer'} managed ${count === 1 ? 'device counts' : 'devices count'} toward your license`
 }
 
 /**
