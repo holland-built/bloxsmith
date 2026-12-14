@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { inBothThemes } from './theme-helpers';
 import { nextStep, wizard, toDevice } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
@@ -444,8 +445,10 @@ test('a network Infoblox does not count says Not known, never 0% full or Room av
 for (const [kind, none] of [['network', /was found in Infoblox/], ['site', /No networks carry/]] as const) test(`a failed refresh of a ${kind} is shown with its reason: after none found, after a good read, and when refused`, async ({ page }) => {
   let reply: unknown = ok([]);
   await page.route(`**/api/item/${kind}?**`, (route) => route.fulfill(json(reply)));
-  // The button rests for 5 seconds after each use, so waiting for it takes longer than that.
+  // The button rests for 5 seconds after each use; the page's clock skips over that.
+  await page.clock.install({ time: FIXED_NOW });
   const refresh = page.getByRole('button', { name: 'Refresh now' }).first();
+  const rested = async () => { await page.clock.runFor(5000); await expect(refresh).toBeEnabled(); };
   const down = { availability: 'error', status: 502, reason: 'Infoblox did not answer. Try again in a moment.', rows: [] };
   const refused = { availability: 'error', status: 403, reason: "the account\'s API rejected these credentials — sign in again and retry", rows: [] };
   const item = page.locator(`[data-item-page="${kind}"]`);
@@ -453,7 +456,7 @@ for (const [kind, none] of [['network', /was found in Infoblox/], ['site', /No n
   await page.goto(`/#dossier?kind=${kind}&q=10.30.0.0/24`);
   await expect(item).toContainText(none);
   reply = down;
-  await expect(refresh).toBeEnabled({ timeout: 10_000 });
+  await rested();
   await refresh.click();
   await expect(item.locator('[data-failure-reason]')).toContainText('Infoblox did not answer');
   await expect(item).not.toContainText(none);
@@ -462,14 +465,14 @@ for (const [kind, none] of [['network', /was found in Infoblox/], ['site', /No n
   await item.getByRole('button', { name: 'Try again' }).click();
   await expect(item.locator('[data-addresses="known"]')).toBeVisible();
   reply = refused;
-  await expect(refresh).toBeEnabled({ timeout: 10_000 });
+  await rested();
   await refresh.click();
   await expect(item.locator('[data-item-stale]')).toContainText(/These numbers are from today, .*rejected these credentials/);
   await expect(item.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await expect(item.locator('[data-addresses="known"]')).toBeVisible();
 
   reply = down;
-  await expect(refresh).toBeEnabled({ timeout: 10_000 });
+  await rested();
   await refresh.click();
   await expect(item.locator('[data-item-stale]')).toContainText('Infoblox did not answer');
   reply = ok([DALLAS]);
@@ -544,8 +547,13 @@ async function openSixty(page: Page) {
   await expect(rows(page).first()).toBeVisible();
 }
 
-test('the last Show 25 more hands the focus to the first new row', async ({ page }) => {
+test('Clear hands the focus to Find, and the last Show 25 more to the first new row', async ({ page }) => {
   await openSixty(page);
+  await find(page).fill('nothing like this');
+  await site(page).getByRole('button', { name: 'Clear' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(25);
+  await expect(find(page)).toBeFocused();
   const more = site(page).getByRole('button', { name: 'Show 25 more' });
   await more.focus();
   await page.keyboard.press('Enter');
@@ -563,15 +571,6 @@ test('the last Load more hands the focus to the first new row', async ({ page })
   await expect(site(page).getByRole('button', { name: 'Load more' })).toHaveCount(0);
   await expect(rows(page).nth(1)).toBeFocused();
   expect(Number((await rows(page).nth(1).getAttribute('data-ev-row'))!.split('/m')[1])).toBeGreaterThanOrEqual(50);
-});
-
-test('Clear hands the focus to Find', async ({ page }) => {
-  await openSixty(page);
-  await find(page).fill('nothing like this');
-  await site(page).getByRole('button', { name: 'Clear' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(rows(page)).toHaveCount(25);
-  await expect(find(page)).toBeFocused();
 });
 
 test('Back from another page with no row picked returns to the row whose detail was shown', async ({ page }) => {
@@ -642,20 +641,19 @@ const CONTRAST = `(() => {
 const SIX = [DALLAS, ...[['10.40.0.0', 225, 'Seattle'], ['10.20.0.0', 215, 'Boston'], ['10.50.0.0', 204, 'Austin'], ['10.80.0.0', 175, 'Chicago'], ['10.10.0.0', 25, 'Phoenix']]
   .map(([address, used, name]) => net(String(name), String(address), { total: 254, used }, { name: String(name) }))];
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 720, 390]) test(`${theme} at ${width}: the list, its detail and a network's page fit and stay readable`, async ({ page }) => {
+for (const width of [1440, 1000, 720, 390]) test(`${width}px in light and dark: the list, its detail and a network's page fit and stay readable`, async ({ page }) => {
   // 720 is a 1440 screen at 200% zoom.
   await page.setViewportSize({ width, height: width === 390 ? 844 : width === 720 ? 450 : 900 });
-  await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-  const shot = async (name: string) => { if (process.env.LOOK07_SHOTS) await page.screenshot({ path: `${process.env.LOOK07_SHOTS}/${name}-${width}-${theme}.png`, fullPage: true }); };
   await answer(page, 'network', () => ok([DALLAS]));
   await openSite(page, SIX);
-  const check = async () => {
+  const check = (name: string) => inBothThemes(page, async (theme) => {
+    if (process.env.LOOK07_SHOTS) await page.screenshot({ path: `${process.env.LOOK07_SHOTS}/${name}-${width}-${theme}.png`, fullPage: true });
     await noSideways(page);
     const words = (await page.evaluate(CONTRAST)) as { text: string; ratio: number }[];
     expect(words.length).toBeGreaterThan(5);
-    expect(words.filter((w) => w.ratio < 4.5)).toEqual([]);
-  };
-  await check();
+    expect(words.filter((w) => w.ratio < 4.5), `${name} in ${theme}`).toEqual([]);
+  });
+  await check('site');
   if (width > 740) {
     const list = (await site(page).locator('.ev-list').boundingBox())!;
     const side = (await detail(page).boundingBox())!;
@@ -663,21 +661,17 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 720, 390
     expect(list.width).toBeGreaterThan(side.width);
     await expect(detail(page).locator('.chart-address-squares')).toBeVisible();
   }
-  await shot('site');
   if (width <= 740) {
     await rows(page).first().click();
     await expect(detail(page).locator('.chart-address-squares')).toBeVisible();
-    await check();
-    await shot('site-detail');
+    await check('site-detail');
   }
   await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/baseline-3');
   await expect(page.locator('[data-item-page="network"] .chart-address-squares')).toBeVisible();
-  await check();
-  await shot('network');
+  await check('network');
   // The same page with the counts the live server sends for a /24.
   await answer(page, 'network', () => ok([{ ...DALLAS, utilization: { total: '256', used: '251', free: '5', utilization: 98 } }]));
   await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/live');
   await expect(page.locator('[data-item-page="network"] .chart-address-squares i')).toHaveCount(256);
-  await check();
-  await shot('network-256');
+  await check('network-256');
 });

@@ -59,11 +59,15 @@ const ROWS: Row[] = [
   ['#lab', '#lab', 'Build a lab', 'Demos', 'Build a lab'],
 ];
 
-async function world(page: Page, id = '') {
+async function world(page: Page) {
   await installBaselineWorld(page);
-  // The report has a switch of its own on each account.
-  if (id === '#health-report') await page.route('**/api/vault/write-target', (r) => r.fulfill({ json: { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: true } }));
   await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+// A browser that has nothing saved and no page open, without a new test for each address.
+async function firstVisit(page: Page) {
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto('about:blank');
 }
 
 async function expectPlace(page: Page, [, to, name, group, line]: Row) {
@@ -76,25 +80,38 @@ async function expectPlace(page: Page, [, to, name, group, line]: Row) {
   await expect(page.locator('nav[data-job-rail] .menu-group').filter({ has: page.locator('[aria-current="page"]') }).locator('.menu-group-link')).toHaveText(group);
 }
 
-for (const row of ROWS) {
-  test(`"${row[0]}" is ${row[2]}, cold, from an open page and by Back`, async ({ page }) => {
-    await world(page, row[0]);
+// One test opens up to eight addresses of one menu group, each in its own step.
+const PARTS = [...new Set(ROWS.map((row) => row[3]))].flatMap((group) => {
+  const rows = ROWS.filter((row) => row[3] === group);
+  return Array.from({ length: Math.ceil(rows.length / 8) }, (_, i) => ({ name: i ? `${group}, part ${i + 1}` : group, rows: rows.slice(i * 8, i * 8 + 8) }));
+});
+for (const { name: part, rows } of PARTS) {
+  test(`every address under ${part} opens its page, cold, from an open page and by Back`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await world(page);
     const writes: string[] = [];
     page.on('request', (r) => { if (!['GET', 'HEAD'].includes(r.method()) && !/\/api\/(assets|chart|cube)/.test(r.url())) writes.push(`${r.method()} ${new URL(r.url()).pathname}`); });
-    await page.goto(`/${row[0]}`);
-    await expectPlace(page, row);
-    // From a page that is already open, then away and Back in one press.
-    await page.goto('/#incidents');
-    await expect(page.locator('main h1').first()).toHaveText('Incidents');
-    await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
-    const here: Row = row[0] ? row : ['', '#overview', row[2], row[3], row[4]];
-    await expectPlace(page, here);
-    const [away, awayName] = row[0] === '#audit' ? ['#changes', 'Changes by item'] : ['#audit', 'Activity'];
-    await page.evaluate((hash) => { location.hash = hash; }, away);
-    await expect(page.locator('main h1').first()).toHaveText(awayName);
-    await page.goBack();
-    await expectPlace(page, here);
-    expect(writes, 'opening a page changes nothing').toEqual([]);
+    for (const [i, row] of rows.entries()) await test.step(`"${row[0]}" is ${row[2]}`, async () => {
+      if (i) await firstVisit(page);
+      // The report has a switch of its own on each account.
+      const report = row[0] === '#health-report';
+      if (report) await page.route('**/api/vault/write-target', (r) => r.fulfill({ json: { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: true } }));
+      await page.goto(`/${row[0]}`);
+      await expectPlace(page, row);
+      // From a page that is already open, then away and Back in one press. Both are
+      // index pages: they read nothing, and no row of the table lands on them.
+      await page.goto('/#investigate');
+      await expect(page.locator('main h1').first()).toHaveText('Investigate');
+      await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
+      const here: Row = row[0] ? row : ['', '#overview', row[2], row[3], row[4]];
+      await expectPlace(page, here);
+      await page.evaluate(() => { location.hash = '#reports'; });
+      await expect(page.locator('main h1').first()).toHaveText('Reports');
+      await page.goBack();
+      await expectPlace(page, here);
+      expect(writes, 'opening a page changes nothing').toEqual([]);
+      if (report) await page.unroute('**/api/vault/write-target');
+    });
   });
 }
 
@@ -147,32 +164,45 @@ test('Create a network and Build a site have different titles, Help and forms', 
   }
 });
 
-for (const [typed, name, to] of [
+const TYPED = [
   ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
   ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'Changes by item', /#changes$/],
   ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'Demo server', /#demo$/],
   ['branch office', 'Build a site', /#automate\?job=branch$/], ['protected names', 'Check risky names', /#protected-names$/],
   ['health check report', 'Grid health report', null], ['compare a site', 'Compare a site', /#drift$/],
-] as const) {
-  test(`search finds ${name} by "${typed}"`, async ({ page }) => {
-    await world(page);
-    await page.goto('/#overview');
+] as const;
+test('search finds a page by its everyday and its old words, and "provision" offers both jobs', async ({ page }) => {
+  test.setTimeout(60_000);
+  await world(page);
+  await page.goto('/#overview');
+  const search = page.getByRole('dialog');
+  const type = async (typed: string) => {
     await expect(page.locator('main h1').first()).toHaveText('Overview');
     await page.keyboard.press('ControlOrMeta+k');
-    const search = page.getByRole('dialog');
     await search.getByRole('combobox').fill(typed);
+  };
+  for (const [typed, name, to] of TYPED) await test.step(`"${typed}" finds ${name}`, async () => {
+    await type(typed);
     const hit = search.getByRole('option', { name, exact: true });
     if (!to) { // Its own switch is off for this account, so search must not offer it.
       await expect(search.getByRole('option').first()).toBeVisible();
       await expect(hit).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(search).toHaveCount(0);
       return;
     }
     await expect(hit).toHaveCount(1);
     await hit.click();
     await expect(page).toHaveURL(to);
     await expect(page.locator('main h1').first()).toHaveText(name);
+    await page.evaluate(() => { location.hash = '#overview'; });
   });
-}
+  await test.step('"provision" offers the long form, Create a network and Build a site', async () => {
+    await type('provision');
+    await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(1);
+    await expect(search.getByRole('option', { name: 'Build a site', exact: true })).toHaveCount(1);
+  });
+});
 
 test('Create a network in search opens the guided form, and its Preview posts the network job', async ({ page }) => {
   await world(page);
@@ -246,17 +276,6 @@ test('Add to a page names the pages as the menu does', async ({ page }) => {
   await expect(page.locator('#chart-save-tab option')).toHaveText(['Overview', 'DNS', 'Security events', 'Networks and DHCP', 'Servers and services']);
 });
 
-test('"provision" offers the long form, Create a network and Build a site', async ({ page }) => {
-  await world(page);
-  await page.goto('/#overview');
-  await expect(page.locator('main h1').first()).toHaveText('Overview');
-  await page.keyboard.press('ControlOrMeta+k');
-  const search = page.getByRole('dialog');
-  await search.getByRole('combobox').fill('provision');
-  await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(1);
-  await expect(search.getByRole('option', { name: 'Build a site', exact: true })).toHaveCount(1);
-});
-
 test('a group switched off and back on keeps its saved choice', async ({ page }) => {
   await world(page);
   let demo = false;
@@ -280,7 +299,8 @@ test('the menu warns where a change can happen', async ({ page }) => {
 
 // Pictures for the reviewer: LOOK_04A_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_04A_PICTURES;
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) {
+// Colours play no part in whether a name fits, so dark is drawn only for the pictures.
+for (const theme of PICTURES ? ['light', 'dark'] : ['light']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) {
   test(`names fit at ${width}px in ${theme}`, async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width, height });
