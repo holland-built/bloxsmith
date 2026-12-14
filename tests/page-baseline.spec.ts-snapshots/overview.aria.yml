@@ -200,7 +200,7 @@
     - text: blocked
     - strong: "0"
     - text: allowed
-    - application "Threat lookups chart": /Dec \d+ Dec \d+ \d+ 0 0 0/
+    - application "Threat lookups chart": /Dec \d+ Dec \d+ \d+ 0/
     - heading "DNS queries by day" [level=2]
     - text: Last 7 days
     - 'button "About: DNS queries by day"': "About: ⓘ"
