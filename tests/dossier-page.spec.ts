@@ -317,7 +317,7 @@ test.describe('availability states', () => {
     const assets = row(page, 'assets');
     await expect(assets).toHaveAttribute('data-dossier-state', 'error');
     await expect(assets).toContainText(/could not be read/i);
-    await expect(page.locator('[data-dossier-section="assets"]')).not.toContainText(/no asset/i);
+    await expect(page.locator('[data-dossier-section="assets"]')).not.toContainText(/no (asset|device)/i);
   });
 
   test('no query at all is its own state, not an empty result', async ({ page }) => {

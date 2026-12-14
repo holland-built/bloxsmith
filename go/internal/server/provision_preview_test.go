@@ -500,7 +500,7 @@ func applyPickTest(t *testing.T, otherRow string, refused bool) {
 		return
 	}
 	noDoneFrame(t, parseSSEFrames(t, body))
-	if !strings.Contains(body, "Infoblox picked 172.16.128.0/24, but a subnet in ipam/ip_space/sp-1 already uses 172.16.128.0/24, so it was removed") {
+	if !strings.Contains(body, "Infoblox picked 172.16.128.0/24, but a network in ipam/ip_space/sp-1 already uses 172.16.128.0/24, so it was removed") {
 		t.Fatalf("want the pick refused and removed, got %s", body)
 	}
 	mu.Lock()

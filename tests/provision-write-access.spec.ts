@@ -57,7 +57,7 @@ test('an admin switches the tenant to read-write after a confirm step, and the n
   await page.getByRole('button', { name: 'Allow changes' }).click();
   // Nothing is sent until the operator confirms.
   expect(posted).toEqual([]);
-  await expect(page.getByText(/create and delete real DNS zones, subnets, address blocks, DHCP ranges and\s+host records in Baseline Tenant/)).toBeVisible();
+  await expect(page.getByText(/create and delete real DNS zones, networks, address blocks, DHCP ranges and\s+host records in Baseline Tenant/)).toBeVisible();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
 
   // The tenant named on screen is the one sent, so a tenant switch in another

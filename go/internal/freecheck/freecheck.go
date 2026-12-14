@@ -312,7 +312,7 @@ func (s *Snapshot) reason(u Used) string {
 	if u.Kind == KindBlock {
 		article = "an"
 	}
-	return fmt.Sprintf("%s %s in %s already uses %s", article, u.Kind, s.spaceName(u.Space), what(u))
+	return fmt.Sprintf("%s %s in %s already uses %s", article, shownKind(u.Kind), s.spaceName(u.Space), what(u))
 }
 
 // maxWarnings caps the warnings one candidate carries.
@@ -646,5 +646,13 @@ func SharedReason(ws []Warning) string {
 		return ""
 	}
 	w := ws[0]
-	return fmt.Sprintf("it is also used in IP space %s (%s %s), and one used in no other space was found", w.Space, w.Kind, w.Object)
+	return fmt.Sprintf("it is also used in IP space %s (%s %s), and one used in no other space was found", w.Space, shownKind(w.Kind), w.Object)
+}
+
+// shownKind is the word a reader sees. Kind itself is sent in the JSON.
+func shownKind(kind string) string {
+	if kind == KindSubnet {
+		return "network"
+	}
+	return kind
 }

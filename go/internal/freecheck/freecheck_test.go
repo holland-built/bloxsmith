@@ -43,7 +43,7 @@ func TestCheckPrefix(t *testing.T) {
 		// A /24 inside the child block's range clashes with the grandchild
 		// subnet; reading only the top block's direct children would miss it.
 		{"grandchild subnet overlap", "sp-a", "10.16.8.0/24", "10.16.0.0/20", false,
-			"a subnet in corp-amer already uses 10.16.8.0/24"},
+			"a network in corp-amer already uses 10.16.8.0/24"},
 		{"grandchild subnet overlap, parent is the top block", "sp-a", "10.16.8.0/22", "10.16.0.0/16", false,
 			"an address block in corp-amer already uses 10.16.0.0/20"},
 		// Another space only: not a clash (shared_test.go checks the warning).
@@ -57,12 +57,12 @@ func TestCheckPrefix(t *testing.T) {
 		// A block may sit inside its parent blocks, never inside a subnet:
 		// with no parent chosen, a subnet around the candidate is a clash.
 		{"no parent chosen: a same-space subnet around it is a clash", "sp-a", "10.16.8.224/27", "", false,
-			"a subnet in corp-amer already uses 10.16.8.0/24"},
+			"a network in corp-amer already uses 10.16.8.0/24"},
 		// With a parent chosen, only that block and its own parents are allowed.
 		{"chosen parent: a subnet between it and the candidate is a clash", "sp-a", "10.16.8.224/27", "10.16.0.0/20", false,
-			"a subnet in corp-amer already uses 10.16.8.0/24"},
+			"a network in corp-amer already uses 10.16.8.0/24"},
 		{"a network over a DHCP range", "sp-a", "10.16.8.0/26", "10.16.0.0/20", false,
-			"a subnet in corp-amer already uses 10.16.8.0/24"},
+			"a network in corp-amer already uses 10.16.8.0/24"},
 	}
 	s := tenant()
 	for _, tc := range cases {
@@ -289,7 +289,7 @@ func TestLoad_IncompleteListIsAnError(t *testing.T) {
 		noun string
 	}{
 		{"a list answers 500", func(f *fakeTenant) { f.fail = "ipam/range" }, "DHCP range"},
-		{"total says more than was read", func(f *fakeTenant) { f.claimTotal = map[string]int{"ipam/subnet": 3} }, "subnet"},
+		{"total says more than was read", func(f *fakeTenant) { f.claimTotal = map[string]int{"ipam/subnet": 3} }, "network"},
 		{"a list that never ends", func(f *fakeTenant) { f.noOffset = "dhcp/fixed_address" }, "reservation"},
 		{"a block with no space", func(f *fakeTenant) {
 			f.lists["ipam/address_block"] = []string{`{"id":"b1","address":"10.16.0.0","cidr":16}`}
