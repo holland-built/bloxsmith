@@ -177,7 +177,7 @@
   - term: Unusual settings
   - definition: "1"
   - heading "Zone signing" [level=2]
-  - text: 1 unsigned
+  - text: 1 not signed
   - 'button "About: Zone signing"': "About: ⓘ"
   - 'button "Options: Zone signing"'
   - term: Not signed

@@ -383,7 +383,7 @@ test('3: one network and one site from a template are not made after a switch of
       await pickOption(card.getByRole('combobox', { name: 'Address block', exact: true }), 'ipam/address_block/look');
     } else await pickOption(card.locator('select').filter({ has: page.locator('option[value="amer/lab/look.yaml"]') }), 'amer/lab/look.yaml');
     await card.getByRole('button', { name: 'Preview', exact: true }).click();
-    const go = card.getByRole('button', { name: make, exact: true }).last();
+    const go = card.getByRole('button', { name: /^(Make|Create network|Build)/ }).last();
     await expect(go).toBeEnabled();
     await switchAccount(page, w, { known: true, tenant: 'other/-', label: 'Other account', writable: true });
     await expect(go).toBeDisabled();

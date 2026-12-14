@@ -119,7 +119,7 @@ test('a failed read never claims there are none', async ({ page }) => {
   await page.route('**/api/csp/dnssec*', (r) => json(r, { status: 'error', rows: [] }));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'error', events: [], counts: { critical: 0, high: 0 } }));
   await page.goto('/#network?minUtil=70&links=1');
-  await expect(line(page, 'network-exhaustion')).toContainText('Could not load subnets', { timeout: 30_000 });
+  await expect(line(page, 'network-exhaustion')).toContainText('Could not load networks', { timeout: 30_000 });
   await page.goto('/#security?severity=high');
   await expect(line(page, 'security-triage-inbox')).toContainText('Could not load security events');
   await page.goto('/#dns?issues=dnssec');
@@ -139,7 +139,7 @@ test('a filter that matches nothing says so', async ({ page }) => {
   await page.route('**/api/csp/dnssec*', (r) => json(r, { status: 'ok', rows: [DNSSEC.rows[0]] }));
   await page.route('**/api/hub/security*', (r) => json(r, { ...PLAIN_HUB, counts: { critical: 0, high: 0, medium: 2, low: 0 }, events: [ev('m.example', 'MEDIUM', 0)] }));
   await page.goto('/#network?minUtil=70&links=1');
-  await expect(line(page, 'network-exhaustion')).toContainText('No subnets 70% full or more.');
+  await expect(line(page, 'network-exhaustion')).toContainText('No networks 70% full or more.');
   await page.goto('/#security?severity=high');
   await expect(line(page, 'security-triage-inbox')).toContainText('No critical or high events in the last hour.');
   await page.goto('/#dns?issues=dnssec');
@@ -180,7 +180,7 @@ test('a capped security read with none found does not claim the whole hour', asy
 
 // A first read that works and holds no matches, then a poll that fails.
 for (const c of [
-  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', failed: 'Could not load subnets', none: 'No subnets' },
+  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', failed: 'Could not load networks', none: 'No networks' },
   { name: 'zones', hash: '#dns?issues=1', panel: 'dns-zones', failed: 'Could not load zones', none: 'No zones' },
 ]) {
   test(`a failed refresh with no matches on screen shows the failure: ${c.name}`, async ({ page }) => {
@@ -199,7 +199,7 @@ for (const c of [
     await page.clock.runFor(31_000);
     await expect(line(page, c.panel)).toContainText(c.failed, { timeout: 15_000 });
     await expect(line(page, c.panel)).not.toContainText(c.none);
-    await expect(page.locator(`[data-panel-id="${c.panel}"]`)).not.toContainText(/no (subnets|zones) match/);
+    await expect(page.locator(`[data-panel-id="${c.panel}"]`)).not.toContainText(/no (networks|zones) match/);
   });
 }
 

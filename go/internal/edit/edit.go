@@ -264,11 +264,20 @@ func outcomeUnknown(status int) bool {
 	return status == 0 || status == 502 || status == 503 || status == 504
 }
 
+// shownKind is the word a reader sees for a kind. The "resource" field keeps
+// Infoblox's own name.
+func shownKind(what string) string {
+	if what == "subnet" {
+		return "network"
+	}
+	return what
+}
+
 // createdMaybe is createdUnreadable for a write that got no answer at all.
 func createdMaybe(what string, status int, alsoUnknown string) M {
 	msg := fmt.Sprintf("Infoblox did not confirm this %s (%s): the %s MAY EXIST. "+
 		"Look for it in this account before trying again, because that can make a second one",
-		what, statusPhrase(status), what)
+		shownKind(what), statusPhrase(status), shownKind(what))
 	if alsoUnknown != "" {
 		msg += ". " + alsoUnknown
 	}
@@ -287,7 +296,7 @@ func createdMaybe(what string, status int, alsoUnknown string) M {
 func createdUnreadable(what string, status int, alsoUnknown string) M {
 	msg := fmt.Sprintf("Infoblox made this %s (%s), but Bloxsmith could not read it back: the %s EXISTS "+
 		"and its id is unknown here. Find it in this account before trying again, because that makes a second one",
-		what, statusPhrase(status), what)
+		shownKind(what), statusPhrase(status), shownKind(what))
 	if alsoUnknown != "" {
 		msg += ". " + alsoUnknown
 	}
@@ -361,7 +370,7 @@ func updatedUnreadable(what, id, method string, status int) M {
 		"method":             method,
 		"status":             status,
 		"error": fmt.Sprintf("Infoblox ACCEPTED this %s change (%s), but Bloxsmith could not read it back: "+
-			"the change is LIVE and cannot be confirmed here. Read %s again to see its current values", what, statusPhrase(status), id),
+			"the change is LIVE and cannot be confirmed here. Read %s again to see its current values", shownKind(what), statusPhrase(status), id),
 		AcceptedKey: true,
 	}
 }

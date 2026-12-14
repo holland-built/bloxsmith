@@ -62,7 +62,7 @@ func TestSiteProvision_RefusesInfobloxPickUsedInItsOwnSpace(t *testing.T) {
 	f.inventorySubnets = `{"id":"ipam/subnet/ours","space":"ipam/ip_space/space-1","address":"10.10.1.0","cidr":24}`
 	cfg := siteRollbackConfig(false)
 	_, err := e.NewSiteProvisioner(cfg, func(M) {}).Provision()
-	if err == nil || !strings.Contains(err.Error(), "Infoblox picked 10.10.1.0/24 for hq-mgmt, but a subnet in default already uses 10.10.1.0/24") {
+	if err == nil || !strings.Contains(err.Error(), "Infoblox picked 10.10.1.0/24 for hq-mgmt, but a network in default already uses 10.10.1.0/24") {
 		t.Fatalf("Provision error = %v, want the clashing pick refused", err)
 	}
 	if len(f.deletePaths) != 1 || !strings.Contains(f.deletePaths[0], "ipam/subnet/") {
@@ -271,7 +271,7 @@ func TestBlockProvision_RefusesABlockItsOwnSpaceOverlaps(t *testing.T) {
 		cfg := &BlockConfig{Name: "pool", IPSpace: "default", DryRun: dry, ExtraTags: M{},
 			Blocks: []any{M{"address": "10.20.0.0", "cidr": 16, "status": "deployed"}}}
 		_, err := newTestEngine(srv).NewBlockProvisioner(cfg, func(M) {}).Provision(false)
-		if err == nil || !strings.Contains(err.Error(), "Block 10.20.0.0/16 is not free: a subnet in default already uses 10.20.5.0/24") {
+		if err == nil || !strings.Contains(err.Error(), "Block 10.20.0.0/16 is not free: a network in default already uses 10.20.5.0/24") {
 			t.Fatalf("dry=%v: Provision error = %v, want the overlap named", dry, err)
 		}
 		if posts != 0 {

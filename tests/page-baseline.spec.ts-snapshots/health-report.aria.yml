@@ -6,7 +6,7 @@
     - button "Download network map (.drawio)"
     - button "Read again"
     - term: What it reads
-    - definition: Grids, members, services, licences, address space and the checks on them
+    - definition: Grids, members, services, licenses, address space and the checks on them
     - term: Account
     - definition: Baseline Tenant
     - term: Last read

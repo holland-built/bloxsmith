@@ -21,7 +21,7 @@ test('a row that counts something bad names it as an issue, with its severity an
   await expect(row(page, 'Security')).toContainText('3 critical or high security events');
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
   await expect(key(page, 'subnets').locator('.ov-key-number')).toHaveText(/^1\s*of 3( read)?$/);
-  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/0 more at 70–89% · all subnets/);
+  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/0 more at 70–89% · all networks/);
 });
 
 test('a healthy network is a real 0 and "None open", not a missing number', async ({ page }) => {

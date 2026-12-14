@@ -15,7 +15,7 @@ func TestSeedFinishCarriesCheckedAndSkippedPicks(t *testing.T) {
 
 	run.saw(map[string]any{
 		"checked":       map[string]any{"spaces": 2, "networks": 10, "ranges": 3, "reservations": 4, "hosts": 1, "age_seconds": 12, "read_at": "2026-11-17T10:00:12Z"},
-		"skipped_picks": []any{map[string]any{"candidate": "10.1.0.0/24", "reason": "a subnet in lab already uses 10.1.0.0/24"}},
+		"skipped_picks": []any{map[string]any{"candidate": "10.1.0.0/24", "reason": "a network in lab already uses 10.1.0.0/24"}},
 	})
 	run.saw(map[string]any{
 		"checked":       map[string]any{"spaces": 3, "networks": 5, "ranges": 1, "reservations": 0, "hosts": 2, "age_seconds": 40, "read_at": "2026-11-17T10:00:00Z"},

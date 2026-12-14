@@ -386,7 +386,7 @@ test('a read-only Preview offers Allow changes in place and confirms the named a
   const allow = box.getByRole('switch', { name: 'Allow changes' });
   await expect(allow).toHaveAttribute('aria-checked', 'false');
   await allow.click();
-  await expect(box).toContainText('Only do this on a tenant you own. You can switch it back in Settings.');
+  await expect(box).toContainText('Only do this on an account you own. You can switch it back in Settings.');
   await expect(box).toContainText('Wizard account');
   expect(permissions).toEqual([]);
   expect(writes).toEqual([]);

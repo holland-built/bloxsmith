@@ -45,7 +45,7 @@ test('subnets 90% full with no incident yet are on the list and the IPAM row, ma
   await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('10.30.0.0/24');
   await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('98%');
   await expect(page.locator('[data-problem^="network:"], [data-problem="subnet-full"]')).toHaveCount(1);
-  await expect(row(page, 'IPAM')).toContainText('1 network is 90% full or more');
+  await expect(row(page, 'IPAM')).toContainText('1 subnet is 90% full or more');
   await expect(row(page, 'IPAM')).not.toContainText('No open issues');
 });
 

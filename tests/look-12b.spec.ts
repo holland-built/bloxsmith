@@ -130,7 +130,7 @@ test('6: a lab being built is shown after leaving and coming back, and cannot be
 });
 
 const SITE = { done: true, account: ACCOUNT, result: { site: 'amer-lab', dry_run: true } };
-const STEP = (verb: string, dry = '[DRY-RUN] ') => [{ step: `${dry}${verb} subnet: 10.1.0.0/24  name=users  id=ipam/subnet/1` }, { step: `${dry}${verb} host: printer.amer-lab.test  id=ipam/host/1` }];
+const STEP = (verb: string, dry = '[DRY-RUN] ') => [{ step: `${dry}${verb} network: 10.1.0.0/24  name=users  id=ipam/subnet/1` }, { step: `${dry}${verb} host: printer.amer-lab.test  id=ipam/host/1` }];
 async function site(page: Page, live: () => ReturnType<typeof sse>) {
   const w = await demoWorld(page);
   await page.route('**/api/teardown/site/stream?*', (r) => r.fulfill(r.request().url().includes('dry=1') ? sse(...STEP('Deleting'), SITE) : live()));

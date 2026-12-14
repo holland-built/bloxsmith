@@ -40,7 +40,7 @@ async function reviewed(page: Page, id: Id) {
     await pickOption(box.getByRole('combobox', { name: 'Address block', exact: true }), 'ipam/address_block/look');
   } else if (id === 'branch') await pickOption(box.locator('select').filter({ has: page.locator('option[value="amer/lab/look.yaml"]') }), 'amer/lab/look.yaml');
   await box.getByRole('button', { name: 'Preview', exact: true }).click();
-  const go = box.getByRole('button', { name: /^(Make|Provision|Build)/ }).last();
+  const go = box.getByRole('button', { name: /^(Make|Create network|Build)/ }).last();
   await expect(go).toBeEnabled();
   return { box, go };
 }
@@ -85,7 +85,7 @@ for (const id of IDS) {
       w.changes.length = 0;
       const { box, go } = await reviewed(page, id);
       await go.click();
-      await expect(box.getByRole(how === 'made' ? 'status' : 'alert').filter({ hasText: how === 'made' ? /made|provisioned/i : /nothing was|refused/ }).first()).toBeVisible();
+      await expect(box.getByRole(how === 'made' ? 'status' : 'alert').filter({ hasText: how === 'made' ? /made|Created network|Site built\./i : /nothing was|refused/ }).first()).toBeVisible();
       await expect(box.locator('[data-job-stop]'), how).toHaveCount(0);
       await steps(page, id, true);
       expect(w.changes, how).toHaveLength(1);
@@ -109,7 +109,7 @@ test('1: a second tab that had already previewed the same network cannot send it
   const two = await reviewed(other, 'network');
   await one.go.click();
   await expect(two.box.locator('[data-job-stop]')).toContainText(DOUBT);
-  await expect(two.box.getByRole('button', { name: /^(Make|Provision|Preview)/ })).toHaveCount(0);
+  await expect(two.box.getByRole('button', { name: /^(Make|Create network|Build|Preview)/ })).toHaveCount(0);
   // The mark is saved just before the change goes out, so the send can land after it.
   await expect.poll(() => w.changes.length + w2.changes.length).toBe(1);
 });

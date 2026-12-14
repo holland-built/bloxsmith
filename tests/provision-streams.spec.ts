@@ -187,7 +187,7 @@ test('site teardown uses /api/teardown/site/stream and surfaces a failure', asyn
 // subnet. That is a failed preview: its message shows and Provision stays off.
 // Before, every done frame counted as a good preview and enabled Provision.
 test('Subnet mode: a preview that could not check keeps Provision off', async ({ page }) => {
-  const msg = "Couldn't check which addresses are free, so no network is offered. Couldn't read every subnet, so nothing is offered: a missing one could already use the addresses.";
+  const msg = "Couldn't check which addresses are free, so no network is offered. Couldn't read every network, so nothing is offered: a missing one could already use the addresses.";
   const seen = await stubStream(page, '/api/provision/stream', sse(
     { step: 'Resolving block ipam/address_block/blk-1…' },
     { step: '[DRY-RUN] ' + msg },
@@ -198,6 +198,6 @@ test('Subnet mode: a preview that could not check keeps Provision off', async ({
   await expect.poll(() => seen.length).toBeGreaterThan(0);
   // PreviewApply shows the apply button only after a good preview.
   await expect(page.getByRole('alert').filter({ hasText: msg })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(Provision|Make (this change|these \d+ changes))$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Create network|Build site|Make (this change|these \d+ changes))$/ })).toHaveCount(0);
   expect(seen.length, 'nothing may be applied').toBe(1);
 });
