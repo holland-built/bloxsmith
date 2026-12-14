@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
+import { openEvent, confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 import { installBaselineWorld } from './page-fixtures';
 import type { Route } from '@playwright/test';
 
@@ -127,6 +127,7 @@ test('Security: after a timeout the row says Not confirmed, and the list is chec
 
   await page.goto('/#security');
   const inbox = page.locator('[data-panel-id="security-triage-inbox"]');
+  await openEvent(page, 'watch.baseline.example');
   await inbox.locator('button.sec-block').first().click();
   expect(blocks).toBe(0);
   await confirmSite(page);

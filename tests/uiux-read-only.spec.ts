@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { siteReview, stubBlockCheck } from './block-helpers';
+import { openEvent, siteReview, stubBlockCheck } from './block-helpers';
 import { installBaselineWorld } from './page-fixtures';
 
 // UI/UX review 2026-10-30: on a read-only tenant, Security showed a live
@@ -20,7 +20,7 @@ test('Security: on a read-only tenant Block only previews, and the panel and the
   await page.route('**/api/*block-domain', (r) => { writes += 1; return r.fulfill({ status: 403, json: {} }); });
   await page.goto('/#security');
   const panel = page.locator('[data-panel-id="security-triage-inbox"]');
-  const block = panel.getByRole('button', { name: 'Block' }).first();
+  const block = (await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: /^Block / }).first();
   await expect(block).toBeVisible({ timeout: 20_000 });
   await expect(panel).toContainText('Lab is read-only');
   await block.click();
@@ -58,7 +58,7 @@ test('a writable tenant shows no read-only note and Block is on', async ({ page 
     json: { known: true, tenant: 'lab/-', label: 'Lab', writable: true },
   }));
   await page.goto('/#security');
-  const block = page.locator('[data-panel-id="security-triage-inbox"]').getByRole('button', { name: 'Block' }).first();
+  const block = (await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: /^Block / }).first();
   await expect(block).toBeEnabled({ timeout: 20_000 });
   await expect(page.locator('[data-read-only-note]')).toHaveCount(0);
 });

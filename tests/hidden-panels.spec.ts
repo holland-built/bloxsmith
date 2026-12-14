@@ -93,7 +93,7 @@ test.describe('a service the tenant does not own', () => {
     await expect(row).toContainText('no threat-defense service detected');
     await expect(page.getByText('Threat events by hour')).toHaveCount(0);
     await expect(page.getByText('Response summary')).toHaveCount(0);
-    await expect(page.getByText('Triage inbox')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Latest requests' })).toHaveCount(0);
 
     // Unmapped Security panels are not part of the group and must not move.
     //
@@ -115,7 +115,7 @@ test.describe('a service the tenant does not own', () => {
     await showAnyway(page).click();
     await expect(page.getByText('Threat events by hour')).toBeVisible();
     await expect(page.getByText('Response summary')).toBeVisible();
-    await expect(page.getByText('Triage inbox')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest requests' })).toBeVisible();
   });
 
   test('DHCP Leases hides on Network without disturbing the IPAM panels', async ({ page }) => {

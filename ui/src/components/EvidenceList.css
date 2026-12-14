@@ -66,6 +66,7 @@
   .ev-number { font-size: var(--text-copy); min-width: 70px; }
   .ev-detail { display: none; position: static; padding: 14px; }
   .ev[data-open] .ev-detail { display: block; }
+  .ev-detail-head { flex-wrap: wrap; }
   .ev[data-open] .ev-list { display: none; }
 }
 @media (pointer: coarse) {
