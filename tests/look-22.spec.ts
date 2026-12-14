@@ -504,6 +504,9 @@ test.describe('on a phone', () => {
 
 test('7: Overview\'s ten-day service history tells a day nobody read from a day with no problem', async ({ page }) => {
   await install(page, { services: [{ name: 'DNS', status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }, { name: 'DHCP', status: 'error', statusLabel: 'unavailable', meta: '', availability: 'error' }] });
+  // No zone has anything wrong, so DNS is clear.
+  const d = dataPayload();
+  await page.route('**/api/data*', (r) => r.fulfill({ json: { ...d, zones: d.zones.map((z) => ({ ...z, issues: [] })) } }));
   await page.goto('/#overview');
   const line = (name: string) => page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText(name, { exact: true }) });
   await expect(line('DNS').locator('.ov-day').last()).toHaveClass(/\bok\b/, { timeout: 20_000 });
