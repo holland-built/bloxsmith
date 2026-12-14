@@ -1,5 +1,5 @@
 // An explicit list keeps secrets out of both saved drafts and addresses.
-const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'addServer', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed',
+const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'addServer', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed', 'sent',
   // Block or allow websites (SiteLists.jsx).
   'pasted', 'listMode', 'listName', 'listId', 'policyId', 'action', 'redirect', 'position'])
 export function cleanAnswers(answers = {}) {
@@ -39,6 +39,8 @@ export const stepName = ({ title, short }) => short || (Object.hasOwn(STEP_NAMES
 // `read` is how far the account beside Apply is known: until it is, there is
 // nothing to apply to ('unread' offers to ask again).
 export function wizardAction({ step, total, isWrite, flow, finish, read }) {
+  // An earlier change may have been made (sentMark.js), so no step leads to another one.
+  if (flow?.stuck && !['busy', 'applied'].includes(flow.status)) return 'stuck'
   if (isWrite && flow && flow.status !== 'applied') {
     if (flow.status === 'busy') return 'busy'
     if (flow.status === 'idle' || flow.stale) return 'preview'

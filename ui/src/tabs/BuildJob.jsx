@@ -56,12 +56,12 @@ export default function BuildJob({ job, start = {}, account, ro, tenant, onBuilt
   const [gone, setGone] = useState('') // what was picked and is no longer listed
   // A region in the link picks its template once; nothing that went is swapped for it.
   const [region, setRegion] = useState(start.template ? '' : start.region)
-  const flow = useDeskFlow(job, onBuilt)
+  const flow = useDeskFlow(job, onBuilt, account)
   if (sending) sending.current = flow.applying
   // The answers of a change on its way, or made, are not asked for again.
   const kept = flow.applying || flow.status === 'applied'
   const change = (values) => { setA((v) => ({ ...v, ...values })); if ('template' in values) setRegion(''); flow.reset() }
-  useEffect(() => { saveDraft(localStorage, draftId, account, { ...a, completed: flow.status === 'applied' }) }, [a, account, draftId, flow.status])
+  useEffect(() => { if (!flow.stuck) saveDraft(localStorage, draftId, account, { ...a, completed: flow.status === 'applied' }) }, [a, account, draftId, flow.status, flow.stuck])
 
   const spacesApi = useApi('/api/desk/spaces')
   const blocksApi = useApi(!site && a.space ? `/api/ipam/blocks?space=${encodeURIComponent(a.space)}` : null)

@@ -571,6 +571,40 @@ for (const [how, note] of [['refused', 'could not be set on 1 of them'], ['left 
   await expect(box.locator('.ip-facts dt')).toHaveText(['Network', 'IP space']);
 });
 
+// ---------- 17: a change that was sent and has no clear answer ----------
+const DOUBT = 'The last try may have worked. Check before you make it again.';
+async function stopped(box: Locator) {
+  await expect(box.locator('.wizard-nav').getByText(DOUBT)).toHaveCount(1);
+  for (const name of ['Next', 'Preview', 'Reserve an IP']) await expect(button(box.locator('.wizard-nav'), name)).toHaveCount(0);
+}
+for (const when of ['during the send', 'after an unclear answer'] as const) test(`17: a reload ${when} never offers the address again, in any form or tab, until Start another`, async ({ page, context }) => {
+  const posts = await world(page);
+  let sent = 0;
+  await page.route('**/api/selfservice/allocate', (r) => { if (r.request().postDataJSON().dry) return r.fallback(); sent++; return when === 'during the send' ? new Promise(() => {}) : r.abort(); });
+  const box = await device(page);
+  await check(box);
+  const other = await context.newPage();
+  const otherPosts = await world(other);
+  const otherBox = await device(other);
+  await check(otherBox);
+  await expect(reserve(otherBox)).toBeEnabled();
+  await reserve(box).click();
+  await expect.poll(() => sent).toBe(1);
+  if (when !== 'during the send') await stopped(box);
+  await stopped(otherBox);
+  await page.reload();
+  await stopped(box);
+  await page.goto('/#automate?job=ip&more=1');
+  const form = page.locator('[data-automate-job="ip"]');
+  await expect(form.locator('[data-job-stop]')).toContainText(DOUBT);
+  await expect(button(form, 'Preview')).toHaveCount(0);
+  await page.goto('/#automate?job=ip');
+  await button(box.locator('.wizard-nav'), 'Start another').click();
+  await expectStep(box, 1, 'Choose a network');
+  await expect(box.getByText(DOUBT)).toHaveCount(0);
+  expect([sent, live(posts).length, live(otherPosts).length]).toEqual([1, 0, 0]);
+});
+
 // ---------- 16: the pick ----------
 test('16: a picked space that leaves the list voids the review, is named, and is not swapped for the usual one', async ({ page }) => {
   const usual = { ...SPACES[0], yours: true, reason: 'You built here Dec 2' };

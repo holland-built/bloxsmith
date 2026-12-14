@@ -30,6 +30,7 @@ import { useWriteFlow } from '../lib/writeFlow.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
+import JobStop from '../components/JobStop.jsx'
 import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import Select from '../components/ax/Select.jsx'
@@ -99,7 +100,7 @@ function deleteFailure(status, data, what, notDone) {
 // mockup (2026-12-01).
 const ONE_COL = ''
 
-export function AllocatePanel({ start = {}, ro = false }) {
+export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const spaceOpts = useSpaceOptions(spacesApi)
   const [space, setSpace] = useState('')
@@ -132,7 +133,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
     if (zones.some((z) => z.id === start.dns_zone)) setZoneId(start.dns_zone)
   }, [zones, start.dns_zone, zoneId])
 
-  const flow = useWriteFlow('/api/selfservice/allocate')
+  const flow = useWriteFlow('/api/selfservice/allocate', 'ip', account)
 
   const spaces = spacesApi.data?.spaces ?? []
   const blocks = blocksApi.data?.blocks ?? []
@@ -388,16 +389,16 @@ export function AllocatePanel({ start = {}, ro = false }) {
       </div>
       </details>
 
-      <PreviewApply {...applyProps} part="start" />
+      {flow.stuck ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply {...applyProps} part="start" />}
     </div>
     } result={
     <section aria-label="Preview" data-result-of="allocate">
-      <PreviewApply {...applyProps} part="outcome">
+      {!flow.stuck && <PreviewApply {...applyProps} error={flow.error || flow.doubt} part="outcome">
         {(apply) => (reply && plan.lines.length ? (
           <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))}
             checkedRes={reply} about={plan.about} tech={plan.tech} apply={apply} />
         ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.</FormHint>)}
-      </PreviewApply>
+      </PreviewApply>}
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
       {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
         <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
@@ -409,7 +410,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
 
 // ---------- dns ----------
 
-export function DnsPanel({ start = {}, ro = false }) {
+export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState('')
   const [name, setName] = useState(start.name_in_zone || '')
@@ -419,7 +420,7 @@ export function DnsPanel({ start = {}, ro = false }) {
   // The preview's reverse record box (WritePreview.jsx); starts unticked.
   const [ticks, setTicks] = useState({ ptr: false })
 
-  const flow = useWriteFlow('/api/dns/records')
+  const flow = useWriteFlow('/api/dns/records', 'dns', account)
 
   const zones = useMemo(() => zonesApi.data?.zones ?? [], [zonesApi.data])
   // A zone from a zone's menu (#automate?job=dns&zone=…&zone_id=…) or from Plan
@@ -520,14 +521,14 @@ export function DnsPanel({ start = {}, ro = false }) {
           </Field>
         </div>
       </details>
-      <PreviewApply {...applyProps} part="start" />
+      {flow.stuck ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply {...applyProps} part="start" />}
 
       <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
       {!zonesApi.loading && !zonesApi.error && zones.length === 0 && <Empty>no DNS zones</Empty>}
     </div>
     } result={
     <section aria-label="Preview" data-result-of="record">
-      <PreviewApply {...applyProps} part="outcome">
+      {!flow.stuck && <PreviewApply {...applyProps} error={flow.error || flow.doubt} part="outcome">
         {(apply) => (reply
           ? (
             <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))} tech={plan.tech} apply={apply}
@@ -536,7 +537,7 @@ export function DnsPanel({ start = {}, ro = false }) {
             </WritePreview>
           )
           : !flow.message && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Fill in the record and press Preview. Infoblox checks it first, and nothing is created until you press the button that appears after Preview.</FormHint>)}
-      </PreviewApply>
+      </PreviewApply>}
       {/* The recipes set no TTL and make no reverse record, so they are offered only without them. */}
       {flow.status === 'previewed' && !flow.stale && ttl === '' && !ptr && (
         <div className="mt-3"><Suspense><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></Suspense></div>

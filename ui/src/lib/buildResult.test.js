@@ -43,9 +43,12 @@ const LOST_NETWORK = { ok: false, result: { ok: true, subnet: { id: 'ipam/subnet
 const LOST_SITE = { ok: false, error: NOT_SAVED('network 10.0.50.0/24, dallas-users'), result: { ok: true, subnets: [{ id: 'ipam/subnet/1', address: '10.0.50.0/24', name: 'dallas-users' }],
   dhcp_ranges: [{ id: 'ipam/range/1', start: '10.0.50.20', end: '10.0.50.200' }], dns_zone_id: 'dns/auth_zone/1', dns_zone_fqdn: 'dallas.example.', dns_zone_created: true,
   reverse_zones: [{ id: 'dns/auth_zone/2', fqdn: '50.0.10.in-addr.arpa.', created: true }], hosts: [{ id: 'ipam/host/1', fqdn: 'web.dallas.example', ip: '10.0.50.10' }, { id: '(exists)', fqdn: 'dns.dallas.example', ip: '10.0.50.11' }] } }
+// This browser keeps no mark of a change that was sent; sentMark.test.js holds the one that does.
+const DOUBT = 'The last try may have worked. Check before you make it again.'
+const NO_MARK = { stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }
 const flowFor = (replies) => {
   const sent = []
-  const hook = mount('./deskFlow.js', 'useDeskFlow', { authFetch: async (_url, o) => { sent.push(JSON.parse(o.body)); return replies.shift() } }, ['network', () => {}])
+  const hook = mount('./deskFlow.js', 'useDeskFlow', { DOUBT, useSentMark: () => NO_MARK, authFetch: async (_url, o) => { sent.push(JSON.parse(o.body)); return replies.shift() } }, ['network', () => {}])
   return { sent, get flow() { return hook.render() } }
 }
 const OFFER = { ok: true, status: 200, data: { ok: true, account: 'a', would_create: { address: '10.0.60.0', cidr: 28 } } }
@@ -84,7 +87,7 @@ test('7: a failed site whose clean-up was not recorded gives the real reason and
   const { still, byHand, inUndo } = leftParts(left)
   assert.deepEqual([still, byHand, inUndo], [['10.0.50.0/24'], true, false])
 })
-test('7: after an unclear answer the next try says to check first, until one is made', async () => {
+test('7: with no mark saved, after an unclear answer the next try says to check first, until one is made', async () => {
   const at = flowFor([OFFER, { ok: false, status: 0, data: null }, OFFER, { ok: true, status: 200, data: { ok: true, run: { objects: [] } } }])
   await at.flow.runPreview({})
   assert.equal(at.flow.doubt, null)

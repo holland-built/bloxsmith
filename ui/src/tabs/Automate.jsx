@@ -30,6 +30,7 @@ import { recordLines } from '../lib/writeLines.js'
 import { quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
 import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
+import JobStop from '../components/JobStop.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
 import { sure } from '../lib/realAccount.js'
 import Select from '../components/ax/Select.jsx'
@@ -112,12 +113,12 @@ const showPlaybook = (status) => status === 'previewed' || status === 'applied'
 // A job's preview (DeskPreview.jsx, mockup A 1), fetched once shown.
 const DeskPreview = (props) => <Suspense><LazyDeskPreview {...props} /></Suspense>
 
-export function BranchJob({ onBuilt, ro, start = {}, more }) {
+export function BranchJob({ onBuilt, ro, start = {}, more, account, onRestart }) {
   const tplApi = useApi('/api/templates')
   const [template, setTemplate] = useState('')
   const [site, setSite] = useState(start.site || '')
   const [space, setSpace] = useState({ id: '', name: '' })
-  const flow = useDeskFlow('branch', onBuilt)
+  const flow = useDeskFlow('branch', onBuilt, account)
   const { reset } = flow
   const filled = useUnfill(start.clear, (f) => {
     if (f.space && f.space === space.id) { setSpace({ id: '', name: '' }); reset() }
@@ -154,7 +155,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
       </label>
       <SpacePicker value={space.id} onChange={pickSpace} want={start.space || undefined} />
       {more?.({ template })}
-      <PreviewApply
+      {flow.stuck || flow.unsaved ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply
         status={flow.status}
         disabled={!template || site.length < 2 || !space.id}
         needs={[!template && 'pick a site template', site.length < 2 && 'type the site name (2 letters or more)', !space.id && 'pick an IP space']}
@@ -169,18 +170,18 @@ export function BranchJob({ onBuilt, ro, start = {}, more }) {
         {(apply) => flow.status === 'previewed' && (
           <DeskPreview kind="site" res={flow.preview} where={space.name ? `IP space ${space.name}` : ''} apply={apply} />
         )}
-      </PreviewApply>
+      </PreviewApply>}
       <FetchError error={tplApi.error} stale={templates.length > 0} what="site templates" />
     </div>
   )
 }
 
-export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
+export function DemoJob({ onBuilt, ro, start = {}, more, tenant, account, onRestart }) {
   const [space, setSpace] = useState({ id: '', name: '' })
   const [customer, setCustomer] = useState(start.customer || '')
   const [region, setRegion] = useState(start.region || 'amer')
   const [server, setServer] = useState(false) // only a tick adds the server
-  const flow = useDeskFlow('demo', onBuilt)
+  const flow = useDeskFlow('demo', onBuilt, account)
   const { reset } = flow
   const pickSpace = useCallback((id, name) => { setSpace({ id, name: name || '' }); reset() }, [reset])
   const input = () => ({ space: space.id, space_name: space.name, customer, region, include_server: server })
@@ -213,7 +214,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
       </label>
       {start.include_server && !server && <Suspense><DemoNote asked /></Suspense>}
       {more?.()}
-      <PreviewApply
+      {flow.stuck || flow.unsaved ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply
         status={flow.status}
         disabled={!space.id || customer.length < 2}
         needs={[!space.id && 'pick an IP space', customer.length < 2 && 'type the customer or call name (2 letters or more)']}
@@ -232,12 +233,12 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant }) {
             {p?.sample_note && <p className="mb-3 text-note text-warn">{p.sample_note}</p>}
           </DemoReview></Suspense>
         )}
-      </PreviewApply>
+      </PreviewApply>}
     </div>
   )
 }
 
-export function NetworkJob({ onBuilt, ro, start = {}, more }) {
+export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }) {
   const [space, setSpace] = useState('')
   const blocksApi = useApi(space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
   const [blockId, setBlockId] = useState('')
@@ -246,7 +247,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
   const [cloud, setCloud] = useState('')
   const cloudDef = CLOUDS.find((c) => c.value === cloud)
   const sizeMax = cloudDef.maxPrefix ?? SIZE_MAX
-  const flow = useDeskFlow('network', onBuilt)
+  const flow = useDeskFlow('network', onBuilt, account)
   const blocks = blocksApi.data?.blocks ?? []
   const block = blocks.find((b) => b.id === blockId)
   const filled = useUnfill(start.clear, (f) => {
@@ -303,7 +304,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
           onChange={(e) => { setName(e.target.value); flow.reset() }} />
       </label>
       {more?.({ space, block: blockId, cidr, name })}
-      <PreviewApply
+      {flow.stuck || flow.unsaved ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply
         status={flow.status}
         disabled={!blockId || !cidr}
         needs={[!blockId && 'pick an address block', !cidr && 'enter how many devices need an address']}
@@ -326,7 +327,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more }) {
           <DeskPreview kind="network" res={flow.preview} apply={apply}
             args={{ cidr, name: name.trim(), blockText: block ? blockLabel(block) : '', size: sizeWords(cidr), cloudName: cloudDef.name }} />
         )}
-      </PreviewApply>
+      </PreviewApply>}
       {showPlaybook(flow.status) && <Suspense><CopyRecipe job="network" input={input()} /></Suspense>}
       <FetchError error={blocksApi.error} stale={blocks.length > 0} what="address blocks" />
     </div>
@@ -347,14 +348,14 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const [a, setA] = useState(initial)
   const [ticks, setTicks] = useState({ ptr: false })
   const ticked = useRef('') // the answers those ticks were made for
-  const direct = useWriteFlow('/api/dns/records')
-  const desk = useDeskFlow(job, onBuilt)
+  const direct = useWriteFlow('/api/dns/records', job === 'dns' ? job : '', account)
+  const desk = useDeskFlow(job, onBuilt, account)
   const simple = job === 'dns'
   const f = simple ? direct : desk
   if (sending) sending.current = f.applying
   const reset = () => f.reset()
   const change = (values) => { setA((v) => ({ ...v, ...values })); if (simple) direct.markStale(); else desk.reset() }
-  useEffect(() => { saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status])
+  useEffect(() => { if (!f.stuck) saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status, f.stuck])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
   const zonesApi = useApi(job === 'dns' ? '/api/dns/zones' : null)
