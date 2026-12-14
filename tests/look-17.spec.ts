@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
+import { expectStep, nextStep, pickNetwork, wizard } from './wizard-helpers';
 
 // DNS opens on failed lookups (2026-12-13, step 17): the names that failed most
 // beside the reasons for the whole period, then the zones as a list that opens
@@ -609,6 +610,92 @@ test('R: a zone that leaves the list during a refresh stays open and says so', a
   await expect(detail(zones(page)).getByRole('link', { name: 'Edit its records' })).toHaveCount(0);
   await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
   await expect(rows(zones(page))).toHaveCount(ZONES.length - 1);
+});
+
+test('S2: a finished copy keeps its failed records on screen through an account switch', async ({ page }) => {
+  await world(page);
+  await copyWorld(page);
+  await page.route('**/api/dns/zone-copy/stream*', (r) => r.fulfill({ contentType: 'text/event-stream', body: `event: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 9, already: 2, failed: ['www A refused'], verified: false, differences: [], undo_hint: '' })}\n\n` }));
+  await open(page);
+  const { wizard, next } = await startMove(page);
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
+  await next.click();
+  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  await expect(wizard.getByText('www A refused')).toBeVisible();
+  await switched(page);
+  const left = page.locator('.dns-tool');
+  await expect(left).toContainText('The Infoblox account was switched');
+  await expect(left.getByText('www A refused')).toBeVisible();
+  await expect(left).toContainText('9 copied. 2 already there. 1 failed.');
+  await expect(left.getByRole('button')).toHaveText(['Close copy or move']);
+  await left.getByRole('button', { name: 'Close copy or move' }).click();
+  await expect(left.getByText('www A refused')).toHaveCount(0);
+});
+
+// The same zone name in two DNS views, as the jobs' zone list sends it.
+const TWO_VIEWS = { views: [{ id: 'dns/view/i', name: 'inside' }, { id: 'dns/view/o', name: 'outside' }], zones: [
+  { id: 'dns/auth_zone/in', fqdn: 'lab.example.', view: 'dns/view/i' }, { id: 'dns/auth_zone/out', fqdn: 'lab.example.', view: 'dns/view/o' }, { id: 'dns/auth_zone/app', fqdn: 'app.example.', view: 'dns/view/i' }] };
+const zoneBox = (page: Page) => page.locator('[data-wizard]:visible').getByRole('combobox', { name: 'Zone', exact: true });
+const zoneLabels = (page: Page) => zoneBox(page).evaluate((el) => [...(el as HTMLSelectElement).options ?? []].map((o) => o.textContent));
+
+test('S3: Add a DNS record tells two zones of one name apart, and a link with only the name picks neither', async ({ page }) => {
+  await world(page);
+  const sent: Record<string, unknown>[] = [];
+  await page.route('**/api/dns/zones*', (r) => r.fulfill(json(TWO_VIEWS)));
+  await page.route('**/api/dns/records*', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill(json({ ok: true, dry_run: true, reverse_zone: 'none' })); });
+  const box = page.locator('[data-wizard]:visible');
+  const next = box.locator('.wizard-next').getByRole('button', { name: /^(Next|Preview)$/ });
+  const toWhere = async () => { if (!(await zoneBox(page).isVisible())) await next.click(); await expect(zoneBox(page)).toBeVisible(); };
+  // One zone of that name: picked, as before.
+  await page.goto('/#automate?job=dns&zone=app.example');
+  await expect(box).toBeVisible({ timeout: 20_000 });
+  await toWhere();
+  await expect(zoneBox(page)).toHaveValue('dns/auth_zone/app');
+  await expect(box).not.toContainText('more than one DNS view');
+  // Two: the person picks.
+  await page.goto('about:blank');
+  await page.goto('/#automate?job=dns&zone=lab.example');
+  await expect(box).toBeVisible({ timeout: 20_000 });
+  await toWhere();
+  await expect(box).toContainText('lab.example is in more than one DNS view. Pick the one you want.');
+  await expect(zoneBox(page)).toHaveValue('');
+  expect(await zoneLabels(page)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
+  await pickOption(zoneBox(page), 'dns/auth_zone/out');
+  await expect(box).not.toContainText('more than one DNS view');
+  await next.click();
+  await box.getByLabel('Name', { exact: true }).fill('www');
+  await box.getByLabel('Value', { exact: true }).fill('192.0.2.10');
+  await next.click();
+  await expect(box).toContainText('An A record in lab.example, DNS view outside.');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ zone_id: 'dns/auth_zone/out', name_in_zone: 'www', type: 'A', value: '192.0.2.10', dry: true });
+  expect(JSON.stringify(sent[0])).not.toContain('outside');
+  writes = []; // the preview itself, a dry run
+});
+
+test('S3: Reserve an IP tells two zones of one name apart', async ({ page }) => {
+  await world(page);
+  const sent: Record<string, unknown>[] = [];
+  const net = { id: 'ipam/subnet/desks', address: '10.0.41.0', cidr: 24, name: 'desks', utilization: { free: 90 } };
+  await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/hq', name: 'Head office', yours: false, reason: '900 addresses free' }, { id: 'ipam/ip_space/br', name: 'Branch offices', yours: false, reason: '700 addresses free' }] })));
+  await page.route('**/api/ipam/subnets*', (r) => r.fulfill(json({ subnets: [net, { ...net, id: 'ipam/subnet/printers', address: '10.0.42.0', name: 'printers' }] })));
+  await page.route('**/api/dns/zones*', (r) => r.fulfill(json(TWO_VIEWS)));
+  await page.route('**/api/selfservice/allocate', (r) => { const b = r.request().postDataJSON(); sent.push(b); return r.fulfill(json({ ok: true, dry_run: true, addresses: [{ address: '10.0.41.7' }], record: { dry_run: true } })); });
+  await page.goto('/#automate?job=ip');
+  const box = wizard(page);
+  await expectStep(box, 1, 'Choose a network');
+  await pickNetwork(box, 'ipam/ip_space/hq', net.id);
+  await box.getByRole('textbox', { name: 'Name (optional)' }).fill('printer-3');
+  await box.getByRole('checkbox', { name: /DNS name/ }).check();
+  await expect.poll(() => zoneLabels(page)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
+  await pickOption(zoneBox(page), 'dns/auth_zone/out');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box).toContainText('An A record in lab.example, DNS view outside.');
+  expect(sent).toHaveLength(1);
+  expect(sent[0].dns).toEqual({ zone_id: 'dns/auth_zone/out', name: 'printer-3', type: 'A' });
+  writes = []; // the preview itself, a dry run
 });
 
 test.describe('Novice', () => {

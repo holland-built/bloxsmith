@@ -21,6 +21,7 @@ import { checkedWords } from './checkedWords.js'
 import { networkLines, siteLines } from './writeLines.js'
 import { cidrText, findRange, findSpace } from './prefill.js'
 import { num } from './measured.js'
+import { pickedZone, zoneOptions } from './zoneOptions.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -99,7 +100,7 @@ function quickPage(job, reply = {}, apis = {}) {
   return mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk(),
     useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }),
     useApi: (path) => apis[path] || { data: QUICK_APIS[path] || {}, loading: false },
-    quickDetailsNeeds, allocateLines, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '',
+    quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '',
     DevicesInput: 'devices', FieldError: 'error', FetchError: 'fetch-error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
     JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
   }, { job, account: 'a', start: { space: 's', block: 'b', subnet: 'n', zone: 'z', name: 'host', value: '10.0.0.5' } })
@@ -108,7 +109,7 @@ function quickPage(job, reply = {}, apis = {}) {
 const addressPage = (supplied = {}, props = {}, name = 'ReserveForm') => mount('../tabs/ReserveIp.jsx', name, {
   useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }), useApi: (path) => ({ data: { ...QUICK_APIS, '/api/ipam/subnets?space=s': QUICK_APIS['/api/ipam/subnets?space=s&block=b'] }[path] || null, loading: false }),
   useNetworkPrefill: (at) => ({ space: at.space || '', subnet: at.subnet || '', pending: false }),
-  reserveNeeds, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
+  reserveNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
   PickCards: 'cards', FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', ViaLine: 'via', writeAfter: () => '', setHashParams() {},
   ...supplied,
 }, { account: 'a', start: {}, ...props })
@@ -171,7 +172,7 @@ for (const job of ['ip', 'network', 'branch', 'demo']) {
     const page = job === 'ip' ? addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
       : build ? buildPage(job, { flow: desk({ status: 'previewed', preview: reply }) })
       : mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk({ status: 'previewed', preview: reply }), useWriteFlow: () => ({ status: 'idle', markStale() {} }), useApi: (path) => ({ data: QUICK_APIS[path] || {}, loading: false }),
-        quickDetailsNeeds, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '' }, { job, account: 'a', start: { space: 's' } })
+        quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '' }, { job, account: 'a', start: { space: 's' } })
     let preview = page.current.props.flow.renderPreview(() => 'apply')
     if (build) preview = nodes(reviewPage('Review', nodes(preview, (n) => n.props.flow)[0].props).current, (n) => n.type === 'desk-preview')[0]
     // Build a demo wraps the same preview with the account it changes.
@@ -348,7 +349,7 @@ for (const job of ['dns']) {
     const direct = { status: 'applied', reset: () => resets++, markStale: () => stale++ }
     const page = mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk(),
       useWriteFlow: () => direct, useApi: () => ({ data: {}, loading: false }),
-      quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+      quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
       FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
       JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
     }, { job, account: 'a' })
@@ -682,7 +683,7 @@ test('Change the form returns from Check to editable Details', () => {
     setHashParams: (_route, params) => { hp = params },
     useWriteFlow: () => ({ status: 'previewed', previewReply: { record: { name: 'printer' } }, reset() {}, markStale() {} }),
     useApi: () => ({ data: {}, loading: false }),
-    quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+    quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
     FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
     JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
   }, { job: 'dns', account: 'a' })

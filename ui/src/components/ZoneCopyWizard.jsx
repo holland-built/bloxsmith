@@ -41,8 +41,9 @@ function CheckTable({ plan }) {
 }
 
 // `switched`: the page moved to another Infoblox account while a copy or a
-// removal ran. Its result is shown, and nothing more can be started from it.
-export default function ZoneCopyWizard({ zones, initialZone, switched = false, onClose, onBusyChange }) {
+// removal ran, or after one ended. Its result is shown, and nothing more can be
+// started from it. onRunChange says whether one runs (busy) or has ended (done).
+export default function ZoneCopyWizard({ zones, initialZone, switched = false, onClose, onRunChange }) {
   const [zoneId, setZoneId] = useState(initialZone?.id || '')
   // Kept, so the result still names the zone once its account's list has gone.
   const lastZone = useRef(null)
@@ -88,7 +89,8 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
     return () => { live = false }
   }, [tenant])
   useEffect(() => () => stream.current?.abort(), [])
-  useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false) }, [busy, onBusyChange])
+  const done = status === 'applied'
+  useEffect(() => { onRunChange?.({ busy, done }); return () => onRunChange?.({ busy: false, done: false }) }, [busy, done, onRunChange])
 
   function clearPlan() {
     setPlan(null); setResult(null); setError(''); setProgress(null); setStatus('idle')
@@ -216,7 +218,7 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
   ]
 
   if (switched && !busy) return <section className="my-4 min-w-0 grid gap-2 text-copy" aria-label="Copy or move a DNS zone" data-copy-left="">
-    <p>The Infoblox account was switched while this ran. This is how it ended in the account it started in.</p>
+    <p>The Infoblox account was switched. This is how the copy ended in the account it started in.</p>
     <p>{zone?.fqdn} to {fqdn} in {plan?.dest?.label || target?.label}, {plan?.dest?.view || view}.</p>
     {outcome}
     {move && <p>{removed ? 'The original zone and its records were removed.' : removeState === 'previewed' && error ? 'Check the original zone in its own account.' : 'The original zone was not removed.'}</p>}

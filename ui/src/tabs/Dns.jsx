@@ -302,14 +302,15 @@ export default function Dns() {
   // Opening Compare views leaves a copy open, so its result is not lost.
   const [comparing, setComparing] = useState(null)
   const [copying, setCopying] = useState(null)
-  const [copyBusy, setCopyBusy] = useState(false)
+  const [copyRun, setCopyRun] = useState({ busy: false, done: false })
+  const copyBusy = copyRun.busy
   const [host] = useState(() => document.createElement('div'))
   // Both tools were opened for one account, and hold its zones and destinations.
-  // One that is changing something stays until its result has been seen.
+  // A copy that is running, or whose result is on screen, stays until it is closed.
   const [switched, setSwitched] = useState(false)
   useOnAccountChange(() => {
     setComparing(null)
-    if (copying && copyBusy) setSwitched(true)
+    if (copying && (copyRun.busy || copyRun.done)) setSwitched(true)
     else setCopying(null)
   })
   const openCopy = (z) => { setSwitched(false); setCopying(z) }
@@ -418,7 +419,7 @@ export default function Dns() {
       {createPortal(
         <>
           {copying && <Suspense fallback={<Skeleton h={250} />}>
-            <ZoneCopyWizard key={copying.id || 'choose'} zones={held.value.zones} initialZone={copying} switched={switched} onClose={() => openCopy(null)} onBusyChange={setCopyBusy} />
+            <ZoneCopyWizard key={copying.id || 'choose'} zones={held.value.zones} initialZone={copying} switched={switched} onClose={() => openCopy(null)} onRunChange={setCopyRun} />
           </Suspense>}
           {comparing && <Suspense fallback={<Skeleton h={80} />}>
             <ZoneCompare key={comparing.id || 'choose'} zones={held.value.zones} start={comparing.id} onClose={() => setComparing(null)} />
