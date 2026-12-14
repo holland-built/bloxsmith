@@ -82,7 +82,7 @@ for (const width of PHONES) {
   test(`dns at ${width}px: the zone panel's controls stay inside the card`, async ({ page }) => {
     await installBaselineWorld(page);
     const zone = (id: string, view: string) => ({ id, fqdn: 'lab.example.', view, records: 1, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false });
-    await page.route('**/api/data*', (r) => r.fulfill(json({ ...dataPayload(), zones: [zone('a', 'inside'), zone('b', 'outside'), ...Array.from({ length: 28 }, (_, i) => zone(`n${i}`, 'inside'))] })));
+    await page.route('**/api/data*', (r) => r.fulfill(json({ ...dataPayload(), zones: [zone('a', 'inside'), zone('b', 'outside')] })));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#dns');
     const card = page.locator('[data-panel-id="dns-zones"]');

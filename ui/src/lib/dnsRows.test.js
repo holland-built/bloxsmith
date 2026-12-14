@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { failureRows, failureShare, recordsHref, restLine, sharedZones, zoneCounts, zoneRows } from './dnsRows.js'
-import { matchingRows } from './evidenceRows.js'
+import { countLine, matchingRows } from './evidenceRows.js'
 
 // What the DNS page's two lists and the Zone problems panel say (step 17).
 
@@ -83,4 +83,22 @@ test('the list says how many failures its names leave out, and nothing when that
   assert.equal(restLine(names, null), null)
   assert.equal(restLine([{ count: null }], 5), null)
   assert.equal(restLine(null, 5), null)
+})
+
+test('only a list of 10 names says that it holds the 10 that failed most', () => {
+  const ten = Array.from({ length: 10 }, () => ({ count: 10 }))
+  assert.match(restLine(ten, 1290), /Only the 10 names that failed most are listed\.$/)
+  assert.equal(restLine([{ count: 900 }, { count: 250 }], 1290), 'These 2 names had 1,150 of the 1,290 failures. Infoblox listed no other names.')
+})
+
+test('zones cut at the limit: no problem found is never said of the whole list', () => {
+  const clean = [{ fqdn: 'a.', issues: [] }, { fqdn: 'b.', issues: [] }]
+  assert.equal(zoneCounts(clean).nothing, 'None found')
+  assert.equal(zoneCounts(clean, 5000).nothing, 'None found in the first 5,000 zones')
+  assert.equal(zoneCounts([...clean, { fqdn: 'c.', issues: null }], 5000).nothing, 'None found in the 2 zones checked')
+})
+
+test('a count that may not be the whole list says so', () => {
+  assert.equal(countLine({ shown: 25, matching: 5000, loaded: 5000, more: 'maybe' }), '25 of 5,000 loaded, may be more')
+  assert.equal(countLine({ shown: 2, matching: 2, loaded: 5000, more: 'maybe' }), '2 of 2 that match, may be more')
 })

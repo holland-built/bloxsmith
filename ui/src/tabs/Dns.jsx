@@ -16,8 +16,8 @@ import { useHashParams } from '../lib/hash.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
-import { failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
-import { useKeptRow, useLastGood } from '../lib/useKept.js'
+import { cutNote, failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
+import { useAccountFeed, useKeptRow, useLastGood, useOnAccountChange } from '../lib/useKept.js'
 import { setView, useView } from '../lib/view.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import ItemLink from '../components/ItemLink.jsx'
@@ -102,7 +102,7 @@ function signing(dnssec) {
 // keeps its last payload on error, so its slice status stays 'ok'). Zones that
 // publish no TTL were never checked, so the zone tile names the population it
 // covers. Colour only where something needs a look.
-function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoading, dnssec }) {
+function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoading, zonesCut, dnssec }) {
   const qpsOk = !qps.loading && (!qps.error || !!qps.data) && qps.data?.status !== 'error'
   const rows = qpsOk ? qps.data?.rows ?? [] : []
   // A missing latest reading is a dash, never 0.
@@ -117,10 +117,10 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
   const unchecked = zonesOk ? zones.length - checked : 0
   const withIssues = zonesOk ? zones.filter(hasIssues).length : null
   const zoneWord = zonesLoading ? ['Checking', 'none'] : !zonesOk ? ['', 'none']
-    : withIssues > 0 ? [SEV_WORD[PROBLEM_SEV.zoneIssues], PROBLEM_SEV.zoneIssues] : unchecked > 0 ? ['Partly checked', 'none'] : zones.length ? ['Healthy', 'ok'] : ['', 'none']
+    : withIssues > 0 ? [SEV_WORD[PROBLEM_SEV.zoneIssues], PROBLEM_SEV.zoneIssues] : unchecked > 0 || zonesCut ? ['Partly checked', 'none'] : zones.length ? ['Healthy', 'ok'] : ['', 'none']
 
   const sg = signing(dnssec)
-  const sgOk = !dnssec.loading && !sg.failed
+  const sgOk = !dnssec.loading && !dnssec.error && !sg.failed
   // Null when the whole zone list was read; else how many zones were.
   const sgCut = cutAt(dnssec.data)
   const sgText = dnsSigningWords(dnssec.data, { unsigned: sg.unsigned, publicCount: sg.publicRows.length })
@@ -142,8 +142,9 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
       key: 'zones', label: 'Zones', panelId: 'dns-zones', href: withIssues > 0 ? '#dns?issues=1' : null,
       value: withIssues == null ? null : withIssues.toLocaleString(), loading: zonesLoading, unit: 'with issues',
       word: zoneWord[0], sev: zoneWord[1],
-      sub: zonesOk ? (unchecked > 0 ? `of ${checked.toLocaleString()} checked` : `of ${zones.length.toLocaleString()}`) : '',
-      tip: zonesOk ? `Zones whose cache times need fixing.${unchecked > 0 ? ` ${unchecked.toLocaleString()} publish no cache time and were not checked.` : ''}${withIssues > 0 ? ' Opens the list of them.' : ''}` : null,
+      sub: zonesOk ? `${unchecked > 0 ? `of ${checked.toLocaleString()} checked` : `of ${zones.length.toLocaleString()}`}${zonesCut ? ', may be more' : ''}` : '',
+      part: zonesOk && zonesCut ? `in the first ${zonesCut.toLocaleString()}, may be more` : '',
+      tip: zonesOk ? `Zones whose cache times need fixing.${unchecked > 0 ? ` ${unchecked.toLocaleString()} publish no cache time and were not checked.` : ''}${zonesCut ? ` ${cutNote(zonesCut)}` : ''}${withIssues > 0 ? ' Opens the list of them.' : ''}` : null,
     },
     {
       key: 'signing', label: 'Zone signing', panelId: 'dns-dnssec-health',
@@ -190,33 +191,43 @@ function stripItems(numbers) {
 const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
 const oldLine = (at) => (at ? `Couldn't refresh. These numbers are from ${whenRead(at).replace('Today', 'today')}.` : "Couldn't refresh. These numbers are from an earlier read.")
 
+// A panel that still shows an earlier read says so.
+const OldLine = ({ at }) => <p role="status" data-panel-old="" className="mt-1 text-note text-muted">{oldLine(at)}</p>
+
 // The headline numbers as one line, for Novice, where the strip is not drawn.
 function HeadlineLine({ items }) {
   return (
     <p className="dns-line" data-dns-summary="">
-      {items.map(({ key, label, value, unit, loading, href }, i) => {
-        const words = `${label}: ${loading ? 'checking' : value == null ? 'not known' : [value, unit].filter(Boolean).join(' ')}`
+      {items.map(({ key, label, value, unit, part, loading, href }, i) => {
+        const words = `${label}: ${loading ? 'checking' : value == null ? 'not known' : [value, unit, part].filter(Boolean).join(' ')}`
         return <span key={key}>{i > 0 && ' · '}{href ? <a className="text-link underline underline-offset-2" href={href}>{words}</a> : words}</span>
       })}
     </p>
   )
 }
 
-// What is above the list comes and goes with the view. This keeps the row being
-// looked at where it is on the screen. At the top of the page, the top stays.
+// What is above the list comes and goes with the view, and the zones move to
+// another place in the page. This keeps the row being looked at, or on a phone
+// the open detail, where it is on the screen. At the top of the page, the top stays.
+const onScreen = (el) => { const box = el.getBoundingClientRect(); return box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
+const listOf = (el) => el.closest('[data-evidence]')?.dataset.evidence
 class KeepPlace extends Component {
   getSnapshotBeforeUpdate(was) {
     if (was.view === this.props.view || window.scrollY === 0) return null
-    const on = [...document.querySelectorAll('.dns-list [data-ev-row]')].filter((el) => {
-      const box = el.getBoundingClientRect()
-      return box.bottom > 0 && box.top < window.innerHeight
-    })
-    const el = on.find((r) => r.hasAttribute('aria-current')) ?? on[0]
-    return el ? { el, top: el.getBoundingClientRect().top } : null
+    const rows = [...document.querySelectorAll('.dns-list [data-ev-row]')].filter(onScreen)
+    const details = [...document.querySelectorAll('.dns-list .ev-detail')].filter(onScreen)
+    // The list a row was last opened in comes first.
+    const mine = (el) => listOf(el) === window.history.state?.evidence
+    const current = (el) => el.hasAttribute('aria-current')
+    const el = rows.find((r) => current(r) && mine(r)) ?? details.find(mine) ?? rows.find(current) ?? rows[0] ?? details[0]
+    if (!el) return null
+    const part = el.dataset.evRow === undefined ? '.ev-detail' : `[data-ev-row="${CSS.escape(el.dataset.evRow)}"]`
+    return { el, again: `[data-evidence="${CSS.escape(listOf(el))}"] ${part}`, top: el.getBoundingClientRect().top }
   }
 
   componentDidUpdate(_props, _state, place) {
-    if (place?.el.isConnected) window.scrollBy({ top: place.el.getBoundingClientRect().top - place.top, behavior: 'instant' })
+    const el = place && (place.el.isConnected ? place.el : document.querySelector(place.again))
+    if (el) window.scrollBy({ top: el.getBoundingClientRect().top - place.top, behavior: 'instant' })
   }
 
   render() { return this.props.children }
@@ -248,20 +259,24 @@ function ToolSlot({ host }) {
   return <div className="dns-tool" ref={ref} />
 }
 
+// The zones list marks the browser's history with its name when a row is opened.
+const zonesKey = (issuesOnly) => `dns-zones:${issuesOnly}`
+const readingZone = (issuesOnly) => window.history.state?.evidence === zonesKey(issuesOnly) && window.history.state.evidenceRow != null
+
 export default function Dns() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('dns')
-  const qps = useApi('/api/csp/dns-qps', { poll: 30000 })
+  const qps = useAccountFeed(useApi('/api/csp/dns-qps', { poll: 30000 }))
   // A day's averages, so once a minute is plenty.
-  const health = useApi('/api/csp/dns-health', { poll: 60000 })
-  const services = useApi('/api/csp/dns-services', { poll: 30000 })
+  const health = useAccountFeed(useApi('/api/csp/dns-health', { poll: 60000 }))
+  const services = useAccountFeed(useApi('/api/csp/dns-services', { poll: 30000 }))
   // Re-enabled 2026-07-22: MCP calls now carry a bounded 12s deadline (mcp.go post()),
   // so a stalled feed errors out instead of hanging goroutines / starving the upstream.
-  const analytics = useApi('/api/dns-analytics', { poll: 30000 })
-  const data = useData(SLICES, { poll: 30000 })
-  const dnssec = useApi('/api/csp/dnssec', { poll: 30000 })
-  const rpz = useApi('/api/csp/rpz', { poll: 30000 })
-  const dtcLbdn = useApi('/api/csp/dtc-lbdn', { poll: 30000 })
+  const analytics = useAccountFeed(useApi('/api/dns-analytics', { poll: 30000 }))
+  const data = useAccountFeed(useData(SLICES, { poll: 30000 }))
+  const dnssec = useAccountFeed(useApi('/api/csp/dnssec', { poll: 30000 }))
+  const rpz = useAccountFeed(useApi('/api/csp/rpz', { poll: 30000 }))
+  const dtcLbdn = useAccountFeed(useApi('/api/csp/dtc-lbdn', { poll: 30000 }))
 
   const hp = useHashParams()
   // One shared read of /api/service-inventory per page load — see Security.jsx:
@@ -275,7 +290,13 @@ export default function Dns() {
   const issuesOnly = hp.issues || ''
 
   // A later read that fails keeps the zones being read, and says when they are from.
-  const held = useLastGood(zones, !data.loading && zonesStatus !== 'error', { source: data.data, readAt: data.readAtRef.current })
+  // `cut` is how many zones were read when the read stopped at its limit: then
+  // nobody knows whether there are more.
+  const zonesFailed = !data.loading && (!!data.error || zonesStatus === 'error')
+  const zonesCut = data.data?._cut?.zones ?? null
+  const held = useLastGood({ zones, cut: zonesCut }, !data.loading && !zonesFailed, { readAt: data.readAtRef.current })
+  const signingFailed = !dnssec.loading && (!!dnssec.error || dnssec.data?.status === 'error')
+  const signed = useLastGood(dnssec.data, !dnssec.loading && !signingFailed, { readAt: dnssec.readAtRef.current })
 
   // The zone each tool was opened from; {} when it was opened for any zone.
   // Opening Compare views leaves a copy open, so its result is not lost.
@@ -283,6 +304,15 @@ export default function Dns() {
   const [copying, setCopying] = useState(null)
   const [copyBusy, setCopyBusy] = useState(false)
   const [host] = useState(() => document.createElement('div'))
+  // Both tools were opened for one account, and hold its zones and destinations.
+  // One that is changing something stays until its result has been seen.
+  const [switched, setSwitched] = useState(false)
+  useOnAccountChange(() => {
+    setComparing(null)
+    if (copying && copyBusy) setSwitched(true)
+    else setCopying(null)
+  })
+  const openCopy = (z) => { setSwitched(false); setCopying(z) }
 
   // Pressing a link to the filter that is already on changes nothing in the
   // address, so it is counted here: the zones open and come into view again.
@@ -297,7 +327,15 @@ export default function Dns() {
     else window.location.hash = to
   }
 
-  const numbers = headlines({ qps, services, zones, zonesStatus, zonesFailed: !!data.error, zonesLoading: data.loading, dnssec })
+  // Switching between Novice and Advanced draws the zones again in another
+  // place. That is not an arrival: the page and the focus stay, and in Novice the
+  // zones open when a zone was being read.
+  const landing = issuesOnly ? `${issuesOnly}|${again}` : null
+  const jumpedFor = useRef(landing && window.history.state?.evidence === zonesKey(issuesOnly) ? landing : null)
+  const [drawn, setDrawn] = useState(() => ({ advanced, again: false, reading: readingZone(issuesOnly) }))
+  if (drawn.advanced !== advanced) setDrawn({ advanced, again: true, reading: readingZone(issuesOnly) })
+
+  const numbers = headlines({ qps, services, zones, zonesStatus, zonesFailed: !!data.error, zonesLoading: data.loading, zonesCut, dnssec })
   // Every panel once. The same elements in both views: on the page in Advanced,
   // behind their names in Novice.
   const rate = <QpsHero key="dns-query-rate" panelId="dns-query-rate" qps={qps} />
@@ -307,13 +345,13 @@ export default function Dns() {
   // different Card for loading / dead feed / data, and all three are the same
   // panel. One literal id, forwarded to whichever Card renders — see
   // panelHelp.test.js on the wrapper pattern.
-  const problems = <ZoneKpis key="dns-zone-kpis" panelId="dns-zone-kpis" via={dataVia(data.via, 'zones')} zones={zones} zonesStatus={zonesStatus} loading={data.loading} onOpen={openKind} />
+  const problems = <ZoneKpis key="dns-zone-kpis" panelId="dns-zone-kpis" via={dataVia(data.via, 'zones')} held={held} failed={zonesFailed} loading={data.loading} onOpen={openKind} />
   const volume = <QueryVolume7d key="dns-query-volume-7d" panelId="dns-query-volume-7d" analytics={analytics} />
   const zoneList = (
-    <ZoneTable key="dns-zones" panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} held={held} source={data.data} issuesOnly={issuesOnly} again={again} zonesStatus={zonesStatus} loading={data.loading} readError={data.error} dnssec={dnssec} advanced={advanced}
-      comparing={comparing} setComparing={setComparing} copying={copying} setCopying={setCopying} copyBusy={copyBusy} host={host} onRetry={data.refetch} />
+    <ZoneTable key="dns-zones" panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} held={held} failed={zonesFailed} issuesOnly={issuesOnly} landing={landing} jumpedFor={jumpedFor} redrawn={drawn.again} loading={data.loading} readError={data.error} dnssec={dnssec} signed={signed} signingFailed={signingFailed} advanced={advanced}
+      comparing={comparing} setComparing={setComparing} copying={copying} setCopying={openCopy} copyBusy={copyBusy} host={host} onRetry={data.refetch} />
   )
-  const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} />
+  const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} signed={signed} failed={signingFailed} />
   const blocklists = <RpzPanel key="dns-rpz" panelId="dns-rpz" rpz={rpz} />
   const balanced = <DtcLbdnPanel key="dns-dtc-lbdn" panelId="dns-dtc-lbdn" dtcLbdn={dtcLbdn} />
 
@@ -365,7 +403,7 @@ export default function Dns() {
             ],
           })}
           <Fold name="Zone problems" failed={!data.loading && zonesStatus === 'error'}>{problems}</Fold>
-          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error'} asked={(issuesOnly || copying || comparing) && [issuesOnly, again, !!copying, !!comparing].join('|')}>{zoneList}</Fold>
+          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error'} asked={(issuesOnly || copying || comparing || drawn.reading) && [issuesOnly, again, !!copying, !!comparing].join('|')}>{zoneList}</Fold>
           <Fold name="Query Volume — 7d" failed={feedFailed(analytics)}>{volume}</Fold>
           <Fold name="Zone signing" failed={feedFailed(dnssec)}>{signingPanel}</Fold>
           <Fold name="Blocklist zones" failed={feedFailed(rpz)}>{blocklists}</Fold>
@@ -380,10 +418,10 @@ export default function Dns() {
       {createPortal(
         <>
           {copying && <Suspense fallback={<Skeleton h={250} />}>
-            <ZoneCopyWizard key={copying.id || 'choose'} zones={held.value} initialZone={copying} onClose={() => setCopying(null)} onBusyChange={setCopyBusy} />
+            <ZoneCopyWizard key={copying.id || 'choose'} zones={held.value.zones} initialZone={copying} switched={switched} onClose={() => openCopy(null)} onBusyChange={setCopyBusy} />
           </Suspense>}
           {comparing && <Suspense fallback={<Skeleton h={80} />}>
-            <ZoneCompare key={comparing.id || 'choose'} zones={held.value} start={comparing.id} onClose={() => setComparing(null)} />
+            <ZoneCompare key={comparing.id || 'choose'} zones={held.value.zones} start={comparing.id} onClose={() => setComparing(null)} />
           </Suspense>}
         </>, host)}
     </div>
@@ -550,12 +588,12 @@ const NO_SORTS = []
 function FailedLookups({ panelId, advanced }) {
   const [win, setWin] = useState(readWindow)
   // Totals over hours or days, so once a minute is plenty.
-  const feed = useApi(failuresUrl(win), { poll: 60000 })
+  const feed = useAccountFeed(useApi(failuresUrl(win), { poll: 60000 }))
   const now = failuresView(feed, win)
   const whole = isWhole(now)
   // A refresh that fails, in whole or in part, leaves the last whole reading of
   // this same period on screen.
-  const { value: v, old, at } = useLastGood(now, whole, { scope: win, source: feed.data, readAt: feed.readAtRef.current })
+  const { value: v, old, at } = useLastGood(now, whole, { scope: win, readAt: feed.readAtRef.current })
   const denied = isNoPermission(feed.error)
   const period = FAILURE_WINDOWS.find((w) => w.value === win).label
   const pick = (w) => {
@@ -566,7 +604,7 @@ function FailedLookups({ panelId, advanced }) {
   const total = ok ? v.total.value : null
   const notFound = ok ? v.codes.find((c) => c.key === 'nxdomain') : null
   const read = useMemo(() => failureRows(ok ? v.names : null, total, { share: advanced }), [ok, v.names, total, advanced])
-  const [rows, onShown, left] = useKeptRow(read, { scope: win, source: feed.data })
+  const [rows, onShown, left] = useKeptRow(read, { scope: win })
   const late = old || (!!feed.error && !!feed.data)
   const problem = !whole && now.state !== 'loading' || late
   const rest = ok ? restLine(v.names, total) : null
@@ -576,6 +614,7 @@ function FailedLookups({ panelId, advanced }) {
     // design, and panelName is what Arrange panels calls it.
     <Card panelId={panelId} span={6} className="dns-list" panelName="Failed Lookups">
       <EvidenceList
+        key={feed.account}
         stateKey="dns-failed"
         label="Failed lookups"
         aside={left ? null : read.length >= 10 ? 'Top 10 names' : countOf(read.length, 'name')}
@@ -637,7 +676,7 @@ function FailedLookups({ panelId, advanced }) {
 // they are, largest first, each opening the zones that have it; then how the
 // zones split into forward and reverse, and how many were never checked.
 
-function ZoneKpis({ panelId, zones, zonesStatus, loading, onOpen }) {
+function ZoneKpis({ panelId, held, failed, loading, onOpen }) {
   const { COLORS } = useChartTheme()
   // A load in flight is not a verdict. Without this the panel would print
   // confident zeros (before) or a feed-unavailable notice (now that an
@@ -651,7 +690,8 @@ function ZoneKpis({ panelId, zones, zonesStatus, loading, onOpen }) {
   }
   // Every line here reads the same `zones` feed — a dead read means none of
   // these counts are known, not that they're all zero.
-  if (zones.length === 0 && zonesStatus === 'error') {
+  const { zones, cut } = held.value
+  if (failed && !held.old) {
     return (
       <Card panelId={panelId} span={2} title="Zone problems">
         <FeedUnavailable label="Couldn't load Zone problems" reason={COULD_NOT_READ} />
@@ -659,7 +699,7 @@ function ZoneKpis({ panelId, zones, zonesStatus, loading, onOpen }) {
     )
   }
 
-  const { kinds, unchecked, reverse, forward, anomalies, nothing } = zoneCounts(zones)
+  const { kinds, unchecked, reverse, forward, anomalies, nothing } = zoneCounts(zones, cut)
   const top = kinds[0]?.[1] || 1
 
   return (
@@ -690,6 +730,8 @@ function ZoneKpis({ panelId, zones, zonesStatus, loading, onOpen }) {
         <div><dt>Unusual settings</dt><dd style={anomalies > 0 ? { color: COLORS.warn } : undefined}>{anomalies.toLocaleString()}</dd></div>
         {unchecked > 0 && <div><dt>Not checked</dt><dd>{unchecked.toLocaleString()}</dd></div>}
       </dl>
+      {cut && <p className="mt-1 text-note text-dim">{cutNote(cut)}</p>}
+      {held.old && <OldLine at={held.at} />}
     </Card>
   )
 }
@@ -780,7 +822,8 @@ const ISSUES_FIRST = { key: 'issues', dir: 'desc' }
 
 // One zone: what is known about it and what can be done. Every link carries the
 // zone's own id, so the same name in another view is never opened instead.
-function ZoneDetail({ row, checked, shared, copyBusy, onCopy, onCompare }) {
+// A zone that is not in the zone read any more offers nothing to do.
+function ZoneDetail({ row, gone, checked, shared, copyBusy, onCopy, onCompare }) {
   const z = row.raw
   const ttl = ttlValue(z.ttl)
   const neg = ttlValue(z.neg_ttl)
@@ -795,28 +838,26 @@ function ZoneDetail({ row, checked, shared, copyBusy, onCopy, onCompare }) {
         ...(z.cloud ? [['Cloud', <span key="c" title={z.cloud_detail || undefined}>{z.cloud}</span>]] : []),
         ['Last checked', checked ? whenRead(checked) : null],
       ]} />
-      <Actions key={row.id} kind="zone" q={z.fqdn} id={z.id}>
+      {!gone && <><Actions key={row.id} kind="zone" q={z.fqdn} id={z.id}>
         {z.id && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>Edit its records</a>}
         <ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view} className="text-copy underline">Open {z.fqdn}</ItemLink>
       </Actions>
       <div className="item-actions">
         <button type="button" className="text-copy text-link underline underline-offset-2" disabled={copyBusy} onClick={() => onCopy(z)}>Copy or move this zone</button>
         {shared && <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => onCompare(z)}>Compare its views</button>}
-      </div>
+      </div></>}
     </div>
   )
 }
 
-function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, loading, readError, dnssec, advanced, comparing, setComparing, copying, setCopying, copyBusy, host, onRetry }) {
-  const zones = held.value
+function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redrawn, loading, readError, dnssec, signed, signingFailed, advanced, comparing, setComparing, copying, setCopying, copyBusy, host, onRetry }) {
+  const { zones, cut } = held.value
   // `issues=1` lists every zone with an issue; `issues=<kind>` (from Zone
   // problems) lists the zones with that one kind.
   // `issues=dnssec` lists public zones that are not signed, from the signing
   // feed, because only that feed marks which names are public.
   const notSigned = issuesOnly === 'dnssec'
   const kind = issuesOnly && issuesOnly !== '1' && !notSigned ? issuesOnly : null
-  const signingFailed = (!!dnssec.error && !dnssec.data) || dnssec.data?.status === 'error'
-  const signed = useLastGood(dnssec.data, !dnssec.loading && !signingFailed, { source: dnssec.data, readAt: dnssec.readAtRef.current })
 
   const base = useMemo(() => {
     if (notSigned) {
@@ -830,24 +871,24 @@ function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, load
   const shared = useMemo(() => sharedZones(zones), [zones])
   const read = useMemo(() => zoneRows(base, { notSigned }).map((r) => (
     advanced && r.raw.cloud ? { ...r, extra: <span title={r.raw.cloud_detail || undefined}>{r.raw.cloud}</span> } : r)), [base, notSigned, advanced])
-  const [rows, onShown, left] = useKeptRow(read, { scope: issuesOnly, source: notSigned ? dnssec.data : source })
+  const [rows, onShown, left] = useKeptRow(read, { scope: issuesOnly })
 
   // Arriving on a filtered address: the list in view once its feed has loaded.
-  // Once per address, so a 30s poll never moves the page. Coming back to it
-  // with Back, the list finds its own place.
+  // Once per address, so neither a 30s poll nor a switch of the view moves the
+  // page. Coming back to it with Back, the list finds its own place.
   const listLoading = notSigned ? dnssec.loading : loading
-  const stateKey = `dns-zones:${issuesOnly}`
-  const landing = issuesOnly ? `${issuesOnly}|${again}` : null
-  const [cameBack] = useState(() => window.history.state?.evidence === stateKey)
-  const jumpedFor = useRef(cameBack ? landing : null)
+  const stateKey = zonesKey(issuesOnly)
+  // Only the list this panel was drawn again with stays put, not the next filter's.
+  const [stay, setStay] = useState(redrawn ? issuesOnly : null)
+  if (stay !== null && stay !== issuesOnly) setStay(null)
   useEffect(() => {
     if (!landing) { jumpedFor.current = null; return }
     if (listLoading || jumpedFor.current === landing) return
     jumpedFor.current = landing
     jumpToPanel(panelId)
-  }, [landing, listLoading, panelId])
+  }, [landing, listLoading, panelId, jumpedFor])
 
-  const failedNow = notSigned ? signingFailed : !!readError || zonesStatus === 'error'
+  const failedNow = notSigned ? signingFailed : failed
   const landingWhat = notSigned ? 'public zones not signed' : kind ? `zones with this problem: ${issueWord(kind)}` : 'zones with DNS timing problems'
   // Nothing on screen and the last read failed: not known, never "none".
   const listFailed = read.length === 0 && failedNow
@@ -855,10 +896,10 @@ function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, load
   const n = read.length
   const landingLine = listLoading ? `Checking ${landingWhat}…`
     : listFailed ? `Could not load zones, so the ${landingWhat} are not known.`
-    : n === 0 ? `No ${landingWhat}.${uncheckedCount ? ` ${countOf(uncheckedCount, 'zone')} could not be checked.` : ''}`
+    : n === 0 ? `${cut && !notSigned ? `Found no ${landingWhat} in the first ${cut.toLocaleString()} zones` : `No ${landingWhat}`}.${uncheckedCount ? ` ${countOf(uncheckedCount, 'zone')} could not be checked.` : ''}`
     : `Showing ${n.toLocaleString()} ${n === 1 ? landingWhat.replace('zones', 'zone') : landingWhat}.${uncheckedCount && !kind ? ` ${countOf(uncheckedCount, 'zone')} could not be checked.` : ''}${failedNow ? ' The latest read failed, so this list may be out of date.' : ''}`
   // The unsigned list comes from the signing feed, which can be cut short.
-  const landingNote = notSigned && !listLoading && !listFailed ? readNote(signed.value, 'zones') : ''
+  const landingNote = listLoading || listFailed ? '' : notSigned ? readNote(signed.value, 'zones') : cutNote(cut)
   const at = notSigned ? signed.at : held.at
 
   const showAll = () => {
@@ -882,6 +923,7 @@ function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, load
           <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={showAll}>Show all</button>
         </span>
       )}
+      {!issuesOnly && cut && <span className="block mt-1">{cutNote(cut)}</span>}
       <span className="dns-links">
         {/* Offered only when some zone name is in two or more views. */}
         {shared.size > 0 && (
@@ -922,6 +964,8 @@ function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, load
           rows={rows}
           sorts={advanced ? ZONE_SORTS.filter((s) => rows.some((r) => r.sort[s.key] != null && r.sort[s.key] !== '')) : NO_SORTS}
           firstSort={ISSUES_FIRST}
+          more={cut && !notSigned ? 'maybe' : false}
+          arriving={stay === null}
           groupLabel="All DNS views"
           alwaysFind
           findLabel="Filter zones"
@@ -929,7 +973,7 @@ function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, load
           notices={left && <p className="dns-notice" role="status" data-row-left="">{left.title} is no longer in this list. It stays here until you pick another.</p>}
           hold
           onShown={onShown}
-          renderDetail={(row) => <ZoneDetail row={row} checked={at} shared={shared.has(row.raw.id)} copyBusy={copyBusy}
+          renderDetail={(row) => <ZoneDetail row={row} gone={row.left && !zones.some((z) => z.id === row.raw.id)} checked={at} shared={shared.has(row.raw.id)} copyBusy={copyBusy}
             onCopy={(z) => { copy(z); toTool() }} onCompare={(z) => { setComparing(z); toTool() }} />}
         />
       )}
@@ -941,11 +985,14 @@ function ZoneTable({ panelId, held, source, issuesOnly, again, zonesStatus, load
 
 const DNSSEC_CAP = 150
 
-function DnssecHealth({ panelId, dnssec }) {
+function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
   const { COLORS } = useChartTheme()
   // The same counts as the Signing headline, from the same helper.
-  const { rows, failed, publicRows, signed: signedCount, unsigned: unsignedCount, internal: internalCount } = signing(dnssec)
-  const cut = cutAt(dnssec.data)
+  // The last ones that could be read stay when a refresh fails.
+  const data = last.value
+  const { rows, publicRows, signed: signedCount, unsigned: unsignedCount, internal: internalCount } = signing({ data })
+  const failed = failedNow && !last.old
+  const cut = cutAt(data)
   const signedShare = publicRows.length ? (signedCount / publicRows.length) * 100 : null
 
   // This panel used to say "worst 150" over `unsigned.slice(0, DNSSEC_CAP)` of
@@ -1001,11 +1048,11 @@ function DnssecHealth({ panelId, dnssec }) {
           <dl className="dns-stats">
             <div>
               <dt>Not signed</dt>
-              <dd style={unsignedCount > 0 ? { color: COLORS.warn } : undefined}>{plusIf(dnssec.data, unsignedCount)}</dd>
+              <dd style={unsignedCount > 0 ? { color: COLORS.warn } : undefined}>{plusIf(data, unsignedCount)}</dd>
             </div>
             <div>
               <dt>Signed</dt>
-              <dd>{plusIf(dnssec.data, signedCount)}</dd>
+              <dd>{plusIf(data, signedCount)}</dd>
             </div>
             {signedShare != null && (
               <div>
@@ -1015,7 +1062,7 @@ function DnssecHealth({ panelId, dnssec }) {
             )}
             <div>
               <dt><Tip tip="Reverse zones and names such as .local or .lab, which need no signing.">Internal</Tip></dt>
-              <dd className="text-muted">{plusIf(dnssec.data, internalCount)}</dd>
+              <dd className="text-muted">{plusIf(data, internalCount)}</dd>
             </div>
           </dl>
           {publicRows.length === 0 ? (
@@ -1027,9 +1074,10 @@ function DnssecHealth({ panelId, dnssec }) {
           )}
           {cut !== null && (
             <p data-signing-partial="" className="mt-1 text-note text-dim">
-              {readNote(dnssec.data, 'zones')} An unsigned zone may be missing from this list.
+              {readNote(data, 'zones')} An unsigned zone may be missing from this list.
             </p>
           )}
+          {last.old && <OldLine at={last.at} />}
         </>
       )}
     </Card>

@@ -81,7 +81,14 @@ function allocatedText(j, dnsName) {
 // PTR records; every other record type lives in a forward zone.
 const zoneName = (z) => String(z.fqdn || z.name || z.id || '')
 const isReverseZone = (z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(zoneName(z))
-const zoneOptions = (zones, reverse) => zones.filter((z) => isReverseZone(z) === reverse).map((z) => ({ value: z.id, label: zoneName(z) }))
+// A name that is in two DNS views says its view.
+const zoneOptions = (data, reverse) => {
+  const zones = (data?.zones ?? []).filter((z) => isReverseZone(z) === reverse)
+  const count = {}
+  for (const z of zones) count[zoneName(z)] = (count[zoneName(z)] ?? 0) + 1
+  const view = (z) => data.views?.find((v) => v.id === z.view)?.name || z.view
+  return zones.map((z) => ({ value: z.id, label: zoneName(z) + (count[zoneName(z)] > 1 && z.view ? ` (${view(z)})` : '') }))
+}
 
 const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? ` — ${s.name}` : '')
 
@@ -364,7 +371,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
                 label="Zone"
                 value={zoneId}
                 onChange={(v) => { setZoneId(v); flow.markStale() }}
-                options={zoneOptions(zones, false)}
+                options={zoneOptions(zonesApi.data, false)}
                 placeholder="Pick a DNS zone"
               />
             </Field>
@@ -488,7 +495,7 @@ export function DnsPanel({ start = {}, ro = false }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); flow.markStale() }}
-            options={zoneOptions(zones, type === 'PTR')}
+            options={zoneOptions(zonesApi.data, type === 'PTR')}
             placeholder="Pick a DNS zone"
           />
         </Field>
@@ -869,7 +876,7 @@ export function ManageRecordsPanel({ start = {} }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }}
-            options={zoneOptions(zones, reverse)}
+            options={zoneOptions(zonesApi.data, reverse)}
             placeholder="Pick a DNS zone"
           />
         </Field>

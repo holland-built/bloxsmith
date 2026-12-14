@@ -8,6 +8,8 @@
 import { cacheTime, countOf, issueWord } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
 
+const whole = (n) => Math.round(n).toLocaleString('en-US')
+
 /** Numeric TTL, or null when the zone never published one. */
 export function ttlValue(v) {
   if (v == null || v === '') return null
@@ -27,9 +29,10 @@ export const isReverseZone = (z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(String
 
 /**
  * The Zone problems panel's counts. `nothing` is what to say when no zone has a
- * problem: "None found" only when every zone was checked.
+ * problem: "None found" only when every zone was read and checked. `cut` is how
+ * many zones were read when the read stopped at its limit, else null.
  */
-export function zoneCounts(zones) {
+export function zoneCounts(zones, cut = null) {
   const byKind = new Map()
   for (const z of zones) if (hasIssues(z)) for (const k of new Set(z.issues)) byKind.set(k, (byKind.get(k) ?? 0) + 1)
   const checked = zones.filter(ttlChecked).length
@@ -42,9 +45,12 @@ export function zoneCounts(zones) {
     forward: zones.length - reverse,
     // The server's own "unusual settings" flag, counted as it always was.
     anomalies: zones.filter((z) => z.anomaly).length,
-    nothing: !zones.length ? 'No zones' : !checked ? 'None checked' : unchecked ? `None found in the ${countOf(checked, 'zone')} checked` : 'None found',
+    nothing: !zones.length ? 'No zones' : !checked ? 'None checked' : unchecked ? `None found in the ${countOf(checked, 'zone')} checked` : cut ? `None found in the first ${whole(cut)} zones` : 'None found',
   }
 }
+
+/** What to say beside a list of zones that stopped at the limit, else ''. */
+export const cutNote = (cut) => (cut ? `Only the first ${whole(cut)} zones were read. There may be more.` : '')
 
 const upper = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
@@ -111,8 +117,6 @@ export function recordsHref(z) {
   return `#automate?${params}`
 }
 
-const whole = (n) => Math.round(n).toLocaleString('en-US')
-
 /** "70% of all failures", or null when the two counts can't make a share. */
 export function failureShare(count, total) {
   if (!(count >= 0) || !(total > 0) || count == null || count > total) return null
@@ -142,5 +146,5 @@ export function restLine(names, total) {
   const sum = names.reduce((s, r) => s + r.count, 0)
   if (sum === total) return null
   if (sum > total) return 'These names add up to more than the total. Infoblox counts the two separately.'
-  return `${names.length === 1 ? 'This name' : `These ${names.length} names`} had ${whole(sum)} of the ${whole(total)} failures. Only the 10 names that failed most are listed.`
+  return `${names.length === 1 ? 'This name' : `These ${names.length} names`} had ${whole(sum)} of the ${whole(total)} failures. ${names.length === 10 ? 'Only the 10 names that failed most are listed.' : 'Infoblox listed no other names.'}`
 }

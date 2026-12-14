@@ -40,9 +40,14 @@ function CheckTable({ plan }) {
   </>
 }
 
-export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChange }) {
+// `switched`: the page moved to another Infoblox account while a copy or a
+// removal ran. Its result is shown, and nothing more can be started from it.
+export default function ZoneCopyWizard({ zones, initialZone, switched = false, onClose, onBusyChange }) {
   const [zoneId, setZoneId] = useState(initialZone?.id || '')
-  const zone = zones.find(z => z.id === zoneId)
+  // Kept, so the result still names the zone once its account's list has gone.
+  const lastZone = useRef(null)
+  const zone = zones.find(z => z.id === zoneId) ?? (lastZone.current?.id === zoneId ? lastZone.current : undefined)
+  lastZone.current = zone ?? null
   const [move, setMove] = useState(false)
   const [tenant, setTenant] = useState('')
   const [targets, setTargets] = useState({ tenants: [], views: [] })
@@ -153,6 +158,13 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
   }
 
   const reference = refNeeded && !cr.on && <ChangeRefField value={cr.ref} onChange={cr.change} />
+  const outcome = result && <>
+    <p role="status" style={{ color: result.verified ? COLORS.ok : COLORS.crit }}>{result.verified ? 'Copy verified.' : 'Copy could not be verified.'}</p>
+    <p>{result.made ?? 0} copied. {result.already ?? 0} already there. {result.failed?.length || 0} failed.</p>
+    {!!result.failed?.length && <ScrollBox label="Scrollable failed records" className="max-h-[320px]"><ul>{result.failed.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul></ScrollBox>}
+    {!!result.differences?.length && <ScrollBox label="Scrollable differences" className="max-h-[320px]"><ul>{result.differences.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul></ScrollBox>}
+    {result.undo_hint && <p>{result.undo_hint}</p>}
+  </>
   const steps = [
     { title: 'Zone', needs: [!zone && 'Choose a zone.'], body: <>
       <label className="grid gap-1">Zone<Select aria-label="Zone" className={FIELD_CLS} value={zoneId} onChange={e => { clearPlan(); setZoneId(e.target.value); setFqdn(zones.find(z => z.id === e.target.value)?.fqdn || '') }}>
@@ -185,14 +197,8 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
       <PreviewApply part="outcome" status={status} onApply={copy} applyLabel="Copy zone and records" error={error}
         applyDisabled={target?.writable === false || (refNeeded && !cr.valid)} applyNote={target?.writable === false ? 'The destination must allow changes.' : 'Add a change reference to apply.'} />
       {status === 'busy' && <div role="status"><p>{progress?.label || 'Copying the zone and records…'}</p>{progress?.total > 0 && <progress className="w-full" value={progress.done} max={progress.total} aria-label="Records copied" />}</div>}
-      {result && <>
-        <p role="status" style={{ color: result.verified ? COLORS.ok : COLORS.crit }}>{result.verified ? 'Copy verified.' : 'Copy could not be verified.'}</p>
-        <p>{result.made ?? 0} copied. {result.already ?? 0} already there. {result.failed?.length || 0} failed.</p>
-        {!!result.failed?.length && <ScrollBox label="Scrollable failed records" className="max-h-[320px]"><ul>{result.failed.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul></ScrollBox>}
-        {!!result.differences?.length && <ScrollBox label="Scrollable differences" className="max-h-[320px]"><ul>{result.differences.map((r, i) => <li key={i}>{shown(r)}</li>)}</ul></ScrollBox>}
-        {result.undo_hint && <p>{result.undo_hint}</p>}
-        {move && !mayRemove && <p style={{ color: COLORS.crit }}>Cannot remove the original. The copy must match with no clashes or unsupported records.</p>}
-      </>}
+      {outcome}
+      {result && move && !mayRemove && <p style={{ color: COLORS.crit }}>Cannot remove the original. The copy must match with no clashes or unsupported records.</p>}
     </> : null },
     ...(mayRemove ? [{ title: 'Remove the original', onNext: null, body: <>
       <p>The copy was read back and matches. This removes {zone?.fqdn} and its original records from {zone?.view || 'the source view'}.</p>
@@ -208,6 +214,15 @@ export default function ZoneCopyWizard({ zones, initialZone, onClose, onBusyChan
         applyNote="Check the copy and confirm removal first." message={removed ? 'The original zone and its records were removed.' : null} />
     </> }] : []),
   ]
+
+  if (switched && !busy) return <section className="my-4 min-w-0 grid gap-2 text-copy" aria-label="Copy or move a DNS zone" data-copy-left="">
+    <p>The Infoblox account was switched while this ran. This is how it ended in the account it started in.</p>
+    <p>{zone?.fqdn} to {fqdn} in {plan?.dest?.label || target?.label}, {plan?.dest?.view || view}.</p>
+    {outcome}
+    {move && <p>{removed ? 'The original zone and its records were removed.' : removeState === 'previewed' && error ? 'Check the original zone in its own account.' : 'The original zone was not removed.'}</p>}
+    {error && <p role="alert" style={{ color: COLORS.crit }}>{error}</p>}
+    <div><button type="button" className={`wizard-back ${FOCUS_RING}`} onClick={onClose}>Close copy or move</button></div>
+  </section>
 
   return <div className="my-4 min-w-0">
     <div className="flex justify-end mb-2"><button type="button" className={`wizard-back ${FOCUS_RING}`} disabled={busy} onClick={onClose}>Close copy or move</button></div>

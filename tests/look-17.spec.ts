@@ -353,6 +353,264 @@ test('D E: switching the view keeps the period, the open name, the focus and the
   expect(reads.filter((r) => /dns-failures/.test(r)).length).toBe(before);
 });
 
+// ---- the review of step 17 (2026-12-13) ----
+
+const switched = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+const MANY = Array.from({ length: 60 }, (_, i) => zone(`z${i}`, `zone-${String(i).padStart(2, '0')}.example.`, i < 40 ? { ttl: 30, issues: ['TTL Too Low'] } : {}));
+
+test('R1: after an account switch whose read fails, nothing of the old account is left', async ({ page }) => {
+  await world(page);
+  await page.clock.install({ time: FIXED_NOW });
+  let answer: 'old' | 'down' | 'same' = 'old';
+  for (const url of ['**/api/data*', '**/api/csp/dns-failures*', '**/api/csp/dnssec*']) await page.route(url, (r) => (answer === 'down' ? r.fulfill(json({ error: 'x' }, 500)) : r.fallback()));
+  await open(page);
+  await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
+  const tile = page.getByRole('list', { name: 'Headline numbers' }).getByRole('listitem').filter({ hasText: 'Zones' }).first();
+  await expect(tile).toContainText('of 5');
+  answer = 'down';
+  await switched(page);
+  const kpis = page.locator('[data-panel-id="dns-zone-kpis"]');
+  const gone = async () => {
+    await expect(rows(failed(page))).toHaveCount(0);
+    await expect(rows(zones(page))).toHaveCount(0);
+    await expect(page.locator('.dns-page')).not.toContainText(/shop\.example|printer\.corp|1,290/);
+    await expect(page.getByRole('link', { name: 'Edit its records' })).toHaveCount(0);
+    await expect(zones(page).getByRole('button', { name: 'Copy or move', exact: true })).toBeDisabled();
+    await expect(tile).not.toContainText('of 5');
+    await expect(kpis).not.toContainText('Forward');
+    await expect(page.locator('.dns-page')).not.toContainText(/No zones|None found|No DNS zones/);
+  };
+  await gone(); // before anything has answered
+  await page.clock.runFor(61_000);
+  await expect(zones(page)).toContainText("Couldn't load DNS zones", { timeout: 20_000 });
+  await expect(failed(page)).toContainText("Couldn't read these numbers from Infoblox.");
+  await expect(kpis).toContainText("Couldn't load Zone problems");
+  await gone();
+  // The new account may hold the very same answer: it is still shown.
+  answer = 'same';
+  await page.clock.runFor(62_000);
+  await expect(rows(zones(page))).toHaveCount(ZONES.length, { timeout: 20_000 });
+  await expect(rows(failed(page))).toHaveCount(NAMES.length);
+});
+
+test('R1: an account whose answer is the same as the last one is not left on Checking', async ({ page }) => {
+  await world(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await open(page);
+  await switched(page);
+  await expect(rows(zones(page))).toHaveCount(0);
+  await page.clock.runFor(62_000);
+  await expect(rows(zones(page))).toHaveCount(ZONES.length, { timeout: 20_000 });
+  await expect(rows(failed(page))).toHaveCount(NAMES.length);
+});
+
+// A copy that can be held while it runs.
+async function copyWorld(page: Page) {
+  const held = { finish: () => {} };
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: 'a', writable: true, require_ref: false })));
+  await page.route('**/api/dns/zone-copy/targets*', (r) => r.fulfill(json({ tenants: [{ id: 'a', label: 'Source', current: true, writable: true, needs_ref: false }, { id: 'b', label: 'Other', current: false, writable: true, needs_ref: false }], views: [{ id: 'dns/view/x', name: 'x' }] })));
+  await page.route('**/api/dns/zone-copy/check', (r) => r.fulfill(json({ ok: true, plan_id: 'plan-1', expires: '2099-01-01T00:00:00Z', rows: [{ type: 'A', copy: 10, already: 2, not_copied: 0 }], clashes: [], not_copied: [], dest: { label: 'Other', view: 'x', zone_exists: true } })));
+  await page.route('**/api/dns/zone-copy/stream*', async (r) => {
+    await new Promise<void>((go) => { held.finish = go; });
+    await r.fulfill({ contentType: 'text/event-stream', body: `event: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 10, already: 2, failed: [], verified: true, differences: [], undo_hint: 'Undo this run in Activity log.' })}\n\n` }).catch(() => {});
+  });
+  return held;
+}
+const wizardOf = (page: Page) => page.getByRole('region', { name: 'Copy or move a DNS zone' });
+async function startMove(page: Page) {
+  await rows(zones(page)).filter({ hasText: 'app.example.' }).click();
+  await zones(page).getByRole('button', { name: 'Copy or move this zone' }).click();
+  const wizard = wizardOf(page);
+  await wizard.getByRole('radio', { name: 'Move', exact: true }).check();
+  const next = wizard.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  await pickOption(wizard.getByLabel('Tenant', { exact: true }), 'b');
+  return { wizard, next };
+}
+async function runMove(page: Page) {
+  const { wizard, next } = await startMove(page);
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
+  await next.click();
+  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
+  return wizard;
+}
+
+test('R2: an account switch closes an open copy and Compare views', async ({ page }) => {
+  await world(page);
+  await copyWorld(page);
+  await open(page);
+  await startMove(page);
+  await switched(page);
+  await expect(wizardOf(page)).toHaveCount(0);
+  await expect(page.getByText('Close copy or move')).toHaveCount(0);
+  await page.reload();
+  await expect(rows(zones(page)).first()).toBeVisible({ timeout: 20_000 });
+  await zones(page).getByRole('button', { name: 'Compare views', exact: true }).click();
+  await expect(page.locator('.dns-tool')).not.toBeEmpty();
+  await expect(page.locator('.dns-tool').getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
+  await switched(page);
+  await expect(page.locator('.dns-tool').getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0);
+});
+
+test('R2: a copy that is running keeps running through an account switch, shows its result, and then can only be closed', async ({ page }) => {
+  await world(page);
+  const held = await copyWorld(page);
+  await open(page);
+  const wizard = await runMove(page);
+  await switched(page);
+  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
+  held.finish();
+  const left = page.locator('.dns-tool');
+  await expect(left.getByText('Copy verified.', { exact: true })).toBeVisible();
+  await expect(left).toContainText('app.example.');
+  await expect(left).toContainText('10 copied. 2 already there. 0 failed.');
+  await expect(left).toContainText('The Infoblox account was switched');
+  await expect(left.getByRole('button')).toHaveText(['Close copy or move']);
+  await expect(left.getByRole('combobox')).toHaveCount(0);
+  await left.getByRole('button', { name: 'Close copy or move' }).click();
+  await expect(left.getByText('Copy verified.')).toHaveCount(0);
+});
+
+test('R2: a copy that is running goes on through a view switch and shows its result', async ({ page }) => {
+  await world(page);
+  const held = await copyWorld(page);
+  await open(page);
+  const wizard = await runMove(page);
+  await press(page, page.getByRole('button', { name: 'Novice', exact: true }).first());
+  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
+  held.finish();
+  await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
+  await press(page, page.getByRole('button', { name: 'Advanced', exact: true }).first());
+  await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
+});
+
+for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) test(`R3: switching the view keeps the open zone, the place and the focus, ${hash} at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await world(page, MANY);
+  await open(page, hash);
+  const row = rows(zones(page)).filter({ hasText: 'zone-07.example.' });
+  await expect(row).toBeVisible();
+  await page.waitForTimeout(600); // the landing has come into view
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await press(page, row);
+  const opened = detail(zones(page)).getByRole('heading', { name: 'zone-07.example.' });
+  await expect(opened).toBeVisible();
+  const at = width > 740 ? row : opened;
+  if (width <= 740) await page.evaluate(() => window.scrollTo(0, 60));
+  for (const view of ['Novice', 'Advanced']) {
+    const button = page.getByRole('button', { name: view, exact: true }).first();
+    if (!(await button.isVisible())) break;
+    await button.evaluate((el) => el.focus({ preventScroll: true }));
+    const before = (await at.boundingBox())!.y;
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.dns-folds')).toHaveCount(view === 'Novice' ? 1 : 0);
+    await page.waitForTimeout(600);
+    await expect(opened).toBeVisible();
+    // At 390 the open zone's heading sits 2.8px apart in the two views.
+    expect(Math.abs((await at.boundingBox())!.y - before), view).toBeLessThanOrEqual(width > 740 ? 2 : 4);
+    await expect(button).toBeFocused();
+  }
+});
+
+test('R3: coming Back to a zone in Novice opens its panel again', async ({ page }) => {
+  await world(page);
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await open(page);
+  await fold(page, 'DNS Zones').click();
+  await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
+  await zones(page).getByRole('link', { name: 'Open shop.example.' }).click();
+  await expect(failed(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(detail(zones(page)).getByRole('heading', { name: 'shop.example.' })).toBeVisible({ timeout: 20_000 });
+});
+
+test('R4: zones cut at the limit are never read as the whole list', async ({ page }) => {
+  await world(page);
+  let list: unknown[] = ZONES;
+  await page.route('**/api/data*', (r) => r.fulfill(json({ ...structuredClone(dataPayload()), zones: list, _cut: { zones: 5000 } })));
+  await open(page, '#dns?issues=1');
+  const kpis = page.locator('[data-panel-id="dns-zone-kpis"]');
+  await expect(zones(page).locator('[data-ev-count]')).toContainText('may be more');
+  await expect(zones(page).locator('[data-landing-filter]')).toContainText('Only the first 5,000 zones were read. There may be more.');
+  await expect(kpis).toContainText('There may be more.');
+  list = [zone('app', 'app.example.')];
+  await page.reload();
+  await expect(zones(page).locator('[data-landing-filter]')).toContainText('There may be more.', { timeout: 20_000 });
+  await expect(zones(page)).not.toContainText(/No zones with/);
+  await expect(kpis).toContainText('None found in the first 5,000 zones');
+  const strip = page.getByRole('list', { name: 'Headline numbers' });
+  await expect(strip.getByRole('listitem').filter({ hasText: 'with issues' })).toContainText('may be more');
+  await expect(strip.getByRole('listitem').filter({ hasText: 'with issues' })).not.toContainText('Healthy');
+  await page.getByRole('button', { name: 'Novice', exact: true }).first().click();
+  await expect(page.locator('[data-dns-summary]')).toContainText('0 with issues in the first 5,000, may be more');
+});
+
+test('R5: a failed refresh is said on Zone problems, Zone signing and the zones not signed', async ({ page }) => {
+  await world(page);
+  await page.clock.install({ time: FIXED_NOW });
+  let down = false;
+  for (const url of ['**/api/data*', '**/api/csp/dnssec*']) await page.route(url, (r) => (down ? r.fulfill(json({ error: 'x' }, 500)) : r.fallback()));
+  await open(page, '#dns?issues=dnssec');
+  await expect(rows(zones(page)).locator('.ev-name')).toHaveText(['other.example.']);
+  const said = "Couldn't refresh. These numbers are from today, 7:0";
+  const panels = [zones(page), page.locator('[data-panel-id="dns-zone-kpis"]'), page.locator('[data-panel-id="dns-dnssec-health"]')];
+  for (const p of panels) await expect(p).not.toContainText("Couldn't refresh");
+  down = true;
+  await page.clock.runFor(31_000);
+  for (const p of panels) await expect(p).toContainText(said, { timeout: 20_000 });
+  await expect(panels[1]).toContainText('Forward5'); // the last counts stay
+  await expect(panels[2]).toContainText('Not signed');
+  await expect(rows(zones(page))).toHaveCount(1);
+  down = false;
+  await page.clock.runFor(31_000);
+  for (const p of panels) await expect(p).not.toContainText("Couldn't refresh", { timeout: 20_000 });
+});
+
+test('R7: the same zone name in two views says its view in Edit DNS record', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/dns/zones*', (r) => r.fulfill(json({ views: [{ id: 'dns/view/o', name: 'outside' }], zones: ZONES.map((z) => ({ id: z.id, fqdn: z.fqdn, view: z.view === 'outside' ? 'dns/view/o' : z.view })) })));
+  await page.route('**/api/dns/records*', (r) => r.fulfill(json({ records: [] })));
+  await open(page);
+  await rows(zones(page)).filter({ hasText: 'lab.example.' }).filter({ hasText: 'outside' }).click();
+  await zones(page).getByRole('link', { name: 'Edit its records' }).click();
+  const box = page.getByRole('combobox', { name: 'Zone', exact: true });
+  await expect(box).toHaveValue('dns/auth_zone/out');
+  const labels = await box.evaluate((el) => [...(el as HTMLSelectElement).options ?? []].map((o) => o.textContent));
+  expect(labels).toContain('lab.example. (inside)');
+  expect(labels).toContain('lab.example. (outside)');
+  expect(labels).toContain('app.example.');
+});
+
+test('R8: Novice lists the names that failed most first, whatever order Advanced was left in', async ({ page }) => {
+  await world(page);
+  await open(page);
+  await pickOption(failed(page).getByLabel('Sort by'), 'name:asc');
+  await expect(rows(failed(page)).locator('.ev-name')).toHaveText(['db-old.corp.example.', 'mail2.corp.example.', 'printer.corp.example.']);
+  await page.getByRole('button', { name: 'Novice', exact: true }).first().click();
+  await expect(rows(failed(page)).locator('.ev-name')).toHaveText(NAMES.map(([n]) => n));
+  await page.getByRole('button', { name: 'Advanced', exact: true }).first().click();
+  await expect(failed(page).getByLabel('Sort by')).toHaveValue('name:asc');
+});
+
+test('R: a zone that leaves the list during a refresh stays open and says so', async ({ page }) => {
+  await world(page);
+  await page.clock.install({ time: FIXED_NOW });
+  let list = ZONES;
+  await page.route('**/api/data*', (r) => r.fulfill(json({ ...structuredClone(dataPayload()), zones: list })));
+  await open(page);
+  await rows(zones(page)).filter({ hasText: 'app.example.' }).click();
+  list = ZONES.filter((z) => z.fqdn !== 'app.example.');
+  await page.clock.runFor(31_000);
+  await expect(zones(page).locator('[data-row-left]')).toContainText('app.example. is no longer in this list', { timeout: 20_000 });
+  await expect(detail(zones(page)).getByRole('heading', { name: 'app.example.' })).toBeVisible();
+  await expect(detail(zones(page)).getByRole('link', { name: 'Edit its records' })).toHaveCount(0);
+  await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
+  await expect(rows(zones(page))).toHaveCount(ZONES.length - 1);
+});
+
 test.describe('Novice', () => {
   test.use({ view: 'novice' });
 
