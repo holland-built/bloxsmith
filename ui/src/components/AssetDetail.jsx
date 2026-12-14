@@ -1,4 +1,4 @@
-import { useAccountApi } from '../lib/accountApi.js'
+import { useApi } from '../lib/api.js'
 import { Empty, FeedUnavailable, Skeleton } from './ui.jsx'
 import ItemLink from './ItemLink.jsx'
 import IPHistory from './IPHistory.jsx'
@@ -13,7 +13,7 @@ import IPHistory from './IPHistory.jsx'
 // almost nothing is in, but on the one asset someone clicked, it is often the
 // first thing they wanted.
 export default function AssetDetail({ cqid }) {
-  const detail = useAccountApi(`/api/csp/asset-detail?cqid=${encodeURIComponent(cqid)}`)
+  const detail = useApi(`/api/csp/asset-detail?cqid=${encodeURIComponent(cqid)}`)
   const d = detail.data
   const unavailable = !!detail.error || d?.availability === 'error'
 

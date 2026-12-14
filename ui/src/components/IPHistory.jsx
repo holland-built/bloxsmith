@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { SLOW_COLD_TIMEOUT_MS } from '../lib/api.js'
-import { useAccountApi } from '../lib/accountApi.js'
+import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { zoneName } from '../lib/dates.js'
 import { heldTogether, ipHistoryRows, periodOf } from '../lib/ipHistory.js'
 import { FeedUnavailable, Skeleton, FOCUS_RING } from './ui.jsx'
@@ -14,7 +13,7 @@ const NOTE = 'This is what Infoblox has on record. It lists addresses it has see
 // ({ rows, truncated }, with rows null when it could not be read), and a new `run`
 // reads it again.
 export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked }) {
-  const history = useAccountApi(`/api/csp/ip-history?${cqid ? 'cqid' : 'ip'}=${encodeURIComponent(cqid || ip)}`, { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const history = useApi(`/api/csp/ip-history?${cqid ? 'cqid' : 'ip'}=${encodeURIComponent(cqid || ip)}`, { coldMs: SLOW_COLD_TIMEOUT_MS })
   const data = history.data
   const title = cqid ? 'Past addresses' : `Who has had ${ip}`
   const rows = ipHistoryRows(Array.isArray(data?.rows) ? data.rows : [])
