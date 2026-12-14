@@ -171,15 +171,17 @@ What it can change: Changes your Infoblox. Copy or move a zone and its records t
 
 ### How do I check a DNS problem?
 
-1. Read the failed lookup and answer-time panels.
-2. Pick the time period you need.
-3. Find the zone in DNS Zones.
+1. Read Failed lookups and DNS Answers.
+2. Pick the time period you need in Failed lookups.
+3. Find the zone in DNS zones and open it. Edit its records opens Edit DNS record on that zone.
+
+In Novice, every panel except Failed lookups opens when you press its name. On a phone, a name or zone you open fills the page, and Back to the list returns to where you were.
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
 ### Copy or move a zone
 
-1. Press Copy or move beside Compare views, or open a zone's Actions menu to start with that zone.
+1. Press Copy or move beside Compare views, or open a zone and press Copy or move this zone.
 2. Choose Copy or Move, then the destination account, DNS view and zone name.
 3. Check the counts by record type. Identical records are left alone. Records with different data are listed and never overwritten.
 4. Copy the zone and records. Bloxsmith reads the destination back to check it matches.
@@ -187,9 +189,11 @@ Compare views appears when a zone exists in more than one view. Choose the zone 
 
 A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's write access and required change reference still apply.
 
-Failed Lookups groups failures by their reason. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
+Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
-DNSSEC Health checks signing for public names. Internal and reverse zones are counted separately. DNS Services, RPZ Policy Zones and DTC Load-Balanced Names show the related services and settings.
+Zone problems counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
+
+Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
 <a id="devices"></a>
 
@@ -235,9 +239,9 @@ What it can change: Read only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Find it in Host Inventory.
-2. Open its row for details and loaded settings.
-3. Check Host Status and Service Health for related problems.
+1. Look at the first list. The hosts with trouble come first, each with the reason when Infoblox gave one.
+2. Open a host to see its services beside the list. Open Load and settings for its CPU, memory and loaded settings.
+3. Check Host Status and Service Health for related problems. In Novice, open them by name under the list.
 
 Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
 
@@ -247,13 +251,13 @@ Host Status shows CPU and memory when Infoblox reports them. A missing reading s
 
 What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
-What it can change: Changes your Infoblox. Write buttons can change security settings after you review them.
+What it can change: Changes your Infoblox. Block and Unblock change a website list, after you review the change.
 
 ### How do I review a threat?
 
-1. Start with the events waiting in the Triage Inbox.
+1. Start with Latest requests, newest first.
 2. Open an event to read what happened.
-3. Check the related device or domain before using a write button.
+3. Check the related device or domain before you press Block.
 
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.
 
@@ -283,15 +287,23 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 ## Changes by item
 
-What it is for: See changes made in the Infoblox Portal in the last 24 hours.
+What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
-What it can change: Read only. It reads the Infoblox activity log.
+What it can change: Changes your Infoblox. The latest job can be removed, after a check you confirm.
 
 ### How do I trace a recent change?
 
 1. Read the four questions under Worth a look.
 2. Find the item under Changed objects.
 3. Open its group to see the changes in order.
+
+### Who changed something yesterday?
+
+1. Press **Yesterday**. It covers midnight to midnight on your own clock.
+2. Changes by people and Bloxsmith jobs come first. Pick one to see who, when and the result.
+3. Use Find for a name, or the list beside it to see only people, automatic changes or Bloxsmith jobs.
+
+Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Review removal on the latest job checks what would be removed; nothing is deleted until you confirm.
 
 The questions cover deletions, failed changes, changes outside working hours and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
 

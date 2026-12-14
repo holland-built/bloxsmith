@@ -43,6 +43,8 @@ export function countLine({ shown, matching, loaded, total = null, more = false 
   const narrowed = matching !== loaded
   const cut = more || (total !== null && total > loaded)
   if (!cut) return `${n(shown)} of ${n(matching)}${narrowed ? ' that match' : ''}`
+  // The read stopped at its limit, and nobody knows whether that was the end.
+  if (more === 'maybe') return `${n(shown)} of ${n(matching)} ${narrowed ? 'that match' : 'loaded'}, may be more`
   return `${n(shown)} of ${n(matching)} ${narrowed ? 'that match' : 'loaded'}, ${total === null ? 'more not loaded' : `${n(total)} in all`}`
 }
 

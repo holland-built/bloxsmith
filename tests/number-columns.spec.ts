@@ -41,7 +41,8 @@ const LICENSES = {
 // quietly dropping out of the check.
 const EXPECTED: Record<string, Array<[string, string]>> = {
   overview: [['license-inventory', 'Time left'], ['license-inventory', 'Qty']],
-  dns: [['dns-failed-lookups', 'Failed'], ['dns-zones', 'Records'], ['dns-dtc-lbdn', 'Priority'], ['dns-dtc-lbdn', 'Cache time']],
+  // Failed names and zones are list rows since 2026-12-13; their numbers are read below.
+  dns: [['dns-dtc-lbdn', 'Priority'], ['dns-dtc-lbdn', 'Cache time']],
 };
 
 type Column = { panel: string; heading: string; cells: number; loose: string[] };
@@ -95,6 +96,15 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
     // Every table named above has rows before anything is read.
     for (const [panel] of expected) {
       await expect(page.locator(`[data-panel-id="${panel}"] tbody tr`).first()).toBeVisible({ timeout: 20_000 });
+    }
+
+    // The shared list draws its numbers the same way (DNS since 2026-12-13).
+    if (tab === 'dns') {
+      for (const panel of ['dns-failed-lookups', 'dns-zones']) {
+        const number = page.locator(`[data-panel-id="${panel}"] .ev-number`).first();
+        await expect(number).toHaveText(/\d/);
+        await expect(number).toHaveCSS('font-variant-numeric', /tabular-nums/);
+      }
     }
 
     const columns = await page.evaluate(readNumberColumns);

@@ -1,6 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { openEvent } from './block-helpers';
 
 // GUI audit round 3, job r3y: the Risk pages (Security, Incidents, Audit,
 // Changes) and the phone Sort by picker. Each test names the finding it pins.
@@ -34,7 +35,7 @@ test('R3-C1: on a phone the Changes list flows with the page, so the deleted rec
 test('R2-C1: Block shows on the logged row without hovering, on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#security');
-  const logged = panel(page, 'security-triage-inbox').getByRole('row').filter({ hasText: 'watch.baseline.example' });
+  const logged = await openEvent(page, 'watch.baseline.example');
   await page.mouse.move(0, 0);
   await expect(logged.getByRole('button', { name: 'Block' })).toHaveCSS('opacity', '1');
 });

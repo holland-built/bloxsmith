@@ -43,8 +43,9 @@ class LoadGuard extends Component {
 
 // Keep native disabled semantics for forms and existing callers. Astryx's
 // isDisabled also guards keyboard and synthetic clicks; title uses its tooltip.
-export default function Button({ size = 'sm', disabled = false, title, tooltip = title, className = '', ...props }) {
+export default function Button({ size = 'sm', disabled: off = false, title, tooltip = title, className = '', ...props }) {
   const focusMoves = useRef(false)
+  const disabled = !!off // a page may pass the reason itself
   const takeFocus = useCallback((el) => {
     if (el && focusMoves.current) {
       focusMoves.current = false

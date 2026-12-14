@@ -470,8 +470,8 @@ func TestPreviewRefusesANewListWhenTheTenantIsFull(t *testing.T) {
 		f.lists[1000+i] = map[string]any{"id": float64(1000 + i), "name": fmt.Sprintf("l%d", i), "type": "custom_list"}
 	}
 	res, status := f.serve(t).ApplyList(plan(t, newListBody(true)))
-	if status != 409 || !strings.Contains(fmt.Sprint(res["error"]), "100 site lists") {
-		t.Fatalf("want a 409 saying the tenant has 100 site lists, got %d %v", status, res)
+	if status != 409 || !strings.Contains(fmt.Sprint(res["error"]), "100 website lists") {
+		t.Fatalf("want a 409 saying the tenant has 100 website lists, got %d %v", status, res)
 	}
 	// One fewer list, or adding to a list it has, still works.
 	delete(f.lists, 1001)

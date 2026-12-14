@@ -109,5 +109,7 @@ test('whoKindWord names the kind of account', async () => {
   assert.equal(whoKindWord('service'), 'automated account')
   assert.equal(whoKindWord('person'), 'person')
   assert.equal(whoKindWord('device'), 'device')
+  assert.equal(whoKindWord('user'), 'person')
+  assert.equal(whoKindWord('other'), 'not known')
   assert.equal(whoKindWord(''), '')
 })

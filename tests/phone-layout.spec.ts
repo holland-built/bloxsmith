@@ -1,3 +1,4 @@
+import { openEvent } from './block-helpers';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld, installFixtures } from './page-fixtures';
@@ -160,10 +161,12 @@ test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
   for (const tab of ['security', 'incidents']) {
-    test(`${tab}: row checkboxes are at least 24px`, async ({ page }) => {
+    test(`${tab}: what marks a row as seen or picked is at least 24px`, async ({ page }) => {
       await installBaselineWorld(page);
       await page.goto(`/#${tab}`);
-      const box = page.locator('main table input[type="checkbox"]').first();
+      // Security's is a button in the event's own page since 2026-12-13.
+      const box = tab === 'security' ? (await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: 'Mark as seen' })
+        : page.locator('main table input[type="checkbox"]').first();
       await expect(box).toBeAttached({ timeout: 20_000 });
       const size = await box.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }));
       expect(size.w).toBeGreaterThanOrEqual(24);

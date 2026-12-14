@@ -88,6 +88,8 @@ test('right-click shows each kind its own menu', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   await page.goto('/#dns');
+  // A zone's link is in its details since 2026-12-13: open its row first.
+  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await rightClick(zoneLink(page));
   await expect(names(page)).toHaveText(['Open', 'Add a DNS record', 'Edit', 'Copy']);
 });
@@ -258,6 +260,8 @@ test('address: Reserve it opens a new host in the Editor with the address filled
 
 test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Edit opens the Editor', async ({ page }) => {
   await page.goto('/#dns');
+  // A zone's link is in its details since 2026-12-13: open its row first.
+  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await pick(page, zoneLink(page), 'Add a DNS record');
   await expect(page).toHaveURL(/#automate\?job=dns&zone=baseline\.example&zone_id=dns%2Fauth_zone%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
@@ -266,6 +270,8 @@ test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Ed
   await expect(job.getByRole('combobox', { name: 'Zone' })).toHaveValue('dns/auth_zone/baseline-1');
 
   await page.goto('/#dns');
+  // A zone's link is in its details since 2026-12-13: open its row first.
+  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await pick(page, zoneLink(page), 'Edit');
   await expect(page).toHaveURL(/#automate\?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1&q=baseline\.example$/);
 });

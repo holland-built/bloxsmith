@@ -143,7 +143,13 @@ export function workLine([label, jobs, objects, one, many]) {
   return `${label}: ${countOf(jobs, 'job')}, ${countOf(objects, one, many)} created`
 }
 
+// One byAssetAction row: "Assets managed: 1 job, 2 assets".
+export const assetLine = ([label, jobs, assets]) => `${label}: ${countOf(jobs, 'job')}, ${countOf(assets, 'asset')}`
+
 // Jobs x MINUTES_PER_JOB, in hours to one decimal place.
 export function hoursSaved(jobs) {
   return Math.round((jobs * MINUTES_PER_JOB) / 6) / 10
 }
+
+/** The sum behind the hours saved, said where the hours are: "45 jobs × 10 minutes each". */
+export const savedSum = (jobs) => `${countOf(jobs, 'job')} × ${MINUTES_PER_JOB} minutes each`

@@ -44,6 +44,8 @@ test('a network name opens the network page, read by its id', async ({ page }) =
 test('a zone name opens the zone page with its DNS view', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#dns');
+  // A zone's link is in its details since 2026-12-13: open its row first.
+  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   const link = page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example.' }).first();
   await expect(link).toBeVisible();
   await link.click();

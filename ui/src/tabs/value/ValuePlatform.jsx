@@ -8,7 +8,7 @@ import { isShown } from './valueModel.js'
 export default function ValuePlatform({ panelId, m, loading, onRetry }) {
   const stats = [m.queries, m.cache_hit, m.uptime, m.dhcp_assigned, m.roaming].filter(isShown)
   return (
-    <Card panelId={panelId} span={6} title="Platform performance — 30 days">
+    <Card panelId={panelId} span={3} title="Platform performance — 30 days">
       {loading ? <Skeleton h={140} /> : (
         <div className="vl-panel">
           <PanelMissed stats={stats} what="platform performance" onRetry={onRetry} />

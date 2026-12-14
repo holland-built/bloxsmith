@@ -135,7 +135,9 @@ export default function EvidenceList({
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
   const [find, setFind] = useState((start ? start.find : was?.find) ?? '')
   const [group, setGroup] = useState((start ? start.group : was?.group) ?? '')
-  const [sort, setSort] = useState((start ? start.sort : was?.sort) ?? firstSort)
+  const [chosenSort, setSort] = useState((start ? start.sort : was?.sort) ?? firstSort)
+  // With no sort to choose, an order chosen earlier could not be changed back.
+  const sort = sorts.length ? chosenSort : firstSort
   const [shown, setShown] = useState((start && !marked(stateKey) ? null : was?.shown) ?? FIRST_ROWS)
   const [pickedId, setPickedId] = useState(() => (start ? start.pickedId : was?.pickedId) ?? marked(stateKey)?.evidenceRow ?? null)
   // On a phone the detail takes the page only once a row is opened, and only
@@ -198,8 +200,8 @@ export default function EvidenceList({
   })
 
   useEffect(() => {
-    if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort, shown, pickedId })
-  }, [stateKey, find, group, sort, shown, pickedId])
+    if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort: chosenSort, shown, pickedId })
+  }, [stateKey, find, group, chosenSort, shown, pickedId])
 
   useLayoutEffect(() => {
     const el = listRef.current

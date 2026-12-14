@@ -20,6 +20,9 @@
 .vis-skel { height: 92px; background: var(--color-card) }
 .vis-stale .vis-card, .vis-stale .vis-tile { opacity: .5; transition: opacity .2s }
 
+/* Every finding in one list, beside the picked one. */
+.vis-list { margin: 14px 0 22px }
+
 /* A1: the four category tiles. */
 .vis-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin-bottom: 22px }
 .ov-look.vis-page .vis-tile { display: block; text-align: left; font: inherit; color: inherit; background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); padding: 14px 16px; box-shadow: none; cursor: pointer }

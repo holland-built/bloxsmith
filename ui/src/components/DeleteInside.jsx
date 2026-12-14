@@ -95,7 +95,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   // confirmation the person gave are run; anything new inside, or anything that
   // now cannot be deleted, goes back to the confirmation first.
   async function retry() {
-    if (going.current || gate.blocked) return
+    if (going.current || ro || gate.blocked) return
     setError('')
     setNotice('')
     setPhase('planning')
@@ -163,7 +163,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
         <p className="text-note text-muted">Nothing was deleted. Sort these out first, then press the button again. An item that holds things has its own Delete what is inside.</p>
       )}
       {phase === 'confirm' && ro && !error && stays.length === 0 && (
-        <p className="text-note" style={{ color: COLORS.warn }}>This account is read-only, so nothing can be deleted.</p>
+        <p className="text-note" style={{ color: COLORS.warn }}>{ro}, so nothing can be deleted.</p>
       )}
       {phase === 'running' && <p className="text-note text-muted">Please keep this page open.</p>}
       {phase === 'done' && failed.length > 0 && (
@@ -183,7 +183,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
           </button>
         )}
         {phase === 'confirm' && <button ref={cancelRef} type="button" onClick={() => onClose(false)} className={btn}>{stays.length > 0 || error ? 'Close' : 'Cancel'}</button>}
-        {phase === 'done' && failed.length > 0 && <Button disabled={gate.blocked} onClick={retry} label="Try the rest again" />}
+        {phase === 'done' && failed.length > 0 && <Button disabled={ro || gate.blocked} title={ro || undefined} onClick={retry} label="Try the rest again" />}
         {phase === 'done' && <Button onClick={refresh} label="Refresh the list" />}
         {phase === 'done' && <Button onClick={() => onClose(true)} label="Close" />}
       </div>

@@ -236,7 +236,7 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
 // state, and its whole-job Remove (first a list of what is still there, then a
 // second click). It sits in the day group, before the job's first item. Items
 // are lines of their own (MadeList.jsx), so none are repeated here.
-export function JobLine({ run, onChanged, ro, tenant, demo = {}, page }) {
+export function JobLine({ run, onChanged, ro, tenant, demo = {}, page, removeLabel = 'Remove' }) {
   const { plan, setPlan, busy, error, call } = useRemoval({ run: run.id }, onChanged)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
@@ -254,7 +254,7 @@ export function JobLine({ run, onChanged, ro, tenant, demo = {}, page }) {
         </div>
         {canRemove && !plan && (
           <Button disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
-            label={busy ? 'Checking…' : 'Remove'} />
+            label={busy ? 'Checking…' : removeLabel} />
         )}
       </div>
       {off && <p id={offId} className="text-note text-muted">{off}</p>}

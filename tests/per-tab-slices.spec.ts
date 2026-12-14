@@ -63,7 +63,7 @@ test.describe('DNS tab on a narrowed /api/data', () => {
     });
     await page.goto('/#dns');
 
-    const table = page.locator('text=DNS Zones').first().locator('..').locator('..');
+    const table = page.locator('[data-panel-id="dns-zones"]');
     await expect(table.getByText(/Couldn't load DNS Zones/i)).toBeVisible();
     await expect(table.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
@@ -85,7 +85,7 @@ test.describe('DNS tab on a narrowed /api/data', () => {
     });
     await page.goto('/#dns');
 
-    const table = page.locator('text=DNS Zones').first().locator('..').locator('..');
+    const table = page.locator('[data-panel-id="dns-zones"]');
     await expect(table.getByText('No DNS zones found', { exact: true })).toBeVisible();
     await expect(table.getByText(/Couldn't load DNS Zones/i)).toHaveCount(0);
   });
@@ -106,8 +106,8 @@ test.describe('DNS tab on a narrowed /api/data', () => {
     });
     await page.goto('/#dns');
 
-    const table = page.locator('text=DNS Zones').first().locator('..').locator('..');
-    await expect(table.getByText('narrowed.example.com')).toBeVisible();
+    const table = page.locator('[data-panel-id="dns-zones"]');
+    await expect(table.locator('[data-ev-row]', { hasText: 'narrowed.example.com' })).toBeVisible();
     expect(narrowedUrls.some((u) => new URL(u).searchParams.get('only') === 'zones')).toBe(true);
   });
 });

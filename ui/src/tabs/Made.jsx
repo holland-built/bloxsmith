@@ -139,7 +139,7 @@ function viewHref(params, other) {
 const LINK = `text-copy text-link underline underline-offset-2 ${FOCUS_RING}`
 
 function Note({ ro, what }) {
-  return ro.readOnly && <div className="[&_.text-note]:text-copy"><ReadOnlyNote ro={ro} what={what} /></div>
+  return !!ro.off && <div className="[&_.text-note]:text-copy"><ReadOnlyNote ro={ro} what={what} /></div>
 }
 
 function History({ params }) {
@@ -150,10 +150,12 @@ function History({ params }) {
         <PageTitle className="mb-1">Undo a job</PageTitle>
         <AboutPage page="Undo a job" />
         <p className="text-copy text-txt">Not made with Bloxsmith? <a href={viewHref(params, true)} className={LINK}>Delete another item</a></p>
+        {/* A change that came back with no id cannot be listed here to delete. */}
+        <p className="text-copy text-txt">Not sure a change went through? It may be missing here. <a href="#audit" className={LINK}>Look in Activity</a> at the time you made it.</p>
       </div>
       <Note ro={ro} what="Delete and Restore still show their previews. Their final buttons are off." />
       <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from every page that makes or changes items">
-        <MadeList ro={ro.readOnly} empty="Nothing made with Bloxsmith yet." />
+        <MadeList ro={ro.off} empty="Nothing made with Bloxsmith yet." />
       </Card>
     </>
   )
@@ -163,6 +165,7 @@ function History({ params }) {
 // page then starts this view afresh, which reads the permission again too.
 function DeleteAnother({ params, onAccount }) {
   const { checking, data } = useWriteTarget()
+  const account = useReadOnly()
   const tenant = data?.tenant || ''
   const first = useRef('')
   useEffect(() => {
@@ -170,7 +173,8 @@ function DeleteAnother({ params, onAccount }) {
     if (first.current) onAccount()
     first.current = tenant
   }, [tenant, onAccount])
-  const ro = { readOnly: !!(data?.known && data.writable === false), name: data?.label || tenant || 'This account' }
+  // Off until the permission is known for this account.
+  const ro = checking ? { ...account, readOnly: false, off: 'Checking whether this account allows changes' } : account
   return (
     <>
       <div>
@@ -179,8 +183,7 @@ function DeleteAnother({ params, onAccount }) {
         <a href={viewHref(params, false)} className={LINK}>Back to Undo a job</a>
       </div>
       <Note ro={ro} what="Delete still shows its check. Its final button is off." />
-      {/* Off until the permission is known for this account. */}
-      <FindOther ro={checking || ro.readOnly} />
+      <FindOther ro={ro.off} />
     </>
   )
 }

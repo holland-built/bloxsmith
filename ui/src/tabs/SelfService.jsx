@@ -24,12 +24,14 @@ const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
+import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOptions.js'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
+import JobStop from '../components/JobStop.jsx'
 import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import Select from '../components/ax/Select.jsx'
@@ -77,11 +79,7 @@ function allocatedText(j, dnsName) {
 }
 
 // Forward and reverse zones together made one list too long to search
-// (owner, 2026-11-09). Reverse zones end in in-addr.arpa or ip6.arpa and hold
-// PTR records; every other record type lives in a forward zone.
-const zoneName = (z) => String(z.fqdn || z.name || z.id || '')
-const isReverseZone = (z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(zoneName(z))
-const zoneOptions = (zones, reverse) => zones.filter((z) => isReverseZone(z) === reverse).map((z) => ({ value: z.id, label: zoneName(z) }))
+// (owner, 2026-11-09), so each picker lists one kind (lib/zoneOptions.js).
 
 const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? ` — ${s.name}` : '')
 
@@ -99,7 +97,7 @@ function deleteFailure(status, data, what, notDone) {
 // mockup (2026-12-01).
 const ONE_COL = ''
 
-export function AllocatePanel({ start = {}, ro = false }) {
+export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const spaceOpts = useSpaceOptions(spacesApi)
   const [space, setSpace] = useState('')
@@ -132,7 +130,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
     if (zones.some((z) => z.id === start.dns_zone)) setZoneId(start.dns_zone)
   }, [zones, start.dns_zone, zoneId])
 
-  const flow = useWriteFlow('/api/selfservice/allocate')
+  const flow = useWriteFlow('/api/selfservice/allocate', 'ip', account)
 
   const spaces = spacesApi.data?.spaces ?? []
   const blocks = blocksApi.data?.blocks ?? []
@@ -223,7 +221,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
   const targetSubnet = subnets.find((s) => s.id === target)
   // One address gets one name; the server names only the first.
   const single = (Number(count) || 1) === 1
-  const zone = zones.find((z) => z.id === zoneId)
+  const zone = pickedZone(zonesApi.data, zoneId)
   const dnsName = dnsOn && single && zone && name.trim() ? `${name.trim()}.${String(zone.fqdn || zone.name || '').replace(/\.$/, '')}` : ''
   const dnsIncomplete = dnsOn && single && !dnsName
   const device = deviceOn && single
@@ -364,7 +362,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
                 label="Zone"
                 value={zoneId}
                 onChange={(v) => { setZoneId(v); flow.markStale() }}
-                options={zoneOptions(zones, false)}
+                options={zoneOptions(zonesApi.data, false)}
                 placeholder="Pick a DNS zone"
               />
             </Field>
@@ -388,16 +386,16 @@ export function AllocatePanel({ start = {}, ro = false }) {
       </div>
       </details>
 
-      <PreviewApply {...applyProps} part="start" />
+      {flow.stuck ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply {...applyProps} part="start" />}
     </div>
     } result={
     <section aria-label="Preview" data-result-of="allocate">
-      <PreviewApply {...applyProps} part="outcome">
+      {!flow.stuck && <PreviewApply {...applyProps} error={flow.error || flow.doubt} part="outcome">
         {(apply) => (reply && plan.lines.length ? (
           <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))}
             checkedRes={reply} about={plan.about} tech={plan.tech} apply={apply} />
         ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.</FormHint>)}
-      </PreviewApply>
+      </PreviewApply>}
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
       {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
         <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
@@ -409,7 +407,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
 
 // ---------- dns ----------
 
-export function DnsPanel({ start = {}, ro = false }) {
+export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState('')
   const [name, setName] = useState(start.name_in_zone || '')
@@ -419,7 +417,7 @@ export function DnsPanel({ start = {}, ro = false }) {
   // The preview's reverse record box (WritePreview.jsx); starts unticked.
   const [ticks, setTicks] = useState({ ptr: false })
 
-  const flow = useWriteFlow('/api/dns/records')
+  const flow = useWriteFlow('/api/dns/records', 'dns', account)
 
   const zones = useMemo(() => zonesApi.data?.zones ?? [], [zonesApi.data])
   // A zone from a zone's menu (#automate?job=dns&zone=…&zone_id=…) or from Plan
@@ -428,10 +426,14 @@ export function DnsPanel({ start = {}, ro = false }) {
   // another was picked since.
   const filledZone = useRef('')
   const wantZone = (start.zone_name || '').replace(/\.$/, '').toLowerCase()
+  // A name that several zones have picks none of them.
+  const namedZones = zones.filter((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+  const shared = namedZones.length > 1 && !zones.some((x) => x.id === start.zone_id)
   useEffect(() => {
     if ((!wantZone && !start.zone_id) || zoneId) return
-    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || zones.find((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || (namedZones.length === 1 && namedZones[0])
     if (z) { filledZone.current = z.id; setZoneId(z.id) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zones, wantZone, zoneId, start.zone_id])
   useEffect(() => {
     if (!start.clear || !filledZone.current) return
@@ -443,7 +445,7 @@ export function DnsPanel({ start = {}, ro = false }) {
   // A reverse record exists only for an address, so the box is offered for A and AAAA.
   const canPtr = type === 'A' || type === 'AAAA'
 
-  const zone = zones.find((z) => z.id === zoneId)
+  const zone = pickedZone(zonesApi.data, zoneId)
   const fqdn = zone ? String(zone.fqdn || zone.name || '').replace(/\.$/, '') : ''
   const owner = !name.trim() || name.trim() === '@' ? fqdn : `${name.trim()}.${fqdn}`
   // The preview's lines (lib/writeLines.js): the record, and for an address its
@@ -488,10 +490,11 @@ export function DnsPanel({ start = {}, ro = false }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); flow.markStale() }}
-            options={zoneOptions(zones, type === 'PTR')}
+            options={zoneOptions(zonesApi.data, type === 'PTR')}
             placeholder="Pick a DNS zone"
           />
         </Field>
+        {shared && !zoneId && <p role="status" className="text-copy">{start.zone_name.replace(/\.$/, '')} is in more than one DNS view. Pick the one you want.</p>}
         <Field label="Type">
           <Select className={inputCls} value={type} onChange={(e) => {
             // PTR lives in reverse zones and everything else in forward ones, so
@@ -520,14 +523,14 @@ export function DnsPanel({ start = {}, ro = false }) {
           </Field>
         </div>
       </details>
-      <PreviewApply {...applyProps} part="start" />
+      {flow.stuck ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply {...applyProps} part="start" />}
 
       <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
       {!zonesApi.loading && !zonesApi.error && zones.length === 0 && <Empty>no DNS zones</Empty>}
     </div>
     } result={
     <section aria-label="Preview" data-result-of="record">
-      <PreviewApply {...applyProps} part="outcome">
+      {!flow.stuck && <PreviewApply {...applyProps} error={flow.error || flow.doubt} part="outcome">
         {(apply) => (reply
           ? (
             <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))} tech={plan.tech} apply={apply}
@@ -536,7 +539,7 @@ export function DnsPanel({ start = {}, ro = false }) {
             </WritePreview>
           )
           : !flow.message && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Fill in the record and press Preview. Infoblox checks it first, and nothing is created until you press the button that appears after Preview.</FormHint>)}
-      </PreviewApply>
+      </PreviewApply>}
       {/* The recipes set no TTL and make no reverse record, so they are offered only without them. */}
       {flow.status === 'previewed' && !flow.stale && ttl === '' && !ptr && (
         <div className="mt-3"><Suspense><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></Suspense></div>
@@ -626,10 +629,10 @@ function useSearchTerm(initial = '') {
 }
 
 // start: a zone and a search, from a demo example (#automate job=records).
-export function ManageRecordsPanel({ start = {} }) {
+export function ManageRecordsPanel({ start = {}, ro = false }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState(start.zone_id || '')
-  const [reverse, setReverse] = useState(false)
+  const [reverse, setReverse] = useState(() => isReverseZone({ fqdn: start.zone_name }))
   const search = useSearchTerm(start.q || '')
   const listUrl = zoneId ? `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
@@ -869,7 +872,7 @@ export function ManageRecordsPanel({ start = {} }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }}
-            options={zoneOptions(zones, reverse)}
+            options={zoneOptions(zonesApi.data, reverse)}
             placeholder="Pick a DNS zone"
           />
         </Field>
@@ -925,7 +928,7 @@ export function ManageRecordsPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro} onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>
@@ -950,6 +953,8 @@ export function ManageRecordsPanel({ start = {} }) {
                           onPreview={runPreview}
                           onApply={runApply}
                           applyLabel={changesLabel(1)}
+                          applyDisabled={ro}
+                          applyNote={`${ro}, so this change is off.`}
                           error={error}
                           message={status === 'previewed' ? null : message}
                         >
@@ -987,7 +992,7 @@ export function ManageRecordsPanel({ start = {} }) {
 // ---------- manage addresses ----------
 
 // start: a space, a subnet and a search, from a demo example (#automate job=giveback).
-export function ManageAddressesPanel({ start = {} }) {
+export function ManageAddressesPanel({ start = {}, ro = false }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const [space, setSpace] = useState(start.space || '')
   const subnetsApi = useApi(space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
@@ -1131,7 +1136,7 @@ export function ManageAddressesPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro} onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>

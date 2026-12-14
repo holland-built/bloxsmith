@@ -12,6 +12,21 @@
   - definition: Use it to prepare a visibility assessment.
   - term: What it can change
   - definition: Read only Downloading the report changes nothing in Infoblox.
+  - term: What it reads
+  - definition: 19 counts of assets, subnets and DNS records
+  - term: Account
+  - definition: Baseline Tenant
+  - term: Last read
+  - definition: Jan 1, 2026, 12:00 PM
+  - term: How long it takes
+  - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. It can take up to 25 seconds\.$/
+  - region "Findings":
+    - heading "Findings" [level=2]
+    - paragraph: 16 of 19 checks found something · 1 not read · 2 found none
+  - region "Dangling DNS records details":
+    - heading "Dangling DNS records" [level=2]
+    - heading "Why it matters" [level=4]
+    - heading "How to fix it" [level=4]
   - button /Security risk \d+ items found · 6 checks · 1 not read/ [pressed]
   - button /Exposure \d+ items found · 2 checks/
   - button /Cost \d+ items found · 4 checks/

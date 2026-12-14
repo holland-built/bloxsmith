@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { NETWORK, nextStep, pickBlock, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
-import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
+import { openEvent, confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 import { dataPayload, installBaselineWorld, openTask } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 
@@ -117,8 +117,8 @@ test('a failed Axur tile does not blame Infoblox', async ({ page }) => {
 test('Security marks an event as seen in the same words as Incidents', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#security');
-  await expect(page.getByRole('checkbox', { name: /^Mark .+ as seen$/ }).first()).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^Acknowledge / })).toHaveCount(0);
+  await expect((await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: 'Mark as seen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Acknowledge/ })).toHaveCount(0);
 });
 
 const ZONE = { id: 'dns/auth_zone/z1', fqdn: 'example.com.', view: 'dns/view/v1' };
@@ -400,6 +400,7 @@ test('a block with no clear answer says the outcome is unknown', async ({ page }
   await page.route('**/api/block-domain', (r) => r.fulfill({ status: 502, json: { ok: false, outcome: 'rejected', error: 'block request rejected: EOF' } }));
   await stubBlockCheck(page);
   await page.goto('/#security');
+  await openEvent(page, 'watch.baseline.example');
   await page.locator('button.sec-block').first().click();
   await confirmSite(page);
   await expect(siteReview(page).getByRole('alert')).toHaveText('Bloxsmith did not get a clear answer. Infoblox may have added it. Check the list.');
@@ -412,6 +413,7 @@ test('a block that was never sent says so instead of unknown', async ({ page }) 
   await page.route('**/api/block-domain', (r) => r.fulfill({ status: 502, json: { ok: false, outcome: 'not-sent', error: notSent } }));
   await stubBlockCheck(page);
   await page.goto('/#security');
+  await openEvent(page, 'watch.baseline.example');
   await page.locator('button.sec-block').first().click();
   await confirmSite(page);
   await expect(siteReview(page).getByRole('alert')).toHaveText(notSent);

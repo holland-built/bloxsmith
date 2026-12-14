@@ -2,11 +2,17 @@
   - article:
     - heading "Grid health report" [level=1]
     - paragraph: Reads your Infoblox Portal. Changes nothing.
-    - paragraph:
-      - text: Baseline Tenant · Read
-      - time: 12/10/2026, 11:42:00 AM
     - button "Print report"
     - button "Download network map (.drawio)"
+    - button "Read again"
+    - term: What it reads
+    - definition: Grids, members, services, licences, address space and the checks on them
+    - term: Account
+    - definition: Baseline Tenant
+    - term: Last read
+    - definition: Dec 10, 2026, 11:42 AM
+    - term: How long it takes
+    - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. It stops after 10 minutes\.$/
     - list "Checks at a glance":
       - listitem: 1 High
       - listitem: 1 Medium
@@ -14,40 +20,6 @@
       - listitem: 1 Passed
       - listitem: 1 Couldn't tell
     - paragraph: One high problem needs attention; one more needs review.
-    - heading "Your Grid" [level=2]
-    - region "Grid corp-grid":
-      - heading "corp-grid" [level=3]
-      - paragraph: Grid Master
-      - strong: 10.0.0.1
-      - paragraph: High availability
-      - text: Couldn't tell
-      - paragraph: The Portal does not say whether a standby is ready.
-      - paragraph: Members seen
-      - strong: "2"
-      - table "corp-grid members":
-        - rowgroup:
-          - row "Name Role Status Version Address Location":
-            - columnheader "Name"
-            - columnheader "Role"
-            - columnheader "Status"
-            - columnheader "Version"
-            - columnheader "Address"
-            - columnheader "Location"
-        - rowgroup:
-          - row "gm01.corp.example Grid Master ✓ Online 9.0.4 10.0.0.1 Chicago":
-            - cell "gm01.corp.example"
-            - cell "Grid Master"
-            - cell "✓ Online"
-            - cell "9.0.4"
-            - cell "10.0.0.1"
-            - cell "Chicago"
-          - row "dns01.corp.example DNS and DHCP ▲ offline 9.0.1 10.0.0.2 Dallas":
-            - cell "dns01.corp.example"
-            - cell "DNS and DHCP"
-            - cell "▲ offline"
-            - cell "9.0.1"
-            - cell "10.0.0.2"
-            - cell "Dallas"
     - heading "Problems, highest first" [level=2]
     - article:
       - heading "High The Grid has no standby for the Grid Master" [level=3]
@@ -68,10 +40,45 @@
       - term: Affected
       - definition:
         - group: 63 affected (open to see them)
-    - group: 1 check passed (open to see them)
     - heading "Checks that could not tell" [level=2]
     - heading "Couldn't tell Backup status" [level=3]
     - paragraph: The Portal did not report backups.
+    - group: 1 check passed (open to see them)
+    - region "Your Grid":
+      - heading "Your Grid" [level=2]
+      - region "Grid corp-grid":
+        - heading "corp-grid" [level=3]
+        - paragraph: Grid Master
+        - strong: 10.0.0.1
+        - paragraph: High availability
+        - text: Couldn't tell
+        - paragraph: The Portal does not say whether a standby is ready.
+        - paragraph: Members seen
+        - strong: "2"
+        - table "corp-grid members":
+          - rowgroup:
+            - row "Name Role Status Version Address Location":
+              - columnheader "Name"
+              - columnheader "Role"
+              - columnheader "Status"
+              - columnheader "Version"
+              - columnheader "Address"
+              - columnheader "Location"
+          - rowgroup:
+            - row "gm01.corp.example Grid Master ✓ Online 9.0.4 10.0.0.1 Chicago":
+              - cell "gm01.corp.example"
+              - cell "Grid Master"
+              - cell "✓ Online"
+              - cell "9.0.4"
+              - cell "10.0.0.1"
+              - cell "Chicago"
+            - row "dns01.corp.example DNS and DHCP ▲ offline 9.0.1 10.0.0.2 Dallas":
+              - cell "dns01.corp.example"
+              - cell "DNS and DHCP"
+              - cell "▲ offline"
+              - cell "9.0.1"
+              - cell "10.0.0.2"
+              - cell "Dallas"
     - region "More facts":
       - heading "More facts" [level=2]
       - heading "Services" [level=3]

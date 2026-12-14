@@ -8,7 +8,7 @@ import { useApi } from '../lib/api.js'
 import { withChangeRef, withToken } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { accountStop, serverCost, sure } from '../lib/realAccount.js'
+import { accountStop, changeStop, serverCost, sure } from '../lib/realAccount.js'
 import RealAccount from '../components/RealAccount.jsx'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -210,7 +210,7 @@ export default function DemoServer() {
               checkBody={check} buildBody={buildProgress} flow={{
                 // Checks that did not pass leave nothing to build, so Preview is offered again.
                 status: busy ? 'busy' : built ? 'applied' : plan?.ready ? 'previewed' : 'idle',
-                applying: busy && !!plan?.ready, account: plan?.account, readOnly: !!tenant?.readOnly,
+                applying: busy && !!plan?.ready, account: plan?.account, readOnly: tenant.blocked,
                 busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
                 error: buildErr, reset, onPreview: () => { if (!plan?.ready) preview() }, onApply: build,
                 applyDisabled: !plan?.ready,
@@ -281,7 +281,7 @@ export default function DemoServer() {
                               <ul className="text-note list-disc pl-5">{removing.removes.map((x) => <li key={x}>{x}</li>)}</ul>
                               <div className="flex gap-2">
                                 {refGate.box}
-                                <Button variant="destructive" disabled={refGate.blocked || !!accountStop(tenant, removing.account)} onClick={() => removeRun(r.change)} label="Remove these" />
+                                <Button variant="destructive" disabled={refGate.blocked || !!changeStop(tenant, removing.account)} onClick={() => removeRun(r.change)} label="Remove these" />
                                 <Button onClick={() => setRemoving(null)} label="Keep these" />
                               </div>
                             </div>

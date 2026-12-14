@@ -155,7 +155,7 @@ export const PANEL_HELP = {
   },
   'dns-failed-lookups': {
     what: 'How many DNS lookups failed in the window you pick, split by why, and the ten names that failed most. Past about 3 days it reads the query logs.',
-    look: 'Your pick of Today, Yesterday, This week or Last 30 days is remembered in this browser. Last 30 days ends with yesterday. The line at the bottom says which records were read.',
+    look: 'Your pick of Today, Yesterday, This week or Last 30 days is remembered in this browser. Last 30 days ends with yesterday. A line under the reasons says which records were read.',
   },
   'dns-zone-kpis': {
     what: 'The kinds of problem your DNS zones have, most common first; how many zones are forward and how many reverse; and how many have unusual settings.',
@@ -170,8 +170,8 @@ export const PANEL_HELP = {
     look: 'If this cannot be read, the heading says "unavailable" and no line is drawn.',
   },
   'dns-zones': {
-    what: 'Every DNS zone that loaded, which view it sits in, how many records it holds, and how long answers are cached. Zones with a problem come first.',
-    look: 'Rows with a problem are tinted amber. A dash under Cache time means the zone publishes none, and "not checked" means the checks never ran — not that the zone is clean.',
+    what: 'Every DNS zone that loaded, with its problem and how long answers are cached. Zones with a problem come first. Open one for what you can do with it.',
+    look: 'The line under a name says its problem. "Not checked" means the zone publishes no cache time, so the checks never ran, not that the zone is clean.',
   },
   'dns-dnssec-health': {
     what: 'How many zones with public names, such as .com, are signed against tampering, and the share signed. Internal zones (reverse, .local) are counted apart.',
@@ -191,11 +191,11 @@ export const PANEL_HELP = {
   },
   'security-response-summary': {
     what: 'What happened to the flagged lookups: how many were stopped, how many were only written down, and how many there were.',
-    look: 'The first figure counts unticked critical events, red when there are any. It falls as you tick rows. The last tile says Total events only when the true count is known; otherwise it says Events shown.',
+    look: 'The first figure counts critical events not yet seen, red when there are any. The last tile says Total events only when the true count is known; otherwise it says Events shown.',
   },
   'security-triage-inbox': {
-    what: 'One row per flagged lookup, worst first: the name that was asked for, what the system did about it, and when.',
-    look: 'The buttons filter to one severity; ticking a row fades it. Block says "blocked" only after re-reading the list to confirm; "unconfirmed" means it may or may not have applied.',
+    what: 'One row per flagged lookup, newest first: the name that was asked for, how risky it is, and whether it was blocked or only logged.',
+    look: 'Pick a row to see the device and time of that request. Mark as seen lasts for this visit. Block first shows the list and its policies; "Not confirmed" means it may or may not have applied.',
   },
   'security-inventory': {
     what: 'How many security policies, threat feeds, named lists, devices with the Infoblox app and servers sharing one address are set up on this account.',
@@ -244,8 +244,8 @@ export const PANEL_HELP = {
 
   // ---- Infra ----
   'infra-host-triage': {
-    what: 'Hosts needing a look, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
-    look: 'Filter by reason, then open Troubleshoot for details and saved settings. Missing readings say not checked. A cut-short list says how many hosts were read.',
+    what: 'Your hosts, those needing a look first, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
+    look: 'Open a host for its services, load and saved settings. Advanced can filter by reason. Missing readings say not checked. A cut-short list says how many hosts were read.',
   },
   'infra-service-health': {
     what: 'Whether the DNS, DHCP and Security services you have deployed are running, and how many of each are up.',

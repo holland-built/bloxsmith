@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs'
 import { hostBuckets, subnetBands } from './inventoryCharts.js'
 
 test('host buckets preserve every status and count in the mockup order', () => {
-  const hosts = ['offline', 'down', 'warning', 'active', 'ok', 'unknown', 'pending'].map(status => ({status}))
+  const hosts = ['offline', 'down', 'warning', 'active', 'ok', 'unknown', 'pending', 'moved'].map(status => ({status}))
   assert.deepEqual(hostBuckets(hosts), [
     {name:'Not online',value:2,state:'crit'}, {name:'Review',value:1,state:'warn'},
-    {name:'Active',value:2,state:'ok'}, {name:'Unknown',value:1,state:'unknown'}, {name:'Other',value:1,state:'other'},
+    {name:'Active',value:2,state:'ok'}, {name:'Waiting to be set up',value:1,state:'other'}, {name:'Unknown',value:1,state:'unknown'}, {name:'Other',value:1,state:'other'},
   ])
 })
 test('subnet bands keep exact thresholds and never count missing readings as healthy', () => {

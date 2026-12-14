@@ -1,8 +1,9 @@
 import { test, expect } from './fixtures';
 import { installFixtures, FIXED_NOW } from './page-fixtures';
+import { openEvent } from './block-helpers';
 
-// Security leads with headline numbers, and Block is a quiet action at the end
-// of the Triage Inbox row instead of a column of boxed buttons (review of
+// Security leads with headline numbers, and Block is a quiet action in
+// the details of one event instead of a column of boxed buttons (review of
 // 2026-11-10: "15 panels, no headline numbers; the eye lands on a stack of
 // Block buttons"). The fixture's /api/hub/security counts 1 critical and 2 high;
 // /api/lookalikes has 1 suspicious of 1; /api/axur has 9 credentials.
@@ -31,21 +32,20 @@ test('the headline answers "am I under attack" from the feeds the page loads', a
   await expect(page.locator('[data-panel-id="security-lookalike-domains"]')).toBeFocused();
 });
 
-test('Block is the last column, absent on a row already blocked, and shows at rest on every row it can act on', async ({ page }) => {
+test('Block is in the details of a logged event, absent on one already blocked, and shows at rest', async ({ page }) => {
   await page.goto('/#security');
   const inbox = page.locator('[data-panel-id="security-triage-inbox"]');
-  await expect(inbox.locator('thead th').last()).toHaveText('Block');
-  // The high row's lookup was already blocked by policy (GUI audit R2-C1).
-  const high = inbox.locator('tbody tr', { hasText: 'bad.baseline.example' });
-  const medium = inbox.locator('tbody tr', { hasText: 'watch.baseline.example' }).getByRole('button', { name: 'Block' });
+  // Every event is listed, with the total it comes from.
+  await expect(inbox.locator('[data-ev-row]')).toHaveCount(2);
+  await expect(inbox).toContainText('Showing the newest 2 of 20 events.');
+  // The high event's lookup was already blocked by policy (GUI audit R2-C1).
+  const high = await openEvent(page, 'bad.baseline.example');
+  await expect(high.locator('.ev-tag')).toHaveText('Blocked');
+  await expect(high.getByRole('button', { name: /^Block/ })).toHaveCount(0);
+  const medium = await openEvent(page, 'watch.baseline.example');
   await page.mouse.move(0, 0);
-  await expect(high.getByRole('button', { name: 'Block' })).toHaveCount(0);
-  await expect(high.locator('td').last()).toHaveText('Blocked');
-  // Shown without hovering: hidden at rest, the only row that could be blocked
-  // showed an empty cell (GUI audit R2-C1, round 3).
-  await expect(medium).toHaveCSS('opacity', '1');
-  await inbox.locator('tbody tr', { hasText: 'watch.baseline.example' }).hover();
-  await expect(medium).toHaveCSS('opacity', '1');
+  // Shown without hovering (GUI audit R2-C1, round 3).
+  await expect(medium.getByRole('button', { name: 'Block watch.baseline.example', exact: true })).toHaveCSS('opacity', '1');
 });
 
 test('a feed that answers without its counts shows Unknown, not 0', async ({ page }) => {

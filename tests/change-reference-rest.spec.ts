@@ -2,7 +2,7 @@ import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 import { checkWizard } from './wizard-helpers';
-import { siteReview, stubBlockCheck } from './block-helpers';
+import { openEvent, siteReview, stubBlockCheck } from './block-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
 
 const TENANT = 'reference-rest/-';
@@ -169,7 +169,7 @@ for (const required of [true, false]) {
       return write(r, { outcome, ...(outcome === 'verified' ? {} : { error: outcome === 'rejected' ? 'Test refusal. Nothing was changed.' : 'Test pending check.' }) });
     });
     await page.goto('/#security');
-    const row = page.locator('[data-panel-id="security-triage-inbox"] tbody tr').filter({ hasText: NAME });
+    const row = await openEvent(page, NAME);
     // The row opens the review; the reference is asked for there, beside the button that sends.
     for (const [label, verb] of [['Block', 'block'], ['Try again', 'block'], ['Check the list', 'block'], ['Unblock', 'unblock']]) {
       await row.getByRole('button', { name: `${label} ${NAME}`, exact: true }).click();

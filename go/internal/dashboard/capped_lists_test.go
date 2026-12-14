@@ -119,3 +119,43 @@ func TestAIToolsDoNotCallACutListTheTotal(t *testing.T) {
 		t.Errorf("a miss in a cut list reads as absence: %.400s", out)
 	}
 }
+
+// /api/data reads at most 5,000 zones and asks for no extra row, so a full page
+// may or may not be the whole list. The reply says the read stopped there, in
+// the full payload, a narrowed one and one answered from the warm full entry.
+func TestZonesReadUpToTheLimitSaySo(t *testing.T) {
+	for _, tc := range []struct {
+		have int
+		cut  bool
+	}{{0, false}, {4999, false}, {5000, true}, {12000, true}} {
+		t.Run(strconv.Itoa(tc.have), func(t *testing.T) {
+			var limit string
+			fake := cappedFake(tc.have)
+			h := func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/ddi/v1/dns/auth_zone" {
+					limit = r.URL.Query().Get("_limit")
+					fake(w, r)
+					return
+				}
+				writeResults(w, nil)
+			}
+			narrow := newDashboardTestService(t, h)
+			warm := newDashboardTestService(t, h)
+			full := warm.FetchDashboardData(nil)
+			for name, got := range map[string]map[string]any{
+				"narrowed": narrow.FetchDashboardData([]string{"zones"}), "full": full, "from the full entry": warm.FetchDashboardData([]string{"zones"}),
+			} {
+				cut, said := got["_cut"].(map[string]any)
+				if said != tc.cut || (tc.cut && cut["zones"] != 5000) {
+					t.Errorf("%s: _cut = %v with %d zones", name, got["_cut"], tc.have)
+				}
+			}
+			if other := warm.FetchDashboardData([]string{"auditLogs"}); other["_cut"] != nil {
+				t.Errorf("a reply without zones says _cut = %v", other["_cut"])
+			}
+			if limit != "5000" {
+				t.Errorf("_limit sent to Infoblox = %s, want 5000", limit)
+			}
+		})
+	}
+}

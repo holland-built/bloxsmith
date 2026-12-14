@@ -249,7 +249,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
             <>
               {gridNames.length > 0 && <p className="text-note text-muted">In the Grid: {gridNames.join('; ')}.</p>}
               {demos > 0 && <p className="text-note text-muted">{DEMO_LEFT}</p>}
-              {ro && <p className="text-note" style={{ color: COLORS.warn }}>This account is read-only, so the final Delete is off.</p>}
+              {ro && <p className="text-note" style={{ color: COLORS.warn }}>{ro}, so the final Delete is off.</p>}
               {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
               <div className="flex gap-2">
                 {t.will > 0 && (
@@ -278,7 +278,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
                 <Button variant="primary" disabled={refresh === 'busy'} onClick={refreshList}
                   label={refresh === 'busy' ? 'Refreshing…' : 'Refresh the list'} />
                 {retryRows.length > 0 && (
-                  <Button onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
+                  <Button disabled={ro} title={ro || undefined} onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
                     label={retryRows.length === 1 ? 'Try the failed one again' : 'Try the failed ones again'} />
                 )}
                 <Button onClick={close} label="Close" />

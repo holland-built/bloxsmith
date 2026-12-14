@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-test('on a read-only tenant Preview runs, and Apply says why instead of opening a stream', async ({ page }) => {
+test('on a read-only tenant Preview runs, and Apply is off and says why', async ({ page }) => {
   await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
   const seen: string[] = [];
   await page.route('**/api/provision/seed-demo/stream*', (route) => {
@@ -34,8 +34,11 @@ test('on a read-only tenant Preview runs, and Apply says why instead of opening 
   expect(seen).toHaveLength(1);
   expect(seen[0]).toContain('dry=1');
 
-  await page.getByRole('button', { name: 'Make demo data', exact: true }).click();
-  await expect(page.getByText(/Baseline Tenant is read-only, so nothing was sent/)).toBeVisible();
+  const make = page.getByRole('button', { name: 'Make demo data', exact: true });
+  await expect(make).toBeDisabled();
+  await expect(make).toHaveAccessibleDescription('This account is read-only.');
+  await make.dispatchEvent('click');
+  await page.waitForTimeout(300);
   await expect(page.getByText('Stream connection error')).toHaveCount(0);
   expect(seen).toHaveLength(1); // no apply stream was opened
 });
