@@ -1,0 +1,1 @@
+function e(e,t){let n=String(t||``).trim();return n&&((e||[]).find(e=>e.id===n)||(e||[]).find(e=>(e.name||``).toLowerCase()===n.toLowerCase()))||null}var t=e=>e?.address?`${e.address}${e.cidr!=null&&e.cidr!==``?`/${e.cidr}`:``}`:``;function n(e,n){let r=String(n||``).trim();return r&&((e||[]).find(e=>e.id===r)||(e||[]).find(e=>t(e)===r))||null}export{n,e as r,t};
